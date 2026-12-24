@@ -6,6 +6,7 @@
 import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { valoresDaCompetencia } from "@/lib/contratos/valor-parcela-server";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloStatusMedicao } from "@/lib/faturamento/fatura";
@@ -95,6 +96,8 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
       return { id: c.id, numero: c.numero, boleto: c.boletoStatus ?? null, ...(pedido ? { pedido } : {}) };
     });
 
+  // Caçada 29ª volta: a cobrança do mês, e não o valor de hoje do contrato (reajustado, ou com valor só desta parcela)
+  const valores = await valoresDaCompetencia(prisma, [...contratos, ...execucoes.map((e) => e.contrato)], ano, mes);
   const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
   const linhas: LinhaFaturamentoContrato[] = [];
   const vistos = new Set<string>();
@@ -102,7 +105,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     const e = porContrato.get(c.id);
     vistos.add(c.id);
     linhas.push({
-      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valorMensalDe(c),
+      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valores.get(c.id) ?? 0,
       frequencia: textoFrequencia(passoCobranca(c.periodicidade)), aprovacaoAutomatica: c.aprovacaoAutomatica,
       previsto: e ? null : previsto,
       execucao: e ? {
@@ -154,7 +157,8 @@ export async function contratosManuaisDoMes(empresaId: string, ano: number, mes:
   if (!contratos.length) return [];
   const ids = contratos.map((c) => c.id);
   const viva = { status: { not: "CANCELADA" as const } };
-  const [diretas, contas] = await Promise.all([
+  const [valores, diretas, contas] = await Promise.all([
+    valoresDaCompetencia(prisma, contratos, ano, mes),
     prisma.medicao.findMany({
       where: { empresaId, contratoId: { in: ids }, ano, mes, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, ...viva },
       select: { id: true, numero: true, contratoId: true, ...SELECT_SITUACAO_FATURA }, orderBy: { criadoEm: "asc" },
@@ -170,7 +174,7 @@ export async function contratosManuaisDoMes(empresaId: string, ano: number, mes:
     const pelaConta = conta?.medicao && conta.medicao.status !== "CANCELADA" ? conta.medicao : null;
     const medicao = diretas.find((m) => m.contratoId === c.id) ?? pelaConta;
     return {
-      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valorMensalDe(c),
+      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valores.get(c.id) ?? 0,
       medicao: medicao ? { id: medicao.id, numero: medicao.numero, status: medicao.status, situacao: situacaoDaFatura(medicao) } : null,
       // Conta lançada sem medição (recebida direto ou lançada à mão): já está cobrado
       conta: !medicao && conta && conta.status !== "PREVISTO"

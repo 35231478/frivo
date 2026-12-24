@@ -16,6 +16,23 @@ export async function valoresPrevistos(db: Db, contratoIds: string[], ano: numbe
   return new Map(previstas.map((p) => [p.contratoId!, Number(p.valor)]));
 }
 
+/**
+ * O valor que a competência cobra de cada contrato: a parcela prevista; já cobrada, o valor combinado só para ela; sem
+ * isso, o do contrato naquele mês (o reajuste de janeiro não muda dezembro). O mesmo número do Faturar o mês.
+ */
+export async function valoresDaCompetencia(db: Db, contratos: readonly { id: string; valorMensal: unknown }[], ano: number, mes: number): Promise<Map<string, number>> {
+  const cobram = contratos.filter((c) => Number(c.valorMensal ?? 0) > 0), ids = cobram.map((c) => c.id);
+  const [previstos, vigente, contas] = await Promise.all([
+    valoresPrevistos(db, ids, ano, mes), valoresVigentes(db, cobram),
+    ids.length ? db.contaReceber.findMany({
+      where: { contratoId: { in: ids }, refAno: ano, refMes: mes },
+      select: { contratoId: true, eventos: { where: { tipo: "EDITADA" }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { detalhe: true } } },
+    }) : [],
+  ]);
+  const proprios = new Map(contas.map((c) => [c.contratoId!, valorProprioDaParcela(c.eventos.map((e) => e.detalhe))]));
+  return new Map(contratos.map((c) => [c.id, Number(c.valorMensal ?? 0) > 0 ? previstos.get(c.id) ?? proprios.get(c.id) ?? vigente(c.id, ano, mes) : 0]));
+}
+
 /** O valor próprio da parcela (combinado só para ela), lido da linha do tempo da conta. null = segue o contrato */
 export async function valorProprioDaConta(db: Db, contaReceberId: string): Promise<number | null> {
   const ev = await db.contaReceberEvento.findMany({ where: { contaReceberId, tipo: "EDITADA" }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { detalhe: true } });
