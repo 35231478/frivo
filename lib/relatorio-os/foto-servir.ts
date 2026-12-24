@@ -69,6 +69,9 @@ export async function escopoDoAceite(token: unknown): Promise<EscopoFotoLink | n
   return a ? { empresaId: a.empresaId, ordemServicoId: a.ordemServicoId, atividadeId: null } : null;
 }
 
+/** O formulário Interno não sai no relatório: a foto dele também não sai pelo link */
+const NAO_INTERNO = { formulario: { visibilidade: { not: "INTERNO" as const } } };
+
 /** A atividade da foto tem de ser do escopo (e, na OS inteira, não cancelada) */
 const ondeAtividade = (e: EscopoFotoLink) => ({
   empresaId: e.empresaId, ordemServicoId: e.ordemServicoId,
@@ -106,11 +109,11 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       return lida.ok ? { ok: true, bytes: lida.bytes, miniaturaPronta: pronta && lida.tipo === "image/jpeg" } : lida;
     }
     case "re": {
-      const l = await prisma.respostaFormularioEquipamento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade }, select: { arquivoUrl: true } });
+      const l = await prisma.respostaFormularioEquipamento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade, ...NAO_INTERNO }, select: { arquivoUrl: true } });
       return doDataUrl(l?.arquivoUrl);
     }
     case "ra": {
-      const l = await prisma.atividadeResposta.findFirst({ where: { id: r.id, atividade }, select: { arquivoUrl: true } });
+      const l = await prisma.atividadeResposta.findFirst({ where: { id: r.id, atividade, ...NAO_INTERNO }, select: { arquivoUrl: true } });
       return doDataUrl(l?.arquivoUrl);
     }
     case "ax": {
