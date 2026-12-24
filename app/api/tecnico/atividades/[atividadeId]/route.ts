@@ -5,6 +5,7 @@ import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/l
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -239,7 +240,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       // Item 4 (2ª rodada): "Acompanhado por" no Concluir (o modo do tipo, o gravado e a sugestão, sem chamada nova)
       ...(acompanhante ? { acompanhante } : {}),
       // Item 9 (2ª rodada, A22+A33): como a empresa usa a Situação (o app calcula o que falta com elas, sem sinal também)
-      regrasSituacao: config.situacaoEquipamento,
+      // Desinstalação: o aparelho foi retirado, não há Situação a informar (lib/relatorio-os/modelos › semSituacao)
+      regrasSituacao: modeloEmUso(execucao.atividade.tipoOs)?.semSituacao ? { ...config.situacaoEquipamento, situacao: "DESLIGADA" as const } : config.situacaoEquipamento,
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: motivos.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto })),

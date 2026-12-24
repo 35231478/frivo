@@ -1139,7 +1139,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // não mexe; o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
   const textoBase = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
-    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa, x.orcamento]); // eslint-disable-line react-hooks/exhaustive-deps
   // O texto da IA vale só para o texto de base de quando foi pedido (mudou algo na OS: volta o de base)
   const [ia, setIa] = useState<{ base: string; texto: string } | null>(() => {
     const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;

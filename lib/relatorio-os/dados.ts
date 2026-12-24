@@ -41,7 +41,7 @@ import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
 import { fotoNoRelatorio, limitarFotosPorEquipamento, semAntesDepois } from "@/lib/relatorio-os/fotos";
 import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
-import { higienizacaoSalva, modeloDoTipo, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
+import { higienizacaoSalva, modeloEmUso, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
 import type { ConfigRelatorioOs } from "@/lib/relatorio-os/config";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { quemAtendeuNaOs, type PresentesDaAtividade } from "@/lib/relatorio-os/executado-por-server";
@@ -570,7 +570,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     const vistasDaVisita = new Set<string>();
     const atendidosNela = blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos;
     // O modelo e o limite de fotos do tipo de OS valem aqui como no PDF: a vistoria sem as faixas de antes e depois
-    const modelo = modeloDoTipo(a.tipoOs?.modeloRelatorio);
+    const modelo = modeloEmUso(a.tipoOs);
     const conteudo = montarConteudoAtividade({
       tipoOs: a.tipoOs ?? null, atividade: a, cliente: os.cliente, unidade: os.unidade, blocos: atendidosNela, config: op.config,
       higienizacaoPadrao: op.higienizacaoPadrao, materiaisLancados: (a.materiaisCampo ?? []).flatMap((m) => (m.produto ? [m.produto] : [])),
