@@ -9,6 +9,7 @@ import { CabecalhoVeiculo } from "@/components/veiculos/cabecalho-veiculo";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { temModulo } from "@/lib/modulos/servidor";
+import { avariasEmAberto } from "@/lib/veiculos/avarias-server";
 import { osMarcadasDoVeiculo } from "@/lib/veiculos/os-marcadas-server";
 import { contasDaFicha, diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 
@@ -55,7 +56,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   // Despesas do veículo (PR 6): os dias de aviso da empresa; o Valor só com o Financeiro; o link da conta, de quem o vê
   const u = session.user;
-  const [diasAviso, geraConta, quitados, osMarcadas] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro"), documentosQuitados(empresaId), osMarcadasDoVeiculo(empresaId, veiculo.id, u)]);
+  const [diasAviso, geraConta, quitados, osMarcadas, avarias] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro"), documentosQuitados(empresaId), osMarcadasDoVeiculo(empresaId, veiculo.id, u), avariasEmAberto(empresaId, [veiculo.id])]);
   const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await contasDaFicha(empresaId, [...veiculo.documentos, ...veiculo.manutencoes].map((d) => d.contaPagarId))
     : {};
@@ -96,7 +97,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
           Este veículo está <strong>inativo</strong>: não aparece na lista padrão nem no checklist. Use “Reativar” para voltar a usá-lo.
         </div>
       )}
-      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa} lancaManutencao={lancaManutencao} osMarcadas={osMarcadas}
+      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa} lancaManutencao={lancaManutencao} osMarcadas={osMarcadas} avarias={avarias}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
         somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>

@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil, QrCode,
+  AlertTriangle, CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil, QrCode,
   Sheet, Truck, UserCog, Users, Wrench, Ban,
 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
@@ -21,7 +21,7 @@ import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Con
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
+import { AvariaSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { AVISO_REVISAO_KM } from "@/lib/veiculos/revisao-aviso";
@@ -40,7 +40,8 @@ export type VeiculoLinha = {
   responsavel: string | null; equipe: { nome: string; cor: string } | null;
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
   revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null; faltam: number | null } | null;
-  checklistHoje: string | null;
+  /** Os itens do checklist com avaria em aberto */
+  avarias: string[];
 };
 
 interface Props {
@@ -50,7 +51,7 @@ interface Props {
   tipos: Opcao[];
   resumo: {
     ativos: number; disponiveis: number; manutencao: number; inativos: number;
-    docVencido: number; docVencendo: number; revisaoVencida: number; revisaoProxima: number;
+    docVencido: number; docVencendo: number; revisaoVencida: number; revisaoProxima: number; avaria: number;
     /** null = a empresa não usa checklist (sem modelo ativo): o indicador não aparece */
     semChecklist: number | null;
     /** Os dias de aviso da empresa (Configurações; padrão 30) */
@@ -101,6 +102,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
     { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencendo") },
     { id: "revisao_vencida", rotulo: "Revisão vencida", valor: resumo.revisaoVencida, icone: Wrench, cor: "text-atrasado", ativo: f.aviso === "revisao_vencida" || f.aviso === "revisao", onClick: () => alternarAviso("revisao_vencida") },
     { id: "revisao_proxima", rotulo: "Revisão próxima", valor: resumo.revisaoProxima, icone: Wrench, cor: "text-atencao-texto", ativo: f.aviso === "revisao_proxima" || f.aviso === "revisao", onClick: () => alternarAviso("revisao_proxima") },
+    ...(resumo.semChecklist != null || resumo.avaria > 0 || f.aviso === "avaria" ? [{ id: "avaria", rotulo: "Com avaria", valor: resumo.avaria, icone: AlertTriangle, cor: "text-atencao-texto", ativo: f.aviso === "avaria", onClick: () => alternarAviso("avaria") }] : []),
     ...(resumo.semChecklist != null ? [{ id: "sem_checklist", rotulo: "Sem checklist", valor: resumo.semChecklist, icone: ClipboardX, cor: "text-ink-muted", ativo: f.aviso === "sem_checklist", onClick: () => alternarAviso("sem_checklist") }] : []),
   ];
   const contadoresUi = <ContadoresLista contadores={contadores} />;
@@ -196,6 +198,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     { value: "documentos", label: "Documento vencido ou vencendo" },
     { value: "revisao_vencida", label: "Revisão vencida" }, { value: "revisao_proxima", label: `Revisão em até ${dias} dias ou ${km} km` },
     { value: "revisao", label: "Revisão vencida ou próxima" },
+    ...(usaChecklist || f.aviso === "avaria" ? [{ value: "avaria" as const, label: "Com avaria" }] : []),
     ...(usaChecklist || f.aviso === "sem_checklist" ? [{ value: "sem_checklist" as const, label: "Sem checklist" }] : []),
   ];
   return [
@@ -225,14 +228,13 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
 /* ───────── Avisos da linha ───────── */
 function Avisos({ v, vazio }: { v: VeiculoLinha; vazio?: React.ReactNode }) {
   // "Sem checklist" (no período, FR 4) fica só no indicador do topo (em toda linha viraria ruído); na linha, só o que pede ação
-  const checklistAlerta = v.checklistHoje === "COM_ALERTAS";
-  const tem = v.documento || v.revisao || checklistAlerta;
+  const tem = v.documento || v.revisao || v.avarias.length > 0;
   if (!tem) return <>{vazio ?? null}</>;
   return (
     <div className="flex items-center gap-1 flex-wrap">
       {v.documento && <DocumentoSelo doc={v.documento} />}
       {v.revisao && <RevisaoSelo rev={v.revisao} />}
-      {checklistAlerta && <ChecklistSelo status="COM_ALERTAS" />}
+      {v.avarias.length > 0 && <AvariaSelo itens={v.avarias} />}
     </div>
   );
 }

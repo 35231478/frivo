@@ -364,9 +364,9 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       expect(await semChecklist()).toBe(0);
     });
 
-    it("com alertas: o inativado também sai da contagem de checklists com alerta de hoje", async () => {
+    it("com alertas: o inativado também sai da contagem de veículos com avaria", async () => {
       const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
-      await prisma.checklistPreenchido.update({ where: { id: "p1" }, data: { status: "COM_ALERTAS" } });
+      await prisma.checklistPreenchido.update({ where: { id: "p1" }, data: { status: "COM_ALERTAS", itens: { updateMany: { where: { itemTemplateId: "i1" }, data: { valor: "NOK", alerta: true } } } } });
       expect((await contarAlertasVeiculos("e1")).checklistsComAlertas).toBe(1);
       expect((await chamar("checklists/[id]", "DELETE", undefined, { id: "p1" })).status).toBe(200);
       expect((await contarAlertasVeiculos("e1")).checklistsComAlertas).toBe(0);

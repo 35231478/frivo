@@ -14,9 +14,9 @@ export const hrefDocumentosVencendo = (valor: number | undefined, veiculoId: str
 export const hrefRevisoes = (valor: number | undefined, veiculoId: string | null | undefined) =>
   umOuLista(valor, veiculoId, (id) => `/veiculos/${id}/editar?aba=manutencoes`, "/veiculos?aviso=revisao");
 
-/** Checklists com alertas de hoje: a ficha do veículo (aba Checklists) ou os preenchidos "Só com alertas" */
+/** Veículos com avaria em aberto: a ficha do veículo (aba Manutenções) ou a frota com o aviso */
 export const hrefChecklistsComAlertas = (valor: number | undefined, veiculoId: string | null | undefined) =>
-  umOuLista(valor, veiculoId, (id) => `/veiculos/${id}/editar?aba=checklists`, "/veiculos/checklist?aba=preenchidos&alertas=1");
+  umOuLista(valor, veiculoId, (id) => `/veiculos/${id}/editar?aba=manutencoes`, "/veiculos?aviso=avaria");
 
 /** Novos leads do site (24h): o orçamento do lead ou a lista "Novos em 24h" */
 export const hrefLeadsSite = (valor: number | undefined, leadId: string | null | undefined) =>

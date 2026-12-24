@@ -104,7 +104,7 @@ describe("sino: o toque marca como lido", () => {
     // a resposta traz dezenas de campos com 0 (como em produção) e três com algo
     await sino({ pedidosPendentes: 2, prazosVencidos: 1, checklistsComAlertas: 3, osAtrasadas: 0, total: 6, totalGeral: 6 });
     const rotulos = $$("[data-sino-menu] a[data-sino-item]").map((a) => txt(a));
-    expect(rotulos).toEqual(["Etapas com prazo vencidas1", "Compras pendentes2", "Checklists com alertas3"]);
+    expect(rotulos).toEqual(["Etapas com prazo vencidas1", "Compras pendentes2", "Veículos com avaria3"]);
     expect(txt($("[data-sino-menu]"))).not.toMatch(/Etapas vencendo hoje|Checklists pendentes|OS atrasadas|Boletos pagos hoje|Veículos em manutenção/);
     expect($("[data-sino-nada]")).toBeNull();
   });
