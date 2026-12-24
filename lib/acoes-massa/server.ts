@@ -160,7 +160,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       // Tela única: só o lado que a pessoa vê e, nas abas Todos e Fornecedores, também quem é só fornecedor ("f:<id>")
       const p = (m: string, a: Acao) => !quem || pode(quem.permissoes, m, a, quem.role ?? undefined);
       const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
-      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve, filtroOrdens(quem));
       const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
       const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, sp)) : null;
       if (!whereAvulsos) return dosClientes;

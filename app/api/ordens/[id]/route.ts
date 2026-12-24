@@ -25,7 +25,7 @@ import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
-import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
+import { MSG_SOLICITACAO_TRATADA, SOLICITACAO_PENDENTE, ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
@@ -487,11 +487,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // Recusa de solicitação do cliente (gaveta de Solicitações): mesmo fluxo, mas só
   // vale enquanto a solicitação está pendente — evita "recusar" algo já aceito.
   const recusa = body?.recusa === true;
-  if (recusa && !ehSolicitacaoPendente(os))
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
+  if (recusa && !ehSolicitacaoPendente(os)) return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
-  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });
+  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes },
+    // Quem aceitou no mesmo instante ganha: a recusa só grava se ela ainda estiver pendente (antes, cancelava a OS já agendada)
+    { recusa, ...(recusa && { enquanto: { where: { ...SOLICITACAO_PENDENTE }, motivo: MSG_SOLICITACAO_TRATADA } }) });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
 }

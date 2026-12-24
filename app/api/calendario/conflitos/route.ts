@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
 import { limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
@@ -8,11 +8,11 @@ import { chaveDiaBR, partesBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
- * NOVA OS — quem executa já tem visita nesse horário? Só avisa (a OS abre do mesmo jeito): a mesma conta do arrastar da
+ * NOVA OS e ACEITE DA SOLICITAÇÃO — quem executa já tem visita nesse horário? Só avisa (a OS abre do mesmo jeito): a mesma conta do arrastar da
  * Agenda e da Linha do tempo. `quando`: ISO; `tecnicos`: ids separados por vírgula; `duracao`: minutos (vazio = 60).
  */
 export async function GET(req: NextRequest) {
-  const guard = await exigirPermissao("ordens", "criar");
+  const guard = await exigirAlgumaPermissao([["ordens", "criar"], ["ordens", "editar"]]);
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const sp = req.nextUrl.searchParams;
