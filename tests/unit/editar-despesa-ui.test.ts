@@ -266,6 +266,14 @@ describe("Editar despesa no formulário comum", () => {
     expect(puts()[0].corpo).toMatchObject({ dataCompetencia: null, categoriaId: null, dataVencimento: null });
   });
 
+  it("como no Conta Azul, Habilitar rateio fica ao lado da categoria; a ordem é a da receita", async () => {
+    await editar({});
+    const t = txt($("[data-bloco=informacoes]"));
+    const lugares = ["Código", "ompetência", "Habilitar rateio", "Categoria", "Descrição", "Centro de custo", "Valor"].map((r) => t.indexOf(r));
+    expect(lugares).not.toContain(-1);
+    expect([...lugares].sort((x, y) => x - y)).toEqual(lugares);
+  });
+
   it("a conta com rateio desligado no Editar manda rateio null (tira)", async () => {
     const rateio = [
       { categoriaId: "cat1", valor: 1500, percentual: 60, centros: [] },
@@ -371,5 +379,40 @@ describe("Editar a conta de uma despesa recorrente: o alcance", () => {
   it("conta avulsa (sem regra) não ganha pergunta nenhuma", async () => {
     await editar();
     expect($("[data-alcance-edicao]")).toBeFalsy();
+  });
+});
+
+// Linha 735: a receita e a despesa abriam o Editar com blocos e botões em ordem diferente
+describe("Editar no painel: a ordem é a da receita e do Conta Azul", () => {
+  async function noPainel(extra: Partial<ContaDoEditar> = {}) {
+    const { PainelDetalhe } = await import("@/components/financeiro/detalhe/painel-detalhe");
+    const { EditarDespesa } = await import("@/components/financeiro/lancamento/editar-despesa");
+    await montar(createElement(PainelDetalhe, { aberto: true, onFechar: () => {}, titulo: "Editar lançamento", children:
+      createElement(EditarDespesa, { conta: { ...CONTA, ...extra }, noPainel: { onVoltar: () => {}, onSalvo: () => {}, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: () => {} } } }) }));
+    return document.querySelector<HTMLElement>("[data-painel-detalhe]")!;
+  }
+
+  it("Voltar, Outras ações e Salvar ficam no rodapé preso do painel, um rodapé só", async () => {
+    const p = await noPainel();
+    expect(p.querySelectorAll("[data-rodape-detalhe]").length).toBe(1);
+    expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Voltar", "Outras ações", "Salvar"]);
+    // os botões do formulário estão na faixa do painel, não num rodapé solto no miolo (a peça do #1841)
+    expect(p.querySelector("[data-miolo-detalhe] [data-rodape-lancamento]")).toBeNull();
+    // e o Salvar do rodapé grava
+    await act(async () => { p.querySelector<HTMLElement>("[data-rodape-detalhe] [data-salvar]")!.click(); });
+    await esperar();
+    expect(chamadas.filter((c) => c.metodo === "PUT").length).toBe(1);
+  });
+
+  it("a Previsão fica ao lado do Vencimento, antes da forma e da conta", async () => {
+    const p = await noPainel();
+    const rotulos = [...p.querySelectorAll("[data-bloco=condicao] label")].map((l) => (l.textContent ?? "").replace("*", "").trim());
+    expect(rotulos.slice(0, 4)).toEqual(["Vencimento", "Previsão de pagamento", "Forma de pagamento", "Conta de pagamento"]);
+  });
+
+  it("com rateio, a categoria e o centro de custo são um bloco próprio, entre as informações e a condição", async () => {
+    const p = await noPainel({ rateio: [1, 2].map((n) => ({ categoriaId: `cat${n}`, valor: CONTA.valorTotal / 2, percentual: 50, centros: [] })) as ContaDoEditar["rateio"] });
+    expect([...p.querySelectorAll("section[data-bloco] > h2")].map((h) => h.textContent)).toEqual(
+      ["Informações do lançamento", "Informações de categoria e centro de custo", "Condição de pagamento"]);
   });
 });

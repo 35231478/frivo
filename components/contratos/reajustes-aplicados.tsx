@@ -92,7 +92,7 @@ function Corpo({ aplicados }: { aplicados: LinhaAplicado[] }) {
   return (
     <div data-reajustes-aplicados>
       <TabelaPro
-        tela="contratos-reajustes-aplicados" colunas={COLUNAS} barra={barra}
+        tela="contratos-reajustes-aplicados" colunasNoCabecalho colunas={COLUNAS} barra={barra}
         linhas={aplicados.map((l) => ({
           id: `${l.contratoId}-${l.ano}`, atributos: { "data-linha-aplicado": l.contratoId }, titulos: { cliente: l.cliente, quando: quando(l) }, classe: "align-top",
           celulas: {

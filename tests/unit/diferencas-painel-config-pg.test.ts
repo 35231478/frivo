@@ -59,6 +59,17 @@ describe.skipIf(!URL_PG)("Diferenças 290 a 313 (PostgreSQL real)", () => {
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  it("309: a lista por perfil traz o administrador primeiro e cada perfil junto, só da empresa", async () => {
+    logar("adm");
+    await prisma.perfilAcesso.create({ data: { id: "pfA", empresaId: "e1", nome: "Atendimento", tipo: "ADMINISTRATIVO", permissoes: permissoesTotais() } });
+    await prisma.usuario.update({ where: { id: "comentado" }, data: { perfilAcessoId: "pfA" } });
+    const { GET } = await import("@/app/api/cadastros/[entidade]/route");
+    const todos = (await (await GET(new NextRequest("http://localhost/api/cadastros/usuarios?ordem=perfil&pagina=1"), { params: Promise.resolve({ entidade: "usuarios" }) })).json()).itens;
+    expect(todos.map((i: any) => i.id)).toEqual(["adm", "comentado", "dono", "engano", "entrou", "simples"]);
+    expect(todos[1].perfilAcesso).toMatchObject({ nome: "Atendimento", tipo: "ADMINISTRATIVO" });
+    await prisma.usuario.update({ where: { id: "comentado" }, data: { perfilAcessoId: "pf" } });
+  });
+
   it("296 e 291: guarda na conta, junta as duas escolhas e recusa o que não conhece", async () => {
     logar("simples", "OPERADOR", permissoesVazias());
     expect((await painel("GET")).json).toEqual({ chave: "painel", valor: null });

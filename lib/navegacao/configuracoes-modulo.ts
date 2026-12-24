@@ -18,13 +18,29 @@ export function moduloQueFecha(i: ItemConfig, desligados: ModulosDesligados | nu
 export const itensAbertos = (permissoes: Permissoes | null | undefined, role: string | undefined, desligados: ModulosDesligados | null): ItemConfig[] =>
   ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, permissoes, role) && moduloQueFecha(i, desligados) === null);
 
-/** Itens que só a página de Configurações confere no servidor se aparecem (Plano e assinatura): ficam fora da gaveta */
-const SO_NA_PAGINA = new Set(["assinatura"]);
-
-/** Os grupos com só esses itens; o grupo sem nenhum some */
-export function secoesAbertas(permissoes: Permissoes | null | undefined, role: string | undefined, desligados: ModulosDesligados | null): SecaoConfig[] {
-  const ids = new Set(itensAbertos(permissoes, role, desligados).map((i) => i.id).filter((id) => !SO_NA_PAGINA.has(id)));
+/**
+ * Os grupos com só esses itens; o grupo sem nenhum some. "Plano e faturamento" depende da assinatura da empresa, que só
+ * o servidor confere (lib/assinatura/servidor › assinaturaDaEmpresaAparece): sem `planoAparece`, fica de fora.
+ */
+export function secoesAbertas(permissoes: Permissoes | null | undefined, role: string | undefined, desligados: ModulosDesligados | null, planoAparece = false): SecaoConfig[] {
+  const ids = new Set(itensAbertos(permissoes, role, desligados).map((i) => i.id).filter((id) => planoAparece || id !== "assinatura"));
   return SECOES_CONFIGURACOES
     .map((s) => ({ ...s, subgrupos: s.subgrupos.map((g) => ({ ...g, itens: g.itens.filter((i) => ids.has(i.id)) })).filter((g) => g.itens.length > 0) }))
     .filter((s) => s.subgrupos.length > 0);
+}
+
+/**
+ * Os três blocos de links com que a gaveta do cabeçalho abre, como no Conta Azul: a empresa e quem entra; o fiscal e os
+ * bancos; vendas, avisos e estoque. O resto fica em "Mais configurações".
+ */
+const BLOCOS_DA_GAVETA = [
+  ["empresa", "usuarios", "perfis", "assinatura"],
+  ["dados-fiscais", "nfe-produto", "numeracao", "banco-inter"],
+  ["orcamento", "email", "locais-estoque"],
+];
+
+/** Os blocos com só o que a pessoa abre (`secoes` já vem filtrada); o bloco sem nenhum link some */
+export function blocosDaGaveta(secoes: SecaoConfig[]): ItemConfig[][] {
+  const abertos = new Map(secoes.flatMap((s) => s.subgrupos.flatMap((g) => g.itens)).map((i) => [i.id, i]));
+  return BLOCOS_DA_GAVETA.map((ids) => ids.flatMap((id) => abertos.get(id) ?? [])).filter((b) => b.length > 0);
 }

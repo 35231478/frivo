@@ -49,7 +49,7 @@ describe("VO-05: Exportar para o Excel em Estoque e Veículos", () => {
     expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/estoque/exportar");
   });
 
-  it("Estoque: quem só vê tem Exportar e Notas de compra; sem a permissão, nada de Exportar", async () => {
+  it("Estoque: quem só vê tem Exportar e Notas de compras; sem a permissão, nada de Exportar", async () => {
     await abrirEstoque({ podeLancar: false, podeExportar: true });
     expect(itens()).toEqual(["exportar-pdf", "exportar-xlsx", "exportar-csv", "exportar", "notas"]);
     act(() => root.unmount()); caixa.remove();

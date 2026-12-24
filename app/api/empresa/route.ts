@@ -12,14 +12,17 @@ import { cnpjTravado, MSG_CNPJ_TRAVADO } from "@/lib/empresa/cnpj-travado";
 import { hojeBrasilia } from "@/lib/precos/tabela-vigente";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { sincronizarClienteDoAsaas } from "@/lib/assinatura/faturamento";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { ErroFiscal, salvarRegimeTributario } from "@/lib/nfse/emitente-server";
+import { REGIMES } from "@/lib/nfse/regras";
 
 const textoBanco = (max: number) =>
   z.string().trim().max(max).transform((v) => v || null).optional().nullable();
 
 const empresaUpdateSchema = z.object({
   // Mensagens em português: o erro cai no campo da tela (ERRO NO CAMPO)
-  nome: z.string().trim().min(2, "Informe a razão social (mín. 2 letras).").optional(),
-  nomeFantasia: z.string().optional(),
+  nome: z.string().trim().min(2, "Informe a razão social (mín. 2 letras).").max(200, "Use até 200 caracteres").optional(),
+  nomeFantasia: z.string().max(200, "Use até 200 caracteres").optional(),
   cnpj: z.string().optional(),
   email: z.string().trim().email("E-mail inválido: confira o endereço.").optional(),
   telefone: z.string().optional(),
@@ -62,8 +65,13 @@ const empresaUpdateSchema = z.object({
     if (v > hojeBrasilia()) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A data de fundação não pode ser futura." }); return z.NEVER; }
     return d;
   }),
+  // O que a empresa vende: decide quais inscrições a tela mostra (o número gravado não muda)
+  vendeProduto: z.boolean().optional(),
+  vendeServico: z.boolean().optional(),
   responsavelTecnicoId: z.string().trim().transform((v) => v || null).optional().nullable(),
-});
+  // O regime mora nos Dados fiscais (empresas_fiscal): a tela só manda quando mudou, e grava pela rotina de lá
+  regimeTributario: z.enum(REGIMES, { errorMap: () => ({ message: "Regime de tributação inválido." }) }).optional(),
+}).refine((d) => d.vendeProduto !== false || d.vendeServico !== false, { path: ["vendeProduto"], message: "Marque Produto, Serviço ou os dois." });
 
 export async function GET() {
   const session = await auth();
@@ -82,7 +90,7 @@ export async function GET() {
       cidade: true, estado: true, cep: true, latitude: true, longitude: true,
       ...(gerencia && {
         bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
-        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, responsavelTecnicoId: true,
+        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, vendeProduto: true, vendeServico: true, responsavelTecnicoId: true,
         plano: true,
       }),
     },
@@ -115,6 +123,12 @@ export async function PUT(req: NextRequest) {
     }
   }
 
+  // O regime vale para as notas: a mesma permissão (e o mesmo módulo) dos Dados fiscais, conferida antes de gravar
+  if (parsed.data.regimeTributario !== undefined) {
+    const guard = await exigirPermissao("financeiro", "fiscal");
+    if (guard.erro) return guard.resposta;
+  }
+
   // RT padrão: um responsável técnico (com CREA) DESTA empresa; trocar exige que esteja ativo
   const rt = parsed.data.responsavelTecnicoId;
   if (rt) {
@@ -129,7 +143,7 @@ export async function PUT(req: NextRequest) {
 
   // CNPJ: trocado, precisa ser válido (o de antes, mesmo que antigo e inválido, continua salvando os outros campos)
   // e único entre as empresas (a mesma regra da área do dono do Frivo)
-  const data = { ...parsed.data };
+  const { regimeTributario, ...data } = parsed.data;
   if (data.cnpj !== undefined) {
     const atual = await prisma.empresa.findUnique({ where: { id: session.user!.empresaId }, select: { cnpj: true } });
     if (digitos(data.cnpj) === digitos(atual?.cnpj ?? "")) delete data.cnpj;
@@ -149,9 +163,22 @@ export async function PUT(req: NextRequest) {
     });
     // Quem é cobrado pela assinatura do Frivo é este cadastro: o Asaas acompanha
     if (["nome", "cnpj", "email", "cep", "endereco", "numero", "complemento", "bairro"].some((c) => c in data)) await sincronizarClienteDoAsaas(empresa.id);
-    return NextResponse.json(empresa);
+    // Depois do cadastro, para o emissor de NFS-e já receber a razão social e o endereço novos
+    const avisoRegime = regimeTributario ? await gravarRegime(empresa.id, session.user!.id!, regimeTributario) : null;
+    return NextResponse.json({ ...empresa, ...(avisoRegime && { avisoRegime }) });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return erroNoCampo("cnpj", MSG_CNPJ_EM_USO, 409);
+    throw e;
+  }
+}
+
+/** Grava o regime; o que não deu certo volta como aviso, porque os dados da empresa já foram salvos */
+async function gravarRegime(empresaId: string, usuarioId: string, regime: (typeof REGIMES)[number]): Promise<string | null> {
+  try {
+    const r = await salvarRegimeTributario({ empresaId, usuarioId, regime });
+    return r && "erro" in r && r.erro ? `Dados salvos. O emissor de NFS-e não recebeu o regime: ${r.erro}` : null;
+  } catch (e) {
+    if (e instanceof ErroFiscal) return `Dados salvos, menos o regime de tributação: ${e.message}`;
     throw e;
   }
 }

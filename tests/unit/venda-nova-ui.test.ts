@@ -132,6 +132,22 @@ describe("a tela muda com o tipo", () => {
     expect($("[data-pagamento-venda]")).not.toBeNull();
   });
 
+  it("à vista mostra 100% e o valor na linha do pagamento; na recorrente, não", async () => {
+    await montar({ venda: VENDA });
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($<HTMLInputElement>("[data-percentual-a-vista]")!.value).toBe("100,00");
+    expect($<HTMLInputElement>("[data-valor-a-vista]")!.disabled).toBe(true);
+    await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
+    expect($("[data-percentual-a-vista]")).toBeNull();
+  });
+
+  it("a categoria padrão da empresa já vem no registro novo e vai no salvar", async () => {
+    await montar({ venda: { ...VENDA, categoriaPadrao: { id: "cat-padrao", nome: "Serviços avulsos" } } });
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento().categoriaId).toBe("cat-padrao");
+  });
+
   it("orçamento sem mexer em nada: sem data da venda, sem vencimento e sem número no corpo", async () => {
     await montar({ venda: VENDA });
     await adicionarServico();
@@ -183,7 +199,7 @@ describe("salvar a venda", () => {
     expect($<HTMLInputElement>("[data-tipo-venda-opcao=AVULSA]")!.disabled).toBe(true);
   });
 
-  it("parcelas: editar o valor de uma vai como está; a soma errada trava com o motivo", async () => {
+  it("parcelas: a entrada digitada redivide o resto; a última vai como está e a soma errada trava", async () => {
     await avulsa();
     await adicionarServico();
     await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "2");
@@ -192,12 +208,26 @@ describe("salvar a venda", () => {
     const valores = () => $$<HTMLInputElement>("[data-parcelas-da-venda] input").filter((i) => /valor/i.test(i.getAttribute("aria-label") ?? ""));
     expect(valores()).toHaveLength(2);
     await digitar(valores()[0], "300");
+    expect(Number(valores()[1].value.replace(",", "."))).toBe(200);
+    await digitar(valores()[1], "150");
     await salvar();
     expect(postOrcamento()).toBeUndefined();
     await digitar(valores()[1], "200");
     await salvar();
     expect(postOrcamento().parcelasPlano.map((p: any) => p.valor)).toEqual([300, 200]);
     expect(postOrcamento().parcelas).toBe(2);
+  });
+
+  it("conta de recebimento: só para quem vê o Financeiro", async () => {
+    const semFinanceiro = { ...permissoesTotais(), financeiro: {}, configuracoes: {} } as any;
+    await montar({ venda: VENDA }, semFinanceiro);
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($("[data-pagamento-venda]")).not.toBeNull();
+    expect($("[data-campo-nome=contaBancariaId]")).toBeNull();
+    expect(chamadas.some((c) => c.url.includes("contas-bancarias"))).toBe(false);
+    act(() => root.unmount()); caixa.remove();
+    await avulsa();
+    expect($("[data-campo-nome=contaBancariaId]")).not.toBeNull();
   });
 
   it("vendedor: outro vai no corpo; sem a permissão, o campo fica travado", async () => {
@@ -356,12 +386,15 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
   });
   it("registro antigo com um desconto em cada grupo: abrir e salvar não muda; outro desconto vale para os dois", async () => {
     respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
-    await montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
+    const abrir = () => montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
       servicos: [{ id: "a", descricao: "Limpeza", quantidade: 1, valorUnitario: 500, valorTotal: 500 }], produtos: [{ id: "b", descricao: "Filtro", quantidade: 1, valorUnitario: 100, valorTotal: 100 }] } });
+    await abrir();
     expect($("[data-descontos-diferentes]")).not.toBeNull();
     await salvar();
     const put = () => chamadas.filter((c) => c.metodo === "PUT").at(-1)!.corpo;
     expect(put()).toMatchObject({ descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR" });
+    // Salvo, a tela sai: a segunda mudança é numa abertura nova
+    act(() => root.unmount()); caixa.remove(); await abrir();
     await clicar($("[data-desconto-tipo=PERCENTUAL]"));
     await digitar($("[data-desconto-valor]"), "20");
     await salvar();
@@ -377,6 +410,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["salvar-emitir", "salvar-outra", "salvar-imprimir"]);
     await clicar($("[data-item=salvar-imprimir]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamento/tok1/imprimir");
+    act(() => root.unmount()); caixa.remove(); await avulsa(); await adicionarServico();
     await clicar($("[data-salvar-mais]")); await clicar($("[data-item=salvar-outra]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamentos/novo?venda=avulsa");
   });
@@ -432,7 +466,7 @@ describe("recorrente", () => {
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
     await escolher($<HTMLSelectElement>("[data-termino]"), "PERSONALIZAR");
     await digitar($("[data-ocorrencias]"), "9");
-    await escolher($<HTMLSelectElement>("[data-repetir-quantidade]"), "2");
+    await digitar($("[data-repetir-quantidade]"), "2");
     expect($<HTMLInputElement>("[data-ocorrencias]")!.value).toBe("9");
     await adicionarServico();
     await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");

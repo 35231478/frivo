@@ -16,7 +16,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 export type CartaReajuste = {
   numero: string; cliente: string; documento: string | null; endereco: string | null;
   indice: string; percentual: number; aniversario: Competencia; inicioContrato: string;
-  valorAtual: number; valorNovo: number; valeDesde: Competencia; primeiroVencimento: string; periodicidade: string | null;
+  valorAtual: number; valorNovo: number; valeDesde: Competencia; primeiroVencimento: string; periodicidade: string | null; intervaloMeses?: number | null;
   /** Vazio quando o contrato tem um item só (o valor da cobrança já diz tudo) */
   itens: { descricao: string; de: number; para: number }[];
   pedeAceite: boolean;
@@ -34,7 +34,7 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
     { rotulo: "Início do contrato", valor: formatarData(c.inicioContrato) }, { rotulo: "Endereço", valor: c.endereco || "Não informado" },
   ]);
   d.espaco(6);
-  const cobranca = passoCobranca(c.periodicidade) > 1 ? "de cada cobrança" : "mensal";
+  const cobranca = passoCobranca(c) > 1 ? "de cada cobrança" : "mensal";
   d.paragrafo("Prezado cliente,", { tamanho: 9.5, depois: 6 });
   d.paragrafo(
     `O contrato ${c.numero} completa mais um ano em ${textoCompetencia(c.aniversario)}. Conforme a cláusula de reajuste anual, o valor ${cobranca} passa a ser o informado abaixo, a partir da cobrança de ${textoCompetencia(c.valeDesde)}, com vencimento em ${formatarData(c.primeiroVencimento)}.`,

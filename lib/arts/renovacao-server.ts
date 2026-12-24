@@ -37,7 +37,7 @@ export const linkDoToken = (token: string) => `${baseUrl()}/art/${token}`;
 function endereco(e: { logradouro?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null }) {
   const rua = [e.logradouro ?? e.endereco, e.numero].filter(Boolean).join(", ");
   const cidade = [e.cidade, e.estado].filter(Boolean).join("/");
-  return [rua, e.complemento, e.bairro, cidade].filter((x) => x && String(x).trim()).join(" — ") || null;
+  return [rua, e.complemento, e.bairro, cidade].filter((x) => x && String(x).trim()).join(" · ") || null;
 }
 
 const STATUS_PARADO = ["SUSPENSO", "ENCERRADO", "CANCELADO", "VENCIDO"];

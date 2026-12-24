@@ -9,6 +9,7 @@ import { InputNumero } from "@/components/ui/input-numero";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
 import { LABELS_RESPONSAVEL_PRAZO, LABELS_CANAL_NOTIFICACAO } from "@/lib/utils";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
@@ -41,19 +42,20 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
   const [descricao, setDescricao] = useState("");
   const [cor, setCor] = useState<string>(COR_PADRAO);
   const [etapas, setEtapas] = useState<Etapa[]>([]);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
+  const { limparTudo } = erros;
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro("");
+    limparTudo();
     const base = item ?? copiaDe;
     setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setCor(base?.cor ?? COR_PADRAO);
     setEtapas((Array.isArray(base?.etapas) ? base.etapas : []).map((e: any) => {
       const u = horasParaUnidade(Number(e.prazoHoras));
       return { _id: uid(), nome: e.nome, valor: u.valor, unidade: u.unidade, responsavel: e.responsavel, canal: e.canal, mensagem: e.mensagem ?? "" };
     }));
-  }, [aberto, item, copiaDe]);
+  }, [aberto, item, copiaDe, limparTudo]);
 
   function addEtapa() {
     setEtapas((p) => [...p, { _id: uid(), nome: "", valor: 24, unidade: "horas", responsavel: "COMPRADOR", canal: "WHATSAPP", mensagem: "" }]);
@@ -72,11 +74,16 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
   }
 
   async function salvar() {
-    if (!nome.trim()) { setErro("Informe o nome do modelo."); return; }
-    if (etapas.length === 0) { setErro("Adicione ao menos uma etapa."); return; }
-    if (etapas.some((e) => !e.nome.trim())) { setErro("Toda etapa precisa de um nome."); return; }
-    if (etapas.some((e) => !(e.valor > 0))) { setErro("O prazo de cada etapa precisa ser maior que zero."); return; }
-    setSalvando(true); setErro("");
+    // Tudo o que falta de uma vez, cada erro no seu campo
+    if (!erros.validar({
+      ...(!nome.trim() && { nome: "Informe o nome do modelo." }),
+      ...(!etapas.length && { etapas: "Adicione ao menos uma etapa." }),
+      ...Object.fromEntries(etapas.flatMap((e) => [
+        ...(!e.nome.trim() ? [[`nome-${e._id}`, "Informe o nome da etapa."]] : []),
+        ...(!(e.valor > 0) ? [[`prazo-${e._id}`, "O prazo deve ser maior que zero."]] : []),
+      ])),
+    })) return;
+    setSalvando(true);
     const r = await salvarCadastro("modelos-prazo", item?.id ?? null, {
       nome: nome.trim(), descricao: descricao.trim() || null, cor,
       etapas: etapas.map((e) => ({
@@ -84,7 +91,7 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
       })),
     });
     setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);
   }
 
@@ -95,15 +102,16 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
       largura="w-full sm:w-[60vw] sm:min-w-[520px] sm:max-w-[900px]"
       rodape={<>
         <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-        <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> {item ? "Salvar" : "Criar"}</Button>
+        <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >
-      <div className="space-y-4">
-        {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-4">
+        <ResumoDeErros />
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Modelo inativo: não aparece em “Adicionar etapas” nas OS até ser reativado. Prazos já abertos continuam.</p>}
 
         <FormGrid cols={2}>
-          <FormField label="Nome do modelo" required>
+          <FormField label="Nome do modelo" name="nome" required>
             <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Compra de Material" />
           </FormField>
           <FormField label="Cor de identificação">
@@ -131,13 +139,15 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
               <div key={e._id} className="border border-surface-border rounded-lg p-3 bg-white space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-50 text-primary-700 text-xs font-bold flex items-center justify-center shrink-0">{idx + 1}</span>
-                  <Input value={e.nome} onChange={(ev) => patchEtapa(e._id, { nome: ev.target.value })} placeholder="Nome da etapa" className="flex-1" />
+                  <FormField label={`Nome da etapa ${idx + 1}`} name={`nome-${e._id}`} rotuloOculto className="flex-1 min-w-0">
+                    <Input value={e.nome} onChange={(ev) => patchEtapa(e._id, { nome: ev.target.value })} placeholder="Nome da etapa" />
+                  </FormField>
                   <button type="button" onClick={() => mover(e._id, -1)} disabled={idx === 0} className="p-1.5 text-ink-muted hover:text-primary-600 disabled:opacity-30" aria-label="Subir etapa"><ArrowUp className="w-3.5 h-3.5" /></button>
                   <button type="button" onClick={() => mover(e._id, 1)} disabled={idx === etapas.length - 1} className="p-1.5 text-ink-muted hover:text-primary-600 disabled:opacity-30" aria-label="Descer etapa"><ArrowDown className="w-3.5 h-3.5" /></button>
-                  <button type="button" onClick={() => removerEtapa(e._id)} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label="Excluir etapa"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <button type="button" onClick={() => { erros.limpar(`nome-${e._id}`); erros.limpar(`prazo-${e._id}`); removerEtapa(e._id); }} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label="Excluir etapa"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
                 <FormGrid cols={3}>
-                  <FormField label="Prazo">
+                  <FormField label="Prazo" name={`prazo-${e._id}`} valor={e.valor}>
                     <div className="flex gap-1">
                       <InputNumero valor={e.valor} onChange={(v) => patchEtapa(e._id, { valor: v ?? 0 })} aria-label="Prazo da etapa" className="flex-1" />
                       <Select value={e.unidade} onChange={(ev) => patchEtapa(e._id, { unidade: ev.target.value as UnidadePrazo })} className="w-28">
@@ -165,11 +175,14 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
             ))}
           </div>
 
-          <Button type="button" variant="secondary" onClick={addEtapa} className="w-full justify-center border-dashed mt-2">
-            <Plus className="w-4 h-4" /> Adicionar etapa
-          </Button>
+          <FormField label="Etapas do prazo" name="etapas" valor={etapas.length} rotuloOculto className="mt-2">
+            <Button type="button" variant="secondary" onClick={addEtapa} className="w-full justify-center border-dashed">
+              <Plus className="w-4 h-4" /> Adicionar etapa
+            </Button>
+          </FormField>
         </div>
       </div>
+      </ErrosDoFormulario>
     </Drawer>
   );
 }

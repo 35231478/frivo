@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Boxes, DollarSign, Eye, PackagePlus, Tag } from "lucide-react";
+import { Boxes, DollarSign, Eye, History, PackagePlus, Tag } from "lucide-react";
 import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
 import { abrirEtiquetas, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
@@ -14,6 +14,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { PLANILHA } from "@/lib/planilha";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
   const temEstoque = useModulos().tem("estoque");
   const [reajuste, setReajuste] = useState<{ ids: string[]; limpar: () => void } | null>(null);
   const [kit, setKit] = useState<{ id: string; nome: string } | null>(null);
+  const [reajustesAbertos, setReajustesAbertos] = useState(false);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
   const veSaldo = temEstoque && pode("estoque", "visualizar");
@@ -55,7 +57,12 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
       <CadastroPadrao
         entidade="produtos" titulo={soKits ? "Kits de produtos" : "Produtos"}
         ajuda={soKits ? "Produtos vendidos juntos. O material padrão dos serviços também usa estes kits." : "Peças, materiais e kits usados nos serviços e nas vendas."}
-        filtroFixo={soKits ? SO_KITS : undefined} chamar={soKits ? NOME_DO_KIT : undefined}
+        chamar={soKits ? NOME_DO_KIT : undefined}
+        maisOpcoes={pode("configuracoes", "gerenciar") ? [
+          { id: "etiquetas", rotulo: "Etiquetas guardadas", icone: Tag, href: ROTA_ETIQUETAS, separar: true, dados: { "data-abrir-etiquetas": "" } },
+          { id: "reajustes", rotulo: "Reajustes de preço", icone: History, onClick: () => setReajustesAbertos(true), dados: { "data-abrir-reajustes": "" } },
+        ] : undefined}
+        filtroFixo={soKits ? SO_KITS : undefined}
         grupos={GRUPOS} outrosNovos={NOVO_KIT} esconder={esconder} recarregarQuando={versao}
         valoresDoNovo={(p) => (p.kit ? valoresDoKit(p.kit as KitGravado) : { formato: "SIMPLES" })}
         celula={(col, p) => {
@@ -90,12 +97,12 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
             depois: <ItemMenu id="etiqueta" icone={Tag} dados={{ "data-etiqueta-linha": p.id }} onClick={() => { fechar(); abrirEtiquetas([p.id]); }}>Gerar etiqueta</ItemMenu>,
           };
         }}
-        aviso={() => <HistoricoReajustes recarregar={recarregar} />}
         itensLote={[
           { id: "etiqueta", rotulo: "Gerar etiquetas", icone: Tag, aoEscolher: (ids) => abrirEtiquetas(ids) },
           ...(pode("configuracoes", "gerenciar") ? [{ id: "atualizar-preco", rotulo: "Atualizar preço de venda", icone: DollarSign, aoEscolher: (ids: string[], limpar: () => void) => setReajuste({ ids, limpar }) }] : []),
         ]}
       />
+      <HistoricoReajustes aberto={reajustesAbertos} onFechar={() => setReajustesAbertos(false)} recarregar={recarregar} />
       {kit && <SituacaoKit produto={kit} onFechar={() => setKit(null)} />}
       {reajuste && <ReajustePrecoDoLote ids={reajuste.ids} limpar={reajuste.limpar} onFechar={() => setReajuste(null)} recarregar={recarregar} />}
     </div>

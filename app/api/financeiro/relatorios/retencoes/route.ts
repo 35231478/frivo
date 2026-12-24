@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const sp = new URL(req.url).searchParams;
-  const r = await relatorioRetencoesDaEmpresa(guard.session.user.empresaId, { ano: sp.get("ano"), mes: sp.get("mes"), situacao: sp.get("situacao"), cliente: sp.get("cliente") });
+  const r = await relatorioRetencoesDaEmpresa(guard.session.user.empresaId, Object.fromEntries(sp));
   const formato = sp.get("formato");
   if (formato === "pdf" || formato === "csv") return exportarTabela(formato, tabelaRetencoes(r), guard.session.user, new Date());
   const corpo = gerarXlsx(planilhaRetencoes(r));

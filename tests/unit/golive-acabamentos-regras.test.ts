@@ -165,7 +165,7 @@ describe("d) PMOC: Renovar exige pmoc.criar — tela e rota", () => {
     const rota = fonte("app/api/pmocs/[id]/renovacao/route.ts");
     expect(rota.match(/exigirPermissao\("pmoc", "criar"\)/g)?.length).toBe(2);
     expect(rota).not.toContain('exigirPermissao("pmoc", "editar")');
-    expect(fonte("components/pmoc/pmoc-editor.tsx")).toContain('{pode("pmoc", "criar") && " Use “Renovar”');
+    expect(fonte("components/pmoc/pmoc-editor.tsx")).toContain('pode("pmoc", "criar") && " Use “Renovar”');
   });
 });
 

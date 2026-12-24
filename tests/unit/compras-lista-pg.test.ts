@@ -109,7 +109,14 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
     expect(await numeros({ q: "REF-9" })).toEqual(["PCI-1"]);
     expect(await numeros({ tipo: "SERVICO" })).toEqual(["PCI-2"]);
     const l = (await lista({ q: "4571" })).linhas[0];
-    expect(l).toMatchObject({ valor: 20, tipoCompra: "PRODUTO", data: HOJE, notas: [{ numero: "4571" }] });
+    expect(l).toMatchObject({ valor: 20, tipoCompra: "PRODUTO", data: HOJE, notas: [{ numero: "4571", serie: "1" }] });
+    // A NFS-e ligada à conta da compra de serviço também aparece e se acha pelo número; a da conta cancelada, não
+    const s = await prisma.pedidoCompraInterno.findFirstOrThrow({ where: { empresaId: "e1", numero: "PCI-2" } });
+    const conta = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-S", fornecedor: "Host", descricao: "x", valorTotal: 99.9, saldoRestante: 99.9, pedidoCompraId: s.id } });
+    await prisma.notaRecebida.create({ data: { empresaId: "e1", tipo: "NFSE", chave: "7".repeat(50), ambiente: "PRODUCAO", emitenteCnpj: "11222333000181", emitenteNome: "Host", numero: "6622519", serie: "5", dataEmissao: new Date(), valor: 99.9, contaPagarId: conta.id } });
+    expect((await lista({ q: "6622519" })).linhas.map((x) => [x.numero, x.notas])).toEqual([["PCI-2", [{ id: expect.any(String), numero: "6622519", serie: "5", servico: true }]]]);
+    await prisma.contaPagar.update({ where: { id: conta.id }, data: { status: "CANCELADO" } });
+    expect(await numeros({ q: "6622519" })).toEqual([]);
   });
 
   it("os recorrentes vêm antes das compras, e a página corta as duas como uma lista só", async () => {

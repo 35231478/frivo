@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import {
-  ROTULO_LADO_MENSAL, ROTULO_VER, VER_MENSAL, hrefCelulaMensal, hrefFluxoMensal, ladosDoVer, linhasDoMensal, parDaLinha, parDoGrupo, rotuloMesCurto, valorDoLado,
+  ROTULO_LADO_MENSAL, ROTULO_VER, VER_MENSAL, hrefCelulaMensal, hrefDoValorMensal, hrefFluxoMensal, ladosDoVer, linhasDoMensal, parDaLinha, parDoGrupo, rotuloMesCurto, valorDoLado,
   type CelulaMensal, type GrupoMensal, type MesFluxo, type Par, type VerMensal,
 } from "@/lib/financeiro/fluxo-mensal";
 import type { OpcaoChip } from "@/lib/financeiro/relacao-contas";
@@ -32,6 +32,11 @@ export interface FluxoMensalViewProps {
   /** Os centros de custo do filtro (null = todos) */
   centros: string[] | null;
   opcoesCentro: OpcaoChip[];
+  /** O valor de cada categoria no filtro das listas (o link dos valores) */
+  filtroDaCategoria: Record<string, string>;
+  /** As listas do previsto que a pessoa pode ver; sem elas, o valor abre a gaveta dos lançamentos */
+  podeReceber: boolean;
+  podePagar: boolean;
   /** O mês que o Diário abre ("AAAA-MM"): o de hoje no ano de hoje; senão, janeiro */
   mesDoDiario: string;
 }
@@ -40,7 +45,8 @@ type Grupo = "recebimentos" | "pagamentos";
 
 /**
  * Fluxo de caixa mensal (docs/fluxo-extrato/proposta.md, Parte 4.2): o ano, a conta, o centro de custo e o que mostrar, que
- * valem ao escolher; o gráfico dos doze meses e a tabela por categoria. Cada valor abre os lançamentos que o formam.
+ * valem ao escolher; o gráfico dos doze meses e a tabela por categoria. Como no Conta Azul, o valor é link: o realizado abre
+ * o Extrato e o previsto, Contas a receber ou a pagar, com o filtro que dá o mesmo total.
  */
 export function FluxoMensalView(p: FluxoMensalViewProps) {
   const router = useRouter();
@@ -66,14 +72,23 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
   ];
   // O Total fica preso à direita (globals.css): as colunas dele, uma ao lado da outra
   const ladoPreso = (chave: string, lado: (typeof lados)[number]) => (chave !== "total" ? undefined : lados.length > 1 ? lado : "");
-  /** `abre`: a linha tem lançamentos (o saldo e a diferença são conta de outras linhas) */
-  const celulas = (par: Par, chave: string, l: { rotulo: string; saida?: boolean; destaque?: boolean }, abre?: Omit<CelulaMensal, "lado" | "mes">) => lados.map((lado) => {
+  const daConta = contas ? p.escolhidas.join(",") : null;
+  const lista = (lado: "previsto" | "realizado", mes: string, abre: Omit<CelulaMensal, "lado" | "mes">, categorias: string[] | null) => {
+    if (lado === "previsto" && !(abre.tipo === "recebimentos" ? p.podeReceber : p.podePagar)) return null;
+    return {
+      href: hrefDoValorMensal({ ano: p.ano, contas: daConta, centros: p.centros }, { ...abre, lado, mes }, categorias, p.filtroDaCategoria),
+      lista: lado === "realizado" ? "Extrato" : abre.tipo === "recebimentos" ? "Contas a receber" : "Contas a pagar",
+    };
+  };
+  /** `abre`: a linha tem lançamentos (o saldo e a diferença são conta de outras linhas); `categorias`: as da linha (null = todas) */
+  const celulas = (par: Par, chave: string, l: { rotulo: string; saida?: boolean; destaque?: boolean }, abre?: Omit<CelulaMensal, "lado" | "mes">, categorias: string[] | null = null) => lados.map((lado) => {
     const v = valorDoLado(par, lado, l.saida), texto = valorSemMoeda(v);
     return (
       <td key={`${chave}-${lado}`} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", lado === "previsto" && lados.length > 1 ? "text-ink-muted" : "text-ink",
         l.destaque && v < 0 && "text-atrasado", lado === lados[0] && "border-l border-surface-border", chave === "total" && "bg-surface-alt")} data-mes={chave} data-lado={lado} data-total-preso={ladoPreso(chave, lado)}>
         {abre && lado !== "diferenca"
-          ? <ValorClicavel valor={v} texto={texto} rotulo={`${l.rotulo}, ${chave === "total" ? `total ${p.ano}` : rotuloMesCurto(chave)}, ${ROTULO_LADO_MENSAL[lado]}`} onAbrir={() => setCelula(hrefCelulaMensal({ ano: p.ano, contas, centros: p.centros }, { ...abre, lado, mes: chave }))} />
+          ? <ValorClicavel valor={v} texto={texto} rotulo={`${l.rotulo}, ${chave === "total" ? `total ${p.ano}` : rotuloMesCurto(chave)}, ${ROTULO_LADO_MENSAL[lado]}`} onAbrir={() => setCelula(hrefCelulaMensal({ ano: p.ano, contas, centros: p.centros }, { ...abre, lado, mes: chave }))}
+              abre={lista(lado, chave, abre, categorias)} />
           : texto}
       </td>
     );
@@ -123,7 +138,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
               const linhaCategoria = (categoria: string, recuo: string) => (
                 <tr key={`${grupo}-${categoria}`} data-categoria-mensal={categoria} data-grupo={grupo}>
                   <th scope="row" className={nome("bg-white font-normal text-ink-muted", cn(recuo, "py-1.5"))}>{categoria}</th>
-                  {colunas.map((c) => celulas(porCat(c.dados)[categoria] ?? { previsto: 0, realizado: 0 }, c.chave, { rotulo: categoria, saida: l.saida }, { tipo: grupo!, categoria }))}
+                  {colunas.map((c) => celulas(porCat(c.dados)[categoria] ?? { previsto: 0, realizado: 0 }, c.chave, { rotulo: categoria, saida: l.saida }, { tipo: grupo!, categoria }, [categoria]))}
                 </tr>
               );
               return (
@@ -142,7 +157,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
                       <Fragment key={chave}>
                         <tr className="font-medium" data-grupo-mensal={g.rotulo} data-grupo={grupo}>
                           <th scope="row" className={nome("bg-white", "pl-4 sm:pl-7 py-1.5")}>{botaoNivel(chave, g.rotulo, { "data-abrir-grupo-plano": g.rotulo })}</th>
-                          {colunas.map((c) => celulas(parDoGrupo(porCat(c.dados), g), c.chave, { rotulo: g.rotulo, saida: l.saida }, { tipo: grupo, grupo: g.rotulo }))}
+                          {colunas.map((c) => celulas(parDoGrupo(porCat(c.dados), g), c.chave, { rotulo: g.rotulo, saida: l.saida }, { tipo: grupo, grupo: g.rotulo }, g.categorias))}
                         </tr>
                         {abertos.has(chave) && g.categorias.map((c) => linhaCategoria(c, "pl-8 sm:pl-[3.75rem]"))}
                       </Fragment>

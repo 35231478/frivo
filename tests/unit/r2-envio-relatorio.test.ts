@@ -139,7 +139,7 @@ describe("a mensagem no e-mail", () => {
 
   it("o modelo de e-mail do relatório: editável em Modelos de e-mail, assunto com a empresa e o botão do link", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "RELATORIO_SERVICO")!;
-    expect(t).toMatchObject({ assunto: "Relatório de serviço · {{empresa_nome}}", corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" });
+    expect(t).toMatchObject({ assunto: "Relatório de serviço da OS {{numero_os}} · {{empresa_nome}}", corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" });
     expect(VARIAVEIS_DISPONIVEIS).toContain("mensagem_relatorio");
     expect(TEMPLATES_PADRAO.filter((x) => x.tipo === "RELATORIO_SERVICO")).toHaveLength(1);
   });
@@ -167,13 +167,13 @@ describe("pendência: cliente sem contato para receber relatório", () => {
   const base = { osSemTecnico: 0, osSemTecnicoId: null, atendimentosAtraso: 0, atividadesEsquecidas: 0, atividadeEsquecidaOsId: null } as unknown as DadosPendencias;
   const fora = (f: Record<string, unknown>) => ({ contasPagarHoje: 0, contasReceberHoje: 0, ...f });
 
-  it("um cliente: o nome dele e o toque abre a aba Comunicação; vários: o primeiro; sem dado: zero", () => {
+  it("um cliente: o nome dele e o toque abre a aba Comunicação; vários: a lista só com eles; sem dado: zero", () => {
     expect(PENDENCIAS.relatorioSemContato).toMatchObject({ area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio" });
     expect(itemPendencia("relatorioSemContato", { ...base, foraDoNumero: fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "cli9", relatorioSemContatoCliente: "Padaria Sol" }) }))
       .toMatchObject({ valor: 1, href: "/clientes/cli9/editar?aba=comunicacao", detalhe: "Padaria Sol" });
     expect(itemPendencia("relatorioSemContato", { ...base, foraDoNumero: fora({ relatoriosSemContato: 3, relatorioSemContatoClienteId: "cli1", relatorioSemContatoCliente: null }) }))
-      .toMatchObject({ valor: 3, href: "/clientes/cli1/editar?aba=comunicacao", detalhe: null });
-    expect(itemPendencia("relatorioSemContato", base)).toMatchObject({ valor: 0, href: "/clientes" });
+      .toMatchObject({ valor: 3, href: "/clientes?relatorio=sem_contato&perfil=todos&inativos=todos", detalhe: null });
+    expect(itemPendencia("relatorioSemContato", base)).toMatchObject({ valor: 0 });
   });
 
   it("entra no painel na área Operação para quem tem o escopo", () => {

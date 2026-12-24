@@ -2,7 +2,7 @@ import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, Packag
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
-  Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
+  Boxes, Building2, CalendarCheck, CalendarClock, CalendarOff, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
   BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, FileUp, DatabaseBackup, DoorClosed, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
@@ -73,7 +73,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo", termos: ["CNPJ", "logo", "logomarca", "endereço", "dados bancários", "responsável técnico", "ART", "CNAE", "inscrição"] },
           // 16/12: saiu do menu Comercial (certidões e documentos com validade); só com o módulo ligado
           { id: "documentos-empresa", href: "/documentos-empresa", pagina: true, icone: FileBadge, label: "Documentos da empresa", dica: "Certidões e documentos da empresa com validade", termos: ["certidão", "CND", "alvará", "licitação", "vencimento"] },
-          { id: "horario-comercial", href: "/configuracoes/horario-comercial", icone: CalendarClock, label: "Horário comercial", dica: "Dias e horas de expediente, usados no prazo de atendimento dos contratos", termos: ["expediente", "feriado", "horário"] },
+          { id: "horario-comercial", href: "/configuracoes/horario-comercial", icone: CalendarClock, label: "Horário comercial", dica: "Dias e horas de expediente, usados no prazo de atendimento dos contratos", termos: ["expediente", "horário"] },
+          { id: "feriados", href: "/configuracoes/feriados", icone: CalendarOff, label: "Feriados", dica: "Feriados municipais, estaduais e recessos, sem expediente", termos: ["recesso", "feriado", "ponto facultativo", "carnaval"] },
           // Loja de Módulos: a EMPRESA liga e desliga o que usa (acima do RBAC do usuário).
           // Mexer exige "Configurações › Gerenciar" — a mesma de quem cuida dos perfis de acesso.
           { id: "modulos", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Blocks, label: "Módulos", dica: "O que esta empresa usa do Frivo: ligar e desligar módulos", termos: ["ligar", "desligar", "estoque", "frota", "PMOC", "QR"] },

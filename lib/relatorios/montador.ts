@@ -6,6 +6,7 @@
  * Regras PURAS. Dinheiro é somado em centavos e quantidade em milésimos: o total é sempre a soma exata das linhas. Média
  * e percentual são contas sobre somas (valor ÷ quantidade), nunca média de médias.
  */
+import { formatosDaUrl, formatosParaUrl, limparFormatos, type FormatoColuna } from "@/lib/relatorios/formato";
 import type { ColunaTabela, LinhaTabela, RelatorioTabela, SecaoTabela } from "@/lib/relatorios/tabela";
 
 /** Um campo de texto ou de data: agrupa, filtra ou aparece como coluna do registro */
@@ -59,6 +60,8 @@ export interface Receita {
   totais: boolean;
   grafico: "barras" | "linhas" | null;
   ordem: { campo: string; dir: Direcao } | null;
+  /** O "Formatar" de cada coluna de valor (lib/relatorios/formato); sem nada, o do tipo */
+  formato?: Record<string, FormatoColuna>;
 }
 
 export const MAX_NIVEIS = 3;
@@ -68,7 +71,7 @@ export const MAX_COLUNAS_POR = 24;
 /** Até quantas barras o gráfico mostra */
 export const MAX_PONTOS = 31;
 
-export interface ColunaMontada { id: string; titulo: string; tipo: "texto" | "data" | "mes" | "valor" | "numero" | "percentual"; ajuda?: string; largura?: number }
+export interface ColunaMontada { id: string; titulo: string; tipo: "texto" | "data" | "mes" | "valor" | "numero" | "percentual"; ajuda?: string; largura?: number; formato?: FormatoColuna }
 export interface LinhaMontada {
   chave: string; rotulo: string; nivel: number; href?: string | null;
   celulas: (string | number | null)[];
@@ -167,7 +170,8 @@ export function receitaValida(campos: readonly Campo[], r: Receita): Receita {
   const temMedida = colunas.some((id) => ehMedida(porId.get(id)));
   const colunaPor = linhas.length && temMedida && r.colunaPor && !linhas.includes(r.colunaPor) && ehGrupo(porId.get(r.colunaPor)) ? r.colunaPor : null;
   const ordem = r.ordem && (colunas.includes(r.ordem.campo) || linhas.includes(r.ordem.campo)) ? r.ordem : null;
-  return { linhas, colunas, colunaPor, detalhe: !!linhas.length && r.detalhe && !colunaPor, totais: r.totais, grafico: temMedida ? r.grafico : null, ordem };
+  const formato = limparFormatos(r.formato, colunas.filter((id) => ehMedida(porId.get(id))));
+  return { linhas, colunas, colunaPor, detalhe: !!linhas.length && r.detalhe && !colunaPor, totais: r.totais, grafico: temMedida ? r.grafico : null, ordem, ...(formato && { formato }) };
 }
 
 /**
@@ -276,10 +280,12 @@ export function montarQuadro(campos: readonly Campo[], registros: readonly Regis
   };
   const linhas = agrupar(registros, 0, "");
 
+  const doFormato = (id: string) => receita.formato?.[id] && { formato: receita.formato[id] };
+  const daPor = medidas[0] && { tipo: medidas[0].tipo, ...doFormato(medidas[0].id) };
   const colunas: ColunaMontada[] = por
-    ? [...valoresPor.map((v) => ({ id: `por:${v.chave}`, titulo: v.rotulo, tipo: medidas[0].tipo })), ...(sobra ? [{ id: "por:outros", titulo: "Outros", tipo: medidas[0].tipo }] : []),
-      { id: "total", titulo: "Total", tipo: medidas[0].tipo }]
-    : cols.map((c) => (ehMedida(c) ? { id: c.id, titulo: c.titulo, tipo: c.tipo, ...(c.ajuda && { ajuda: c.ajuda }) } : { id: c.id, titulo: c.titulo, tipo: c.tipo, largura: c.largura }));
+    ? [...valoresPor.map((v) => ({ id: `por:${v.chave}`, titulo: v.rotulo, ...daPor })), ...(sobra ? [{ id: "por:outros", titulo: "Outros", ...daPor }] : []),
+      { id: "total", titulo: "Total", ...daPor }]
+    : cols.map((c) => (ehMedida(c) ? { id: c.id, titulo: c.titulo, tipo: c.tipo, ...(c.ajuda && { ajuda: c.ajuda }), ...doFormato(c.id) } : { id: c.id, titulo: c.titulo, tipo: c.tipo, largura: c.largura }));
   const totalCelulas = !receita.totais || !registros.length || !medidas.length ? null
     : por ? [...chavesPor.map((k) => (totalPor.get(k) ? medir(totalPor.get(k)!, medidas[0], totalPor.get(k)!) : 0)), medir(total, medidas[0], total)]
       : cols.map((c) => (ehMedida(c) ? medir(total, c, total) : null));
@@ -359,7 +365,7 @@ type Sp = Readonly<Record<string, string | undefined>>;
 const decodificar = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 export function receitaDaUrl(sp: Sp, padrao: Receita): Receita {
-  const [campo, dir] = (sp.ordem ?? "").split(":");
+  const [campo, dir] = (sp.ordem ?? "").split(":"), formato = formatosDaUrl(sp.fmt);
   return {
     linhas: sp.linhas !== undefined ? lista(sp.linhas) : padrao.linhas,
     colunas: sp.colunas !== undefined ? lista(sp.colunas) : padrao.colunas,
@@ -368,6 +374,7 @@ export function receitaDaUrl(sp: Sp, padrao: Receita): Receita {
     totais: sp.totais !== undefined ? sp.totais === "1" : padrao.totais,
     grafico: sp.grafico !== undefined ? (sp.grafico === "barras" || sp.grafico === "linhas" ? sp.grafico : null) : padrao.grafico,
     ordem: campo ? { campo, dir: dir === "desc" ? "desc" : "asc" } : padrao.ordem,
+    ...(formato && { formato }),
   };
 }
 export function receitaParaUrl(r: Receita, padrao: Receita): Record<string, string | null> {
@@ -380,6 +387,7 @@ export function receitaParaUrl(r: Receita, padrao: Receita): Record<string, stri
     totais: r.totais !== padrao.totais ? (r.totais ? "1" : "0") : null,
     grafico: r.grafico !== padrao.grafico ? r.grafico ?? "nao" : null,
     ordem: r.ordem && (r.ordem.campo !== padrao.ordem?.campo || r.ordem.dir !== padrao.ordem?.dir) ? `${r.ordem.campo}:${r.ordem.dir}` : null,
+    fmt: formatosParaUrl(r.formato) || null,
   };
 }
 /** Os valores marcados de cada pílula: `f_cliente=<valor>,<valor>` (cada valor codificado: o nome pode ter vírgula) */
@@ -392,7 +400,7 @@ export const filtrosParaUrl = (filtros: readonly FiltroMontado[]): Record<string
   Object.fromEntries(filtros.map((f) => [PREFIXO_FILTRO + f.id, marcadosParaUrl(f.marcados)]));
 
 /** Os parâmetros da receita no endereço: campos do relatório, não filtros */
-export const PARAMS_RECEITA = ["linhas", "colunas", "coluna", "detalhe", "totais", "grafico", "ordem"] as const;
+export const PARAMS_RECEITA = ["linhas", "colunas", "coluna", "detalhe", "totais", "grafico", "ordem", "fmt"] as const;
 
 /* ───────── O Exportar ───────── */
 
@@ -411,7 +419,7 @@ export function tabelaDoQuadro(q: QuadroMontado, o: { titulo: string; filtros: s
   const agrupado = q.titulos.length > 0;
   const colunas: ColunaTabela[] = [
     ...(agrupado ? [{ titulo: q.titulos.join(" › "), largura: 34 }] : []),
-    ...q.colunas.map((c, i) => ({ titulo: c.titulo, tipo: tipo(c.tipo), ...((c.largura || c.tipo === "data" || (!agrupado && i === 0)) && { largura: c.largura ?? (c.tipo === "data" ? 11 : 26) }) })),
+    ...q.colunas.map((c, i) => ({ titulo: c.titulo, tipo: tipo(c.tipo), ...(c.formato && { formato: c.formato }), ...((c.largura || c.tipo === "data" || (!agrupado && i === 0)) && { largura: c.largura ?? (c.tipo === "data" ? 11 : 26) }) })),
   ];
   const linhas: LinhaTabela[] = achatar(q.linhas).map((l) => {
     const celulas = l.celulas.map((v, i) => cel(v, q.colunas[i]));

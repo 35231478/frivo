@@ -351,7 +351,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(a.enviadoEm).toBeInstanceOf(Date);
     expect(await historico(x.id, "Confirmação do cliente pedida")).toEqual(["Confirmação do cliente pedida | por WhatsApp e e-mail: manutencao@hospital.com · WhatsApp (11) 96666-5555 | uA"]);
     const log = await prisma.emailLog.findFirst({ where: { empresaId: "e1", referenciaId: x.id } });
-    expect(log).toMatchObject({ para: "manutencao@hospital.com", assunto: email.subject, referenciaTipo: "OrdemServico", status: "ENVIADO" });
+    expect(log).toMatchObject({ para: "manutencao@hospital.com, copia@hospital.com", assunto: email.subject, referenciaTipo: "OrdemServico", status: "ENVIADO" });
   });
 
   it("chamado do portal: o pedido vai primeiro para quem abriu o chamado (e-mail e WhatsApp dele), tratado pelo nome; reenviar soma e mantém o MESMO link", async () => {
@@ -918,6 +918,13 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await periodo("2026-11-10T12:00:00.001Z")).toEqual(["t1:1:2"]);
     expect(await periodo(undefined, "2026-11-10T12:00:00Z")).toEqual(["t1:1:5"]);
     expect(await periodo("2027-01-01T00:00:00Z")).toEqual([]);
+
+    // O app informou que só o João foi na OS 2: a nota deixa de ser do outro técnico, como as horas e a comissão
+    await prisma.atividadeOs.update({ where: { id: dupla.a }, data: { presentesEm: new Date(), presentes: { create: [{ tecnicoId: "t1" }] } } });
+    expect((await avaliacoesPorTecnico("e1")).map((t) => [t.tecnicoId, t.avaliacoes, t.media])).toEqual([["t1", 3, 3.67]]);
+    // Sem a informação, contam os escolhidos
+    await prisma.atividadePresente.deleteMany({ where: { atividadeId: dupla.a } });
+    expect((await avaliacoesPorTecnico("e1")).map((t) => t.tecnicoId)).toEqual(["t1", "t2"]);
   });
 
   /* ───────── permissões ───────── */

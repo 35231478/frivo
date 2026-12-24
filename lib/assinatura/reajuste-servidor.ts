@@ -4,18 +4,20 @@
  * O dono agenda o valor novo e a data da 1ª fatura com ele (hoje + 30 em diante, depois do preço garantido e do desconto).
  * O cron diário manda o aviso por e-mail 30 dias antes e muda o valor no Asaas 7 dias antes, só nas faturas que vencem a
  * partir da data. Cada passo é marcado antes (reajusteAvisadoEm, reajusteAplicadoEm): dois crons ao mesmo tempo não avisam
- * nem mudam duas vezes. Se o Asaas recusar, a marca volta e a próxima execução tenta de novo. Nada apaga dado.
+ * nem mudam duas vezes. A fatura já gerada para a data muda no dia do aviso (./faturas-futuras). Se o Asaas recusar, a marca
+ * volta e a próxima execução tenta de novo. Nada apaga dado.
  */
 import { prisma } from "@/lib/prisma";
 import { baseUrl } from "@/lib/email";
 import { chaveDiaCivil, diaCivilDeChave, hojeDiaCivil } from "@/lib/fuso";
 import { ErroAssinatura } from "@/lib/assinatura/erro";
-import { gatewayAsaas } from "@/lib/assinatura/asaas";
+import { ErroAsaas, gatewayAsaas } from "@/lib/assinatura/asaas";
 import { BILLING_TYPE, centavosDoTexto, dataBR, reais, type FormaPagamento } from "@/lib/assinatura/regras";
 import { VALOR_MINIMO_FATURA_CENTAVOS, temDescontoNaFatura, valorComDesconto } from "@/lib/assinatura/cupons";
 import { registrarEvento, termosDaAssinatura } from "@/lib/assinatura/cupons-servidor";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { escaparHtml } from "@/lib/email-templates";
+import { acertarFaturasAPartirDe, acertarFaturasFuturas } from "@/lib/assinatura/faturas-futuras";
 import { APLICA_REAJUSTE_DIAS, AVISO_REAJUSTE_DIAS, motivoDaDataDoReajuste } from "@/lib/assinatura/reajuste";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,6 +113,12 @@ export async function cancelarReajuste(empresaId: string, autorNome: string | nu
     data: { reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null },
   });
   if (!tirou.count) throw new ErroAssinatura("O valor novo já foi para o Asaas: marque outro reajuste para voltar.", 409);
+  // A fatura já gerada com o valor novo volta ao de antes; se o Asaas recusar, o reajuste fica marcado e o dono tenta de novo
+  try { await acertarFaturasAPartirDe({ ...a, reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null }, a.reajusteEm); }
+  catch (e) {
+    await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, reajusteEm: null }, data: { reajusteCentavos: a.reajusteCentavos, reajusteEm: a.reajusteEm, reajusteAvisadoEm: a.reajusteAvisadoEm } });
+    throw e instanceof ErroAsaas ? new ErroAssinatura(e.message, e.status) : e;
+  }
   const data = chaveDiaCivil(a.reajusteEm);
   await registrarEvento(prisma, empresaId, "REAJUSTE", `Reajuste de ${dataBR(data)} cancelado: o valor continua ${reais(a.valorCentavos)}.`, autorNome);
   if (a.reajusteAvisadoEm) {
@@ -119,10 +127,13 @@ export async function cancelarReajuste(empresaId: string, autorNome: string | nu
   }
 }
 
-/** O cron diário: avisa 30 dias antes e muda o valor no Asaas 7 dias antes. */
+/**
+ * O cron diário: avisa 30 dias antes e muda o valor no Asaas 7 dias antes. No fim, depois dos avisos, a fatura já gerada para
+ * depois de uma mudança (reajuste avisado ou fim do desconto do cupom) passa ao preço da data dela.
+ */
 export async function reajustesDoDia(agora: Date = new Date(), enviar: EnviarEmail = enviarEmailDoFrivo) {
   const gw = gatewayAsaas();
-  if (!gw) return { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0 };
+  if (!gw) return { reajustesAvisados: 0, reajustesAplicados: 0, falhasReajuste: 0, faturasAcertadas: 0, falhasFaturas: 0 };
   const base = { reajusteEm: { not: null }, reajusteCentavos: { not: null }, reajusteAplicadoEm: null, asaasAssinaturaId: { not: null }, situacao: { not: "ISENTA" } };
   const include = { empresa: { select: { nome: true, nomeFantasia: true } }, plano: { select: { nome: true } } } as const;
 
@@ -159,5 +170,5 @@ export async function reajustesDoDia(agora: Date = new Date(), enviar: EnviarEma
       console.error("[assinatura] reajuste falhou", a.id, e instanceof Error ? e.message : e);
     }
   }
-  return { reajustesAvisados: avisados, reajustesAplicados: aplicados, falhasReajuste: falhas };
+  return { reajustesAvisados: avisados, reajustesAplicados: aplicados, falhasReajuste: falhas, ...(await acertarFaturasFuturas(agora)) };
 }

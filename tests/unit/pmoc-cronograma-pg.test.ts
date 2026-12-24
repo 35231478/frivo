@@ -530,11 +530,13 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     ]);
   });
 
-  it("equipamento TIRADO do plano e item EXCLUÍDO: as OS futuras saem da agenda no 'Reagendar'; o item que já gerou OS fica guardado (inativo)", async () => {
+  it("equipamento TIRADO do plano sai das OS futuras na hora; item EXCLUÍDO: as OS futuras saem da agenda no 'Reagendar'; o item que já gerou OS fica guardado (inativo)", async () => {
     const { id, itemId } = await publicado(["q1", "q2"], { intervaloMeses: 6 });
-    await chamar("equipamentos", "DELETE", { id, query: "equipamentoId=q2" });
-    expect((await reagendar(id)).json.resultado).toMatchObject({ retirados: 2, canceladas: 0 });
+    const tirado = await chamar("equipamentos", "DELETE", { id, query: "equipamentoId=q2" });
+    expect(tirado.json.retirada).toMatch(/^Saiu de 2 OS futuras do /);
     expect((await ordens(id)).map((o: any) => o.equipamentos)).toEqual([["q1"], ["q1"]]);
+    expect((await reagendar(id)).json.resultado).toMatchObject({ retirados: 0, canceladas: 0 }); // nada a acertar
+    expect(await prisma.pmocHistorico.count({ where: { pmocId: id, acao: "Equipamento retirado do plano: saiu das OS futuras" } })).toBe(1);
 
     const exc = await chamar("item", "DELETE", { id, itemId });
     expect(exc.json.cronograma).toMatchObject({ itens: [], semCronograma: ["q1"], previa: { cancelar: 2, retirar: 2 } });

@@ -7,8 +7,8 @@
  * Só quem pode ver custo e margem recebe isto (a rota confere). Nada vai à IA: é conta, não palpite.
  */
 import { prisma } from "@/lib/prisma";
-import { custoMedioMovel, type EntradaComCusto } from "@/lib/estoque/regras";
-import { entradaComCusto, MUDA_O_CUSTO_MEDIO } from "@/lib/estoque/custo";
+import { custoMedioMovel } from "@/lib/estoque/regras";
+import { entradasPorProduto, LANCAMENTOS_DO_CUSTO_MEDIO } from "@/lib/estoque/custo";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import {
   MESES_HISTORICO, ORCAMENTOS_MAX, margensParaOrcamento, type OrcamentoDecidido,
@@ -38,22 +38,14 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
 
   // O custo médio de cada produto NA DATA de cada orçamento: uma consulta só das entradas, a conta em memória
   const ids = [...new Set(os.flatMap((o) => o.produtos.filter((p) => !p.materialId && p.produtoId).map((p) => p.produtoId!)))];
-  const entradas = new Map<string, (EntradaComCusto & { data: Date })[]>();
-  if (ids.length) {
-    const movs = await prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, custoUnitario: { not: null }, OR: [...MUDA_O_CUSTO_MEDIO] },
-      orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-      select: { produtoId: true, data: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
-    });
-    for (const m of movs) {
-      const l = entradas.get(m.produtoId) ?? [];
-      l.push({ data: m.data, ...entradaComCusto(m) });
-      entradas.set(m.produtoId, l);
-    }
-  }
+  const entradas = entradasPorProduto(!ids.length ? [] : await prisma.movimentacaoEstoque.findMany({
+    where: { empresaId, produtoId: { in: ids }, OR: LANCAMENTOS_DO_CUSTO_MEDIO },
+    orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
+    select: { produtoId: true, data: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
+  }));
   const custoNaData = (produtoId: string, data: Date) => {
     const l = entradas.get(produtoId);
-    return l ? custoMedioMovel(l.filter((e) => e.data < data)) : null;
+    return l ? custoMedioMovel(l.filter((e) => e.mov.data < data)) : null;
   };
 
   const lista: OrcamentoDecidido[] = [];

@@ -33,6 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     comFinanceiro, comOrdens: ve("ordens"), comOrcamentos: ve("orcamentos"), comContratos: ve("contratos"),
     // a documentação da equipe não tem "visualizar": a tela dela exige "Documentos › Enviar ao cliente"
     comDocumentacao: ve("documentos", "enviar"),
+    comPmoc: ve("pmoc"), comProjetos: ve("projetos"),
     escopo: { ordens: filtroOrdens(u), orcamentos: filtroOrcamentos(u) },
   });
   return NextResponse.json({ eventos, maisAntigos, proximo });

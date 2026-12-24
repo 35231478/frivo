@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { forwardRef, useMemo, useState, type ReactNode } from "react";
 import { ATIVIDADES_MAX, OsAtividades } from "@/components/os/os-atividades";
@@ -61,6 +62,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
     return n ? `Visita ${n.numero} de ${n.total}` : atividades.find((a) => a.id === id)?.titulo ?? "";
   };
   // "Ver na visita": abre a visita (se recolhida) e leva até o equipamento
+  const [lugarDoConvite, setLugarDoConvite] = useState<HTMLElement | null>(null);
   const [foco, setFoco] = useState<{ atividadeId: string; equipamentoId: string; vez: number } | null>(null);
   const abrir = useMemo(() => {
     const deFora = abrirVisita ? { id: abrirVisita.id, vez: abrirVisita.vez * 2 + 1 } : null;
@@ -71,7 +73,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   return (
     <section
       ref={ref} data-painel-atividades data-atendimento-os data-destacado={destacado ? "" : undefined} aria-labelledby="titulo-atendimento-os" tabIndex={-1}
-      className={cn("bg-surface-page rounded-card border shadow-card scroll-mt-4 transition-shadow outline-none",
+      className={cn("bg-surface-page rounded-card border shadow-card transition-shadow outline-none", ABAIXO_DO_CABECALHO,
         destacado ? "border-acento ring-4 ring-acento/15" : "border-surface-border")}
     >
       <OsAtividades
@@ -101,8 +103,9 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         antesDaLista={<>
           <PrecisaDeVoce pendentes={pendentes} nomeDaVisita={nomeDaVisita}
             onVer={(atividadeId, equipamentoId) => setFoco((f) => ({ atividadeId, equipamentoId, vez: (f?.vez ?? 0) + 1 }))} />
-          <OsVisitas osId={os.id} onMudou={onMudou} />
+          <OsVisitas osId={os.id} onMudou={onMudou} lugarDoConvite={lugarDoConvite} />
         </>}
+        depoisDaLista={<div ref={setLugarDoConvite} className="empty:hidden" data-lugar-do-convite />}
         abrir={abrir}
         noCabecalho={(a) => {
           const l = visitaComAtendimento(a) ? atendimentos[a.id] : null;

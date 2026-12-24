@@ -57,21 +57,40 @@ export const MENSAGEM_ERRO_TOKEN_PORTAL: Record<ErroTokenPortal, string> = {
   usado: "Este link já foi usado. Se precisar, peça um novo em “Esqueci minha senha”.",
 };
 
+interface DadosDoToken { u: string; e: number; f: string; m?: string; c?: number }
+
+/** O conteúdo do link, quando a assinatura é nossa e ele é do PORTAL (o prazo e o uso não são conferidos aqui) */
+function lerTokenPortal(token: string): DadosDoToken | null {
+  const [corpo, assinatura] = String(token ?? "").split(".");
+  if (!corpo || !assinatura) return null;
+  const esperado = Buffer.from(assinar(corpo));
+  const recebido = Buffer.from(assinatura);
+  if (esperado.length !== recebido.length || !timingSafeEqual(esperado, recebido)) return null;
+  let dados: Partial<DadosDoToken> & { p?: string } = {};
+  try { dados = JSON.parse(Buffer.from(corpo, "base64url").toString("utf8")); } catch { return null; }
+  // Token de usuário interno (ou sem a marca do portal) NÃO entra aqui
+  if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return null;
+  return dados as DadosDoToken;
+}
+
+/**
+ * A empresa que mandou o link, também quando ele já venceu ou já foi usado: só para a tela mostrar a marca dela. A
+ * assinatura é conferida; link adulterado não diz empresa nenhuma, e isto nunca dá acesso.
+ */
+export async function empresaDoLinkPortal(token: unknown): Promise<string | null> {
+  const dados = typeof token === "string" && token ? lerTokenPortal(token) : null;
+  if (!dados) return null;
+  return (await prisma.contatoCliente.findUnique({ where: { id: dados.u }, select: { empresaId: true } }))?.empresaId ?? null;
+}
+
 /** Confere assinatura, validade, uso único, a marca do PORTAL e se o contato segue com acesso. */
 export async function verificarTokenPortal(token: string, agora = Date.now()): Promise<
   | { ok: true; contato: { id: string; nome: string; email: string }; convite: boolean }
   | { ok: false; erro: ErroTokenPortal }
 > {
-  const [corpo, assinatura] = String(token ?? "").split(".");
-  let dados: { u?: string; e?: number; f?: string; m?: string; p?: string; c?: number } = {};
-  try { dados = JSON.parse(Buffer.from(corpo ?? "", "base64url").toString("utf8")); } catch { /* inválido abaixo */ }
   const erro = (e: ErroTokenPortal) => ({ ok: false as const, erro: e });
-  if (!corpo || !assinatura) return erro("invalido");
-  const esperado = Buffer.from(assinar(corpo));
-  const recebido = Buffer.from(assinatura);
-  if (esperado.length !== recebido.length || !timingSafeEqual(esperado, recebido)) return erro("invalido");
-  // Token de usuário interno (ou sem a marca do portal) NÃO entra aqui
-  if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return erro("invalido");
+  const dados = lerTokenPortal(token);
+  if (!dados) return erro("invalido");
   if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
   const c = await prisma.contatoCliente.findFirst({
     // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia). Caçada PC3-2: nem com a

@@ -67,6 +67,20 @@ describe("O que levar — os materiais previstos de UMA OS", () => {
     expect(lista(materiaisPrevistosDaOs(os))).toEqual(["Capacitor 35uF:1:un", "Compressor rotativo 12.000 BTU:1:pç", "Suporte de condensadora:2:un"]);
   });
 
+  it("KIT de produtos vendido na OS entra aberto: a peça lançada vale como está, a sem material vem do cadastro; nunca o kit", () => {
+    const un = (id: string, nome: string, quantidade: number, unidade = "un") => ({ produtoId: id, nome, unidade, quantidade });
+    const kit = [un("pCap", "Capacitor 35uF", 1), un("pSup", "Suporte", 2), un("pMao", "Fita comum", 1, "rl")];
+    const linha = (materiais: ReturnType<typeof mat>[]) => produto({ descricao: "Kit instalação", quantidade: 2, produto: { id: "pKit", nome: "Kit instalação", unidade: "un" }, kit, materiais });
+    const sep = { estadoSeparacao: "SEPARADO" };
+    expect(lista(materiaisPrevistosDaOs([linha([mat("Capacitor 35uF", 2, { produtoId: "pCap", ...sep }), mat("Suporte", 3, { produtoId: "pSup", ...sep })])])))
+      .toEqual(["Capacitor 35uF:2:un", "Fita comum:2:rl", "Suporte:3:un"]);
+    // Uma peça já consumida sai da lista; as outras ficam (antes, uma consumida tirava o kit inteiro)
+    expect(lista(materiaisPrevistosDaOs([linha([mat("Capacitor 35uF", 2, { produtoId: "pCap", estadoSeparacao: "CONSUMIDO" }), mat("Suporte", 4, { produtoId: "pSup", ...sep })])])))
+      .toEqual(["Fita comum:2:rl", "Suporte:4:un"]);
+    // Sem nenhum material lançado (Estoque desligado): os itens do cadastro × a quantidade da linha
+    expect(lista(materiaisPrevistosDaOs([linha([])]))).toEqual(["Capacitor 35uF:2:un", "Fita comum:2:rl", "Suporte:4:un"]);
+  });
+
   it("linha já EXECUTADA e material que o estoque já deu como CONSUMIDO ou DEVOLVIDO não entram (já foi levado); SEPARADO entra", () => {
     const os = [
       servico({ executado: true, materiais: [mat("Filtro G4", 2, { produtoId: "pFiltro" })] }),

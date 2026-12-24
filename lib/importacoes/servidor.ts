@@ -528,7 +528,7 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   if (receita && !o.podeReceber) throw new ErroFila("Para criar receita, é preciso a permissão de Contas a receber.", 403);
   if (o.recusarParecido) {
     if (det.encontrados.some((x) => !o.recusarParecido!.has(x.id))) throw new ErroParecido("Já existe conta parecida.", 409);
-    if (det.duplicadas.length) throw new ErroParecido("A nota já está em Notas de compra.", 409);
+    if (det.duplicadas.length) throw new ErroParecido("A nota já está em Notas de compras.", 409);
   }
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centroCustoId: string | null;
   try {

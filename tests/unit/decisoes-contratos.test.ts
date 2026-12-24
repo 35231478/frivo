@@ -93,7 +93,7 @@ describe("D14: a regra é uma só (lista, cards e painel inicial)", () => {
     expect(pagina).toContain("@/lib/contratos/vigencia");
     expect(pagina).toMatch(/const vencido = contratoVencido\(c, agora\)/);
     // item 4: a contagem e o valor de cada cartão saem da MESMA consulta (somaDe), sobre a regra de lib/contratos/vigencia
-    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade"\], where: \{ empresaId, \.\.\.cond \}, _sum: \{ valorMensal: true \}, _count: \{ _all: true \} \}\)/);
+    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade", "intervaloMeses"\], where: \{ empresaId, \.\.\.cond \}, _sum: \{ valorMensal: true \}, _count: \{ _all: true \} \}\)/);
     expect(pagina).toMatch(/somaDe\(condContratoAtivo\(\)\)/);
     expect(pagina).toMatch(/somaDe\(condContratoVencido\(agora\)\)/);
     expect(pagina).toMatch(/somaDe\(condContratoVencendo\(diasAviso, agora\)\)/);

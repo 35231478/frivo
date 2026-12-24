@@ -274,5 +274,20 @@ describe.skipIf(!URL_PG)("Cotação de compra e pedido recorrente (PostgreSQL re
     como(permissoesTotais(), "uB", "e2", "ADMIN");
     expect((await chamar("compras/recorrentes/[id]", "PUT", regra({ fornecedorId: null, compradorId: null, itens: [{ descricao: "x", quantidade: 1 }] }), { id: gas.id })).status).toBe(404);
     expect((await chamar("compras/recorrentes/[id]/[acao]", "POST", undefined, { id: gas.id, acao: "gerar" })).status).toBe(404);
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: gas.id })).status).toBe(404);
+  });
+
+  it("excluir a regra: só Compras › Gerenciar; os pedidos gerados continuam, soltos dela", async () => {
+    const gas = await prisma.pedidoCompraRecorrencia.findFirst({ where: { empresaId: "e1", nome: "Gás do mês (novo)" } });
+    const gerados = (await prisma.pedidoCompraInterno.findMany({ where: { recorrenciaId: gas.id }, select: { id: true } })).map((p: any) => p.id);
+    expect(gerados.length).toBeGreaterThan(0);
+    como(montarPermissoes({ compras: ["visualizar"] }), "uTec");
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: gas.id })).status).toBe(403);
+    gestor();
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: gas.id })).status).toBe(200);
+    expect(await prisma.pedidoCompraRecorrencia.count({ where: { id: gas.id } })).toBe(0);
+    expect(await prisma.pedidoCompraRecorrenciaItem.count({ where: { recorrenciaId: gas.id } })).toBe(0);
+    expect(await prisma.pedidoCompraInterno.count({ where: { id: { in: gerados }, recorrenciaId: null } })).toBe(gerados.length);
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: gas.id })).status).toBe(404);
   });
 });

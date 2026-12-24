@@ -18,7 +18,7 @@
  */
 import { z } from "zod";
 import { DURACAO_PADRAO_MIN, PASSO_MIN, minutosDeDeslocamento, temCoordenada } from "@/lib/calendario/sugestao-horario";
-import { JORNADA_PADRAO, type Expediente, type Jornada } from "@/lib/atendimento/prazo";
+import { expedienteDoDia, JORNADA_PADRAO, type Expediente, type Jornada } from "@/lib/atendimento/prazo";
 
 export const LIMITE_DIAS = 31;
 /** Folga entre dois locais diferentes quando falta coordenada (min); a empresa troca em Horário comercial */
@@ -56,13 +56,13 @@ const temAlgum = (j: Jornada) => j.some(Boolean);
 
 /** O expediente do dia: o da jornada; sem expediente nesse dia, o padrão (a fila precisa de um fim) */
 function expedienteDo(dia: string, jornada: Jornada): Expediente {
-  return jornada[diaDaSemana(dia)] ?? JORNADA_PADRAO[diaDaSemana(dia)] ?? { inicio: 8 * 60, fim: 18 * 60 };
+  return expedienteDoDia(jornada, dia) ?? jornada[diaDaSemana(dia)] ?? JORNADA_PADRAO[diaDaSemana(dia)] ?? { inicio: 8 * 60, fim: 18 * 60 };
 }
 
 /** O próximo dia, depois de `dia`, com expediente na jornada */
 export function proximoDiaUtil(dia: string, jornada: Jornada): string {
   const j = temAlgum(jornada) ? jornada : JORNADA_PADRAO;
-  for (let i = 1; i <= 7; i++) { const d = somarDias(dia, i); if (j[diaDaSemana(d)]) return d; }
+  for (let i = 1; i <= 60; i++) { const d = somarDias(dia, i); if (expedienteDoDia(j, d)) return d; }
   return somarDias(dia, 1);
 }
 

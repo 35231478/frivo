@@ -131,7 +131,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
   }, [carregarLista, carregarConversa, abertaId]);
 
   return (
-    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] xl:grid-cols-[var(--largura-lista)_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[30rem]" data-atendimento
+    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] xl:grid-cols-[var(--largura-lista)_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[30rem]" data-atendimento data-cartao-conversa
       style={{ "--largura-lista": `${larguraLista.largura}px` } as React.CSSProperties} data-largura-lista={larguraLista.largura}>
       {/* 1. As conversas */}
       <aside className={cn("relative flex flex-col min-h-0 border-r border-surface-border", abertaId && "hidden lg:flex")} data-lista-conversas>
@@ -148,7 +148,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
               </button>
             )}
           </label>
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtro das conversas">
+          <div className="flex flex-wrap gap-1.5 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[&>*]:shrink-0" role="tablist" aria-label="Filtro das conversas">
             {FILTROS.map((f) => {
               const n = contagens && f !== "encerradas" ? contagens[f as keyof Contagens] : null;
               // "Em alarme" (PR 5) só aparece quando há conversa em alarme (ou quando é o filtro escolhido)
@@ -242,7 +242,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
         <>
           {painelAberto && <div className="xl:hidden fixed inset-0 z-40 bg-black/30" onClick={() => setPainelAberto(false)} aria-hidden />}
           <aside className={cn("min-h-0 overflow-y-auto border-l border-surface-border bg-white",
-            painelAberto ? "fixed z-50 inset-y-0 right-0 w-[min(22rem,92vw)] shadow-2xl xl:static xl:w-auto xl:shadow-none xl:z-auto" : "hidden xl:block")} data-painel-contato>
+            painelAberto ? "fixed z-50 inset-y-0 right-0 w-[min(22rem,92vw)] pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)] shadow-2xl xl:p-0 xl:static xl:w-auto xl:shadow-none xl:z-auto" : "hidden xl:block")} data-painel-contato>
             <PainelContato d={detalhe} aoFechar={() => setPainelAberto(false)} aoMudar={recarregarTudo} />
           </aside>
         </>
@@ -343,9 +343,9 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
             {temNome(c) && `${c.telefoneFormatado} · `}{c.situacao !== "ABERTA" ? "encerrada" : c.atendenteNome ? `em atendimento por ${c.atendenteNome}` : "sem atendente"}
           </p>
         </div>
-        {/* No celular, só o ícone: o nome e o telefone precisam do espaço */}
-        {pode.assumir && <Button size="sm" onClick={() => acao("assumir")} loading={ocupado} aria-label="Assumir" title="Assumir" data-acao="assumir"><Hand className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Assumir</span></Button>}
-        {pode.reabrir && <Button size="sm" onClick={() => acao("reabrir")} loading={ocupado} aria-label="Reabrir" title="Reabrir" data-acao="reabrir"><RotateCcw className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Reabrir</span></Button>}
+        {/* No celular, Assumir e Reabrir ficam embaixo, com o nome escrito: o nome e o telefone precisam do espaço aqui */}
+        {pode.assumir && <Button size="sm" className="max-lg:hidden" onClick={() => acao("assumir")} loading={ocupado} data-acao="assumir"><Hand className="w-4 h-4" aria-hidden />Assumir</Button>}
+        {pode.reabrir && <Button size="sm" className="max-lg:hidden" onClick={() => acao("reabrir")} loading={ocupado} data-acao="reabrir"><RotateCcw className="w-4 h-4" aria-hidden />Reabrir</Button>}
         <button type="button" onClick={aoAbrirPainel} className="xl:hidden p-2 text-ink-muted touch-target" aria-label="Contato e atendimento" data-abrir-painel>
           <Info className="w-5 h-5" />
         </button>
@@ -381,6 +381,13 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
 
       {/* Responder */}
       <footer className="border-t border-surface-border bg-white p-2">
+        {(pode.assumir || pode.reabrir) && (
+          <div className="lg:hidden flex items-center justify-between gap-2 px-2 pb-2" data-assumir-celular>
+            <p className="text-xs text-ink-muted">{pode.reabrir ? "Conversa encerrada." : podeEscrever && !c.atendenteId ? "Responder assume a conversa." : "Sem atendente."}</p>
+            {pode.assumir && <Button variant="outline" onClick={() => acao("assumir")} loading={ocupado} data-acao-celular="assumir"><Hand className="w-4 h-4" aria-hidden />Assumir</Button>}
+            {pode.reabrir && <Button variant="outline" onClick={() => acao("reabrir")} loading={ocupado} data-acao-celular="reabrir"><RotateCcw className="w-4 h-4" aria-hidden />Reabrir</Button>}
+          </div>
+        )}
         {bloqueio || !d.janela.aberta ? (
           <div className="flex flex-wrap items-center gap-2 px-2 py-1">
             <p className="flex flex-1 min-w-[12rem] items-start gap-2 py-1 text-sm text-ink-muted" data-sem-resposta>
@@ -396,7 +403,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
           </div>
         ) : (
           <>
-            {!c.atendenteId && <p className="px-2 pb-1 text-xs text-ink-muted" data-dica-assumir>Responder assume a conversa.</p>}
+            {!c.atendenteId && <p className={cn("px-2 pb-1 text-xs text-ink-muted", pode.assumir && "max-lg:hidden")} data-dica-assumir>Responder assume a conversa.</p>}
             <div className="flex items-end gap-2">
               <input ref={arquivo} type="file" className="hidden" data-campo-arquivo
                 accept="image/jpeg,image/png,audio/*,video/mp4,video/3gpp,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/plain"

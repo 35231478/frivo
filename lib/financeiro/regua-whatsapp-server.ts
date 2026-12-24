@@ -94,7 +94,7 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
     where: { id: contaReceberId, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, whatsappFaturamento: true } },
-      recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } },
+      recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
     },
   });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };

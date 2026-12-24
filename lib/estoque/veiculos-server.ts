@@ -81,6 +81,8 @@ export interface ItemDoVeiculo {
   produtoId: string; codigo: number | null; nome: string; unidade: string; ativo: boolean;
   /** null = sem contagem aprovada do veículo: o saldo não é conhecido */
   saldo: number | null;
+  /** Sem contagem: o que foi registrado no veículo (entrou − saiu, nunca menos que zero) */
+  registrado?: number;
   contadoEm: Date | null;
   /** Depois da contagem (ou desde sempre, sem contagem) */
   entrou: number; saiu: number;
@@ -132,10 +134,11 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
     const entrou = arred(transf.filter((t) => t.produtoId === p.id && depois(t.criadoEm) && Number(t.quantidade) > 0).reduce((s, t) => s + Number(t.quantidade), 0));
     const voltou = transf.filter((t) => t.produtoId === p.id && depois(t.criadoEm) && Number(t.quantidade) < 0).reduce((s, t) => s - Number(t.quantidade), 0);
     const usado = usos.filter((u) => u.produtoId === p.id && depois(u.criadoEm)).reduce((s, u) => s + Number(u.quantidade), 0);
+    const saiu = arred(voltou + usado), saldo = saldos.get(p.id) ?? null;
     return {
       produtoId: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, ativo: p.ativo,
-      saldo: saldos.get(p.id) ?? null, contadoEm: base?.em ?? null,
-      entrou, saiu: arred(voltou + usado), saldoEmpresa: Number(p.saldo),
+      saldo, ...(saldo == null && { registrado: Math.max(0, arred(entrou - saiu)) }), contadoEm: base?.em ?? null,
+      entrou, saiu, saldoEmpresa: Number(p.saldo),
     };
   });
   const transferencias: TransferenciaDoVeiculo[] = recentes.map((r) => ({
@@ -161,7 +164,7 @@ export interface DadosTransferencia {
  * saldo conhecido do veículo (409). Sem contagem do veículo o saldo não é conhecido e a volta é aceita.
  */
 export async function transferirManual(empresaId: string, usuarioId: string, d: DadosTransferencia, db: typeof prisma = prisma) {
-  if (!(await controlaEstoqueVeiculo(empresaId, db))) throw new ErroTransferencia(409, "O estoque do veículo está desligado (Configurações › Preferências).");
+  if (!(await controlaEstoqueVeiculo(empresaId, db))) throw new ErroTransferencia(409, "O estoque do veículo está desligado (Configurações › Conferência e estoque).");
   if (!(Number.isFinite(d.quantidade) && d.quantidade > 0)) throw new ErroTransferencia(400, "A quantidade precisa ser maior que zero.");
   const [veiculo, produto] = await Promise.all([
     db.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true, status: true } }),

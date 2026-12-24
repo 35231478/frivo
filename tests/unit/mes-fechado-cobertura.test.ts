@@ -15,6 +15,7 @@ const ISENTOS: Record<string, string> = {
   "app/(dashboard)/financeiro/contas-pagar/page.tsx": "só marca a vencida (status), que não conta na competência",
   "app/api/contas-receber/[id]/boleto/route.ts": "só a situação do boleto; a competência é fixada antes de o vencimento mudar (fixarCompetenciaFechada)",
   "app/api/contas-receber/[id]/notificar/route.ts": "só a data do aviso ao cliente",
+  "lib/compras/conciliacao-server.ts": "só a compra a que a conta da nota pertence; competência, valor e vencimento não mudam",
   "lib/importacao/receitas-server.ts": "a receita nasce, é estornada e excluída pelas funções que têm a trava; aqui, só a ligação com o contrato",
   "lib/financeiro/boleto-conferir-server.ts": "só os códigos e a situação do boleto; o que o banco recebeu sempre entra",
   "lib/financeiro/boleto-pedido-server.ts": "só o pedido ao banco, os códigos e a situação do boleto; competência, valor e vencimento da conta não mudam",

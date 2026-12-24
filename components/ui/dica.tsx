@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { alvoPortal } from "@/lib/ui/portal";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { rolagemMoveAncora } from "@/lib/ui/flutuante";
 
 /** Largura máxima do balão; no celular encolhe para caber na tela */
 const LARGURA = 264;
@@ -102,12 +103,13 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
     document.addEventListener("pointerdown", fora, true);
     document.addEventListener("keydown", tecla, true);
-    window.addEventListener("scroll", fechar, true);
+    const rolar = (e: Event) => { if (rolagemMoveAncora(e, ancora())) fechar(); };
+    window.addEventListener("scroll", rolar, true);
     window.addEventListener("resize", fechar);
     return () => {
       document.removeEventListener("pointerdown", fora, true);
       document.removeEventListener("keydown", tecla, true);
-      window.removeEventListener("scroll", fechar, true);
+      window.removeEventListener("scroll", rolar, true);
       window.removeEventListener("resize", fechar);
     };
   }, [aberta]);

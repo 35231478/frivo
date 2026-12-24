@@ -49,7 +49,7 @@ export async function valoresVigentes(db: Db, contratos: readonly { id: string; 
   const atual = new Map(contratos.map((c) => [c.id, Number(c.valorMensal ?? 0)]));
   const reajustes = contratos.length ? await db.reajusteContrato.findMany({
     where: { contratoId: { in: contratos.map((c) => c.id) }, situacao: "APLICADO", desfeitoEm: null, anoReferencia: { not: null }, mesReferencia: { not: null } },
-    select: { contratoId: true, anoReferencia: true, mesReferencia: true, valorAnterior: true, valorNovo: true, data: true, contrato: { select: { periodicidade: true, nfseReferencia: true } } },
+    select: { contratoId: true, anoReferencia: true, mesReferencia: true, valorAnterior: true, valorNovo: true, data: true, contrato: { select: { periodicidade: true, intervaloMeses: true, nfseReferencia: true } } },
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
   }) : [];
   const centavos = (v: unknown) => Math.round(Number(v) * 100);

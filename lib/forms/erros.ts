@@ -129,6 +129,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function numeroDigitado(v: string): number | null {
   let t = v.trim().replace(/^R\$\s*/i, "").replace(/\s/g, "").replace(/%$/, "");
   if (!t) return null;
+  // A vírgula no começo ou no fim: ",5" é 0,5 e "5," é 5
+  t = t.replace(/^(-?)([.,]\d)/, "$10$2").replace(/(\d)[.,]$/, "$1");
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
   // Milhar nunca começa com zero: "0.369" é 0,369 (antes virava 369)
   else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");

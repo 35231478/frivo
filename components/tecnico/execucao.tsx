@@ -1,5 +1,6 @@
 "use client";
 
+import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
 import { SombraRolagem } from "@/components/tecnico/sombra-rolagem";
@@ -270,7 +271,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
   const [conferindo, setConferindo] = useState(false);
   const aConferir = rapida.fotos.length;
   // "A caminho" / "Cheguei" (antes de chegar) e "Retomar" (pausada): os mesmos toques do card e da faixa
-  const chegada = useAcoesDeChegada(c, depoisDeChegar);
+  const chegada = useAcoesDeChegada(c, depoisDeChegar, osJaComecou(x.atividade.status, x.avisos));
   const { retomar, gravando: retomando } = useRetomar(x, registrar);
   // T5: a linha arrastada para a esquerda revela "Desvincular" (vinculado em campo) ou "Não atendido" (previsto)
   const desvincular = useDesvincular({ r, x, registrar });
@@ -318,6 +319,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
     somenteConsulta: !usuario.podeGravar,
+    inicioBloqueado: chegada.inicioBloqueado,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { salvarCadastro, type EditorCadastroProps, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
@@ -58,14 +59,15 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
   // "" = automático (pelo tipo base)
   const [icone, setIcone] = useState<Icone | "">("");
   const [salvo, setSalvo] = useState<ItemCadastroTela | null>(null);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
+  const { limparTudo } = erros;
   const [salvando, setSalvando] = useState(false);
   const [formOpts, setFormOpts] = useState<FormOpt[]>([]);
   const [tiposOs, setTiposOs] = useState<TipoOsOpt[]>([]);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro(""); setAba("geral"); setSalvo(null);
+    limparTudo(); setAba("geral"); setSalvo(null);
     setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? "");
     setIcone(iconeValido(item?.icone) ?? "");
   }, [aberto, item]);
@@ -81,11 +83,11 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
   const fechar = () => (salvo ? onSalvo(salvo) : onFechar());
 
   async function salvarGeral() {
-    if (!nome.trim()) { setErro("Nome do tipo de equipamento é obrigatório."); return; }
-    setSalvando(true); setErro("");
+    if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome do equipamento." })) return;
+    setSalvando(true);
     const r = await salvarCadastro("tipos-equipamento", atual?.id ?? null, { nome: nome.trim(), descricao: descricao.trim() || null, icone: icone || null });
     setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.ok) { erros.erroDaApi(r); return; }
     if (atual) { onSalvo(r.item); return; }
     setSalvo(r.item); setAba("checklist"); // tipo novo: segue para montar o checklist
   }
@@ -105,13 +107,14 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
         <Button type="button" variant="secondary" onClick={fechar}>Fechar</Button>
       )}
     >
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-4">{erro}</div>}
+      <ErrosDoFormulario valor={erros}>
+      <ResumoDeErros className="mb-4" />
       {atual && atual.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2 mb-4">Tipo inativo: não aparece para novos equipamentos até ser reativado.</p>}
       {salvo && aba === "checklist" && <p className="text-sm bg-success-50 border border-success-200 text-success-700 rounded-lg px-3 py-2 mb-4">Tipo criado. Monte o checklist abaixo (ou feche).</p>}
 
       {aba === "geral" ? (
-        <div className="space-y-4">
-          <FormField label="Nome do equipamento" required>
+        <div ref={erros.ref} className="space-y-4">
+          <FormField label="Nome do equipamento" name="nome" required>
             <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Split, Chiller, VRF" maxLength={120} />
           </FormField>
           <FormField label="Observações">
@@ -126,6 +129,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
       ) : (
         <FormulariosVinculados equipId={atual.id} formOpts={ativos(formOpts)} tiposOs={ativos(tiposOs)} />
       )}
+      </ErrosDoFormulario>
     </Drawer>
   );
 }

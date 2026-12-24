@@ -1,13 +1,17 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Ban, CheckCircle2, ChevronRight, Pencil, Users, UsersRound } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
+import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
+import { CheckboxLinha, CheckboxPagina, SelecaoMassaProvider, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { CampoBusca, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -49,6 +53,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
   itens: EquipeLinha[]; total: number; filtros: FiltrosEquipes; resumo: { ativas: number; inativas: number }; podeGerenciar: boolean;
 }) {
   const { busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "equipes", qAtual: f.q, rota: "/equipes" });
+  const massa = useAcoesMassaDisponiveis("equipes");
   const router = useRouter();
   const caminho = usePathname();
   const sp = useSearchParams();
@@ -75,6 +80,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
   const vazio = <span className="text-ink-subtle">—</span>;
 
   return (
+    <SelecaoMassaProvider entidade="equipes" idsPagina={itens.map((e) => e.id)} total={total}>
     <div className="space-y-3" data-listagem-equipes>
       <CabecalhoLista
         titulo="Equipes" total={total} carregando={pendente}
@@ -95,12 +101,14 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
             <BarraDaLista esquerda={<ContadoresLista contadores={contadores} />} />
             {f.q || f.status !== "ativa"
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez icone={UsersRound} frase="Nenhuma equipe cadastrada." acao={podeGerenciar && <AcaoVazio rotulo="Nova equipe" onClick={() => setMontando(true)} />} />}
+              : <PrimeiraVez icone={UsersRound} frase={fraseVazia("equipe", { feminino: true, inativos: resumo.inativas })} acao={podeGerenciar && <AcaoVazio rotulo="Nova equipe" onClick={() => setMontando(true)} />} />}
           </div>
         ) : (
           <>
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden" data-visao="mobile">
               <BarraDaLista esquerda={<ContadoresLista contadores={contadores} />} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: ordenar }} />
               <div className="divide-y divide-surface-border">
                 {itens.map((e) => {
                   const href = ficha(e.id);
@@ -109,7 +117,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                       <span className="mt-1.5"><Marca e={e} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
-                          <span className="font-semibold text-ink leading-tight break-words">{e.nome}</span>
+                          <span className="min-w-0 font-semibold text-ink leading-tight">{e.nome}</span>
                           {href && <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" aria-hidden />}
                         </span>
                         <span className="block text-xs text-ink-muted truncate mt-0.5">{e.lider ? `Líder: ${e.lider}` : "Sem líder"}</span>
@@ -118,10 +126,15 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                       </span>
                     </>
                   );
-                  const classe = cn("flex items-start gap-3 p-3", !e.ativa && "opacity-60");
-                  return href
-                    ? <Link prefetch={false} key={e.id} href={href} data-equipe-id={e.id} className={cn(classe, "active:bg-surface-alt")}>{corpo}</Link>
-                    : <div key={e.id} data-equipe-id={e.id} className={classe}>{corpo}</div>;
+                  const classe = cn("flex min-w-0 flex-1 items-start gap-3 p-3", !e.ativa && "opacity-60");
+                  return (
+                    <div key={e.id} data-equipe-id={e.id} className="flex items-stretch">
+                      {massa && <div className="pl-3 pt-3"><CheckboxLinha id={e.id} rotulo={e.nome} /></div>}
+                      {href
+                        ? <Link prefetch={false} href={href} className={cn(classe, "active:bg-surface-alt")}>{corpo}</Link>
+                        : <div className={classe}>{corpo}</div>}
+                    </div>
+                  );
                 })}
               </div>
             </div>
@@ -130,7 +143,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                 tela="equipes" className="bg-white border border-surface-border rounded-card overflow-hidden" atributos={{ "data-tabela-equipes": true }}
                 ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: ordenar }}
                 barra={<ContadoresLista contadores={contadores} />}
-                colunas={COLUNAS}
+                colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []), ...COLUNAS]}
                 linhas={itens.map((e) => {
                   const href = ficha(e.id);
                   const nome = <><Marca e={e} /><span className={cn(PLANILHA.nome, "truncate")}>{e.nome}</span></>;
@@ -138,6 +151,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                     id: e.id, atributos: { "data-equipe-id": e.id }, classe: e.ativa ? undefined : "opacity-60", href,
                     titulos: { equipe: e.nome, lider: e.lider ?? undefined, membros: e.membros.join(", ") || undefined, veiculos: e.veiculos.join(", ") || undefined },
                     celulas: {
+                      sel: massa ? <CheckboxLinha id={e.id} rotulo={e.nome} /> : null,
                       equipe: href
                         ? <Link prefetch={false} href={href} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
                         : <span className="flex items-center gap-2 min-w-0">{nome}</span>,
@@ -160,5 +174,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
       <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
       <GavetaEquipes aberto={montando} onFechar={() => { setMontando(false); router.refresh(); }} podeGerenciar={podeGerenciar} />
     </div>
+    <BarraAcoesMassa />
+    </SelecaoMassaProvider>
   );
 }

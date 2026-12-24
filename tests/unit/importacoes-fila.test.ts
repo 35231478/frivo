@@ -74,7 +74,7 @@ describe("Importações: as regras da fila", () => {
     expect(tituloDoDocumento("boleto.pdf", leitura())).toBe("NUVEMCONTA Sistemas Ltda");
     expect(tituloDoDocumento("boleto.pdf", null)).toBe("boleto.pdf");
     expect(textoDuplicada({ tipo: "conta", numero: "CP-0042", valor: 10, vencimento: null, motivo: "boleto" })).toBe("A conta CP-0042 tem o mesmo boleto.");
-    expect(textoDuplicada({ tipo: "nota", numero: "4800", valor: 10, vencimento: null, motivo: "chave" })).toBe("A NF-e 4800 de Notas de compra tem a mesma chave da NF-e.");
+    expect(textoDuplicada({ tipo: "nota", numero: "4800", valor: 10, vencimento: null, motivo: "chave" })).toBe("A NF-e 4800 de Notas de compras tem a mesma chave da NF-e.");
   });
 
   it("WhatsApp: só a foto ou o documento recebido, já baixado, de um tipo que a fila aceita", () => {

@@ -8,7 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 /**
  * DELETE /api/compras/notas/:id { motivo? } — DESCARTA a nota importada por engano (Importada ou
  * Conciliada): apaga a nota e grava quem descartou, quando e por quê (NotaCompraDescarte). A lançada
- * não se descarta (409): o estorno é pela conta a pagar e pelo ajuste de estoque. Estoque › gerenciar.
+ * não se descarta (409): use Devolver ao fornecedor, na nota. Estoque › gerenciar.
  */
 export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("estoque", "gerenciar");

@@ -1,7 +1,7 @@
 /**
  * LANÇAMENTOS POR CATEGORIA E CENTRO DE CUSTO (Relatórios › Análise financeira; referência do Conta Azul, 22/12): cada
  * lançamento que forma a Análise por centros de custo, já dividido pelo rateio da conta, com a categoria e o centro de
- * cada parte. São os MESMOS movimentos (movimentosPorCentro): a soma por centro é o saldo da Análise e da DRE por centro
+ * cada parte. São os MESMOS valores (analise-base-server.ts): a soma por centro é o saldo da Análise e da DRE por centro
  * de custo (há teste que confere).
  *  - A conta com rateio vira uma linha por categoria e centro, com o valor da parte e o valor inteiro da conta ao lado.
  *  - As retenções na fonte da fatura entram como na DRE: a receita bruta e cada imposto retido, nos centros da conta.
@@ -9,12 +9,15 @@
  */
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
-import { API_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { FILTRO_BASE } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { API_CENTROS, BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
 
 export const TITULO_LANCAMENTOS_CENTROS = "Lançamentos por categoria e centro de custo";
 export const SUB_LANCAMENTOS_CENTROS = "Cada lançamento do período com a categoria e o centro de custo, dividido pelo rateio da conta.";
 export const AJUDA_LANCAMENTOS_CENTROS =
-  "Os lançamentos da Análise por centros de custo, pela competência. A conta com rateio vira uma linha por categoria e centro, com o valor da parte; ao lado, o valor inteiro da conta.";
+  "Os lançamentos da Análise por centros de custo. A conta com rateio vira uma linha por categoria e centro, com o valor da parte; ao lado, o valor inteiro da conta.";
 
 /** O que entra em cada movimento para virar uma linha da lista */
 export interface OrigemLancamento {
@@ -26,19 +29,20 @@ export interface OrigemLancamento {
   href: string;
   /** O valor do movimento antes do rateio */
   valorConta: number;
+  /** A conta bancária da baixa (só na Visão de caixa) */
+  conta?: string | null;
 }
 export type MovimentoComOrigem = MovimentoDre & { origem?: OrigemLancamento };
 /** A origem de uma linha do extrato (a Visão de caixa e o realizado do Fluxo de caixa) */
-export const origemDaLinhaDoExtrato = (l: { tipo: string; contaId: string; numero: string; descricao: string; nome: string; href: string; valor: number }): OrigemLancamento => ({
+export const origemDaLinhaDoExtrato = (l: { tipo: string; contaId: string; numero: string; descricao: string; nome: string; href: string; valor: number; contaBancariaId?: string | null }): OrigemLancamento => ({
   lista: l.tipo === "ENTRADA" ? "receber" : "pagar", contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor,
+  ...(l.contaBancariaId !== undefined && { conta: l.contaBancariaId }),
 });
 
 export const TIPOS_LANCAMENTO = ["receitas", "despesas"] as const;
 export type TipoLancamento = (typeof TIPOS_LANCAMENTO)[number];
 export const tipoLancamentoDaUrl = (v: string | null | undefined): TipoLancamento | null =>
   v === "receitas" || v === "despesas" ? v : null;
-/** O filtro do centro aceita "sem" (o que não tem centro) */
-export const SEM_CENTRO = "sem";
 export const NOME_SEM_CENTRO = "Sem centro de custo";
 export const NOME_SEM_CATEGORIA = "Sem categoria";
 
@@ -67,23 +71,17 @@ export interface LancamentosCentros {
   linhas: LinhaLancamentoCentro[];
   grupos: GrupoLancamentos[];
   total: TotalLancamentos;
-  filtros: { centro: { id: string; nome: string } | null; categoria: { id: string; nome: string } | null; tipo: TipoLancamento | null };
-  /** As opções dos filtros: os centros e as categorias com lançamento no período */
-  centros: { id: string; nome: string }[];
-  categorias: { id: string; nome: string }[];
+  tipo: TipoLancamento | null;
 }
 
 const cent = (n: number) => Math.round(Number(n) * 100);
-/** O filtro da categoria aceita "__sem__" (o que não tem categoria) */
+/** A categoria vazia no endereço antigo */
 export const SEM_CATEGORIA = "__sem__";
-const SEM_CAT = SEM_CATEGORIA;
 
 export function montarLancamentosCentros(p: {
-  movimentos: readonly MovimentoComOrigem[];
+  movimentos: readonly (MovimentoComOrigem & { categoria?: string | null })[];
   categorias: readonly { id: string; nome: string }[];
   centros: readonly { id: string; nome: string }[];
-  centro?: string | null;
-  categoria?: string | null;
   tipo?: string | null;
 }): LancamentosCentros {
   const nomeCat = new Map(p.categorias.map((c) => [c.id, c.nome]));
@@ -94,25 +92,14 @@ export function montarLancamentosCentros(p: {
     return {
       chave: `${o?.lista ?? "x"}-${o?.contaId ?? i}-${i}`, dia: m.dia, tipo: m.tipo,
       numero: o?.numero ?? "", descricao: o?.descricao ?? "", nome: o?.nome ?? "", href: o?.href || null,
-      categoriaId: m.categoriaId ?? null, categoria: (m.categoriaId && nomeCat.get(m.categoriaId)) || NOME_SEM_CATEGORIA,
+      categoriaId: m.categoriaId ?? null, categoria: (m.categoriaId && nomeCat.get(m.categoriaId)) || m.categoria || NOME_SEM_CATEGORIA,
       centroId, centro: centroId ? nomeCentro.get(centroId)! : NOME_SEM_CENTRO,
       valor: cent(m.valor) / 100, valorConta: cent(o?.valorConta ?? m.valor) / 100, rateado: !!o && cent(o.valorConta) !== cent(m.valor),
     };
   });
 
-  // As opções: os centros com lançamento (Sem centro no fim); as categorias, dentro do centro escolhido
-  const centrosOp = [...new Map(todas.filter((l) => l.centroId).map((l) => [l.centroId!, l.centro])).entries()]
-    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  if (todas.some((l) => !l.centroId)) centrosOp.push({ id: SEM_CENTRO, nome: NOME_SEM_CENTRO });
-  const centro = centrosOp.find((c) => c.id === p.centro) ?? null;
-  const doCentro = centro ? todas.filter((l) => (centro.id === SEM_CENTRO ? !l.centroId : l.centroId === centro.id)) : todas;
-  const categoriasOp = [...new Map(doCentro.map((l) => [l.categoriaId ?? SEM_CAT, l.categoria])).entries()]
-    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  const categoria = categoriasOp.find((c) => c.id === p.categoria) ?? null;
   const tipo = tipoLancamentoDaUrl(p.tipo);
-
-  const linhas = doCentro
-    .filter((l) => !categoria || (l.categoriaId ?? SEM_CAT) === categoria.id)
+  const linhas = todas
     .filter((l) => !tipo || (tipo === "receitas") === (l.tipo === "ENTRADA"))
     .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || a.centro.localeCompare(b.centro, "pt-BR")
       || a.categoria.localeCompare(b.categoria, "pt-BR") || a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR") || b.valor - a.valor);
@@ -120,7 +107,7 @@ export function montarLancamentosCentros(p: {
   const g = new Map<string, GrupoLancamentos & { r: number; d: number }>();
   let r = 0, d = 0;
   for (const l of linhas) {
-    const k = `${l.centroId ?? ""}|${l.categoriaId ?? ""}`;
+    const k = `${l.centroId ?? ""}|${l.categoriaId ?? l.categoria}`;
     const x = g.get(k) ?? { centroId: l.centroId, centro: l.centro, categoriaId: l.categoriaId, categoria: l.categoria, lancamentos: 0, receitas: 0, despesas: 0, saldo: 0, r: 0, d: 0 };
     x.lancamentos += 1;
     if (l.tipo === "ENTRADA") { x.r += cent(l.valor); r += cent(l.valor); } else { x.d += cent(l.valor); d += cent(l.valor); }
@@ -130,14 +117,14 @@ export function montarLancamentosCentros(p: {
   return {
     linhas, grupos,
     total: { lancamentos: linhas.length, rateados: linhas.filter((l) => l.rateado).length, receitas: r / 100, despesas: d / 100, saldo: (r - d) / 100 },
-    filtros: { centro, categoria, tipo }, centros: centrosOp, categorias: categoriasOp,
+    tipo,
   };
 }
 
 /* ───────── A URL ───────── */
 
 export interface ParamsLancamentosCentros {
-  centro?: string | null; categoria?: string | null; tipo?: string | null; pagina?: string | null;
+  base?: Base | null; filtros?: Record<string, string | null>; tipo?: string | null; pagina?: string | null;
   mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null;
 }
 
@@ -146,7 +133,9 @@ export function hrefLancamentosCentros(p: ParamsLancamentosCentros = {}, formato
   const q = new URLSearchParams();
   if (formato) q.set("formato", formato);
   q.set("visao", "lancamentos");
-  for (const k of ["centro", "categoria", "tipo", "mes", "de", "ate", "periodo", "ref"] as const) if (p[k]) q.set(k, p[k]!);
+  if (p.base && p.base !== BASE_CENTROS) q.set("base", p.base);
+  for (const [k, v] of Object.entries(p.filtros ?? {})) if (v) q.set(k, v);
+  for (const k of ["tipo", "mes", "de", "ate", "periodo", "ref"] as const) if (p[k]) q.set(k, p[k]!);
   if (!formato && p.pagina && p.pagina !== "1") q.set("pagina", p.pagina);
   return `${formato ? API_CENTROS : URL_CENTROS}?${q.toString()}`;
 }
@@ -161,7 +150,7 @@ export const ROTULO_TIPO_LANCAMENTO: Record<TipoLancamento, string> = { receitas
 
 /* ───────── O Exportar ───────── */
 
-export function tabelaLancamentosCentros(a: LancamentosCentros, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
+export function tabelaLancamentosCentros(a: LancamentosCentros, o: { rotuloPeriodo: string; arquivo: string; base: Base; pilulas?: readonly string[] }): RelatorioTabela {
   const valores: ColunaTabela[] = [{ titulo: "Receitas", tipo: "valor" }, { titulo: "Despesas", tipo: "valor" }, { titulo: "Saldo", tipo: "valor" }];
   const resumo: LinhaTabela[] = a.grupos.map((x) => ({ celulas: [x.centro, x.categoria, x.lancamentos, x.receitas, x.despesas ? -x.despesas : 0, x.saldo] }));
   if (a.grupos.length > 1) resumo.push({ celulas: ["Total", null, a.total.lancamentos, a.total.receitas, a.total.despesas ? -a.total.despesas : 0, a.total.saldo], estilo: "total" });
@@ -172,9 +161,7 @@ export function tabelaLancamentosCentros(a: LancamentosCentros, o: { rotuloPerio
   return {
     titulo: TITULO_LANCAMENTOS_CENTROS,
     filtros: [
-      `Período: ${o.rotuloPeriodo}`, "Pela competência, com o rateio das contas",
-      ...(a.filtros.centro ? [`Centro de custo: ${a.filtros.centro.nome}`] : []), ...(a.filtros.categoria ? [`Categoria: ${a.filtros.categoria.nome}`] : []),
-      ...(a.filtros.tipo ? [ROTULO_TIPO_LANCAMENTO[a.filtros.tipo]] : []),
+      `Período: ${o.rotuloPeriodo}`, FILTRO_BASE[o.base], ...(o.pilulas ?? []), ...(a.tipo ? [ROTULO_TIPO_LANCAMENTO[a.tipo]] : []),
     ],
     secoes: [
       {
@@ -185,7 +172,7 @@ export function tabelaLancamentosCentros(a: LancamentosCentros, o: { rotuloPerio
       {
         titulo: "Lançamentos",
         colunas: [
-          { titulo: "Centro de custo", largura: 22 }, { titulo: "Categoria", largura: 24 }, { titulo: "Competência", largura: 11 }, { titulo: "Descrição", largura: 30 },
+          { titulo: "Centro de custo", largura: 22 }, { titulo: "Categoria", largura: 24 }, { titulo: ROTULO_BASE[o.base], largura: 11 }, { titulo: "Descrição", largura: 30 },
           { titulo: "Cliente ou fornecedor", largura: 24 }, { titulo: "Valor da conta", tipo: "valor" }, { titulo: "Valor", tipo: "valor" },
         ],
         linhas: lista, vazio: "Nenhum lançamento no período.",

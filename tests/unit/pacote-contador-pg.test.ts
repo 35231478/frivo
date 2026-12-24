@@ -52,6 +52,14 @@ vi.mock("@/lib/nfse/plugnotas", async (orig) => {
   };
 });
 
+vi.mock("@/lib/nfe/plugnotas-nfe", async (orig) => ({
+  ...(await orig<typeof import("@/lib/nfe/plugnotas-nfe")>()),
+  baixarArquivoNfe: vi.fn(async (id: string, tipo: string) => {
+    plug.pedidos.push(`${id}.${tipo}`);
+    return { bytes: new TextEncoder().encode(`${tipo} de ${id}`), contentType: tipo.endsWith("pdf") ? "application/pdf" : "application/xml" };
+  }),
+}));
+
 const GERENTE = { ...PRESETS.ADMINISTRADOR };
 const como = (id: string, empresaId: string, permissoes: unknown, role = "OPERADOR") => {
   sessao.atual = { user: { id, name: "Marina Duarte", email: `${id}@ficticio.test`, empresaId, role, permissoes } };
@@ -365,6 +373,106 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     expect((await baixar("2026-11")).status).toBe(403);
     como("uC1", "e1", PRESETS.CONTADOR);
     expect((await rota.GET()).status).toBe(403);
+  });
+
+  it("NF-e de produto emitida, nota cancelada depois do mês e nota de fora do Frivo: no pacote certo ou no aviso", async () => {
+    const nfe = (id: string, numero: number, extra: object = {}) => ({
+      id, empresaId: "e1", clienteId: "c1", origem: "AVULSA", ambiente: "PRODUCAO", status: "CONCLUIDO", naturezaNome: "Venda", serie: 1, numero,
+      destCpfCnpj: "12345678000190", destNome: "Cliente A", destIndicadorIe: 9, destUf: "SP", valorProdutos: 100, valorTotal: 100, plugnotasId: `pn-${id}`,
+      criadoEm: new Date("2026-10-10T13:00:00Z"), autorizadaEm: new Date("2026-10-10T13:00:00Z"), ...extra,
+    });
+    await prisma.notaFiscalProduto.createMany({ data: [
+      nfe("p12", 12),
+      nfe("p13", 13, { status: "CANCELADO", canceladaEm: new Date("2026-10-20T13:00:00Z") }),
+      nfe("p14", 14, { status: "REJEITADO", autorizadaEm: null, plugnotasId: null }),
+      nfe("p15", 15, { ambiente: "HOMOLOGACAO" }),
+      nfe("p11", 11, { status: "CANCELADO", autorizadaEm: new Date("2026-09-28T13:00:00Z"), criadoEm: new Date("2026-09-28T13:00:00Z"), canceladaEm: new Date("2026-10-02T13:00:00Z") }),
+      { ...nfe("p90", 90), empresaId: "e2", clienteId: "c2" },
+    ] });
+    // NFS-e autorizada em setembro e cancelada em outubro (01/10 00h30 em Brasília)
+    await prisma.notaFiscal.create({ data: {
+      id: "n098", empresaId: "e1", clienteId: "c1", numero: "98", status: "CANCELADO", autorizadaEm: new Date("2026-09-15T13:00:00Z"), canceladaEm: new Date("2026-10-01T03:30:00Z"),
+      plugnotasId: "pn-n098", origem: "AVULSA", ambiente: "PRODUCAO", grupo: "g", discriminacao: "Serviço", valorServicos: 100, tomadorCpfCnpj: "12345678000190", tomadorNome: "Cliente A",
+    } });
+    const pastas = (z: Record<string, Buffer>) => Object.keys(z).filter((n) => n.startsWith("notas-emitidas/")).sort();
+    try {
+      const z = lerZip(new Uint8Array(await (await baixar("2026-10")).arrayBuffer()));
+      expect(pastas(z)).toEqual([
+        "notas-emitidas/canceladas-no-mes/cancelamento-001-000000011.xml", "notas-emitidas/canceladas-no-mes/danfe-001-000000011-cancelada.pdf",
+        "notas-emitidas/canceladas-no-mes/nfe-001-000000011-cancelada.xml",
+        "notas-emitidas/canceladas-no-mes/nfse-98-cancelada.pdf", "notas-emitidas/canceladas-no-mes/nfse-98-cancelada.xml",
+        "notas-emitidas/nfe/cancelamento-001-000000013.xml", "notas-emitidas/nfe/danfe-001-000000012.pdf", "notas-emitidas/nfe/danfe-001-000000013-cancelada.pdf",
+        "notas-emitidas/nfe/nfe-001-000000012.xml", "notas-emitidas/nfe/nfe-001-000000013-cancelada.xml",
+      ].sort());
+      expect(z["notas-emitidas/nfe/nfe-001-000000012.xml"].toString()).toBe("xml de pn-p12");
+      const leia = z["LEIA-ME.txt"].toString();
+      expect(leia).toContain("NF-e de produto emitidas no mês (2)");
+      expect(leia).toContain("notas de meses anteriores canceladas neste mês (2)");
+      expect(leia).not.toContain("ainda não é feita");
+      expect(leia).not.toContain("Ficou de fora");
+      expect(leia).toContain("Uma NF-e do mês sem autorização");
+      expect(leia).toContain("Uma nota emitida em homologação, sem valor fiscal");
+      expect(leia).toContain("2 notas de meses anteriores foram canceladas neste mês");
+      // No mês de origem ela segue na pasta dele, e não se repete como cancelada depois
+      const set = lerZip(new Uint8Array(await (await baixar("2026-09")).arrayBuffer()));
+      expect(pastas(set).some((n) => n.includes("canceladas-no-mes"))).toBe(false);
+      expect(pastas(set)).toContain("notas-emitidas/nfse/nfse-98-cancelada.xml");
+      expect(plug.pedidos.some((p) => p.startsWith("pn-p15") || p.startsWith("pn-p90"))).toBe(false);
+    } finally {
+      await prisma.notaFiscalProduto.deleteMany();
+      await prisma.notaFiscal.deleteMany({ where: { id: "n098" } });
+    }
+  });
+
+  it("receita do mês sem NFS-e e mês reaberto depois do envio: o aviso antes de enviar, e some quando se resolve", async () => {
+    const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
+    const agosto = async (empresaId = "e1") => {
+      const { faturasSemNota, mensalidadesSemNota, enviadoAntesDeReabrir } = await conferenciaDoMes(empresaId, "2026-08");
+      return { faturasSemNota, mensalidadesSemNota, enviadoAntesDeReabrir };
+    };
+    const NADA = { faturasSemNota: 0, mensalidadesSemNota: 0, enviadoAntesDeReabrir: false };
+    const fatura = (id: string, extra: object, conta: object) => prisma.medicao.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tokenPublico: `tok-${id}`, status: "PC_RECEBIDO", ...extra,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `CR-${id}`, descricao: "Serviço", valor: 1500, dataVencimento: new Date("2026-09-10"), status: "A_RECEBER", ...conta } },
+    } });
+    const contrato = (id: string, emitirNfseAuto: boolean) => prisma.contrato.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), emitirNfseAuto, faturamentoAutomatico: true, valorMensal: 990,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 990, dataVencimento: new Date("2026-08-05"), refAno: 2026, refMes: 8, status: "RECEBIDO" } },
+      execucoesFaturamento: { create: { empresaId: "e1", refAno: 2026, refMes: 8, situacao: "CANCELADA", erro: "Já cobrado na conta." } },
+    } });
+    try {
+      expect(await agosto()).toEqual(NADA);
+      await fatura("m1", {}, { dataCompetencia: new Date("2026-08-31"), status: "PREVISTO" }); // de agosto, prevista para setembro: conta (está na DRE)
+      await fatura("m2", {}, { dataCompetencia: new Date("2026-09-01") }); // de setembro
+      await fatura("m3", { nfNumero: "300" }, { dataCompetencia: new Date("2026-08-10") }); // com a nota
+      await fatura("m4", {}, { dataCompetencia: new Date("2026-08-10"), status: "CANCELADO" }); // cobrança cancelada
+      await contrato("ctA", true);
+      await contrato("ctB", false); // sem NFS-e automática: nada prometido
+      expect(await agosto()).toEqual({ ...NADA, faturasSemNota: 1, mensalidadesSemNota: 1 });
+      expect(await agosto("e2")).toEqual(NADA);
+
+      // Enviado, reaberto depois: o contador tem os arquivos de antes. Enviado de novo, o aviso sai
+      const envio = (criadoEm: string, situacao = "ENVIADO") => prisma.pacoteContadorEnvio.create({ data: { empresaId: "e1", competencia: "2026-08", situacao, criadoEm: new Date(criadoEm) } });
+      await envio("2026-09-02T12:00:00Z");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(false);
+      await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-08", acao: "REABRIR", motivo: "Nota cancelada", usuarioNome: "Marina", criadoEm: new Date("2026-09-05T12:00:00Z") } });
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(true);
+      await envio("2026-09-06T12:00:00Z", "FALHOU");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(true);
+      // O LEIA-ME do pacote novo não pede para enviar de novo
+      const leia = lerZip(new Uint8Array(await (await baixar("2026-08")).arrayBuffer()))["LEIA-ME.txt"].toString();
+      expect(leia).toContain("Uma fatura do mês sem NFS-e");
+      expect(leia).toContain("Uma mensalidade recebida antes do faturamento, sem NFS-e");
+      expect(leia).not.toContain("reaberto depois");
+      await envio("2026-09-07T12:00:00Z");
+      expect((await agosto()).enviadoAntesDeReabrir).toBe(false);
+    } finally {
+      await prisma.contaReceber.deleteMany();
+      await prisma.medicao.deleteMany();
+      await prisma.contrato.deleteMany();
+      await prisma.financeiroFechamento.deleteMany();
+      await prisma.pacoteContadorEnvio.deleteMany({ where: { competencia: "2026-08" } });
+    }
   });
 
   it("multiempresa: a outra empresa vê só o histórico dela e o pacote dela só tem as notas dela", async () => {

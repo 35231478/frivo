@@ -9,7 +9,7 @@ import { descricaoDaLinha, itensDaCobranca, subtotalDoItem } from "@/lib/contrat
 import { valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 
 export interface ContratoDaFatura {
-  id: string; numero: string; valorMensal: unknown; servicoId?: string | null; periodicidade: string | null; nfseReferencia?: string | null;
+  id: string; numero: string; valorMensal: unknown; servicoId?: string | null; periodicidade: string | null; intervaloMeses?: number | null; nfseReferencia?: string | null;
   itens: { servicoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown }[];
 }
 export interface LinhaDaFatura { descricao: string; valorTotal: number; contratoDaOsId: string | null; deOs: boolean; deOrcamento: boolean }

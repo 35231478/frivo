@@ -20,6 +20,9 @@ import { MESES_POR_TABELA, TAMANHO_MAX_DOCUMENTO, gerarPdfDocumento, linhasAssin
 
 const AGORA = new Date("2026-11-12T15:00:00.000Z"); // 12/11/2026, 12:00 em Brasília
 
+/** O texto de cada folha do documento: o rodapé ("Página 2 de 5") é a última coisa escrita em cada uma */
+const folhasDoPdf = async (bytes: Uint8Array) => (await textoDoPdf(bytes)).split(/\nPágina \d+ de \d+/).filter((t) => t.trim());
+
 /* ───────── exemplos ───────── */
 const equip = (id: string, extra: Partial<EquipamentoDoDocumento> = {}): EquipamentoDoDocumento => ({
   id, ativo: true, patrimonio: `AC-00${id.slice(1)}`, nome: `Split ${id}`, marca: "LG", modelo: "S4", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "teSplit",
@@ -150,9 +153,9 @@ describe("documento do PMOC: equipamentos cobertos", () => {
       equip("q4", { ativo: false, patrimonio: "AC-099" }),
     ] }));
     expect(m.equipamentos).toEqual([
-      { tag: "—", descricao: "Split do anexo", tipo: "Split", capacidade: "—", local: "Anexo" },
-      { tag: "AC-002", descricao: "Daikin FTXS35", tipo: "Chiller", capacidade: "120 TR", local: "Matriz · Térreo · Recepção" },
-      { tag: "AC-010", descricao: "Split UTI", tipo: "Split", capacidade: "48.000 BTU/h", local: "Matriz · Térreo · Recepção" },
+      { tag: "—", descricao: "Split do anexo", tipo: "Split", capacidade: "—", local: "Anexo", grupo: { local: "Anexo", ambiente: "—" } },
+      { tag: "AC-002", descricao: "Daikin FTXS35", tipo: "Chiller", capacidade: "120 TR", local: "Matriz · Térreo · Recepção", grupo: { local: "Matriz", ambiente: "Térreo · Recepção" } },
+      { tag: "AC-010", descricao: "Split UTI", tipo: "Split", capacidade: "48.000 BTU/h", local: "Matriz · Térreo · Recepção", grupo: { local: "Matriz", ambiente: "Térreo · Recepção" } },
     ]);
     expect(m.inativos).toBe(1);
     expect(campo(m, "Equipamentos cobertos")).toBe("3");
@@ -384,6 +387,26 @@ describe("documento do PMOC: o PDF", () => {
     // o cabeçalho "Equipamento" se repete em cada folha do cronograma
     expect(texto.split("\n").filter((l) => l === "Equipamento").length).toBeGreaterThan(4);
     expect(texto).toContain(`Página ${pdf.paginas} de ${pdf.paginas}`);
+  });
+
+  it("vários locais: cada tabela diz o local numa faixa, repetida na folha seguinte; um local só, nenhuma faixa", async () => {
+    const equipamentos = Array.from({ length: 80 }, (_, i) => equip(`q${i + 1}`, { patrimonio: `AC-${String(i + 1).padStart(3, "0")}`, unidadeId: `u${i % 2}`, unidadeNome: i % 2 ? "Anexo Norte" : "Matriz", localizacao: `Sala ${i + 1}` }));
+    const m = montarDocumento(dados({ equipamentos }));
+    expect(m.cronograma[0].grupo).toEqual({ local: "Anexo Norte", ambiente: "Térreo · Sala 2" });
+    const folhas = (await folhasDoPdf((await gerarPdfDocumento(m)).bytes)).map((t) => t.split("\n"));
+    // Toda folha com linhas da relação ou do cronograma diz de que local elas são
+    for (const f of folhas.filter((f) => f.some((l) => /^AC-\d/.test(l)))) expect(f.some((l) => l === "Anexo Norte" || l === "Matriz")).toBe(true);
+    expect(folhas.filter((f) => f.includes("Matriz")).length).toBeGreaterThan(3);
+    const um = montarDocumento(dados());
+    expect(um.equipamentos.every((e) => e.grupo === undefined) && um.cronograma.every((l) => l.grupo === undefined)).toBe(true);
+  });
+
+  it("o título do cronograma nunca fica no pé da folha sem a tabela dele (com 71 equipamentos ficava)", async () => {
+    for (let n = 68; n < 75; n++) {
+      const equipamentos = Array.from({ length: n }, (_, i) => equip(`q${i + 1}`, { patrimonio: `AC-${String(i + 1).padStart(3, "0")}` }));
+      const folha = (await folhasDoPdf((await gerarPdfDocumento(montarDocumento(dados({ equipamentos })))).bytes)).find((t) => t.includes("3. Cronograma de manutenção"))!;
+      expect(folha.slice(folha.indexOf("3. Cronograma de manutenção")), `${n} equipamentos`).toMatch(/Código[\s\S]*\nMP\n/);
+    }
   });
 
   it("plano sem cronograma, sem equipamento ativo e sem execução na vigência: cada seção diz o que falta, sem página quebrada", async () => {

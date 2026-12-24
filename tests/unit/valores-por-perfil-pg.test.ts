@@ -3,6 +3,7 @@
  * O registro continua chegando (os seletores usam o nome); só os valores ficam de fora.
  *   PG_TESTE_URL=... npx vitest run tests/unit/valores-por-perfil-pg
  */
+import { pedidoSemValores, type PedidoTela } from "@/lib/compras/pedido";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -105,6 +106,17 @@ describe.skipIf(!URL_PG)("valores conforme quem vê (PostgreSQL real)", () => {
       expect(v.json.veValores).not.toBe(false);
       expect((await ler("pedidos-compra/[id]/cotacoes", { id: "pc1" })).status).toBe(200);
     }
+  });
+
+  it("pedido recebido em parte: preço pago, total da compra, custos e parcelas do restante também não chegam a quem só vê a OS", () => {
+    const custos = { frete: 8882.17, seguro: 0, impostos: 0, outrasDespesas: 0, desconto: 0 }, parcelas = [{ vencimento: "2026-12-30", valor: 8882.17 }];
+    const tela = {
+      itens: [{ id: "i1", descricao: "Compressor", quantidade: 2, recebido: 1, valorEstimado: 8882.17, valorReal: 8882.17, valorCompra: 8882.17, valorPago: 8882.17 }], recebimentos: [], eventos: [],
+      compra: { custos, parcelas, totalItens: 8882.17, total: 8882.17, resumo: { totalItens: 8882.17, custos, total: 8882.17 }, faltaCustos: custos, previstas: parcelas },
+    } as unknown as PedidoTela;
+    const sem = pedidoSemValores(tela);
+    expect(JSON.stringify(sem)).not.toContain("8882.17");
+    expect(sem.itens[0]).toMatchObject({ quantidade: 2, recebido: 1 });
   });
 
   it("pedido do cliente: sem Orçamentos nem Financeiro, o número sem o valor", async () => {

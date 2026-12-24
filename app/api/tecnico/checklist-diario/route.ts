@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { comMarcaDoCampo, pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { envioDiarioSchema } from "@/lib/checklist-diario/envio";
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user) return NextResponse.json({ ok: false, erro: "Sessão encerrada. Entre de novo." }, { status: 401, headers: SEM_CACHE });
   const u = session.user;
   if (!(await temModulo(u.empresaId, "veiculos"))) return NextResponse.json({ ok: true, acao: "ignorado", registro: null }, { headers: SEM_CACHE });
-  if (!pode(u.permissoes, "veiculos", "checklist", u.role)) return NextResponse.json({ ok: false, erro: "Sem permissão para o checklist de veículo. Fale com o administrador." }, { status: 403, headers: SEM_CACHE });
+  if (!pode(comMarcaDoCampo(u.permissoes), "veiculos", "checklist", u.role)) return NextResponse.json({ ok: false, erro: "Sem permissão para o checklist de veículo. Fale com o administrador." }, { status: 403, headers: SEM_CACHE });
   const parsed = envioDiarioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, erro: parsed.error.issues[0]?.message ?? "Checklist inválido. Atualize a página e tente de novo." }, { status: 400, headers: SEM_CACHE });
   const tecnico = await tecnicoDaSessao(session);

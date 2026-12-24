@@ -83,7 +83,8 @@ describe.skipIf(!URL_PG)("E-mail da documentação da equipe (envio real, Resend
 
     const logs = await prisma.emailLog.findMany({ orderBy: { enviadoEm: "asc" }, select: { para: true, status: true } });
     expect(logs).toEqual([
-      { para: "rh@shopping.com, sst@shopping.com", status: "ENVIADO" },
+      // A linha do tempo mostra todo mundo que recebeu, com a cópia
+      { para: "rh@shopping.com, sst@shopping.com, gestor@shopping.com", status: "ENVIADO" },
       { para: "rh@shopping.com", status: "ENVIADO" },
     ]);
   });

@@ -49,6 +49,9 @@ export async function basesDoVeiculo(empresaId: string, veiculoId: string, produ
 export const saldoDoVeiculoPuro = (base: number, carregados: readonly number[], usados: readonly number[]) =>
   arred(base + carregados.reduce((s, q) => s + q, 0) - usados.reduce((s, q) => s + q, 0));
 
+/** Primeira contagem do veículo: o saldo é o contado (o que já havia nele não é sobra) ou o registrado, se faltou alguma coisa */
+export const primeiroSaldoDoVeiculo = (contado: number, registrado: number | undefined) => arred(Math.max(contado, registrado ?? 0));
+
 /**
  * A entrada ou saída manual feita no veículo (Nova movimentação, com o veículo como local): conta como carregado, com o
  * sinal dela. O uso em campo e a contagem também gravam o veículo no local_id, mas têm outra origem e outra conta.

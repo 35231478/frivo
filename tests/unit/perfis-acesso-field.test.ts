@@ -40,7 +40,7 @@ describe("Perfis de acesso: a lista do Field", () => {
     expect(pagina).toContain('redirect(hrefSecaoConfig("perfis"))');
     expect(pagina).not.toContain("PerfisAcessoTela");
     expect(hrefSecaoConfig("perfis")).toBe("/configuracoes?aba=pessoas&secao=perfis");
-    expect(ler("components/config/telas/perfis.tsx")).toContain("<PerfisAcessoTela />");
+    expect(ler("components/config/telas/perfis.tsx")).toContain('<PerfisAcessoTela titulo="Perfis de acesso" />');
   });
 
   it("a tela: Atualizar, Situação Ativo/Inativo e descrição numa linha", () => {

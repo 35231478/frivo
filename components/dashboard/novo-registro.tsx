@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Package, Plus, ShoppingBag, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, Camera, ChevronDown, ClipboardList, FileSignature, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { toast } from "@/components/ui/avisos";
@@ -10,6 +10,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { HREF_NOVO, type ItemDoPainel, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { itensNovoPermitidos, textoAtalho } from "@/lib/atalhos/novo";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ACEITA_CONTA_POR_FOTO, useContaPorFoto } from "@/components/layout/use-conta-por-foto";
 import { useModulos } from "@/components/providers/modulos-provider";
 
 /** O Novo está em todas as telas: a gaveta só baixa quando alguém pede a transferência */
@@ -24,7 +25,7 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   fornecedor: { rotulo: "Fornecedor", href: HREF_NOVO.fornecedor, icone: Truck },
   produto: { rotulo: "Produto", href: HREF_NOVO.produto, icone: Package },
   servico: { rotulo: "Serviço", href: HREF_NOVO.servico, icone: Wrench },
-  compra: { rotulo: "Compra", href: HREF_NOVO.compra, icone: ShoppingCart },
+  compra: { rotulo: "Compra de produto", href: HREF_NOVO.compra, icone: ShoppingCart },
   receber: { rotulo: "Conta a receber", href: HREF_NOVO.receber, icone: ArrowDownCircle },
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };
@@ -50,12 +51,19 @@ export function NovoRegistro({ itens }: { itens: ItemDoPainel[] }) {
       setContas(d.contas as ContaTransferencia[]);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
+  // No celular, a Conta por foto fica também aqui: o campo de arquivo mora fora do menu, que fecha no toque
+  const { disponivel: porFoto, lendo, ler } = useContaPorFoto(itens.includes("pagar"));
+  const campoFoto = useRef<HTMLInputElement>(null);
   if (!itens.length) return null;
   return (<>
     <MenuAcoes rotulo="Novo" largura="min-w-48" dadosGatilho={{ "data-acao": "novo-painel" }}
-      classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 max-sm:w-9 max-sm:px-0 max-sm:justify-center shrink-0 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
-      gatilho={<><Plus className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Novo</span> <ChevronDown className="w-4 h-4 max-sm:hidden" aria-hidden /></>}>
-      {(fechar) => itens.map((id) => (id === "transferencia" ? (
+      classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 max-lg:min-h-11 max-sm:w-11 max-sm:px-0 max-sm:justify-center shrink-0 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
+      gatilho={<>{lendo ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Plus className="w-4 h-4" aria-hidden />} <span className="max-sm:sr-only">Novo</span> <ChevronDown className="w-4 h-4 max-sm:hidden" aria-hidden /></>}>
+      {(fechar) => <>
+      {porFoto && (
+        <ItemMenu id="novo-conta-por-foto" icone={Camera} className="lg:hidden" onClick={() => { campoFoto.current?.click(); fechar(); }}>Conta por foto</ItemMenu>
+      )}
+      {itens.map((id) => (id === "transferencia" ? (
         <ItemMenu key={id} id="novo-transferencia" icone={ArrowLeftRight} onClick={() => { fechar(); void transferir(); }}>Transferência</ItemMenu>
       ) : (
         <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
@@ -63,7 +71,12 @@ export function NovoRegistro({ itens }: { itens: ItemDoPainel[] }) {
           <kbd className="hidden md:inline-block ml-4 text-[10px] font-medium text-ink-subtle border border-surface-border rounded px-1.5 py-0.5" aria-label={`Atalho: ${textoAtalho(id)}`}>{textoAtalho(id)}</kbd>
         </ItemMenu>
       )))}
+      </>}
     </MenuAcoes>
+    {porFoto && (
+      <input ref={campoFoto} type="file" accept={ACEITA_CONTA_POR_FOTO} className="sr-only" tabIndex={-1} aria-hidden disabled={lendo} data-foto-topo
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void ler(f); }} />
+    )}
     {contas && (
       <TransferenciaGaveta aberto onFechar={() => setContas(null)} contas={contas} hoje={chaveHojeBR()} />
     )}

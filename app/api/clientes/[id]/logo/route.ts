@@ -35,10 +35,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId } });
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
-  const formData = await req.formData();
-  const file = formData.get("logo") as File | null;
+  // Corpo que não é formulário, ou texto no lugar do arquivo: 400 com o motivo, nunca erro do servidor
+  const file = (await req.formData().catch(() => null))?.get("logo");
 
-  if (!file) {
+  if (!file || typeof file === "string") {
     return NextResponse.json({ erro: "Nenhum arquivo enviado." }, { status: 400 });
   }
 

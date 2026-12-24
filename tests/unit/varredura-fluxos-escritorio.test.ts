@@ -47,8 +47,8 @@ describe("VO-41 — o equipamento não volta ao que estava quando outra pessoa s
     const form = ler("components/forms/equipamento-form.tsx");
     expect(form).toMatch(/isEditing && \{ versao: versaoDe\(initialData\?\.atualizadoEm\) \}/);
     // o aviso aparece também na edição, rolando até ele (quem salva do fim da aba via a tela sem resposta)
-    expect(form).toMatch(/if \(erroGlobal\) document\.querySelector\("\[data-erro\]"\)/);
-    expect(form.match(/data-erro>\{erroGlobal\}/g)?.length).toBe(2);
+    expect(form).toMatch(/erros\.erroDaApi\(/);
+    expect(form.match(/<ResumoDeErros/g)?.length).toBe(2);
     expect(MSG_EQUIPAMENTO_ALTERADO).not.toMatch(/você|!/i);
   });
 });

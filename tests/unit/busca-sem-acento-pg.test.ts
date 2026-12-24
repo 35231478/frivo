@@ -72,6 +72,21 @@ describe.skipIf(!URL_PG)("pesquisa sem acento nas listas (PostgreSQL)", () => {
     expect(await compras("tubulacao", OUTRA)).toEqual([]);
   });
 
+  it("velocidade (24/12): a expressão regular acha as mesmas linhas e a mesma forma gravada que o translate achava", async () => {
+    const { padraoSemAcento, tirarAcento } = await import("@/lib/busca-sem-acento");
+    const COM = "áàâãäéèêëíìîïóòôõöúùûüçñ", SEM = "aaaaaeeeeiiiiooooouuuucn";
+    const textos = ["Manutenção preventiva", "MANUTENÇÃO", "manutencao", "Ação + reação (2x)", "50% [frio]", "a.b*c?d", "Água\\Luz", "R$ 10^3 {ç}", "Peça|troca", "joão e JOAO", "", "ñandu", "linha 1\nlinha 2 ã", "a_b-c", "É"];
+    const termos = ["manutencao", "ação", "acao + reacao (", "50% [f", "a.b", "a*c", "b*c?", "agua\\l", "$ 10^", "{c}", "peca|t", "|", "joao", "a", "ar", "nandu", "1\nlinha", "a_b-", "e", "]", "zz"];
+    for (const termo of termos) {
+      const alvo = tirarAcento(termo);
+      const [r] = await db.$queryRaw<{ antes: string[]; agora: string[] }[]>`
+        SELECT array_agg(CASE WHEN position(${alvo} in s) > 0 THEN substring(m from position(${alvo} in s) for ${alvo.length}::int) END ORDER BY n) AS antes,
+               array_agg(CASE WHEN m ~ ${padraoSemAcento(alvo)} THEN substring(m from ${padraoSemAcento(alvo)}::text) END ORDER BY n) AS agora
+          FROM (SELECT n, lower(t) AS m, translate(lower(t), ${COM}, ${SEM}) AS s FROM unnest(${textos}::text[]) WITH ORDINALITY AS x(t, n)) y`;
+      expect(r.agora, termo).toEqual(r.antes);
+    }
+  });
+
   it("filtro sem pesquisa volta igual, e o resto do filtro continua valendo junto", async () => {
     const w = { empresaId: E, status: "APROVADO", AND: [{ criadoEm: { gte: new Date(0) } }] };
     expect(await ignorarAcento("Orcamento", E, w)).toEqual(w);

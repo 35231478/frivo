@@ -10,6 +10,13 @@ export const pedeValidadeAoReabrir = (etapa: EtapaCiclo | string) => etapa === "
 /** Rascunho já se edita: o Reabrir não aparece (antes ficava desligado no topo) */
 export const mostraReabrir = (etapa: EtapaCiclo | string) => etapa !== "RASCUNHO";
 
+/** O que já foi ao cliente e ainda não foi aprovado: edita-se direto (como no Conta Azul) e o Salvar devolve a Rascunho */
+export const EDITA_REABRINDO = ["ENVIADO", "VISUALIZADO", "EXPIRADO", "RECUSADO"] as const;
+export const editaReabrindo = (etapa: EtapaCiclo | string) => (EDITA_REABRINDO as readonly string[]).includes(etapa);
+/** O mesmo pelo status gravado (visualizado e vencido são ENVIADO; recusado é REPROVADO) */
+export const statusReabreAoSalvar = (status: string) => status === "ENVIADO" || status === "REPROVADO";
+export const AVISO_EDITA_REABRINDO = "Ao salvar, volta para Rascunho. O link do cliente só aceita resposta depois do novo envio.";
+
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Por que a validade não pode ser gravada (null = pode). `hoje` = dia civil de Brasília "AAAA-MM-DD". */

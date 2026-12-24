@@ -41,11 +41,13 @@ describe("heap do next build (scripts/build.mjs)", () => {
     expect(nodeOptionsDoBuild({ NODE_OPTIONS: "--trace-warnings" })).toBe(`--trace-warnings --max-old-space-size=${HEAP_COM_TIPOS_MB}`);
   });
 
-  it("cache do webpack desligado só no build de produção da Vercel (lá o build é sempre do zero na conta da memória)", async () => {
+  it("cache do webpack desligado no build de produção da Vercel e no job de build do CI; local e next dev continuam com ele", async () => {
     const { semCacheDoWebpack } = await import("../../next.config");
     expect(semCacheDoWebpack({ VERCEL: "1" }, false)).toBe(true);
     expect(semCacheDoWebpack({ VERCEL: "1" }, true)).toBe(false); // next dev
-    expect(semCacheDoWebpack({}, false)).toBe(false); // CI e local
+    expect(semCacheDoWebpack({ FRIVO_BUILD_SEM_CACHE: "1" }, false)).toBe(true); // job de build do CI
+    expect(semCacheDoWebpack({ FRIVO_BUILD_SEM_CACHE: "1" }, true)).toBe(false);
+    expect(semCacheDoWebpack({}, false)).toBe(false); // local
     expect(semCacheDoWebpack({ VERCEL: "" }, false)).toBe(false);
     expect(ler("next.config.ts")).toMatch(/if \(semCacheDoWebpack\(process\.env, dev\)\) config\.cache = false;/);
     vi.resetModules(); // o next.config é lido de novo nos testes abaixo, com o VERCEL de cada um
@@ -86,6 +88,8 @@ describe("next.config: tipos e lint no next build", () => {
     const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  robo:"));
     expect(build).toMatch(/FRIVO_BUILD_SEM_TIPOS: 1/);
     expect(ci.split("FRIVO_BUILD_SEM_TIPOS: 1")).toHaveLength(2); // só no job de build
+    expect(build).toMatch(/FRIVO_BUILD_SEM_CACHE: 1/);
+    expect(ci.split("FRIVO_BUILD_SEM_CACHE: 1")).toHaveLength(2);
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
   });
 

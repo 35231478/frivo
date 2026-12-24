@@ -154,15 +154,15 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
           </p>
         ) : null,
         fimDasInformacoes: conta.aceitaObra ? <CampoObra valor={projetoId} onChange={setProjetoId} incluir={conta.projetoId} /> : null,
+        aoLadoDoVencimento: (
+          <FormField label="Previsão de pagamento" name="previsaoPagamento" dica={AJUDA_PREVISAO}>
+            <InputData value={previsao} onChange={setPrevisao} aria-label="Previsão de pagamento" />
+          </FormField>
+        ),
+        // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
         abaixoDaForma: (e) => (
-          <div className="grid grid-cols-1 lg:grid-cols-[190px_1fr] gap-4 items-start">
-            <FormField label="Previsão de pagamento" name="previsaoPagamento" dica={AJUDA_PREVISAO}>
-              <InputData value={previsao} onChange={setPrevisao} aria-label="Previsão de pagamento" />
-            </FormField>
-            {/* id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto) */}
-            <div id="boleto" className="max-w-xl scroll-mt-20">
-              <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
-            </div>
+          <div id="boleto" className="max-w-xl scroll-mt-20">
+            <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
           </div>
         ),
       }}

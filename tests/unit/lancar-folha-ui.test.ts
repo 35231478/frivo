@@ -76,6 +76,16 @@ describe("lançar a folha no financeiro", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("admitido no meio do mês vem desmarcado, com o salário proporcional ao lado; no dia 1º, como sempre", async () => {
+    const dados = tela();
+    dados.previa = montarPrevia({ competencia: "2026-03", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [{ ...pessoa("Eva", 2400), admitidoEm: "2026-03-08" }, { ...pessoa("Gil", 3000), admitidoEm: "2026-03-02" }, pessoa("Caio", 3000)] });
+    await montar(dados);
+    expect(["SALARIO:Eva", "SALARIO:Gil", "SALARIO:Caio"].map((c) => linha(c).dataset.marcada)).toEqual(["0", "1", "1"]);
+    expect(linha("SALARIO:Eva").querySelector("[data-admitido-no-mes]")!.textContent!.replace(/\s/g, " ")).toBe("Admissão em 08/03/2026: o salário proporcional é R$ 1.920,00 (24 de 30 dias). Ajuste o valor antes de lançar.");
+    expect(linha("SALARIO:Gil").querySelector("[data-admitido-no-mes]")).toBeNull();
+    expect(linha("SALARIO:Caio").querySelector("[data-admitido-no-mes]")).toBeNull();
+  });
+
   it("D-42: demitido no mês vem desmarcado, com o motivo na linha; a guia diz que tem demitido; marcar à mão lança", async () => {
     const dados = tela();
     dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [{ ...pessoa("Davi", 2000), horasExtras: 200, custoTotal: 2360, demitido: true }, pessoa("Caio", 3000)] });

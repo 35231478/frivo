@@ -15,7 +15,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrenc
 import {
   ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, type ExecucaoClassificada,
 } from "@/lib/pmoc-cumprimento";
-import { descricaoEquipamento, enderecoDoc, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel } from "@/lib/pmoc-documento";
+import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel } from "@/lib/pmoc-documento";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const txt = (v: string | null | undefined) => (v ?? "").trim();
@@ -56,7 +56,7 @@ export interface AtendimentoDoMes { osId: string; equipamentoId: string; feitoEm
 /* ───────── o que sai ───────── */
 
 /** `osHref`: o relatório da OS para o cliente (só a concluída; null = sem link) */
-export interface LinhaManutencaoMes { data: string; equipamento: string; servico: string; os: string; osHref: string | null; situacao: string; atendimento: string }
+export interface LinhaManutencaoMes { data: string; equipamento: string; /** Só no plano de vários locais */ local?: string; servico: string; os: string; osHref: string | null; situacao: string; atendimento: string }
 export interface LinhaOcorrenciaMes { data: string; equipamento: string; descricao: string; gravidade: string; situacao: string; /** A OS de origem ("—" = registrada à mão) */ os: string; osHref: string | null }
 export interface LinhaPendenciaAnterior { data: string; equipamento: string; servico: string; os: string; osHref: string | null; situacao: string }
 
@@ -122,7 +122,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
   const hoje = chaveDiaBR(d.geradoEm);
   const fim = fimDoMes(mes);
   const vigencia = { dataInicio: d.pmoc.dataInicio, dataExpiracao: d.pmoc.dataExpiracao };
-  const equipamento = new Map(d.equipamentos.map((e) => [e.id, e]));
+  const equipamento = new Map(equipamentosDoRegistro(d).map((e) => [e.id, e]));
   const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
   const servico = new Map(d.itens.map((i) => [i.id, i.tipoOsNome]));
   const situacao = (x: ExecucaoClassificada) => (x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao]);
@@ -134,12 +134,17 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
   const numeros = { previstas: doMes.execucoes.length - canceladas, realizadas: t.realizadas, atrasadas: t.atrasadas, naoRealizadas: t.naoRealizadas, aVencer: t.previstas, percentual: textoPercentual(t.percentual) };
 
   const atendimento = new Map(atendimentos.map((a) => [`${a.osId}|${a.equipamentoId}`, a]));
-  const manutencoes: LinhaManutencaoMes[] = doMes.execucoes.map((x) => {
+  // Pelo dia, pelo local e pela TAG (AC-002 antes de AC-010), como na relação dos equipamentos
+  const variosLocais = (d.locais?.length ?? 0) > 1;
+  const lugar = (id: string) => { const e = equipamento.get(id); return `${variosLocais ? txt(e?.unidadeNome) : ""}|${e ? rotulo(id) : "~"}`; };
+  const emOrdem = [...doMes.execucoes].sort((a, b) => a.dia.localeCompare(b.dia) || lugar(a.equipamentoId).localeCompare(lugar(b.equipamentoId), "pt-BR", { numeric: true, sensitivity: "base" }));
+  const manutencoes: LinhaManutencaoMes[] = emOrdem.map((x) => {
     const a = x.osId ? atendimento.get(`${x.osId}|${x.equipamentoId}`) : undefined;
     // DOC-84: quem atendeu e a observação, sem a data (a coluna Data já tem o dia)
     const feito = x.situacao === "REALIZADA" ? txt(a?.tecnico) : "";
     return {
-      data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
+      data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), ...(variosLocais ? { local: txt(equipamento.get(x.equipamentoId)?.unidadeNome) || "—" } : {}),
+      servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
       atendimento: [feito, txt(a?.observacao)].filter(Boolean).join(". "),
     };
   });
@@ -171,8 +176,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     identificacao: [
       { rotulo: "Cliente", valor: cliente || "—" },
       { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
-      { rotulo: "Local", valor: txt(d.unidade.nome) || "—" },
-      { rotulo: "Endereço", valor: enderecoDoc(d.unidade) || "—" },
+      ...camposDoLocal(d),
       { rotulo: "Plano", valor: d.pmoc.nome },
       { rotulo: "Vigência", valor: expirou ? `${vigenciaTexto} (encerrada)` : vigenciaTexto },
       // DOC-82: o registro com o conselho na frente ("Paula Rezende · CREA GO-…"), como nos outros documentos

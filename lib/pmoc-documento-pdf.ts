@@ -12,7 +12,7 @@ import { identificarTipo } from "@/lib/anexos";
 import { agruparPendencias, rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
 import type { SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
-import { C, MARGEM, cor, type Desenho } from "@/lib/pdf/desenho";
+import { ALTURA_DO_GRUPO, C, MARGEM, cor, type Desenho } from "@/lib/pdf/desenho";
 import { embutirLogo } from "@/lib/pdf/imagem";
 import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao } from "@/lib/pdf/timbre";
@@ -65,7 +65,7 @@ function capa(padrao: DocumentoPadrao, m: ModeloDocumento) {
 
 /** Uma célula do mês: a sigla no fundo da cor dela, com a data embaixo */
 interface CelulaGrade { sigla: string; data: string; tom: { fundo: RGB; letra: RGB }; href?: string | null }
-interface LinhaGrade { nome: string; apoio?: string; celulas: (CelulaGrade | null)[]; /** O "Cumprido" da linha, na última coluna */ percentual?: string }
+interface LinhaGrade { nome: string; apoio?: string; /** O local, no plano de mais de um: a faixa antes das linhas dele */ grupo?: string; celulas: (CelulaGrade | null)[]; /** O "Cumprido" da linha, na última coluna */ percentual?: string }
 
 /**
  * A tabela de equipamento por mês (o cronograma e o planejado × executado), 12 meses por vez. O nome e o local do
@@ -81,11 +81,12 @@ function grade(d: Desenho, meses: string[], linhas: LinhaGrade[], op: { total?: 
     return { nome, apoio, altura: Math.max(24, nome.length * 10.5 + apoio.length * 9.5 + 7) };
   });
   if (secao) {
-    d.titulo(secao.titulo, 23 + 18 + medidas.slice(0, 3).reduce((s, l) => s + l.altura, 0));
+    d.titulo(secao.titulo, 23 + 18 + (linhas[0]?.grupo ? ALTURA_DO_GRUPO : 0) + medidas.slice(0, 3).reduce((s, l) => s + l.altura, 0));
     d.paragrafo(secao.texto, { tamanho: 9, cor: C.apoio, depois: 6 });
   }
   for (let inicio = 0; inicio < meses.length; inicio += MESES_POR_TABELA) {
     const faixa = meses.slice(inicio, inicio + MESES_POR_TABELA), varias = meses.length > MESES_POR_TABELA;
+    let grupo = "";
     const cabecalho = () => {
       d.caixa(MARGEM, d.y, d.util, 18, C.fundo);
       for (const y of [d.y, d.y + 18]) d.reta(MARGEM, y, MARGEM + d.util, y, C.borda);
@@ -94,16 +95,23 @@ function grade(d: Desenho, meses: string[], linhas: LinhaGrade[], op: { total?: 
       faixa.forEach((mes, i) => { const t = rotuloMes(mes); d.escrever(t, centro(t, MARGEM + colEquip + i * colMes, colMes, 7.5), d.y + 5.5, { ...op, tamanho: 7.5 }); });
       if (total) d.escrever("Cumprido", centro("Cumprido", xPct, colPct, 8.25), d.y + 5, op);
       d.y += 18;
+      if (grupo) d.faixaDoGrupo(grupo);
     };
     const alturaTotal = total ? 20 : 0;
     // Não começa uma tabela no pé da folha: o cabeçalho e as 3 primeiras linhas, no mínimo
-    d.manterJunto(18 + (varias ? 15 : 0) + medidas.slice(0, 3).reduce((s, l) => s + l.altura, 0) + (linhas.length <= 3 ? alturaTotal : 0));
+    d.manterJunto(18 + (varias ? 15 : 0) + (linhas[0]?.grupo ? ALTURA_DO_GRUPO : 0) + medidas.slice(0, 3).reduce((s, l) => s + l.altura, 0) + (linhas.length <= 3 ? alturaTotal : 0));
     if (varias) { d.escrever(`${rotuloMes(faixa[0])} a ${rotuloMes(faixa[faixa.length - 1])}`, MARGEM, d.y, { tamanho: 9, fonte: d.negrito }); d.y += 15; }
     cabecalho();
     d.aoQuebrar = cabecalho;
     linhas.forEach((linha, n) => {
-      const { nome, apoio, altura } = medidas[n];
-      d.garantir(altura + (n === linhas.length - 1 ? alturaTotal : 0));
+      const { nome, apoio, altura } = medidas[n], comTotal = altura + (n === linhas.length - 1 ? alturaTotal : 0);
+      if ((linha.grupo ?? "") !== grupo) {
+        grupo = "";
+        d.manterJunto(ALTURA_DO_GRUPO + comTotal);
+        grupo = linha.grupo ?? "";
+        if (grupo) d.faixaDoGrupo(grupo);
+      }
+      d.garantir(comTotal);
       nome.forEach((t, k) => d.escrever(t, MARGEM + 6, d.y + 4 + k * 10.5, { tamanho: 8.25, fonte: d.negrito }));
       apoio.forEach((t, k) => d.escrever(t, MARGEM + 6, d.y + 4 + nome.length * 10.5 + k * 9.5, { tamanho: 7.5, cor: C.apoio }));
       linha.celulas.slice(inicio, inicio + MESES_POR_TABELA).forEach((c, i) => {
@@ -147,7 +155,8 @@ function legenda(d: Desenho, itens: { sigla: string; rotulo: string; tom: { fund
 }
 
 function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
-  d.titulo(`${numero}. Cronograma de manutenção`);
+  // O título com o cabeçalho e as duas primeiras linhas da tabela dos serviços
+  d.titulo(`${numero}. Cronograma de manutenção`, m.itens.length ? 120 : undefined);
   if (!m.itens.length) {
     d.paragrafo("Este plano ainda não tem cronograma cadastrado.", { cor: C.apoio });
     return;
@@ -167,7 +176,7 @@ function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
 
   const tomDe = new Map(m.servicos.map((s, i) => [s.codigo, TONS[i % TONS.length]]));
   grade(d, m.meses, m.cronograma.map((l) => ({
-    nome: l.tag === "—" ? l.descricao : `${l.tag} · ${l.descricao}`, apoio: l.local,
+    nome: l.tag === "—" ? l.descricao : `${l.tag} · ${l.descricao}`, apoio: l.grupo?.ambiente ?? l.local, grupo: l.grupo?.local,
     celulas: l.celulas.map((c) => c && { sigla: c.codigo, data: c.data, tom: tomDe.get(c.codigo) ?? TONS[0] }),
   })));
   legenda(d, m.servicos.map((s) => ({ sigla: s.codigo, rotulo: s.nome, tom: tomDe.get(s.codigo) ?? TONS[0] })));
@@ -203,7 +212,7 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.paragrafo(c.resumo, { tamanho: 9, cor: C.apoio, depois: 6 });
   } else {
     grade(d, c.meses, c.linhas.map((l) => ({
-      nome: l.tag === "—" ? l.descricao : `${l.tag} · ${l.descricao}`, percentual: l.percentual,
+      nome: l.tag === "—" ? l.descricao : `${l.tag} · ${l.descricao}`, percentual: l.percentual, grupo: l.grupo?.local,
       celulas: l.celulas.map((x) => x && { sigla: x.sigla, data: x.data, tom: TOM_SITUACAO[x.situacao], href: x.href }),
     })), { total: { titulo: "Cumprido no mês", meses: c.totalMes, geral: c.percentual }, secao: { titulo: `${numero}. ${TITULO_CUMPRIMENTO}`, texto: c.resumo } });
     legenda(d, LEGENDA_SITUACAO.map(([s, sigla, rotulo]) => ({ sigla, rotulo, tom: TOM_SITUACAO[s] }))); // DOC-80: sem a frase que explica o link da manutenção realizada (o link continua)
@@ -293,8 +302,9 @@ function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
   }
   d.paragrafo("Último laudo da análise da qualidade do ar interior de cada local do plano (Resolução RE nº 09/2003 da Anvisa), com a situação na data de emissão deste documento.", { tamanho: 9, cor: C.apoio, depois: 6 });
   d.tabela(
-    [{ titulo: "Local", largura: 104, negrito: true }, { titulo: "Coleta", largura: 62 }, { titulo: "Laboratório", largura: d.util - 404 }, { titulo: "Validade", largura: 62 },
-      { titulo: "Resultado", largura: 68 }, { titulo: "Situação", largura: 108 }],
+    // O laboratório leva embaixo os valores medidos: fica com a coluna mais larga
+    [{ titulo: "Local", largura: 92, negrito: true }, { titulo: "Coleta", largura: 58 }, { titulo: "Laboratório", largura: d.util - 348 }, { titulo: "Validade", largura: 58 },
+      { titulo: "Resultado", largura: 62 }, { titulo: "Situação", largura: 78 }],
     // D-25: os valores medidos (com o limite da RE 9) descem abaixo do laboratório e da observação
     m.laudos.map((l) => [l.local, l.coleta, [l.laboratorio, l.observacao, l.valores].filter(Boolean).join("\n"), l.validade, l.resultado, l.situacao]),
   );
@@ -318,7 +328,7 @@ function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
       ...a.linhas.map((l) => [l.ambiente, l.equipamentos, l.capacidade, l.area, l.fixos, l.flutuantes, l.carga]),
       ["Total", "", "", a.total.area, a.total.fixos, a.total.flutuantes, ""],
     ],
-    { estilo: (l) => (l === a.linhas.length ? { negrito: true, fundo: C.acentoClaro } : undefined), junto: (l) => l === a.linhas.length - 1 },
+    { estilo: (l) => (l === a.linhas.length ? { negrito: true, fundo: C.acentoClaro } : undefined), junto: (l) => l === a.linhas.length - 1, grupo: (l) => (a.linhas[l] ?? a.linhas[a.linhas.length - 1]).local },
   );
   if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8.25, cor: C.apoio, depois: 4 });
 }
@@ -400,8 +410,9 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   d.titulo("2. Equipamentos cobertos");
   if (m.equipamentos.length) {
     d.tabela(
-      [{ titulo: "TAG", largura: 62, negrito: true }, { titulo: "Equipamento", largura: 142 }, { titulo: "Tipo", largura: 96 }, { titulo: "Capacidade", largura: 76 }, { titulo: "Local e ambiente", largura: d.util - 376 }],
-      m.equipamentos.map((e) => [e.tag, e.descricao, e.tipo, e.capacidade, e.local]),
+      [{ titulo: "TAG", largura: 62, negrito: true }, { titulo: "Equipamento", largura: 142 }, { titulo: "Tipo", largura: 96 }, { titulo: "Capacidade", largura: 76 }, { titulo: m.equipamentos[0].grupo ? "Ambiente" : "Local e ambiente", largura: d.util - 376 }],
+      m.equipamentos.map((e) => [e.tag, e.descricao, e.tipo, e.capacidade, e.grupo?.ambiente ?? e.local]),
+      { grupo: (l) => m.equipamentos[l].grupo?.local },
     );
   } else d.paragrafo("Nenhum equipamento ativo neste plano.", { cor: C.apoio });
   if (m.inativos > 0) d.paragrafo(`${m.inativos === 1 ? "1 equipamento do plano está inativo" : `${m.inativos} equipamentos do plano estão inativos`} no cadastro e não entra${m.inativos === 1 ? "" : "m"} no cronograma.`, { tamanho: 8.25, cor: C.apoio, depois: 4 });

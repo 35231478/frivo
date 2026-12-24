@@ -18,7 +18,7 @@ export function PortalLoginForm({ destino = null }: { destino?: string | null })
   const erros = useErrosDoFormulario();
   useEffect(() => { erros.definir({}, state?.erro ?? null); }, [state, erros.definir]);
 
-  // Quem acabou de criar a senha pelo link chega com o e-mail já no campo (guardado só nesta aba)
+  // Quem acabou de criar a senha pelo link, ou volta de "Esqueci minha senha", já vê o e-mail (guardado só nesta aba)
   const campoEmail = useRef<HTMLInputElement>(null);
   useEffect(() => {
     try {
@@ -26,6 +26,12 @@ export function PortalLoginForm({ destino = null }: { destino?: string | null })
       if (email && campoEmail.current && !campoEmail.current.value) campoEmail.current.value = email;
     } catch { /* sem armazenamento */ }
   }, []);
+
+  // O e-mail digitado aqui segue para "Esqueci minha senha"
+  function levarEmail() {
+    const email = campoEmail.current?.value.trim();
+    try { if (email) sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email); } catch { /* sem armazenamento */ }
+  }
 
   function conferir(e: FormEvent<HTMLFormElement>) {
     const dados = new FormData(e.currentTarget);
@@ -60,7 +66,7 @@ export function PortalLoginForm({ destino = null }: { destino?: string | null })
       </button>
       {/* Y13: o cliente travado fora do horário comercial tem saída sozinho */}
       <p className="text-center">
-        <Link href="/portal/esqueci-senha" className="inline-flex min-h-[44px] items-center px-3 text-sm font-medium text-acento hover:underline" data-esqueci-senha>
+        <Link href="/portal/esqueci-senha" onClick={levarEmail} className="inline-flex min-h-[44px] items-center px-3 text-sm font-medium text-acento hover:underline" data-esqueci-senha>
           Esqueci minha senha
         </Link>
       </p>

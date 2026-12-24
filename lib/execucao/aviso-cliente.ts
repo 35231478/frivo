@@ -31,6 +31,7 @@ import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
 import { gravarPosicaoDoLocal } from "@/lib/execucao/posicao-local";
 import { DO_APP } from "@/lib/colaborador/app";
 import { MOTIVO_CLIENTE_NAO_RECEBE, MOTIVO_CLIENTE_SEM_EMAIL, MOTIVO_EMPRESA_SEM_EMAIL, PREFIXO_FALHA_ENVIO } from "@/lib/os/aviso-chegada";
+import { horaBR } from "@/lib/fuso";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
@@ -150,6 +151,25 @@ export async function avisoParaRetrato(
   };
 }
 
+/** Outro técnico da mesma visita que toca até este tempo depois não repete o e-mail; mais tarde, é outra chegada */
+const JANELA_MESMA_VISITA_MS = 60 * 60_000;
+
+/**
+ * O mesmo aviso já saiu hoje por outra atividade desta OS? Duas atividades na mesma visita (preventiva e corretiva), ou
+ * dois técnicos que chegam juntos, são um aviso só para o cliente. Devolve a hora do toque que o cliente recebeu.
+ */
+async function avisoDaMesmaVisita(o: { empresaId: string; osId: string; atividadeId: string; evento: EventoAviso; dia: Date; usuarioId: string | null; registradoEm: Date }): Promise<Date | null> {
+  const recente = { registradoEm: { gte: new Date(o.registradoEm.getTime() - JANELA_MESMA_VISITA_MS) } };
+  const ja = await prisma.atividadeAviso.findFirst({
+    where: {
+      empresaId: o.empresaId, evento: o.evento, dia: o.dia, avisoStatus: "ENVIADO", avisoPara: { not: null }, atividadeId: { not: o.atividadeId },
+      atividade: { ordemServicoId: o.osId }, OR: [...(o.usuarioId ? [{ usuarioId: o.usuarioId }] : []), recente],
+    },
+    orderBy: { registradoEm: "desc" }, select: { registradoEm: true },
+  });
+  return ja?.registradoEm ?? null;
+}
+
 /**
  * O técnico tocou "A caminho" / "Cheguei": grava o horário (uma vez por dia), avisa o cliente por
  * e-mail se ainda estiver em tempo e deixa no histórico da OS. Repetir não é erro e não avisa de novo.
@@ -206,15 +226,19 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   let status: StatusAviso;
   let detalhe: string | null = null;
   let para: string | null = null;
+  let jaAvisado: Date | null = null;
   const decisao = decidirAviso({ ligado: config.avisarCliente, atrasoMs, evento: d.evento, chegadaRegistrada: !!chegada, osCancelada: os?.status === "CANCELADA" });
   if (!decisao.enviar) ({ status, detalhe } = decisao);
   else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada. Atualize a página."; }
+  else if ((jaAvisado = await avisoDaMesmaVisita({ empresaId, osId: os.id, atividadeId: atividade.id, evento: d.evento, dia, usuarioId: ctx.usuarioId, registradoEm }))) {
+    status = "ENVIADO"; detalhe = `cliente já avisado às ${horaBR(jaAvisado)}, na mesma visita`;
+  }
   else {
     const dest = await destinatariosDaOs(os);
     if ("motivo" in dest) { status = "SEM_DESTINO"; detalhe = dest.motivo; }
     else if (!(await emailConfigAtiva(empresaId))) { status = "INDISPONIVEL"; detalhe = MOTIVO_EMPRESA_SEM_EMAIL; }
     else {
-      let envio: { ok: boolean; erro?: string };
+      let envio: Awaited<ReturnType<typeof enviarEmail>>;
       try {
         envio = await enviarEmail(empresaId, {
           tipo: TEMPLATE_AVISO[d.evento], para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
@@ -225,18 +249,19 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
         console.error("[aviso ao cliente] falha ao enviar o e-mail", e);
         envio = { ok: false, erro: "erro inesperado" };
       }
-      if (envio.ok) { status = "ENVIADO"; para = dest.para; }
+      if (envio.ok) { status = "ENVIADO"; para = envio.para ?? dest.para; }
+      else if (envio.semDestinatario) { status = "SEM_DESTINO"; detalhe = envio.erro ?? null; }
       else { status = "INDISPONIVEL"; detalhe = `${PREFIXO_FALHA_ENVIO}: ${envio.erro ?? "sem detalhe"}`; }
     }
   }
 
   await prisma.atividadeAviso.update({
-    where: chave, data: { avisoStatus: status, avisoDetalhe: detalhe?.slice(0, 500) ?? null, avisoPara: para, avisoEm: status === "ENVIADO" ? new Date() : null },
+    where: chave, data: { avisoStatus: status, avisoDetalhe: detalhe?.slice(0, 500) ?? null, avisoPara: para, avisoEm: para ? new Date() : null },
   });
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_HISTORICO[d.evento], criadoEm: registradoEm,
-      detalhes: `"${atividade.titulo}": ${status === "ENVIADO" ? `cliente avisado por e-mail (${para})` : `horário registrado; cliente não avisado — ${detalhe}`} ${DO_APP}`.slice(0, 1000),
+      detalhes: `"${atividade.titulo}": ${jaAvisado ? `horário registrado; ${detalhe}` : status === "ENVIADO" ? `cliente avisado por e-mail (${para})` : `horário registrado; cliente não avisado — ${detalhe}`} ${DO_APP}`.slice(0, 1000),
     },
   });
   // Leva campo (item 18): "Cheguei" longe do endereço da OS, confirmado no app — fica para o escritório conferir

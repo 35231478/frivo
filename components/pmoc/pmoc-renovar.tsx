@@ -12,9 +12,10 @@ import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import { rotuloFrequencia } from "@/lib/pmoc-cronograma";
-import { TEXTO_MOTIVO_FORA, avisosDaVigencia, dataValida, planejarRenovacao } from "@/lib/pmoc-renovacao";
+import { TEXTO_MOTIVO_FORA, avisosDaVigencia, dataValida, executoresFora, planejarRenovacao } from "@/lib/pmoc-renovacao";
 import type { PreviaRenovacao } from "@/lib/pmoc-renovacao-server";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -40,7 +41,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
   const [previa, setPrevia] = useState<PreviaRenovacao | null>(null);
   const [form, setForm] = useState({ nome: "", dataInicio: "", dataExpiracao: "" });
   const [erro, setErro] = useState("");
-  const [renovando, setRenovando] = useState(false);
+  const { salvando: renovando, comecar, terminar, vaiSair } = useSalvarUmaVez();
 
   const datasOk = dataValida(form.dataInicio) && dataValida(form.dataExpiracao) && form.dataExpiracao > form.dataInicio;
   const plano = useMemo(
@@ -59,18 +60,23 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
     } catch { setErro("Sem conexão. Tente de novo."); }
   }
   async function renovar() {
-    setErro(""); setRenovando(true);
+    if (!comecar()) return;
+    setErro("");
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/renovacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC. Tente de novo."); return; }
+      vaiSair();
       setAberto(false);
       router.push(`/pmoc/${d.id}?renovado=1`);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setRenovando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const rotulo = (id: string) => previa?.equipamentos.find((e) => e.id === id)?.rotulo ?? "Equipamento";
   const item = (id: string) => previa?.itens.find((i) => i.id === id);
+  const executores = previa?.executores ?? [];
+  const quemVai = [...new Set(executores.filter((e) => e.ativo).map((e) => (e.servico ? `${e.rotulo} (${e.servico})` : e.rotulo)))];
+  const quemFica = executoresFora(executores);
   const avisos = previa && datasOk ? avisosDaVigencia(previa.pmoc, form, hojeISO()) : [];
 
   return (
@@ -119,18 +125,21 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                     <ul className="text-sm text-ink space-y-1.5">
                       <li>Cliente, unidade, responsável técnico e texto técnico.</li>
                       <li data-equipamentos-vao>{plural(plano.equipamentoIds.length, "equipamento ativo", "equipamentos ativos")}.</li>
-                      <li data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</li>
+                      <li><span data-itens-vao>{plural(plano.itens.length, "item do cronograma", "itens do cronograma")}, com o início na nova vigência{plano.itens.length ? ":" : "."}</span>
+                        {plano.itens.length > 0 && (
+                          <ul className="text-xs text-ink-muted space-y-1 mt-1.5 pl-3 border-l border-ok/30">
+                            {plano.itens.map((i) => (
+                              <li key={i.origemId} data-item-renovado>
+                                <span className="text-ink font-medium">{item(i.origemId)?.servico}</span> · {item(i.origemId)?.aplicaA} · {rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}
+                                {" · "}a partir de <strong>{dataBR(i.dataInicio)}</strong>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                      {quemVai.length > 0 && <li data-executor-vai>Quem executa: {quemVai.join(", ")}.</li>}
+                      {previa.ambientes > 0 && <li data-ambientes-vao>{plural(previa.ambientes, "ambiente climatizado", "ambientes climatizados")}.</li>}
                     </ul>
-                    {plano.itens.length > 0 && (
-                      <ul className="text-xs text-ink-muted space-y-1 pl-3 border-l border-ok/30">
-                        {plano.itens.map((i) => (
-                          <li key={i.origemId} data-item-renovado>
-                            <span className="text-ink font-medium">{item(i.origemId)?.servico}</span> · {item(i.origemId)?.aplicaA} · {rotuloFrequencia(i.intervaloMeses)}, dia {i.diaExecucao}
-                            {" · "}a partir de <strong>{dataBR(i.dataInicio)}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </section>
                   <section className="border border-surface-border bg-surface-alt rounded-lg px-3 py-2.5 space-y-1.5" data-nao-vai>
                     <h4 className="text-sm font-semibold text-ink flex items-center gap-1.5"><X className="w-4 h-4" /> O que não vai</h4>
@@ -139,6 +148,9 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
                       <li>Link público, histórico, avisos, ocorrências e as OS já geradas.</li>
                       {plano.equipamentosFora.length > 0 && (
                         <li data-equipamentos-fora>{plural(plano.equipamentosFora.length, "equipamento inativo", "equipamentos inativos")}: {plano.equipamentosFora.map(rotulo).join(", ")}.</li>
+                      )}
+                      {quemFica.length > 0 && (
+                        <li data-executor-fora>Quem executa, inativo: {quemFica.join(", ")}. Escolha outro antes de publicar.</li>
                       )}
                       {plano.itensFora.map((f) => (
                         <li key={f.id} data-item-fora>Item {item(f.id)?.servico} · {item(f.id)?.aplicaA}: {TEXTO_MOTIVO_FORA[f.motivo]}.</li>

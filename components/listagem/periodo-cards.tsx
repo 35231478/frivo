@@ -62,7 +62,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
   };
   const aplicarIntervalo = () => { setAberto(false); setPersonalizado(false); navegar({ ...PARAMS_PERIODO, de: de || null, ate: ate || null }); };
   const opcoes = somenteMes ? ATALHOS.filter((a) => a.tipo === "mes") : [...(comCriadas ? [ATALHO_CRIADAS] : []), ...ATALHOS.filter((a) => (a.tipo !== "todos" || permitirTodos) && (a.tipo !== "7d" || seteDias || periodo.tipo === "7d"))];
-  const seta = "px-3 self-stretch text-primary-600 hover:bg-primary-50 disabled:opacity-30 disabled:hover:bg-transparent";
+  const seta = "px-3 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center self-stretch text-primary-600 hover:bg-primary-50 disabled:opacity-30 disabled:hover:bg-transparent";
   // O que o atalho significa (vai no title do seletor; o rótulo já diz o período)
   const atalho = periodo.tipo === "intervalo" ? "Período personalizado" : periodo.tipo === "todos" ? "" : periodo.tipo === "criadas" ? "Pela data de criação" : atual ? nomeAtalho(periodo.tipo) : `${nomeAtalho(periodo.tipo)} (navegado)`;
 
@@ -71,7 +71,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
       <span className="text-xs font-medium text-ink-muted" data-periodo-rotulo-tela>{rotulo}</span>
       <div className="flex items-center gap-2">
       <div ref={ref} className="relative flex-1 sm:flex-none">
-        <div className="flex w-full sm:w-auto items-stretch h-9 rounded-lg border border-surface-border bg-white overflow-hidden">
+        <div className="flex w-full sm:w-auto items-stretch h-9 max-lg:h-[46px] rounded-lg border border-surface-border bg-white overflow-hidden">
           <button type="button" onClick={() => ir(anterior)} disabled={!anterior} aria-label="Período anterior" title="Período anterior" className={seta} data-mes-anterior><ChevronLeft className="w-4 h-4" /></button>
           {/* Só mês: sem menu, então o rótulo é texto, e não um botão que não faz nada (as setas navegam) */}
           {somenteMes ? (
@@ -104,7 +104,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
                     <button
                       type="button" onClick={() => escolher(a.tipo)} data-periodo-opcao={a.tipo}
                       {...(a.tipo === "todos" ? { "data-todo-periodo": true } : a.tipo === "intervalo" ? { "data-alternar-periodo": true } : {})}
-                      className={cn("w-full px-4 py-2.5 text-sm text-left hover:bg-surface-alt", ativo ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink")}
+                      className={cn("w-full px-4 py-2.5 max-lg:min-h-11 text-sm text-left hover:bg-surface-alt", ativo ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink")}
                     >
                       {a.nome}
                     </button>
@@ -120,9 +120,9 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
                   <div className="flex-1"><InputData value={ate} onChange={setAte} aria-label="Até" /></div>
                 </div>
                 <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => setPersonalizado(false)} className="text-sm text-ink-muted hover:text-ink px-2 py-1">Cancelar</button>
+                  <button type="button" onClick={() => setPersonalizado(false)} className="text-sm text-ink-muted hover:text-ink px-2 py-1 max-lg:min-h-11">Cancelar</button>
                   <button type="button" onClick={aplicarIntervalo} disabled={!de && !ate}
-                    className="text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600 px-4 py-1.5 rounded-lg disabled:opacity-50" data-aplicar-intervalo>Aplicar</button>
+                    className="text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600 px-4 py-1.5 max-lg:min-h-11 rounded-lg disabled:opacity-50" data-aplicar-intervalo>Aplicar</button>
                 </div>
               </div>
             )}

@@ -8,6 +8,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { ROTULO_SITUACAO_PACOTE, tamanhoLegivel, type EnvioPacoteTela, type SituacaoPacote } from "@/lib/contador/pacote";
+import type { AvisoFechamento } from "@/lib/contador/fechamento";
 import { formatarDataHora } from "@/lib/utils";
 import { ConferenciaFechamento } from "@/components/contador/fechamento-mes";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -41,11 +42,16 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
   const [mes, setMes] = useState(padrao);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** O que falta no mês escolhido, para a confirmação repetir antes de enviar */
+  const [falta, setFalta] = useState<{ mes: string; avisos: AvisoFechamento[] } | null>(null);
 
   async function enviar() {
+    const conferido = falta?.mes === mes;
+    const pontos = conferido ? falta.avisos : [];
+    const quem = contadores === 1 ? "Vai para o contador com acesso, por e-mail." : `Vai para os ${contadores} contadores com acesso, um e-mail para cada.`;
     const ok = await confirmar({
       titulo: `Enviar o pacote de ${rotuloMes(mes)}?`,
-      mensagem: contadores === 1 ? "Vai para o contador com acesso, por e-mail." : `Vai para os ${contadores} contadores com acesso, um e-mail para cada.`,
+      mensagem: [quem, ...(conferido ? [] : ["", "A conferência do mês não terminou: pode haver pendência."]), ...(pontos.length ? ["", "Pendente no mês:", ...pontos.map((a) => `• ${a.texto}`)] : [])].join("\n"),
       confirmarTexto: "Enviar agora",
     });
     if (!ok) return;
@@ -90,8 +96,8 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
         </a>
       </div>
       <div className="rounded-card border border-surface-border px-4 sm:px-5 py-3 space-y-2" data-pacote-conferencia>
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Antes de fechar</p>
-        <ConferenciaFechamento mes={mes} />
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Antes de enviar</p>
+        <ConferenciaFechamento mes={mes} onConferido={setFalta} />
       </div>
       {aviso && <p className="text-sm text-ink-muted" data-pacote-aviso>{aviso}</p>}
       {enviando && <p className="text-sm text-ink-muted" role="status">As notas vêm do PlugNotas: pode levar alguns minutos.</p>}

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, CirclePlus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
@@ -64,6 +65,8 @@ const PRESA_TH = "sticky z-[2] bg-surface-alt";
 const BARRA_DESENHADA = "[scrollbar-width:thin] [scrollbar-color:rgb(0_0_0/0.3)_transparent] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface-alt [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/30 hover:[&::-webkit-scrollbar-thumb]:bg-ink/50";
 /** O cabeçalho preso no alto (`cabecalhoPreso`): a distância vem da barra presa da lista (lib/listagem/barra-presa) */
 const TH_NO_ALTO = "sticky z-[4] top-[var(--topo-preso,0px)] bg-surface-alt shadow-[inset_0_-1px_0_rgb(0_0_0/0.1)] print:static print:shadow-none";
+/** O título das colunas nas listas do financeiro e do comercial: letra normal, como no Conta Azul (as operacionais, em maiúsculas) */
+const TH_CONTA_AZUL = "text-xs normal-case tracking-normal py-1.5";
 const PRESA_SOMBRA = "shadow-[6px_0_6px_-6px_rgb(0_0_0/0.18)]";
 
 export interface ColunaPro {
@@ -72,6 +75,8 @@ export interface ColunaPro {
   titulo: string;
   /** O que a coluna é, quando o título curto não diz tudo (dica ao passar o mouse no cabeçalho e no menu "Colunas") */
   dica?: string;
+  /** A `dica` também fica num ⓘ ao lado do título (as colunas que têm a ajuda no Conta Azul) */
+  dicaVisivel?: boolean;
   /** Conteúdo do cabeçalho no lugar do título (ex.: o checkbox de selecionar a página); o título vai para o leitor de tela */
   cabecalho?: ReactNode;
   /** Cabeçalho visualmente vazio (coluna de ações): o título fica só para o leitor de tela */
@@ -195,7 +200,8 @@ export interface TabelaProProps {
   cabecalhoPreso?: boolean;
   /**
    * Como no Conta Azul: escolher as colunas é um ⊕ no fim do cabeçalho da tabela (na última coluna de serviço, a de
-   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, o botão continua na faixa.
+   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, entra uma estreita só para ele.
+   * É o padrão das listas do financeiro e do comercial; as operacionais (OS, equipamentos…) seguem o Field, sem isto.
    */
   colunasNoCabecalho?: boolean;
 }
@@ -305,6 +311,9 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** A coluna estreita do ⊕, quando a tabela não termina numa coluna de serviço (`colunasNoCabecalho`) */
+const COLUNA_ESCOLHER: ColunaPro = { id: "escolher-colunas", titulo: "Escolher colunas", fixa: true, semTitulo: true, largura: 44, alinhar: "direita" };
+
 export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false, colunasNoCabecalho, cabecalhoPreso, vazia, fechoImpresso }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
@@ -352,7 +361,12 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   // A ordem do usuário (as fixas não se movem); durante o arraste no menu, a ordem prevista
   const [arrasteColuna, setArrasteColuna] = useState<{ id: string; ordem: string[] } | null>(null);
-  const ordenadas = useMemo(() => ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem), [colunas, pref.ordem, arrasteColuna]);
+  const ordenadas = useMemo(() => {
+    const lista = ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem);
+    const fim = lista.at(-1);
+    const semLugar = !!colunasNoCabecalho && !slotColunas && !(fim?.fixa && fim.cabecalho === undefined);
+    return semLugar ? [...lista, COLUNA_ESCOLHER] : lista;
+  }, [colunas, pref.ordem, arrasteColuna, colunasNoCabecalho, slotColunas]);
   // A largura da área da tabela (medida na rolagem, abaixo): para a tabela caber sem rolar (lib/listagem/caber)
   const [larguraCaixa, setLarguraCaixa] = useState(0);
   // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir nem encolher no meio do gesto
@@ -531,7 +545,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
               aria-label={noCabecalho ? "Colunas" : undefined}
-              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700 bg-primary-50" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
                 slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
                 menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
@@ -653,10 +667,10 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     <th
                       key={c.id} scope="col" data-coluna={c.id} data-titulo-papel={ordenavel && c.cabecalho === undefined && !c.semTitulo ? c.titulo : undefined}
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
-                      className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
+                      className={cn(PLANILHA.th, !!colunasNoCabecalho && TH_CONTA_AZUL, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
-                      title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
+                      title={c.dicaVisivel ? undefined : c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (
@@ -665,16 +679,16 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                         <span className="flex justify-end normal-case tracking-normal print:hidden"><span className="sr-only">{c.titulo}</span>{controleColunas}</span>
                       ) : c.semTitulo ? (
                         <span className="sr-only">{c.titulo}</span>
-                      ) : ordenavel ? (
+                      ) : (<span className={c.dica && c.dicaVisivel ? cn("flex items-center gap-1", c.alinhar === "direita" && "justify-end") : "contents"}>{ordenavel ? (
                         // a célula inteira ordena (não só o título): clicar no meio do cabeçalho não pode ficar sem efeito
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
-                          className={cn("flex w-full items-center gap-1 uppercase hover:text-ink transition-colors", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
+                          className={cn("flex items-center gap-1 hover:text-ink transition-colors", al, c.dicaVisivel ? "min-w-0" : "w-full", !colunasNoCabecalho && "uppercase", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
                           <span className="line-clamp-2 break-words text-balance">{c.titulo}</span>
                           {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
                       ) : (
                         <span className="block line-clamp-2 break-words text-balance">{c.titulo}</span>
-                      )}
+                      )}{c.dica && c.dicaVisivel && <Dica texto={c.dica} rotulo={c.titulo} className="shrink-0 print:hidden" />}</span>)}
                       {!c.fixa && (
                         <span
                           role="separator" aria-orientation="vertical" aria-label={`Redimensionar a coluna ${c.titulo}`} data-redimensionar={c.id}

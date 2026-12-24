@@ -101,7 +101,7 @@ async function dadosDasCartas(empresaId: string, ids: string[], agora: Date): Pr
     cartas.push({
       numero: l.numero, cliente: c.cliente.nome, documento: c.cliente.cpfCnpj, endereco: enderecoEmLinha(c.cliente),
       indice: textoIndice(l.indice) ?? "Percentual fixo", percentual: l.percentual, aniversario: l.aniversario, inicioContrato: chaveDiaCivil(c.dataInicio),
-      valorAtual: l.valorAtual, valorNovo: l.valorNovo, valeDesde: l.valeDesde!, periodicidade: c.periodicidade,
+      valorAtual: l.valorAtual, valorNovo: l.valorNovo, valeDesde: l.valeDesde!, periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
       primeiroVencimento: chaveDiaCivil(vencimentoDaCompetencia(c, l.valeDesde!.ano, l.valeDesde!.mes, c.cliente.diaFaturamento)),
       itens: antes.length > 1 ? antes.map((i, n) => ({ descricao: i.descricao, de: subtotalDoItem(i), para: subtotalDoItem(depois[n]) })) : [],
       pedeAceite: l.exigeAceite,

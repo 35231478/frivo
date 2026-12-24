@@ -228,9 +228,9 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
     const { SELECT_QUEM_CONTA } = await import("@/lib/equipes/presentes");
     const alvos = await prisma.atividadeOs.findMany({ where: { empresaId: "e1", status: "CONCLUIDA" }, select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } } });
     const ordem = (m: Map<string, number>) => [...m].sort(([a], [b]) => a.localeCompare(b));
-    const inteira = ordem(await horasSemDobra(prisma, "e1", alvos, AGORA));
+    const inteira = ordem(await horasSemDobra(prisma, "e1", alvos));
     expect(inteira.length).toBeGreaterThan(8);
-    for (const lote of [1, 2, 3]) expect(ordem(await horasSemDobra(prisma, "e1", alvos, AGORA, lote)), String(lote)).toEqual(inteira);
+    for (const lote of [1, 2, 3]) expect(ordem(await horasSemDobra(prisma, "e1", alvos, lote)), String(lote)).toEqual(inteira);
   });
 
   it("o tempo da linha de uma concluída é o da ficha da OS", async () => {

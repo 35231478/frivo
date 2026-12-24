@@ -11,7 +11,7 @@ import { nomeModelo } from "@/lib/folha/nome-modelo";
 const colaboradores = (n: number) => `${n} ${n === 1 ? "colaborador" : "colaboradores"}`;
 
 /** Modelos de encargos no padrão: inativar/reativar (nunca apaga), impacto antes de inativar. */
-export function ModelosEncargosTela() {
+export function ModelosEncargosTela({ titulo, voltar, ajuda }: { titulo?: string; voltar?: string; ajuda?: string }) {
   // FIN-105: "Em uso" conta também quem usa o padrão do tipo sem ter escolhido o modelo (a mesma regra do cálculo)
   const [uso, setUso] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -25,7 +25,7 @@ export function ModelosEncargosTela() {
 
   return (
     <CadastroPadrao
-      entidade="modelos-encargos"
+      entidade="modelos-encargos" titulo={titulo} voltar={voltar} ajuda={ajuda}
       acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="modelos-encargos" item={item} recarregar={recarregar} />}
       Editor={EditorModeloEncargos}
       celula={(col, m) => {

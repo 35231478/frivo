@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { seriesCategorias, serieOutros } from "@/lib/ui/tokens";
 import { ID_OUTROS, eixoDasBarras, eixoDasLinhas, seriesDoGrafico } from "@/lib/relatorios/grafico-mensal";
-import { hrefCentros, montarAnaliseCentros, seriesCentros, tabelaCentros, arquivoCentros } from "@/lib/financeiro/centros-analise";
+import { hrefCentros, montarAnaliseCentros, seriesCentros, tabelaCentros, arquivoCentros, type RegistroCentro } from "@/lib/financeiro/centros-analise";
 import { hrefCategoriasMes, montarCategoriasMensal, tabelaCategoriasMes, arquivoCategoriasMes } from "@/lib/financeiro/categorias-mensal";
 
 const s = (id: string, ...valores: number[]) => ({ id, nome: `Série ${id}`, valores });
@@ -48,10 +48,12 @@ describe("Análise por centros de custo", () => {
     { tipo: "SAIDA" as const, dia: "2026-04-02", valor: 50, categoriaId: "d", centroCustoId: "outra-empresa" },
     { tipo: "SAIDA" as const, dia: "2026-06-01", valor: 999, categoriaId: "d", centroCustoId: "a" }, // fora dos meses
   ];
+  const registros: RegistroCentro[] = movimentos.map((m) => ({ m }));
+  const categorias = [{ id: "r", nome: "Serviços" }, { id: "d", nome: "Peças" }];
   const meses = ["2026-03", "2026-04"];
 
   it("os centros pelo nome, Sem centro no fim; centro desconhecido vai para Sem centro; sem erro de centavos", () => {
-    const a = montarAnaliseCentros({ movimentos, centros, meses });
+    const a = montarAnaliseCentros({ registros, centros, meses, categorias });
     expect(a.linhas.map((l) => [l.nome, l.receitas, l.despesas, l.saldo, l.margem, l.saldoMes])).toEqual([
       ["Obra Alfa", 1000.3, 0, 1000.3, 100, [1000.3, 0]],
       ["Obra Beta", 0, 300, -300, null, [0, -300]],
@@ -61,27 +63,44 @@ describe("Análise por centros de custo", () => {
     expect(a.meses.map((m) => m.saldo)).toEqual([1000.3, -350]);
   });
 
-  it("o filtro de centro mostra só ele (o total é o dele); as opções são os centros com valor", () => {
-    const a = montarAnaliseCentros({ movimentos, centros, meses, centro: "b" });
-    expect(a.linhas.map((l) => l.nome)).toEqual(["Obra Beta"]);
-    expect(a.total.saldo).toBe(-300);
-    expect(a.opcoes.map((o) => o.nome)).toEqual(["Obra Alfa", "Obra Beta", "Sem centro de custo"]);
-    expect(seriesCentros(a).map((x) => x.nome)).toEqual(["Obra Beta"]);
-    // A cor do centro escolhido é a mesma de quando aparecem todos
-    const todos = montarAnaliseCentros({ movimentos, centros, meses });
-    expect(seriesCentros(a)[0].cor).toBe(seriesCentros(todos).find((x) => x.id === "b")!.cor);
+  it("cada centro abre por categoria, com o em aberto, o vencido e o baixado; o a pagar em menos; as partes fecham no centro e no total", () => {
+    const a = montarAnaliseCentros({ registros: [
+      ...registros,
+      { m: { tipo: "ENTRADA", dia: "2026-03-10", valor: 0, categoriaId: "r", centroCustoId: "a" }, situacao: { aberto: 30, vencido: 10, baixado: 100000, perda: 0 } },
+      { m: { tipo: "SAIDA", dia: "2026-04-01", valor: 0, categoriaId: "d", centroCustoId: "a" }, situacao: { aberto: 10, vencido: 0, baixado: 1, perda: 0 } },
+      { m: { tipo: "SAIDA", dia: "2026-04-01", valor: 0, categoriaId: null, categoria: "Texto antigo", centroCustoId: "x" }, situacao: { aberto: 500, vencido: 500, baixado: 0, perda: 0 } },
+    ], centros, meses, categorias });
+    expect(a.linhas.map((l) => [l.nome, l.situacao, l.categorias.map((c) => [c.nome, c.saldo, c.situacao.aberto])])).toEqual([
+      ["Obra Alfa", { aberto: 0.2, vencido: 0.1, baixado: 999.99, perda: 0 }, [["Serviços", 1000.3, 0.3], ["Peças", 0, -0.1]]],
+      ["Obra Beta", { aberto: 0, vencido: 0, baixado: 0, perda: 0 }, [["Peças", -300, 0]]],
+      ["Sem uso", { aberto: -5, vencido: -5, baixado: 0, perda: 0 }, [["Texto antigo", 0, -5]]],
+      ["Sem centro de custo", { aberto: 0, vencido: 0, baixado: 0, perda: 0 }, [["Peças", -50, 0]]],
+    ]);
+    expect(a.situacao).toEqual({ aberto: -4.8, vencido: -4.9, baixado: 999.99, perda: 0 });
+    // O que está em aberto não entra no saldo da competência
+    expect(a.total.saldo).toBe(650.3);
+  });
+
+  it("a cor do centro escolhido na pílula é a mesma de quando aparecem todos", () => {
+    const todos = montarAnaliseCentros({ registros, centros, meses, categorias });
+    const so = montarAnaliseCentros({ registros: registros.filter((r) => r.m.centroCustoId === "b"), centros, meses, categorias });
+    expect(seriesCentros(so).map((x) => x.nome)).toEqual(["Obra Beta"]);
+    expect(seriesCentros(so, todos.linhas.map((l) => l.id))[0].cor).toBe(seriesCentros(todos).find((x) => x.id === "b")!.cor);
   });
 
   it("o Exportar: o resumo (com o inativo marcado; despesas com menos, como na tela) e o saldo mensal; o endereço e o arquivo", () => {
-    const a = montarAnaliseCentros({ movimentos, centros, meses });
-    const t = tabelaCentros(a, { rotuloPeriodo: "Março a abril", arquivo: "x" });
+    const a = montarAnaliseCentros({ registros, centros, meses, categorias });
+    const t = tabelaCentros(a, { rotuloPeriodo: "Março a abril", arquivo: "x", base: "baixa", filtros: ["Conta: Banco Exemplo"] });
     expect(t.secoes[0].linhas.map((l) => l.celulas)).toEqual([
-      ["Obra Alfa", 1000.3, 0, 1000.3, 100], ["Obra Beta (inativo)", 0, -300, -300, null], ["Sem centro de custo", 0, -50, -50, null], ["Total", 1000.3, -350, 650.3, 65],
+      ["Obra Alfa", 1000.3, 0, 1000.3, 100, 0, 0, 0], ["Serviços", 1000.3, 0, 1000.3, 100, 0, 0, 0],
+      ["Obra Beta (inativo)", 0, -300, -300, null, 0, 0, 0], ["Peças", 0, -300, -300, null, 0, 0, 0],
+      ["Sem centro de custo", 0, -50, -50, null, 0, 0, 0], ["Peças", 0, -50, -50, null, 0, 0, 0], ["Total", 1000.3, -350, 650.3, 65, 0, 0, 0],
     ]);
+    expect(t.filtros).toEqual(["Período: Março a abril", "Pela baixa, com o rateio das contas", "Conta: Banco Exemplo"]);
     expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Centro de custo", "mar/2026", "abr/2026", "Total"]);
     expect(t.secoes[1].linhas.at(-1)!.celulas).toEqual(["Total", 1000.3, -350, 650.3]);
-    expect(hrefCentros({ centro: "a", periodo: "ano" }, "pdf")).toBe("/api/financeiro/relatorios/analise-centros?formato=pdf&centro=a&periodo=ano");
-    expect(hrefCentros({ mes: "2026-03" })).toBe("/financeiro/relatorios/analise-centros?mes=2026-03");
+    expect(hrefCentros({ base: "baixa", filtros: { f_centro: "a", f_conta: null }, periodo: "ano" }, "pdf")).toBe("/api/financeiro/relatorios/analise-centros?formato=pdf&base=baixa&f_centro=a&periodo=ano");
+    expect(hrefCentros({ mes: "2026-03", base: "competencia" })).toBe("/financeiro/relatorios/analise-centros?mes=2026-03");
     expect(arquivoCentros({ de: "2026-01-01", ate: "2026-12-31" }, null)).toBe("centros-de-custo-2026");
   });
 });
@@ -108,12 +127,12 @@ describe("Receitas e despesas por categoria, mês a mês", () => {
 
   it("o Exportar e o endereço", () => {
     const c = montarCategoriasMensal({ lancamentos, categorias, meses: ["2026-03", "2026-04"], tipo: "receitas" });
-    const t = tabelaCategoriasMes(c, { rotuloPeriodo: "2026", lado: "previsto", contas: "Banco Exemplo", arquivo: "x" });
+    const t = tabelaCategoriasMes(c, { rotuloPeriodo: "2026", base: "vencimento", filtros: ["Conta: Banco Exemplo"], arquivo: "x" });
     expect(t.titulo).toBe("Receitas por categoria");
-    expect(t.filtros).toEqual(["Período: 2026", "Previsto", "Contas: Banco Exemplo"]);
+    expect(t.filtros).toEqual(["Período: 2026", "Pelo vencimento, com o rateio das contas", "Conta: Banco Exemplo"]);
     expect(t.secoes[0].linhas.at(-1)!.celulas).toEqual(["Total", 100.1, 350.2, 450.3, 100]);
-    expect(hrefCategoriasMes({ tipo: "despesas", lado: "previsto", periodo: "ano" }, "csv")).toBe("/api/financeiro/relatorios/categorias-mensal?formato=csv&tipo=despesas&lado=previsto&periodo=ano");
-    expect(hrefCategoriasMes({ tipo: "receitas", lado: "realizado" })).toBe("/financeiro/relatorios/categorias-mensal");
+    expect(hrefCategoriasMes({ tipo: "despesas", base: "vencimento", periodo: "ano" }, "csv")).toBe("/api/financeiro/relatorios/categorias-mensal?formato=csv&tipo=despesas&base=vencimento&periodo=ano");
+    expect(hrefCategoriasMes({ tipo: "receitas", base: "baixa" })).toBe("/financeiro/relatorios/categorias-mensal");
     expect(arquivoCategoriasMes("despesas", { de: "2026-03-01", ate: "2026-04-30" }, null)).toBe("despesas-por-categoria-2026-03-01-a-2026-04-30");
   });
 });
@@ -136,13 +155,13 @@ describe("Lançamentos por categoria e centro de custo (regras puras, centros-la
       ["Obra 1", "Aluguel", 60, true], ["Obra 2", "Aluguel", 40, true], ["Sem centro de custo", "Aluguel", 10, false], ["Sem centro de custo", "Sem categoria", 500, false],
     ]);
     expect(l.total).toEqual({ lancamentos: 4, rateados: 2, receitas: 510, despesas: 100, saldo: 410 });
-    expect(l.centros.map((c) => c.id)).toEqual(["c1", "c2", "sem"]);
-    const so = montarLancamentosCentros({ movimentos: [{ tipo: "ENTRADA", dia: "2026-03-01", valor: 5, categoriaId: null, centroCustoId: null }], categorias: [], centros: [], centro: "sem", categoria: "__sem__", tipo: "despesas" });
-    expect([so.filtros.centro?.nome, so.filtros.categoria?.nome, so.total.lancamentos]).toEqual(["Sem centro de custo", "Sem categoria", 0]);
-    expect(hrefLancamentosCentros({ centro: "c1", mes: "2026-03", pagina: "2" })).toBe("/financeiro/relatorios/analise-centros?visao=lancamentos&centro=c1&mes=2026-03&pagina=2");
+    const so = montarLancamentosCentros({ movimentos: [{ tipo: "ENTRADA", dia: "2026-03-01", valor: 5, categoriaId: null, centroCustoId: null }], categorias: [], centros: [], tipo: "despesas" });
+    expect([so.tipo, so.total.lancamentos]).toEqual(["despesas", 0]);
+    expect(hrefLancamentosCentros({ filtros: { f_centro: "c1" }, mes: "2026-03", pagina: "2" })).toBe("/financeiro/relatorios/analise-centros?visao=lancamentos&f_centro=c1&mes=2026-03&pagina=2");
     expect(hrefLancamentosCentros({ tipo: "receitas" }, "csv")).toBe("/api/financeiro/relatorios/analise-centros?formato=csv&visao=lancamentos&tipo=receitas");
     expect(arquivoLancamentosCentros({ de: "2026-01-01", ate: "2026-12-31" }, null)).toBe("lancamentos-por-centro-de-custo-2026");
-    const t = tabelaLancamentosCentros(l, { rotuloPeriodo: "mar/2026", arquivo: "x" });
+    const t = tabelaLancamentosCentros(l, { rotuloPeriodo: "mar/2026", arquivo: "x", base: "vencimento" });
+    expect(t.secoes[1].colunas[2].titulo).toBe("Vencimento");
     expect(t.secoes[1].linhas[0].celulas).toEqual(["Obra 1", "Aluguel", "02/03/2026", "Conta p1", "F", 100, -60]);
   });
 });

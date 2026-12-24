@@ -121,7 +121,7 @@ describe("anotação de 16/12: Laudos do ar saiu da ficha do cliente (por enquan
     expect(form).not.toMatch(/\blaudos=\{/);
     expect(form).not.toContain("laudosIniciais");
     expect(readFileSync("app/(dashboard)/clientes/[id]/page.tsx", "utf8")).not.toContain("laudos");
-    // os laudos continuam na página do PMOC
-    expect(readFileSync("app/(dashboard)/pmoc/[id]/page.tsx", "utf8")).toContain("<LaudosQualidadeAr unidadeId={pmoc.unidadeId}");
+    // os laudos continuam na página do PMOC, os de cada local do plano
+    expect(readFileSync("app/(dashboard)/pmoc/[id]/page.tsx", "utf8")).toMatch(/ordenados\.map\(\(\[unidadeId, nome\]\) => <LaudosQualidadeAr key=\{unidadeId\} unidadeId=\{unidadeId\}/);
   });
 });

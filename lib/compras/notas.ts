@@ -38,7 +38,7 @@ import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
 import { unidadeDaNota } from "@/lib/estoque/unidades";
-import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
+import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, unidadeTributavelDoProduto, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, custosUnitariosDaNota, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf, type ParcelaRascunho } from "@/lib/compras/parcelas";
@@ -146,7 +146,7 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
         ...(daSefaz?.contaPagar && { gerarFinanceiro: false }),
         itens: { create: itens },
       },
-      select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
+      select: { id: true, numero: true, serie: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
     // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
     // A vinculada continua com a conta dela e ganha a compra; a conta excluída não vale mais como ligação
@@ -298,7 +298,7 @@ export interface NotaDaLista {
 
 /** O bloqueio do descarte (GET …/impacto e DELETE usam o mesmo): a lançada não se descarta. */
 export async function impactoDescarteNota(empresaId: string, id: string) {
-  const n = await prisma.notaCompra.findFirst({ where: { id, empresaId }, select: { status: true, _count: { select: { contasPagar: true } } } });
+  const n = await prisma.notaCompra.findFirst({ where: { id, empresaId }, select: { status: true, _count: { select: { contasPagar: { where: { status: { not: "CANCELADO" } } } } } } });
   if (!n) return null;
   return { bloqueio: motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar }), avisos: [] as string[] };
 }
@@ -310,7 +310,7 @@ export async function impactoDescarteNota(empresaId: string, id: string) {
  */
 export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empresaId: string; usuarioId: string | null; id: string; motivo: string }) {
   return prisma.$transaction(async (tx) => {
-    const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: true } } } });
+    const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: { where: { status: { not: "CANCELADO" } } } } } } });
     if (!n) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     const bloqueio = motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar });
     if (bloqueio) throw new ErroNota(bloqueio, 409);
@@ -322,7 +322,7 @@ export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empr
       xml: n.xml || null,
     } });
     const apagadas = await tx.notaCompra.deleteMany({ where: { id, empresaId, status: { not: "LANCADA" } } });
-    if (!apagadas.count) throw new ErroNota("Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque.", 409);
+    if (!apagadas.count) throw new ErroNota("Nota já lançada não se descarta: use Devolver ao fornecedor, na nota.", 409);
     return registro;
   });
 }
@@ -413,8 +413,8 @@ function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decima
 }
 
 /** Dados fiscais do item da nota no formato do produto */
-const fiscalDoItem = (i: { ncm: string | null; cest: string | null; gtin: string | null; origem: string | null; unidadeTributavel: string | null }) =>
-  ({ ncm: i.ncm, cest: i.cest, gtin: i.gtin, origemMercadoria: i.origem, unidadeTributavel: i.unidadeTributavel });
+const fiscalDoItem = (i: { ncm: string | null; cest: string | null; gtin: string | null; origem: string | null; unidade: string; unidadeTributavel: string | null }, unidadeProduto: string) =>
+  ({ ncm: i.ncm, cest: i.cest, gtin: i.gtin, origemMercadoria: i.origem, unidadeTributavel: unidadeTributavelDoProduto(i.unidadeTributavel, i.unidade, unidadeProduto) });
 const CAMPOS_FISCAIS = [["ncm", "NCM"], ["cest", "CEST"], ["gtin", "GTIN/EAN"], ["origemMercadoria", "origem da mercadoria"], ["unidadeTributavel", "unidade tributável"]] as const;
 
 /** Aplica as escolhas na transação; devolve quantos itens ainda estão sem produto. Valida TUDO antes de gravar. */
@@ -446,9 +446,10 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
   for (const e of escolhas) {
     const item = doItem.get(e.itemId)!;
     // Produto novo: unidade escolhida (ou a da nota) e os dados fiscais do XML
+    const unidadeNova = "novo" in e ? unidadeDaNota(e.novo.unidade || item.unidade) : "";
     const produtoId = "produtoId" in e ? e.produtoId
       : (await criarProdutoComCodigo(empresaId, (codigo, t) => t.produto.create({
-        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: unidadeDaNota(e.novo.unidade || item.unidade), ...fiscalDoItem(item) },
+        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: unidadeNova, ...fiscalDoItem(item, unidadeNova) },
         select: { id: true },
       }), tx)).id;
     const fator = e.fator ?? 1;
@@ -659,7 +660,7 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
     for (const it of nota.itens) {
       if (fiscalFeito.has(it.produtoId!)) continue;
       fiscalFeito.add(it.produtoId!);
-      const doItem = fiscalDoItem(it);
+      const doItem = fiscalDoItem(it, it.produto!.unidade);
       const novos: Record<string, string> = {};
       for (const [campo, rotulo] of CAMPOS_FISCAIS) {
         const v = doItem[campo], atual = it.produto![campo];

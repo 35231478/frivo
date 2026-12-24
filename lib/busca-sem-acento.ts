@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Pesquisa que ignora acento ("manutencao" acha "Manutenção"). O `contains` do Prisma ignora só maiúsculas, e a
- * extensão unaccent não existe no banco; a conta é feita com `translate`, que é do próprio PostgreSQL.
+ * extensão unaccent não existe no banco; a conta é feita com uma expressão regular em que cada letra que leva acento
+ * aceita as formas dela (`padraoSemAcento`), com um terço do tempo do `translate` em cada linha (velocidade, 24/12).
  * Devolve os ids da empresa que batem; quem lista soma ao OR de sempre. Só leitura.
  */
 const COM = "áàâãäéèêëíìîïóòôõöúùûüçñ";
@@ -13,6 +14,11 @@ const MAX_IDS = 10_000;
 
 export const tirarAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const escaparLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** Cada letra que leva acento, com as formas dela: "a" → "[aáàâãä]" */
+const FORMAS_DA_LETRA = new Map([...new Set(SEM)].map((letra) => [letra, `[${letra}${[...COM].filter((_, i) => SEM[i] === letra).join("")}]`]));
+/** O texto sem acento como expressão regular do PostgreSQL, para comparar com a coluna em minúsculas */
+export const padraoSemAcento = (alvo: string) => [...alvo].map((c) => FORMAS_DA_LETRA.get(c) ?? c.replace(/[\\^$.|?*+()[\]{}]/, "\\$&")).join("");
 
 /** O modelo e os campos escalares que existem mesmo nele (nome de tabela e coluna saem daqui, nunca da URL) */
 function tabelaDe(modelo: string, campos: readonly string[]) {
@@ -32,11 +38,24 @@ export async function idsSemAcento(modelo: string, campos: readonly string[], em
   if (!/[aeioucn]/.test(alvo)) return [];
   const t = tabelaDe(modelo, campos);
   if (!t) return [];
-  const padrao = `%${escaparLike(alvo)}%`;
-  const condicoes = t.colunas.map((c) => Prisma.sql`translate(lower(${id(c)}::text), ${COM}, ${SEM}) LIKE ${padrao}`);
+  const padrao = padraoSemAcento(alvo);
+  const condicoes = t.colunas.map((c) => Prisma.sql`lower(${id(c)}::text) ~ ${padrao}`);
   const linhas = await prisma.$queryRaw<{ id: string }[]>(
     Prisma.sql`SELECT "id" FROM ${id(t.tabela)} WHERE ${id(t.empresa)} = ${empresaId} AND (${Prisma.join(condicoes, " OR ")}) LIMIT ${MAX_IDS + 1}`);
   return linhas.length > MAX_IDS ? [] : linhas.map((l) => l.id);
+}
+
+/**
+ * O filtro de NOME REPETIDO: igual sem diferença de acento nem de maiúsculas ("Eletrica" é a mesma "Elétrica"). Vai
+ * dentro do `where` de quem confere, junto da empresa e do que mais precisar ser igual. Só leitura.
+ */
+export async function mesmoNome(modelo: string, empresaId: string, nome: string, db: Pick<typeof prisma, "$queryRaw"> = prisma): Promise<{ OR: any[] }> {
+  const igual = { nome: { equals: nome.trim(), mode: "insensitive" as const } };
+  const alvo = tirarAcento(nome), t = /[aeioucn]/.test(alvo) ? tabelaDe(modelo, ["nome"]) : null;
+  if (!t) return { OR: [igual] };
+  const linhas = await db.$queryRaw<{ id: string }[]>(
+    Prisma.sql`SELECT "id" FROM ${id(t.tabela)} WHERE ${id(t.empresa)} = ${empresaId} AND translate(lower(trim(${id(t.colunas[0])}::text)), ${COM}, ${SEM}) = ${alvo} LIMIT 50`);
+  return { OR: [igual, { id: { in: linhas.map((l) => l.id) } }] };
 }
 
 const emIds = (ids: string[]) => (ids.length ? { id: { in: ids } } : null);
@@ -94,8 +113,8 @@ function origemDe(modelo: string, campo: string, empresaId: string) {
 }
 
 /**
- * Como o texto pesquisado está gravado neste campo da empresa: "manutencao" → ["manutenção"]. O `translate` troca letra
- * por letra, então a posição achada no texto sem acento é a mesma do texto gravado. As formas (e não os ids) servem a
+ * Como o texto pesquisado está gravado neste campo da empresa: "manutencao" → ["manutenção"]: o trecho do texto gravado
+ * que casa com a expressão, o primeiro de cada linha. As formas (e não os ids) servem a
  * qualquer volume: a lista de 50 mil contas com "Manutenção" na descrição vira um `contains` a mais.
  */
 async function formasGravadas(modelo: string, campo: string, empresaId: string, texto: string): Promise<string[]> {
@@ -103,10 +122,10 @@ async function formasGravadas(modelo: string, campo: string, empresaId: string, 
   if (!/[aeioucn]/.test(alvo)) return [];
   const de = origemDe(modelo, campo, empresaId);
   if (!de) return [];
-  const coluna = Prisma.sql`t.${id(de.coluna)}`, limpo = Prisma.sql`translate(lower(${coluna}::text), ${COM}, ${SEM})`;
+  const gravado = Prisma.sql`lower(t.${id(de.coluna)}::text)`, padrao = padraoSemAcento(alvo);
   const linhas = await prisma.$queryRaw<{ forma: string }[]>(
-    Prisma.sql`SELECT DISTINCT substring(lower(${coluna}::text) from position(${alvo} in ${limpo}) for ${alvo.length}::int) AS forma
-      FROM ${de.tabela} WHERE ${de.daEmpresa} AND ${limpo} LIKE ${`%${escaparLike(alvo)}%`} LIMIT ${MAX_FORMAS}`);
+    Prisma.sql`SELECT DISTINCT substring(${gravado} from ${padrao}::text) AS forma
+      FROM ${de.tabela} WHERE ${de.daEmpresa} AND ${gravado} ~ ${padrao} LIMIT ${MAX_FORMAS}`);
   const digitado = texto.toLowerCase();
   return linhas.map((l) => l.forma).filter((f) => f && f !== digitado);
 }
