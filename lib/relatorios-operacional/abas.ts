@@ -33,12 +33,12 @@ export const lerAba = (v: string | string[] | undefined): AbaRelatorio => {
 };
 
 /** Os filtros da tela. Trocar de aba mantém todos; cada aba mostra e usa os seus (`filtrosDaAba`) */
-export const PARAMS_FILTRO = ["clienteId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria"] as const;
+export const PARAMS_FILTRO = ["clienteId", "unidadeId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria"] as const;
 export type ParamFiltro = (typeof PARAMS_FILTRO)[number];
 
 /** O orçamento não tem colaborador nem tipo de OS: a aba filtra pelo vendedor. Os prazos são os do contrato. */
 const FILTROS_DA_ABA: Partial<Record<AbaRelatorio, readonly ParamFiltro[]>> = {
-  orcamentos: ["clienteId", "vendedorId"], prazos: ["clienteId", "contratoId", "tecnicoId", "tipoOsId"],
+  orcamentos: ["clienteId", "vendedorId"], prazos: ["clienteId", "unidadeId", "contratoId", "tecnicoId", "tipoOsId"],
   veiculos: ["tecnicoId", "veiculoId"], despesas: ["clienteId", "tecnicoId", "categoria"], climatizacao: ["clienteId", "tecnicoId"],
 };
 export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTROS_DA_ABA[aba] ?? ["clienteId", "tecnicoId", "tipoOsId"];
@@ -46,9 +46,12 @@ export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTR
 export interface FiltrosRelatorio {
   periodo: Periodo;
   clienteId: string | null;
-  tecnicoId: string | null;
-  /** O id do tipo de OS, ou SEM_TIPO (a atividade sem tipo) */
-  tipoOsId: string | null;
+  /** A localização da OS (aba Prazos) */
+  unidadeId: string | null;
+  /** Vazio = todos. Mais de um vale "qualquer um deles", como no Field */
+  tecnicoIds: string[];
+  /** Os ids dos tipos de OS, ou SEM_TIPO (a atividade sem tipo) */
+  tipoOsIds: string[];
   /** O vendedor do orçamento (aba Orçamentos) e o contrato da OS (aba Prazos) */
   vendedorId: string | null;
   contratoId: string | null;
@@ -62,12 +65,16 @@ export const SEM_TIPO = "sem";
 /** A OS sem tipo próprio cujas atividades são de tipos diferentes (a distribuição da aba Ordens de serviço) */
 export const VARIOS_TIPOS = "varios";
 
+/** "a,b" do endereço: os valores do filtro de várias escolhas, sem repetir */
+const MAX_ESCOLHAS = 50;
+export const lerEscolhas = (v: ParamsUrl[string]): string[] => [...new Set(um(v).split(",").map((x) => x.trim().slice(0, 64)).filter(Boolean))].slice(0, MAX_ESCOLHAS);
+
 /** O período abre nos últimos 7 dias, como no Field */
 export function lerFiltros(sp: ParamsUrl, agora: Date): FiltrosRelatorio {
   const texto = (k: string) => um(sp[k]).trim().slice(0, 64) || null;
   return {
     periodo: lerPeriodo(sp, agora, { permitirTodos: true, padrao: "7d" }),
-    clienteId: texto("clienteId"), tecnicoId: texto("tecnicoId"), tipoOsId: texto("tipoOsId"),
+    clienteId: texto("clienteId"), unidadeId: texto("unidadeId"), tecnicoIds: lerEscolhas(sp.tecnicoId), tipoOsIds: lerEscolhas(sp.tipoOsId),
     vendedorId: texto("vendedorId"), contratoId: texto("contratoId"),
     veiculoId: texto("veiculoId"), categoria: texto("categoria"),
   };
@@ -110,17 +117,19 @@ export const ROTULO_CARTAO: Record<CartaoAtividades, string> = {
 /**
  * `periodo`: todas as atividades do período (a distribuição por tipo de OS e o mapa) · `avaliacoes`: as OS avaliadas ·
  * `formularios`: os formulários respondidos · `pontuados`: os respondidos que valem pontos ·
- * `os-*`: as ordens de serviço · `orc-*`: os orçamentos · `prazos`: as OS com prazo · `vei-*`: os veículos (e `vei-usos`,
+ * `os-*`: as ordens de serviço (`os-atendidas`: as das atividades concluídas de um colaborador) · `orc-*`: os orçamentos · `prazos`: as OS com prazo · `vei-*`: os veículos (e `vei-usos`,
  * os dias de uso) · `des-*`: as despesas de campo · `pmoc`: as manutenções do plano · `retornos` e `garantias`: as OS que voltaram
  */
-export const LISTAS_OS = ["os-abertas", "os-concluidas", "os-atrasadas"] as const;
+export const LISTAS_OS = ["os-abertas", "os-concluidas", "os-atrasadas", "os-atendidas"] as const;
 export type ListaOs = (typeof LISTAS_OS)[number];
 export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos", "orc-servicos", "orc-despesas"] as const;
 export type ListaOrcamento = (typeof LISTAS_ORCAMENTO)[number];
 export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"] as const;
 export type ListaVeiculo = (typeof LISTAS_VEICULO)[number];
-export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-empresa"] as const;
+export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-aprovar", "des-empresa"] as const;
 export type ListaDespesa = (typeof LISTAS_DESPESA)[number];
+/** Cada despesa está em uma situação só; a que espera aprovação é parte das pendentes */
+export type SituacaoDespesa = Exclude<ListaDespesa, "des-total" | "des-aprovar">;
 export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados", ...LISTAS_OS, ...LISTAS_ORCAMENTO, "prazos", ...LISTAS_VEICULO, ...LISTAS_DESPESA, "pmoc", "retornos", "garantias"] as const;
 export type ListaRelatorio = (typeof LISTAS)[number];
 export const ehListaOs = (l: ListaRelatorio): l is ListaOs => (LISTAS_OS as readonly string[]).includes(l);

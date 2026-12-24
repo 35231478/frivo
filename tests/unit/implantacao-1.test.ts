@@ -116,7 +116,7 @@ describe("unidades e contatos (motor)", () => {
   it("unidade: cliente que não existe na empresa, id de outro cliente, nome vazio → erro; id do próprio cliente → 1ª chave", () => {
     expect(linhaU({ cnpj_cpf: "52998224725" })).toMatchObject({ ok: false, erros: [expect.stringMatching(/nenhum cliente com o CPF 529\.982\.247-25 nesta empresa/)] });
     expect(linhaU({ cnpj_cpf: null })).toMatchObject({ ok: false, erros: [expect.stringMatching(/cnpj_cpf: obrigatório/)] });
-    expect(linhaU({ id_sistema: "u-c2" })).toMatchObject({ ok: false, erros: [expect.stringMatching(/é de uma unidade de outro cliente/)] });
+    expect(linhaU({ id_sistema: "u-c2" })).toMatchObject({ ok: false, erros: [expect.stringMatching(/é de um local de outro cliente/)] });
     expect(linhaU({ cnpj_cpf: CNPJ2, id_sistema: "u-c2" })).toMatchObject({ ok: true, chaves: ["id:u-c2", "un:c2|loja"] });
     expect(linhaU({ nome: null })).toMatchObject({ ok: false, erros: ["nome: obrigatório."] });
   });
@@ -137,7 +137,7 @@ describe("unidades e contatos (motor)", () => {
     const l = (linha: number, clienteId: string, principal?: boolean) => ({ linha, status: "criar", rotulo: "", erros: [], valores: {}, dados: { clienteId, principal } }) as LinhaAnalisada;
     const conferir = U.conferirPlanilha!;
     const erros = conferir([l(2, "c1", true), l(3, "c2", true), l(4, "c1", false), l(5, "c1", true), l(6, "c1")]);
-    expect([...erros.entries()]).toEqual([[5, "principal: a linha 2 já marca a unidade principal deste cliente (só pode haver um)."]]);
+    expect([...erros.entries()]).toEqual([[5, "principal: a linha 2 já marca o local principal deste cliente (só pode haver um)."]]);
     expect(K.conferirPlanilha!([l(2, "c1", true), l(3, "c1", true)]).get(3)).toMatch(/já marca o contato principal/);
   });
 
@@ -217,10 +217,10 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect($("[data-acao='baixar-cadastrados']")).toBeNull();
     await clicar("[data-importar-o-que='unidades']");
     expect($("[data-importacao]")!.dataset.importacao).toBe("unidades");
-    expect($("[data-importacao]")!.textContent).toMatch(/Uma linha por unidade\. Obrigatórias: cnpj_cpf, nome/);
-    expect($("[data-importacao]")!.textContent).toMatch(/são atualizadas/);
+    expect($("[data-importacao]")!.textContent).toMatch(/Uma linha por local\. Obrigatórias: CNPJ\/CPF, Nome/);
+    expect($("[data-importacao]")!.textContent).toMatch(/são atualizados/);
     expect($("[data-acao='baixar-cadastrados']")!.getAttribute("href")).toBe("/api/importacao/unidades/exportar");
-    expect($("[data-acao='baixar-cadastrados']")!.textContent).toMatch(/Baixar unidades já cadastradas/);
+    expect($("[data-acao='baixar-cadastrados']")!.textContent).toMatch(/Baixar locais já cadastrados/);
     expect($("[data-acao='baixar-modelo-xlsx']")!.getAttribute("href")).toBe("/api/importacao/unidades/modelo?formato=xlsx");
     await clicar("[data-importar-o-que='contatos']");
     expect($("[data-acao='baixar-cadastrados']")!.textContent).toMatch(/Baixar contatos já cadastrados/);
@@ -237,14 +237,14 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     const enviados = rede([
       { status: 400, json: { erro: "Faltam colunas obrigatórias: nome.", ligar: LIGAR } },
       { status: 200, json: PREVIA(ligadas) },
-      { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: ["1 cliente ganhou a unidade “Principal” com o endereço do cadastro."] } },
+      { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: ["1 cliente ganhou o local “Principal”, com o endereço do cadastro."] } },
     ]);
     await montar();
     await escolherArquivo();
     expect($("[data-ligar-colunas]")).toBeTruthy();
     expect($("[data-importacao] [role='alert']")).toBeNull(); // não é só um erro: dá para ligar
     expect(enviados[0].get("ligacoes")).toBeNull();
-    expect($("[data-ligar-colunas]")!.textContent).toMatch(/A planilha não tem a coluna nome com esse nome/);
+    expect($("[data-ligar-colunas]")!.textContent).toMatch(/A planilha não tem a coluna Nome com esse nome/);
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
     expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Denominação", "CPF/CNPJ", "Telefone principal"]);
     expect(($("[data-ligacao='cnpj_cpf']") as HTMLSelectElement).value).toBe("CPF/CNPJ");
@@ -254,7 +254,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     await escolher("[data-ligacao='telefone']", "Telefone principal");
     expect(($("[data-ligacao='nome']") as HTMLSelectElement).value).toBe("");
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
-    expect($("[data-ligar-colunas]")!.textContent).toMatch(/Falta ligar: nome\./);
+    expect($("[data-ligar-colunas]")!.textContent).toMatch(/Falta ligar: Nome\./);
     await escolher("[data-ligacao='nome']", "Denominação");
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(false);
 
@@ -263,12 +263,12 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect(enviados[1].get("etapa")).toBe("previa");
     expect($("[data-ligar-colunas]")).toBeNull();
     expect($("[data-previa]")).toBeTruthy();
-    expect($("[data-aviso-previa]")!.textContent).toMatch(/ganha a unidade “Principal” com o endereço dele/);
+    expect($("[data-aviso-previa]")!.textContent).toMatch(/ganha o local “Principal”, com o endereço dele/);
 
     await clicar("[data-acao='confirmar-importacao']");
     expect(enviados[2].get("etapa")).toBe("confirmar");
     expect(JSON.parse(String(enviados[2].get("ligacoes")))).toEqual(ligadas);
-    expect($("[data-observacoes]")!.textContent).toBe("1 cliente ganhou a unidade “Principal” com o endereço do cadastro.");
+    expect($("[data-observacoes]")!.textContent).toBe("1 cliente ganhou o local “Principal”, com o endereço do cadastro.");
   });
 
   it("'Conferir como as colunas foram ligadas' reabre o painel; um arquivo novo começa sem a ligação anterior", async () => {

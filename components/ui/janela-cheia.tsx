@@ -8,7 +8,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 
-const FAIXA = "mx-auto w-full max-w-[1360px] px-4 sm:px-6"; // largura-propria: diálogo: a janela na tela toda fica fora da largura do conteúdo
+const FAIXA = "mx-auto w-full max-w-[1606px] px-4 sm:px-6"; // largura-propria: diálogo: a janela na tela toda fica fora da largura do conteúdo
 
 /**
  * JANELA NA TELA TODA, em passos (como o Renegociar do Conta Azul): a barra com o título e o X, o andamento, o conteúdo

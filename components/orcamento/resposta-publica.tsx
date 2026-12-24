@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, MessageSquareText, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { AprovacaoPublica } from "@/components/orcamento/aprovacao-publica";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { cn } from "@/lib/utils";
@@ -21,11 +21,11 @@ export function RespostaPublica({ token }: { token: string }) {
 }
 
 const DICA_AJUSTE = "Itens, quantidades, prazo ou condição de pagamento";
-const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo. Registramos seu nome, a data e a hora e o endereço IP deste pedido.";
+const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo. O pedido registra nome, data, hora e endereço IP.";
 
 /** PC2-13: pedir ajuste, sem recusar. O orçamento volta para a revisão do escritório, que recebe o aviso */
 export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const [nome, setNome] = useState("");
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
@@ -44,11 +44,11 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste.");
         return;
       }
-      router.refresh();
+      mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -59,9 +59,9 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
   return (
     <div className="bg-white border border-surface-border rounded-card p-6 space-y-4 shadow-card" data-form-ajuste>
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
           <MessageSquareText className="w-5 h-5 text-acento" aria-hidden /> Pedir ajuste
-        </h3>
+        </h2>
         <button type="button" onClick={onVoltar} className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-ink">Voltar</button>
       </div>
       {erro && (
@@ -71,14 +71,14 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       )}
       <div>
         <label htmlFor="ajuste-nome" className="text-sm font-semibold text-ink">Seu nome</label>
-        <input id="ajuste-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className={campo} disabled={enviando} data-ajuste-nome />
+        <input id="ajuste-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className={campo} disabled={enviando || atualizando} data-ajuste-nome />
       </div>
       <div>
         <label htmlFor="ajuste-comentario" className="text-sm font-semibold text-ink">O que precisa mudar</label>
-        <textarea id="ajuste-comentario" value={comentario} onChange={(e) => setComentario(e.target.value)} rows={4} maxLength={AJUSTE_MAX} className={campo} placeholder={DICA_AJUSTE} disabled={enviando} data-ajuste-comentario />
+        <textarea id="ajuste-comentario" value={comentario} onChange={(e) => setComentario(e.target.value)} rows={4} maxLength={AJUSTE_MAX} className={campo} placeholder={DICA_AJUSTE} disabled={enviando || atualizando} data-ajuste-comentario />
       </div>
       <p className="text-xs text-ink-muted">{AVISO_AJUSTE}</p>
-      <Button onClick={confirmar} loading={enviando} className="w-full justify-center" data-confirmar-ajuste>
+      <Button onClick={confirmar} loading={enviando || atualizando} className="w-full justify-center" data-confirmar-ajuste>
         Enviar pedido de ajuste
       </Button>
     </div>
@@ -86,7 +86,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
 }
 
 export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const [nome, setNome] = useState("");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
@@ -105,11 +105,11 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar a recusa.");
         return;
       }
-      router.refresh();
+      mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -120,9 +120,9 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
   return (
     <div className="bg-white border border-surface-border rounded-card p-6 space-y-4 shadow-card" data-form-recusa>
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
           <XCircle className="w-5 h-5 text-atrasado" aria-hidden /> Recusar a proposta
-        </h3>
+        </h2>
         <button type="button" onClick={onVoltar} className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-ink">Voltar</button>
       </div>
       {erro && (
@@ -132,7 +132,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       )}
       <div>
         <label htmlFor="recusa-nome" className="text-sm font-semibold text-ink">Seu nome</label>
-        <input id="recusa-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className={campo} disabled={enviando} data-recusa-nome />
+        <input id="recusa-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className={campo} disabled={enviando || atualizando} data-recusa-nome />
       </div>
       <div>
         <label htmlFor="recusa-motivo" className="text-sm font-semibold text-ink">Motivo</label>
@@ -149,10 +149,10 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
             </button>
           ))}
         </div>
-        <textarea id="recusa-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_RECUSA_MAX} className={campo} placeholder="O que não atendeu" disabled={enviando} data-recusa-motivo />
+        <textarea id="recusa-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_RECUSA_MAX} className={campo} placeholder="O que não atendeu" disabled={enviando || atualizando} data-recusa-motivo />
       </div>
-      <p className="text-xs text-ink-muted">Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta resposta.</p>
-      <Button variant="danger" onClick={confirmar} loading={enviando} className="w-full justify-center" data-confirmar-recusa>
+      <p className="text-xs text-ink-muted">A recusa registra nome, data, hora e endereço IP.</p>
+      <Button variant="danger" onClick={confirmar} loading={enviando || atualizando} className="w-full justify-center" data-confirmar-recusa>
         Confirmar recusa
       </Button>
     </div>

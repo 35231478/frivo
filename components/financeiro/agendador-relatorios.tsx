@@ -140,6 +140,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
       if (!r.ok) { toast(j.erro ?? "Relatórios não enviados. Tente de novo.", "erro"); return; }
       const e = j.envio as EnvioAgendadoTela;
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, envios: [e, ...x.envios].slice(0, 10) } : x)));
+      router.refresh();
       toast(e.situacao === "ENVIADO" ? "Relatórios enviados." : e.situacao === "PARCIAL" ? "Enviado em parte: veja o histórico." : e.erro ?? "Não enviado.", e.situacao === "FALHOU" ? "erro" : "sucesso");
     } finally { setOcupado(null); }
   }
@@ -150,6 +151,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
     if (!r.ok) { toast(j.erro ?? "Agendamento não alterado. Tente de novo. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
+    router.refresh();
   }
 
   async function excluir(ids: string[], limpar?: () => void) {
@@ -165,6 +167,7 @@ export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado,
       if (!r.ok) { toast(j.erro ?? "Agendamento não excluído. Tente de novo.", "erro"); return; }
       setLista((l) => l.filter((x) => !ids.includes(x.id)));
       limpar?.();
+      router.refresh();
       toast(ids.length === 1 ? "Agendamento excluído." : `${ids.length} agendamentos excluídos.`);
     } finally { setOcupado(null); }
   }

@@ -418,6 +418,8 @@ html:has(.app-tecnico-rolagem) body {
   @media (max-width: 639px) {
     .tela-do-cliente input, .tela-do-cliente select, .tela-do-cliente textarea { font-size: 1rem; }
   }
+  /* O texto mais claro da paleta não chega a 4,5:1: nas telas do cliente ele usa o tom de apoio */
+  .tela-do-cliente .text-ink-subtle { color: theme("colors.ink.muted"); }
   /* App do técnico no SOL (classe na raiz do app): a mesma paleta, um tom mais escura onde se lê na rua.
      Texto de apoio 8:1, alerta 8:1, botões principais com texto branco ≥ 7:1 (WCAG AAA). Só dentro do app. */
   .campo-sol .text-ink-muted { color: #434B58; }
@@ -552,6 +554,15 @@ html:has(.app-tecnico-rolagem) body {
 @media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1606px; margin-inline: auto; } }
 @media print { [data-largura-conteudo] { max-width: none; } }
 
+/* A cópia das linhas que a TabelaPro mede para saber quanto cada coluna pede (components/listagem/tabela-pro.tsx) */
+[data-medindo-colunas] { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+[data-medindo-colunas] > table { width: max-content; table-layout: auto; }
+[data-medindo-colunas] :is(td, th, td *, th *) { white-space: nowrap !important; }
+[data-medindo-colunas] :is(th, th *) { overflow: visible !important; overflow-wrap: normal !important; }
+/* O título quebrado em cada palavra: a largura da palavra mais longa, com a seta e o respiro */
+[data-medindo-colunas] > table[data-por-palavra] { width: 0; }
+[data-medindo-colunas] > table[data-por-palavra] :is(th, th *) { white-space: normal !important; }
+
 /* As listas no papel (TabelaPro: contas a receber, contas a pagar e as outras): a folha manda, não as larguras da tela.
    Com as larguras fixas, a pessoa que liga mais colunas (Nº, Categoria, Centro de custo) tinha a tabela mais larga que
    a folha, cortada à direita. No papel a tabela se ajusta ao conteúdo dentro da folha: o título e o texto quebram
@@ -575,7 +586,7 @@ html:has(.app-tecnico-rolagem) body {
 }
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
-   - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12);
+   - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12); a de 4, 3;
    - texto longo (descrição, observações: um <textarea>) ocupa a linha toda;
    - campo curto (data, hora, CEP, UF, número, ano: `data-campo-curto`) fica com 3 colunas, sem esticar;
    - o campo sozinho fora da grade fica com 6 das 12 (o texto longo, com as 12; o curto, com a largura dele).
@@ -587,12 +598,21 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] [data-form-grade="3"] > * { grid-column: span 4; }
   [data-form-secao] [data-form-grade="2"] > .sm\:col-span-2 { grid-column: span 12; }
   [data-form-secao] [data-form-grade="3"] > .sm\:col-span-2 { grid-column: span 8; }
+  [data-form-secao] [data-form-grade="4"] > * { grid-column: span 3; }
+  [data-form-secao] [data-form-grade="4"] > .sm\:col-span-2 { grid-column: span 6; }
   [data-form-secao] [data-form-grade="3"] > [data-meia-linha] { grid-column: span 6; }
   [data-form-secao] [data-form-grade] > [data-form-campo]:has(textarea) { grid-column: 1 / -1; }
   [data-form-secao] [data-form-grade] > [data-form-campo][data-campo-curto] { grid-column: span 3; }
   [data-form-secao] > [data-form-campo] { max-width: calc(37.5% - 0.5rem); }
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
+}
+
+/* Cadastro em tela cheia (produto, serviço): quatro campos por linha a partir de 1280 px, em vez de dois. O nome ocupa
+   dois, e o texto longo, a linha toda. */
+@media (min-width: 1280px) {
+  :is([data-tamanho-janela="cheia"], [data-tela-cheia]) [data-grupo-colunas] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :is([data-tamanho-janela="cheia"], [data-tela-cheia]) [data-grupo-colunas] > :has(textarea) { grid-column: 1 / -1; }
 }
 
 /* Venda, orçamento e contrato: o título de cada cartão é igual ao do Conta Azul (frase, em destaque). Os subtítulos de
@@ -602,16 +622,21 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   padding-bottom: 0; border-bottom-width: 0; font-size: 1rem; line-height: 1.5rem; letter-spacing: 0; text-transform: none; color: theme("colors.ink.DEFAULT");
 }
 
-/* Tabelas de relatório do financeiro no espaço apertado (abaixo de 1920 px de CSS: o zoom do navegador em 1366 e em
-   1920, e o menu fixo): menos respiro entre as colunas de valor, o título de cada coluna quebra linha em vez de alargar a
-   coluna, e a 1ª coluna (a descrição) quebra linha em vez de ocupar 220 a 260 px. Os valores continuam inteiros, numa
-   linha. A indentação da 1ª coluna (os níveis da DRE) fica como está. */
+/* Tabelas de relatório do financeiro e do estoque: menos respiro entre as colunas de valor e o título de cada coluna quebra
+   linha em vez de alargar a coluna. Os valores continuam inteiros, numa linha. Vale em qualquer largura: a página para em
+   1606 px, e em 1920 a Relação de vendas e a Situação dos contratos ainda rolavam para o lado. */
+[data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.5rem; padding-right: 0.5rem; }
+[data-pagina-relatorio] table thead th:not(:first-child) { white-space: normal; }
+/* Abaixo de 1920 px de CSS (o zoom do navegador em 1366 e em 1920, e o menu fixo), a 1ª coluna (a descrição) quebra linha em
+   vez de ocupar 220 a 260 px. A indentação dela (os níveis da DRE) fica como está. */
 @media (max-width: 1919.98px) {
-  [data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.5rem; padding-right: 0.5rem; }
-  [data-pagina-relatorio] table thead th:not(:first-child) { white-space: normal; }
   [data-pagina-relatorio] table tbody tr > th:first-child { min-width: 11rem; white-space: normal; }
   /* O título da 1ª coluna não dita a largura dela (tinha 220 a 260 px próprios): quem dita é a descrição das linhas */
   [data-pagina-relatorio] table thead tr > th:first-child { min-width: 0; white-space: normal; }
+}
+/* O nome da 1ª coluna que sai com reticências (produto, venda) vai até 26rem: com 18rem cortava e sobrava espaço ao lado */
+@media (min-width: 640px) {
+  [data-pagina-relatorio] table tbody tr > th:first-child > [class*="truncate"] { max-width: 26rem; }
 }
 /* Mais apertado (menos de ~1250 px para a página: 110 e 125% em 1366 com o menu solto; 90 a 125% em 1366 e 125% em 1920
    com o menu fixo):
@@ -624,6 +649,9 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   [data-pagina-relatorio] table :is(th, td)[class*="min-w-["]:not(:first-child) { min-width: 8rem; }
   [data-pagina-relatorio] table td:not(.tabular-nums) { white-space: normal; }
   [data-pagina-relatorio] table td .truncate { max-width: 8rem; }
+  /* Os do estoque têm menos texto e cabem sem quebrar: a quebra só deixaria a linha mais alta */
+  [data-pagina-relatorio="estoque"] table td:not(.tabular-nums) { white-space: nowrap; }
+  [data-pagina-relatorio="estoque"] table tr > th:first-child { padding-right: 0.375rem; }
 }
 @media (max-width: 1560px) {
   body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.375rem; padding-right: 0.375rem; }
@@ -750,6 +778,9 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   border-top: 1px solid theme("colors.surface.border");
   background: #fff;
 }
+/* Contas a receber e a pagar: antes do título vêm o estilo e o cabeçalho da impressão, invisíveis na tela, e o espaço entre
+   os blocos descia o título 12 px em relação às outras listas */
+@media screen { [data-topo-lista] { margin-top: 0 !important; } }
 /* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
 [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
 /* O Safari do iOS 17 e anteriores só aplica o desfoque com o prefixo, que o autoprefixer não gera para o

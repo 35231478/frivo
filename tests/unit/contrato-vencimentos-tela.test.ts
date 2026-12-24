@@ -62,7 +62,7 @@ describe("a edição não muda o cliente nem a data de início", () => {
     expect(campoTravadoMudou(antes, { clienteId: "c1", dataInicio: "2026-01-10T00:00:00.000Z" })).toBeNull();
   });
   it("diferente: o campo e o que fazer", () => {
-    expect(campoTravadoMudou(antes, { clienteId: "c2", dataInicio: "2026-01-10" })).toEqual({ campo: "clienteId", erro: "O cliente do contrato não muda. Para outro cliente, duplique o contrato e encerre este." });
-    expect(campoTravadoMudou(antes, { clienteId: "c1", dataInicio: "2026-01-11" })).toEqual({ campo: "dataInicio", erro: "A data de início não muda. Para outra data, duplique o contrato e encerre este." });
+    expect(campoTravadoMudou(antes, { clienteId: "c2", dataInicio: "2026-01-10" })).toEqual({ campo: "clienteId", erro: "O cliente do contrato não muda. Para outro cliente, clone o contrato e encerre este." });
+    expect(campoTravadoMudou(antes, { clienteId: "c1", dataInicio: "2026-01-11" })).toEqual({ campo: "dataInicio", erro: "A data de início não muda. Para outra data, clone o contrato e encerre este." });
   });
 });

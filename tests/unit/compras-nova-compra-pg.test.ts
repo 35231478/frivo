@@ -304,4 +304,22 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(await vivas()).toHaveLength(2);
     expect((await saldo())[0]).toBe(10);
   });
+
+  it("veio a mais: entra o que chegou, o pedido sobe junto e o histórico diz; se a tela não mostrou a sobra, recusa", async () => {
+    const p = await nova({ movimento: "PEDIDO", prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
+    const receber = (quantidade: number, extra: object = {}) => chamar("pedidos-compra/[id]/recebimentos", "POST",
+      { itens: [{ pedidoItemId: p.itens[0].id, quantidade, valorUnitario: 10, ...extra }], data: HOJE, primeiroVencimento: VENC[0] }, { id: p.id });
+    expect((await receber(4)).status).toBeLessThan(300);
+    // Faltam 6. Quem abriu a tela antes ainda via 10 e digitou 10 (sem sobra na tela dele), ou via 1 a mais
+    expect(await receber(10)).toMatchObject({ status: 400, json: { erro: expect.stringMatching(/falta receber 6 un; informado 10\.$/) } });
+    expect((await receber(10, { aMais: 1 })).status).toBe(400);
+    expect((await saldo())[0]).toBe(4);
+    const r = await receber(7, { aMais: 1 });
+    expect(r.json).toMatchObject({ status: "CONCLUIDO", valorTotal: 70 });
+    expect((await saldo())[0]).toBe(11);
+    const depois = await prisma.pedidoCompraInterno.findUnique({ where: { id: p.id }, include: { itens: true, eventos: { orderBy: { criadoEm: "asc" } } } });
+    expect(Number(depois.itens[0].quantidade)).toBe(11);
+    expect(depois.eventos.at(-1).detalhe).toContain("7 un (veio a mais: o pedido passou de 10 para 11)");
+    expect((await vivas()).reduce((t: number, c: any) => t + Number(c.valorTotal), 0)).toBe(110);
+  });
 });
