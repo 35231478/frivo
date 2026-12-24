@@ -129,6 +129,23 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     expect(["t02", "t00"].map((t) => p.linhas.find((l: any) => l.chave === `SALARIO:${t}`)).map((l) => [l.valor, l.manuais.length])).toEqual([[312.5, 1], [0, 1]]);
   });
 
+  it("férias e adiantamento lançados no mês aparecem na linha da pessoa, com a categoria lida do banco", async () => {
+    const ids: string[] = [];
+    for (const [tecnicoId, nome, valorTotal] of [["t05", "Férias", 2500], ["t06", "Adiantamento Salarial", 100]] as const) {
+      const categoria = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", nome, grupo: false } });
+      const r = await chamar("contas-pagar", "POST", { tecnicoId, descricao: nome, valorTotal, dataVencimento: "2026-02-10", dataCompetencia: "2026-02-10", categoriaId: categoria.id });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      ids.push((await prisma.contaPagar.findFirst({ where: { empresaId: "e1", tecnicoId, categoriaId: categoria.id } })).id);
+    }
+    const { previa: p } = await previa();
+    const linha = (t: string) => p.linhas.find((l: any) => l.chave === `SALARIO:${t}`);
+    expect(linha("t05").ferias).toMatchObject([{ id: ids[0], valor: 2500 }]);
+    expect(linha("t05").manuais).toHaveLength(1);
+    expect(linha("t06").manuais.map((m: any) => m.valor).sort((a: number, b: number) => a - b)[0]).toBe(100);
+    expect(linha("t06").ferias).toBeUndefined();
+    await prisma.contaPagar.deleteMany({ where: { id: { in: ids } } });
+  });
+
   it("depois: canceladas as contas à mão e lançada a folha, a DRE de fevereiro é −42.568,04, com cada item na categoria dele", async () => {
     for (const c of await prisma.contaPagar.findMany({ where: { empresaId: "e1", tecnicoId: { not: null } } })) expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Entra pela folha" }, c.id)).status).toBe(200);
     const { previa: p } = await previa();

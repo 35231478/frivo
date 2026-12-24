@@ -123,9 +123,9 @@ async function contasAMao(empresaId: string, competencia: string): Promise<Conta
       empresaId, status: { not: "CANCELADO" }, reembolsoTipo: null, despesaCampo: { is: null }, fechamentoLinhas: { none: {} }, folhaItem: { is: null },
       OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }],
     },
-    select: { ...CONTA, tecnicoId: true, categoriaId: true }, orderBy: { numero: "asc" },
+    select: { ...CONTA, tecnicoId: true, categoriaId: true, categoriaFinanceira: { select: { nome: true } } }, orderBy: { numero: "asc" },
   });
-  return cs.map((c) => ({ ...contaDaFolha(c), tecnicoId: c.tecnicoId, categoriaId: c.categoriaId }));
+  return cs.map((c) => ({ ...contaDaFolha(c), tecnicoId: c.tecnicoId, categoriaId: c.categoriaId, categoria: c.categoriaFinanceira?.nome ?? null }));
 }
 
 export interface TelaDaFolha {
