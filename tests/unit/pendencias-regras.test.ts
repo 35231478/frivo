@@ -70,7 +70,16 @@ describe("catálogo do painel", () => {
     expect(h("comentariosCampo", { comentariosCampo: 2, comentarioCampoOsId: "os4" })).toBe("/conversas");
     expect(h("comentariosCampo", { comentariosCampo: 2, comentarioCampoOsId: null })).toBe("/conversas");
     expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: "os5" })).toBe("/ordens/os5");
-    expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: null })).toBe("/ordens");
+    expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: null })).toBe("/atividades?pendencia=esquecidas&arquivadas=1");
+    // Várias: a lista só com elas (antes abria uma das OS e as outras ficavam sem caminho)
+    expect(h("atividadesEsquecidas", { atividadesEsquecidas: 4, atividadeEsquecidaOsId: "os5" })).toBe("/atividades?pendencia=esquecidas&arquivadas=1");
+    expect(h("impedimentosAbertos", { impedimentosAbertos: 1, impedimentoOsId: "os6" })).toBe("/ordens/os6");
+    expect(h("impedimentosAbertos", { impedimentosAbertos: 2, impedimentoOsId: "os6" })).toBe("/atividades?pendencia=impedimento&arquivadas=1");
+    expect(h("visitasNaoConcluidas", { visitasNaoConcluidas: 3, naoConcluidaOsId: "os7" })).toBe("/atividades?pendencia=nao_concluida&arquivadas=1");
+    const fora = (x: object) => ({ foraDoNumero: { contasPagarHoje: 0, contasReceberHoje: 0, ...x } });
+    expect(h("relatorioSemContato", fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes/c1/editar?aba=comunicacao");
+    expect(h("relatorioSemContato", fora({ relatoriosSemContato: 23, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes?relatorio=sem_contato&perfil=todos&inativos=todos");
+    expect(h("chamadosPortal", { chamadosPortal: 1 })).toBe("/solicitacoes");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
     expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
@@ -87,6 +96,7 @@ describe("catálogo do painel", () => {
     expect(Object.fromEntries((Object.keys(PENDENCIAS) as (keyof typeof PENDENCIAS)[]).map((id) => [id, escopoDoItem(id)]))).toEqual({
       // WhatsApp PR 5: os alarmes das conversas, para quem atende ou vê todas
       whatsappSemResposta: "whatsapp", whatsappSemOs: "whatsapp",
+      chamadosPortal: "osSemTecnico",
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
       // A34: as ocorrências que a pessoa trata (escopo próprio, pelo tipo que ela trata)
       ocorrenciasComigo: "ocorrencias",
@@ -157,6 +167,8 @@ describe("as regras novas como where", () => {
         { pmocExecucoes: { none: {} } },
         { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { lt: new Date("2026-12-01T03:00:00.000Z") } } } },
       ] }],
+      // A solicitação ainda não aceita tem o item dela: não conta duas vezes
+      NOT: { origem: { in: ["PORTAL_CLIENTE", "WHATSAPP"] }, status: "AGUARDANDO_ATENDIMENTO" },
     });
   });
 

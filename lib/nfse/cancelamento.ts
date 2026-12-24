@@ -10,8 +10,10 @@
  *    dia N do MES_SEGUINTE). Fora do prazo, ou na cidade sem cancelamento pelo emissor, a tela explica e aponta a
  *    prefeitura; feito lá, registra-se no Frivo ("Já cancelei na prefeitura").
  *  - "Cancelamento em análise": pedido sem resposta da prefeitura depois de ESPERA_EM_ANALISE_MS.
- *  - Efeitos (só os que a pessoa marcou, e só depois que a prefeitura cancelou): tirar o nº da nota da fatura e/ou
- *    cancelar a conta a receber. Sem marcar, só a nota muda (os serviços dela ficam livres para uma nota nova).
+ *  - A pergunta do Conta Azul: "Só a nota" ou "A nota e a venda". A venda (a fatura e as contas dela) só cai depois que a
+ *    prefeitura confirma; paga, conciliada ou com boleto ativo, não cai por aqui (lib/nfse/venda-da-nfse-server).
+ *  - Só a nota: a pessoa pode marcar para tirar o nº da nota da fatura. Sem marcar, só a nota muda (os serviços dela
+ *    ficam livres para uma nota nova).
  */
 import { inicioDiaBR, partesBR } from "@/lib/fuso";
 
@@ -164,6 +166,20 @@ export type EfeitoCancelamento = (typeof EFEITOS_CANCELAMENTO)[number];
 export const lerEfeitos = (v: unknown): EfeitoCancelamento[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is EfeitoCancelamento => (EFEITOS_CANCELAMENTO as readonly unknown[]).includes(x)))] : [];
 
+/** "A nota e a venda": gravado na nota no lugar dos efeitos. Só o servidor grava, depois de conferir a venda e o perfil */
+export const EFEITO_VENDA = "VENDA";
+/** Os orçamentos que saem com a venda, um por item: "ORC:<id>" */
+export const PREFIXO_ORCAMENTO = "ORC:";
+/** O evento da nota que diz o que houve com a venda: CANCELADA | MANTIDA (com o motivo) */
+export const EVENTO_VENDA = "VENDA";
+export interface VendaParaCancelar {
+  /** O que é cancelado com a nota */
+  itens: string[];
+  /** O que continua, para faturar de novo: a OS, o contrato, o orçamento com OS */
+  ficam: string[];
+  bloqueio: string | null;
+}
+
 export interface ContextoEfeitos {
   medicao: { numero: string; rotulo: string } | null;
   contaReceber: { numero: string; status: string; valorRecebido: number; boletoStatus: string | null } | null;
@@ -206,6 +222,13 @@ export const MSG_CANCELAR = {
   motivo: "Motivo do cancelamento",
   descricao: "Descreva o motivo",
   regra: "Regra da prefeitura",
+  oQueCancelar: "O que cancelar",
+  soNota: "Só a nota",
+  notaEVenda: "A nota e a venda",
+  vendaDepois: "A venda só é cancelada depois que a prefeitura confirmar.",
+  vendaFica: "Continua, para faturar de novo:",
+  notaEVendaCanceladas: "Nota e venda canceladas.",
+  vendaMantida: "A nota foi cancelada, mas a venda não.",
   efeitos: "Quando a prefeitura cancelar",
   semEfeitos: "Só a nota muda. Os serviços ficam livres para uma nota nova.",
   confirmarTitulo: "Confirmar o cancelamento",

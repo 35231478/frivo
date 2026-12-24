@@ -90,13 +90,16 @@ describe("período + cards do período", () => {
   it("5 cards na ordem, com R$ e quantidade; clicar filtra (card na URL) e clicar de novo tira; ⓘ fora do botão", async () => {
     await montarTela();
     expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO", "TOTAL"]);
-    // P6: a faixa comum com o receber, o "(R$)" no rótulo e o valor sem a moeda; um ⓘ só, no Total, fora do botão
-    expect(txt($("[data-card=VENCIDO]"))).toBe("Vencidos (R$)800,002 contas");
-    expect(txt($("[data-card=PAGO]"))).toBe("Pagos (R$)300,001 conta");
-    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)3.600,006 contas");
+    // P6: a faixa comum com o receber, o "(R$)" no rótulo e o valor sem a moeda; a quantidade no ⓘ de cada quadro, fora do botão
+    expect(txt($("[data-card=VENCIDO]"))).toBe("Vencidos (R$)800,00");
+    expect(txt($("[data-card=PAGO]"))).toBe("Pagos (R$)300,00");
+    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)3.600,00");
+    expect($$("[data-card]").map((c) => c.getAttribute("data-quantidade"))).toEqual(["2", "1", "2", "1", "6"]);
     expect($("[data-card=TOTAL] [data-dica]")).toBeNull();
     expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
-    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(1);
+    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(5);
+    // Sem filtro, o Total já vem marcado; clicar nele não filtra
+    expect($("[data-card=TOTAL]")!.getAttribute("aria-pressed")).toBe("true");
     await clicar($("[data-card=VENCIDO]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?card=VENCIDO");
     await montarTela({ filtros: { ...props().filtros, card: "VENCIDO" } });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { nomeComEspecialidades, textoEspecialidades } from "@/lib/atividade-equipe";
@@ -361,7 +362,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           <Input type="number" value={form.duracaoMin} onChange={(e) => setForm((f) => ({ ...f, duracaoMin: e.target.value }))} placeholder="120" />
         </FormField>
       </FormGrid>
-      <FormField label="Observação">
+      <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
         <Textarea value={form.observacao} onChange={(e) => setForm((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
       </FormField>
       {erroForm && <ErroModal texto={erroForm} />}
@@ -506,7 +507,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
           onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
         return (
-          <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
+          <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
               className="flex items-center justify-between w-full p-3 text-left hover:bg-surface-page transition-colors">
               <div className="flex items-center gap-3 min-w-0">
@@ -609,7 +610,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               <Input type="number" value={formEdicao.duracaoMin} onChange={(e) => setFormEdicao((f) => ({ ...f, duracaoMin: e.target.value }))} />
             </FormField>
           </FormGrid>
-          <FormField label="Observação">
+          <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
             <Textarea value={formEdicao.observacao} onChange={(e) => setFormEdicao((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
           </FormField>
           {erroModal && <ErroModal texto={erroModal} />}
@@ -745,7 +746,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
     .filter((t: any) => t?.id && t.id !== (a.tecnico?.id ?? a.tecnicosEquipe?.[0]?.tecnico?.id)).map((t: any) => [t.id, t])).values()] as any;
   const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
-    <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
+    <div className={cn("bg-white border border-surface-border rounded-card overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">

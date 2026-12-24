@@ -398,11 +398,11 @@ describe.skipIf(!URL_PG)("Conferência dos números de pessoal (PostgreSQL real)
     await atividade("osB", "tito", br("2026-10-31", "22:00"), br("2026-11-01", "02:00"));
     // Terminou às 23h30 de 30/11: 0,5 h × 10,01 = 5,005 → 5,01, em novembro, na B
     await atividade("osB", "tito", br("2026-11-30", "23:00"), br("2026-11-30", "23:30"));
-    // Em andamento desde 20/11 13h (não conta) por cima da concluída 14h–16h: esta fica com 1 h × 13,35 na A
+    // Em aberto desde 20/11 13h: não conta e não tira da concluída 14h–16h, que fica com as 2 h × 13,35 = 26,70 na A
     await atividade("osB", "rui", br("2026-11-20", "13:00"), null);
     await atividade("osA", "rui", br("2026-11-20", "14:00"), br("2026-11-20", "16:00"));
-    // A: 15,02 + 40,05 + 13,35 = 68,42 · B: 15,02 + 40,04 + 5,01 = 60,07
-    expect(await mo("2026-11", "os")).toEqual({ osA: 68.42, osB: 60.07 });
+    // A: 15,02 + 40,05 + 26,70 = 81,77 · B: 15,02 + 40,04 + 5,01 = 60,07
+    expect(await mo("2026-11", "os")).toEqual({ osA: 81.77, osB: 60.07 });
     expect(await mo("2026-10", "os")).toEqual({ osO: 60.08 });
     expect(await mo("2026-12", "os")).toEqual({});
 

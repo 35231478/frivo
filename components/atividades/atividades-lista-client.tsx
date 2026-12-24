@@ -8,6 +8,7 @@ import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
+import { ROTULO_PENDENCIA_ATIVIDADE, ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -16,6 +17,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { chaveHojeBR } from "@/lib/fuso";
 import { somarDia } from "@/lib/linha-do-tempo/regras";
 import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -52,6 +54,8 @@ function Situacao({ a }: { a: LinhaAtividade }) {
 }
 
 const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
+/** Os nomes de um filtro de várias escolhas (os valores vêm separados por vírgula) */
+const rotulosDe = (opcoes: OpcaoBusca[], valor: string) => valor.split(",").filter(Boolean).map((v) => rotuloDe(opcoes, v)).join(", ");
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 const etiquetaPeriodo = (de: string, ate: string) =>
   de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
@@ -139,7 +143,8 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const filtros: FiltroDef[] = [
     { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="O número da OS ou parte dele" rotulo="Identificador" /> },
     { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Um trecho da descrição da OS" rotulo="Descrição" /> },
-    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`, render: () => <BuscaSelect value={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v || null })} options={opcoes.tiposOs ?? []} placeholder="Todos" /> },
+    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotulosDe(opcoes.tiposOs ?? [], get("tipoOsId"))}`,
+      render: () => <FiltroEscolhas opcoes={opcoes.tiposOs ?? []} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
     { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
     { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
     { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (
@@ -167,12 +172,15 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   // "Atrasadas": chega pelo "Precisa da sua atenção" do Painel (lib/atividades/lista › condAtividadeAtrasada)
   const atrasadas = get("atrasadas") === "1";
   const passouHorario = get("passouHorario") === "1";
-  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario;
+  // Um item das Pendências: a lista só com as visitas dele
+  const pendencia = get("pendencia");
+  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario || ehPendenciaAtividade(pendencia);
   // "Limpar filtros" tira tudo, menos a busca (o texto fica no campo)
-  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "busca"), "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])));
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "busca"), "hoje", "atrasadas", "passouHorario", "pendencia"].map((k) => [k, null])));
   const etiquetasExtras: EtiquetaFiltro[] = [
     ...(hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : []),
     ...(atrasadas ? [{ id: "atrasadas", texto: "Atrasadas", remover: () => setParams({ atrasadas: null }) }] : []),
+    ...(ehPendenciaAtividade(pendencia) ? [{ id: "pendencia", texto: ROTULO_PENDENCIA_ATIVIDADE[pendencia], remover: () => setParams({ pendencia: null }) }] : []),
     ...(passouHorario ? [{ id: "passouHorario", texto: "Passou do horário", remover: () => setParams({ passouHorario: null }) }] : []),
   ];
   // As atividades de um dia (como no Field): o dia à vista, com o anterior e o próximo a um clique
@@ -237,7 +245,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
             <>
             <BarraDaLista esquerda={verHoje} />
             {ligados
-              ? <SemResultado onLimpar={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])))} />
+              ? <SemResultado onLimpar={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas", "passouHorario", "pendencia"].map((k) => [k, null])))} />
               : <PrimeiraVez frase="Nenhuma atividade agendada." texto="As atividades aparecem aqui quando uma OS é agendada." acao={pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />} />}
             </>
           ) : (

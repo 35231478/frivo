@@ -127,7 +127,8 @@ const situacaoOs = (o: OsDaLista) => <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?
 const prazoOs = (o: OsDaLista) => (o.prazo ? <StatusPill tom={TOM_PRAZO[o.prazo]} tamanho="sm">{ROTULO_PRAZO_CONTRATO[o.prazo]}</StatusPill> : null);
 const numeroOs = (o: OsDaLista) => <Link href={`/ordens/${o.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline whitespace-nowrap")}>{o.numero}</Link>;
 
-function TabelaOs({ oss, ocorrencia, chave }: { oss: OsDaLista[]; ocorrencia: boolean; chave: string }) {
+/** `comPrazo`: a coluna do prazo só quando alguma OS tem um (sem prazo no contrato, seria uma coluna de traços) */
+function TabelaOs({ oss, ocorrencia, comPrazo = false, chave }: { oss: OsDaLista[]; ocorrencia: boolean; comPrazo?: boolean; chave: string }) {
   const { visiveis, rodape } = useAosPoucos(oss, chave, PASSO);
   const th = cn(PLANILHA.th, "text-left"), td = cn(PLANILHA.td, "py-1.5");
   return (
@@ -137,7 +138,7 @@ function TabelaOs({ oss, ocorrencia, chave }: { oss: OsDaLista[]; ocorrencia: bo
           <thead>
             <tr className={PLANILHA.cabecalho}>
               <th className={th}>Número</th><th className={th}>Tipo de OS</th><th className={th}>Situação</th><th className={th}>Data de agendamento</th>
-              <th className={th}>Responsável</th><th className={th}>Local</th>{ocorrencia && <th className={th}>Prazo</th>}
+              <th className={th}>Responsável</th><th className={th}>Local</th>{comPrazo && <th className={th}>Prazo</th>}
             </tr>
           </thead>
           <tbody>
@@ -152,7 +153,7 @@ function TabelaOs({ oss, ocorrencia, chave }: { oss: OsDaLista[]; ocorrencia: bo
                 <td className={cn(td, PLANILHA.data, !o.data && "text-ink-muted")}>{quando(o)}</td>
                 <td className={cn(td, "max-w-[14rem] truncate", !o.responsavel && "text-ink-muted")}>{o.responsavel ?? "Sem técnico"}</td>
                 <td className={cn(td, "max-w-[14rem] truncate")}>{o.local ?? "—"}</td>
-                {ocorrencia && <td className={td}>{prazoOs(o) ?? <span className="text-ink-subtle">—</span>}</td>}
+                {comPrazo && <td className={td}>{prazoOs(o) ?? <span className="text-ink-subtle">—</span>}</td>}
               </tr>
             ))}
           </tbody>
@@ -249,7 +250,7 @@ export function PainelOcorrencias({ oss, cortada }: { oss: OsDaLista[]; cortada:
                   opcoes={(Object.keys(ROTULO_PRAZO_CONTRATO) as SituacaoPrazoContrato[]).map((s) => ({ value: s, label: ROTULO_PRAZO_CONTRATO[s] }))} />
               )}
             </div>
-            {mostradas.length ? <TabelaOs oss={mostradas} ocorrencia chave={chaveDe(f)} /> : <SemResultado compacto onLimpar={() => mudar("ocorrencias", SEM_FILTRO)} data-nada-no-filtro />}
+            {mostradas.length ? <TabelaOs oss={mostradas} ocorrencia comPrazo={temPrazo} chave={chaveDe(f)} /> : <SemResultado compacto onLimpar={() => mudar("ocorrencias", SEM_FILTRO)} data-nada-no-filtro />}
             {cortada && <Cortada />}
           </>
         )}

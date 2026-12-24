@@ -1,17 +1,20 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { LADOS_ANALISE, ROTULO_LADO, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
+import { BASE_ANALISE } from "@/lib/financeiro/analise-categorias";
+import { AJUDA_BASE } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
 import {
   ROTULO_TIPO_CATEGORIAS, SUB_CATEGORIAS_MES, TIPOS_CATEGORIAS_MES, TITULO_CATEGORIAS_MES, hrefCategoriasMes, seriesCategoriasMes,
   type CategoriasMensal, type LinhaCategoriaMes, type TipoCategoriasMes,
 } from "@/lib/financeiro/categorias-mensal";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
-import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
@@ -21,13 +24,11 @@ import { SemResultado } from "@/components/ui/sem-dado";
 export interface CategoriasMensalViewProps {
   periodo: PeriodoTela;
   tipo: TipoCategoriasMes;
-  lado: LadoAnalise;
+  base: Base;
+  filtros: FiltroMontado[];
   meses: CategoriasMensal["meses"];
   linhas: LinhaCategoriaMes[];
   total: number;
-  contas: { id: string; nome: string }[];
-  escolhidas: string[];
-  contasParam: string;
 }
 
 const valor = valorSemMoeda;
@@ -48,13 +49,13 @@ function Alternar<T extends string>({ itens, atual, rotulo, aoEscolher, dado }: 
 
 /**
  * Gráfico de receitas e despesas por categoria (lib/financeiro/categorias-mensal.ts): o período (o ano sem escolha),
- * as contas, receitas ou despesas, realizado ou previsto; as barras empilhadas de cada mês e a tabela categoria × mês.
+ * a data que vale, as pílulas, receitas ou despesas; as barras empilhadas de cada mês e a tabela categoria × mês.
  */
 export function CategoriasMensalView(p: CategoriasMensalViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
   const params = {
-    tipo: p.tipo, lado: p.lado, contas: p.contasParam || null,
+    tipo: p.tipo, base: p.base, filtros: filtrosParaUrl(p.filtros),
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
   };
   const navegar = (m: Record<string, string | null>) => {
@@ -71,15 +72,16 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-categorias-mes>
-      <CabecalhoRelatorio id="categorias-mensal" icone={<BarChart3 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
+      <CabecalhoRelatorio id="categorias-mensal" titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pela data de previsão ou de vencimento." />
-        <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
+        <FiltrarPeriodoPor base={p.base} padrao={BASE_ANALISE} navegar={(m) => navegar({ ...m, lado: null })} />
         <Alternar itens={TIPOS_CATEGORIAS_MES} atual={p.tipo} rotulo={(v) => ROTULO_TIPO_CATEGORIAS[v]} aoEscolher={(v) => navegar({ tipo: v === "receitas" ? null : v })} dado="tipo-categorias" />
-        <Alternar itens={LADOS_ANALISE} atual={p.lado} rotulo={(v) => ROTULO_LADO[v]} aoEscolher={(v) => navegar({ lado: v === "previsto" ? v : null })} dado="lado-categorias" />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCategoriasMes(params, f)} /></div>
       </div>
+
+      <FaixaPilulas filtros={p.filtros} navegar={(m) => navegar({ ...m, contas: null })} />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3" data-total-categorias-mes>
         <div className="card px-4 py-3" data-total="total">

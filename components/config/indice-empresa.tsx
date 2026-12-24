@@ -13,9 +13,9 @@ export const Ancora = ({ id }: { id: (typeof PARTES_EMPRESA)[number]["id"] }) =>
 
 export function IndiceEmpresa() {
   return (
-    <nav aria-label="Partes dos dados da empresa" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-surface-linha" data-indice-empresa>
+    <nav aria-label="Partes dos dados da empresa" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-surface-linha lg:flex-col lg:flex-nowrap lg:gap-0 lg:border-b-0 lg:self-start lg:sticky lg:top-4" data-indice-empresa>
       {PARTES_EMPRESA.map((p) => (
-        <button key={p.id} type="button" className="min-h-10 text-sm font-medium text-primary-600 hover:text-primary-700"
+        <button key={p.id} type="button" className="min-h-10 text-sm text-left font-medium text-primary-600 hover:text-primary-700"
           onClick={() => document.getElementById(p.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{p.rotulo}</button>
       ))}
     </nav>

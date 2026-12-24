@@ -2,8 +2,8 @@
 
 /**
  * "Cancelar nota fiscal" da central de notas (lib/nfse/cancelamento*), como no Conta Azul: motivo obrigatório, a regra
- * da prefeitura (prazo, cidade, substituição), o que muda quando ela cancelar (só o que a pessoa marcar) e a
- * confirmação antes de enviar. Fora do prazo, ou na cidade sem cancelamento pelo emissor, explica e aponta a
+ * da prefeitura (prazo, cidade, substituição), a pergunta "só a nota" ou "a nota e a venda", com o que sai e o que
+ * continua, e a confirmação antes de enviar. Venda paga, conciliada ou com boleto não entra na escolha, com o motivo. Fora do prazo, ou na cidade sem cancelamento pelo emissor, explica e aponta a
  * prefeitura; feito lá, registra aqui. Pedido em andamento: mostra a situação e consulta de novo.
  *
  * Abre por evento (abrirCancelamentoNfse) para a lista e a gaveta usarem a mesma janela sem passar props.
@@ -51,6 +51,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
   const [motivo, setMotivo] = useState("");
   const [protocolo, setProtocolo] = useState("");
   const [efeitos, setEfeitos] = useState<EfeitoCancelamento[]>([]);
+  const [comVenda, setComVenda] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
@@ -69,7 +70,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
   useEffect(() => {
     const abrir = (e: Event) => {
       const nota = (e as CustomEvent<string>).detail;
-      setId(nota); setCodigo(""); setMotivo(""); setProtocolo(""); setEfeitos([]); setConfirmando(false); setErro("");
+      setId(nota); setCodigo(""); setMotivo(""); setProtocolo(""); setEfeitos([]); setComVenda(false); setConfirmando(false); setErro("");
       void carregar(nota);
     };
     window.addEventListener(EVENTO, abrir);
@@ -89,16 +90,23 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
     setEfeitos((atual) => (sim ? [...new Set([...atual, e])] : atual.filter((x) => x !== e)));
   }
 
+  const levaVenda = comVenda && modo !== "substituir" && !!ctx?.venda && !ctx.venda.bloqueio;
+
   async function enviar() {
     if (!id || !ctx) return;
     setEnviando(true); setErro("");
     const acao = modo === "prefeitura" ? "prefeitura" : modo === "substituir" ? "substituir" : "cancelar";
-    const r = await postar(id, { acao, codigo, motivo, efeitos: modo === "substituir" ? [] : efeitos, protocolo });
+    const r = await postar(id, { acao, codigo, motivo, efeitos: modo === "substituir" || levaVenda ? [] : efeitos, ...(levaVenda ? { venda: true } : {}), protocolo });
     setEnviando(false);
     if (!r.ok) { setErro(r.erro); setConfirmando(false); return; }
     const st = r.d?.status as string | null;
     mudou();
     if (st === "REJEITADO") { setErro(`${MSG_CANCELAR.recusado} ${r.d?.resposta ?? ""}`.trim()); setConfirmando(false); void carregar(id); return; }
+    const venda = r.d?.venda as { status: string | null; mensagem: string | null } | undefined;
+    if (st === "CONCLUIDO" && venda) {
+      if (venda.status === "MANTIDA") toast(venda.mensagem ?? MSG_CANCELAR.vendaMantida, "erro"); else toast(MSG_CANCELAR.notaEVendaCanceladas);
+      fechar(); return;
+    }
     if (st === "SUBSTITUINDO" && r.d?.href) { toast(MSG_CANCELAR.substituindo); fechar(); router.push(r.d.href); return; }
     toast(st === "CONCLUIDO" ? (modo === "prefeitura" ? MSG_CANCELAR.registrado : MSG_CANCELAR.cancelada) : st === "EM_ANALISE" ? MSG_CANCELAR.emAnalise : MSG_CANCELAR.pedido);
     fechar();
@@ -118,8 +126,11 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
   }
 
   const n = ctx?.nota;
+  const venda = ctx?.venda ?? null;
   const titulo = n ? `${MSG_CANCELAR.titulo}${n.numero ? ` · NFS-e ${n.numero}` : ""}` : MSG_CANCELAR.titulo;
-  const efeitosMarcados = ctx?.efeitos.filter((e) => efeitos.includes(e.id)) ?? [];
+  // A conta a receber só sai com a venda; na escolha "só a nota" fica o efeito da fatura
+  const efeitosDaNota = ctx?.efeitos.filter((e) => e.id !== "CONTA_RECEBER" && (e.disponivel || !ctx.venda)) ?? [];
+  const efeitosMarcados = efeitosDaNota.filter((e) => efeitos.includes(e.id));
 
   return (
     <Modal aberto={!!id} onFechar={fechar} titulo={titulo} tamanho="md">
@@ -193,15 +204,29 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                 )}
 
                 {modo !== "substituir" && (
-                  <fieldset className="space-y-2" data-efeitos>
-                    <legend className="text-xs text-ink-muted mb-1">{MSG_CANCELAR.efeitos}</legend>
-                    {ctx.efeitos.map((e) => (
-                      <label key={e.id} className={`flex items-start gap-2 ${e.disponivel ? "cursor-pointer" : "opacity-60"}`} title={e.motivo ?? undefined}>
-                        <input type="checkbox" className="mt-0.5" disabled={!e.disponivel} checked={efeitos.includes(e.id)} onChange={(ev) => marcar(e.id, ev.target.checked)} data-efeito={e.id} />
-                        <span><span className="text-ink">{e.rotulo}</span><span className="block text-xs text-ink-muted">{e.disponivel ? e.texto : e.motivo}</span></span>
+                  <fieldset className="space-y-2" data-escolha-venda>
+                    <legend className="text-sm font-medium text-ink mb-1">{MSG_CANCELAR.oQueCancelar}</legend>
+                    <label className="flex items-start gap-2 text-ink cursor-pointer">
+                      <input type="radio" name="o-que-cancelar" className="mt-0.5" checked={!levaVenda} onChange={() => setComVenda(false)} data-opcao="nota" />{MSG_CANCELAR.soNota}
+                    </label>
+                    {!levaVenda && (
+                      <div className="ml-6 space-y-2" data-efeitos>
+                        {efeitosDaNota.map((e) => (
+                          <label key={e.id} className={`flex items-start gap-2 ${e.disponivel ? "cursor-pointer" : "text-ink-subtle"}`}>
+                            <input type="checkbox" className="mt-0.5" disabled={!e.disponivel} checked={efeitos.includes(e.id)} onChange={(ev) => marcar(e.id, ev.target.checked)} data-efeito={e.id} />
+                            <span>{e.rotulo}<span className="block text-xs text-ink-muted">{e.disponivel ? e.texto : e.motivo}</span></span>
+                          </label>
+                        ))}
+                        {!efeitos.length && <p className="text-xs text-ink-muted" data-sem-efeitos>{MSG_CANCELAR.semEfeitos}</p>}
+                      </div>
+                    )}
+                    {venda && (
+                      <label className={`flex items-start gap-2 ${venda.bloqueio ? "text-ink-subtle" : "text-ink cursor-pointer"}`}>
+                        <input type="radio" name="o-que-cancelar" className="mt-0.5" checked={levaVenda} disabled={!!venda.bloqueio} onChange={() => setComVenda(true)} data-opcao="venda" />
+                        <span>{MSG_CANCELAR.notaEVenda}{venda.bloqueio && <span className="block text-xs text-atencao-texto" data-venda-bloqueada>{venda.bloqueio}</span>}</span>
                       </label>
-                    ))}
-                    {!efeitos.length && <p className="text-xs text-ink-muted" data-sem-efeitos>{MSG_CANCELAR.semEfeitos}</p>}
+                    )}
+                    {levaVenda && <OQueSai venda={venda!} />}
                   </fieldset>
                 )}
 
@@ -223,18 +248,30 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                 <ul className="space-y-1 text-ink">
                   <li>{modo === "prefeitura" ? "Registrar que a nota foi cancelada no portal da prefeitura." : modo === "substituir" ? "Emitir uma nota nova que substitui esta." : "Pedir à prefeitura o cancelamento desta nota."}</li>
                   <li className="text-ink-muted">{rotuloMotivo(codigo)}: {textoMotivo(motivo)}</li>
-                  {modo !== "substituir" && (efeitosMarcados.length
+                  {modo !== "substituir" && !levaVenda && (efeitosMarcados.length
                     ? efeitosMarcados.map((e) => <li key={e.id} data-confirma-efeito={e.id}>{e.rotulo}.</li>)
                     : <li className="text-ink-muted">{MSG_CANCELAR.semEfeitos}</li>)}
                 </ul>
+                {levaVenda && <OQueSai venda={venda!} confirma />}
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                   <Button variant="outline" onClick={() => setConfirmando(false)} disabled={enviando}>Voltar</Button>
-                  <Button variant={modo === "substituir" ? "primary" : "danger"} onClick={enviar} loading={enviando} data-acao="confirmar-cancelamento">Confirmar</Button>
+                  <Button variant={modo === "substituir" ? "primary" : "danger"} onClick={enviar} loading={enviando} data-acao="confirmar-cancelamento">{levaVenda ? "Cancelar nota e venda" : "Confirmar"}</Button>
                 </div>
               </div>
             )}
           </div>
         )}
     </Modal>
+  );
+}
+
+/** O que é cancelado com a nota e o que continua */
+function OQueSai({ venda, confirma }: { venda: NonNullable<ContextoCancelamento["venda"]>; confirma?: boolean }) {
+  return (
+    <div className={confirma ? "space-y-1" : "ml-6 space-y-1"} data-venda-itens>
+      <p className="text-xs text-ink-muted">{MSG_CANCELAR.vendaDepois}</p>
+      <ul className="list-disc pl-4 text-ink space-y-0.5">{venda.itens.map((i) => <li key={i}>{i}</li>)}</ul>
+      {venda.ficam.length > 0 && <p className="text-xs text-ink-muted" data-venda-ficam>{MSG_CANCELAR.vendaFica} {venda.ficam.join(", ")}.</p>}
+    </div>
   );
 }

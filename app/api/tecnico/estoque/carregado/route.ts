@@ -26,7 +26,7 @@ const carregadoSchema = z.object({
  *   POST { produtoId, quantidade, veiculoId?, ordemServicoId?, atividadeId? } → 201 { id, criadoEm, saldoVeiculo }
  */
 export async function POST(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
   const semApp = await exigirModuloNaApi(empresaId, "app-tecnico");
