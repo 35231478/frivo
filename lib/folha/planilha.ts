@@ -244,9 +244,11 @@ const letra = (i: number) => { let s = ""; i++; while (i > 0) { const m = (i - 1
  * O formato do número na planilha: "valor" sai como 1.234,56 e "percentual" como 12,5 (o Excel e o LibreOffice
  * trocam ponto e vírgula pelo idioma de quem abre). Sem formato, o número sai como veio (quantidade, dias).
  */
-export type FormatoNumeroPlanilha = "valor" | "percentual";
+export type FormatoNumeroPlanilha = "valor" | "percentual" | { codigo: string };
 /** O estilo da célula em xl/styles.xml (cellXfs): 0 normal, 1 negrito, 2 valor, 3 percentual */
-const ESTILO_FORMATO: Record<FormatoNumeroPlanilha, string> = { valor: ' s="2"', percentual: ' s="3"' };
+const ESTILO_FORMATO = { valor: ' s="2"', percentual: ' s="3"' } as const;
+/** O primeiro estilo e o primeiro numFmt dos códigos próprios (o "Formatar" do relatório personalizado) */
+const ESTILO_PROPRIO = 4, NUMFMT_PROPRIO = 165;
 
 /** A célula: o número vai como número (a planilha soma); o texto, como texto */
 const celula = (v: string | number, ref: string, estilo: string) =>
@@ -254,12 +256,12 @@ const celula = (v: string | number, ref: string, estilo: string) =>
     ? `<c r="${ref}"${estilo}><v>${Number.isFinite(v) ? v : 0}</v></c>`
     : `<c r="${ref}" t="inlineStr"${estilo}><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
 
-function aba(linhas: (string | number)[][], negritoPrimeira: boolean, larguras?: number[], formatos?: (FormatoNumeroPlanilha | undefined)[]) {
+function aba(linhas: (string | number)[][], negritoPrimeira: boolean, larguras?: number[], formatos?: (FormatoNumeroPlanilha | undefined)[], proprios: readonly string[] = []) {
   const cols = larguras ? `<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
   const estilo = (v: string | number, r: number, c: number) => {
     if (negritoPrimeira && r === 0) return ' s="1"';
     const f = typeof v === "number" ? formatos?.[c] : undefined;
-    return f ? ESTILO_FORMATO[f] : "";
+    return !f ? "" : typeof f === "string" ? ESTILO_FORMATO[f] : ` s="${ESTILO_PROPRIO + proprios.indexOf(f.codigo)}"`;
   };
   const rows = linhas.map((l, r) => `<row r="${r + 1}">${l.map((v, c) =>
     celula(v, `${letra(c)}${r + 1}`, estilo(v, r, c))).join("")}</row>`).join("");
@@ -272,13 +274,14 @@ function aba(linhas: (string | number)[][], negritoPrimeira: boolean, larguras?:
  */
 export function gerarXlsx(abas: { nome: string; linhas: (string | number)[][]; larguras?: number[]; formatos?: (FormatoNumeroPlanilha | undefined)[] }[]): Buffer {
   const ns = "http://schemas.openxmlformats.org/";
+  const proprios = [...new Set(abas.flatMap((a) => (a.formatos ?? []).flatMap((f) => (typeof f === "object" ? [f.codigo] : []))))];
   return gerarZip([
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${abas.map((a, i) => `<sheet name="${esc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
     ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${ns}package/2006/relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${abas.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-    ...abas.map((a, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, aba(a.linhas, i === 0, a.larguras, a.formatos)]),
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="${1 + proprios.length}"><numFmt numFmtId="164" formatCode="0.0"/>${proprios.map((c, i) => `<numFmt numFmtId="${NUMFMT_PROPRIO + i}" formatCode="${esc(c)}"/>`).join("")}</numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${ESTILO_PROPRIO + proprios.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${proprios.map((_, i) => `<xf numFmtId="${NUMFMT_PROPRIO + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...abas.map((a, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, aba(a.linhas, i === 0, a.larguras, a.formatos, proprios)]),
   ]);
 }
 

@@ -40,6 +40,7 @@ export const C = {
   acento: cor(acento.DEFAULT), acentoClaro: cor(acento.claro), texto: cor(neutro.texto), apoio: cor(neutro.secundario),
   borda: cor(neutro.borda), linha: cor(neutro.linha), fundo: cor(neutro.fundo), zebra: mistura(neutro.fundo, 0.6), branco: rgb(1, 1, 1),
   ok: cor(status.ok.texto), okClaro: cor(status.ok.claro), atrasado: cor(status.atrasado.texto), atrasadoClaro: cor(status.atrasado.claro),
+  atencao: cor(status.atencao.texto),
   previsto: cor(status.previsto.texto), previstoClaro: cor(status.previsto.claro),
 };
 
