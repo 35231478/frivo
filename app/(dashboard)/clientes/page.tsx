@@ -12,15 +12,16 @@ import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/li
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
-import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { Plus, CircleAlert, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { marcadoresDoFiltro } from "@/lib/clientes/marcadores-server";
 import { MarcadoresNaLista } from "@/components/listagem/marcadores-lista";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
-import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
+import { ehOrdemDeVisita, ordenarPorAvaliacao, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
 import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, chaveDoAvulso, hrefFornecedorAvulso, hrefNovoCadastro, perfisDoCliente, situacaoDaLista, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
 import { PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
@@ -30,7 +31,7 @@ import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { ehColunaDaOrdemUnica, ordenarPorColuna, telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
 import { lugaresDosClientes } from "@/lib/clientes/lugares-server";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
@@ -59,7 +60,7 @@ export default async function ClientesPage({
   const aba = abaPerfil(perfil, ve);
   const podeFornecedor = podePerfilFornecedor(p);
   const massa = temAcaoMassa(session.user.permissoes, session.user.role, "clientes");
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   // COM-1.1: com "Ver só os próprios" em OS, ordenar pela contagem de OS revelaria o volume dos outros: vale o padrão
   const ordem = ordemSemVolumeDosOutros(session.user, lerOrdem(sp, ORDEM_CLIENTES));
   const orderBy = ordemPrisma(ordem, ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
@@ -118,12 +119,15 @@ export default async function ClientesPage({
   // caminho (ler id e nomes de todos do filtro, ordenar, cortar a página). O banco só ordenaria pela razão social.
   // Tela única: quem é só fornecedor entra na mesma ordem por nome, documento, e-mail, telefone e situação (o telefone é
   // o que aparece na linha); nas ordens que só existem no cliente, depois dos clientes.
-  let clientes: Awaited<ReturnType<typeof prisma.cliente.findMany<{ where: typeof where; include: typeof incluir }>>> = [];
+  let clientes: Awaited<ReturnType<typeof prisma.cliente.findMany<{ where: typeof where; include: typeof incluir; omit: typeof SEM_LOGO }>>> = [];
   let avulsos: { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean }[] = [];
   let ordemPagina: { tipo: "cliente" | "fornecedor"; id: string }[] = [];
   let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
   const colunaUnica = ehColunaDaOrdemUnica(ordem.campo) ? ordem.campo : null;
   const porNome = !ordem.campo || ordem.campo === "nome";
+  // Primeira visita, Última visita, Total de visitas e Média de avaliação: contadas de todos do filtro antes de cortar a página
+  const porAvaliacao = ordem.campo === "satisfacao";
+  const calculada = ehOrdemDeVisita(ordem.campo) || porAvaliacao;
   const selAvulso = { id: true, nome: true, documento: true, telefone: true, email: true, ativo: true, perfilFornecedor: true } as const;
   /** Corta a página da fila já ordenada e lê só as linhas dela */
   const carregarPagina = async (fila: readonly { tipo: "cliente" | "fornecedor"; id: string }[]) => {
@@ -132,7 +136,7 @@ export default async function ClientesPage({
     const idsC = ordemPagina.filter((x) => x.tipo === "cliente").map((x) => x.id);
     const idsF = ordemPagina.filter((x) => x.tipo === "fornecedor").map((x) => x.id);
     [clientes, avulsos] = await Promise.all([
-      idsC.length ? prisma.cliente.findMany({ where: { ...where, id: { in: idsC } }, include: incluir }) : [],
+      idsC.length ? prisma.cliente.findMany({ where: { ...where, id: { in: idsC } }, include: incluir, omit: SEM_LOGO }) : [],
       idsF.length ? prisma.fornecedor.findMany({ where: { AND: [whereAvulsos ?? {}, { empresaId, id: { in: idsF } }] }, select: selAvulso }) : [],
     ]);
   };
@@ -146,16 +150,18 @@ export default async function ClientesPage({
       ...todosAvulsos.map((f) => ({ tipo: "fornecedor" as const, id: f.id, nome: f.nome, nomeFantasia: null, documento: f.documento, email: f.email, telefone: f.telefone, ativo: f.ativo })),
     ], "asc");
     await carregarPagina(ordenarPorColuna(linhas, colunaUnica, ordem.dir));
-  } else if (total && (porNome || ehOrdemDeVisita(ordem.campo) || comAvulsos)) {
+  } else if (total && (porNome || calculada || comAvulsos)) {
     const [todos, todosAvulsos] = await Promise.all([
-      totalClientes ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }, ...(porNome || ehOrdemDeVisita(ordem.campo) ? {} : { orderBy }) }) : [],
+      totalClientes ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }, ...(porNome || calculada ? {} : { orderBy }) }) : [],
       comAvulsos && whereAvulsos ? prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true, nome: true } }) : [],
     ]);
     const dir = ordem.campo === "nome" ? ordem.dir : "asc";
-    let ids = porNome || ehOrdemDeVisita(ordem.campo) ? ordenarPorNomeExibido(todos, dir).map((c) => c.id) : todos.map((c) => c.id);
+    let ids = porNome || calculada ? ordenarPorNomeExibido(todos, dir).map((c) => c.id) : todos.map((c) => c.id);
     if (ehOrdemDeVisita(ordem.campo)) {
       visitasDeTodos = await visitasDosClientes(empresaId, ids, session.user);
       ids = ordenarPorVisita(ids, visitasDeTodos, ordem.campo, ordem.dir);
+    } else if (porAvaliacao) {
+      ids = ordenarPorAvaliacao(ids, await satisfacaoDosClientes(empresaId, ids, session.user), ordem.dir);
     }
     let fila: { tipo: "cliente" | "fornecedor"; id: string }[] = ids.map((id) => ({ tipo: "cliente" as const, id }));
     if (todosAvulsos.length) {
@@ -168,7 +174,7 @@ export default async function ClientesPage({
     }
     await carregarPagina(fila);
   } else {
-    clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
+    clientes = total ? await prisma.cliente.findMany({ where, include: incluir, omit: SEM_LOGO, orderBy, ...janela(pagina, porPagina) }) : [];
     ordemPagina = clientes.map((c) => ({ tipo: "cliente" as const, id: c.id }));
   }
   const clientePorId = new Map(clientes.map((c) => [c.id, c]));
@@ -181,14 +187,18 @@ export default async function ClientesPage({
   // A seleção em massa: o id do cliente; quem é só fornecedor vai como "f:<id>" (só a troca de etiqueta o usa)
   const chaveSel = (l: Linha) => (l.tipo === "cliente" ? l.c.id : chaveDoAvulso(l.f.id));
   const idsDaPagina = clientes.map((c) => c.id);
-  const [visitas, statusFinanceiroMap, satisfacao] = await Promise.all([
+  const [visitas, statusFinanceiroMap, satisfacao, comLogo] = await Promise.all([
     visitasDeTodos ?? visitasDosClientes(empresaId, idsDaPagina, session.user),
     // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
     calcularStatusFinanceiroEmLote(empresaId, idsDaPagina),
     // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
     // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
     satisfacaoDosClientes(empresaId, idsDaPagina, session.user),
+    // A logo ao lado do nome, como no Field: aqui só quem tem; a imagem vem por /api/clientes/[id]/logo
+    prisma.cliente.findMany({ where: { empresaId, id: { in: idsDaPagina }, logo: { startsWith: "data:image/" }, NOT: { logo: { startsWith: "data:image/heic" } } }, select: { id: true } }),
   ]);
+  const temLogo = new Set(comLogo.map((c) => c.id));
+  const logoDe = (c: { id: string; atualizadoEm: Date }) => (temLogo.has(c.id) ? `/api/clientes/${c.id}/logo?v=${c.atualizadoEm.getTime()}` : null);
   const podeEtiqueta = { cliente: p("clientes", "editar"), clienteCriar: podeCriar, fornecedor: podeFornecedor };
   // Na lista de ativos a barra não oferece Reativar; na de inativos, não oferece Inativar
   const situacao = situacaoDaLista(inativos);
@@ -230,6 +240,7 @@ export default async function ClientesPage({
             return (
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={nomeExibido(c)} /></span>}
+                <AvatarCliente nome={nomeExibido(c)} logoUrl={logoDe(c)} size={32} />
                 <div className="min-w-0 flex-1">
                   <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={nomeExibido(c)}>{nomeExibido(c)}</Link>
                   <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>
@@ -254,7 +265,7 @@ export default async function ClientesPage({
           barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220, reserva: 250 }, // cabem o nome, "Inadimplente" e o ícone do contrato, com qualquer coluna ligada
+            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 270, reserva: 300 }, // cabem a logo, o nome, o aviso de inadimplente e o ícone do contrato, com qualquer coluna ligada
             // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
@@ -267,7 +278,7 @@ export default async function ClientesPage({
             { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true },
             { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita", oculta: true },
             { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas", oculta: true },
-            { id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true },
+            { id: "satisfacao", titulo: "Média de avaliação", largura: 150, ordenar: "satisfacao", oculta: true },
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
             // O id de antes (etiquetas): quem já ligou a coluna continua com ela
             { id: "etiquetas", titulo: "Marcadores", largura: 200, oculta: true },
@@ -287,9 +298,10 @@ export default async function ClientesPage({
               celulas: {
                 sel: massa ? <CheckboxLinha id={c.id} rotulo={nome} /> : null,
                 nome: (
-                  <span className="flex items-center gap-2 min-w-0">
+                  <span className={CELULA_NOME}>
+                    <AvatarCliente nome={nome} logoUrl={logoDe(c)} size={24} />
                     <Link prefetch={false} href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate min-w-[6rem] hover:text-primary-600")}>{nome}</Link>
-                    {inadimplente(c.id) && <SeloInadimplente />}
+                    {inadimplente(c.id) && <SeloInadimplente curto />}
                     {/* Tela única: o contrato só como ícone (a coluna Tipo tomou o espaço do selo) */}
                     {c._count.contratos > 0 && (
                       <span className="inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-ok-claro text-ok-texto" title="Tem contrato ativo" data-selo-contrato>
@@ -320,7 +332,7 @@ export default async function ClientesPage({
         {linhasLista.length === 0 && <div className="md:hidden">{vazia}</div>}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="cadastros" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="cadastros" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>
@@ -347,7 +359,8 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
     celulas: {
       sel: massa ? <CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /> : null,
       nome: (
-        <span className="flex items-center gap-2 min-w-0">
+        <span className={CELULA_NOME}>
+          <AvatarCliente nome={f.nome} size={24} />
           <Link prefetch={false} href={href} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{f.nome}</Link>
         </span>
       ),
@@ -367,6 +380,7 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
   return (
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
+      <AvatarCliente nome={f.nome} size={32} />
       <div className="min-w-0 flex-1">
         <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate" title={f.nome}>{f.nome}</Link>
         <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
@@ -386,11 +400,18 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
 const EmailDaLinha = ({ email }: { email: string | null }) => (email ? <span className={PLANILHA.apagado} title={email}>{email}</span> : VAZIO);
 const Situacao = ({ ativo }: { ativo: boolean }) => <span className={ativo ? "pill-ok" : "pill-previsto"} data-situacao-cadastro>{ativo ? "Ativo" : "Inativo"}</span>;
 
+/** A logo não vem na leitura da lista (é uma imagem inteira por cliente) */
+const SEM_LOGO = { logo: true } satisfies Prisma.ClienteOmit;
+/** A célula do nome mede a si mesma: com a coluna estreita, o aviso de inadimplente vira ícone e não corta o nome */
+const CELULA_NOME = "flex w-full items-center gap-2 min-w-0 [container-type:inline-size]";
+
 /** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */
-function SeloInadimplente() {
+function SeloInadimplente({ curto = false }: { curto?: boolean }) {
   return (
-    <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap", COR_STATUS_FINANCEIRO_CALC.INADIMPLENTE)} title="Tem parcela vencida em aberto" data-inadimplente>
-      Inadimplente
+    <span className={cn("inline-flex items-center justify-center shrink-0 text-[10px] font-bold rounded-full whitespace-nowrap", COR_STATUS_FINANCEIRO_CALC.INADIMPLENTE,
+      curto ? "h-5 min-w-5 [@container(min-width:20rem)]:px-2" : "px-2 py-0.5")} title="Inadimplente: tem parcela vencida em aberto" data-inadimplente>
+      {curto && <CircleAlert className="w-3 h-3 [@container(min-width:20rem)]:hidden" aria-hidden />}
+      <span className={curto ? "sr-only [@container(min-width:20rem)]:not-sr-only" : undefined}>Inadimplente</span>
     </span>
   );
 }
