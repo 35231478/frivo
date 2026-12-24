@@ -48,10 +48,15 @@ em produção. O que já estava corrigido (DT-01 a DT-13) está em `cacada-datas
 - **`vendas-relatorios-pg`:** falharia em qualquer PR a partir de 29/12/2026, porque uma conta fictícia vence em 28/12. O teste ficou parado em 21/12/2026.
 - **`cacada-fluxos-pg` (FX-08):** falhava das 21h à meia-noite do último dia do mês, por usar o mês em horário universal.
 
+### VR-10. Mais três testes que caíam das 21h à meia-noite
+- **Reproduzir:** a suíte com o relógio em 31/12 às 21h05. O produto estava certo; os testes usavam o dia do horário universal.
+- **`faixas-acompanham-pesquisa-pg`:** caía toda noite. **`app-ficha-equipamento-ui`:** só em 31/12. **`assinatura-cupons-ui`:** toda noite, a partir do #2015 (corrigido nele).
+
 ## Conferido e certo
 
 - **Telas nos cinco instantes:** as 213 telas do painel sem parâmetro e sete filtros de período (Este ano, Este mês, Esta semana, Hoje). Entre 20h50, 21h05 e 23h59 de 31/12 nenhuma muda de dia. Às 00h01 de 01/01, 69 passam para janeiro ou 2027, e às 03h05 nada mais muda. Faturar o mês continua em dezembro por causa do dia de corte.
 
+- **Robô das rotinas (`tests/robo/rotinas.mjs`):** 1.620 verificações em 21 instantes, de 21/12/2026 a 29/02/2028, sem defeito.
 - **Numeração:** a sequência é contínua, sem ano. Nada muda em 01/01.
 - **Dias 28 a 31:** soma de meses (dez funções), competências do contrato, vencimento da folha, prévia de vencimentos, venda avulsa e período dos relatórios agendados, em 2027 e em 2028, com 29/02, Sexta-feira Santa e feriado no vencimento.
 - **Férias:** são só a situação do colaborador, sem data de início nem de fim. Não há conta de data para errar, e ninguém volta das férias sozinho.
