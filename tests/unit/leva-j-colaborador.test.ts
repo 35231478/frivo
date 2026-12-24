@@ -236,8 +236,8 @@ describe("especialidades junto ao nome do técnico", () => {
     // a OS desligada nem recebe as especialidades
     // (a chave sai junto com a OS: docs/performance-abertura-telas.md)
     const paginaOs = ler("app/(dashboard)/ordens/[id]/page.tsx");
-    expect(paginaOs).toMatch(/const \[os, comEspecialidades\] = await Promise\.all\(\[prisma\.ordemServico\.findFirst\(/);
-    expect(paginaOs).toContain("}), mostrarEspecialidades(empresaId)]);");
+    expect(paginaOs).toMatch(/const \[os, comEspecialidades\] = await Promise\.all\(\[lerPorPartes\(/);
+    expect(paginaOs).toContain("prisma.ordemServico.findFirst(a)), mostrarEspecialidades(empresaId)]);");
     expect(paginaOs).toMatch(/if \(!comEspecialidades\) \{[\s\S]{0,200}especialidades = \[\]/);
     // Portal, rodada 3: o mesmo dado e a mesma configuração, com o nome numa linha e as especialidades na de apoio
     expect(ler("app/(portal)/portal/(protegido)/chamados/[id]/page.tsx")).toMatch(/tecnicosDaOs\(os\.atividades, comEspecialidades\)/);

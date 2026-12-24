@@ -12,6 +12,8 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { OsDetalhe } from "@/components/os/os-detalhe";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
@@ -59,7 +61,8 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
-  const [os, comEspecialidades] = await Promise.all([prisma.ordemServico.findFirst({
+  // e as relações da OS saem juntas também, em leituras menores (lib/ler-por-partes): em fila eram 28 idas
+  const [os, comEspecialidades] = await Promise.all([lerPorPartes({
     where: { id, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -143,7 +146,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
         },
       },
     },
-  }), mostrarEspecialidades(empresaId)]);
+  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a)), mostrarEspecialidades(empresaId)]);
   if (!os) notFound();
   // Leva J: as especialidades do técnico junto ao nome (Configurações › Impressão da OS); desligado, a OS nem as recebe
   if (!comEspecialidades) {
