@@ -77,8 +77,40 @@ async function preencher() {
 describe("Nova compra", () => {
   it("a ordem do Conta Azul e as opções do Tipo de movimento", async () => {
     await abrir();
-    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "outras"]);
-    expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra"]);
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "documento-fiscal", "outras"]);
+    expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra", "Cancelada"]);
+  });
+
+  it("Cancelada ao criar: a compra inteira com o motivo, sem pagamento nem repetição (636)", async () => {
+    await abrir({ movimentoInicial: "PEDIDO" });
+    await selecionar($("[data-tipo-movimento]"), "CANCELADA");
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "outras"]);
+    expect($("[data-repetir-compra]")).toBeNull();
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+    for (const t of ["Informe o motivo.", "Escolha o fornecedor."]) expect(texto(document.body)).toContain(t);
+    await preencher();
+    await digitar($("[data-motivo-cancelamento]"), "Fornecedor sem estoque");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "CANCELADA", motivoCancelamento: "Fornecedor sem estoque", fornecedorId: "f1", repetir: null, parcelas: [], notaCompraId: null });
+    expect(avisos.toasts).toEqual(["Compra salva."]);
+  });
+
+  it("a nota na compra nova: os itens vêm dela, sem recebimento nem pagamento, e o id vai ao salvar (641)", async () => {
+    respostas["GET /api/compras/notas-disponiveis?fornecedorId=f1"] = { status: 200, corpo: [{ id: "n1", numero: "75584", serie: "1", dataEmissao: "2026-12-01", valorTotal: 100, itens: [{ produtoId: "p1", descricao: "Filtro secador", quantidade: 4, unidade: "un", valorUnitario: 25 }] }] };
+    await abrir();
+    expect(texto($("[data-bloco='documento-fiscal']"))).toContain("Escolha o fornecedor para ver as notas.");
+    await digitar($('input[aria-label="Pesquisar fornecedor"]'), "Frig");
+    await clicar($('[data-opcao-cadastro="f1"]'));
+    await clicar($("[data-vincular-nota]"));
+    await clicar($("[data-nota-disponivel='n1'] button"));
+    expect(texto($("[data-nota-escolhida='n1']"))).toContain("NF 75584");
+    expect($("[data-bloco='pagamento']")).toBeNull();
+    expect(texto(document.body)).not.toContain("Hora de recebimento");
+    await clicar($("[data-salvar-pedido]"));
+    const post = chamadas.find((c) => c.metodo === "POST")!;
+    expect(post, texto($("[data-resumo-erros]"))).toBeTruthy();
+    expect(post.corpo).toMatchObject({ movimento: "COMPRA", notaCompraId: "n1", itens: [{ produtoId: "p1", quantidade: 4, valorEstimado: 25 }] });
   });
 
   it("sem Gerenciar, não oferece Compra; sem o módulo Financeiro, não há categoria nem pagamento", async () => {

@@ -176,8 +176,12 @@ export const camposCompra = {
   }).optional().nullable(),
 };
 
-/** Os campos que faltam para o movimento escolhido (vazio = pode salvar). Um lugar só para a tela e a rota */
+/**
+ * Os campos que faltam para o movimento escolhido (vazio = pode salvar). Um lugar só para a tela e a rota. A compra que já
+ * existe só pede o motivo para virar Cancelada; a nova que nasce cancelada pede também o que foi comprado.
+ */
 export function faltaNaCompra(d: {
+  nova?: boolean;
   movimento: MovimentoTela; tipoCompra: TipoCompra; fornecedorId?: string | null; dataCompra?: string | null; prazoNecessario?: string | null;
   dataRecebimento?: string | null; categoriaId?: string | null; gerarFinanceiro: boolean; parcelas: readonly ParcelaPlano[]; custos: CustosCompra;
   motivoCancelamento?: string | null; repetir?: { proximaEm: string; fimEm?: string | null } | null;
@@ -186,7 +190,7 @@ export function faltaNaCompra(d: {
   const e: Record<string, string> = {};
   if (d.movimento === "CANCELADA") {
     if ((d.motivoCancelamento ?? "").trim().length < 3) e.motivoCancelamento = "Informe o motivo.";
-    return e;
+    if (!d.nova) return e;
   }
   const cotacao = d.movimento === "COTACAO", compra = d.movimento === "COMPRA";
   if (!d.itens.length) e.itens = "Inclua ao menos um item.";
@@ -205,7 +209,7 @@ export function faltaNaCompra(d: {
   }
   const { itens, total } = totaisDaCompra(d.itens, d.custos);
   if (d.custos.desconto > cent(itens + d.custos.frete + d.custos.seguro + d.custos.impostos + d.custos.outrasDespesas)) e.desconto = "O desconto passou do valor da compra.";
-  else if (temFinanceiro && !cotacao && d.gerarFinanceiro) {
+  else if (temFinanceiro && !cotacao && d.movimento !== "CANCELADA" && d.gerarFinanceiro) {
     if (!d.categoriaId) e.categoriaId = "Escolha a categoria.";
     const m = total > 0 ? motivoParcelas(total, d.parcelas) : null;
     if (m) e.parcelas = m;
