@@ -39,17 +39,18 @@ const lista = (itens: string[], max = 3) => itens.slice(0, max).join(", ") + (it
  *   ligada a uma medição).
  * A previsão antiga (conta PREVISTO que a aprovação criava antes da Opção A, sem medição e sem
  * boleto) não bloqueia: é cancelada junto, com motivo e evento (cancelarPrevistasDoOrcamento).
- * O bloqueio por OS em execução continua como era (não é do financeiro).
+ * O bloqueio por OS em execução continua como era (não é do financeiro). A OS de garantia não segura o orçamento: ela
+ * não cobra por ele (D-35). `ignorarOsId`: a OS que está virando garantia agora.
  * `semFinanceiro`: quem cancela a venda inteira (lib/nfe/venda-da-nota-server) confere a fatura e as contas à parte e as
  * cancela antes; aqui ficam só as outras travas.
  */
-export async function impactoOrcamento(id: string, empresaId: string, op: { semFinanceiro?: boolean } = {}): Promise<Impacto | null> {
+export async function impactoOrcamento(id: string, empresaId: string, op: { semFinanceiro?: boolean; ignorarOsId?: string } = {}): Promise<Impacto | null> {
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
     select: {
       status: true, assinadoEm: true,
       contratoGerado: { select: { numero: true, status: true } },
-      ordensServico: { select: { ordemServico: { select: { numero: true, chamadoNumero: true, status: true } } } },
+      ordensServico: { select: { ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, emGarantia: true } } } },
       contasReceber: {
         where: { status: { not: "CANCELADO" }, excluidaEm: null },
         select: { id: true, numero: true, status: true, valor: true, medicaoId: true, boletoStatus: true },
@@ -86,9 +87,10 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
     };
   }
   const osAtivas = o.ordensServico.map((v) => v.ordemServico).filter((os) => os.status !== "CANCELADA");
-  if (o.status === "APROVADO" && osAtivas.length) {
+  const osQueSeguram = osAtivas.filter((os) => !os.emGarantia && os.id !== op.ignorarOsId);
+  if (o.status === "APROVADO" && osQueSeguram.length) {
     return {
-      bloqueio: `Este orçamento aprovado gerou ${forma(osAtivas.length, "a", "as")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
+      bloqueio: `Este orçamento aprovado gerou ${forma(osQueSeguram.length, "a", "as")} ${lista(osQueSeguram.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
       avisos,
     };
   }

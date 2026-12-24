@@ -6,6 +6,7 @@
  *  - a linha embaixo do topo: o serviço original e o técnico, a garantia do equipamento e das peças, o custo da
  *    garantia (quem vê custo) e o botão "Marcar como garantia" / "Cobrar normalmente";
  *  - fora do prazo, para quem tem "Dar garantia fora do prazo": "Garantia por cortesia", com o motivo.
+ *  - D-35: com orçamento aprovado ainda a faturar, uma janela pergunta se cobra ou cancela o orçamento;
  * As ações ficam à direita da primeira linha no computador e no fim do quadro no celular.
  * A regra (prazo, quando pode marcar) é a do servidor (lib/garantia); a tela só mostra e pede.
  */
@@ -16,7 +17,9 @@ import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { DICA_COMISSAO_GARANTIA, MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
+import type { OrcamentoAEscolher } from "@/lib/garantia/orcamento-server";
 import { Dica } from "@/components/ui/dica";
+import { Modal } from "@/components/ui/modal";
 
 // No celular o selo quebra em duas linhas: numa só, passava por baixo dos botões do topo
 const SELO = "inline-flex items-center gap-1 text-[11px] leading-tight font-semibold px-2 py-0.5 rounded-lg sm:rounded-full sm:whitespace-nowrap [&>svg]:shrink-0";
@@ -46,6 +49,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const [todas, setTodas] = useState(false);
   const [cortesiaAberta, setCortesiaAberta] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const [pergunta, setPergunta] = useState<{ orcamentos: OrcamentoAEscolher[]; motivoCortesia?: string } | null>(null);
   if (!garantia) return null;
   const s = garantia.servico;
   const verServico = garantia.emGarantia ? !!s : mostrarServicoAnterior(s, new Date(abertaEm));
@@ -53,13 +57,15 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const pecas = (s?.pecas ?? []).filter((p) => p.situacao === "vigente");
   if (!verServico && !equipamentos.length && !pecas.length) return null;
 
-  async function alternar(emGarantia: boolean, motivoCortesia?: string) {
+  async function alternar(emGarantia: boolean, motivoCortesia?: string, orcamento?: "COBRAR" | "CANCELAR") {
     setErro(""); setSalvando(true);
     try {
-      const corpo = motivoCortesia === undefined ? { emGarantia } : { emGarantia, motivo: motivoCortesia };
+      const corpo = { emGarantia, ...(motivoCortesia !== undefined && { motivo: motivoCortesia }), ...(orcamento && { orcamento }) };
       const res = await fetch(`/api/ordens/${osId}/garantia`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok && Array.isArray(data.orcamentos)) { setPergunta({ orcamentos: data.orcamentos, motivoCortesia }); return; }
       if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar a garantia."); return; }
+      setPergunta(null);
       setCortesiaAberta(false); setMotivo("");
       router.refresh();
     } finally {
@@ -148,6 +154,11 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
           <Dica rotulo="Custo da garantia" texto="Peças que saíram do estoque para esta OS, pelo custo de compra, e despesas de campo aprovadas. A mão de obra não entra: o técnico não tem custo por hora no cadastro." />
         </p>
       )}
+      {garantia.orcamentosACobrar.map((o) => (
+        <p key={o.id} className="text-ink" data-garantia-orcamento={o.id}>
+          O orçamento {o.valor === null ? o.codigo : <><Link href={`/orcamentos/${o.id}?aba=cobranca`} className="font-semibold text-primary-600 hover:underline">{o.codigo}</Link> ({formatarMoeda(o.valor)})</>} continua para faturar.
+        </p>
+      ))}
       {equipamentos.map((e, i) => (verOutras || (!verServico && i === 0)) && (
         <p key={e.id} className="text-ink-muted" data-garantia-equipamento={e.situacao}>
           {e.rotulo}: garantia do fabricante até <span className="font-medium text-ink">{formatarData(e.fim)}</span>
@@ -156,7 +167,49 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
       ))}
       {(verOutras || (!verServico && !equipamentos.length)) && pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
       {verServico && s && acao("fim") && <div className="pt-1 sm:hidden">{acao("fim")}</div>}
-      {erro && <p className="text-atrasado font-medium" role="alert" data-erro-garantia>{erro}</p>}
+      {erro && !pergunta && <p className="text-atrasado font-medium" role="alert" data-erro-garantia>{erro}</p>}
+      {pergunta && (
+        <PerguntaOrcamento orcamentos={pergunta.orcamentos} salvando={salvando} erro={erro} onFechar={() => { setPergunta(null); setErro(""); }}
+          onEscolher={(e) => alternar(true, pergunta.motivoCortesia, e)} />
+      )}
     </section>
+  );
+}
+
+/** D-35: a OS atende um orçamento aprovado e ainda não faturado. Quem marca a garantia diz o que fazer com ele */
+function PerguntaOrcamento({ orcamentos, salvando, erro, onFechar, onEscolher }: {
+  orcamentos: OrcamentoAEscolher[]; salvando: boolean; erro: string; onFechar: () => void; onEscolher: (e: "COBRAR" | "CANCELAR") => void;
+}) {
+  const [escolha, setEscolha] = useState<"COBRAR" | "CANCELAR" | null>(null);
+  const um = orcamentos.length === 1, o = um ? "o orçamento" : "os orçamentos";
+  const travado = orcamentos.find((x) => x.motivoNaoCancelar)?.motivoNaoCancelar;
+  const opcoes = [
+    { v: "COBRAR" as const, rotulo: `Cobrar ${o}`, detalhe: um ? "Continua em A faturar, e a OS fica de garantia." : "Continuam em A faturar, e a OS fica de garantia.", travada: false },
+    { v: "CANCELAR" as const, rotulo: `Cancelar ${o}`, detalhe: travado ?? ([...new Set(orcamentos.flatMap((x) => x.avisos))].join(" ") || "Sai do A faturar."), travada: !!travado },
+  ];
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Orçamento aprovado nesta OS">
+      <div className="space-y-3 text-sm" data-pergunta-orcamento>
+        <p className="text-ink">
+          {um ? "O orçamento " : "Os orçamentos "}
+          {orcamentos.map((x, i) => <span key={x.id}>{i > 0 && ", "}<strong>{x.codigo}</strong>{x.valor !== null && ` (${formatarMoeda(x.valor)})`}</span>)}
+          {um ? " está aprovado e ainda não foi faturado." : " estão aprovados e ainda não foram faturados."} A OS de garantia não gera cobrança.
+        </p>
+        <fieldset className="space-y-2">
+          <legend className="sr-only">O que fazer com {o}</legend>
+          {opcoes.map((x) => (
+            <label key={x.v} className={cn("flex items-start gap-2.5 rounded-lg border px-3 py-2.5", x.travada ? "opacity-60" : "cursor-pointer", escolha === x.v ? "border-acento bg-acento-claro" : "border-surface-border")}>
+              <input type="radio" name="orcamento-da-garantia" value={x.v} checked={escolha === x.v} disabled={x.travada || salvando} onChange={() => setEscolha(x.v)} className="mt-0.5 h-4 w-4 shrink-0" data-escolha-orcamento={x.v} />
+              <span><span className="block font-semibold text-ink">{x.rotulo}</span><span className="block text-ink-muted">{x.detalhe}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        {erro && <p className="text-atrasado font-medium" role="alert">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onFechar} className="btn-secondary" data-cancelar-janela>Voltar</button>
+          <button type="button" disabled={!escolha || salvando} onClick={() => escolha && onEscolher(escolha)} className="btn-primary disabled:opacity-60" data-confirmar-garantia>Marcar como garantia</button>
+        </div>
+      </div>
+    </Modal>
   );
 }
