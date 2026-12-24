@@ -12,6 +12,7 @@
  *    número já acha. A rota só manda o número para o escritório, nunca para o técnico;
  *  - "Novo cliente" / "Novo fornecedor" no fim, para quem pode criar.
  */
+import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -328,7 +329,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             disabled={disabled}
             onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }}
             // O foco que a tela cheia põe no 1º campo ao abrir (data-foco-inicial) não abre a lista: só o da pessoa
-            onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); }}
+            onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); subirAcimaDoTeclado(ref.current); }}
             onKeyDown={teclado}
             role="combobox" aria-label={`Pesquisar ${sing}`} aria-autocomplete="list" {...aria} aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
             aria-activedescendant={aberto && linhas.length ? idOpcao(destacado) : undefined}

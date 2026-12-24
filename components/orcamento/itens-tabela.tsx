@@ -1,6 +1,7 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
@@ -629,7 +630,7 @@ function BuscaCatalogo({
           type="text"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
-          onFocus={() => setAberto(true)}
+          onFocus={() => { setAberto(true); subirAcimaDoTeclado(ref.current); }}
           onKeyDown={(e) => {
             // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
             if (e.key === "Enter") {
