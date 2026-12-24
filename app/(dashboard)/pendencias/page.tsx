@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { contarSino } from "@/lib/alertas/sino-server";
-import { painelDePendencias, totalDoPainel } from "@/lib/alertas/pendencias";
+import { escopoDoItem, painelDePendencias, totalDoPainel, type IdPendencia } from "@/lib/alertas/pendencias";
+import { SO_NO_SINO, areasSemDispensados, outrosAlertas, rotuloDoAlerta } from "@/lib/alertas/dispensados";
+import { dispensadosDoUsuario } from "@/lib/alertas/dispensados-server";
+import { DispensarAlerta } from "@/components/alertas/dispensar-alerta";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { Card, CardTitulo } from "@/components/ui/card";
 import { Dica } from "@/components/ui/dica";
@@ -28,8 +31,14 @@ export default async function PendenciasPage() {
   const u = session.user;
   const escopoTecnico = escopoDaSessao(session);
   const escopo = escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: escopoTecnico.restrito, somenteLeitura: emSomenteLeitura(u) });
-  const contagem = await contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true });
-  const areas = painelDePendencias(contagem, escopo);
+  const [contagem, guardados] = await Promise.all([
+    contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true }),
+    dispensadosDoUsuario(u.id!),
+  ]);
+  const areas = areasSemDispensados(painelDePendencias(contagem, escopo), guardados);
+  const outros = outrosAlertas(contagem, guardados);
+  // Só o que a pessoa ainda pode ver volta pela lista de dispensados
+  const dispensados = guardados.filter((id) => id in SO_NO_SINO || escopo[escopoDoItem(id as IdPendencia)]);
   const total = totalDoPainel(areas);
   // Junção de 16/12: a aba Pendências técnicas só para quem entra em /ocorrencias (trata algum tipo, painel ligado)
   const veTecnicas = tiposQuePodeTratar(u.permissoes as Permissoes, u.role).length > 0 && (await ocorrenciasLigadas(u.empresaId));
@@ -54,9 +63,9 @@ export default async function PendenciasPage() {
                 {a.itens.map((i) => {
                   const Icone = ICONE_PENDENCIA[i.icone];
                   return (
-                    <li key={i.id}>
+                    <li key={i.id} className="flex items-center pr-2">
                       <Link href={i.href} data-pendencia={i.id}
-                        className="flex items-center gap-3 px-5 py-3.5 min-h-[52px] hover:bg-surface-alt transition-colors">
+                        className="flex flex-1 min-w-0 items-center gap-3 pl-5 pr-2 py-3.5 min-h-[52px] hover:bg-surface-alt transition-colors">
                         <Icone className={cn("w-5 h-5 shrink-0", COR_TOM[i.tom])} aria-hidden />
                         <span className="flex-1 min-w-0 text-sm font-medium text-ink">{i.rotulo}</span>
                         {/* O detalhe (nome do cliente, por exemplo) não espreme o rótulo: no celular, corta com reticências */}
@@ -64,6 +73,7 @@ export default async function PendenciasPage() {
                         <span className="font-display text-lg font-semibold tabular-nums text-ink">{i.valor}</span>
                         <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
                       </Link>
+                      <DispensarAlerta id={i.id} rotulo={i.rotulo} />
                     </li>
                   );
                 })}
@@ -72,6 +82,43 @@ export default async function PendenciasPage() {
           ))}
         </div>
       )}
+
+      {outros.length > 0 && (
+        <Recolhido titulo="Outros alertas" n={outros.length} marca="outros">
+          {outros.map((a) => (
+            <li key={a.id} className="flex items-center pr-2">
+              <Link href={a.href} data-outro-alerta={a.id} className="flex flex-1 min-w-0 items-center gap-3 pl-5 pr-2 py-3 min-h-[52px] hover:bg-surface-alt transition-colors">
+                <span className="flex-1 min-w-0 text-sm font-medium text-ink">{a.rotulo}</span>
+                <span className="font-display text-lg font-semibold tabular-nums text-ink">{a.valor}</span>
+                <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
+              </Link>
+              <DispensarAlerta id={a.id} rotulo={a.rotulo} />
+            </li>
+          ))}
+        </Recolhido>
+      )}
+      {dispensados.length > 0 && (
+        <Recolhido titulo="Dispensados" n={dispensados.length} marca="dispensados">
+          {dispensados.map((id) => (
+            <li key={id} className="flex items-center gap-3 pl-5 pr-3 min-h-[52px]" data-alerta-dispensado={id}>
+              <span className="flex-1 min-w-0 text-sm text-ink-muted">{rotuloDoAlerta(id)}</span>
+              <DispensarAlerta id={id} rotulo={rotuloDoAlerta(id)} dispensado />
+            </li>
+          ))}
+        </Recolhido>
+      )}
     </div>
+  );
+}
+
+/** Uma lista recolhida no fim da tela, com a quantidade no título */
+function Recolhido({ titulo, n, marca, children }: { titulo: string; n: number; marca: string; children: React.ReactNode }) {
+  return (
+    <details className="group" data-recolhido={marca}>
+      <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-sm font-medium text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="w-4 h-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden /> {titulo} ({n})
+      </summary>
+      <Card padded={false} className="mt-2 lg:max-w-[calc(50%-0.625rem)]"><ul className="divide-y divide-surface-border">{children}</ul></Card>
+    </details>
   );
 }
