@@ -9,7 +9,7 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
-import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
@@ -34,6 +34,7 @@ import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
@@ -109,7 +110,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch(`/api/despesas-campo?${consulta}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas."); return; }
+      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas. Tente de novo."); return; }
       setExcluidas(j.excluidas ?? []);
       if (j.situacoes) setSituacoes(j.situacoes);
       if (typeof j.qtdExcluidas === "number") setQtdExcluidas(j.qtdExcluidas);
@@ -147,7 +148,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch("/api/despesas-campo/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...marcadas], acao, ...(motivo && { motivo }) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível.", "erro"); return; }
+      if (!r.ok) { toast(j?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       const feitas = j.feitas.length, puladas = j.puladas.length;
       toast(`${feitas} ${acao === "aprovar" ? (feitas === 1 ? "aprovada" : "aprovadas") : (feitas === 1 ? "recusada" : "recusadas")}${puladas ? ` · ${puladas} ficaram de fora (${j.puladas[0].motivo})` : ""}.`, puladas ? "info" : undefined);
       setRecusaEmMassa(false);
@@ -158,18 +159,18 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || periodo.tipo !== "todos");
   // FIN-90: a barra das outras listas (período, número da OS, Mais filtros) e as situações como cards
   const filtrosMenu: FiltroDef[] = [
-    { id: "colaborador", label: "Colaborador", params: ["colaborador"], render: () => (
+    { id: "colaborador", label: "Colaborador", params: ["colaborador"], etiqueta: () => textoEtiqueta("Colaborador", colaboradores.find((c) => c.id === colaborador)?.nome), render: () => (
       <FiltroBusca valor={colaborador} onChange={(v) => navegar({ colaborador: v || null })} rotulo="Colaborador" vazio="Todos" param="colaborador"
         opcoes={colaboradores.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", CATEGORIAS_DESPESA.find((c) => c.id === categoria)?.nome), render: () => (
       <select value={categoria} onChange={(e) => navegar({ categoria: e.target.value || null })} aria-label="Categoria" className={inputFiltro(categoria)} data-filtro="categoria">
         <option value="">Todas</option>
         {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
       </select>
     ) },
     // FIN-93: "Todas / Com alerta / Sem alerta"
-    { id: "sinal", label: "Alerta", params: ["sinal"], render: () => (
+    { id: "sinal", label: "Alerta", params: ["sinal"], etiqueta: () => textoEtiqueta("Alerta", sinal === "com" ? "Com alerta" : sinal === "sem" ? "Sem alerta" : null), render: () => (
       <select value={sinal} onChange={(e) => navegar({ sinal: e.target.value || null })} aria-label="Alerta" className={inputFiltro(sinal)} data-filtro="sinal">
         <option value="">Todas</option>
         <option value="com">Com alerta</option>
@@ -240,10 +241,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {erroLista && (
-        <div className="rounded-card bg-white border border-surface-border p-6 flex flex-col items-center gap-3 text-center" data-despesas-erro>
-          <p role="alert" className="text-sm text-atrasado-texto">{erroLista}</p>
-          <Button variant="secondary" onClick={() => void carregar()} data-tentar-de-novo>Tentar de novo</Button>
-        </div>
+        <div className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
       )}
       {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
@@ -258,11 +256,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-card bg-white border border-surface-border p-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma despesa excluída nos últimos 90 dias.</p>)}
+      ) : <PrimeiraVez frase="Nenhuma despesa excluída nos últimos 90 dias." data-vazio />)}
       {lista && !lista.length && filtro !== "EXCLUIDAS" && (
-        <p className="rounded-card bg-white border border-surface-border p-6 text-sm text-ink-muted text-center" data-vazio>
-          {filtrosAtivos ? "Nenhuma despesa com estes filtros." : filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."}
-        </p>
+        filtrosAtivos
+          ? <SemResultado frase="Nenhuma despesa com estes filtros." onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal"].map((k) => [k, null])))} data-vazio />
+          : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
         <ul className="space-y-2">
@@ -697,7 +695,7 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   useEffect(() => {
     let vivo = true;
     fetch(`/api/despesas-campo/${d.id}/${acao}`)
-      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa."); })
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa. Tente de novo."); })
       .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [d.id, acao]);

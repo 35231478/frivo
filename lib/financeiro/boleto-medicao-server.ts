@@ -24,7 +24,7 @@ export async function emitirBoletosDaMedicao(
   empresaId: string, medicaoId: string, o: Pick<OpcoesBoleto, "usuarioId" | "podeMudarEncargos">,
 ): Promise<BoletosDaFatura> {
   const m = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId }, select: { id: true, status: true } });
-  if (!m) throw new ErroBoleto("Fatura não encontrada", 404);
+  if (!m) throw new ErroBoleto("Fatura não encontrada. Atualize a página.", 404);
   // A cobrança só libera com a nota (a mesma regra da rotina dos contratos)
   if (!medicaoComNf(m.status)) throw new ErroBoleto("Emita ou registre a nota fiscal antes do boleto: a cobrança só libera com a nota.");
 

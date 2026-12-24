@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const parsed = formularioSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   const { campos, tipoOsId, ...resto } = parsed.data;
   try { await validarRefEmpresa("tipoOs", tipoOsId, empresaId, "Tipo de OS"); }

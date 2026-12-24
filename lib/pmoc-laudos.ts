@@ -25,8 +25,8 @@ export const DIAS_AVISO_LAUDO_PADRAO = 30;
 export const OBSERVACAO_MAX = 1000;
 export const LABORATORIO_MAX = 120;
 
-export const MSG_LAUDO_NAO_ENCONTRADO = "Laudo não encontrado.";
-export const MSG_LOCAL_NAO_ENCONTRADO = "Local não encontrado.";
+export const MSG_LAUDO_NAO_ENCONTRADO = "Laudo não encontrado. Atualize a página.";
+export const MSG_LOCAL_NAO_ENCONTRADO = "Local não encontrado. Atualize a página.";
 export const MSG_ARQUIVO_OBRIGATORIO = "Anexe o arquivo do laudo (PDF, JPG ou PNG).";
 export const MSG_TIPO_ARQUIVO = "O laudo deve ser PDF, JPG ou PNG.";
 

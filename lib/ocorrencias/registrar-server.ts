@@ -30,7 +30,7 @@ export interface Registrar {
 export async function registrarOcorrencia(r: Registrar): Promise<{ id: string }> {
   if (!(await ocorrenciasLigadas(r.empresaId))) throw new ErroOcorrencias("As pendências técnicas estão desligadas nesta empresa (Configurações › Pendências técnicas).", 409);
   const cliente = await prisma.cliente.findFirst({ where: { id: r.clienteId, empresaId: r.empresaId }, select: { id: true } });
-  if (!cliente) throw new ErroOcorrencias("Cliente não encontrado.", 404);
+  if (!cliente) throw new ErroOcorrencias("Cliente não encontrado. Atualize a página.", 404);
   let unidadeId = r.unidadeId ?? null;
   if (r.equipamentoId) {
     const eq = await prisma.equipamento.findFirst({ where: { id: r.equipamentoId, empresaId: r.empresaId, unidade: { clienteId: r.clienteId } }, select: { unidadeId: true } });

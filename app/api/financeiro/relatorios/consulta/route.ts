@@ -15,13 +15,13 @@ import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const modelo = modeloPorId(sp.modelo);
   if (!modelo) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
-  if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const agora = new Date();
   const [r, personalizado] = await Promise.all([relatorioMontado(u.empresaId, modelo, sp, u, agora), personalizadoAberto(u, sp.personalizado, modelo.id)]);
   return exportarTabela(formatoTabelaDaUrl(sp.formato), tabelaDoMontado(r, personalizado?.nome), u, agora);

@@ -10,11 +10,12 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
-import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, produtosSemSaldo, tituloTelaMaterial, type ResumoSeparacao, origemDoMaterial } from "@/lib/estoque/separacao";
+import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, origemDoMaterial, produtosSemSaldo, tituloTelaMaterial } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
@@ -62,13 +63,13 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
     try {
       const res = await fetch(`/api/ordens/${os.id}/separacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materiais: alvos }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação. Tente de novo."); return false; }
       setDados(d.separacao);
       setAgora(Object.fromEntries((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.falta > 0).map((m) => [m.id, texto(m.falta)])));
       if (d.avisos?.length) toast(`${rotulo}. ${d.avisos.join(" ")}`, "info");
       else toast(rotulo);
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
   }
 
   async function confirmarSeparacao() {
@@ -131,10 +132,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       <ProdutosForaSeparacao produtos={dados.produtosFora ?? []} linkOs={podeVerOs ? `/ordens/${os.id}?aba=produtos` : null} />
 
       {materiais.length === 0 ? (
-        <div className="card py-12 text-center" data-lista-vazia>
-          <p className="text-sm font-medium text-ink">Esta OS não tem material nos itens</p>
-          <p className="text-xs text-ink-muted">Nada a separar.</p>
-        </div>
+        <PrimeiraVez frase="Nenhum material nos itens desta OS." texto="Nada a separar." />
       ) : (
         <div className="card overflow-hidden">
           <TabelaPro

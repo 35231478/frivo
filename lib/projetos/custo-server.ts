@@ -101,7 +101,7 @@ const daComposicao = (c: ComposicaoBanco) => {
 export type ComposicaoTela = ReturnType<typeof daComposicao>;
 
 export const MSG_MODELO_DUPLICADO = "Já existe um modelo com este nome.";
-const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
+const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 
 export async function listarComposicoes(empresaId: string): Promise<ComposicaoTela[]> {
   const l = await prisma.projetoComposicao.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: SELECT_COMPOSICAO });
@@ -113,7 +113,7 @@ async function produtosDaEmpresa(empresaId: string, itens: { produtoId: string |
   if (!ids.length) return;
   const ok = new Set((await prisma.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true } })).map((p) => p.id));
   const k = itens.findIndex((i) => i.produtoId && !ok.has(i.produtoId));
-  if (k >= 0) throw new ErroProjeto(`itens.${k}.descricao`, "Produto não encontrado.", 404);
+  if (k >= 0) throw new ErroProjeto(`itens.${k}.descricao`, "Produto não encontrado. Atualize a página.", 404);
 }
 const nomeLivre = async (empresaId: string, nome: string, exceto?: string) => {
   const outro = await prisma.projetoComposicao.findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { id: true } });

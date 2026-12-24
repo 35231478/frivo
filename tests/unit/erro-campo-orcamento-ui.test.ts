@@ -155,11 +155,11 @@ describe("orçamento: o erro do servidor no campo certo", () => {
   });
 
   it("erro que não é de campo nenhum (OS de outro cliente) fica na faixa", async () => {
-    respostas["POST /api/orcamentos"] = { status: 400, corpo: { erro: "Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente" } };
+    respostas["POST /api/orcamentos"] = { status: 400, corpo: { erro: "Há ordem de serviço que não é deste cliente. Escolha de novo." } };
     await montar({ clienteIdInicial: "c1" });
     await adicionar("Limpeza de split");
     await enviar();
-    expect($("[data-resumo-erros]")!.textContent).toBe("Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente");
+    expect($("[data-resumo-erros]")!.textContent).toBe("Há ordem de serviço que não é deste cliente. Escolha de novo.");
     expect($$("[data-campo-com-erro]")).toEqual([]);
   });
 });

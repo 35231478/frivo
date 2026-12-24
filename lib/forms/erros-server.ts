@@ -17,14 +17,14 @@ export function erroNoCampo(campo: string, mensagem: string, status = 400) {
 /** Vários campos de uma vez; `erro` é a frase geral (sem ela, a do primeiro campo) */
 export function errosNosCampos(campos: ErrosDeCampo, erro?: string, status = 400) {
   const primeira = Object.values(campos)[0];
-  return NextResponse.json({ erro: erro ?? primeira ?? "Dados inválidos", campos }, { status });
+  return NextResponse.json({ erro: erro ?? primeira ?? "Dados inválidos. Confira os campos e tente de novo.", campos }, { status });
 }
 
 /**
  * A validação do zod que falhou: o mesmo `{ erro: "Dados inválidos", detalhes: flatten() }` de antes (não quebra
  * ninguém) + `campos` com o caminho de cada erro ("itens.2.quantidade" numa tabela).
  */
-export function erroDeValidacao(error: ZodError, erro = "Dados inválidos", status = 400, extras: Record<string, string | null | undefined> = {}) {
+export function erroDeValidacao(error: ZodError, erro = "Dados inválidos. Confira os campos e tente de novo.", status = 400, extras: Record<string, string | null | undefined> = {}) {
   // `extras`: o que a rota confere fora do zod (ex.: o documento do cliente), para a tela mostrar tudo de uma vez
   const campos = camposDoZod(error.issues);
   for (const [k, v] of Object.entries(extras)) if (v && !campos[k]) campos[k] = v;

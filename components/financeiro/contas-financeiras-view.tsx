@@ -9,7 +9,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha } from "@/components/ui/acoes-linha";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -28,6 +28,7 @@ import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-co
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ConfigurarConciliacao } from "@/components/financeiro/conciliacao/configurar-conciliacao";
 import type { PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** Uma conta da lista (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela) */
 export type ContaDaLista = ItemCadastroTela & {
@@ -131,7 +132,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     const res = await fetch(`/api/cadastros/contas-bancarias/${encodeURIComponent(c.id)}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ padrao: true }),
     }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta padrão.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta padrão. Tente de novo.", "erro"); return; }
     toast(`${c.nome} é a conta padrão.`);
     atualizar();
   }
@@ -277,8 +278,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
         {linhas.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")}
-              acao={podeEditar && aba === "ativas" ? <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} /> : undefined} />
+            {busca.trim()
+              ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez frase={aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa."}
+                  acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
         ) : (
           <TabelaPro

@@ -16,6 +16,7 @@ import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type
 import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -51,7 +52,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     setErro("");
     const r = await fetch(`/api/arts/${artId}`).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível abrir a ART."); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível abrir a ART. Tente de novo."); return; }
     setArt(d);
   }, [artId]);
   useEffect(() => { setArt(null); setEditando(false); setItem(null); if (artId) void carregar(); }, [artId, carregar]);
@@ -63,7 +64,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     const janela = window.open("about:blank", "_blank");
     const r = await fetch(`/api/arts/${artId}/whatsapp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { janela?.close(); toast(d?.erro ?? "Não foi possível montar a mensagem.", "erro"); return; }
+    if (!r?.ok) { janela?.close(); toast(d?.erro ?? "Não foi possível montar a mensagem. Tente de novo.", "erro"); return; }
     if (janela) janela.location.href = d.url; else window.location.href = d.url;
     if (!d.temTelefone) toast("O RT não tem WhatsApp cadastrado: escolha o contato na conversa.", "info");
     await carregar();
@@ -89,7 +90,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   async function tirarItem(i: ItemArtTela) {
     if (!(await confirmar({ titulo: "Tirar este item da ART?", mensagem: "Ele fica no histórico como encerrado. O contrato deixa de apontar para esta ART.", confirmarTexto: "Tirar", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}/itens/${i.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível tirar.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível tirar. Tente de novo.", "erro"); return; }
     await recarregar();
   }
 
@@ -97,7 +98,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     if (!(await confirmar({ titulo: `Encerrar a ART ${art!.numero}?`, mensagem: MSG_ENCERRAR, confirmarTexto: "Encerrar", perigo: true }))) return;
     const f = new FormData(); f.set("acao", "encerrar");
     const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar. Tente de novo.", "erro"); return; }
     toast("ART encerrada.");
     await recarregar();
   }
@@ -105,7 +106,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   async function reabrir() {
     const f = new FormData(); f.set("acao", "reabrir");
     const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir. Tente de novo.", "erro"); return; }
     toast("ART reaberta.");
     await recarregar();
   }
@@ -124,7 +125,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   return (
     <Drawer aberto={!!artId} onFechar={onFechar} titulo={art ? `ART ${art.numero}` : "ART"} largura="w-full sm:w-[640px]">
       <div className="space-y-5" data-gaveta-art>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        {erro && (art ? <p role="alert" className="text-sm text-atrasado">{erro}</p> : <ErroAoCarregar oque="a ART" motivo={erro} onTentar={() => void carregar()} />)}
         {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
         {art && editando && (
           <FormArt clientes={clientes} rts={rts} clienteFixo={clienteFixo}
@@ -163,7 +164,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                   <Button size="sm" variant="secondary" className="ml-auto" onClick={() => { setErrosItem({}); setItem({ ...ITEM_VAZIO }); }} data-incluir-item-art><Plus className="h-3.5 w-3.5" /> Incluir</Button>
                 )}
               </div>
-              {!abertos.length && !item && <p className="text-xs text-ink-muted">Nenhum local ou contrato ligado ainda.</p>}
+              {!abertos.length && !item && <PrimeiraVez compacto frase="Nenhum local ou contrato ligado." />}
               <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
                 {abertos.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-item-art={i.id}>
@@ -231,7 +232,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
 
             <section className="space-y-1" data-envios-art>
               <h3 className="text-sm font-semibold text-ink">Histórico de envios</h3>
-              {!art.envios.length && <p className="text-xs text-ink-muted">Nada enviado ainda.</p>}
+              {!art.envios.length && <PrimeiraVez compacto frase="Nenhum envio feito." />}
               <ul className="space-y-1 text-xs">
                 {art.envios.map((e) => (
                   <li key={e.id} data-envio-art={e.etapa} className={e.ok ? "text-ink" : "text-atrasado-texto"}>
