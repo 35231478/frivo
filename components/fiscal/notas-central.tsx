@@ -222,7 +222,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
             <div data-tabela-rolagem>
               <TabelaPro
-                tela="notas-fiscais"
+                tela="notas-fiscais" colunasNoCabecalho
                 vazia={vazia}
                 atributos={{ "data-tabela": true }}
                 barra={comSelecao ? barraSelecao() : null}

@@ -161,7 +161,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
           <>
             <div data-tabela-rolagem>
               <TabelaPro
-                tela="notas-nfe"
+                tela="notas-nfe" colunasNoCabecalho
                 atributos={{ "data-tabela-nfe": true }}
                 colunas={[
                   { id: "numero", titulo: "Série - NF", largura: 104 },

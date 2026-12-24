@@ -195,7 +195,8 @@ export interface TabelaProProps {
   cabecalhoPreso?: boolean;
   /**
    * Como no Conta Azul: escolher as colunas é um ⊕ no fim do cabeçalho da tabela (na última coluna de serviço, a de
-   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, o botão continua na faixa.
+   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, entra uma estreita só para ele.
+   * É o padrão das listas do financeiro e do comercial; as operacionais (OS, equipamentos…) seguem o Field, sem isto.
    */
   colunasNoCabecalho?: boolean;
 }
@@ -305,6 +306,9 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** A coluna estreita do ⊕, quando a tabela não termina numa coluna de serviço (`colunasNoCabecalho`) */
+const COLUNA_ESCOLHER: ColunaPro = { id: "escolher-colunas", titulo: "Escolher colunas", fixa: true, semTitulo: true, largura: 44, alinhar: "direita" };
+
 export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false, colunasNoCabecalho, cabecalhoPreso, vazia, fechoImpresso }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
@@ -352,7 +356,12 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   // A ordem do usuário (as fixas não se movem); durante o arraste no menu, a ordem prevista
   const [arrasteColuna, setArrasteColuna] = useState<{ id: string; ordem: string[] } | null>(null);
-  const ordenadas = useMemo(() => ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem), [colunas, pref.ordem, arrasteColuna]);
+  const ordenadas = useMemo(() => {
+    const lista = ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem);
+    const fim = lista.at(-1);
+    const semLugar = !!colunasNoCabecalho && !slotColunas && !(fim?.fixa && fim.cabecalho === undefined);
+    return semLugar ? [...lista, COLUNA_ESCOLHER] : lista;
+  }, [colunas, pref.ordem, arrasteColuna, colunasNoCabecalho, slotColunas]);
   // A largura da área da tabela (medida na rolagem, abaixo): para a tabela caber sem rolar (lib/listagem/caber)
   const [larguraCaixa, setLarguraCaixa] = useState(0);
   // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir nem encolher no meio do gesto
@@ -531,7 +540,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
               aria-label={noCabecalho ? "Colunas" : undefined}
-              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700 bg-primary-50" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
                 slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
                 menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"

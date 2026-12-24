@@ -92,7 +92,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="movimentacoes-manuais" quebra="md" vazia={vazia}
+            tela="movimentacoes-manuais" colunasNoCabecalho quebra="md" vazia={vazia}
             colunas={[
               { id: "data", titulo: "Data", largura: 152, obrigatoria: true },
               { id: "tipo", titulo: "Tipo", largura: 170, obrigatoria: true },

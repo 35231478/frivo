@@ -131,7 +131,7 @@ export default async function MedicoesPage({
               : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl
-              tela="medicoes"
+              tela="medicoes" colunasNoCabecalho
               cartoes={
                 <ul className="divide-y divide-surface-border" data-cartoes>
                   {medicoes.map((m) => {

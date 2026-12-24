@@ -248,7 +248,7 @@ function Corpo(props: ListaComprasProps) {
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="compras" quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
+            tela="compras" colunasNoCabecalho quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },

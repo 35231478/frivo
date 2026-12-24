@@ -193,7 +193,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>
           <TabelaPro
-            tela="faturamento-contratos" colunas={COLUNAS}
+            tela="faturamento-contratos" colunasNoCabecalho colunas={COLUNAS}
             barra={<span data-contagem-faturamento>{visiveis.length === 1 ? "1 contrato" : `${visiveis.length} contratos`}</span>}
             cartoes={(
               <ul className="divide-y divide-surface-border">

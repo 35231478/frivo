@@ -108,7 +108,7 @@ describe("a lista", () => {
     expect(paginasDoMenu(500, 1000).at(-1)).toBe(600);
   });
 
-  it("colunas: o ⊕ no fim do cabeçalho, sem o botão Colunas em cima; sem coluna de serviço no fim, o botão continua", async () => {
+  it("colunas: o ⊕ no fim do cabeçalho, sem o botão Colunas em cima; sem coluna de serviço no fim, entra uma só para ele", async () => {
     const texto = (id: string) => ({ id, titulo: id, largura: 160, celula: () => id }) as unknown as ColunaPro;
     const acoes = { id: "acoes", titulo: "Ações", largura: 120, fixa: true, celula: () => null } as unknown as ColunaPro;
     const tabela = (colunas: ColunaPro[]) => createElement(TabelaPro as any, { tela: "teste-lote3", colunas, linhas: [{ id: "1", celulas: { Cliente: "Clínica", Valor: "10", acoes: null } }], colunasNoCabecalho: true });
@@ -116,8 +116,11 @@ describe("a lista", () => {
     expect($$("[data-colunas-menu]")).toHaveLength(1);
     expect($("thead [data-colunas-menu]")!.getAttribute("aria-label")).toBe("Colunas");
     await desenhar(tabela([texto("Cliente"), texto("Valor")]));
-    expect($("thead [data-colunas-menu]")).toBeNull();
-    expect(txt($("[data-colunas-menu]"))).toBe("Colunas");
+    expect($$("[data-colunas-menu]")).toHaveLength(1);
+    expect($("thead th:last-child [data-colunas-menu]")).not.toBeNull();
+    expect($$("tbody tr:first-child td")).toHaveLength(3); // a coluna do ⊕ vai até o pé da tabela
+    await clicar($("[data-colunas-menu]"));
+    expect($$("[data-item-coluna]").map((e) => e.getAttribute("data-item-coluna"))).toEqual(["Cliente", "Valor"]); // ela não entra no menu
   });
 });
 

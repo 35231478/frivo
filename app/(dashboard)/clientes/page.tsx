@@ -257,7 +257,7 @@ export default async function ClientesPage({
         </ul>
         <TabelaProUrl
           vazia={vazia}
-          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
+          tela="clientes" padrao="nome" colunasNoCabecalho atributos={{ "data-tabela-clientes": true }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),

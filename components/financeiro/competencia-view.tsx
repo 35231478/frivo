@@ -234,7 +234,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
-            tela="competencia"
+            tela="competencia" colunasNoCabecalho
             atributos={{ "data-tabela-competencia": true }}
             ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
             barra={comSelecao ? barraSelecao : null}

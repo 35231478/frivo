@@ -302,7 +302,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           </div>
         ) : (
           <TabelaPro
-            tela="contas-financeiras" className="border border-surface-border rounded-lg overflow-hidden"
+            tela="contas-financeiras" colunasNoCabecalho className="border border-surface-border rounded-lg overflow-hidden"
             atributos={{ "data-tabela-contas": true }}
             ordenacao={{
               ativa: ordem?.col ?? null, dir: ordem?.dir ?? "asc",
