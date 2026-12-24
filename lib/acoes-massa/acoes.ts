@@ -19,7 +19,7 @@ import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulo
  */
 
 export const ENTIDADES = [
-  "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores",
+  "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores", "equipes",
   // Cadastros padronizados (lib/cadastros/registro.ts)
   "produtos", "servicos", "cargos", "categorias-financeiras", "perfis-acesso", "modelos-encargos",
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "marcas", "kits-material",
@@ -154,6 +154,13 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["equipes", "excluir"]], perigo: true, comMotivo: true, impacto: "Os colaboradores saem das listas e dos seletores de técnico. Atividades, OS e equipes ficam como estão (reatribua o que estiver em aberto). Não bloqueia o login de quem também é usuário." },
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["equipes", "gerenciar"]], impacto: "Os colaboradores voltam às listas e seletores." },
+    },
+  },
+  equipes: {
+    modulo: "equipes", singular: "equipe", plural: "equipes",
+    acoes: {
+      inativar: { rotulo: "Inativar", feito: "inativadas", permissao: [["equipes", "excluir"]], perigo: true, comMotivo: true, impacto: "As equipes saem da lista e dos campos de escolher. Colaboradores, líder e veículos continuam vinculados." },
+      reativar: { rotulo: "Reativar", feito: "reativadas", permissao: [["equipes", "gerenciar"]], impacto: "As equipes voltam à lista e aos campos de escolher." },
     },
   },
   // Cadastros padronizados: inativar/reativar com a permissão do registro (lib/cadastros/registro.ts)

@@ -32,11 +32,12 @@ import { emitirNfseDoOrcamento } from "@/lib/nfse/emitir-orcamento-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
   cancelarOrcamento, cancelarOs, excluirOrcamento, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
-  inativarVeiculo, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
+  inativarVeiculo, inativarEquipe, reativarEquipe, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
   type ContextoItem, type ResultadoItem,
 } from "@/lib/acoes-massa/regras";
 import { definirAtivoDoCadastro, excluirDoCadastro } from "@/lib/clientes/massa-server";
 import { abaPerfil, abaTemFornecedoresAvulsos, chaveDoAvulso, idDoAvulso, podeVerClientes, podeVerFornecedores } from "@/lib/clientes/perfis";
+import { lerFiltrosEquipes, whereEquipes } from "@/lib/equipes/listagem";
 import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
 import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
 
@@ -51,6 +52,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   clientes: { inativar: (id, ctx) => definirAtivoDoCadastro(id, false, ctx), reativar: (id, ctx) => definirAtivoDoCadastro(id, true, ctx), excluir: excluirDoCadastro },
   orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento, "emitir-nfse": emitirNfseDoOrcamento, excluir: excluirOrcamento },
   contratos: { inativar: suspenderContrato, reativar: reativarContrato },
+  equipes: { inativar: inativarEquipe, reativar: reativarEquipe },
   veiculos: { inativar: inativarVeiculo, reativar: reativarVeiculo },
   colaboradores: { inativar: inativarColaborador, reativar: reativarColaborador },
   produtos: { ...cadastro("produtos"), "definir-categoria": definirCategoriaProduto },
@@ -117,6 +119,9 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       break;
     case "veiculos":
       pares = (await prisma.veiculo.findMany({ where, select: { id: true, placa: true, modelo: true } })).map((r) => [r.id, `${r.placa} · ${r.modelo}`]);
+      break;
+    case "equipes":
+      pares = (await prisma.equipe.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
       break;
     case "colaboradores":
       pares = (await prisma.tecnico.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
@@ -190,6 +195,10 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "veiculos": {
       const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, undefined, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : []);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
+    }
+    case "equipes": {
+      const where = whereEquipes(empresaId, lerFiltrosEquipes(sp));
+      return pegar(prisma.equipe.findMany({ where, select: { id: true }, take }), prisma.equipe.count({ where }));
     }
     case "colaboradores": {
       const where = montarWhereColaboradores(empresaId, { ...lerFiltrosColaboradores(sp), semDadosPessoais: ocultaDadosPessoais(quem?.permissoes, quem?.role ?? undefined) }, {}, [], sp.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, sp.q) : []);
@@ -275,6 +284,16 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       return [["Placa", "Marca", "Modelo", "Ano", "Tipo", "Status", "Km atual", "Próxima revisão", "Seguro vence", "Responsável", "Equipe"],
         ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", TIPOS_VEICULO[r.tipo] ?? r.tipo, LABELS_STATUS_VEICULO[r.status] ?? r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
           r.responsavel?.nome ?? "", r.equipe?.nome ?? ""])];
+    }
+    case "equipes": {
+      const rs = await prisma.equipe.findMany({
+        where, orderBy: { nome: "asc" },
+        select: { nome: true, status: true, criadoEm: true, lider: { select: { nome: true } },
+          membros: { where: { ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } },
+          veiculos: { where: { status: { not: "INATIVO" } }, select: { placa: true }, orderBy: { placa: "asc" } } },
+      });
+      return [["Equipe", "Líder", "Colaboradores", "Veículos", "Situação", "Cadastrada em"],
+        ...rs.map((r) => [r.nome, r.lider?.nome ?? "", r.membros.map((m) => m.nome).join(", "), r.veiculos.map((v) => v.placa).join(", "), r.status === "ATIVA" ? "Ativa" : "Inativa", d(r.criadoEm)])];
     }
     case "colaboradores": {
       // Sem salário, CPF/RG e endereço: a exportação da lista traz só o que a lista mostra

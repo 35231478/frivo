@@ -140,6 +140,17 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     }
     const padrao = await prisma.localEstoque.findFirst({ where: { empresaId: "e1", padrao: true } });
     expect((await lote("locais-estoque", "inativar", [padrao.id])).j.resumo.feitas).toBe(0);
+    const equipe = await prisma.equipe.create({ data: { empresaId: "e1", nome: "Equipe do lote" } });
+    for (const [acao, status] of [["inativar", "INATIVA"], ["reativar", "ATIVA"]]) {
+      expect((await lote("equipes", acao, [equipe.id])).j?.resumo?.feitas, acao).toBe(1);
+      expect((await prisma.equipe.findUnique({ where: { id: equipe.id } })).status).toBe(status);
+    }
+    const equipeDeFora = await prisma.equipe.create({ data: { empresaId: "e2", nome: "Equipe de fora" } });
+    await lote("equipes", "inativar", [equipeDeFora.id]);
+    expect((await prisma.equipe.findUnique({ where: { id: equipeDeFora.id } })).status).toBe("ATIVA");
+    const { linhasExportacao, idsDoFiltro } = await import("@/lib/acoes-massa/server");
+    expect((await linhasExportacao("equipes", [equipe.id, equipeDeFora.id], "e1")).slice(1).map((l: string[]) => l[0])).toEqual(["Equipe do lote"]);
+    expect((await idsDoFiltro("equipes", "q=do lote", "e1")).ids).toEqual([equipe.id]);
     // Outra empresa: o id não é encontrado
     const deFora = await prisma.osMarcador.create({ data: { empresaId: "e2", nome: "De fora", cor: "#000000" } });
     await lote("os-marcadores", "inativar", [deFora.id]);
