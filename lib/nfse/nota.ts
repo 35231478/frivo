@@ -54,6 +54,24 @@ export const whereMedicaoSemNota = () => ({
   nfNumero: null, nfs: { none: {} }, notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
   nfseRascunho: { isNot: { excluidaEm: { not: null } } },
 });
+/** Nota que a prefeitura não aceitou (rejeitada) ou cujo envio parou no caminho (interrompida) */
+export const STATUS_FALHA: readonly StatusNota[] = ["REJEITADO", "INTERROMPIDO"];
+/**
+ * A nota com falha que já não pede nada: todos os serviços dela estão em outra nota viva (corrigida e reemitida), a NF
+ * foi registrada à mão, ou a fatura foi cancelada. No Conta Azul a nota corrigida é a mesma linha; no Frivo a reemissão
+ * é outra nota, e sem esta regra a recusada ficava em "Com falha" para sempre. Com um serviço só ainda sem nota, continua.
+ */
+export const whereFalhaResolvida = () => {
+  const viva = { status: { in: [...STATUS_VIVOS] } };
+  return {
+    status: { in: [...STATUS_FALHA] },
+    OR: [
+      { itens: { some: {}, every: { medicaoItem: { notasFiscaisItens: { some: { nota: viva } } } } } },
+      { medicao: { nfNumero: { not: null }, notasFiscais: { none: viva } } },
+      { medicao: { status: "CANCELADA" as const } },
+    ],
+  };
+};
 /** Esperando a resposta da prefeitura: a tela consulta sozinha */
 export const aguardandoResposta = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";
 
