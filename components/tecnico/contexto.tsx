@@ -359,6 +359,8 @@ export function useVista(): Vista | null {
 export const ESPERAS_BAIXAR_MS = [2000, 5000, 15000, 30000, 60000] as const;
 /** A cópia da OS aberta há mais que isto é buscada de novo ao voltar ao app ou à lista de equipamentos */
 export const RETRATO_VELHO_MS = 60_000;
+/** Com um colega na mesma OS aberta: de quanto em quanto tempo o app pergunta se algo mudou */
+export const CONFERIR_DUPLA_MS = 20_000;
 
 export function useAtividade(atividadeId: string) {
   const { motor, estado, usuario } = useTecnico();
@@ -401,7 +403,17 @@ export function useAtividade(atividadeId: string) {
   }, [faltaBaixar, semSinal, tentativa, baixar]);
   // 23/12: dois técnicos na mesma OS. A OS aberta ficava com a cópia da hora em que foi aberta: o que o colega fez
   // depois não aparecia, e o Concluir dizia que faltava. Voltar ao app ou à lista de equipamentos busca a cópia nova
-  const atualizar = useCallback(() => { if (Date.now() - pedidoEm.current >= RETRATO_VELHO_MS) baixar(); }, [baixar]);
+  const emDupla = (retrato?.presentes?.pessoas.length ?? 0) > 1 && !["CONCLUIDA", "CANCELADA"].includes(retrato!.execucao.atividade.status);
+  const atualizar = useCallback(() => {
+    if (Date.now() - pedidoEm.current >= RETRATO_VELHO_MS) baixar();
+    else if (emDupla) void motor?.conferirRetrato(atividadeId);
+  }, [baixar, emDupla, motor, atividadeId]);
+  // Em dupla, também com a OS parada na tela: o que o colega faz aparece sem sair e voltar (só a marca vai e volta)
+  useEffect(() => {
+    if (!motor || !emDupla || semSinal) return;
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void motor.conferirRetrato(atividadeId); }, CONFERIR_DUPLA_MS);
+    return () => window.clearInterval(t);
+  }, [motor, emDupla, semSinal, atividadeId]);
   useEffect(() => {
     const aoVoltar = () => { if (document.visibilityState === "visible") atualizar(); };
     window.addEventListener("online", aoVoltar);

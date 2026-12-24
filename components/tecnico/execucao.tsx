@@ -405,9 +405,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
+                        {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
+                        {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
                         {com && (
                           <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao} className="anim-comissao inline-flex gap-x-1.5">

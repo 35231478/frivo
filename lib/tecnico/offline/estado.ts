@@ -481,6 +481,16 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 }
 
 /**
+ * 23/12, dois técnicos na mesma OS: o colega que está nesta atividade e já lançou foto ou resposta no equipamento. Quem
+ * passou por ele e não está mais na equipe (OS trocada de técnico) não conta: o que ficou pela metade é de quem atende.
+ */
+function colegaNoEquipamento(r: RetratoAtividade, e: Pick<EquipamentoTela, "desvinculo">): string | null {
+  const primeiro = (nome: string) => nome.trim().split(/\s+/)[0];
+  const equipe = new Set((r.presentes?.pessoas ?? []).filter((p) => p.id !== r.presentes!.eu).map((p) => primeiro(p.nome)));
+  return e.desvinculo?.colegas.find((n) => equipe.has(n)) ?? null;
+}
+
+/**
  * O estado da tela: retrato + operações da fila DESTA atividade (pendentes, com erro ou já enviadas
  * mas ainda não refletidas num retrato novo), em ordem.
  */
@@ -494,7 +504,7 @@ export function estadoDaAtividade(r: RetratoAtividade, fila: OperacaoFila[]): Ex
     fotosServico: r.execucao.fotosServico ?? [],
     materiais: r.execucao.materiais ?? [],
     comentarios: r.execucao.comentarios ?? [],
-    equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { ...e.respostas } })),
+    equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { ...e.respostas }, comColega: colegaNoEquipamento(r, e) })),
   };
   // B7 (auditoria 05/12): a conclusão (e o "não concluída") que o servidor RECUSOU não vale na tela — antes a OS ficava
   // "concluída no aparelho", só leitura, e o técnico não conseguia corrigir o que faltou (ex.: o resumo)
@@ -549,7 +559,9 @@ export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): str
   const lista = ordemNoApp(x.equipamentos);
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
   const seguintes = lista.slice(i + 1);
-  const naoAtendidoAinda = seguintes.find((e) => aFazer(e) && !e.feito);
+  // 23/12, em dupla: o que o colega já começou fica por último (os dois iam para a mesma sala)
+  const naoAtendidos = seguintes.filter((e) => aFazer(e) && !e.feito);
+  const naoAtendidoAinda = naoAtendidos.find((e) => !e.comColega) ?? naoAtendidos[0];
   if (naoAtendidoAinda) return naoAtendidoAinda.equipamento.id;
   if (!atualId) return null;
   const depois = seguintes.find(aFazer);

@@ -579,6 +579,23 @@ export class MotorSync {
     }
   }
 
+  /**
+   * 23/12, dois técnicos na mesma OS aberta: pergunta só a marca do que já foi gravado (poucos bytes) e baixa a OS
+   * inteira quando ela mudou. Retrato antigo (sem marca): nada a comparar.
+   */
+  conferirRetrato(atividadeId: string): Promise<void> {
+    return this.umaSoVez(`marca ${atividadeId}`, async () => {
+      if (!this.online() || this.travado || this.rodando) return;
+      const guardada = (await this.banco.retrato(atividadeId).catch(() => null))?.retrato.marca;
+      if (!guardada) return;
+      try {
+        const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}?marca=1`, { cache: "no-store" }, this.prazoLeituraMs);
+        if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return; }
+        if (r.ok && ((await r.json()) as { marca?: string }).marca !== guardada) await this.baixarRetrato(atividadeId);
+      } catch { this.semRede = true; this.publicar(); }
+    });
+  }
+
   /** Baixa uma lista (Meu dia / Agenda / Chat), guarda no aparelho e devolve; sem sinal, devolve a guardada. */
   /**
    * `cabecalhos`: fixos, ou calculados a partir da lista que já está guardada (D9: os ids que o aparelho tinha hoje) —
