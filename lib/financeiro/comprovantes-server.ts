@@ -83,7 +83,7 @@ export async function gravarComprovantes(p: { empresaId: string; usuarioId: stri
   const vistas = new Set<string>();
   for (const it of p.itens) {
     const fora = (motivo: string) => r.ignoradas.push({ pagina: it.pagina, motivo });
-    if (it.pagina > origem.getPageCount()) { fora("Página não encontrada no arquivo."); continue; }
+    if (it.pagina > origem.getPageCount()) { fora("Página não encontrada no arquivo. Envie o PDF de novo."); continue; }
     if (vistas.has(it.contaId)) { fora("Outra página já foi para esta conta."); continue; }
     vistas.add(it.contaId);
     if (baixaFutura(it.data)) { fora(msgBaixaFutura("Data do pagamento")); continue; }
