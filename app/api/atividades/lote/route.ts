@@ -89,8 +89,10 @@ export async function POST(req: NextRequest) {
       atividadeId,
       dia: acao === "remarcar" ? dia : null,
       hora: acao === "remarcar" ? hora ?? null : null,
-      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: destinos?.[atividadeId] ?? para! }, manterSemHora: true, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
+      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
       confirmarConflito,
+      // Um técnico para cada visita; a visita sem hora continua sem hora
+      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: destinos?.[atividadeId] ?? para! }, manterSemHora: true }),
       origem: `pela lista de Atividades${acao === "remarcar" && motivo ? ` (motivo: ${motivo})` : ""}`,
     });
     if (!r.ok) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: r.erro, ...(r.conflitos && { conflito: true }) }); continue; }

@@ -15,7 +15,7 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { DistribuirVisitas, type Destinos } from "@/components/atividades/distribuir-visitas";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR as diaDaVisita } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
@@ -31,6 +31,10 @@ interface Item { id: string; rotulo: string; ok: boolean; motivo?: string; confl
 
 const DICA_AVISO = "Vai o e-mail \"Visita remarcada\" com o novo dia e a hora para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
 const DICA_AVISO_TROCA = "Vai o e-mail \"Outro técnico na visita\", com o mesmo dia e hora, para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
+
+/** O pedido do lote com o que é próprio de cada ação (o motivo; quem fica com cada visita) */
+const pedirLote = (extras: object, { body, ...pedido }: { method: string; headers: Record<string, string>; body: string }) =>
+  fetch("/api/atividades/lote", { ...pedido, body: JSON.stringify({ ...JSON.parse(body), ...extras }) });
 
 export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   linhas: LinhaAtividade[];
@@ -71,11 +75,13 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
-    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); setMotivo(""); verProximoDia(); } else { setDe(sugestaoDe); setPara(""); setUmSo(false); setDestinos({}); setAvisar(false); }
+    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
+    // Chuva: o próximo dia útil e o motivo; técnico que faltou: cada visita com quem está livre e perto, sem avisar o cliente de fábrica
+    if (a === "remarcar") { setMotivo(""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
   }
   async function verProximoDia() {
     setProximoDia("");
-    const ultimo = escolhidas.map((l) => (l.agendada ? chaveDiaBR(l.agendada) : "")).sort().at(-1) ?? "";
+    const ultimo = escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
     const d = await fetch(`/api/despacho/proximo-dia?depois=${ultimo}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (typeof d?.dia === "string") setProximoDia(d.dia);
   }
@@ -92,11 +98,13 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     if (!acao || faltando) return;
     setEnviando(true); setErro("");
     try {
-      const r = await fetch("/api/atividades/lote", {
+      const extras = acao === "remarcar" ? { motivo: motivo.trim() || undefined }
+        : { avisarClientes: avisar, para: umSo ? para : undefined, destinos: umSo ? undefined : Object.fromEntries(ids.map((i) => [i, destinos[i]])) };
+      const r = await pedirLote(extras, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
-          ? { acao, ids, dia, ...(hora && { hora }), ...(motivo.trim() && { motivo: motivo.trim() }), avisarClientes: avisar, confirmarConflito }
-          : { acao, ids, de, confirmarConflito, avisarClientes: avisar, ...(umSo ? { para } : { destinos: Object.fromEntries(ids.map((i) => [i, destinos[i]])) }),
+          ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito }
+          : { acao, ids, de, para, confirmarConflito,
               // As que já trocaram na primeira vez entram no mesmo aviso a quem saiu
               ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
       });
