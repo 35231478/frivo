@@ -34,6 +34,8 @@ export interface RecorteRegistros {
 
 type Dias = { de: string; ate: string };
 const doMes = (mes: string): Dias => ({ de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) });
+/** Os dias que estão nos dois (agrupar por mês e por dia) */
+const juntarDias = (a: Dias | null, b: Dias): Dias => (a ? { de: a.de > b.de ? a.de : b.de, ate: a.ate < b.ate ? a.ate : b.ate } : b);
 type PeriodoDoRelatorio = Pick<PeriodoTela, "tipo" | "mes" | "de" | "ate" | "ref" | "dias">;
 
 /** O período da lista: o do relatório ou, com um mês (ou um dia), só os dias dele que o relatório somou */
@@ -59,8 +61,7 @@ export function hrefDosRegistros(o: RecorteRegistros): string | null {
     if (c.tipo !== "texto") {
       // O dia e o mês viram o período da lista
       if (!valor || (c.de ?? c.id) !== "dia") return null;
-      const dias = c.tipo === "mes" ? doMes(valor.slice(0, 7)) : { de: valor, ate: valor };
-      recorte = recorte ? { de: recorte.de > dias.de ? recorte.de : dias.de, ate: recorte.ate < dias.ate ? recorte.ate : dias.ate } : dias;
+      recorte = juntarDias(recorte, c.tipo === "mes" ? doMes(valor.slice(0, 7)) : { de: valor, ate: valor });
     } else if (!c.filtro) return null;
     else marcar[PREFIXO_FILTRO + id] = marcadosParaUrl([valor || SEM]);
   }
