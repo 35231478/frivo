@@ -2,7 +2,7 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { enviarLembreteOrcamento, type ResultadoEmail } from "@/lib/email";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { TEXTO_LEMBRETE, lembreteDoEnviado, passouIntervalo, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
@@ -37,7 +37,6 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
     const cfg = porId.get(empresaId)!;
     /** Reserva antes de mandar: duas rodadas ao mesmo tempo não mandam o mesmo lembrete. Se o envio falha, devolve */
     const mandar = async (o: OrcamentoDoLembrete & { id: string }, tipo: keyof typeof det) => {
-      if (!temTempo()) return ficouParaDepois();
       const reserva = await prisma.orcamento.updateMany({
         where: { id: o.id, empresaId, totalLembretes: o.totalLembretes, lembreteEnviadoEm: o.lembreteEnviadoEm },
         data: { lembreteEnviadoEm: agora, totalLembretes: o.totalLembretes + 1 },
@@ -58,10 +57,10 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
       where: { empresaId, status: "ENVIADO", cliente: { ativo: true } }, // cliente inativado não recebe lembrete
       select: { id: true, enviadoEm: true, validadeEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true },
     });
-    for (const o of enviados) {
+    const hoje = enviados.flatMap((o): { o: Parameters<typeof mandar>[0]; tipo: keyof typeof det }[] => {
       const tipo = podeLembrar(cfg, o, agora) ? lembreteDoEnviado(cfg, o, agora) : null;
-      if (tipo) await mandar(o, tipo);
-    }
+      return tipo ? [{ o, tipo }] : [];
+    });
 
     // Orçamentos APROVADOS sem OS vinculada
     if (cfg.lembreteOrcAprovadoSemOs) {
@@ -74,10 +73,11 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
         if (o._count.ordensServico > 0) continue;
         if (!podeLembrar(cfg, o, agora, true)) continue;
         if (!passouIntervalo(cfg.diasAposAprovacaoSemOs, o.assinadoEm ?? o.atualizadoEm, o.lembreteEnviadoEm, agora)) continue;
-        await mandar(o, "aprovado_sem_os");
+        hoje.push({ o, tipo: "aprovado_sem_os" });
       }
     }
-  });
+    await juntos(enquantoDerTempo(hoje), ENVIOS_JUNTOS, ({ o, tipo }) => mandar(o, tipo));
+  }, EMPRESAS_JUNTAS);
 
   const enviados = Object.values(det).reduce((a, b) => a + b, 0);
   return { enviados, detalhes: det };

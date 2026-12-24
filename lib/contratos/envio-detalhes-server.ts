@@ -9,7 +9,7 @@
  * Só com os módulos Financeiro e Contratos ligados (a mesma regra da rotina de faturamento).
  */
 import { falhaNaRotina } from "@/lib/rotinas/servidor";
-import { enquantoDerTempo } from "@/lib/rotinas/tempo";
+import { ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -52,7 +52,8 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string 
   const contratos = todos.filter((c) => ligadas.has(c.empresaId));
   const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0 };
 
-  for (const ct of enquantoDerTempo(contratos)) {
+  // Dois ao todo, e não por empresa: cada um segura uma conexão do banco até o e-mail sair
+  await juntos(enquantoDerTempo(contratos), ENVIOS_JUNTOS, async (ct) => {
     // A trava dura até o e-mail ficar registrado: a rodada que chega junto não manda outro
     const r = await prisma.$transaction(async (tx) => {
       const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`detalhes-contrato:${ct.id}`})) AS livre`;
@@ -60,7 +61,7 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string 
     }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[contratos] detalhes da cobrança", ct.id, e); return "falhas" as const; });
     resumo[r]++;
     if (r === "falhas") await falhaNaRotina(ct.empresaId, new Error("O e-mail com os detalhes da cobrança não saiu."));
-  }
+  });
   return resumo;
 }
 

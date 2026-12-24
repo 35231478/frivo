@@ -13,6 +13,10 @@ import type { IdRotina } from "@/lib/rotinas/catalogo";
 /** Quanto a parte trabalha antes de parar de começar coisa nova (as rotas têm 300 s; a de avisos no celular, 120 s) */
 export const TEMPO_DA_PARTE_MS = 230_000;
 const TEMPO_CURTO: Partial<Record<IdRotina, number>> = { push: 90_000, municipios: 90_000 };
+/** Mensagens da mesma empresa ao mesmo tempo: poucas, porque o provedor limita o ritmo por conta */
+export const ENVIOS_JUNTOS = 2;
+/** Empresas ao mesmo tempo: uma grande não segura as outras */
+export const EMPRESAS_JUNTAS = 4;
 /** Quantas partes a rotina roda no mesmo dia, no máximo (para não rodar em laço) */
 export const MAX_PARTES_DA_ROTINA = 20;
 
@@ -42,6 +46,34 @@ export function* enquantoDerTempo<T>(itens: readonly T[]): Generator<T> {
     yield itens[i];
   }
 }
+
+/**
+ * Atende a fila (enquantoDerTempo ou filaDoDia) com até `quantos` de cada vez: quem termina um pega o seguinte. Um erro
+ * para a fila, mas só sai daqui depois que os que estavam no meio acabam (a nova tentativa não roda por cima deles).
+ */
+export async function juntos<T>(fila: Iterable<T>, quantos: number, fn: (item: T) => Promise<unknown>): Promise<void> {
+  const it = fila[Symbol.iterator]();
+  const erros: unknown[] = [];
+  const andar = async () => {
+    while (!erros.length) {
+      const p = it.next();
+      if (p.done) return;
+      try { await fn(p.value); } catch (e) { erros.push(e); }
+    }
+  };
+  await Promise.all(Array.from({ length: quantos }, andar));
+  if (erros.length) throw erros[0];
+}
+
+/** Uma lista por empresa, na ordem em que vieram */
+export function separarPorEmpresa<T extends { empresaId: string }>(itens: readonly T[]): T[][] {
+  const m = new Map<string, T[]>();
+  for (const i of itens) { const l = m.get(i.empresaId); if (l) l.push(i); else m.set(i.empresaId, [i]); }
+  return [...m.values()];
+}
+
+/** Na parte 2 em diante, quando a parte 1 começou: o que foi tratado depois disso não entra de novo. Na parte 1, null */
+export const inicioDaRodada = (): Date | null => relogio.getStore()?.desde ?? null;
 
 /**
  * As empresas da rodada: primeiro quem está há mais tempo sem vez (rotina_estados guarda o último acerto e a última falha).

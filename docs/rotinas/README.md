@@ -47,12 +47,15 @@ o que cada um faz, o que pode dar errado e o que acontece quando dá.
 
 - A Vercel corta a função aos 300 s, sem avisar. Aos 230 s a rodada para de começar trabalho.
 - O que faltou continua numa parte seguinte, que a própria rota chama com o segredo do cron (até 20 por dia).
+- Saem até 2 mensagens ao mesmo tempo por empresa e até 4 empresas juntas (`juntos`). Exceções: o faturamento de contratos trata um contrato de cada vez em cada empresa, e o e-mail de detalhes sai em 2 ao todo, porque segura uma conexão do banco.
+- A empresa grande para no meio e continua dela na parte seguinte: vale para régua, lembretes de orçamento e do pedido, relatórios em espera, faturamento e OS do PMOC. O contrato que a rodada já tratou não volta na mesma rodada.
+- Limite por segundo do provedor de e-mail: a mensagem recusada espera o tempo pedido e sai de novo, até 15 s no total (`lib/email-provedor.ts`).
 - A fila começa pela empresa há mais tempo sem vez. Se uma parte se perder, o dia seguinte começa por quem faltou.
 - Vários itens da mesma empresa com erro contam uma falha por rodada. A rodada completa sem erro limpa a falha anterior.
 - Fora do agendador (botão da tela), a função roda até o fim.
 - A conferência diária dos boletos segue numa rodada só e começa por outra empresa a cada dia.
 - Ficam sem partes: Reconciliar NFS-e (50 notas por rodada, e o sino também consulta), municípios, encerramentos e assinaturas.
-- Laço novo por empresa: `for (const id of await filaDoDia(ids))`. Lista de itens: `enquantoDerTempo(itens)`. Rota: `responderRotina("<id>", fn, req)`.
+- Laço novo por empresa: `for (const id of await filaDoDia(ids))`. Lista de itens: `enquantoDerTempo(itens)`. Mais de um por vez: `juntos(fila, quantos, fn)`. Rota: `responderRotina("<id>", fn, req)`.
 
 ## Inventário
 

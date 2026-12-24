@@ -4,7 +4,7 @@
  *    dela inteiro numa mensagem só. Aqui a tentativa é encerrada, e a mensagem com anexo tem mais tempo;
  *  - DE NOVO, SEM REPETIR: sem resposta, tenta mais uma vez com a MESMA chave. Se a primeira tinha sido aceita, o
  *    provedor só confirma, e o cliente recebe um e-mail;
- *  - LIMITE POR SEGUNDO: a rotina que manda muitos espera e segue, em vez de perder a mensagem;
+ *  - LIMITE POR SEGUNDO: a rotina que manda muitos espera o tempo que o provedor pede e segue, em vez de perder a mensagem;
  *  - a frase é em português e diz o que fazer: a do provedor vem em inglês.
  */
 import { randomUUID } from "node:crypto";
@@ -15,7 +15,9 @@ export const PRAZO_MS = 12_000;
 export const PRAZO_COM_ANEXO_MS = 30_000;
 /** Quanto espera quando o provedor pede para ir mais devagar (o limite dele é por segundo) */
 export const ESPERA_LIMITE_MS = 1_200;
-const VEZES_NO_LIMITE = 3;
+const VEZES_NO_LIMITE = 8;
+/** O total de espera de uma mensagem: a rotina para de começar envio 70 s antes do limite da função */
+const ESPERA_TOTAL_MS = 15_000;
 
 export const MSG_CORREIO_SEM_RESPOSTA = "O serviço de e-mail está fora do ar ou lento. Tente de novo em alguns minutos.";
 /** Todos os envios caíram por falta de resposta: quem marcou "avisado" devolve a marca, e a rotina manda na rodada seguinte */
@@ -37,7 +39,7 @@ const FRASES: Record<string, string> = {
 };
 const SEM_RESPOSTA = new Set(["application_error", "internal_server_error", "concurrent_idempotent_requests"]);
 
-type ErroProvedor = { name?: string; message?: string };
+type ErroProvedor = { name?: string; message?: string; /** O que o provedor pediu para esperar */ esperaMs?: number };
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function mandarPeloProvedor(chaveApi: string, mensagem: Record<string, unknown>, chaveUnica: string = randomUUID()): Promise<{ ok: true } | { ok: false; erro: string }> {
@@ -46,11 +48,18 @@ export async function mandarPeloProvedor(chaveApi: string, mensagem: Record<stri
     // A biblioteca repassa as opções ao fetch: o `signal` encerra a tentativa
     const opcoes = { idempotencyKey: chaveUnica, signal: AbortSignal.timeout(prazo) };
     const r = await new Resend(chaveApi).emails.send(mensagem as never, opcoes as never);
-    return ((r as { error?: ErroProvedor | null } | null)?.error ?? null);
+    const { error, headers } = (r ?? {}) as { error?: ErroProvedor | null; headers?: Record<string, string> | null };
+    return error ? { ...error, esperaMs: Number(headers?.["retry-after"]) * 1000 || undefined } : null;
   };
   try {
     let erro = await mandar();
-    for (let i = 1; erro?.name === "rate_limit_exceeded" && i < VEZES_NO_LIMITE; i++) { await esperar(ESPERA_LIMITE_MS); erro = await mandar(); }
+    for (let i = 1, total = 0; erro?.name === "rate_limit_exceeded" && i < VEZES_NO_LIMITE; i++) {
+      // O acaso no fim espalha os que foram recusados juntos
+      const ms = (erro.esperaMs ?? ESPERA_LIMITE_MS) + Math.random() * 300;
+      if ((total += ms) > ESPERA_TOTAL_MS) break;
+      await esperar(ms);
+      erro = await mandar();
+    }
     if (erro && SEM_RESPOSTA.has(erro.name ?? "")) erro = await mandar();
     return erro ? { ok: false, erro: FRASES[erro.name ?? ""] ?? erro.message ?? MSG_NAO_ENVIADO } : { ok: true };
   } catch (e) {

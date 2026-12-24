@@ -9,7 +9,7 @@
  * - a NFS-e sai pela emissão de sempre (medição trancada; nota viva não deixa sair outra);
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
-import { enquantoDerTempo } from "@/lib/rotinas/tempo";
+import { EMPRESAS_JUNTAS, enquantoDerTempo, inicioDaRodada, juntos, separarPorEmpresa } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { soEmUso } from "@/lib/rotinas/servidor";
 import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
@@ -417,20 +417,24 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
 
   const todasAbertas = await prisma.faturamentoContratoExecucao.findMany({
     where: { ...filtroEmpresa, situacao: { in: [...ABERTAS] }, OR: [{ proximaTentativa: null }, { proximaTentativa: { lte: agora } }] },
-    select: { id: true, empresaId: true },
+    select: { id: true, empresaId: true, criadoEm: true, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
   // A execução que já estava aberta ao desligar (aprovar, emitir nota, boleto, e-mail) também PAUSA:
   // fica onde está e segue do ponto em que parou quando os dois módulos voltarem.
   const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
   const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(empresasAbertas, agora), "financeiro"), "contratos"));
-  const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
+  // A que esta rodada já tratou numa parte anterior (e segue aberta, à espera do cliente) não entra de novo
+  const desde = inicioDaRodada();
+  const jaTratada = (e: (typeof todasAbertas)[number]) => !!desde && e.atualizadoEm >= desde && e.atualizadoEm > e.criadoEm;
+  const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId) && !jaTratada(e));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
-  for (const e of enquantoDerTempo(abertas)) {
+  // Várias empresas juntas; dentro da empresa, um contrato de cada vez (o número da fatura segue a ordem)
+  await juntos(separarPorEmpresa(abertas), EMPRESAS_JUNTAS, (dela) => juntos(enquantoDerTempo(dela), 1, async (e) => {
     const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }
-  }
+  }));
   return resumo;
 }
 

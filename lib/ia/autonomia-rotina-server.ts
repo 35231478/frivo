@@ -8,7 +8,7 @@
  * Dinheiro, nota, boleto e mensagem ao cliente nunca passam por aqui (o teto deles é 2, no código e no banco).
  */
 import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
-import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
+import { enquantoDerTempo, ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -48,7 +48,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
       const feitos: string[] = [];
       let criadas = 0;
       const inicio = Date.now();
-      for (const p of planos) {
+      for (const p of enquantoDerTempo(planos)) {
         const c = await carregarCronograma(prisma, p.id, empresaId);
         if (!c) continue;
         const plano = planejarCronograma(c.estado, agora);
