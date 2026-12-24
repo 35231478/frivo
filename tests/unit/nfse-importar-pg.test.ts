@@ -108,6 +108,19 @@ describe.skipIf(!URL_PG)("Importar NFS-e (PostgreSQL real)", () => {
     expect(saidas).toEqual([]);
   });
 
+  it("a fatura com a nota que falhou no Frivo recebe a importada, e a falha fica resolvida", async () => {
+    await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", medicaoId: "m1", origem: "MEDICAO", status: "REJEITADO", ambiente: "PRODUCAO", grupo: "g", valorServicos: 300, discriminacao: "x",
+      tomadorCpfCnpj: "0", tomadorNome: "x", itens: { create: [{ medicaoItemId: "i1", descricao: "Manutenção", quantidade: 1, valorTotal: 100 }, { medicaoItemId: "i2", descricao: "Limpeza", quantidade: 1, valorTotal: 200 }] } } });
+    const arquivos = [arq(xmlAbrasf({ numero: "122" }))];
+    const lista = await post({ arquivos });
+    expect(lista.d.linhas[0].faturas.map((f: { id: string }) => f.id)).toEqual(["m1"]);
+    const { d } = await post({ arquivos, notas: [{ chave: "0.0", clienteId: "c1", medicaoId: "m1" }] });
+    expect(d).toEqual({ importadas: 1, recusadas: [] });
+    const tela = await central.carregarCentral("e1", {}, new Date("2026-10-20T15:00:00Z"));
+    expect(tela.resumo.falha.q).toBe(0);
+    expect(saidas).toEqual([]);
+  });
+
   it("com a fatura: número na fatura, cobrança liberada, a fatura sai de Em aberto e a nota não se exclui", async () => {
     const { d } = await post({ arquivos: [arq(xmlAbrasf({ numero: "122" }))], notas: [{ chave: "0.0", clienteId: "c1", medicaoId: "m1" }] });
     expect(d).toEqual({ importadas: 1, recusadas: [] });

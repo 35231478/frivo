@@ -14,7 +14,8 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import type { LinhaImportar } from "@/lib/nfse/importar-server";
 
 const DICA_FORMATOS = "Aceita o Padrão Nacional e o ABRASF, de notas emitidas por esta empresa. Até 50 arquivos por vez, com 3 MB no total.";
-const DICA_FATURA = "Aparecem as faturas em aberto do cliente com o mesmo valor. Vinculada, a fatura recebe o número da nota e não emite outra.";
+const ROTULO = "block text-sm font-medium text-ink mb-1";
+const DICA_FATURA = "Aparecem as faturas do cliente ainda sem nota e com o mesmo valor. Vinculada, a fatura recebe o número da nota e não emite outra.";
 const NADA_MUDA = "A importação não envia nada à prefeitura e não cria conta a receber.";
 const SEM_CONEXAO = "Sem conexão. Tente de novo.";
 
@@ -73,7 +74,6 @@ export function ImportarNotas({ onFechar }: { onFechar: () => void }) {
     <Modal aberto onFechar={onFechar} titulo="Importar notas fiscais de serviço" tamanho={linhas ? "grande" : "media"}>
       <div className="space-y-4" data-importar-notas-janela>
         {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-importar>{erro}</div>}
-        <input ref={input} type="file" multiple accept=".xml,text/xml,application/xml" className="hidden" aria-label="Arquivos XML" onChange={(e) => escolher(e.target.files)} data-input-xml />
         {!linhas ? (
           <>
             <button type="button" disabled={ocupado} onClick={() => input.current?.click()} data-soltar-xml
@@ -108,14 +108,14 @@ export function ImportarNotas({ onFechar }: { onFechar: () => void }) {
                     {l.erro ? <p className="text-sm text-atencao-texto lg:self-center" data-motivo-importar>{l.erro}</p> : (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="min-w-0">
-                          <span className="label">Cliente</span>
+                          <span className={ROTULO}>Cliente</span>
                           <ClienteCombobox value={e.clienteId} initialLabel={l.cliente?.nome} disabled={ocupado} error={e.marcada && !e.clienteId}
                             onChange={(id) => mudar(l.chave, { clienteId: id, medicaoId: "" })} />
                         </div>
                         <div className="min-w-0">
-                          <label className="label" htmlFor={`fatura-${l.chave}`}>Fatura <Dica texto={DICA_FATURA} rotulo="Sobre a fatura" /></label>
+                          <label className={ROTULO} htmlFor={`fatura-${l.chave}`}>Fatura <Dica texto={DICA_FATURA} rotulo="Sobre a fatura" /></label>
                           {/* As faturas são as do cliente achado pelo CPF/CNPJ da nota: outro cliente, sem fatura para vincular */}
-                          <select id={`fatura-${l.chave}`} className="input" value={e.medicaoId} data-fatura-importar
+                          <select id={`fatura-${l.chave}`} className="input-base w-full text-sm" value={e.medicaoId} data-fatura-importar
                             disabled={ocupado || !l.faturas.length || e.clienteId !== l.cliente?.id} onChange={(ev) => mudar(l.chave, { medicaoId: ev.target.value })}>
                             <option value="">{l.faturas.length && e.clienteId === l.cliente?.id ? "Não vincular" : "Nenhuma com este valor"}</option>
                             {e.clienteId === l.cliente?.id && l.faturas.map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
@@ -129,6 +129,7 @@ export function ImportarNotas({ onFechar }: { onFechar: () => void }) {
             </ul>
           </>
         )}
+        <input ref={input} type="file" multiple accept=".xml,text/xml,application/xml" className="hidden" aria-label="Arquivos XML" onChange={(e) => escolher(e.target.files)} data-input-xml />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onFechar} disabled={ocupado}>Cancelar</Button>
           {linhas && <Button variant="outline" onClick={() => input.current?.click()} disabled={ocupado} data-acao="outros-arquivos">Escolher outros arquivos</Button>}

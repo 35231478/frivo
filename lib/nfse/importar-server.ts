@@ -9,7 +9,8 @@ import { digitos } from "@/lib/documento";
 import { variantesDocumento } from "@/lib/listagem";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { aplicarEfeitosAutorizacao, ErroEmissao } from "@/lib/nfse/emissao-server";
-import { ORIGEM_IMPORTADA, whereFaturaEmAberto } from "@/lib/nfse/central";
+import { ORIGEM_IMPORTADA } from "@/lib/nfse/central";
+import { whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { ErroXmlNota, guardarXml, lerNotasEmitidas, MAX_ARQUIVOS_IMPORTAR, MAX_SOMA_IMPORTAR, MAX_XML_IMPORTAR, type NfseEmitida } from "@/lib/nfse/importar-xml";
 
 export interface ArquivoXml { nome: string; xml: string }
@@ -29,10 +30,16 @@ type Lida = LinhaImportar & { nota: NfseEmitida | null };
 
 const cent = (n: unknown) => Math.round(Number(n) * 100);
 
-/** Faturas do cliente que esta nota cobre inteira: em aberto, sem nenhum serviço em outra nota e com o mesmo total */
+/**
+ * A fatura que ainda espera a nota. A que falhou no Frivo entra também: é a que mais sai pelo portal da prefeitura, e a
+ * nota importada resolve a falha (lib/nfse/central: whereFalhaResolvida)
+ */
+const whereFaturaParaImportada = (empresaId: string) => ({ empresaId, status: "PC_RECEBIDO" as const, ...whereMedicaoSemNota() });
+
+/** Faturas do cliente que esta nota cobre inteira: sem nenhum serviço em outra nota e com o mesmo total */
 async function faturasPossiveis(empresaId: string, clienteId: string, valor: number) {
   const faturas = await prisma.medicao.findMany({
-    where: { ...whereFaturaEmAberto(empresaId), clienteId }, orderBy: { criadoEm: "desc" }, take: 100,
+    where: { ...whereFaturaParaImportada(empresaId), clienteId }, orderBy: { criadoEm: "desc" }, take: 100,
     select: { id: true, numero: true, avulsa: true, itens: { where: { tipo: "SERVICO", valorTotal: { gt: 0 } }, select: { valorTotal: true } } },
   });
   return faturas.filter((f) => f.itens.length && f.itens.reduce((s, i) => s + cent(i.valorTotal), 0) === cent(valor)).map((f) => ({ id: f.id, rotulo: rotuloMedicao(f) }));
@@ -104,7 +111,7 @@ export async function importarNotas(ator: { id: string; empresaId: string }, arq
       if (await tx.notaFiscal.count({ where: { empresaId, ambiente: "PRODUCAO", numero: n.numero, status: { in: ["CONCLUIDO", "CANCELADO"] } } })) return null;
       const itens = fatura
         ? await tx.medicaoItem.findMany({ where: { medicaoId: fatura.id, tipo: "SERVICO", valorTotal: { gt: 0 } }, select: { id: true, servicoId: true, descricao: true, quantidade: true, valorTotal: true } }) : [];
-      if (fatura && !(await tx.medicao.count({ where: { ...whereFaturaEmAberto(empresaId), id: fatura.id } }))) return null;
+      if (fatura && !(await tx.medicao.count({ where: { ...whereFaturaParaImportada(empresaId), id: fatura.id } }))) return null;
       const conta = fatura ? await tx.contaReceber.findFirst({ where: { empresaId, medicaoId: fatura.id, excluidaEm: null, status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true } }) : null;
       return tx.notaFiscal.create({
         data: {
