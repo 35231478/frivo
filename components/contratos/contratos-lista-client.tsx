@@ -25,6 +25,7 @@ import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes-linha";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
+import { ConfigurarCobrancaSelecionados } from "@/components/contratos/configurar-cobranca";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -228,7 +229,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         <TabelaPro
           tela="contratos" colunasNoCabecalho atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
-          barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
+          barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<><AtualizarSelecionados contratos={escolhidos} /><ConfigurarCobrancaSelecionados /></>} /> : undefined}
           barraDireita={
             <span className="flex items-center gap-3 min-w-0">
               {/* O que a lista mostra agora (com os filtros), em R$ por mês e por ano */}
