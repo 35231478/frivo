@@ -373,6 +373,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Cadastro pela foto | `components/equipamentos/cadastro-por-foto.tsx` | não se aplica: a leitura começa pela foto | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Clientes · Ficha impressa | `components/clientes/ficha-impressa.tsx` | não se aplica: a seção só sai com dado preenchido | sem pesquisa | página | página |
 | Clientes · Resumo | `components/clientes/visualizacao-rapida.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | sim |
+| Clientes e fornecedores · Cadastros repetidos | `components/clientes/cadastros-repetidos.tsx` | sim: “Nenhum cadastro repetido.” | sem pesquisa | página | sim |
 | Clientes e fornecedores · Mapa | `components/clientes/topo-lista-clientes.tsx` | não se aplica: não é lista | não se aplica: o filtro oferece as opções fixas | página | sim |
 | Clientes e fornecedores | `app/(dashboard)/clientes/page.tsx` | sim: “fornecedores” | sim | página | página |
 | Conferir cadastro | `components/equipamentos/conferir-cadastro-client.tsx` | sim: “Nenhum dado alterado em campo.” | sim | página | página |

@@ -17,6 +17,7 @@ import { aplicarSugestao, notaDaSugestao } from "@/lib/cadastros/autofill-cnpj";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
+import { AvisoParecidos } from "@/components/clientes/aviso-parecidos";
 
 /**
  * Select com CADASTRO RÁPIDO ("criar sem sair da tela").
@@ -65,6 +66,8 @@ export interface CampoRapido {
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email";
   /** Nº de série de equipamento: avisa (sem bloquear) se já existe outro com a mesma etiqueta. */
   avisoSerie?: boolean;
+  /** Cadastro de cliente ou fornecedor: avisa (sem bloquear) quando já existe um parecido na empresa. */
+  avisoParecidos?: boolean;
   /** A frase da ⓘ ao lado do rótulo */
   dica?: string;
   /** Botão "Consultar" ao lado do campo: sugere os outros campos a partir deste (ex.: CNPJ). */
@@ -333,6 +336,7 @@ export function SelectCadastroRapido({
         campos={campos} criar={criar} linkCadastroCompleto={linkCadastroCompleto}
         valoresIniciais={{ ...valoresIniciais, ...(campoBusca && busca.trim() ? { [campoBusca]: busca.trim() } : {}) }}
         onCriado={(o) => { setModal(false); setBusca(""); onChange(o.value); }}
+        existente={{ pode: (id) => opcoes.some((o) => o.value === id), usar: (id) => { setModal(false); setBusca(""); onChange(id); } }}
       />
     </div>
   );
@@ -530,6 +534,9 @@ export function EdicaoNoContextoModal(props: {
   );
 }
 
+/** O aviso de cadastro parecido oferece "Usar este" quando o cadastro achado está na lista do seletor */
+export interface UsarExistente { pode: (id: string) => boolean; usar: (id: string) => void }
+
 /* ───────── Mini-formulário ───────── */
 /**
  * O mini-cadastro sozinho, para telas com seletor próprio (busca de catálogo,
@@ -541,12 +548,13 @@ export function CadastroRapidoModal(props: {
   valoresIniciais?: Record<string, string>; onCriado: (o: OpcaoCadastro) => void;
   /** Texto do botão de salvar (padrão: "Salvar e selecionar"). */
   rotuloSalvar?: string;
+  existente?: UsarExistente;
 }) {
   return <MiniCadastro {...props} valoresIniciais={props.valoresIniciais ?? {}} />;
 }
 
 function MiniCadastro({
-  aberto, onFechar, titulo, contexto, campos, criar, linkCadastroCompleto, valoresIniciais, onCriado, rotuloSalvar, modo = "criar", faixa, extra, acaoSecundaria,
+  aberto, onFechar, titulo, contexto, campos, criar, linkCadastroCompleto, valoresIniciais, onCriado, rotuloSalvar, modo = "criar", faixa, extra, acaoSecundaria, existente,
 }: {
   aberto: boolean; onFechar: () => void; titulo: string; contexto?: string;
   campos: CampoRapido[]; criar: Props["criar"]; linkCadastroCompleto?: string;
@@ -558,6 +566,7 @@ function MiniCadastro({
   /** O que vem depois dos botões (outra parte do mesmo cadastro, que grava por conta própria) */
   extra?: React.ReactNode;
   acaoSecundaria?: { rotulo: string; onClick: () => void };
+  existente?: UsarExistente;
 }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
@@ -748,6 +757,11 @@ function MiniCadastro({
           })}
         </div>
         {campos.filter((c) => c.avisoSerie).map((c) => <AvisoSerieDuplicada key={c.nome} numero={valores[c.nome] ?? ""} />)}
+
+        {modo === "criar" && campos.some((c) => c.avisoParecidos) && aberto && (
+          <AvisoParecidos dados={{ nome: valores.nome, nomeFantasia: valores.nomeFantasia, documento: valores.cpfCnpj || valores.documento, telefone: valores.telefone, celular: valores.celular, email: valores.email }}
+            podeUsar={(p) => !!existente?.pode(p.chave)} aoUsar={(p) => existente?.usar(p.chave)} />
+        )}
 
         {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
 

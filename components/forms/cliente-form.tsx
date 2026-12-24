@@ -59,6 +59,7 @@ import type { Acao } from "@/lib/permissoes";
 import { MaisAcoesCliente } from "@/components/clientes/mais-acoes-cliente";
 import { cn, formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { AvisoParecidos } from "@/components/clientes/aviso-parecidos";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
 import type { Cliente, Tecnico, Unidade, Configuracao, ContatoCliente } from "@prisma/client";
 import type { ContatoSeguro } from "@/lib/contato-cliente";
@@ -82,7 +83,7 @@ export interface FornecedorAvulsoForm { id: string; nome: string; documento: str
   inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
   cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
   contatos?: { id: string; nome: string; cargo: string | null; tipo: string; telefone: string | null; whatsapp: string | null; email: string | null; principal: boolean }[]; marcadores?: Marcador[] }
-interface CadastroAchado { tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
+interface CadastroAchado { ativo?: boolean; tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
 
 interface ClienteFormProps {
@@ -781,6 +782,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
               iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar") || podeFornecedor} onMudar={setMarcadores} />
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
+          {/* Cadastro novo: telefone, e-mail ou nome de quem já está na empresa, matriz e filial (só avisa) */}
+          {!isEditing && !avulso && <AvisoParecidos semDocumento dados={{ nome: watch("nome"), nomeFantasia: watch("nomeFantasia"), documento: tipoPessoa === "ESTRANGEIRA" ? null : watch("cpfCnpj"), telefone: telefoneVal, celular: celularVal, email: watch("email") }} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>
               <FormField label="País" name="pais">
@@ -1146,7 +1149,7 @@ function AvisoCadastroAchado({ achado, perfis }: { achado: CadastroAchado; perfi
   const href = falta ? `${achado.href}?perfil=${falta}` : achado.href;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-cadastro-achado>
-      <span>Já existe o cadastro <strong>{achado.nome}</strong>{achado.etiquetas?.length ? ` (${achado.etiquetas.join(", ")})` : ""} com este CPF/CNPJ.</span>
+      <span>Já existe o cadastro <strong>{achado.nome}</strong>{achado.etiquetas?.length ? ` (${achado.etiquetas.join(", ")})` : ""} com este CPF/CNPJ{achado.ativo === false ? ", inativo" : ""}.</span>
       <a href={href} className="font-semibold underline underline-offset-2" data-abrir-cadastro-achado>Abrir cadastro</a>
     </div>
   );

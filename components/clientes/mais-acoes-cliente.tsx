@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Calculator, MoreHorizontal, Printer, Receipt, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, Calculator, Merge, MoreHorizontal, Printer, Receipt, RotateCcw, Trash2 } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { JuntarCadastros } from "@/components/clientes/juntar-cadastros";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { useExcluirCliente } from "@/components/clientes/excluir-cliente";
@@ -26,6 +27,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
   const { pode } = usePermissoes();
   const { tem } = useModulos();
   const [inativando, setInativando] = useState(false);
+  const [juntando, setJuntando] = useState(false);
   const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"), { conferirAntes: excluivel === "conferir" });
   const atalhos = atalhosDaLinha(id, ativo, pode, tem);
   const podeInativar = ativo ? pode("clientes", "excluir") : pode("clientes", "editar");
@@ -45,6 +47,11 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
             <ItemMenu id="mais-imprimir" icone={Printer} href={`/clientes/${id}/ficha`} onClick={fechar} dados={{ "data-exportar-cliente": "" }}>
               Imprimir
             </ItemMenu>
+            {pode("clientes", "editar") && pode("clientes", "excluir") && (
+              <ItemMenu id="mais-juntar" icone={Merge} onClick={() => { fechar(); setJuntando(true); }} dados={{ "data-juntar-cliente": "" }}>
+                Juntar com outro cadastro
+              </ItemMenu>
+            )}
             {podeInativar && (
               <ItemMenu id="mais-inativar" icone={ativo ? Ban : RotateCcw} onClick={() => { fechar(); setInativando(true); }} dados={{ "data-inativar-cliente": "" }}>
                 {ativo ? "Inativar" : "Reativar"}
@@ -58,6 +65,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
           </>
         )}
       </MenuAcoes>
+      {juntando && <JuntarCadastros este={{ chave: id, nome }} onFechar={() => setJuntando(false)} aoJuntar={(fica) => { if (fica === id) window.location.reload(); else window.location.assign(`/clientes/${fica}`); }} />}
       {inativando && (
         <InativarRegistro
           url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" variante="oculto" abrirAoMontar

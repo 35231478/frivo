@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
+import { CadastrosRepetidos } from "@/components/clientes/cadastros-repetidos";
+import { Copy, FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
@@ -64,6 +65,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const sp = useSearchParams();
   const { pode } = usePermissoes();
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [repetidos, setRepetidos] = useState(false);
   const [importando, setImportando] = useState(false);
   const [importandoNota, setImportandoNota] = useState(false);
   // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
@@ -156,6 +158,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
     })) } satisfies BotaoDoTopo] : []),
   ];
   const maisAcoes: AcaoLista[] = [
+    ...(pode("clientes", "visualizar") ? [{ id: "repetidos", rotulo: "Cadastros repetidos", icone: Copy, onClick: () => setRepetidos(true), dados: { "data-cadastros-repetidos": "" } } satisfies AcaoLista] : []),
     // O mapa pede Clientes no servidor: quem vê só fornecedores não o abre
     ...(podeMapa ? [{ id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } } satisfies AcaoLista] : []),
   ];
@@ -184,6 +187,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       </PainelDaLista>
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
+      {repetidos && <CadastrosRepetidos onFechar={() => setRepetidos(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />
     </>
   );
