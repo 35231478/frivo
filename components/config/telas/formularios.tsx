@@ -272,7 +272,7 @@ export function TelaFormularios() {
   const daPagina = useMemo(() => filtrados.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina), [filtrados, paginaAtual, porPagina]);
   const idsDaPagina = useMemo(() => daPagina.map((f) => f.id), [daPagina]);
 
-  /** Arquivar ou desarquivar os marcados, um a um (a mesma ação da linha); o que falhar continua na aba */
+  /** Arquivar ou desarquivar os marcados, um a um (a mesma ação da linha); o que falhar continua na aba. O aviso traz Desfazer */
   async function arquivarMarcados(ids: string[]) {
     const arquiva = aba !== "inativos";
     const n = ids.length === 1 ? "1 formulário" : `${ids.length} formulários`;
@@ -280,17 +280,23 @@ export function TelaFormularios() {
       titulo: `${arquiva ? "Arquivar" : "Desarquivar"} ${n}?`, confirmarTexto: arquiva ? "Arquivar" : "Desarquivar",
       mensagem: arquiva ? "Eles saem das próximas OS. As respostas já dadas continuam no histórico, e eles podem ser desarquivados." : "Eles voltam a valer nas próximas OS.",
     }))) return;
+    await moverMarcados((daAba ?? []).filter((f) => ids.includes(f.id)), arquiva);
+  }
+  async function moverMarcados(lista: Formulario[], arquiva: boolean, desfazendo = false) {
+    const n = lista.length === 1 ? "1 formulário" : `${lista.length} formulários`;
+    const ids = lista.map((f) => f.id);
     const feitos = new Set<string>();
     for (const id of ids) {
       const r = await fetch(`/api/formularios/${id}`, arquiva ? { method: "DELETE" } : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) }).catch(() => null);
       if (r?.ok) feitos.add(id);
     }
-    const movidos = (daAba ?? []).filter((f) => feitos.has(f.id));
+    const movidos = lista.filter((f) => feitos.has(f.id));
     const [tira, poe] = arquiva ? [setFormularios, setInativos] : [setInativos, setFormularios];
     tira((p) => (p ?? []).filter((f) => !feitos.has(f.id)));
     poe((p) => [...(p ?? []), ...movidos].sort(porNome));
     if (feitos.size < ids.length) toast(`${arquiva ? "Arquivados" : "Desarquivados"}: ${feitos.size} de ${ids.length}. Tente de novo.`, "erro");
-    else toast(`${n} ${arquiva ? "arquivado" : "desarquivado"}${ids.length === 1 ? "" : "s"}.`);
+    else toast(`${n} ${arquiva ? "arquivado" : "desarquivado"}${ids.length === 1 ? "" : "s"}.`, "sucesso",
+      desfazendo ? undefined : { rotulo: "Desfazer", onClick: () => void moverMarcados(movidos, !arquiva, true) });
   }
 
 
