@@ -37,6 +37,7 @@ import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
@@ -520,6 +521,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           })}
         </nav>
 
+        {/* Veículo quebrou: fora do fieldset, porque quem só vê o veículo também pode trocar o das visitas */}
+        {isEditing && veiculoId && aba === "identificacao" && pode("ordens", "editar") && (
+          <div className="px-5 sm:px-6 lg:px-8 pt-5 -mb-4">
+            <VisitasDoVeiculo veiculoId={veiculoId} status={initialData?.status ?? "ATIVO"} podeMudarStatus={!somenteLeitura && form.status === "ATIVO"} onManutencao={() => upd("status", "MANUTENCAO")} />
+          </div>
+        )}
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
