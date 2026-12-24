@@ -12,6 +12,7 @@
  *    A venda sem itens (o lançamento avulso, a parcela da obra) aparece à parte, para o total bater.
  * Regras puras; o servidor em vendas-relatorios-server.ts.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { rotuloMesMargem } from "@/lib/financeiro/margem";
 import { dataBr, type Venda } from "@/lib/financeiro/vendas-relatorios";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
@@ -117,7 +118,7 @@ export function relacaoVendas(
   for (const s of SITUACOES_VENDA) porSituacao[s].valor /= 100;
 
   const filtradas = doVendedor.filter((v) => !filtro.situacao || situacaoDaVenda(sit(v)) === filtro.situacao)
-    .sort((a, b) => a.dia.localeCompare(b.dia) || a.cliente.localeCompare(b.cliente, "pt-BR") || a.contaId.localeCompare(b.contaId));
+    .sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.cliente, b.cliente) || a.contaId.localeCompare(b.contaId));
   const t = { vendas: 0, desconto: 0, valor: 0, recebido: 0, aberto: 0, vencido: 0 };
   const linhas: LinhaRelacaoVenda[] = filtradas.map((v) => {
     const s = sit(v), d = detalhes.get(v.contaId), desconto = cent(d?.desconto ?? 0);
@@ -261,7 +262,7 @@ export function itensVendidos(
       chave, nome: l.nome, quantidade: l.q / 100, vendas: l.contas.size, clientes: l.clientes.size, valor: l.v / 100,
       percentual: doTipo ? Math.round((l.v / doTipo) * 1000) / 10 : 0, recebido: l.r / 100, aberto: l.a / 100, vencido: l.ve / 100,
     }))
-    .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.valor - a.valor || compararTexto(a.nome, b.nome));
   return {
     linhas,
     total: { itens: linhas.length, quantidade: q / 100, vendas: contas.size, clientes: clientes.size, valor: doTipo / 100, recebido: rec / 100, aberto: abe / 100, vencido: ven / 100 },

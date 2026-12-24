@@ -1,3 +1,4 @@
+import { compararTexto } from "@/lib/ordem-texto";
 import { diasAteVencimento } from "@/lib/financeiro-status";
 import type { FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -129,12 +130,12 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
   }
   const totalCent = [...porCliente.values()].reduce((s, g) => s + g.centavos, 0);
   const clientes: ClienteInadimplente[] = [...porCliente.entries()].map(([clienteId, g]) => {
-    const parcelas = g.parcelas.sort((a, b) => b.dias - a.dias || a.numero.localeCompare(b.numero, "pt-BR"));
+    const parcelas = g.parcelas.sort((a, b) => b.dias - a.dias || compararTexto(a.numero, b.numero));
     return {
       clienteId, nome: g.nome, whatsapp: g.whatsapp, email: g.email, parcelas, total: g.centavos / 100, maiorAtraso: parcelas[0].dias,
       percentual: totalCent ? Math.round((g.centavos / totalCent) * 1000) / 10 : 0,
     };
-  }).sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || a.nome.localeCompare(b.nome, "pt-BR"));
+  }).sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || compararTexto(a.nome, b.nome));
 
   const todas = clientes.flatMap((c) => c.parcelas);
   const faixas: ResumoFaixa[] = FAIXAS_ATRASO.map((f) => {
@@ -169,7 +170,7 @@ export function filtrarInadimplentes(a: AnaliseInadimplentes, f: { busca?: strin
   const totalCent = filtrados.reduce((s, c) => s + cent(c.total), 0);
   return filtrados
     .map((c) => ({ ...c, percentual: totalCent ? Math.round((cent(c.total) / totalCent) * 1000) / 10 : 0 }))
-    .sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || compararTexto(a.nome, b.nome));
 }
 
 /** Sem escolha em "Filtrar período por", o vencimento */
@@ -307,7 +308,7 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
     if (ha < 0 || ha > JANELA_RESOLVIDAS_DIAS) continue;
     r.push({ id: c.id, numero: c.numero, descricao: c.descricao, clienteId: c.clienteId, clienteNome: c.clienteNome, vencimento, resolvidaEm: quando, como, dias, valor: Math.round(valor * 100) / 100 });
   }
-  return r.sort((a, b) => b.resolvidaEm.localeCompare(a.resolvidaEm) || a.clienteNome.localeCompare(b.clienteNome, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR"));
+  return r.sort((a, b) => b.resolvidaEm.localeCompare(a.resolvidaEm) || compararTexto(a.clienteNome, b.clienteNome) || compararTexto(a.numero, b.numero));
 }
 
 /** O Exportar da aba Resolvidas */

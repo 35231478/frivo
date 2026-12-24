@@ -10,6 +10,7 @@
  * relacao-contas-server.ts; a tela, em components/financeiro/relacao-contas-view.tsx.
  */
 
+import { compararSemAcento } from "@/lib/ordem-texto";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ORIGENS_EXTRATO, ROTULO_ORIGEM_EXTRATO } from "@/lib/financeiro/extrato";
@@ -241,7 +242,7 @@ export function opcoesDosChips(parcelas: ParcelaRelacao[], nomes: { categorias: 
     const valores = presentes(c);
     const lista = [...valores].filter((v) => v !== SEM_VALOR)
       .map((v) => ({ valor: v, rotulo: nomes[c].get(v) ?? (c === "categorias" ? "(Categoria não encontrada)" : "(Centro não encontrado)") }))
-      .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" }));
+      .sort((a, b) => compararSemAcento(a.rotulo, b.rotulo));
     return valores.has(SEM_VALOR) ? [...lista, { valor: SEM_VALOR, rotulo: ROTULO_SEM[c] }] : lista;
   };
   return {
@@ -326,7 +327,7 @@ export interface Relacao {
 /** "2026-12-01" → "01/12/2026" */
 export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 /** A ordem do CA: as descrições e os nomes pelo alfabeto, sem olhar maiúsculas e acentos ("conserto" entre "Compra" e "Copa") */
-const ordemTexto = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base" });
+const ordemTexto = compararSemAcento;
 const SEM_DESCRICAO = "(Sem descrição)";
 const SEM_NOME = "(Sem nome)";
 

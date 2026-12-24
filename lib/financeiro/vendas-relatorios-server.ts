@@ -4,6 +4,7 @@
  * somadas de volta (retencoesDoPeriodo, como a Margem). O vendedor: o da fatura, o do orçamento, o do contrato.
  * Sem período na URL, o ano de hoje. Permissão do Contas a receber.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { precosDoOrcamento } from "@/lib/financeiro/desconto-itens";
 import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { prisma } from "@/lib/prisma";
@@ -148,7 +149,7 @@ export async function relacaoVendasDaEmpresa(empresaId: string, sp: Sp, o: { exp
   const vendas = await vendasDaEmpresa(empresaId, diasDaBusca(periodo.dias, agora), agora, db);
   const dias = diasDoRelatorio(periodo.dias, vendas, hojeBR(agora));
   const vendedores = [...new Map(vendas.filter((v) => v.vendedorId && v.dia >= dias.de && v.dia <= dias.ate).map((v) => [v.vendedorId!, v.vendedor ?? "Vendedor"])).entries()]
-    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    .map(([id, nome]) => ({ id, nome })).sort((a, b) => compararTexto(a.nome, b.nome));
   const pedido = sp.vendedor ?? null;
   const vendedor = pedido === "sem" || vendedores.some((v) => v.id === pedido) ? pedido : null;
   const situacao = situacaoDaUrl(sp.situacao);

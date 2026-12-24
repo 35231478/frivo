@@ -4,6 +4,7 @@
  * retenções). Sem período na URL, o mês de hoje (as guias são mensais). Permissão Financeiro › Fiscal.
  */
 import type { Prisma } from "@prisma/client";
+import { compararTexto } from "@/lib/ordem-texto";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -76,7 +77,7 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
   const filtro = filtroIssDaUrl(sp.iss);
   // O filtro de cliente: só um cliente com nota no período (o id de outra empresa não acha nada)
   const clientes = [...new Map(entradas.map((e) => [e.clienteId, e.cliente])).entries()]
-    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    .map(([id, nome]) => ({ id, nome })).sort((a, b) => compararTexto(a.nome, b.nome));
   const cliente = clientes.find((c) => c.id === sp.cliente) ?? null;
   const escolhidas = cliente ? entradas.filter((e) => e.clienteId === cliente.id) : entradas;
   return { periodo: periodoTela(periodo), filtro, situacao, clientes, cliente, ...montarImpostosNotas(escolhidas, filtro) };

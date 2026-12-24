@@ -171,7 +171,7 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
        WHERE c.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND c.status NOT IN ('CANCELADO', 'PARCELADO') ${doPeriodo}`;
     return contas.map(({ nome, nomeFantasia, baixaValor, baixaJuros, baixaDesconto, baixaTarifa, ...c }) => ({ id: c.id, ...valorReceber({
       ...c, cliente: nome === null ? null : { nome, nomeFantasia },
-      recebimentos: baixaValor === null ? [] : [{ valor: baixaValor, jurosMulta: baixaJuros, desconto: baixaDesconto, tarifa: baixaTarifa }],
+      recebimentos: baixaValor === null ? [] : [{ valor: baixaValor, jurosMulta: baixaJuros ?? 0, desconto: baixaDesconto ?? 0, tarifa: baixaTarifa ?? 0 }],
     }) }));
   }
   const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.$queryRaw<ContaPagarDaPosicao[]>`
