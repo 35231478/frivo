@@ -1,5 +1,6 @@
 "use client";
 
+import { camarasForaDaFaixa } from "@/lib/equipamento/temperatura";
 import { AvisoRascunho, esquecerRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1209,6 +1210,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const regraFotos = regraDeFotos(x.atividade.tipoOs);
   const semFotos = useMemo(() => salasSemFotos(x.equipamentos ?? [], regraFotos), [x.equipamentos, regraFotos?.antes, regraFotos?.depois]); // eslint-disable-line react-hooks/exhaustive-deps
   const podePularFotos = pode("ordens", "concluirSemFotos");
+  const camaras = useMemo(() => camarasForaDaFaixa(x.equipamentos ?? []), [x.equipamentos]);
   // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
   // QA-22: no Opcional, o material previsto pede "Confirmar o previsto" ou "Não usei material" (a mesma conta do servidor)
   const previstos = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, materialPadrao).length), [x, materialPadrao]);
@@ -1338,6 +1340,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <span className="font-semibold">Sem as fotos mínimas:</span> {listaSalas(semFotos)}
               <button type="button" onClick={() => setEtapa("antes")} className="ml-2 underline font-semibold" data-ver-fotos-puladas>Ver</button>
             </div>
+          )}
+          {/* Câmara fria: a temperatura ficou fora da faixa do cadastro (só avisa; não trava nada) */}
+          {camaras.length > 0 && (
+            <ul className="rounded-card border-2 border-atencao bg-atencao-claro px-3 py-2 space-y-1 text-sm font-semibold text-atencao-texto" data-camaras-fora={camaras.length}>
+              {camaras.map((c) => <li key={c.id}>{c.texto}</li>)}
+            </ul>
           )}
           {justificado && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-sem-equipamento-justificado>

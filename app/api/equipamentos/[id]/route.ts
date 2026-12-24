@@ -8,6 +8,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { definirAtivoEquipamento } from "@/lib/acoes-massa/regras";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { faixaTrocada, MSG_FAIXA_TROCADA } from "@/lib/equipamento/temperatura";
 import { dadosParciais, equipamentoContextoSchema, equipamentoSchema } from "@/lib/validations";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { colunasDaExterna } from "@/lib/equipamento-externa";
@@ -63,6 +64,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
+  if (faixaTrocada(resto.temperaturaMin === undefined ? existente.temperaturaMin : resto.temperaturaMin, resto.temperaturaMax === undefined ? existente.temperaturaMax : resto.temperaturaMax))
+    return NextResponse.json({ erro: MSG_FAIXA_TROCADA }, { status: 400 });
   // T3 (17): a unidade externa (opcional) e o "Ligada a" (condensadora do mesmo cliente, nunca ele mesmo). Quem não manda
   // esses campos (outra tela) não apaga o que está gravado
   const ligacao = await ligacaoDoFormulario(empresaId, unidade.clienteId, ligadaPedida, id);

@@ -1,3 +1,4 @@
+import { lerTemperatura, MSG_TEMPERATURA } from "@/lib/equipamento/temperatura";
 import { MSG_QTD_ALTA, MSG_TOTAL_ALTO, MSG_VALOR_ALTO, QTD_MAX, somaCabe, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -41,6 +42,7 @@ const valorOpcional = z.preprocess(
 );
 
 /** Data que pode faltar ou vir vazia. Com data, o dia tem de existir: "abc" dava erro 500 e 31/02 virava 03/03 sem aviso */
+const temperaturaOpcional = z.preprocess((v) => (v === undefined ? undefined : lerTemperatura(v)), z.number({ invalid_type_error: MSG_TEMPERATURA }).nullable().optional());
 const diaOpcional = (msg: string) => z.string().refine((v) => !v.trim() || diaQueExiste(v), msg).optional();
 
 // decimal opcional aceitando 0 (alíquotas, percentuais) — vazio vira null
@@ -313,6 +315,9 @@ export const equipamentoSchema = z.object({
   potencia: z.string().optional(),
   fase: z.string().optional(),
   correnteNominal: z.string().optional(),
+  /** Câmara fria: a faixa de temperatura, em °C. Vazio = sem limite; ausente = não informado (fica o que está) */
+  temperaturaMin: temperaturaOpcional,
+  temperaturaMax: temperaturaOpcional,
   setor: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   localizacao: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   dataInstalacao: diaOpcional("Data de instalação inválida. Confira o dia, o mês e o ano."),

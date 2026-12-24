@@ -3,6 +3,7 @@
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { textoFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -333,6 +334,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             { label: "Potência", valor: e.potencia },
             { label: "Fase", valor: e.fase },
             { label: "Corrente nominal", valor: e.correnteNominal },
+            ...(textoFaixaDoEquipamento(e) ? [{ label: "Faixa de temperatura", valor: textoFaixaDoEquipamento(e) }] : []),
             { label: "Instalação", valor: e.dataInstalacao ? formatarData(e.dataInstalacao) : null },
           ]} />
           {/* T3 (17): a unidade externa (split 1 para 1: os dados aqui; multi-split/VRF: a condensadora ligada).

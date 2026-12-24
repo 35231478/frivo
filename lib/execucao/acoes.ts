@@ -30,6 +30,7 @@ import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
 import { itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
+import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { alimentaCalculo, fotoDaFaixa, recalcularCalculadas } from "@/lib/execucao/faixas-server";
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
 import { equipamentosDoCliente, nomeEquipamento } from "@/lib/execucao/vinculos";
@@ -141,7 +142,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   if (medicao && valor !== undefined && valor !== null && unidade === undefined) unidade = atual?.unidade ?? item.unidade ?? null;
   // A faixa do momento, na unidade da resposta (o relatório continua fiel se a faixa mudar depois)
   const faixa = medicao && (valor !== undefined || unidade !== undefined)
-    ? fotoDaFaixa(item, valor !== undefined ? valor : atual?.valor?.toNumber() ?? null, unidade !== undefined ? unidade : atual?.unidade ?? item.unidade ?? null)
+    ? fotoDaFaixa(itemNaFaixaDoEquipamento(item, vinculo.equipamento), valor !== undefined ? valor : atual?.valor?.toNumber() ?? null, unidade !== undefined ? unidade : atual?.unidade ?? item.unidade ?? null)
     : {};
 
   const agora = new Date();
