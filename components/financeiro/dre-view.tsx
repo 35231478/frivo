@@ -23,6 +23,8 @@ import { Dica } from "@/components/ui/dica";
 
 export interface DreViewProps {
   base: BaseDre;
+  /** Na DRE do ano, o total de cada linha no ano anterior (a análise horizontal do Total) */
+  anoAnterior?: Record<string, number>;
   params: ParamsDre;
   /** Os períodos com movimento; o total do ano vai no fim de cada linha */
   colunas: ColunaPeriodo[];
@@ -75,6 +77,12 @@ export function DreView(p: DreViewProps) {
   const ir = (m: Partial<ParamsDre>) => iniciar(() => router.push(hrefDreFiltrada(p.base, { ...p.params, ...m })));
   const alternar = (k: string) => setFechados((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
+  /** O Total do ano contra o ano anterior: o percentual e, embaixo, o valor de lá */
+  const sobreAnoAnterior = (valor: number, id: string) => {
+    const la = p.anoAnterior?.[id];
+    if (!la) return "—";
+    return <>{pct(analiseHorizontal(valor, la))}<span className="block text-[11px]" data-total-ano-anterior>{valorSemMoeda(la)}</span></>;
+  };
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
   const queAbrem = [...secoes.filter((s) => s.grupos.length).map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))];
   const tudoAberto = !queAbrem.some((id) => fechados.has(id));
@@ -97,7 +105,7 @@ export function DreView(p: DreViewProps) {
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
       {ah && (
         <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-ah>
-          {c.i < n ? variacao(valores, id, c.i) : "—"}
+          {c.i < n ? variacao(valores, id, c.i) : sobreAnoAnterior(valores[n], id)}
         </td>
       )}
     </Fragment>
@@ -180,7 +188,7 @@ export function DreView(p: DreViewProps) {
                 <Fragment key={c.i}>
                   <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>
                   {av && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AV%</th>}
-                  {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AH%</th>}
+                  {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">{c.i === n && p.anoAnterior ? `AH% ${p.params.ano - 1}` : "AH%"}</th>}
                 </Fragment>
               ))}
             </tr>
