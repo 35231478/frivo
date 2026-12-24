@@ -93,6 +93,8 @@ export interface ContaAcoes {
   /** "AAAA-MM": o mês fechado em que a conta conta na competência (o Editar avisa antes) */
   mesFechado?: string | null;
   dataVencimento: string | null; status: string; banco: string | null;
+  /** O boleto que venceu em dia sem banco e ainda não tem juros: o e-mail ainda é o lembrete do vencimento */
+  semJuros?: string | null;
   clienteId: string; clienteNome: string; whatsapp: string | null; email: string | null;
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
