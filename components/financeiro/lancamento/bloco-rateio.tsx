@@ -13,8 +13,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import type { TipoCategoria } from "@/lib/financeiro/plano-categorias";
 import {
-  MIN_LINHAS_RATEIO, ajustarCentros, centroUnico, comCentroUnico, linhaVazia, motivoCentrosInvalidos, percentualDoValor, rotuloCentros,
-  somaValores, valorDoPercentual, type CentroRateio, type LinhaRateio,
+  MIN_LINHAS_RATEIO, ajustarCentros, centroUnico, comCentroUnico, comPercentual, linhaVazia, motivoCentrosInvalidos, percentualDoValor, rotuloCentros,
+  somaValores, type CentroRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
 
 const AJUDA_RATEIO = "Divida o valor entre categorias; a soma precisa dar o valor da conta. Os centavos que sobram vão para a primeira linha.";
@@ -83,7 +83,8 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
   const [centrosDe, setCentrosDe] = useState<number | null>(null);
   const mudar = (i: number, l: LinhaRateio) => onChange(linhas.map((x, k) => (k === i ? l : x)));
   const mudarValor = (i: number, v: number) => mudar(i, ajustarCentros({ ...linhas[i], valor: v, percentual: percentualDoValor(v, total) }));
-  const mudarPct = (i: number, p: number) => { const v = valorDoPercentual(p, total); mudar(i, ajustarCentros({ ...linhas[i], valor: v, percentual: p })); };
+  // O centavo que sobra pode mudar a primeira linha também: os centros das que mudaram de valor acompanham
+  const mudarPct = (i: number, p: number) => onChange(comPercentual(linhas, i, p, total).map((l, k) => (k === i || l.valor !== linhas[k].valor ? ajustarCentros(l) : l)));
   const remover = (i: number) => {
     const resto = linhas.filter((_, k) => k !== i);
     if (resto.length < MIN_LINHAS_RATEIO && onDesligar) onDesligar(resto[0] ?? linhaVazia());
@@ -158,7 +159,7 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
   const [erro, setErro] = useState("");
   const mudar = (i: number, c: CentroRateio) => { setErro(""); setCentros((xs) => xs.map((x, k) => (k === i ? c : x))); };
   const mudarValor = (i: number, v: number) => mudar(i, { ...centros[i], valor: v, percentual: percentualDoValor(v, linha.valor) });
-  const mudarPct = (i: number, p: number) => mudar(i, { ...centros[i], valor: valorDoPercentual(p, linha.valor), percentual: p });
+  const mudarPct = (i: number, p: number) => { setErro(""); setCentros((xs) => comPercentual(xs, i, p, linha.valor)); };
   function aplicar() {
     // Linha em branco (sem centro e sem valor) não conta
     const validos = centros.filter((c) => c.centroCustoId || c.valor > 0);
