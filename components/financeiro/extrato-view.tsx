@@ -414,7 +414,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             <h1 className="page-title">Extrato</h1>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2" data-topo-botoes>
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
           {/* Celular: o Nova à vista e o resto no ⋮, como no Contas a receber (eram três linhas de botões) */}
           <div className="md:hidden" data-menu-topo-celular>

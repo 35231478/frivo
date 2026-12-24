@@ -123,8 +123,8 @@ describe.skipIf(!URL_PG)("leitura direta: o mesmo do select do Prisma", () => {
     const baixas = { where: { estornadoEm: null }, select: { jurosMulta: true, desconto: true } };
     const { valorDoLancamentoPagar } = await import("@/lib/financeiro/encargos-baixa");
     const despesas = await doPrisma("contaPagar", ps, {
-      id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, lancamentoId: true, parcelaTotal: true, recorrenciaId: true,
-      refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR, pagamentos: baixas,
+      id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, lancamentoId: true, parcelaNumero: true, parcelaTotal: true, recorrenciaId: true,
+      refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, recebimentoCompraId: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR, pagamentos: baixas,
     });
     // A baixa sem encargo não muda o valor do lançamento: a leitura direta nem a traz
     const semPagamentos = ({ pagamentos, ...d }: any) => ({ ...d, lancamento: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }) });

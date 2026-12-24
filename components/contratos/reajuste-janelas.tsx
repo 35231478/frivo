@@ -14,7 +14,7 @@ import { baixarArquivo } from "@/lib/baixar-cliente";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_INDICE_REAJUSTE } from "@/lib/utils";
 import { lerPercentual, marcadosDoIndice, textoDoLote } from "@/lib/contratos/reajuste-lote";
-import { textoCompetencia } from "@/lib/contratos/reajuste";
+import { MSG_PERCENTUAL, textoCompetencia } from "@/lib/contratos/reajuste";
 import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indice";
 import type { LinhaReajuste } from "@/lib/contratos/reajuste-server";
 
@@ -52,7 +52,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
 
   async function salvar() {
     const percentual = lerPercentual(texto);
-    if (percentual == null) { setErro("Informe um percentual maior que zero, até 99,99."); return; }
+    if (percentual == null) { setErro(MSG_PERCENTUAL); return; }
     setSalvando(true);
     try {
       const r = await postar("/api/contratos/reajustes/percentual", {

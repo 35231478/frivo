@@ -181,7 +181,7 @@ export function TelaFormularios() {
     setErro("");
   }
 
-  /** Duplicar o formulário: abre um NOVO com tudo copiado (perguntas sem id); só existe depois do Salvar */
+  /** Clonar o formulário: abre um NOVO com tudo copiado (perguntas sem id); só existe depois do Salvar */
   function duplicarFormulario(f: Formulario) {
     setForm({ ...geraisDe(f), nome: `${f.nome} (cópia)` });
     setCampos(copiarPerguntas(f.campos));
@@ -308,7 +308,7 @@ export function TelaFormularios() {
       <MenuAcoes rotulo={`Ações de ${f.nome}`} dadosGatilho={{ "data-menu-formulario": f.id }}>
         {(fechar) => (
           <>
-            <ItemMenu id="duplicar" icone={Copy} onClick={() => { fechar(); duplicarFormulario(f); }} dados={{ "data-duplicar-formulario": f.id }}>Duplicar</ItemMenu>
+            <ItemMenu id="duplicar" icone={Copy} onClick={() => { fechar(); duplicarFormulario(f); }} dados={{ "data-duplicar-formulario": f.id }}>Clonar</ItemMenu>
             <ItemMenu id="arquivar" icone={ativo ? Archive : ArchiveRestore} onClick={() => { fechar(); setArquivando(f); }}
               dados={ativo ? { "data-inativar-formulario": f.id } : { "data-reativar-formulario": f.id }}>{ativo ? "Arquivar" : "Desarquivar"}</ItemMenu>
             <ItemExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} fechar={fechar} aoExcluir={aoExcluir(f)} />
@@ -488,8 +488,8 @@ export function TelaFormularios() {
               <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar para o Excel</span>
             </Button>
             {podeGerenciar && aba !== "inativos" && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Duplicar" aria-label="Duplicar" data-duplicar-gaveta>
-                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Duplicar</span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Clonar" aria-label="Clonar" data-duplicar-gaveta>
+                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Clonar</span>
               </Button>
             )}
             {/* no celular, só o ícone: o título do formulário continua visível */}

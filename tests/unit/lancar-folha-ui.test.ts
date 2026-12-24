@@ -86,6 +86,21 @@ describe("lançar a folha no financeiro", () => {
     expect(linha("SALARIO:Caio").querySelector("[data-admitido-no-mes]")).toBeNull();
   });
 
+  it("férias lançadas no mês: a linha vem desmarcada, com a conta das férias; marcar à mão lança", async () => {
+    const dados = tela();
+    const ferias = { id: "f1", numero: "CP-30", valor: 2666.67, status: "PAGO_TOTAL", paga: true, tecnicoId: "Davi", categoriaId: "k9", categoria: "Férias" };
+    dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [pessoa("Davi", 2000), pessoa("Caio", 3000)], manuais: [ferias] });
+    await montar(dados);
+    expect(["SALARIO:Davi", "SALARIO:Caio"].map((c) => linha(c).dataset.marcada)).toEqual(["0", "1"]);
+    const aviso = linha("SALARIO:Davi").querySelector("[data-ferias-no-mes]")!;
+    expect(aviso.textContent!.replace(/\s/g, " ")).toBe("Férias lançadas neste mês: CP-30 (R$ 2.666,67). A folha traz o mês inteiro: ajuste o valor antes de lançar.");
+    expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/financeiro/contas-pagar/f1");
+    expect(linha("SALARIO:Caio").querySelector("[data-ferias-no-mes]")).toBeNull();
+    expect(total("lancar")).toBe("R$ 3.400,00");
+    await clicar('[data-conta-folha="SALARIO:Davi"] input');
+    expect(total("lancar")).toBe("R$ 5.400,00");
+  });
+
   it("D-42: demitido no mês vem desmarcado, com o motivo na linha; a guia diz que tem demitido; marcar à mão lança", async () => {
     const dados = tela();
     dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [{ ...pessoa("Davi", 2000), horasExtras: 200, custoTotal: 2360, demitido: true }, pessoa("Caio", 3000)] });

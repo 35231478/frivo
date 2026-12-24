@@ -12,6 +12,7 @@
  */
 import { XMLParser } from "fast-xml-parser";
 import { chaveDiaBR } from "@/lib/fuso";
+import { mesmaUnidade } from "@/lib/estoque/preco";
 
 export const TAMANHO_MAX_XML = 2 * 1024 * 1024; // 2 MB
 
@@ -29,6 +30,8 @@ export interface ItemNfe {
   origem: string | null;
   /** unidade tributável (uTrib) */
   unidadeTributavel: string | null;
+  /** quantidade tributável (qTrib), na unidade tributável */
+  quantidadeTributavel?: number | null;
   /** unidade comercial (uCom): a quantidade e o valor unitário estão nela */
   unidade: string;
   quantidade: number;
@@ -144,6 +147,7 @@ export function lerNfe(xml: string): NotaNfe {
       cest: opc(p.CEST),
       origem: /^[0-8]$/.test(origem) ? origem : null,
       unidadeTributavel: opc(p.uTrib),
+      ...(Number(txt(p.qTrib)) > 0 && { quantidadeTributavel: Number(txt(p.qTrib)) }),
       unidade: txt(p.uCom) || "UN",
       quantidade: num(p.qCom, `qCom do item ${i + 1}`),
       valorUnitario: num(p.vUnCom, `vUnCom do item ${i + 1}`),
@@ -246,6 +250,22 @@ export function custosUnitariosDaNota(xml: string): Map<number, number> {
   return new Map(n.itens.map((i) => {
     const custo = custos.get(i.numeroItem)!;
     return [i.numeroItem, Math.abs(custo - i.valorTotal) < 0.005 || !i.quantidade ? i.valorUnitario : custo / i.quantidade];
+  }));
+}
+
+/* ───────── Conversão de unidade ───────── */
+export interface FatorDoXml { unidade: string; fator: number }
+/**
+ * A conversão que a própria nota traz em cada item vendido numa unidade e tributado em outra: 2 CX comerciais e 24 UN
+ * tributáveis = 1 CX tem 12 UN. Só SUGERE na conferência da nota (a pessoa confere e lança); nada grava sozinho.
+ */
+export function fatoresDoXml(xml: string): Map<number, FatorDoXml> {
+  let n: NotaNfe;
+  try { n = lerNfe(xml); } catch { return new Map(); }
+  return new Map(n.itens.flatMap((i) => {
+    if (!i.unidadeTributavel || !i.quantidadeTributavel || mesmaUnidade(i.unidadeTributavel, i.unidade)) return [];
+    const fator = Math.round((i.quantidadeTributavel / i.quantidade) * 1e6) / 1e6;
+    return fator > 0 ? [[i.numeroItem, { unidade: i.unidadeTributavel, fator }] as const] : [];
   }));
 }
 

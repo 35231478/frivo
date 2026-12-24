@@ -1,10 +1,11 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
-import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
+import { useState, useRef, useEffect, useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -191,7 +192,7 @@ export function CampoNumero({ valor, onValor, casas, className, ...props }: {
         onValor(lerNumeroBR(t));
       }}
       className={cn(
-        "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-2 py-1.5 sm:py-0.5",
+        "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-1 sm:px-2 py-1.5 sm:py-0.5",
         "focus:outline-none focus:border-acento focus:bg-white focus:ring-2 focus:ring-acento/15 tabular-nums",
         className,
       )}
@@ -289,9 +290,31 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
   );
 }
 
+/**
+ * O nome do item. No celular, quebra em mais linhas em vez de sair cortado ("Instalação de split 12.000…"): é o que a
+ * pessoa confere com o cliente na frente. Uma linha só de texto: o Enter não abre outra, e a quebra colada vira espaço.
+ */
+function NomeDoItem({ valor, onChange, className, ...props }: { valor: string; onChange: (v: string) => void } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange">) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const ajustar = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  };
+  useEffect(ajustar, [valor]);
+  useEffect(() => { window.addEventListener("resize", ajustar); return () => window.removeEventListener("resize", ajustar); }, []);
+  return (
+    <textarea {...props} ref={ref} rows={1} value={valor}
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+      className={cn("block resize-none overflow-hidden", className)} />
+  );
+}
+
 // Desktop: Descrição (com a observação embaixo) | Qtd | Unitário | Total | (excluir) — linhas compactas, tipo planilha
-// Celular: a quantidade é estreita e o total ganha o espaço (com três iguais, "15.000,00" saía cortado)
-const COLUNAS = "grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
+// Celular: a quantidade é estreita, e o unitário e o total dividem o resto: a 390, "128.450,90" cabe inteiro nos dois
+const COLUNAS = "grid grid-cols-[3.75rem_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
 export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
@@ -346,11 +369,21 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   function remover(id: string) {
     onChange(itens.filter((it) => it.id !== id));
   }
-  function adicionarVazio() {
-    onChange([
-      ...itens,
-      { id: novoId(), descricao: "", quantidade: 1, valorUnitario: 0, ...(comGrupo && { grupo: "SERVICO" as const }) },
-    ]);
+  // A linha nova recebe o foco no que falta: a descrição ou, já escrita na busca, o preço
+  const focar = useRef<{ id: string; campo: string } | null>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const f = focar.current;
+    const campo = f && lista.current?.querySelector<HTMLElement>(`[data-linha="${f.id}"] [data-campo="${f.campo}"]`);
+    if (!campo) return;
+    focar.current = null;
+    campo.focus();
+  }, [itens]);
+  /** A linha sem cadastro: em branco ou com o que a pessoa já digitou na busca */
+  function adicionarLivre(descricao = "") {
+    const id = novoId();
+    focar.current = { id, campo: descricao ? "unitario" : "descricao" };
+    onChange([...itens, { id, descricao, quantidade: 1, valorUnitario: 0, ...(comGrupo && { grupo: "SERVICO" as const }) }]);
   }
   function adicionarDoCatalogo(c: CatalogoItem) {
     const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
@@ -396,7 +429,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         </div>
       </div>
 
-      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista}>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -424,18 +457,19 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
             <FaixasAntes id={it.id} />
-            <div role="row" data-item-linha data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
-                  <input
-                    value={partes.nome}
-                    onChange={(e) => atualizar(it.id, { descricao: doCatalogo ? juntarPartesDoItem(e.target.value, partes.detalhe) : e.target.value })}
+                  <NomeDoItem
+                    valor={partes.nome}
+                    onChange={(v) => atualizar(it.id, { descricao: doCatalogo ? juntarPartesDoItem(v, partes.detalhe) : v })}
                     placeholder="Descrição do item"
                     aria-label="Descrição do item"
+                    data-campo="descricao"
                     readOnly={derivada}
                     {...cDesc.input}
-                    className={cn("basis-full sm:basis-auto flex-1 min-w-0 w-full bg-transparent text-ink font-medium sm:font-normal focus:outline-none focus:bg-primary-50/30 rounded px-1 py-1 sm:py-0.5 border border-transparent", cDesc.classe)}
+                    className={cn("flex-[1_0_100%] sm:flex-1 min-w-0 w-full bg-transparent text-ink font-medium sm:font-normal focus:outline-none focus:bg-primary-50/30 rounded px-1 py-1 sm:py-0.5 border border-transparent", cDesc.classe)}
                   />
                   {comGrupo && !derivada && (it.catalogoId || it.materiais ? (
                     <span className="inline-flex shrink-0 items-center rounded bg-surface-linha px-1.5 py-1 text-[10px] font-semibold leading-none text-ink-muted" data-grupo-item={it.grupo}>
@@ -570,10 +604,10 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
       <DestinoDoItem />
       <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
-        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
+        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
-          onClick={adicionarVazio}
+          onClick={() => adicionarLivre()}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700 hover:bg-primary-50 px-3 py-2 rounded-lg transition-colors"
         >
           <Plus className="w-4 h-4" /> Linha em branco
@@ -589,6 +623,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
 function BuscaCatalogo({
   catalogo,
   onSelect,
+  onLivre,
   placeholder,
   tabela,
   tabelaDoClienteId,
@@ -597,6 +632,8 @@ function BuscaCatalogo({
 }: {
   catalogo: CatalogoItem[];
   onSelect: (c: CatalogoItem) => void;
+  /** O que não está no cadastro entra como linha comum, com o texto já digitado */
+  onLivre: (descricao: string) => void;
   placeholder: string;
   tabela?: TabelaPrecoCliente | null;
   tabelaDoClienteId: string | null;
@@ -633,9 +670,12 @@ function BuscaCatalogo({
   const filtrados = [...mostrarTabela, ...mostrarGeral];
   const restantes = daTabela.length + geral.length - filtrados.length;
   const comGrupos = !!tabelaDoClienteId && daTabela.length > 0;
+  const digitado = query.trim();
+  const livre = digitado && !filtrados.some((c) => semAcento(c.nome) === q) ? digitado : "";
+  const usarLivre = () => { onLivre(digitado); setQuery(""); setAberto(false); };
 
   return (
-    <div className="flex-1 min-w-[240px]" ref={ref}>
+    <div className="flex-1 min-w-[240px]" ref={ref} onFocus={(e) => { if (e.target instanceof HTMLInputElement) subirAcimaDoTeclado(ref.current); }}>
       {/* Ícone, campo e lista na mesma caixa */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
@@ -643,7 +683,9 @@ function BuscaCatalogo({
           type="text"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
-          onFocus={() => setAberto(true)}
+          // Com erro, o foco que o salvar põe aqui não abre a lista: ela cobria a mensagem. O toque e a digitação abrem
+          onFocus={() => { if (!erroId) setAberto(true); }}
+          onClick={() => setAberto(true)}
           onKeyDown={(e) => {
             // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
             if (e.key === "Enter") {
@@ -687,9 +729,15 @@ function BuscaCatalogo({
                 {`Mais ${restantes}. ${q ? "Continue digitando" : "Digite o nome ou o código"} para achar.`}
               </p>
             )}
-            {/* Cadastro rápido no rodapé do dropdown */}
-            {cadastros.length > 0 && (
+            {/* Sem cadastro (só nesta lista) e o cadastro rápido, no rodapé do dropdown */}
+            {(cadastros.length > 0 || livre) && (
               <div className="sticky bottom-0 divide-y divide-surface-border border-t border-surface-border bg-surface-alt">
+                {livre && (
+                  <button type="button" onClick={usarLivre} data-item-livre
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-primary-600 hover:bg-primary-50">
+                    <Plus className="w-4 h-4 shrink-0" /><span className="min-w-0 break-words">Usar “{livre}” sem cadastrar</span>
+                  </button>
+                )}
                 {cadastros.map((c, i) => (
                   <BotaoCadastroRapido key={c.entidade.singular} cadastro={c} semItens={catalogo.length === 0} variosCadastros={cadastros.length > 1}
                     nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { setNovo({ i, nome }); setAberto(false); }} />
