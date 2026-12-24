@@ -10,6 +10,7 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem/abrir-linha";
 import { PLANILHA } from "@/lib/planilha";
+import { pisoDoConteudo } from "@/lib/listagem/caber";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
@@ -46,6 +47,13 @@ import {
  * fixas; Ctrl/⌘ + clique e o botão do meio abrem em nova aba; a linha entra no Tab e abre no Enter.
  * O link do número/nome continua existindo (botão direito › abrir em nova aba).
  */
+/**
+ * O texto que não quebra nem tem reticências próprias para na borda da coluna, e não por cima da vizinha. No papel sai inteiro.
+ * As reticências contam até o respiro da direita: sem ele (a vizinha tem o dela), a data que passava 4 px continua inteira.
+ * A cópia que mede as colunas (medirColunas) não tem a marca e guarda o respiro: as larguras não mudam.
+ */
+const NA_COLUNA = "overflow-x-clip text-ellipsis print:overflow-visible";
+const ATE_A_BORDA = "[table[data-tabela-planilha]_&]:pr-0";
 /**
  * Coluna presa à direita: fundo sólido (o conteúdo que rola por baixo não aparece) acompanhando a zebra, o realce do
  * mouse e a seleção da linha, com uma sombra fina na borda esquerda.
@@ -375,7 +383,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const pisoDe = (c: ColunaPro): number | undefined => {
     const l = larguraDesenho(c);
     if (c.fixa || c.semTitulo || c.encolhe === false || typeof l !== "number") return undefined;
-    return pisoDaColuna(c.titulo, l, { ordenavel: !!(c.ordenar && ordenacao), minimo: c.minimo, valor: c.alinhar === "direita" });
+    return pisoDaColuna(c.titulo, l, { ordenavel: !!(c.ordenar && ordenacao), minimo: c.minimo ?? pisoDoConteudo(c.titulo), valor: c.alinhar === "direita" });
   };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
@@ -794,7 +802,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                   } : undefined}
                   {...l.atributos}>
                   {visiveis.map((c) => (
-                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
+                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", !c.fixa && !c.grudada && cn(NA_COLUNA, (c.alinhar ?? "esquerda") === "esquerda" && ATE_A_BORDA), c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       title={l.titulos?.[c.id]} data-celula={c.id} data-fixa={c.fixa ? "" : undefined} data-grudada={c.grudada ? "" : undefined}>
                       {l.celulas[c.id]}
