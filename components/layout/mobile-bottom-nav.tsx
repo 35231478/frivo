@@ -4,7 +4,7 @@ import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { House, ClipboardList, CalendarDays, Users, Menu } from "lucide-react";
+import { House, ClipboardList, CalendarDays, Calculator, Users, Menu } from "lucide-react";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 
 // "Início" é a tela inicial da pessoa (/inicio decide: calendário, painel…, lib/inicio). Não acende sozinho: quem
@@ -16,15 +16,19 @@ const ITENS = [
   { href: "/clientes", icone: Users, label: "Clientes", modulo: "clientes" },
 ];
 
+const VENDEDOR = { href: "/orcamentos", icone: Calculator, label: "Orçamentos", modulo: "orcamentos" };
+
 /**
  * Menu inferior fixo do mobile (lg:hidden). O botão "Mais" abre o drawer lateral
  * via o evento global ouvido pelo MobileShell. Itens seguem o RBAC, como a gaveta (I3).
+ * Quem faz orçamento e não abre nem edita OS (o vendedor) tem Orçamentos no lugar da OS, que continua em Mais (24/12).
  */
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { pode } = usePermissoes();
   // A Agenda mostra as OS: pede também OS › Visualizar
-  const itens = ITENS.filter((i) => pode(i.modulo) && (i.modulo !== "calendario" || pode("ordens")));
+  const vende = pode("orcamentos", "criar") && !pode("ordens", "criar") && !pode("ordens", "editar");
+  const itens = ITENS.map((i) => (vende && i.modulo === "ordens" ? VENDEDOR : i)).filter((i) => pode(i.modulo) && (i.modulo !== "calendario" || pode("ordens")));
 
   return (
     <nav aria-label="Navegação principal" className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-surface-border safe-bottom">
