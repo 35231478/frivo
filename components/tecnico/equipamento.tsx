@@ -60,6 +60,7 @@ import { naoAtendido as ehNaoAtendido, proximoEquipamento, tudoNormalNoEquipamen
 import { MOTIVOS_NAO_ATENDIDO } from "@/lib/tecnico/motivos-nao-atendido";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
+import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
@@ -1058,6 +1059,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
   // Menos toques (22/12): o número vale já ao digitar (uma pausa curta de digitação), sem precisar sair do campo: o
   // "Falta 1" some com o número na tela. Campo vazio ou número inválido só contam ao sair do campo (com o aviso)
   const pausa = useRef<number | null>(null);
+  const campo = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (pausa.current) window.clearTimeout(pausa.current); }, []);
   const unidade = r?.unidade ?? item.unidade ?? "";
   const na = r?.status === "NAO_SE_APLICA";
@@ -1102,7 +1104,9 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
   function gravar() {
     if (pausa.current) { window.clearTimeout(pausa.current); pausa.current = null; }
     setFocado(false);
-    const n = lerNumero(texto);
+    // Só o sinal, sem número: campo vazio
+    if (texto.trim() === "-") setTexto("");
+    const n = lerNumero(texto.trim() === "-" ? "" : texto);
     if (Number.isNaN(n)) { setErro("Número inválido (use vírgula para decimais)."); return; }
     // A27: acima do limite o servidor recusaria ao subir (e a OS travaria): avisa já, sem pôr na fila
     if (n !== null && Math.abs(n) > VALOR_MAX_MEDICAO) { setErro(MSG_MEDICAO_GRANDE); return; }
@@ -1110,13 +1114,20 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
     if (n === (r?.valor ?? null)) return;
     onResponder({ valor: n });
   }
+  function sinal() {
+    const novo = trocarSinal(texto), n = lerNumero(novo);
+    // Digitando (ou vazio): o número grava pelo caminho de sempre; já gravado: troca na hora
+    if (focado || n === null || Number.isNaN(n)) { digitar(novo); campo.current?.focus(); return; }
+    setTexto(novo); setErro(null); onResponder({ valor: n });
+  }
   const opcoes = [...new Set([item.unidade, r?.unidade, ...UNIDADES_SUGERIDAS].filter(Boolean) as string[])];
   return (
     <div className="space-y-2" data-medicao>
       <p className="flex items-baseline justify-between gap-2 text-[15px] font-semibold text-ink leading-snug"><span className="min-w-0">{item.texto}</span><EtiquetaItem status={na ? "NAO_SE_APLICA" : null} /></p>
       <div className="flex gap-2">
         {/* "Próximo" no teclado: grava e já vai para a próxima medição (sem rolar nem tocar no campo) */}
-        <input type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={so || na} value={na ? "" : texto} placeholder={na ? "Não se aplica" : "0,0"}
+        {podeSerNegativa({ texto: item.texto, unidade, grandeza }) && <SinalDeMenos negativo={!na && texto.trim().startsWith("-")} desabilitado={so || na} onTrocar={sinal} />}
+        <input ref={campo} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={so || na} value={na ? "" : texto} placeholder={na ? "Não se aplica" : "0,0"}
           aria-label={`${item.texto} (${unidade})`} data-campo-medicao
           // T1 (19): número digitado e ainda não gravado (grava ao sair do campo; o voltar por gesto pergunta antes)
           data-rascunho={focado && texto.trim() !== atual ? true : undefined}
