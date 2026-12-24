@@ -3,7 +3,7 @@
 import { ErroDosClientes, useOpcoesDeClientes } from "@/components/clientes/filtro-cliente";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, FilePlus2, FileSpreadsheet, Printer, Search, Wrench } from "lucide-react";
+import { BarChart3, Check, FilePlus2, FileSpreadsheet, Printer, Search, Wrench } from "lucide-react";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -16,8 +16,9 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
-import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
+import { FILTRO_A_FATURAR, FILTRO_VENCENDO, lerSemResposta } from "@/lib/orcamentos/ciclo";
 import { cn, LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { NAO_ENCONTRADO, etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
@@ -146,13 +147,15 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   const limpar = () => navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...PARAMS_ATALHOS].map((k) => [k, null])));
 
   const imprimir: AcaoLista = { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) };
+  // O vendedor não vê o menu Financeiro: o relatório das vendas dele abre daqui
+  const situacao: AcaoLista = { id: "situacao", rotulo: "Situação e motivos dos perdidos", icone: BarChart3, href: URL_SITUACAO_ORCAMENTOS, separar: true, dados: { "data-situacao-orcamentos": "" } };
   const novoOrcamento: AcaoLista = { id: "novo-orcamento", rotulo: "Novo orçamento", icone: FilePlus2, href: "/orcamentos/novo", dados: { "data-novo-orcamento": "" } };
 
   return (
     <div className="space-y-3" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
-        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
+        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir, situacao]} soCelular={podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
         novo={podeCriar ? (podeVender ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />

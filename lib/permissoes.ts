@@ -492,6 +492,9 @@ export function moduloDaRota(pathname: string): string | null {
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)
   if (seg === "estoque" && segs[1] === "notas") return null;
+  // Exceção (24/12): Situação dos orçamentos mora nos relatórios do Financeiro, mas é de quem tem "Orçamentos › Visualizar"
+  // (com "Ver só os próprios"): o vendedor vê os motivos dos perdidos dele sem ver o financeiro. A página confere o mesmo.
+  if (seg === "financeiro" && segs[1] === "relatorios" && segs[2] === "situacao-orcamentos") return "orcamentos";
   // Exceção: Equipes › App do colaborador é de quem tem "Configurações › Gerenciar" — o endereço
   // mora em /equipes, mas não pede "Equipes › Visualizar". A página confere a ação sozinha.
   if (seg === "equipes" && segs[1] === "app-colaborador") return null;

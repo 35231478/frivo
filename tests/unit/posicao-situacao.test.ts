@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
 import { arquivoPosicao, hrefPosicao, ladoPosicaoDaUrl, montarPosicao, tabelaPosicao } from "@/lib/financeiro/posicao-contas";
 import { montarSituacaoContratos, situacaoDe, tabelaSituacaoContratos } from "@/lib/financeiro/situacao-contratos";
-import { montarSituacaoOrcamentos, tabelaSituacaoOrcamentos } from "@/lib/financeiro/situacao-orcamentos";
+import { montarSituacaoOrcamentos, motivosDosPerdidos, tabelaSituacaoOrcamentos } from "@/lib/financeiro/situacao-orcamentos";
 
 const HOJE = "2026-12-21";
 let n = 0;
@@ -96,7 +96,17 @@ describe("Situação dos orçamentos", () => {
     expect(s.orcamentos.map((x) => x.codigo)).toEqual(["C", "B", "A"]);
     expect(montarSituacaoOrcamentos({ orcamentos: [o("RASCUNHO", 1, "2026-01-01", "A")] }).aprovacao).toEqual({ quantidade: null, valor: null });
     const t = tabelaSituacaoOrcamentos(s, { rotuloPeriodo: "2026", arquivo: "x" });
-    expect(t.secoes.map((x) => x.titulo)).toEqual(["Por etapa", "Taxa de aprovação", "Orçamentos"]);
+    expect(t.secoes.map((x) => x.titulo)).toEqual(["Por etapa", "Taxa de aprovação", "Motivos dos perdidos", "Orçamentos"]);
     expect(t.secoes[1].linhas.map((l) => l.celulas)).toEqual([["Em quantidade", 50], ["Em valor", 99.8]]);
+  });
+  it("motivos dos perdidos: recusados pelo motivo (o mesmo texto soma junto), vencidos à parte e o resto em Outros", () => {
+    const m = (motivo: string | null, valor: number, etapa: any = "RECUSADO") => ({ etapa, valor, motivo });
+    expect(motivosDosPerdidos([m("Preço acima do orçado", 100), m("preço  acima do orçado.", 50.5), m(null, 10), m("ignorado", 9, "APROVADO"), m("não vale", 7, "EXPIRADO")])).toEqual([
+      { motivo: "Preço acima do orçado", quantidade: 2, valor: 150.5 }, { motivo: "Sem motivo informado", quantidade: 1, valor: 10 }, { motivo: "Venceu sem resposta", quantidade: 1, valor: 7 },
+    ]);
+    const muitos = motivosDosPerdidos(Array.from({ length: 12 }, (_, i) => m(`Motivo ${i}`, 12 - i)));
+    expect(muitos).toHaveLength(9);
+    expect(muitos.at(-1)).toEqual({ motivo: "Outros 4 motivos", quantidade: 4, valor: 10 });
+    expect(motivosDosPerdidos([m("x", 1, "ENVIADO")])).toEqual([]);
   });
 });

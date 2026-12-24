@@ -88,15 +88,19 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
     }
   });
 
-  it("aguardando o cliente: Cliente aprovou e Cliente recusou ficam em Mais ações; recusar pede confirmação", async () => {
-    vi.stubGlobal("confirm", vi.fn(() => true));
+  it("aguardando o cliente: Cliente aprovou e Cliente recusou ficam em Mais ações; recusar pede o motivo", async () => {
     await montar("VISUALIZADO");
     await clicar($("[data-mais-acoes]"));
     expect($$("[role=menuitem]").map((i) => (i.textContent ?? "").trim())).toEqual([
       "Gerar PDF ou imprimir", "Abrir o link do cliente", "Clonar orçamento", "Cliente aprovou", "Cliente recusou", "Cancelar orçamento", "Excluir",
     ]);
     await clicar($("[role=menuitem][data-marcar-recusado]"));
-    expect(chamadas.at(-1)).toMatchObject({ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "REPROVADO" } });
+    await clicar($("[data-confirmar-recusa-equipe]"));
+    expect($("[data-erro-recusa]")!.textContent).toContain("Informe o motivo da recusa.");
+    expect(chamadas.filter((c) => c.metodo === "PUT")).toEqual([]);
+    await clicar($('[data-motivo-recusa="Prazo não atende"]'));
+    await clicar($("[data-confirmar-recusa-equipe]"));
+    expect(chamadas.at(-1)).toMatchObject({ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "REPROVADO", motivo: "Prazo não atende" } });
     expect(nav.refresh).toBe(1);
     await clicar($("[data-mais-acoes]"));
     await clicar($("[role=menuitem][data-marcar-aprovado]"));
