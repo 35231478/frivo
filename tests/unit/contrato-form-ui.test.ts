@@ -755,6 +755,20 @@ describe("prazo de atendimento do contrato (em Atendimento)", () => {
     expect(enviado().prazosAtendimento).toHaveLength(5);
   });
 
+  it("contrato sem o ajuste de dia não útil gravado abre em Manter: vazio, o campo ia para Antecipar e salvar mudava os vencimentos", async () => {
+    const contrato = (ajusteFinsDeSemana: string | null) => ({
+      id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", ajusteFinsDeSemana,
+      dataInicio: new Date("2026-09-01T00:00:00"), dataFim: new Date("2027-08-31T00:00:00"), valorMensal: 900,
+      unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], prazosAtendimento: [],
+    });
+    for (const [gravado, naTela] of [[null, "MANTER"], ["POSTERGAR", "POSTERGAR"]] as const) {
+      await montar(undefined, contrato(gravado));
+      for (const b of $$("[data-dado='opcoes-avancadas'] button, [data-bloco='opcoes-avancadas'] button")) if (b.getAttribute("aria-expanded") === "false") await clicar(b);
+      expect($<HTMLSelectElement>("select[name='ajusteFinsDeSemana']")!.value).toBe(naTela);
+      act(() => root.unmount()); caixa.remove();
+    }
+  });
+
   it("edição: o contrato abre com o que tem gravado (por prioridade quando difere) e o horário comercial da empresa", async () => {
     const { ContratoForm } = await import("@/components/forms/contrato-form");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
