@@ -316,9 +316,9 @@ describe("menu ⋮ e detalhes", () => {
     await menu({ ...base });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     expect(ids).not.toContain("detalhes-lancamento");
-    expect(txt($('[data-menu-acoes] [data-item="editar"]'))).toBe("Editar");
-    expect(txt($('[data-menu-acoes] [data-item="detalhes"]'))).toBe("Ver detalhes");
-    expect(txt($('[data-menu-acoes] [data-item="excluir"]'))).toBe("Excluir");
+    expect(txt($('[data-menu-acoes] [data-item="editar"]'))).toBe("Editar lançamento");
+    expect(txt($('[data-menu-acoes] [data-item="detalhes"]'))).toBe("Ver detalhes do lançamento");
+    expect(txt($('[data-menu-acoes] [data-item="excluir"]'))).toBe("Excluir lançamento");
   });
 
   const DETALHE = {

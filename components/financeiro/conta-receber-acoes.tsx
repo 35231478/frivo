@@ -472,7 +472,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
           {(f) => somenteLeitura ? (
             <>
               {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
-              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes do lançamento"}</ItemMenu>
               {ehParcela && onAbrirConta && (
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
               )}
@@ -490,20 +490,20 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
               {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
-              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
+              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
               )}
               {conta.status === "PERDA" && (
                 <ItemMenu icone={RotateCcw} onClick={() => { f(); abrir("reverterPerda"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="reverter-perda">Reverter perda</ItemMenu>
               )}
-              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes do lançamento"}</ItemMenu>
               {ehParcela && onAbrirConta && (
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
               )}
               {/* A cópia abre a Nova receita preenchida (a mesma do Extrato); a parcela copia o lançamento dela */}
               <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>
-              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
+              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir lançamento"}</ItemMenu>
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
               )}
