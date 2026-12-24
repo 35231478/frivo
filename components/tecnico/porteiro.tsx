@@ -9,6 +9,7 @@
  * registro é guardado no aparelho e LIBERA na hora; o envio sobe sozinho quando o sinal volta (lib/checklist-diario/
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -150,7 +151,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const { modelo, veiculo } = resumo;
   const frequencia = frequenciaValida(resumo.frequencia);
 
-  const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: new Date().toISOString(), veiculoId: veiculo.id });
+  const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: agoraAcertado().toISOString(), veiculoId: veiculo.id });
 
   async function enviar() {
     setErro(""); setErroEnvio("");

@@ -77,8 +77,13 @@ describe("aviso ao técnico: atividade esquecida em andamento", () => {
     expect(expedienteDoDia(null, br("2026-11-14 10:00"))).toBeNull();
     expect(expedienteDoDia(JORNADA_PADRAO, br("2026-11-12 10:00"))).toEqual({ inicio: 480, fim: 1080 });
   });
-  it("começou em OUTRO DIA: avisa sempre (vence os outros motivos), mesmo pouco tempo depois", () => {
-    expect(sit("2026-11-11 23:30", "2026-11-12 00:30")).toEqual({ alerta: "outro-dia", minutos: 60 });
+  it("24/12, atendimento de madrugada: começar depois do expediente e atravessar a meia-noite não é esquecimento, até o limite", () => {
+    expect(sit("2026-11-12 22:00", "2026-11-12 23:50").alerta).toBeNull();
+    expect(sit("2026-11-11 22:00", "2026-11-12 01:59").alerta).toBeNull();
+    expect(sit("2026-11-11 22:00", "2026-11-12 02:00")).toEqual({ alerta: "outro-dia", minutos: 240 });
+  });
+  it("começou em OUTRO DIA: avisa ao passar do limite (vence os outros motivos)", () => {
+    expect(sit("2026-11-11 23:30", "2026-11-12 00:30").alerta).toBeNull();
     expect(sit("2026-11-11 08:00", "2026-11-12 19:00").alerta).toBe("outro-dia");
   });
   it("só EM_ANDAMENTO; sem início conhecido, nada", () => {
@@ -101,7 +106,8 @@ describe("concluir com tempo suspeito", () => {
   it("suspeito: passou do limite ou virou o dia", () => {
     expect(tempoSuspeito(br("2026-11-12 08:00"), br("2026-11-12 11:59"), 4)).toBe(false);
     expect(tempoSuspeito(br("2026-11-12 08:00"), br("2026-11-12 12:00"), 4)).toBe(true);
-    expect(tempoSuspeito(br("2026-11-11 23:50"), br("2026-11-12 00:10"), 4)).toBe(true);
+    expect(tempoSuspeito(br("2026-11-11 23:50"), br("2026-11-12 00:10"), 4)).toBe(false); // só atravessou a meia-noite
+    expect(tempoSuspeito(br("2026-11-11 17:00"), br("2026-11-12 07:30"), 4)).toBe(true);
     expect(tempoSuspeito(br("2026-11-12 08:00"), br("2026-11-12 13:00"), 6)).toBe(false);
     expect(tempoSuspeito(null, br("2026-11-12 13:00"), 4)).toBe(false);
   });

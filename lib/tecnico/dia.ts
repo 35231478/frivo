@@ -191,7 +191,9 @@ export const ondeMeuDia = async (empresaId: string, tecnicoId: string, agora = n
       atividadesDoTecnico(tecnicoId),
       // Em andamento entra com QUALQUER data — também sem data ou marcada para depois (começou e falta concluir); antes,
       // `dataAgendada < hoje` deixava a sem data fora do Meu dia (e o chat a oferecia)
-      { OR: [{ dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO" }, ...(chegou.length ? [{ id: { in: chegou } }] : [])] },
+      { OR: [{ dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO" }, ...(chegou.length ? [{ id: { in: chegou } }] : []),
+        // 24/12: a das 22h concluída à 1h40 é serviço feito hoje; sumia da tela assim que o técnico concluía
+        { status: "CONCLUIDA", concluidaEm: { gte: inicio, lt: fim } }] },
     ],
   };
 };
