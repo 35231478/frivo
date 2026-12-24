@@ -4,14 +4,16 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAgendaViva } from "@/components/calendario/usar-agenda-viva";
 
 /**
  * Atualizar o calendário: busca de novo as OS do período que está na tela (os filtros, o mês e a
- * visão ficam como estão). Enquanto busca, o ícone gira e o botão não aceita outro clique.
+ * visão ficam como estão). A mudança de outra pessoa entra sozinha (usar-agenda-viva). Enquanto busca, o ícone gira e o botão não aceita outro clique.
  */
-export function AtualizarCalendario() {
+export function AtualizarCalendario({ de, ate, versao }: { /** O período na tela (AAAA-MM-DD) */ de: string; ate: string; versao: string }) {
   const router = useRouter();
   const [buscando, iniciar] = useTransition();
+  useAgendaViva({ de, ate, versao, atualizar: () => iniciar(() => router.refresh()) });
   return (
     <button
       type="button"

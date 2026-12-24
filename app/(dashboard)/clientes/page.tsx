@@ -49,7 +49,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", marcadorId = "", perfil = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", marcadorId = "", perfil = "", relatorio = "" } = sp;
   const { cidade = "", uf = "", pais = "", pessoa = "", ie = "", im = "", codigo = "", cadastroDe = "", cadastroAte = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
@@ -70,16 +70,16 @@ export default async function ClientesPage({
   // para calcular um por um. A situação (?inativos=) é a parte da faixa: Ativo (o padrão), Inativo ou Todos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
-  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, marcadorId, perfil, cidade, uf, pais, pessoa, ie, im, codigo, cadastroDe, cadastroAte };
+  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, marcadorId, perfil, cidade, uf, pais, pessoa, ie, im, codigo, cadastroDe, cadastroAte, relatorio };
   const comFiltro = Object.entries(filtroSp).some(([k, v]) => k !== "perfil" && v);
-  const { where } = whereClientes(empresaId, filtroSp, semAcento, ve);
+  const { where } = whereClientes(empresaId, filtroSp, semAcento, ve, filtroOrdens(session.user));
   // A mesma busca e situação, sem a aba: a contagem de cada aba
-  const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
+  const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true }, filtroOrdens(session.user));
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
   // existem no cliente (segmento, marcador, situação financeira) deixam esses de fora.
   const whereAvulsos = ve.fornecedores ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, filtroSp)) : null;
   // A faixa Ativo, Inativo e Todos: a aba e os filtros de agora, nas duas situações
-  const { where: whereSituacoes } = whereClientes(empresaId, { ...filtroSp, inativos: "todos" }, semAcento, ve);
+  const { where: whereSituacoes } = whereClientes(empresaId, { ...filtroSp, inativos: "todos" }, semAcento, ve, filtroOrdens(session.user));
   const avulsosSituacoes = ve.fornecedores && abaTemFornecedoresAvulsos(aba, ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, { ...filtroSp, inativos: "todos" })) : null;
 
   const incluir = {
