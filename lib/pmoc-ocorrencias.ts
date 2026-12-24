@@ -35,7 +35,7 @@ export const TAMANHO_MAX_ANEXO_OCORRENCIA = 3 * 1024 * 1024;
 export const MSG_ANEXO_GRANDE = "Anexo acima de 3 MB. Envie um arquivo menor.";
 export const MSG_ANEXO_TIPO = "O anexo deve ser foto (JPG ou PNG) ou PDF.";
 export const DESCRICAO_MAX = 2000;
-export const ROTULO_GERAL = "Geral da unidade";
+export const ROTULO_GERAL = "Geral do local";
 
 /* ───────── o que a tela recebe ───────── */
 

@@ -196,7 +196,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(p.json.analise.resumo).toMatchObject({ criar: 4, erros: 0, avisos: 3 });
     expect(linhaDa(p, 2).avisos.join(" ")).toMatch(/Sem nº de série nem patrimônio\/TAG: reimportar esta linha cria outro equipamento\..*Possível repetido, já cadastrado neste local: Midea MPT-60 5 TR \(Auditório\), sem série/);
     expect(linhaDa(p, 3).avisos).toEqual(["Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento."]);
-    expect(linhaDa(p, 4).avisos.join(" ")).toMatch(/Igual à linha 3 \(mesmo cliente, unidade, marca, modelo e capacidade\)/);
+    expect(linhaDa(p, 4).avisos.join(" ")).toMatch(/Igual à linha 3 \(mesmo cliente, local, marca, modelo e capacidade\)/);
     expect(linhaDa(p, 5).avisos).toBeUndefined();
 
     const r = await confirmar(planilha);
@@ -308,7 +308,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
   it("a gravação confere a unidade de novo no cliente e na empresa", async () => {
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = (n: number, unidadeId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId: "c1", unidadeId, marca: "Z", modelo: "Z", tipoRef: "e:OUTRO" } });
-    await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): A unidade desta linha não foi encontrada no cliente (na sua empresa). Nada foi gravado.");
+    await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): O local desta linha não foi encontrado no cliente. Nada foi gravado.");
     expect(await prisma.equipamento.count({ where: { marca: "Z" } })).toBe(0);
   });
 

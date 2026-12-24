@@ -137,7 +137,7 @@ describe("PMOC › aba Ocorrências no editor", () => {
     await abrirEditor({ abaInicial: "ocorrencias" });
     expect($("[role=tab][data-aba='ocorrencias']")!.getAttribute("aria-selected")).toBe("true");
     await clicar($("[data-nova-ocorrencia]"));
-    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral da unidade", "AC-001 · Split da recepção", "Daikin FTXS35"]);
+    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral do local", "AC-001 · Split da recepção", "Daikin FTXS35"]);
   });
 
   it("o número da aba acompanha cada mudança (resolver tira um)", async () => {
@@ -172,7 +172,7 @@ describe("PMOC › Ocorrências: a lista", () => {
     expect(naLista()).toEqual(["vazamento", "ruido", "filtro", "corrosao"]);
     const campos = (id: string) => ["data-ocorrencia", "equipamento-ocorrencia", "descricao-ocorrencia"].map((c) => texto(linha(id)!.querySelector(`[data-${c}]`))).concat(texto(linha(id)!.querySelector("[data-gravidade]")), texto(linha(id)!.querySelector("[data-pilula-situacao]")));
     expect(campos("vazamento")).toEqual(["10/11/2026", "AC-001 · Split da recepção", "Vazamento de água na bandeja", "Alta", "Aberta"]);
-    expect(campos("ruido")).toEqual(["07/11/2026", "Geral da unidade", "Ruído anormal no compressor", "Crítica", "Em andamento"]);
+    expect(campos("ruido")).toEqual(["07/11/2026", "Geral do local", "Ruído anormal no compressor", "Crítica", "Em andamento"]);
     expect(campos("filtro")).toEqual(["02/11/2026", "AC-002 · Split UTI 1", "Filtro danificado", "Média", "Resolvida em 04/11/2026"]);
     expect(campos("corrosao")).toEqual(["23/10/2026", "CH-001 · Chiller central", "Corrosão na base", "Baixa", "Aberta"]);
     expect(texto(linha("filtro")!.querySelector("[data-resolucao-ocorrencia]"))).toBe("Resolução: Trocado por um filtro novo");
@@ -253,7 +253,7 @@ describe("PMOC › Ocorrências: registrar", () => {
     expect(texto($("[role=dialog] h2, [role=dialog] h3") ?? $(M)!.parentElement!.parentElement)).toContain("Nova ocorrência");
     expect(valor(`${M} input[aria-label='Data da ocorrência']`)).toBe("12/11/2026");
     expect([valor(`${M} select[aria-label='Equipamento']`), valor(`${M} select[aria-label='Situação da ocorrência']`), valor(`${M} select[aria-label='OS onde foi detectada']`)]).toEqual(["", "ABERTA", ""]);
-    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral da unidade", "AC-001 · Split da recepção", "AC-002 · Split UTI 1"]);
+    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral do local", "AC-001 · Split da recepção", "AC-002 · Split UTI 1"]);
     expect(opcoes(`${M} select[aria-label='Situação da ocorrência']`)).toEqual(["Aberta", "Em andamento", "Resolvida"]);
     expect(opcoes(`${M} select[aria-label='OS onde foi detectada']`)).toEqual(["Nenhuma", "OS-102 · Limpeza Química", "OS-101"]);
     expect($$(`${M} [data-gravidade-opcao]`).map((b) => [texto(b), b.getAttribute("aria-checked")])).toEqual([["Baixa", "false"], ["Média", "false"], ["Alta", "false"], ["Crítica", "false"]]);
@@ -465,7 +465,7 @@ describe("PMOC › Ocorrências: editar", () => {
     await abrir([CORROSAO, oc("antiga", { ordemServico: { id: "os-velha", numero: "OS-007" } })]);
     await clicar(linha("corrosao")!.querySelector("[data-editar]"));
     expect(valor(`${M} select[aria-label='Equipamento']`)).toBe("q3");
-    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral da unidade", "AC-001 · Split da recepção", "AC-002 · Split UTI 1", "CH-001 · Chiller central (fora do plano)"]);
+    expect(opcoes(`${M} select[aria-label='Equipamento']`)).toEqual(["Geral do local", "AC-001 · Split da recepção", "AC-002 · Split UTI 1", "CH-001 · Chiller central (fora do plano)"]);
     await clicar($$(`${M} button`).find((b) => texto(b) === "Cancelar"));
     await clicar(linha("antiga")!.querySelector("[data-editar]"));
     expect(valor(`${M} select[aria-label='OS onde foi detectada']`)).toBe("os-velha");
@@ -488,7 +488,7 @@ describe("PMOC › Ocorrências: resolver e reabrir", () => {
   it("RESOLVER: o diálogo diz qual é, propõe hoje, e manda a data e o que foi feito; a linha passa a 'Resolvida em …'", async () => {
     await abrir();
     await clicar(linha("ruido")!.querySelector("[data-resolver]"));
-    expect(texto($(`${R} p`))).toBe("Geral da unidade · 07/11/2026 · Ruído anormal no compressor");
+    expect(texto($(`${R} p`))).toBe("Geral do local · 07/11/2026 · Ruído anormal no compressor");
     expect(valor(`${R} input[aria-label='Data da resolução']`)).toBe("12/11/2026");
     await digitar(`${R} input[aria-label='Data da resolução']`, "06/11/2026");
     await clicar($("[data-confirmar-resolver]"));

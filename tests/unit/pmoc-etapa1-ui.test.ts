@@ -262,10 +262,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("o servidor recusou no campo: a mensagem cai no campo certo, a faixa repete e nada navega", async () => {
-    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "A unidade/local não pertence a este cliente.", campos: { unidadeId: "A unidade/local não pertence a este cliente." } } };
+    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "O local não é deste cliente. Escolha outro.", campos: { unidadeId: "O local não é deste cliente. Escolha outro." } } };
     await preencherNovo();
     await clicar(botao("Criar PMOC"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("A unidade/local não pertence a este cliente.");
+    expect(texto($("[data-erro-pmoc]"))).toBe("O local não é deste cliente. Escolha outro.");
     expect(comErro()).toEqual(["unidadeId"]);
     expect(navegacao.push).not.toHaveBeenCalled();
   });

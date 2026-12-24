@@ -267,8 +267,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     ]), "previa");
     const e = errosDe(r);
     expect(e[2]).toMatch(/nenhum cliente com o documento 45\.723\.174\/0001-10 nesta empresa/);
-    expect(e[3]).toMatch(/“Filial Sul” não é uma unidade ativa deste cliente/);
-    expect(e[4]).toMatch(/“Filial Norte” não é uma unidade ativa deste cliente/);
+    expect(e[3]).toMatch(/“Filial Sul” não é um local ativo deste cliente/);
+    expect(e[4]).toMatch(/“Filial Norte” não é um local ativo deste cliente/);
     // O número que já existe é comparado: aqui o tipo e o início mudaram (igual ficaria de fora)
     expect(e[5]).toMatch(/o ct-2026-001 já está no Frivo e mudou: tipo: Instalação no Frivo, Manutenção Preventiva na planilha; início: 01\/01\/2026 no Frivo, 01\/02\/2026 na planilha\. A planilha não altera contrato/);
     expect(e[6]).toBeUndefined();
@@ -287,7 +287,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     // A gravação confere de novo: unidade que não é do cliente (dados adulterados ou trocados depois da análise) não entra
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = { linha: 2, status: "criar", rotulo: "x", erros: [], valores: {}, dados: { clienteId: "cA", tipo: "INSTALACAO", situacao: "ATIVO", dataInicio: "2026-02-01", periodicidade: "MENSAL", unidadeIds: ["uB"] } };
-    await expect(gravarImportacao("contratos", { linhas: [linha], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (x): unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo. Nada foi gravado.");
+    await expect(gravarImportacao("contratos", { linhas: [linha], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (x): unidades: um dos locais não é mais deste cliente. Gere a prévia de novo. Nada foi gravado.");
     expect(await prisma.contrato.count({ where: { tipo: "INSTALACAO", numero: { not: "CT-2026-001" } } })).toBe(0);
   });
 
@@ -312,7 +312,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     ], "pmoc.csv"));
     expect(r.json).toMatchObject({ criados: 2 });
     const e = errosDe(r);
-    expect(e[4]).toMatch(/o mesmo plano na mesma unidade já está na linha 2/);
+    expect(e[4]).toMatch(/o mesmo plano no mesmo local já está na linha 2/);
     expect(e[5]).toMatch(/nenhum equipamento ativo deste cliente com a série “SN-003”/);
     expect(e[6]).toMatch(/nenhum equipamento ativo deste cliente com a série “SN-004”/);
     expect(e[7]).toMatch(/data_expiracao: precisa ser depois da data de início/);

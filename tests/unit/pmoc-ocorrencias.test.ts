@@ -28,7 +28,7 @@ describe("ocorrência do PMOC: validação do que chega", () => {
   it("gravidades e situações: as quatro e as três, com os nomes que a tela mostra", () => {
     expect(GRAVIDADES.map((g) => LABELS_GRAVIDADE[g])).toEqual(["Baixa", "Média", "Alta", "Crítica"]);
     expect(SITUACOES.map((s) => LABELS_SITUACAO[s])).toEqual(["Aberta", "Em andamento", "Resolvida"]);
-    expect(ROTULO_GERAL).toBe("Geral da unidade");
+    expect(ROTULO_GERAL).toBe("Geral do local");
   });
 
   it("o mínimo: data, descrição e gravidade; nasce ABERTA, sem equipamento (geral), sem OS e sem resolução", () => {
@@ -196,11 +196,11 @@ describe("ocorrência do PMOC: textos", () => {
 
   it("linha do histórico: gravidade, equipamento (ou geral) e a descrição numa linha, cortada em 200", () => {
     expect(detalheDaOcorrencia({ gravidade: "ALTA", descricao: "Vazamento  de água\nna bandeja ", equipamento: "AC-001 · Split da recepção" })).toBe("Alta · AC-001 · Split da recepção — Vazamento de água na bandeja");
-    expect(detalheDaOcorrencia({ gravidade: "CRITICA", descricao: "Ruído anormal", equipamento: null })).toBe("Crítica · Geral da unidade — Ruído anormal");
+    expect(detalheDaOcorrencia({ gravidade: "CRITICA", descricao: "Ruído anormal", equipamento: null })).toBe("Crítica · Geral do local — Ruído anormal");
     const longa = detalheDaOcorrencia({ gravidade: "BAIXA", descricao: "x".repeat(500) });
     expect(longa).toHaveLength(200);
     expect(longa.endsWith("…")).toBe(true);
-    expect(detalheDaOcorrencia({ gravidade: "BAIXA", descricao: "x".repeat(200 - "Baixa · Geral da unidade — ".length) })).toHaveLength(200); // no limite, inteira
+    expect(detalheDaOcorrencia({ gravidade: "BAIXA", descricao: "x".repeat(200 - "Baixa · Geral do local — ".length) })).toHaveLength(200); // no limite, inteira
   });
 
   it("o que o histórico registra: registrada, resolvida, reaberta, alterada, excluída e restaurada", () => {
@@ -243,7 +243,7 @@ describe("documento do PMOC: a seção de ocorrências", () => {
     expect(m.ocorrencias).toEqual([
       { data: "23/10/2026", equipamento: "Carrier 30XA", descricao: "Corrosão na base", resolucao: "", gravidade: "Média", situacao: "Em andamento" },
       { data: "07/11/2026", equipamento: "AC-001 · Split da recepção", descricao: "Filtro danificado", resolucao: "", gravidade: "Baixa", situacao: "Resolvida em 08/11/2026" },
-      { data: "07/11/2026", equipamento: "Geral da unidade", descricao: "Ruído anormal no compressor", resolucao: "Coxins do compressor trocados", gravidade: "Crítica", situacao: "Resolvida em 11/11/2026" },
+      { data: "07/11/2026", equipamento: "Geral do local", descricao: "Ruído anormal no compressor", resolucao: "Coxins do compressor trocados", gravidade: "Crítica", situacao: "Resolvida em 11/11/2026" },
       { data: "12/11/2026", equipamento: "AC-001 · Split da recepção", descricao: "Vazamento de água na bandeja da evaporadora", resolucao: "", gravidade: "Alta", situacao: "Aberta" },
     ]);
     expect(m.resumoOcorrencias).toBe("4 ocorrências: 1 aberta, 1 em andamento e 2 resolvidas");
@@ -265,7 +265,7 @@ describe("documento do PMOC: a seção de ocorrências", () => {
       "6. Ocorrências", "Não conformidades encontradas na manutenção dos equipamentos do plano. 4 ocorrências: 1 aberta, 1 em andamento e 2 resolvidas.",
       "Data", "Equipamento", "Descrição", "Gravidade", "Situação",
       "23/10/2026", "Carrier 30XA", "Corrosão na base", "Média", "Em andamento",
-      "07/11/2026", "Geral da unidade", "Ruído anormal no compressor", "Resolução: Coxins do compressor trocados", "Crítica", "Resolvida em", "11/11/2026",
+      "07/11/2026", "Geral do local", "Ruído anormal no compressor", "Resolução: Coxins do compressor trocados", "Crítica", "Resolvida em", "11/11/2026",
       "12/11/2026", "Vazamento de água na bandeja", "Alta", "Aberta",
     ]) expect(texto.replace(/\n/g, " "), trecho).toContain(trecho);
     expect(texto).not.toContain("Texto que sobrou de antes"); // resolução de ocorrência que não está resolvida não sai

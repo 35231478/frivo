@@ -116,7 +116,7 @@ describe("equipamentos (motor)", () => {
     const cab = ["cnpj_cpf", "tipo", "marca", "modelo", "capacidade", "numero_serie"];
     const a = analisar([cab, [CNPJ, "split", "LG", "S4", "9000", ""], [CNPJ, "split", "lg", "s4", "9.000 btu", ""], [CNPJ, "split", "LG", "S4", "9000", "SER-1"], [CNPJ, "split", "LG", "S4", "", ""]], E, ctx());
     expect(a.resumo).toMatchObject({ criar: 4, erros: 0, avisos: 3 });
-    expect(a.linhas[1].avisos).toContain("Igual à linha 2 (mesmo cliente, unidade, marca, modelo e capacidade): confira se não é o mesmo equipamento.");
+    expect(a.linhas[1].avisos).toContain("Igual à linha 2 (mesmo cliente, local, marca, modelo e capacidade): confira se não é o mesmo equipamento.");
     expect(a.linhas[2].avisos).toBeUndefined();
     expect(a.linhas[3].avisos).toEqual(["Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento."]);
   });

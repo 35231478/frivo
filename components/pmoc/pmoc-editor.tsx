@@ -104,7 +104,7 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
   if (s === "COBERTO") return null;
   const outro = s === "OUTRO_CLIENTE";
   return (
-    <span data-selo-no-plano={s} title={outro ? "Está numa unidade de outro cliente: não gera OS nem entra no documento deste plano. Exclua-o daqui." : "Inativo: não gera OS nem entra no documento."}
+    <span data-selo-no-plano={s} title={outro ? "Está em um local de outro cliente: não gera OS nem entra no documento. Exclua-o deste plano." : "Inativo: não gera OS nem entra no documento."}
       className={cn("text-[10px] px-1 rounded whitespace-nowrap", outro ? "bg-atencao-claro text-atencao-texto font-semibold" : "text-ink-muted bg-surface-linha", className)}>
       {outro ? "outro cliente" : "inativo"}
     </span>

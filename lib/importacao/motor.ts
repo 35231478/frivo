@@ -491,7 +491,7 @@ export function resumoDasLinhas(linhas: LinhaAnalisada[]): Analise["resumo"] {
 const TIPOS_CHAVE: Record<string, string> = {
   id: "id_sistema", cod: "código", doc: "CNPJ/CPF", nome: "nome", serie: "nº de série", pat: "patrimônio/TAG", orig: "código de origem",
   // Cadastros que vivem DENTRO de um cliente: a chave é "<id do cliente>|<valor>"
-  un: "nome de unidade no mesmo cliente", ctmail: "e-mail no mesmo cliente", ctnome: "nome no mesmo cliente",
+  un: "nome de local no mesmo cliente", ctmail: "e-mail no mesmo cliente", ctnome: "nome no mesmo cliente",
   // Receitas (lib/importacao/receitas): com código de referência e sem
   ref: "cliente, código de referência e vencimento", rec: "cliente, descrição, vencimento e valor",
   // Despesas (lib/importacao/despesas): com código de referência e sem

@@ -142,7 +142,7 @@ describe("o modelo do relatório", () => {
     ] }), "2027-02");
     expect(r.ocorrencias.map((o) => [o.data, o.equipamento, o.descricao, o.situacao, o.os])).toEqual([
       ["03/02/2027", "AC-001 · Split q1", "Filtro danificado\nResolução: Filtro novo", "Resolvida em 04/02/2027", "—"], // registrada à mão: sem OS
-      ["28/02/2027", "Geral da unidade", "Bandeja corroída", "Em andamento", "OS-14"], // a OS de origem
+      ["28/02/2027", "Geral do local", "Bandeja corroída", "Em andamento", "OS-14"], // a OS de origem
     ]);
     expect(r.ocorrenciasAbertas.map((o) => o.descricao)).toEqual(["Ruído no compressor"]);
   });

@@ -154,8 +154,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 5 — lotes e desfazer (PostgreSQL
     expect(p.apagar.map((i: any) => i.entidade)).toEqual(["unidades", "clientes"]);
     expect(motivosDe(p, "Mercado Beta (fictício)")).toBe("interações: 1");
     expect(motivosDe(p, "Escola Gama (fictícia)")).toMatch(/alterado depois desta importação/);
-    expect(motivosDe(p, "Principal — Mercado Beta (fictício)")).toBe("é a unidade principal de um cliente que fica");
-    expect(motivosDe(p, "Principal — Escola Gama (fictícia)")).toBe("é a unidade principal de um cliente que fica");
+    expect(motivosDe(p, "Principal — Mercado Beta (fictício)")).toBe("é o local principal de um cliente que fica");
+    expect(motivosDe(p, "Principal — Escola Gama (fictícia)")).toBe("é o local principal de um cliente que fica");
     expect(p.atualizados).toEqual([]);
     // O lote que só atualizou: nada a apagar, só a lista
     const p2 = (await previa(soAtualizou.id)).json;
