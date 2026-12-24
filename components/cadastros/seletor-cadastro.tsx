@@ -140,6 +140,8 @@ export function SeletorCadastro({
   const [modal, setModal] = useState(false);
   // O modal aberto pelo botão do cadastro sugerido (com os valores dele) ou pelo "+ Novo…" da lista (em branco)
   const [comSugestao, setComSugestao] = useState(false);
+  // O que foi pesquisado sem achar já vai no nome do cadastro novo
+  const [pesquisado, setPesquisado] = useState("");
   // Itens editados aqui quando a página trouxe a lista pronta (o que foi salvo vale sobre o que veio)
   const [editados, setEditados] = useState<Record<string, ItemCadastro>>({});
   const [editando, setEditando] = useState(false);
@@ -209,7 +211,7 @@ export function SeletorCadastro({
           ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, icone: iconeDoItem(entidade, o.item), atributos: { "data-inativo": o.inativo ? "" : undefined } })),
           ...(carregando ? [] : adicionais ?? []),
         ]}
-        acao={(comCriar || comConta) && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => { setComSugestao(false); setModal(true); } } : undefined}
+        acao={(comCriar || comConta) && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: (texto) => { setComSugestao(false); setPesquisado(texto); setModal(true); } } : undefined}
         onChange={(v) => onChange(v, opcoes.find((o) => o.valor === v)?.item ?? null)}
       />
       {comEditar && (
@@ -248,7 +250,7 @@ export function SeletorCadastro({
           aberto={modal} onFechar={() => setModal(false)}
           titulo={`${def.feminino ? "Nova" : "Novo"} ${def.singular}`}
           contexto={comSugestao ? cadastroSugerido?.contexto : undefined}
-          valoresIniciais={comSugestao ? cadastroSugerido?.valores : undefined}
+          valoresIniciais={comSugestao ? cadastroSugerido?.valores : pesquisado ? { nome: pesquisado } : undefined}
           campos={camposRapidos(def)} criar={criar} linkCadastroCompleto={def.rota}
           onCriado={(o) => {
             setModal(false);

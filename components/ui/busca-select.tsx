@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { cn } from "@/lib/utils";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
+import { cursorNoFim, ehDigitacao, seguirParaOProximo } from "@/components/ui/proximo-campo";
 
 export interface OpcaoBusca {
   value: string;
@@ -38,8 +39,8 @@ interface BuscaSelectProps {
   disabled?: boolean;
   /** Rótulo para o leitor de tela (o <label> da tela, quando existe, já basta) */
   rotulo?: string;
-  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido */
-  acao?: { rotulo: string; onClick: () => void };
+  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido, com o que foi pesquisado sem achar */
+  acao?: { rotulo: string; onClick: (pesquisado: string) => void };
   /** `data-*` do campo (os testes de cada tela usam) */
   atributos?: Record<string, string | boolean | undefined>;
   id?: string;
@@ -60,7 +61,8 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  * item de um cadastro que cresce (produto, cliente, equipamento, unidade, fornecedor, OS…).
  *
  * - digitar filtra a lista (sem acento e sem caixa: "jose" acha "José");
- * - teclado inteiro: ↓ abre, ↑ ↓ andam, Enter escolhe, Esc fecha e devolve o foco ao campo, Tab sai;
+ * - teclado inteiro: a primeira letra (ou ↓) abre, ↑ ↓ andam até o "＋ Novo …", Enter escolhe e segue para o próximo
+ *   campo, Esc fecha e devolve o foco ao campo, Tab sai, Delete limpa;
  * - celular: a lista ocupa a largura do campo e o campo de busca já vem com o foco;
  * - `acao` põe "＋ Novo …" no pé da lista, para criar sem sair da tela;
  * - lista grande desenha as primeiras 60 e diz quantas ficaram de fora (a busca aperta).
@@ -102,14 +104,20 @@ export function BuscaSelect({
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;
 
+  // A última posição do teclado: o "＋ Novo …" no pé, quando há; senão a última opção
+  const ultimo = Math.max(0, visiveis.length - (acao ? 0 : 1));
+  const naAcao = !!acao && !carregando && ativo === visiveis.length;
   // a opção em foco nunca fica fora da lista nem fora da janela rolável
-  useEffect(() => { if (ativo >= visiveis.length) setAtivo(Math.max(0, visiveis.length - 1)); }, [ativo, visiveis.length]);
+  useEffect(() => { if (ativo > ultimo) setAtivo(ultimo); }, [ativo, ultimo]);
   useEffect(() => {
     if (!aberto) return;
     listaRef.current?.querySelector<HTMLElement>(`[data-opcao-ativa="true"]`)?.scrollIntoView({ block: "nearest" });
   }, [aberto, ativo]);
 
-  const escolher = (v: string) => { onChange(v); fechar(true); };
+  // Pelo Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, fica neste
+  const escolher = (v: string, peloTeclado = false) => { onChange(v); fechar(true); if (peloTeclado) seguirParaOProximo(ref.current); };
+  // O foco volta ao campo antes de a janela abrir: é para ele que ela devolve ao fechar
+  const abrirAcao = () => { const pesquisado = visiveis.length ? "" : query.trim(); fechar(true); acao?.onClick(pesquisado); };
   // Dentro de um FormField com erro: borda vermelha + aria-invalid + aria-describedby
   const campo = useCampo();
   // Dentro de um Controller o id do rótulo não chega como prop: vem do FormField (o rótulo vira o nome do seletor)
@@ -118,20 +126,23 @@ export function BuscaSelect({
   function teclado(e: React.KeyboardEvent) {
     if (disabled) return;
     if (!aberto) {
-      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); setAberto(true); }
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); setAberto(true); }
+      else if (ehDigitacao(e)) { e.preventDefault(); setQuery(e.key); setAberto(true); }
+      else if (e.key === "Delete" && value) { e.preventDefault(); onChange(""); }
       return;
     }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(true); return; }
-    if (e.key === "Tab") { fechar(); return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(i + 1, visiveis.length - 1)); return; }
+    // O foco volta ao botão antes de sair: o Tab segue dele, para a frente ou para trás, na ordem da tela
+    if (e.key === "Tab") { fechar(true); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(i + 1, ultimo)); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); setAtivo((i) => Math.max(i - 1, 0)); return; }
     if (e.key === "Home") { e.preventDefault(); setAtivo(0); return; }
     if (e.key === "End") { e.preventDefault(); setAtivo(Math.max(0, visiveis.length - 1)); return; }
     if (e.key === "Enter") {
       e.preventDefault();
       const o = visiveis[ativo];
-      if (o) escolher(o.value);
-      else if (acao && !q) { fechar(); acao.onClick(); }
+      if (o) escolher(o.value, true);
+      else if (naAcao) abrirAcao();
     }
   }
 
@@ -173,7 +184,7 @@ export function BuscaSelect({
           <div className="p-2 border-b border-surface-border relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
             <input
-              autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setAtivo(0); }}
+              autoFocus onFocus={cursorNoFim} value={query} onChange={(e) => { setQuery(e.target.value); setAtivo(0); }}
               placeholder="Pesquisar…" aria-label="Pesquisar na lista" data-campo-busca
               className="w-full bg-surface-alt rounded-md pl-8 pr-2 py-1.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
             />
@@ -218,8 +229,8 @@ export function BuscaSelect({
             )}
           </div>
           {acao && (
-            <button type="button" onClick={() => { fechar(); acao.onClick(); }} data-acao-busca
-              className="w-full flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-acento border-t border-surface-border hover:bg-primary-50/50">
+            <button type="button" onClick={abrirAcao} data-acao-busca data-opcao-ativa={naAcao || undefined}
+              className={cn("w-full flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-acento border-t border-surface-border hover:bg-primary-50/50", naAcao && "bg-primary-50")}>
               <Plus className="w-3.5 h-3.5" /> {acao.rotulo}
             </button>
           )}
