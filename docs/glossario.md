@@ -10,6 +10,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 
 | Use | No lugar de | Observação |
 |---|---|---|
+| Versão (do orçamento) | Revisão, Cópia | Os itens, os valores e o desconto do orçamento guardados em um momento: "Guardar versão", "Comparar versões", "Restaurar". "Versão atual" é o orçamento como está. Clonar cria outro orçamento. |
 | Local | Endereço, Unidade, Local de atendimento | O lugar do cliente onde o serviço acontece. "Endereço" continua só como o campo de rua dentro do Local. |
 | Obra | Projeto | O trabalho com etapas, custo e entrega. |
 | Agenda | Calendário | A tela das atividades por dia, semana e mês. |

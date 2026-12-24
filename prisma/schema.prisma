@@ -5789,7 +5789,7 @@ model OrcamentoVersao {
   /// 1, 2, 3... por orçamento
   numero      Int
   nome        String
-  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "REABRIR" (a enviada que voltou a rascunho) | "MANUAL"
   origem      String
   /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
   dados       Json
