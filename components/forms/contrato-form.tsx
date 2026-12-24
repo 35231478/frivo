@@ -333,7 +333,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
+          // Sem ajuste gravado (contrato vindo de orçamento ou de planilha), a data não muda: o seletor não pode abrir em "Antecipar"
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? "MANTER",
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
           nome: base.nome ?? "",
@@ -718,7 +719,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   );
   const observacaoDaOrigem = doOrcamento ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
-      Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+      Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. {doOrcamento.jaFaturado ? "O valor já foi faturado: informe os itens e o valor mensal do contrato." : "Confira valor e periodicidade antes de salvar."}
     </p>
   ) : daLicitacao ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>

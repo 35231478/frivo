@@ -3,7 +3,7 @@
  * no documento (lib/orcamentos/dados-bancarios.ts).
  */
 import { describe, expect, it } from "vitest";
-import { cortarTexto, NOME_AUTO_MAX, NOME_MAX, nomeAutomaticoOrcamento, nomeFinalOrcamento, rotuloEquipamentoNome } from "@/lib/orcamentos/nome";
+import { cortarTexto, NOME_AUTO_MAX, NOME_MAX, nomeAutomaticoOrcamento, nomeComOutroCliente, nomeFinalOrcamento, rotuloEquipamentoNome } from "@/lib/orcamentos/nome";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
 
 describe("nome automático do orçamento (curto: o quê — cliente)", () => {
@@ -54,6 +54,15 @@ describe("nome automático do orçamento (curto: o quê — cliente)", () => {
     expect(rotuloEquipamentoNome({ nome: null, marca: "LG", modelo: "Dual Inverter" })).toBe("LG Dual Inverter");
     expect(rotuloEquipamentoNome(null)).toBe("");
   });
+});
+
+describe("trocar o cliente (clonar para outro)", () => {
+  it.each([
+    ["Instalação — Clínica Boa Vida", "Clínica Boa Vida", "Padaria Trigo", "Instalação — Padaria Trigo"],
+    ["Retrofit da Clínica Boa Vida", "Clínica Boa Vida", "Padaria Trigo", "Retrofit da Clínica Boa Vida"],
+    ["Instalação — Clínica Boa Vida", null, "Padaria Trigo", "Instalação — Clínica Boa Vida"],
+    ["", "Clínica Boa Vida", "Padaria Trigo", ""],
+  ])("%s", (nome, antes, depois, esperado) => expect(nomeComOutroCliente(nome, antes, depois)).toBe(esperado));
 });
 
 describe("dados bancários no documento", () => {

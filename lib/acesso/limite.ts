@@ -15,7 +15,8 @@ const MIN = 60_000;
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
-  | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE";
+  | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE"
+  | "AVISOS_LINK" | "AVISOS_MUDANCA";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -61,6 +62,11 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   DOIS_FATORES: { janelaMs: 15 * MIN, max: { usuario: 5 } },
   // A senha (ou o código) pedida de novo antes de uma ação sensível, como a exportação completa: o mesmo limite.
   CONFIRMAR_IDENTIDADE: { janelaMs: 15 * MIN, max: { usuario: 5 } },
+  // "Parar de receber" (/avisos): só LINK RECUSADO conta, na página e na ação, como nos outros links públicos.
+  AVISOS_LINK: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  // O link bom em laço: 30 mudanças por hora por link (o alvo "usuario" é o link). Por link e não por IP: o botão
+  // "Cancelar inscrição" do provedor chega dos mesmos IPs para muita gente, e ninguém pode ficar sem sair.
+  AVISOS_MUDANCA: { janelaMs: 60 * MIN, max: { usuario: 30 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

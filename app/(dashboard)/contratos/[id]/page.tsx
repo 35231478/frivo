@@ -20,7 +20,7 @@ import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -177,7 +177,8 @@ function dadosDaRenovacao(
   // Renovado, o contrato segue: o fim atual não segura o reajuste
   const base = contratoDaRegra({ ...c, status: "ATIVO", dataFim: null });
   const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
-  const junto = reajusteNaRenovacao(sugestaoReajuste(base, decididos, hoje));
+  const sugestao = sugestaoReajuste(base, decididos, hoje);
+  const junto = reajusteNaRenovacao(sugestao);
   const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
   const valor = Number(c.valorMensal);
   let reajuste: DadosRenovacao["reajuste"] = null;
@@ -196,6 +197,7 @@ function dadosDaRenovacao(
     // D3: a prévia da numeração das parcelas (o início e a periodicidade do contrato)
     inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
+    ...indiceNaRenovacao(base, sugestao),
     valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
   };
 }

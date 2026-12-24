@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal, Copy, PenLine, Pencil, Printer, Receipt, RotateCcw, Send, Share2, SlidersHorizontal, UserRound, X, ShoppingCart, UserX } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -93,7 +93,7 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
   return { pode, temFinanceiro, podeEditar, status, prazoOs, cancelada, fechada, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem };
 }
 
-export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite, solicitarCompra }: {
+export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite, solicitarCompra, pedidoDeEdicao = 0 }: {
   os: any;
   /** Pedir material para a OS (a aba Movimentações, com o pedido aberto); null = sem permissão */
   solicitarCompra?: (() => void) | null;
@@ -109,9 +109,12 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   nfse: { pode: boolean; abrir: () => void };
   /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Compartilhar */
   pedidoAceite?: ControleAceite;
+  /** Cada vez que sobe, abre "Editar a OS" (o lápis do local vazio, na Geral) */
+  pedidoDeEdicao?: number;
 }) {
   const { pode, temFinanceiro, podeEditar, status, cancelada, fechada, acao } = useSituacaoDaOs(os, central);
   const [editando, setEditando] = useState(false);
+  useEffect(() => { if (pedidoDeEdicao > 0) setEditando(true); }, [pedidoDeEdicao]);
   const [ajustando, setAjustando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [compartilhando, setCompartilhando] = useState(false);
@@ -244,7 +247,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
         {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar && !concluidaTravada} />}
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>
-      <EditarOs os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
+      <EditarOs trocaCliente os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
       <CompartilharOs osId={os.id} aberto={compartilhando} onFechar={() => setCompartilhando(false)} podeEnviar={podeEditar}
         pedidoAceite={pedidoAceite} onRelatorios={() => onIr({ tipo: "aba", aba: "relatorios" })} />
       <ReabrirOs osId={os.id} aberto={reabrindo} onFechar={() => setReabrindo(false)}

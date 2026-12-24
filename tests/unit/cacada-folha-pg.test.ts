@@ -146,6 +146,19 @@ describe.skipIf(!URL_PG)("Caçada: Custo de pessoal (PostgreSQL real)", () => {
     expect(previa.totais.diferenca).toBe(0);
   });
 
+  it("admitido no meio do mês: a foto guarda o dia e o salário vem desmarcado em Lançar, com o proporcional; no mês seguinte, normal", async () => {
+    await pessoa("Ana", { dataAdmissao: new Date("2026-11-01T12:00:00Z") }); await pessoa("Eva", { dataAdmissao: new Date("2026-11-08T12:00:00Z") });
+    const { previaDaFolha } = await import("@/lib/folha/financeiro-server");
+    const { vemMarcada } = await import("@/lib/folha/financeiro");
+    const salarios = async (mes: string) => {
+      expect((await fechar(mes)).json).toMatchObject({ ok: true, colaboradores: 2 });
+      return (await previaDaFolha("e1", mes)).previa.linhas.filter((l: any) => l.grupo === "PESSOAS").map((l: any) => [l.favorecido, l.admissao ?? null, vemMarcada(l)]);
+    };
+    const base = Number((await prisma.colaboradorFolha.findFirst({ where: { colaboradorId: "Eva" } }))?.salario ?? (await prisma.tecnico.findUnique({ where: { id: "Eva" } })).salario);
+    expect(await salarios("2026-11")).toEqual([["Ana", null, true], ["Eva", { em: "2026-11-08", dias: 23, valor: Math.round((base * 100 * 23) / 30) / 100 }, false]]);
+    expect(await salarios("2026-12")).toEqual([["Ana", null, true], ["Eva", null, true]]);
+  });
+
   it("D-42: readmitido volta sem a marca; inativo sem data de demissão continua fora", async () => {
     await pessoa("Caio", { ativo: false, dataDemissao: new Date("2026-12-09T12:00:00Z") }); await pessoa("Inativo", { ativo: false });
     const { folhaAtual } = await import("@/lib/folha/server");

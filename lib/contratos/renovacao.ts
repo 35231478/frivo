@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
 import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
-import { PERCENTUAL_MAXIMO, type SugestaoReajuste } from "@/lib/contratos/reajuste";
+import { PERCENTUAL_MAXIMO, textoCompetencia, type SugestaoReajuste } from "@/lib/contratos/reajuste";
 
 /** Padrão de fábrica dos dias de aviso do fim da vigência (Configurações › contratoAvisoDias) */
 export const CONTRATO_AVISO_DIAS_PADRAO = 60;
@@ -147,6 +147,16 @@ export const motivoDaRenovacao = (fimAnterior: string, fimNovo: string, reajuste
 export function reajusteNaRenovacao(s: SugestaoReajuste | null): { aplicavel: boolean; sugestao: SugestaoReajuste } | null {
   if (!s || !s.percentual) return null;
   return { aplicavel: s.aplicavel, sugestao: s };
+}
+
+/**
+ * O índice em que a janela de renovar abre quando não há percentual combinado (IPCA, IGP-M), e o aniversário que já
+ * chegou e espera o percentual. Sem isto a janela abria em "Percentual fixo", e a renovação gravava o índice errado.
+ */
+export function indiceNaRenovacao(c: { reajusteAtivo?: boolean | null; reajusteIndice?: string | null }, s: SugestaoReajuste | null): { indice: string | null; aniversarioPendente: string | null } {
+  if (!c.reajusteAtivo) return { indice: null, aniversarioPendente: null };
+  const espera = s?.situacao === "PENDENTE" && !s.percentual;
+  return { indice: c.reajusteIndice ?? null, aniversarioPendente: espera ? textoCompetencia(s.aniversario) : null };
 }
 
 /**

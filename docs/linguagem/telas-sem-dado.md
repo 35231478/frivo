@@ -82,7 +82,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Chamados | `components/portal/chamados-portal.tsx` | sim: “Nenhum chamado registrado.” | sim | página | página |
 | Portal · Equipamentos (detalhe) | `app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx` | sim: “Nenhum atendimento registrado.” | sem pesquisa | página | página |
 | Portal · Equipamentos | `components/portal/equipamentos-portal.tsx` | sim: “Nenhum equipamento cadastrado.” | sim | página | página |
-| Portal · Financeiro | `app/(portal)/portal/(protegido)/financeiro/page.tsx` | sim: “Nenhum boleto em aberto.” | sem pesquisa | página | página |
+| Portal · Financeiro | `app/(portal)/portal/(protegido)/financeiro/page.tsx` | sim: “Nenhuma fatura em aberto.” | sem pesquisa | página | página |
 | Portal · Início | `app/(portal)/portal/(protegido)/dashboard/page.tsx` | sim: “Nenhuma pendência.” | sem pesquisa | página | página |
 | Portal · Notas fiscais | `components/portal/notas-fiscais-portal.tsx` | sim | sem pesquisa | página | página |
 | Portal · Obras | `app/(portal)/portal/(protegido)/obras/page.tsx` | sim: “Nenhuma obra.” | sem pesquisa | página | página |
@@ -235,6 +235,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Meu perfil · Comissões | `components/perfil/minhas-comissoes.tsx` | sim | sem pesquisa | página | sim |
 | Orçamento · Ajustes | `components/orcamento/ajustes-do-orcamento.tsx` | sim: “Nenhuma versão guardada.” | sem pesquisa | sim | sim |
 | Orçamento · Anexos | `components/orcamento/anexos-proposta.tsx` | sim: “Nenhum anexo na proposta.” | sem pesquisa | página | sim |
+| Orçamento · Cancelar | `components/orcamento/cancelar-orcamento.tsx` | não se aplica: a lista do que impede só aparece quando algo impede | sem pesquisa | sim | sim |
 | Orçamento · Compra do que falta | `components/orcamento/compra-faltantes.tsx` | não se aplica: o bloco só aparece quando falta material | sem pesquisa | página | não se aplica: aviso a mais no orçamento: sem ele, o orçamento continua |
 | Orçamento · Conversa | `components/orcamento/elaborar-com-ia.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Orçamento · Documento | `components/orcamento/orcamento-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
@@ -253,6 +254,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Proposta | `app/(impressao)/licitacoes/[id]/proposta/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Reajustes a aplicar · Reajustes | `components/contratos/reajustes-view.tsx` | sim: “Nenhum reajuste para decidir.” | sem pesquisa | página | página |
 | Reajustes a aplicar · Reajustes aplicados | `components/contratos/reajustes-aplicados.tsx` | não se aplica: o bloco só aparece com reajuste aplicado | sem pesquisa | página | página |
+| Solicitações · solicitacoes | `components/solicitacoes/solicitacoes-client.tsx` | sim: “Nenhuma solicitação selecionada” | sim | página | página |
 | Tabela de preço · Contratos | `components/cadastros/editores/contratos-da-tabela.tsx` | sim: “Nenhum contrato ativo para adicionar.” | sim | página | sim |
 | Várias telas · Documento da medição | `components/medicao/medicao-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documento da proposta | `components/orcamento/proposta-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
@@ -317,6 +319,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Atendimento · OS e OS orçamentos | `components/atendimento/painel-os.tsx` | sim: “Nada ligado a esta conversa.” | sem pesquisa | página | sim |
 | Atividades · Rotas | `components/atividades/otimizador-rotas.tsx` | sim: “Nenhuma visita por fazer neste dia.” | sem pesquisa | sim | sim |
 | Atividades | `components/atividades/atividades-lista-client.tsx` | sim: “Nenhuma atividade agendada.” | sim | página | página |
+| Atividades do dia · atividades do dia | `components/atividades/atividades-do-dia-client.tsx` | sim: “Nenhuma atividade neste dia.” | sim | página | página |
 | Confirmar manutenção | `components/retornos/confirmar-manutencao.tsx` | sim: “Nenhuma manutenção para confirmar.” | sem pesquisa | página | página |
 | Conversas | `components/chat/conversas-escritorio.tsx` | sim: “Nenhum colaborador com acesso ao app.” | sim | sim | sim |
 | Conversas e App · Conversa | `components/chat/conversa.tsx` | sim: “Nenhuma mensagem.” | sem pesquisa | sim | sim |
@@ -436,6 +439,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Colaboradores · Equipes | `components/equipes/gaveta-equipes.tsx` | não se aplica: o vazio está no montador de equipes | sem pesquisa | sim | sim |
 | Colaboradores · Montar equipes | `components/equipes/montador-equipes.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
 | Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
+| Editar colaborador · Demitir | `components/colaborador/cabecalho-colaborador.tsx` | não se aplica: a janela só lista o que está vinculado | sem pesquisa | sim | sim |
 | Configuração | `components/config/admissao-config-client.tsx` | não se aplica: oferece Usar a lista padrão | sem pesquisa | sim | sim |
 | Dados financeiros do colaborador · Dados financeiros | `components/folha/folha-colaborador.tsx` | não se aplica: o cálculo aparece sempre | sem pesquisa | sim | sim |
 | Dados financeiros do colaborador · Lançamentos do mês | `components/folha/lancamentos-do-mes.tsx` | sim: “Nenhum lançamento neste mês.” | sem pesquisa | sim | sim |

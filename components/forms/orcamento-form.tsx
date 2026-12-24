@@ -55,7 +55,7 @@ import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salv
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
+import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
@@ -72,6 +72,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -473,7 +474,7 @@ export function OrcamentoForm({
 
   // ERRO NO CAMPO: cada erro no campo dele (cliente, linhas da tabela, valor mensal, motivo); a faixa é o resumo
   const erros = useErrosDoFormulario();
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // A tabela de preços do cliente (ou nenhuma = catálogo geral). Trocar o cliente busca de novo: a tabela
   // (ou a ausência dela) é sempre a do cliente escolhido agora. `tabelaInativa`: ligada mas inativa (valem os preços
   // padrão, e a tela avisa). `tabelaDoClienteId`: decide o que a busca oferece (lib/precos/catalogo-cliente)
@@ -677,9 +678,17 @@ export function OrcamentoForm({
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
+  const nomeDoCliente = clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null;
+  const clienteDoNome = useRef(nomeDoCliente);
+  useEffect(() => {
+    if (!nomeDoCliente || nomeDoCliente === clienteDoNome.current) return;
+    const antes = clienteDoNome.current;
+    clienteDoNome.current = nomeDoCliente;
+    setNome((n) => nomeComOutroCliente(n, antes, nomeDoCliente));
+  }, [nomeDoCliente]);
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
-    cliente: clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null,
+    cliente: nomeDoCliente,
     itens: [...servicos, ...produtos].map((i) => i.descricao),
   });
 
@@ -857,10 +866,11 @@ export function OrcamentoForm({
       });
     }
 
-    setSalvando(true);
+    if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
     const seguir = (registro: string, comAviso = false) => {
+      vaiSair();
       if (!comAviso && aoImprimir) return void window.location.replace(aoImprimir);
       if (!comAviso && seguinte === "outra") return void window.location.replace(modoVenda === "ORCAMENTO" ? "/orcamentos/novo" : `/orcamentos/novo?venda=${ehAvulsa ? "avulsa" : "recorrente"}`);
       abrirFichaCriada(registro, { substituir: true });
@@ -928,7 +938,7 @@ export function OrcamentoForm({
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 
@@ -1056,7 +1066,7 @@ export function OrcamentoForm({
       {!embutido && clienteId && <AtalhoDoCliente clienteId={clienteId} inadimplente={!!destinos.cliente?.inadimplente} />}
     </FormField>
   );
-  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+  const campoValidade = temValidade && <FormField curto label="Validade do orçamento" name="validadeEm" valor={validadeEm} error={validadeEm && validadeEm < chaveHojeBR() ? "Data já passou: o orçamento não será enviado nem aprovado." : undefined} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
       <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
     </FormField>;
   const formulario = (
