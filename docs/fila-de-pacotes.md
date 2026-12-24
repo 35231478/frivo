@@ -16,9 +16,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
-| AX | 10, até agora | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
+| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o AX. Faltam os PRs de Paridade com o Conta Azul.
+- **O que chegar agora:** vai para o AY, a começar pelos PRs de Paridade com o Conta Azul e pela folga de memória do build. Conserto de tela do AX também.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -153,7 +153,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AX
 
-- **PRs, na ordem:** #2332, #2338, #2340, #2336, #2335, #2337, #2333, #2334, #2339 (tempo de gravar e de abrir) e #2343 (Nova OS para o responsável). Sem SQL.
+- **PRs, na ordem:** #2332, #2338, #2340, #2336, #2335, #2337, #2333, #2334, #2339 (tempo de gravar e de abrir), #2343 (Nova OS para o responsável) e #2344 (dez conexões com o banco por instância na Vercel). Sem SQL.
 - **Contrato (#2333 com os empenhos do AW):** a ficha lê o contrato em partes, e os empenhos, os aditivos e os dados do órgão saem na mesma leva.
 - **Salvar OS (#2334 com o AV):** as conferências saem juntas, com o texto novo do AV.
 - **Conciliação (#2339 com o AW):** a linha conciliada sai na hora, e o aviso de devolução continua.
@@ -164,6 +164,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - o empenho só com fatura cancelada pode ser excluído;
   - a glosa em % aparece no quadro Execução do contrato.
 - **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
+- **Conexões com o banco (#2344):** só valem na Vercel, com o endereço do `-pooler` e sem limite já definido. O teste local não reproduz a Vercel: depois de publicar, olhar os erros de conexão.
 - **Trava de empresa:** passa a ler o filtro da leitura por partes (`lerPorPartes`). Nenhuma consulta mostrava dado de outra empresa.
 - **Passou:** tipos do projeto inteiro e os testes ligados, com PostgreSQL nos de numeração, venda, estoque, conciliação, compra, baixa, sessão e aviso de Nova OS.
 - **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
@@ -207,6 +208,6 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 ## Como retomar
 
 1. **AX:** abrir o PR sobre a master. Com a CI verde, merge.
-2. **Conserto de tela do AU ou do AW:** entra no AX.
+2. **AY:** montar com a Paridade, a folga de memória do build e os consertos de tela que chegarem.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
