@@ -4,7 +4,7 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
+  CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Receipt, Repeat,
   ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -27,6 +27,7 @@ import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LAB
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
+import { hrefReciboPagar } from "@/lib/financeiro/recibo-pagamento";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { temRateio } from "@/lib/financeiro/rateio";
@@ -195,6 +196,12 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
         {/* No celular o Editar fica no Mais: os quatro não cabem numa linha */}
         {aberta && acoes.podeMexer && !d.naoEditar && !d.lancamentoId && (
           <Button variant="secondary" onClick={() => acoes.abrir("editar")} className="hidden sm:inline-flex" data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
+        )}
+        {/* Paga: o recibo vira a ação principal, como no Conta Azul (e na receita) */}
+        {d.status === "PAGO_TOTAL" && (
+          <a href={hrefReciboPagar(d.id)} target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2" data-detalhes-recibo>
+            <Receipt className="w-4 h-4" /> Emitir recibo
+          </a>
         )}
         {aberta && acoes.podeMexer && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>

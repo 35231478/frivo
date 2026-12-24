@@ -50,8 +50,8 @@ export function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aber
   // A aba volta para a primeira só quando a janela abre (não a cada atualização da tela atrás)
   useEffect(() => { if (aberto) setAba("automacoes"); }, [aberto]);
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo="Configuração da conciliação automática" telaCheia>
-      <div className="space-y-5" data-janela-configurar>
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Configuração da conciliação automática" telaCheia="cartao">
+      <div className="card p-4 pt-2 space-y-5" data-janela-configurar data-cartao-janela>
         <div className="flex gap-6 border-b border-surface-border" role="tablist">
           {([["automacoes", "Automações"], ["preferencias", "Preferências"]] as const).map(([k, r]) => (
             <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-configurar={k}

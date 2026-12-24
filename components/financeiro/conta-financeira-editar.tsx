@@ -100,7 +100,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
         <VoltarDaTela />
       </>}>
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2 items-start">
+      <div className="grid gap-4 md:grid-cols-2">
         <Cartao titulo="Informações da conta" completo={!!tipo} botao="Editar informações" aoEditar={() => setEditando("dados")} dados="informacoes">
           <dl className="space-y-3">
             {linhas.map(([rotulo, valor]) => (

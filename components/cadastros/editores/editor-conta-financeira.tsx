@@ -95,7 +95,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
   useEffect(() => {
     if (!aberto) return;
     // conta antiga sem tipo: já vem com o tipo sugerido (corrente se tem banco, senão outras)
-    const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : null;
+    // conta nova: Conta corrente já marcada, como no Conta Azul
+    const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : "CORRENTE";
     setErro(""); setErros({}); setForma(null); setExtrato(null);
     setTipo(t); setNome(texto(item?.nome)); setCodigoBanco(texto(item?.codigoBanco));
     setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa
@@ -222,8 +223,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
   const resumo3 = saldoInicialEm && saldoInicial != null ? `Início em ${formatarData(saldoInicialEm)} · Saldo ${formatarMoeda(saldoInicial)}` : "";
 
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"} telaCheia>
-      <div className="space-y-4 pb-5" data-editor-conta-financeira>
+    <Modal aberto={aberto} onFechar={onFechar} titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"} telaCheia="cartao">
+      <div className="card p-4 mb-5 space-y-4" data-editor-conta-financeira>
         {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Conta inativa: não aparece nos lançamentos novos até ser reativada.</p>}
 
@@ -404,16 +405,16 @@ function OpcaoTipo({ tipo, marcado, onEscolher, grande }: { tipo: TipoConta; mar
   const Icone = ICONE[tipo];
   return (
     <label className={cn(
-      "flex items-center gap-2 rounded-lg border px-3 cursor-pointer transition-colors",
-      grande ? "py-3" : "py-2.5",
+      "flex flex-col rounded-lg border cursor-pointer transition-colors",
       marcado ? "border-primary-500 bg-primary-50 ring-1 ring-primary-500" : "border-surface-border hover:bg-surface-alt",
     )} data-tipo-conta={tipo}>
-      <input type="radio" name="tipo-conta" value={tipo} checked={marcado} onChange={() => onEscolher(tipo)} className="accent-primary-600" />
-      <span className="flex-1 min-w-0">
-        <span className={cn("block text-ink font-medium", grande ? "text-base" : "text-sm")}>{ROTULO_TIPO[tipo]}</span>
-        <span className="block text-xs text-ink-muted" data-frase-tipo>{FRASE_TIPO[tipo]}</span>
+      {/* O nome e o ícone em cima, a frase embaixo da linha, como no Conta Azul */}
+      <span className={cn("flex items-center gap-2 px-4 border-b", grande ? "py-3.5" : "py-2.5 sm:py-3.5", marcado ? "border-primary-200" : "border-surface-border")}>
+        <input type="radio" name="tipo-conta" value={tipo} checked={marcado} onChange={() => onEscolher(tipo)} className="accent-primary-600 shrink-0" />
+        <span className="flex-1 min-w-0 text-base font-medium text-ink">{ROTULO_TIPO[tipo]}</span>
+        <Icone className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
       </span>
-      <Icone className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+      <span className="block px-4 py-3 text-xs text-ink-muted" data-frase-tipo>{FRASE_TIPO[tipo]}</span>
     </label>
   );
 }

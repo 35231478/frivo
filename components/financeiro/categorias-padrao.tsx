@@ -65,7 +65,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
 
   return (
     <Drawer
-      aberto={aberto} onFechar={onFechar} titulo="Configurar categorias financeiras padrão" largura="w-full sm:max-w-2xl" alteracoesNaoSalvas={mudou}
+      aberto={aberto} onFechar={onFechar} titulo="Configurar categorias financeiras padrão" largura="w-full sm:max-w-2xl" setaVoltar alteracoesNaoSalvas={mudou}
       rodape={
         <div className="flex justify-between gap-2 w-full">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
