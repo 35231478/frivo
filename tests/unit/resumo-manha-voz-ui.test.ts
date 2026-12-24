@@ -8,7 +8,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -64,17 +65,30 @@ function ligarVoz({ fala = true } = {}) {
     (window as any).speechSynthesis = { speak: (u: FalaFalsa) => { falas.push(u.text); }, cancel: vi.fn() };
   }
 }
+const pagina = () => createElement(ModulosProvider, { desligados: [], children:
+  createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children:
+    createElement(ConversaFrivoIA, { pagina: true, estado: { disponivel: true, ferramentas: [] }, sugestoes: [] }) }) });
 async function conversa() {
-  await act(async () => {
-    root.render(createElement(ModulosProvider, { desligados: [], children:
-      createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children:
-        createElement(ConversaFrivoIA, { pagina: true, estado: { disponivel: true, ferramentas: [] }, sugestoes: [] }) }) }));
-  });
+  await act(async () => { root.render(pagina()); });
   await esperar();
 }
 const perguntas = () => chamadas.filter((c) => c.url === "/api/ia/chat").map((c) => c.corpo.pergunta);
 
 describe("pergunta por voz na conversa da Frivo IA", () => {
+  it("a página que vem pronta do servidor abre sem erro e ganha o microfone no navegador", async () => {
+    // O servidor não conhece o reconhecimento de voz: o HTML sai sem o botão
+    const html = renderToString(pagina());
+    expect(html).not.toContain("data-perguntar-voz");
+    ligarVoz();
+    act(() => root.unmount());
+    caixa.innerHTML = html;
+    const erros: string[] = [];
+    await act(async () => { root = hydrateRoot(caixa, pagina(), { onRecoverableError: (e) => { erros.push(String(e)); } }); });
+    await esperar();
+    expect(erros).toEqual([]);
+    expect($("[data-perguntar-voz]")).toBeTruthy();
+  });
+
   it("o campo da pergunta não corta a 390: texto de exemplo curto; a dica do Enter só na tela larga", async () => {
     const original = window.matchMedia;
     const comLargura = (larga: boolean) => { (window as any).matchMedia = (q: string) => ({ matches: larga && q.includes("min-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }); };
