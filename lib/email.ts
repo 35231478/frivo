@@ -522,7 +522,24 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
       }))),
     },
   });
+  if (r.ok) await registrarNasOutrasContas(empresaId, abertas.map((c) => c.id));
   return r;
+}
+
+/**
+ * Um e-mail só, com várias contas: o registro do envio, que nasce na primeira, vale para todas. É por ele que a régua sabe
+ * que a conta já teve e-mail hoje. O e-mail já saiu: se a cópia falhar, o envio continua dado como feito.
+ */
+async function registrarNasOutrasContas(empresaId: string, [primeira, ...outras]: string[]): Promise<void> {
+  if (!outras.length) return;
+  try {
+    const registro = await prisma.emailLog.findFirst({ where: { empresaId, referenciaId: primeira, referenciaTipo: "ContaReceber" }, orderBy: { enviadoEm: "desc" } });
+    if (!registro) return;
+    const { id: _id, ...dados } = registro;
+    await prisma.emailLog.createMany({ data: outras.map((referenciaId) => ({ ...dados, referenciaId })) });
+  } catch (e) {
+    console.error("[email] registro do lembrete nas outras contas", (e as Error)?.message);
+  }
 }
 
 /** As contas de UM cliente num e-mail só. Só lib/financeiro/confirmacao-pagamento chama: lá ficam o prazo e as importadas */

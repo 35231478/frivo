@@ -23,6 +23,7 @@ import { ultimoDiaSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import {
   ACOES_APROVACAO, ACOES_DA_LISTA, avisoDoLote, CAMPOS_DA_LISTA, motivoAcaoApagada, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloCampoData, rotuloLote, textoIgnoradas,
+  contasPorPix, textoPorPix,
   type AcaoLote, type CampoData, type ContaPagarLote, type ContaReceberLote, type ParamsVencimento, type TipoLista,
 } from "@/lib/financeiro/acoes-lote";
 
@@ -244,6 +245,8 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
   const totalLote = (Math.round(resumo.total * 100) + comJuros.reduce((s, [, v]) => s + Math.round(v * 100), 0)) / 100;
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
   const verbo = (k: number) => (k === 1 ? rot.feito[0] : rot.feito[1]);
+  /** Emitir boletos: quem paga por Pix entre as que vão (ou foram) para o banco */
+  const porPix = lista.tipo === "receber" && acao === "boletos" ? contasPorPix(lista.contas, resultado?.feitas ?? resumo.elegiveis) : [];
 
   /** Deu certo: a janela fecha e o aviso no canto diz o resultado. Baixar os boletos não muda as contas: a lista fica */
   function concluir(r: Resultado) {
@@ -337,6 +340,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
             {resultado.feitas.map((x) => <li key={x.id}><span className="font-mono">{x.numero}</span> · {x.detalhe}</li>)}
           </ul>
         )}
+        {porPix.length > 0 && <p className="text-sm text-atencao-texto" data-por-pix>{textoPorPix(porPix.length, f)}</p>}
         <Ignoradas itens={resultado.ignoradas} />
         <div className="flex justify-end"><Button onClick={() => onFechar(f > 0)} data-fechar-lote>Fechar</Button></div>
       </div>
@@ -521,6 +525,15 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
           {nI > 0 && <>, <strong data-resumo-ignoradas>{nI}</strong> {nI === 1 ? "ignorada" : "ignoradas"} ({textoIgnoradas(resumo.porMotivo)})</>}
           {nI === 0 && "."}
         </p>
+        {porPix.length > 0 && (
+          <div className="text-atencao-texto" data-por-pix>
+            <p>{textoPorPix(porPix.length, nE)} O boleto sai mesmo assim. Para deixar de fora, desmarcar na lista.</p>
+            <details className="mt-1 text-xs text-ink-muted">
+              <summary className="cursor-pointer select-none w-fit" data-ver-por-pix>Ver as contas por Pix</summary>
+              <p className="mt-1 max-h-24 overflow-y-auto">{porPix.map((c) => c.numero).join(", ")}</p>
+            </details>
+          </div>
+        )}
         <Ignoradas itens={resumo.ignoradas.map((i) => ({ id: i.id, numero: i.numero, motivo: i.motivo! }))} />
       </div>
 
