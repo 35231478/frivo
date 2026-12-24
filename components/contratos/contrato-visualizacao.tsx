@@ -58,10 +58,11 @@ export interface ContratoParaVer {
   /** O orçamento de origem: o comum (Gerar contrato) ou a proposta de contrato (Converter em contrato) */
   origemOrcamento: { id: string; codigo: string; tipo: string } | null;
   descricaoServicos: string | null; observacoes: string | null;
-  diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null; diaVencimento?: number | null;
+  diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null;
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
   faturamentoAdicionais: string; materiaisCampo: string | null;
   // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças (opcionais: dados antigos não têm)
+  diaVencimento?: number | null;
   categoriaFinanceira?: { nome: string } | null; centroCusto?: { nome: string } | null; contaBancaria?: { nome: string } | null;
   formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
