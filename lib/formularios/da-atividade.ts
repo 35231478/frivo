@@ -12,7 +12,7 @@ const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 export function familiaDoTipo(nome: string): EquipamentoId {
   const n = normal(nome);
   if (/\bvr[fv]\b/.test(n)) return "vrf";
-  if (/cass?ette?|\bk7\b/.test(n)) return "cassete";
+  if (/casset|\bk7\b/.test(n)) return "cassete";
   if (/piso|teto/.test(n)) return "piso-teto";
   if (/splitao|self|rooftop|roof top|dutado/.test(n)) return "splitao";
   if (/chiller/.test(n)) return "chiller";

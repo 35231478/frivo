@@ -13,6 +13,7 @@ import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { testesDosEquipamentos } from "@/lib/projetos/teste-pressao-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
@@ -88,7 +89,8 @@ async function startupDosEquipamentos(empresaId: string, projetoId: string, ids:
   const r = new Map<string, Startup>();
   if (!ids.length) return r;
   const l = await prisma.atividadeEquipamento.findMany({
-    where: { equipamentoId: { in: [...ids] }, atividade: { empresaId, ordemServico: { empresaId, projetoVinculo: { projetoId } } } },
+    // a OS do teste de pressão e vácuo (D-62) não é o start-up
+    where: { equipamentoId: { in: [...ids] }, atividade: { empresaId, formulariosDaAtividade: { none: { finalidade: "TESTE" } }, ordemServico: { empresaId, projetoVinculo: { projetoId } } } },
     select: { equipamentoId: true, feito: true, atividade: { select: { status: true, concluidaEm: true, dataAgendada: true, criadoEm: true, ordemServico: { select: { numero: true, status: true } } } } },
   });
   const por = new Map<string, RegistroStartup[]>();
@@ -575,7 +577,8 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
     prisma.projetoPendencia.findMany({ where: { empresaId, projetoId, situacao: "JUSTIFICADA" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { descricao: true, justificativa: true } }),
     prisma.projetoPendencia.count({ where: { empresaId, projetoId, situacao: "ABERTA" } }),
   ]);
-  const startup = await startupDosEquipamentos(empresaId, projetoId, equipamentos.map((e) => e.id));
+  const idsEquip = equipamentos.map((e) => e.id);
+  const [startup, testes] = await Promise.all([startupDosEquipamentos(empresaId, projetoId, idsEquip), testesDosEquipamentos(empresaId, projetoId, idsEquip)]);
   const hoje = hojeISO(agora);
   const entrega = dataISO(p.dataEntrega);
   // Antes da entrega, a garantia da obra prevista conta de hoje (o dia em que o cliente assina)
@@ -605,6 +608,8 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
       garantiaAte: dataISO(x.garantiaAte) ?? (garantia && !x.garantiaInicio ? garantia.ate : null),
       startup: startup.get(x.id)!.texto,
     })),
+    /** D-62: a pressão, o vácuo e o dia do teste, de quem tem medida respondida nas OS da obra */
+    testes: equipamentos.flatMap((x) => { const t = testes.get(x.id); return t ? [{ nome: nomeDoEquipamento(x), tag: x.patrimonio, dia: t.dia, medidas: t.medidas }] : []; }),
     pendenciasJustificadas: justificadas.map((x) => ({ descricao: x.descricao, justificativa: x.justificativa ?? "" })),
     emitidoEm: chaveDiaBR(agora),
     nomeArquivo: `${p.numero} - Termo de entrega.pdf`,

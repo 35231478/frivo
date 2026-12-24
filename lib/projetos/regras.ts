@@ -409,6 +409,7 @@ export const ACOES_HISTORICO = {
   DIARIO: "Anotou no diário", RELATORIO: "Relatório da obra",
   // O-5 (PR C): a entrega da obra
   ENTREGA: "Entrega da obra", GARANTIA: "Garantia da obra", PENDENCIA: "Pendência da obra", EQUIPAMENTOS: "Equipamentos da obra",
+  TESTE_PRESSAO: "Teste de pressão e vácuo",
   STARTUP: "Gerou OS de start-up", TERMO: "Termo de entrega",
   // O-5 (PR D): a sugestão de contrato ou PMOC depois da entrega
   SUGESTAO: "Sugestão de contrato ou PMOC",
