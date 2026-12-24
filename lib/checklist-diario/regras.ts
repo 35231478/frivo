@@ -130,6 +130,8 @@ export interface ResumoPorteiro {
   /** Hoje, pelo servidor, na hora em que a página foi montada */
   diaServidor: string;
   veiculo: { id: string; placa: string; modelo: string };
+  /** O veículo mudou hoje: a placa do que já teve o checklist. Ausente = não mudou */
+  trocouDe?: string;
   modelo: { id: string; nome: string; itens: ItemDoModelo[] };
   /** O registro do servidor no dia `diaServidor` (null = nenhum ainda) */
   registro: { dia: string; situacao: SituacaoDiario } | null;
@@ -185,21 +187,24 @@ export function feitoNoPeriodo(
 }
 
 /** O que o servidor faz com um envio do aparelho, diante do que já existe naquele dia para o colaborador */
-export type DecisaoGravacao = "criar" | "repetido" | "trocar" | "manter" | "corrigir";
+export type DecisaoGravacao = "criar" | "repetido" | "trocar" | "manter" | "corrigir" | "outroVeiculo";
 
 export function decidirGravacao(
-  existente: { situacao: SituacaoDiario; clientId: string } | null | undefined,
-  nova: { situacao: SituacaoDiario; clientId: string; correcao?: boolean },
+  existente: { situacao: SituacaoDiario; clientId: string; veiculoId?: string | null } | null | undefined,
+  nova: { situacao: SituacaoDiario; clientId: string; correcao?: boolean; veiculoId?: string },
 ): DecisaoGravacao {
   if (!existente) return "criar";
   if (existente.clientId === nova.clientId) return "repetido";
   if (existente.situacao === "NAO_VAI_USAR" && nova.situacao === "FEITO") return "trocar";
   // D13: o colaborador corrige o checklist feito (pedido explícito; um 2º checklist comum não passa por cima)
   if (existente.situacao === "FEITO" && nova.situacao === "FEITO" && nova.correcao) return "corrigir";
+  // A troca de veículo no meio do dia: o checklist do segundo veículo entra, e o do primeiro continua
+  if (existente.situacao === "FEITO" && nova.situacao === "FEITO" && existente.veiculoId && nova.veiculoId && existente.veiculoId !== nova.veiculoId) return "outroVeiculo";
   return "manter";
 }
 
 export const MSG_CORRECAO_FORA_DO_DIA = "O checklist do veículo só pode ser corrigido no mesmo dia.";
+export const MSG_CORRECAO_OUTRO_VEICULO = "O veículo de hoje mudou. Só o último checklist do dia pode ser corrigido.";
 export const MSG_CORRECAO_INATIVADO = "Checklist excluído pelo escritório: a correção não é possível.";
 
 /**

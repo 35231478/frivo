@@ -78,6 +78,13 @@ async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
     FROM checklist_diario c
     WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' AND ${veiculoId ? Prisma.sql`c.veiculo_id = ${veiculoId}` : Prisma.sql`c.veiculo_id IS NOT NULL`}
       ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
+    UNION ALL
+    -- A troca de veículo no meio do dia: o registro do dia é o do último, e o checklist do primeiro também é uso
+    SELECT NULL, c.tecnico_id, p.veiculo_id, c.dia, NULL, NULL
+    FROM checklist_diario c JOIN checklist_preenchidos p ON p.empresa_id = c.empresa_id AND p.colaborador_id = c.tecnico_id
+      AND p.criado_em >= c.dia + interval '3 hours' AND p.criado_em < c.dia + interval '27 hours' AND p.veiculo_id <> c.veiculo_id AND p.inativado_em IS NULL
+    WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' ${veiculoId ? Prisma.sql`AND p.veiculo_id = ${veiculoId}` : Prisma.empty}
+      ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
   ) AS s`;
 }
 

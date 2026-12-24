@@ -13,12 +13,12 @@ import { prisma } from "@/lib/prisma";
 import { itensDoModeloVeiculo, itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
 import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { temModulo } from "@/lib/modulos/servidor";
-import { diaCivilDeChave } from "@/lib/fuso";
+import { diaCivilDeChave, inicioDoDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { fimDoPeriodo, inicioDoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 import { fotoDoApp } from "@/lib/veiculos/checklist-foto";
 import { itemGeraAlerta, statusPelosAlertas, type ItemDoModelo } from "@/lib/veiculos/checklist";
 import {
-  colaboradorObrigado, correcaoNoPrazo, decidirGravacao, desdeAoSalvar, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO,
+  colaboradorObrigado, correcaoNoPrazo, decidirGravacao, desdeAoSalvar, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO, MSG_CORRECAO_OUTRO_VEICULO,
   mudancasDoChecklist, normalizarConfigDiario, veiculoEmUso,
   type ConfigChecklistDiario, type ConfigDiarioEditavel, type LinhaHistorico, type ResumoPorteiro, type SituacaoDiario,
 } from "@/lib/checklist-diario/regras";
@@ -68,11 +68,17 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
   const v = tecnico?.veiculoPadrao;
   if (!v || v.empresaId !== empresaId || !veiculoEmUso(v) || !modelo || !itensDoModelo.length) return null;
   const hoje = hojeBR(agora);
-  const registro = await prisma.checklistDiario.findUnique({
+  const doDia = await prisma.checklistDiario.findUnique({
     where: { tecnicoId_dia: { tecnicoId, dia: diaCivilDeChave(hoje)! } },
     // D13: o checklist feito hoje vai junto (as respostas; a foto só "tem" — não pesa na página), para corrigir até o fim do dia
-    select: { situacao: true, checklist: { select: { id: true, inativadoEm: true, observacaoGeral: true } } },
+    select: { situacao: true, veiculoId: true, veiculo: { select: { placa: true } }, checklist: { select: { id: true, inativadoEm: true, observacaoGeral: true } } },
   });
+  // O colaborador assumiu outro veículo hoje: o checklist do anterior fica registrado, e este pede o dele (uma vez)
+  const outro = doDia?.situacao === "FEITO" && doDia.veiculoId && doDia.veiculoId !== v.id ? doDia : null;
+  const jaFez = outro ? await prisma.checklistPreenchido.count({
+    where: { empresaId, colaboradorId: tecnicoId, veiculoId: v.id, inativadoEm: null, criadoEm: { gte: inicioDoDiaBR(agora), lt: inicioHojeBR(agora, 1) } },
+  }) : 0;
+  const registro = outro ? (jaFez ? { ...outro, checklist: null } : null) : doDia;
   const feitoRow = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
   const feito = feitoRow ? { ...feitoRow, itens: (await itensDosChecklistsVeiculo(empresaId, [feitoRow.id])).get(feitoRow.id) ?? [] } : null;
   // O hodômetro (sem a tabela, ou com erro na leitura, o checklist segue sem pedir a quilometragem)
@@ -90,7 +96,7 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     ? await prisma.checklistDiario.findFirst({
         where: {
           tecnicoId, empresaId, situacao: "FEITO", dia: { gte: diaCivilDeChave(inicioDoPeriodo(freq, hoje))!, lt: diaCivilDeChave(hoje)! },
-          checklist: { inativadoEm: null },
+          checklist: { inativadoEm: null }, OR: [{ veiculoId: v.id }, { veiculoId: null }],
         },
         orderBy: { dia: "desc" }, select: { dia: true },
       })
@@ -103,6 +109,7 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     dias: config.dias,
     diaServidor: hoje,
     veiculo: { id: v.id, placa: v.placa, modelo: v.modelo },
+    ...(outro?.veiculo && !jaFez && { trocouDe: outro.veiculo.placa }),
     modelo: { id: modelo.id, nome: modelo.nome, itens: itensDoModelo as ItemDoModelo[] },
     registro: registro ? { dia: hoje, situacao: registro.situacao } : null,
     frequencia: freq,
@@ -129,6 +136,7 @@ export class ErroEnvioDiario extends Error {}
 /**
  * Grava o envio do aparelho: o checklist feito (com o checklist preenchido) ou o "não vou usar". Um por colaborador
  * por dia; o mesmo envio de novo não duplica; "não vou usar" → "feito" troca e guarda o rastro.
+ * O checklist de outro veículo no mesmo dia (a troca) entra também: o registro do dia passa a ser o último.
  */
 export async function registrarEnvioDiario(
   p: { empresaId: string; usuarioId: string; tecnicoId: string; envio: EnvioDiario; agora?: Date },
@@ -150,17 +158,22 @@ export async function registrarEnvioDiario(
     // client_id é único no banco inteiro: o mesmo envio (mesmo colaborador) é repetido; de outro colaborador, recusa
     const porCliente = await tx.checklistDiario.findUnique({ where: { clientId: envio.clientId }, select: { tecnicoId: true, dia: true, situacao: true } });
     if (porCliente && porCliente.tecnicoId !== tecnicoId) throw new ErroEnvioDiario("Envio inválido. Atualize a página e tente de novo.");
-    const existente = await tx.checklistDiario.findUnique({ where: { tecnicoId_dia: { tecnicoId, dia } }, select: { id: true, situacao: true, clientId: true, checklistId: true } });
+    const existente = await tx.checklistDiario.findUnique({ where: { tecnicoId_dia: { tecnicoId, dia } }, select: { id: true, situacao: true, clientId: true, checklistId: true, veiculoId: true, feitoEm: true } });
     // D13: a correção já aplicada (o mesmo envio de novo) não aplica outra vez
     const correcaoJa = !porCliente && existente ? await tx.checklistCorrecao.findUnique({ where: { clientId: envio.clientId }, select: { id: true } }) : null;
-    const decisao = (porCliente && existente) || correcaoJa ? "repetido"
-      : decidirGravacao(existente, { situacao: envio.situacao, clientId: envio.clientId, correcao: envio.situacao === "FEITO" && !!envio.correcao });
+    // O checklist do primeiro veículo, reenviado depois da troca: o registro do dia já é o do segundo
+    const checklistJa = !porCliente && existente ? await tx.checklistPreenchido.findUnique({ where: { id: envio.clientId }, select: { empresaId: true, colaboradorId: true } }) : null;
+    if (checklistJa && (checklistJa.empresaId !== empresaId || checklistJa.colaboradorId !== tecnicoId)) throw new ErroEnvioDiario("Envio inválido. Atualize a página e tente de novo.");
+    const decisao = (porCliente && existente) || correcaoJa || checklistJa ? "repetido"
+      : decidirGravacao(existente, { situacao: envio.situacao, clientId: envio.clientId, veiculoId: veiculo.id, correcao: envio.situacao === "FEITO" && !!envio.correcao });
     if (decisao === "repetido" || decisao === "manter") {
       return { ok: true, acao: decisao, registro: { dia: envio.dia, situacao: (existente?.situacao ?? porCliente!.situacao) as SituacaoDiario } };
     }
     if (decisao === "corrigir" && envio.situacao === "FEITO") {
       if (!correcaoNoPrazo(envio.dia, hojeBR(feitoEm))) throw new ErroEnvioDiario(MSG_CORRECAO_FORA_DO_DIA);
       if (!existente!.checklistId) throw new ErroEnvioDiario("Checklist não encontrado. Atualize a página.");
+      // A correção não muda o veículo: as respostas são do que foi conferido
+      if (existente!.veiculoId && existente!.veiculoId !== veiculo.id) throw new ErroEnvioDiario(MSG_CORRECAO_OUTRO_VEICULO);
       await corrigirChecklist(tx, { empresaId, usuarioId, tecnicoId, dia, checklistId: existente!.checklistId, veiculoId: veiculo.id, envio, feitoEm });
       await tx.checklistDiario.update({ where: { id: existente!.id }, data: { veiculoId: veiculo.id } });
       return { ok: true, acao: "corrigir", registro: { dia: envio.dia, situacao: "FEITO" } };
@@ -169,6 +182,12 @@ export async function registrarEnvioDiario(
     let checklistId: string | null = null;
     if (envio.situacao === "FEITO") checklistId = await gravarChecklist(tx, { empresaId, tecnicoId, dia, veiculoId: veiculo.id, envio, feitoEm });
 
+    if (decisao === "outroVeiculo") {
+      if (feitoEm >= existente!.feitoEm) await tx.checklistDiario.update({
+        where: { id: existente!.id }, data: { feitoEm, recebidoEm, checklistId, veiculoId: veiculo.id, clientId: envio.clientId, usuarioId, enviadoOffline: offline },
+      });
+      return { ok: true, acao: "outroVeiculo", registro: { dia: envio.dia, situacao: "FEITO" } };
+    }
     if (decisao === "trocar") {
       await tx.checklistDiario.update({
         where: { id: existente!.id },
@@ -211,7 +230,8 @@ async function gravarChecklist(
   if (itens.length !== envio.itens.length) throw new ErroEnvioDiario("Item de checklist inválido. Atualize a página e tente de novo.");
   const c = await tx.checklistPreenchido.create({
     data: {
-      empresaId: p.empresaId, veiculoId: p.veiculoId, templateId: modelo.id, colaboradorId: p.tecnicoId,
+      // O id é o do envio: o mesmo envio de novo não cria outro, mesmo depois da troca de veículo
+      id: envio.clientId, empresaId: p.empresaId, veiculoId: p.veiculoId, templateId: modelo.id, colaboradorId: p.tecnicoId,
       status: statusPelosAlertas(itens.map((i) => i.alerta)), observacaoGeral: envio.observacaoGeral?.trim() || null,
       criadoEm: p.feitoEm, itens: { create: itens },
     },

@@ -49,5 +49,5 @@ export type EnvioDiario = z.infer<typeof envioDiarioSchema>;
 
 /** O que o servidor responde ao aparelho */
 export type RespostaEnvioDiario =
-  | { ok: true; acao: "criar" | "repetido" | "trocar" | "manter" | "ignorado" | "corrigir"; registro: { dia: string; situacao: "FEITO" | "NAO_VAI_USAR" } | null }
+  | { ok: true; acao: "criar" | "repetido" | "trocar" | "manter" | "ignorado" | "corrigir" | "outroVeiculo"; registro: { dia: string; situacao: "FEITO" | "NAO_VAI_USAR" } | null }
   | { ok: false; erro: string };

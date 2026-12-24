@@ -10,7 +10,7 @@
  *  - configuração: permissão, modelo/colaborador de outra empresa, validações.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/checklist-diario-pg
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -584,6 +584,64 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect((await detalhe("PUT", id, { itens: [], quilometragem: -1 })).status).toBe(400);
       GESTOR("e2");
       expect([(await detalhe("GET", id)).status, (await detalhe("PUT", id, { itens: [], quilometragem: 1 })).status, await kmDoVeiculo()]).toEqual([404, 404, 45300]);
+    });
+  });
+
+  describe("a troca de veículo no meio do dia", () => {
+    const padraoDeCarlos = (veiculoId: string) => prisma.tecnico.update({ where: { id: "t1" }, data: { veiculoId } });
+    const preenchidos = () => prisma.checklistPreenchido.findMany({ orderBy: [{ criadoEm: "asc" }, { veiculoId: "asc" }], select: { id: true, veiculoId: true } });
+    afterEach(async () => { await padraoDeCarlos("v1"); });
+
+    it("o checklist do segundo veículo entra, o do primeiro continua, e reenviar qualquer um não duplica", async () => {
+      TECNICO();
+      const manha = feito({ feitoEm: new Date(Date.now() - 60_000).toISOString(), hodometro: { km: 45230 } });
+      expect((await enviar(manha)).json.acao).toBe("criar");
+      await padraoDeCarlos("v3");
+      const r = (await resumoPorteiro("e1", "t1"))!;
+      expect(r).toMatchObject({ veiculo: { id: "v3" }, registro: null, feitoHoje: null, trocouDe: "ABC1D23" });
+      const tarde = feito({ veiculoId: "v3", hodometro: { km: 9100 } });
+      expect((await enviar(tarde)).json).toEqual({ ok: true, acao: "outroVeiculo", registro: { dia: hoje, situacao: "FEITO" } });
+      expect([(await enviar(manha)).json.acao, (await enviar(tarde)).json.acao]).toEqual(["repetido", "repetido"]);
+      expect((await preenchidos()).map((c: any) => c.veiculoId)).toEqual(["v1", "v3"]);
+      expect(await registros()).toEqual([expect.objectContaining({ veiculoId: "v3", clientId: tarde.clientId, situacao: "FEITO" })]);
+      expect((await prisma.veiculoHodometro.findMany({ orderBy: { quilometragem: "asc" } })).map((h: any) => [h.veiculoId, h.quilometragem])).toEqual([["v3", 9100], ["v1", 45230]]);
+      expect((await resumoPorteiro("e1", "t1"))!).toMatchObject({ registro: { situacao: "FEITO" }, feitoHoje: { hodometro: { km: 9100 } } });
+      expect((await resumoPorteiro("e1", "t1"))!).not.toHaveProperty("trocouDe");
+      // De volta ao primeiro, no mesmo dia: já tem o checklist dele, não pede de novo
+      await padraoDeCarlos("v1");
+      expect((await resumoPorteiro("e1", "t1"))!).toMatchObject({ registro: { situacao: "FEITO" }, feitoHoje: null });
+    });
+
+    it("a correção vale só para o último checklist e não muda o veículo; o segundo do MESMO veículo continua recusado", async () => {
+      TECNICO();
+      await enviar(feito());
+      const r = await enviar(feito({ veiculoId: "v3", correcao: true }));
+      expect([r.status, r.json.erro]).toEqual([400, "O veículo de hoje mudou. Só o último checklist do dia pode ser corrigido."]);
+      expect((await enviar(feito())).json.acao).toBe("manter");
+      expect((await preenchidos()).map((c: any) => c.veiculoId)).toEqual(["v1"]);
+    });
+
+    it("semanal: o checklist do outro veículo não libera o que ele assumiu", async () => {
+      TECNICO();
+      await prisma.checklistTemplate.update({ where: { id: "tpl" }, data: { frequencia: "MENSAL" } });
+      try {
+        await enviar(feito());
+        await prisma.checklistDiario.updateMany({ data: { dia: new Date(`${hoje.slice(0, 8)}01T00:00:00Z`) } });
+        const primeiro = hoje.endsWith("-01");
+        expect(!!(await resumoPorteiro("e1", "t1"))!.feitoNoPeriodo).toBe(true);
+        await padraoDeCarlos("v3");
+        if (!primeiro) expect((await resumoPorteiro("e1", "t1"))!.feitoNoPeriodo).toBeNull();
+      } finally { await prisma.checklistTemplate.update({ where: { id: "tpl" }, data: { frequencia: "DIARIO" } }); }
+    });
+
+    it("o relatório de uso conta os dois veículos no dia", async () => {
+      TECNICO();
+      await enviar(feito({ feitoEm: new Date(Date.now() - 60_000).toISOString() }));
+      await enviar(feito({ veiculoId: "v3" }));
+      const { painelVeiculos } = await import("@/lib/relatorios-operacional/veiculos-server");
+      const ctx = { empresaId: "e1", quem: { role: "ADMIN" }, filtros: { periodo: { dias: { de: hoje, ate: hoje } } } } as any;
+      expect((await painelVeiculos(ctx)).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1], ["v3", 1]]);
+      expect((await painelVeiculos({ ...ctx, filtros: { ...ctx.filtros, veiculoId: "v1" } })).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1]]);
     });
   });
 
