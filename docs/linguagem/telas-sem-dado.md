@@ -510,6 +510,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Formulários · Biblioteca | `components/config/formularios/biblioteca.tsx` | não se aplica: os modelos vêm com o sistema | sim | página | sim |
 | Formulários | `components/config/telas/formularios.tsx` | sim: “inativos” | sim | sim | sim |
 | Histórico dos vínculos | `components/config/formularios/vinculos-historico.tsx` | sim: “Nenhum tipo de equipamento vinculado.” | sem pesquisa | sim | sim |
+| Juntar locais em dobro | `components/localizacoes/juntar-locais.tsx` | sim: “Nenhum local em dobro.” | sem pesquisa | sim | sim |
 | Importações · Lotes | `components/implantacao/importacoes-lotes.tsx` | sim: “Nenhuma importação feita.” | sem pesquisa | página | página |
 | Impressão da OS | `components/config/impressao-os-client.tsx` | sim: “Nenhum tipo de OS ativo.” | sem pesquisa | página | página |
 | Integrações bancárias | `components/config/integracoes-bancarias.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
