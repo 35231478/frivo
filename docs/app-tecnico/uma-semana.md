@@ -33,7 +33,7 @@ Cada condição usa um celular próprio, com a conferência no banco: tudo que e
 | Pouca memória, com a câmera aberta | ok | ok, só com o app fechado | Sem mudança: as fotos já tiradas ficam |
 | Data do aparelho errada em um dia | **travava o "Cheguei"** | ok | O dia de hoje e a hora de cada gravação seguem o relógio do escritório |
 | App fechado no meio do formulário | **perdia o texto e a foto** | ok | Serviço extra, pausa, nova OS, despesa, equipamento e materiais voltam preenchidos |
-| Versão nova com a OS em andamento | **a OS não abria**, em 390 | não rodado | O app reconhece a versão nova e abre de novo na mesma tela |
+| Versão nova com a OS em andamento | **a OS não abria** | não rodado | O app reconhece a versão nova e abre de novo na mesma tela |
 | Dois celulares com o mesmo usuário | ok | ok | Sem mudança: o antigo diz "Entre de novo. Nada foi perdido" e sobe a fila depois |
 | Troca de aparelho | ok | ok | Sem mudança: o novo mostra a OS e a foto dele fica junto das do antigo |
 | Bateria acaba antes de concluir | ok | ok | Os materiais já escolhidos voltam. Concluída uma vez |

@@ -173,8 +173,8 @@ const CONDICOES = {
     // os arquivos guardados passam a ser os da versão nova (o navegador procura versão nova ao abrir, em aviso e a cada 24 h)
     const nova = fs.readFileSync(opcao("nova") ? `${opcao("nova")}/.next/BUILD_ID` : new URL("../../../.next/BUILD_ID", import.meta.url), "utf8").trim();
     const guardados = () => cel.page.evaluate(async () => { const s = []; for (const n of await caches.keys()) if (/precache/.test(n)) for (const r of await (await caches.open(n)).keys()) s.push(r.url); return s.filter((u) => /_buildManifest/.test(u)).map((u) => u.split("/static/")[1].split("/")[0]); });
-    await cel.page.evaluate(() => { window.__trocou = 0; navigator.serviceWorker.addEventListener("controllerchange", () => window.__trocou++); return navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 1); });
-    const trocou = await P.ate(async () => { const g = await guardados(); return g.length === 1 && g[0] === nova; }, 90_000, 1000);
+    await cel.page.evaluate(() => { window.__trocou = 0; navigator.serviceWorker.addEventListener("controllerchange", () => window.__trocou++); });
+    const trocou = await P.ate(async () => { await cel.page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 1, () => 0)); const g = await guardados(); return g.length === 1 && g[0] === nova; }, 90_000, 3000);
     conferir(c, "a versão nova assumiu com o app aberto", trocou, JSON.stringify([await guardados(), nova, await cel.page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [window.__trocou, r.installing?.state, r.waiting?.state, r.active?.state]; })])); await cel.esperar(3000); await cel.print(`${c}-1-versao-nova`);
     conferir(c, "o técnico segue na tela em que estava", (await cel.page.evaluate(() => window.__aMesma).catch(() => 0)) === pagina);
     // celular cheio: o navegador apaga os arquivos temporários, e os da versão antiga já não existem no servidor
