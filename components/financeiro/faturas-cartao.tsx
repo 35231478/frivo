@@ -3,7 +3,7 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, In
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
+import { contasParaBaixar, MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
 import { PagarFatura, type PagarFaturaProps } from "@/components/financeiro/pagar-fatura";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -16,6 +16,10 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 export const TOM_SITUACAO_FATURA: Record<SituacaoFatura, TomStatus> = {
   ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto", PASSOU: "previsto",
 };
+
+/** A que ainda não abriu (as parcelas dos próximos meses) aparece como Futura */
+const rotuloDaFatura = (f: Fatura) => (f.futura && f.situacao === "ABERTA" ? "Futura" : ROTULO_SITUACAO_FATURA[f.situacao]);
+const tomDaFatura = (f: Fatura): TomStatus => (f.futura && f.situacao === "ABERTA" ? "previsto" : TOM_SITUACAO_FATURA[f.situacao]);
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -33,7 +37,7 @@ export interface FaturasCartaoProps {
   /** null: somente leitura (Contador), sem o atalho para editar o cartão */
   hrefEditar: string | null;
   /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo ou somente leitura) */
-  pagar?: Omit<PagarFaturaProps, "mes" | "aPagar"> | null;
+  pagar?: Omit<PagarFaturaProps, "mes" | "aPagar" | "baixas"> | null;
 }
 
 /** A fatura que abre: a pedida; senão, a mais antiga ainda a pagar (fechada, vencida, paga em parte); senão, a aberta */
@@ -41,7 +45,7 @@ export function faturaInicial(faturas: readonly Fatura[], mes: string | null): F
   const pedida = mes ? faturas.find((f) => f.mes === mes) : null;
   if (pedida) return pedida;
   const aPagar = faturas.filter((f) => ["FECHADA", "VENCIDA", "PAGA_PARCIAL"].includes(f.situacao));
-  return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA") ?? faturas[0] ?? null;
+  return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA" && !f.futura) ?? faturas[0] ?? null;
 }
 
 export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar }: FaturasCartaoProps) {
@@ -59,7 +63,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
   const maisNova = i > 0 ? faturas[i - 1] : null;
   const maisAntiga = i < faturas.length - 1 ? faturas[i + 1] : null;
   // A dívida fica na última fechada até esta fechar: na aberta, só o aviso, com o caminho para pagar
-  const faltaDaAnterior = f.situacao === "ABERTA" && maisAntiga && maisAntiga.aPagar > 0 ? maisAntiga : null;
+  const faltaDaAnterior = f.situacao === "ABERTA" && !f.futura && maisAntiga && maisAntiga.aPagar > 0 ? maisAntiga : null;
   const seta = "inline-flex items-center justify-center w-9 h-9 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-alt";
 
   return (
@@ -74,8 +78,8 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
               : <span className={cn(seta, "opacity-40")} aria-hidden><ChevronRight className="w-4 h-4" /></span>}
           </div>
           <div className="flex items-center gap-3">
-            <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
-            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} />}
+            <StatusPill tom={tomDaFatura(f)} data-fatura-situacao={f.situacao}>{rotuloDaFatura(f)}</StatusPill>
+            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} baixas={contasParaBaixar(faturas, f.mes).length} />}
           </div>
         </div>
 
@@ -214,7 +218,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="tabular-nums text-ink">{formatarMoeda(x.total)}</span>
-                  <StatusPill tamanho="sm" tom={TOM_SITUACAO_FATURA[x.situacao]}>{ROTULO_SITUACAO_FATURA[x.situacao]}</StatusPill>
+                  <StatusPill tamanho="sm" tom={tomDaFatura(x)}>{rotuloDaFatura(x)}</StatusPill>
                 </span>
               </Link>
             </li>

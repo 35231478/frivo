@@ -45,6 +45,17 @@ async function montar(props: Partial<Parameters<typeof FaturasCartao>[0]> = {}) 
 }
 
 describe("aba Faturas do cartão", () => {
+  it("a parcela dos próximos meses: a fatura aparece como Futura e não se paga; a tela abre na de agora", async () => {
+    const faturas = faturasDoCartao([mov("x", "2027-01-10", 50, { emAberto: { contaId: "x" } }), mov("y", "2027-01-10", 50, { mesDaCompra: "2027-03", emAberto: { contaId: "y" } })], D, "2027-01-20");
+    const pagar = { cartaoId: "c1", hoje: "2027-01-20", contaPadraoId: null, contas: [] } as any;
+    await montar({ faturas, pagar });
+    expect($("[data-fatura]")!.dataset.fatura).toBe("2027-02");
+    expect($("[data-pagar-fatura]")).not.toBeNull();
+    await montar({ faturas, pagar, mes: "2027-03" });
+    expect($("[data-fatura-situacao]")!.textContent).toBe("Futura");
+    expect($("[data-pagar-fatura]")).toBeNull();
+  });
+
   it("abre na fatura a pagar: o ciclo, os totais, os lançamentos (o estorno com menos) e o pagamento", async () => {
     await montar();
     expect($("[data-fatura]")!.dataset.fatura).toBe("2027-01");

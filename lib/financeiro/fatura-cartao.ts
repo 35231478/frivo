@@ -12,6 +12,9 @@
  *  - Os lançamentos são os movimentos do cartão (lib/financeiro/movimentos): o que saiu do cartão (despesa paga no
  *    cartão, transferência que saiu dele) soma; o que entrou nele e não é pagamento de fatura (estorno, crédito)
  *    desconta.
+ *  - A compra lançada no cartão entra na fatura mesmo antes da baixa (padrão Conta Azul: a parcela do mês, a repetição e a
+ *    compra ainda em aberto). O vencimento diz a fatura (faturaDoLancamento). O "Pagar fatura" dá a baixa nas que ainda
+ *    estão em aberto nela.
  *  - O pagamento da fatura é a transferência que ENTRA no cartão. C7: a transferência gravada pelo "Pagar fatura" traz
  *    a fatura escolhida (`faturaMes`), e vale essa. A transferência comum, sem a fatura, paga as faturas FECHADAS até o
  *    dia dela que ainda devem, da mais antiga para a mais nova (pagar com atraso quita a atrasada, não a que acabou de
@@ -82,6 +85,20 @@ export function faturaDoDia(dia: string, d: { diaFechamento: number; diaVencimen
   return d.diaVencimento > d.diaFechamento ? mesFechamento : somarMeses(mesFechamento, 1);
 }
 
+/**
+ * A fatura da compra lançada no cartão. O vencimento igual ao de uma fatura, depois do dia da compra, é a escolha da
+ * pessoa: vale essa fatura, seja qual for o dia da baixa. Nos outros, o dia do vencimento ou o da baixa, o que vier antes
+ * (a compra de 05/10 baixada só quando a fatura foi paga continua na fatura de 05/10). `dia` é o que a fatura mostra.
+ */
+export function faturaDoLancamento(
+  l: { vencimento: string | null; competencia: string | null; baixa: string | null }, d: { diaFechamento: number; diaVencimento: number },
+): { mes: string; dia: string } | null {
+  const { vencimento: v, competencia: c, baixa } = l;
+  if (v && c && c < v && v === cicloDaFatura(v.slice(0, 7), d).vencimento) return { mes: v.slice(0, 7), dia: c };
+  const dia = v && baixa ? (v < baixa ? v : baixa) : v ?? baixa;
+  return dia ? { mes: faturaDoDia(dia, d), dia } : null;
+}
+
 /** A última fatura que fechou até o dia (a que estava para pagar quando tudo antes dela já foi pago) */
 export const faturaPagaNoDia = (dia: string, d: { diaFechamento: number; diaVencimento: number }) => somarMeses(faturaDoDia(dia, d), -1);
 
@@ -100,6 +117,10 @@ export interface MovimentoCartao {
   parcela: string | null;
   /** C7: a fatura que a transferência paga ("AAAA-MM"), quando gravada pelo "Pagar fatura" */
   faturaMes?: string | null;
+  /** A fatura da compra, quando o vencimento dela diz (faturaDoLancamento); sem isto, vale o dia */
+  mesDaCompra?: string;
+  /** A conta a pagar ainda sem baixa: o "Pagar fatura" quita */
+  emAberto?: { contaId: string };
 }
 
 /** Um lançamento da fatura: o valor com sinal (+ soma na fatura; − desconta) */
@@ -151,6 +172,8 @@ export interface Fatura extends CicloFatura {
   /** O que sobra a favor da empresa e passa para a próxima fatura (crédito anterior + pago − total, nunca abaixo de zero) */
   credito: number;
   situacao: SituacaoFatura;
+  /** Só começa depois da fatura aberta de hoje (as parcelas dos próximos meses): ainda não se paga */
+  futura: boolean;
 }
 
 /**
@@ -211,7 +234,7 @@ function distribuirPagamentosSemFatura(
 
 /**
  * As faturas do cartão, da mais nova para a mais antiga: da primeira com movimento até a aberta de hoje (ou a do
- * último lançamento, se ele é depois de hoje). `limite` corta as mais antigas. `abertura`: o saldo do cartão antes do
+ * último lançamento, se ele é depois de hoje). `limite` corta as mais antigas (as futuras não contam). `abertura`: o saldo do cartão antes do
  * primeiro movimento (o saldo inicial do cadastro; negativo = o cartão devia), no dia em que ele começa a valer.
  */
 export function faturasDoCartao(
@@ -229,7 +252,7 @@ export function faturasDoCartao(
       if (m.faturaMes && MES.test(m.faturaMes)) pagar(m.faturaMes, { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome });
       else semFatura.push(m);
     } else {
-      const mes = faturaDoDia(m.dia, d);
+      const mes = m.mesDaCompra ?? faturaDoDia(m.dia, d);
       meses.add(mes);
       lanc.set(mes, [...(lanc.get(mes) ?? []), { ...m, sinal: m.tipo === "SAIDA" ? 1 : -1 }]);
     }
@@ -261,13 +284,13 @@ export function faturasDoCartao(
     const passou = i + 1 < todos.length && hoje >= cicloDaFatura(todos[i + 1], d).fechamento ? dividaCent : 0;
     const base = { total: reais(total), pago: reais(pago), fechamento: ciclo.fechamento, vencimento: ciclo.vencimento };
     return {
-      ...ciclo, lancamentos, pagamentos, ...base, saldoAnterior: reais(divida), creditoAnterior: reais(credito),
+      ...ciclo, futura: ciclo.inicio > hoje, lancamentos, pagamentos, ...base, saldoAnterior: reais(divida), creditoAnterior: reais(credito),
       passou: reais(passou), aPagar: reais(Math.max(0, -sobra) - passou), credito: reais(creditoCent),
       // A situação olha o que já cobre a fatura: o pago e o crédito que veio da anterior
       situacao: passou > 0 ? "PASSOU" : situacaoDaFatura({ ...base, pago: reais(pago + credito) }, hoje),
     };
   });
-  return montadas.reverse().slice(0, limite);
+  return montadas.reverse().slice(0, limite + montadas.filter((f) => f.futura).length);
 }
 
 /** "fev/2027" */
@@ -295,6 +318,8 @@ export const MSG_PAGAR_FATURA = {
   data: "Informe a data do pagamento.",
   valor: "Informe um valor maior que zero.",
   jaPaga: "Esta fatura já está paga.",
+  futura: "Esta fatura ainda não abriu.",
+  baixas: (n: number) => (n === 1 ? "O lançamento em aberto fica pago." : `Os ${n} lançamentos em aberto ficam pagos.`),
   passou: "O que faltava nesta fatura já está na seguinte. Pague por ela.",
   /** Pagamento acima do que falta: o excedente fica de crédito no cartão (abate a próxima fatura) */
   credito: (valor: string) => `${valor} a mais ficam de crédito no cartão e abatem a próxima fatura.`,
@@ -318,7 +343,8 @@ export const descricaoPagamentoFatura = (mes: string, cartao: string) => `Pagame
  * O valor pode ser pago? Nada a pagar = já paga. Acima do que falta pode (respostas do Edione, padrão Conta Azul): o
  * excedente vira crédito no cartão (creditoDoPagamento)
  */
-export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar"> & Partial<Pick<Fatura, "passou">>): string | null {
+export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar"> & Partial<Pick<Fatura, "passou" | "futura">>): string | null {
+  if (f.futura) return MSG_PAGAR_FATURA.futura;
   return cent(f.aPagar) > 0 ? null : cent(f.passou) > 0 ? MSG_PAGAR_FATURA.passou : MSG_PAGAR_FATURA.jaPaga;
 }
 
@@ -326,4 +352,8 @@ export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar"> & Partial<Pick<Fat
 export const creditoDoPagamento = (f: Pick<Fatura, "aPagar">, valor: number | null | undefined) => reais(Math.max(0, cent(valor) - cent(f.aPagar)));
 
 /** O "Pagar fatura" aparece: há o que pagar (a fatura aberta também pode ser paga antes do fechamento) */
-export const podePagarFatura = (f: Pick<Fatura, "aPagar">) => cent(f.aPagar) > 0;
+export const podePagarFatura = (f: Pick<Fatura, "aPagar"> & Partial<Pick<Fatura, "futura">>) => cent(f.aPagar) > 0 && !f.futura;
+
+/** As contas a pagar que o pagamento desta fatura quita: as sem baixa dela e das anteriores (o que faltava nelas já veio para esta) */
+export const contasParaBaixar = (faturas: readonly Pick<Fatura, "mes" | "lancamentos">[], mes: string) =>
+  [...new Set(faturas.filter((f) => f.mes <= mes).flatMap((f) => f.lancamentos.flatMap((l) => (l.emAberto ? [l.emAberto.contaId] : []))))];
