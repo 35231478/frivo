@@ -176,11 +176,11 @@ export const adaptadorItau: AdaptadorBanco = {
       prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { agencia: true, conta: true } }),
     ]);
     if (!conta || !empresa) throw new Error("Boleto não encontrado.");
-    const combinado = instrucoesDoCombinado(await eventoDaEmissao(empresaId, conta.id));
     const barras = conta.boletoCodigoBarras;
     const valor = barras && /^\d{44}$/.test(barras) ? Number(barras.slice(9, 19)) / 100 : 0;
     const cli = conta.cliente;
     const juntar = (...v: (string | null | undefined)[]) => v.map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    const combinado = instrucoesDoCombinado(await eventoDaEmissao(empresaId, conta.id));
     const bytes = await gerarPdfBoletoItau({
       beneficiario: { nome: empresa.nome, documento: empresa.cnpj, endereco: juntar(empresa.endereco, empresa.cidade, empresa.estado, empresa.cep) },
       agencia: (reg?.agencia ?? p.idBeneficiario.slice(0, 4)).padStart(4, "0"),
