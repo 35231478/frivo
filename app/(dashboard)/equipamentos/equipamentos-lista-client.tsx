@@ -324,7 +324,8 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
 // tem coluna (o inativo leva o selo ao lado do nome) e cliente e unidade dividem uma.
 const COLUNAS: ColunaPro[] = [
   { id: "equipamento", titulo: "Equipamento", ordenar: "tipo", obrigatoria: true, minimo: 200 },
-  { id: "identificacao", titulo: "Identificação", largura: 170, classe: "truncate", ordenar: "nome" },
+  // Divide com o Equipamento o espaço que sobra
+  { id: "identificacao", titulo: "Identificação", minimo: 170, classe: "truncate", ordenar: "nome" },
   { id: "ambiente", titulo: "Ambiente", largura: 140, classe: "truncate", ordenar: "ambiente" },
   { id: "local", titulo: "Cliente e local", largura: 198, ordenar: "cliente" },
   { id: "garantia", titulo: "Garantia", largura: 108, ordenar: "garantia" },

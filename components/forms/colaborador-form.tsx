@@ -36,7 +36,7 @@ import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { toast } from "@/components/ui/avisos";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
-import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { RODAPE_DO_PAINEL, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { RodapeTelaCheia, SairDaTela } from "@/components/ui/tela-cheia";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
@@ -649,9 +649,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       {salvaSozinha ? null : somenteLeitura ? (
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
-        // Na tela cheia (Novo colaborador), o rodapé fixo; no painel sobre a lista, embaixo do formulário, como era
+        // Na tela cheia (Novo colaborador), o rodapé fixo dela; no painel sobre a lista, preso no pé do painel
         <RodapeTelaCheia>
-          <div className="flex items-center justify-end gap-3 pt-1" data-rodape-colaborador>
+          <div className={cn("flex items-center justify-end gap-3", painel ? RODAPE_DO_PAINEL : "pt-1")} data-rodape-colaborador>
             <SairDaTela aoSairFora={() => (painel ? painel.fechar() : router.back())} />
             <Button type="submit" form={idForm} loading={isSubmitting} onClick={() => { irAoAcesso.current = false; }}>
               {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}

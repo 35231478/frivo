@@ -11,7 +11,7 @@ import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadas
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { RODAPE_DO_PAINEL, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import Link from "next/link";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
   ExternalLink, Pencil, Wallet,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
@@ -496,11 +497,6 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   return (
     <div className="space-y-5">
-      {erro && (
-        <div className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3">
-          <AlertCircle className="w-4 h-4 shrink-0" /> {erro}
-        </div>
-      )}
       <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" />
 
       <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
@@ -523,7 +519,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           })}
         </nav>
 
-        <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 space-y-8 min-w-0", aba === "checklists" && "hidden")}>
+        <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
             {/* Os dados primeiro (a primeira linha visível sem rolar, como no Field); o leitor do CRLV, o pedido de fotos
@@ -590,7 +586,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {/* ABA 3 — Documentos */}
           <div className={cn("space-y-6", aba !== "documentos" && "hidden")}>
             <FormSection title="Vencimento do seguro">
-              <FormField label="Data de vencimento do seguro" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
+              <FormField label="Vencimento" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
@@ -653,7 +649,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       {conferindo ? null : somenteLeitura ? (
         <p data-somente-leitura className="flex items-center justify-end gap-1.5 text-xs text-ink-muted pt-1"><Lock className="w-3.5 h-3.5" /> Somente leitura: requer a permissão Veículos › gerenciar.</p>
       ) : (
-        <div className="flex items-center justify-end gap-3 pt-1">
+        <div className={cn("flex flex-wrap items-center justify-end gap-3", painel ? RODAPE_DO_PAINEL : "pt-1")} data-rodape-veiculo>
+          {/* Ao lado do Salvar: com o rodapé preso, o aviso no alto ficaria fora da tela */}
+          {erro && (
+            <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 min-w-0 sm:mr-auto" data-erro>
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> <span>{erro}</span>
+            </div>
+          )}
           <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="button" loading={salvando} onClick={salvar} data-salvar-veiculo>{isEditing ? "Salvar alterações" : "Cadastrar veículo"}</Button>
         </div>
@@ -768,7 +770,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
                 </div>
                 <p className="text-xs text-ink-muted mt-1">
                   {formatarData(mn.dataRealizacao)}
-                  {mn.quilometragem != null && ` · ${mn.quilometragem} km`}
+                  {mn.quilometragem != null && ` · ${Number(mn.quilometragem).toLocaleString("pt-BR")} km`}
                   {mn.custo != null && ` · ${formatarMoeda(Number(mn.custo))}`}
                   {mn.fornecedor && ` · ${mn.fornecedor.nome}`}
                 </p>
@@ -809,7 +811,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
             <CampoCadastro papel="fornecedor" soDoTipo value={m.fornecedorId} onChange={(v) => setM((s) => ({ ...s, fornecedorId: v }))} nome="fornecedorId" placeholder="Oficina ou loja" initialLabel={manutencoes.find((x) => x.id === editando)?.fornecedor?.nome} />
           </FormField>
           <FormGrid cols={3}>
-            <FormField label="Custo"><InputDinheiro valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
+            <FormField label="Custo"><InputDinheiro aria-label="Custo" valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
             <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
             <FormField label="Próxima — Km"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
           </FormGrid>
