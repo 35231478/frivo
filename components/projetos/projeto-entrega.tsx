@@ -19,7 +19,9 @@ import { CaixaOsFuturas, textoCancelarFuturas, useContagemFuturas } from "@/comp
 import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/futuras-da-obra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
+import { colarNaGrade, podeSeguirTag, seguirTag, type CampoColavel } from "@/lib/projetos/lote-equipamentos";
 import { dataBR, type Situacao } from "@/lib/projetos/regras";
 import {
   expandirLinhaContrato, GARANTIA_MAX_MESES, labelSituacaoPendencia, linhaVazia, MSG_DESCRICAO_PENDENCIA, MSG_EQUIPAMENTOS_STARTUP, MSG_GARANTIA,
@@ -268,7 +270,7 @@ function ListaEquipamentos({ equipamentos, aoRemover }: { equipamentos: EntregaT
 
 /* ───────── o cadastro em lote ───────── */
 
-const CAMPOS_LINHA: { chave: keyof LinhaEquipamento; rotulo: string; max: number }[] = [
+const CAMPOS_LINHA: { chave: CampoColavel; rotulo: string; max: number }[] = [
   { chave: "marca", rotulo: "Marca", max: 120 }, { chave: "modelo", rotulo: "Modelo", max: 120 }, { chave: "capacidade", rotulo: "Capacidade", max: 60 },
   { chave: "numeroSerie", rotulo: "Nº de série", max: 80 }, { chave: "patrimonio", rotulo: "TAG", max: 80 }, { chave: "setor", rotulo: "Setor", max: 120 },
   { chave: "localizacao", rotulo: "Ambiente", max: 120 },
@@ -285,6 +287,15 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
   const mexer = (i: number, chave: keyof LinhaEquipamento, valor: string) => {
     setLinhas((l) => l.map((x, j) => (j === i ? { ...x, [chave]: valor } : x)));
     erros.limpar(`linha:${i}.${chave}`);
+  };
+  // D-66: a coluna copiada da planilha desce pelas linhas a partir do campo onde foi colada
+  const colar = (i: number, chave: CampoColavel, e: React.ClipboardEvent) => {
+    const r = colarNaGrade(linhas, i, chave, e.clipboardData.getData("text/plain"), CAMPOS_LINHA);
+    if (!r) return;
+    e.preventDefault();
+    setLinhas(r.linhas); erros.limparTudo();
+    const novas = r.novas ? `, ${r.novas} ${r.novas === 1 ? "nova" : "novas"}` : "";
+    toast(`${r.preenchidas} ${r.preenchidas === 1 ? "linha preenchida" : "linhas preenchidas"}${novas}.${r.fora ? ` ${r.fora} fora do limite do lote.` : ""}`, r.fora ? "info" : "sucesso");
   };
   const adicionarItem = () => {
     const item = dados.linhasContrato.find((x) => x.id === itemId);
@@ -345,7 +356,8 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
         {linhas.length > 0 && (
           <div className="space-y-2" data-grade-lote>
             <div className={cn("hidden md:grid gap-2 text-xs text-ink-muted font-medium", GRADE)}>
-              <span>Tipo</span>{CAMPOS_LINHA.map((c) => <span key={c.chave}>{c.rotulo}</span>)}<span />
+              <span>Tipo</span>{CAMPOS_LINHA.map((c) => <span key={c.chave}>{c.rotulo}</span>)}
+              <span className="justify-self-end"><Dica rotulo="Colar da planilha" texto="Uma coluna copiada da planilha e colada num campo preenche as linhas abaixo." /></span>
             </div>
             {linhas.map((l, i) => (
               <div key={i} className="rounded-lg border border-surface-border md:border-0 p-2 md:p-0 space-y-1" data-linha-lote={i}>
@@ -363,8 +375,11 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
                     <div key={c.chave}>
                       <span className="md:hidden text-xs text-ink-muted">{c.rotulo}</span>
                       <FormField label={c.rotulo} rotuloOculto name={`linha:${i}.${c.chave}`}>
-                        <Input value={String(l[c.chave] ?? "")} maxLength={c.max} onChange={(e) => mexer(i, c.chave, e.target.value)} data-campo-linha={c.chave} />
+                        <Input value={String(l[c.chave] ?? "")} maxLength={c.max} onChange={(e) => mexer(i, c.chave, e.target.value)} onPaste={(e) => colar(i, c.chave, e)} data-campo-linha={c.chave} />
                       </FormField>
+                      {c.chave === "patrimonio" && podeSeguirTag(linhas, i) && (
+                        <button type="button" onClick={() => setLinhas((x) => seguirTag(x, i))} className="mt-1 text-xs text-acento hover:underline min-h-[32px] md:min-h-0" data-seguir-tag={i}>Seguir abaixo</button>
+                      )}
                     </div>
                   ))}
                   <div className="col-span-2 md:col-span-1 flex items-center gap-1 justify-end md:pt-1">
