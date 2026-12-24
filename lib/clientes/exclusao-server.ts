@@ -133,7 +133,7 @@ export async function historicoDoFornecedor(id: string, db: Leitor = prisma): Pr
 export async function excluirFornecedorAvulso(empresaId: string, id: string): Promise<ResultadoExclusao> {
   return prisma.$transaction(async (tx) => {
     const f = await tx.fornecedor.findFirst({ where: { id, empresaId, clienteId: null }, select: { id: true, nome: true } });
-    if (!f) return { ok: false as const, status: 404 as const, erro: "Cadastro não encontrado." };
+    if (!f) return { ok: false as const, status: 404 as const, erro: "Cadastro não encontrado. Atualize a página." };
     const historico = await historicoDoFornecedor(id, tx);
     if (historico.length) {
       return { ok: false as const, status: 409 as const, historico, erro: `Este fornecedor tem histórico (${historico.join(", ")}): use Inativar.` };

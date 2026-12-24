@@ -321,7 +321,7 @@ const unidade = z.preprocess((v) => (vazio(v) ? "un" : v), z.string().trim().min
 const cor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida (use #RRGGBB).");
 /** Ícone do tipo de equipamento: um do conjunto (lib/equipamento/icones.ts) ou vazio (null = automático pelo tipo base) */
 const iconeTipo = z.preprocess((v) => (vazio(v) ? null : v),
-  z.unknown().refine((v) => v === null || iconeValido(v) !== null, "Ícone inválido.").transform((v) => (v === null ? null : iconeValido(v))));
+  z.unknown().refine((v) => v === null || iconeValido(v) !== null, "Ícone inválido. Escolha outro.").transform((v) => (v === null ? null : iconeValido(v))));
 
 /**
  * Monta os dois schemas a partir dos campos:
@@ -385,10 +385,10 @@ const valorComSinal = z.preprocess((v) => {
   if (vazio(v)) return null;
   if (typeof v === "string") return numeroDigitado(v) ?? v;
   return v;
-}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
+}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido. Confira o campo.").max(1e10, "Valor inválido. Confira o campo.").nullable());
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine(diaIsoExiste, "Data inválida.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine(diaIsoExiste, "Data inválida. Confira o dia, o mês e o ano.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
 /** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
 const percentualRegra = z.preprocess((v) => {
   if (vazio(v)) return null;
@@ -400,7 +400,7 @@ const valorRegra = z.preprocess((v) => {
   if (vazio(v)) return null;
   if (typeof v === "string") return numeroDigitado(v.trim().replace("−", "-")) ?? v;
   return v;
-}, z.number({ invalid_type_error: "Informe o valor da regra em reais." }).min(-9_999_999, "Valor inválido.").max(9_999_999, "Valor inválido.").nullable());
+}, z.number({ invalid_type_error: "Informe o valor da regra em reais." }).min(-9_999_999, "Valor inválido. Confira o campo.").max(9_999_999, "Valor inválido. Confira o campo.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -415,7 +415,7 @@ const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof 
 const gravadoPorRotaPropria = z.unknown().transform(() => undefined);
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
-  z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
+  z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida. Escolha outra." }) }).nullable());
 
 export const GRUPO_NFSE = "Dados fiscais (NFS-e)";
 /** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do colaborador mostra */
@@ -589,23 +589,23 @@ export const itemKitSchema = z.object({
   escalaComprimento: z.boolean().optional().default(false), arredondaCima: z.boolean().optional().default(false),
   // O preço do item dentro do kit; vazio = o valor de venda do produto
   valorUnitario: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.replace(",", ".")) : v),
-    z.number({ invalid_type_error: "Valor unitário inválido. Confira o campo." }).min(0, "O valor unitário não pode ser negativo.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
+    z.number({ invalid_type_error: "Valor unitário inválido. Confira o campo." }).min(0, "O valor unitário não pode ser negativo. Informe zero ou mais.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
 }).strict();
-export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
+export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos. Confira os campos e tente de novo." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
 export const conversoesCompraSchema = z.preprocess(listaOuJson, z.array(z.object({
   fornecedorId: z.preprocess((v) => (vazio(v) ? null : v), z.string().max(40).nullable()).optional().default(null),
   unidade: z.string({ required_error: "Informar a unidade da compra." }).trim().min(1, "Informar a unidade da compra.").max(20, "Unidade: até 20 caracteres."),
   fator: z.preprocess((v) => (typeof v === "string" ? numeroDigitado(v) ?? v : v),
     z.number({ invalid_type_error: "Informar a quantidade da conversão.", required_error: "Informar a quantidade da conversão." }).positive("A quantidade da conversão precisa ser maior que zero.").max(99_999_999, "Quantidade muito alta.")),
-}).strict(), { invalid_type_error: "Conversões inválidas." }).max(MAX_CONVERSOES, `Até ${MAX_CONVERSOES} conversões por produto.`));
+}).strict(), { invalid_type_error: "Conversões inválidas. Confira os campos e tente de novo." }).max(MAX_CONVERSOES, `Até ${MAX_CONVERSOES} conversões por produto.`));
 export const linhaComposicaoSchema = z.object({
   produtoId: idOpcional.optional(),
   kitId: idOpcional.optional(),
   quantidade: quantidadeMaterial,
   // Override pontual (só produto solto); vazio = o da categoria do produto
-  comportamento: z.preprocess((v) => (vazio(v) ? null : v), z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Comportamento de faturamento inválido." }) }).nullable()).optional(),
+  comportamento: z.preprocess((v) => (vazio(v) ? null : v), z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Comportamento de faturamento inválido. Escolha outro." }) }).nullable()).optional(),
 }).strict();
-export const materiaisSchema = z.preprocess(listaOuJson, z.array(linhaComposicaoSchema, { invalid_type_error: "Materiais padrão inválidos." }).max(500, "A composição vai até 500 linhas.").superRefine(comRegra(erroDasLinhas)));
+export const materiaisSchema = z.preprocess(listaOuJson, z.array(linhaComposicaoSchema, { invalid_type_error: "Materiais padrão inválidos. Confira os campos e tente de novo." }).max(500, "A composição vai até 500 linhas.").superRefine(comRegra(erroDasLinhas)));
 /* Leva campo (item 16): material padrão POR EQUIPAMENTO do serviço (o app sugere ao concluir), com faixa de capacidade opcional */
 const capacidadeBtuhCampo = z.preprocess((v) => {
   if (vazio(v)) return null;
@@ -621,13 +621,13 @@ export const linhaMaterialEquipamentoSchema = z.object({
   capacidadeMax: capacidadeBtuhCampo.optional().default(null),
 }).strict().refine((l) => faixaValida(l.capacidadeMin, l.capacidadeMax), { message: MSG_FAIXA_INVALIDA })
   .refine((l) => l.por !== "OS" || (l.capacidadeMin == null && l.capacidadeMax == null), { message: "Material por OS não tem faixa de capacidade." });
-export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido." })
+export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido. Escolha outro." })
   .max(MAX_LINHAS_MATERIAL_EQUIPAMENTO, `O material padrão por equipamento vai até ${MAX_LINHAS_MATERIAL_EQUIPAMENTO} linhas.`));
 
 export const etapaPrazoSchema = z.object({
   nome: z.string().trim().min(1, "Toda etapa precisa de um nome.").max(120),
   prazoHoras: z.preprocess((v) => (vazio(v) ? 24 : typeof v === "string" ? Number(v.replace(",", ".")) : v),
-    z.number({ invalid_type_error: "Prazo da etapa inválido." }).positive("O prazo da etapa precisa ser maior que zero.").max(24 * 365)),
+    z.number({ invalid_type_error: "Prazo da etapa inválido. Confira o campo." }).positive("O prazo da etapa precisa ser maior que zero.").max(24 * 365)),
   responsavel: z.enum(["COMPRADOR", "GESTOR", "TECNICO", "CLIENTE"]).default("COMPRADOR"),
   canal: z.enum(["WHATSAPP", "EMAIL", "SISTEMA"]).default("WHATSAPP"),
   mensagem: textoOpcional(2000).optional(),
@@ -641,7 +641,7 @@ export const documentoSchema = z.preprocess((v) => {
   return typeof v === "string" ? v.replace(/\D/g, "") : v;
 }, z.string().refine((d) => d.length === 11 || d.length === 14, "CNPJ/CPF inválido: use 14 dígitos (CNPJ) ou 11 (CPF).").nullable());
 const emailOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().toLowerCase() : v),
-  z.string().email("E-mail inválido.").max(160).nullable());
+  z.string().email("E-mail inválido: confira o endereço.").max(160).nullable());
 
 /* ───────── Registro ───────── */
 export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
@@ -769,7 +769,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
       ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
       sku: textoOpcional(SKU_MAX),
-      tipoItem: z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((c) => CODIGOS_TIPO_ITEM.includes(c), "Tipo de produto inválido.").nullable()),
+      tipoItem: z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((c) => CODIGOS_TIPO_ITEM.includes(c), "Tipo de produto inválido. Escolha outro.").nullable()),
       profundidadeCm: medida(99_999_999, 2), larguraCm: medida(99_999_999, 2), alturaCm: medida(99_999_999, 2),
       volumeM3: medida(999_999, 6), pesoLiquidoKg: medida(999_999_999, 3), pesoBrutoKg: medida(999_999_999, 3),
       conversoesCompra: conversoesCompraSchema.optional(),
@@ -946,7 +946,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => [{ role: dir }, { perfilAcesso: { nome: dir } }, { nome: "asc" }] }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
-      email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
+      email: z.string().trim().toLowerCase().email("E-mail inválido: confira o endereço.").max(160),
       perfilAcessoId: z.preprocess((v) => (vazio(v) ? null : v), z.string().max(40).nullable()),
     }, { perfilAcessoId: null }, { soCriar: ["email"] }),
   },
@@ -1324,7 +1324,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       pedirOrcamento: booleano,
       etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
       // A17: vazio = null (o padrão pela aba Materiais é gravado ao salvar, em especificos.ts)
-      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir inválido." }) }).nullable()),
+      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir: opção inválida. Escolha outra." }) }).nullable()),
       // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
       acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
@@ -1399,7 +1399,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       nome: nome.max(80),
       data: z.string({ required_error: "Informe a data." }).trim().min(1, "Informe a data.")
-        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida.")
+        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida. Confira o dia, o mês e o ano.")
         .transform((v) => new Date(`${v}T00:00:00Z`)),
       todoAno: booleano,
     }, { todoAno: false }),
@@ -1519,7 +1519,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       nome: nome.max(80),
       tipo: z.enum(TIPOS_NATUREZA, { errorMap: () => ({ message: "Tipo inválido: Venda, Remessa ou Devolução." }) }),
-      destinatario: opcaoDe(DESTINATARIOS, "Destinatário inválido."),
+      destinatario: opcaoDe(DESTINATARIOS, "Destinatário inválido. Escolha outro."),
       cfopDentroEstado: cfopSaida, cfopForaEstado: cfopSaida,
       consumidorFinal: booleano, informacoesComplementares: textoOpcional(2000),
       ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
@@ -1569,7 +1569,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       naturezaId: textoOpcional(40), produtoId: textoOpcional(40),
       ncm: normalizado(normalizarNcmRegra),
       prioridade: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number({ invalid_type_error: "Prioridade: um número inteiro." }).int("Prioridade: um número inteiro.").min(-999).max(999)),
-      csosn: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().refine((c) => CODIGOS_CSOSN.includes(c), "CSOSN inválido.")),
+      csosn: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().refine((c) => CODIGOS_CSOSN.includes(c), "CSOSN inválido. Escolha outro.")),
       aliquotaCreditoSn: aliquota("crédito de ICMS"),
       cfop: z.preprocess((v) => (vazio(v) ? null : String(v).replace(/\D/g, "")), z.string().refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7.").nullable()),
       cstPis: cstPisCofins("PIS"), cstCofins: cstPisCofins("COFINS"),

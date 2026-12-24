@@ -177,7 +177,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
     const qtd = f.quantidadePrevista.trim() ? numeroDigitado(f.quantidadePrevista) : null;
     if (f.quantidadePrevista.trim() && (qtd === null || qtd <= 0)) faltando.quantidadePrevista = "A quantidade é maior que zero.";
     const valor = f.valor.trim() ? numeroDigitado(f.valor) : null;
-    if (f.valor.trim() && (valor === null || valor < 0)) faltando.valor = "Valor inválido.";
+    if (f.valor.trim() && (valor === null || valor < 0)) faltando.valor = "Valor inválido. Confira o campo.";
     const av = f.avancoManual.trim() ? numeroDigitado(f.avancoManual) : null;
     if (f.avancoManual.trim() && (av === null || av < 0 || av > 100)) faltando.avancoManual = MSG_AVANCO;
     if (av !== null && !f.avancoManualMotivo.trim()) faltando.avancoManualMotivo = MSG_MOTIVO_AVANCO;
@@ -291,7 +291,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
   async function renomear() {
     if (!renomeando?.nome.trim()) return;
     const res = await fetch(`/api/projetos/modelos/${renomeando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: renomeando.nome }) }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar o nome.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar o nome. Tente de novo.", "erro"); return; }
     toast("Modelo salvo."); setRenomeando(null); void carregar();
   }
 

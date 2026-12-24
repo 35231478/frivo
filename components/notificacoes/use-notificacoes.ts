@@ -32,7 +32,7 @@ export function useNotificacoes(aba: AbaNotificacoes, inicial?: PaginaNotificaco
     try {
       const d = await ler();
       if (minha === vez.current) { setPagina(d); setErro(null); }
-    } catch { if (minha === vez.current) setErro("Não foi possível carregar as notificações."); }
+    } catch { if (minha === vez.current) setErro("Não foi possível carregar as notificações. Tente de novo."); }
   }, [ler]);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function useNotificacoes(aba: AbaNotificacoes, inicial?: PaginaNotificaco
     try {
       const d = await ler(ultima.id);
       if (minha === vez.current) setPagina((p) => (p ? { ...d, itens: [...p.itens, ...d.itens.filter((i) => !p.itens.some((x) => x.id === i.id))] } : d));
-    } catch { setErro("Não foi possível carregar as notificações."); }
+    } catch { setErro("Não foi possível carregar as notificações. Tente de novo."); }
     finally { setCarregandoMais(false); }
   };
 

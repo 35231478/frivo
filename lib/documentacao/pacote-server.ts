@@ -109,7 +109,7 @@ async function conferirSelecao(empresaId: string, s: Selecao): Promise<SelecaoCo
     const contrato = await prisma.contrato.findFirst({
       where: { id: s.contratoId, empresaId, clienteId: cliente.id }, select: { id: true },
     });
-    if (!contrato) throw new ErroDocumentacao("Contrato não encontrado para este cliente.", 404);
+    if (!contrato) throw new ErroDocumentacao("Contrato não encontrado para este cliente. Atualize a página.", 404);
     contratoId = contrato.id;
   }
 

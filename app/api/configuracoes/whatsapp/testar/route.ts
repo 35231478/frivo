@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       // O nome do passo que falhou: a ordem é a mesma de cima
       const falhou = ["Token e número (phone number id)", "O número pertence à conta do WhatsApp Business (WABA)", "Avisos do webhook ligados para esta WABA"][passos.length];
-      passos.push({ passo: falhou, ok: false, detalhe: e instanceof ErroMeta ? e.message : "Erro inesperado ao falar com a Meta." });
+      passos.push({ passo: falhou, ok: false, detalhe: e instanceof ErroMeta ? e.message : "Não foi possível falar com a Meta. Tente de novo." });
     }
   }
   const ok = passos.length > 0 && passos.every((p) => p.ok);

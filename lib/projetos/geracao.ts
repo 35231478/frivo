@@ -192,7 +192,7 @@ export const vincularSchema = z.object({
   etapaId: idOpcional,
 });
 export const quantidadeSchema = z.object({
-  quantidadeExecutada: z.union([z.literal(""), z.null(), z.coerce.number({ invalid_type_error: "Quantidade inválida." }).min(0, "Quantidade inválida.").max(9_999_999, "Quantidade inválida.")])
+  quantidadeExecutada: z.union([z.literal(""), z.null(), z.coerce.number({ invalid_type_error: "Quantidade inválida. Confira o campo." }).min(0, "Quantidade inválida. Confira o campo.").max(9_999_999, "Quantidade inválida. Confira o campo.")])
     .transform((v) => (v === "" || v === null ? null : Math.round(v * 100) / 100)),
 });
 

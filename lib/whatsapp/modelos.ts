@@ -35,7 +35,7 @@ export const variaveisEmSequencia = (corpo: string) => variaveisDoCorpo(corpo).e
 export const modeloSchema = z.object({
   nome: z.string().trim().regex(/^[a-z0-9_]{1,512}$/, MSG_NOME_MODELO),
   idioma: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Idioma como a Meta escreve: pt_BR, en_US, es…").default("pt_BR"),
-  categoria: z.enum(CATEGORIAS, { errorMap: () => ({ message: "Categoria inválida." }) }).default("UTILITY"),
+  categoria: z.enum(CATEGORIAS, { errorMap: () => ({ message: "Categoria inválida. Escolha outra." }) }).default("UTILITY"),
   corpo: z.string().trim().min(1, "Escreva o corpo como foi aprovado na Meta.").max(CORPO_MAX, `O corpo passa de ${CORPO_MAX} caracteres (limite da Meta).`)
     .refine(variaveisEmSequencia, MSG_VARIAVEIS),
   ativo: z.boolean().default(true),

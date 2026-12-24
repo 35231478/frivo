@@ -194,7 +194,7 @@ export async function baixarMidiaDaMensagem(mensagemId: string): Promise<"OK" | 
     const mime = msg.midiaMime || mimeMeta;
     const g = await guardar(msg.empresaId, "whatsapp", bytes, mime);
     if (!g.ok && bytes.length > LIMITE_NO_BANCO_BYTES) {
-      return await falhar("O armazenamento de arquivos está indisponível e o arquivo é grande demais para o banco: veja no celular.");
+      return await falhar("O arquivo não pôde ser guardado. Veja no celular.");
     }
     const campos = camposDoArquivo(g, g.ok ? "" : dataUrlDe(mime, bytes));
     const r = await prisma.whatsappMensagem.updateMany({

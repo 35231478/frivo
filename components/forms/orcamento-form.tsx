@@ -734,7 +734,7 @@ function Formulario({
     try {
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço.", "erro"); return; }
+      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço. Tente de novo.", "erro"); return; }
       const padrao = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
       // Vistoria: os metros medidos valem no lugar do comprimento do kit (os materiais já entram recalculados)
       const medidos = d.metros ? item.metrosMedidos ?? null : null;
@@ -818,7 +818,7 @@ function Formulario({
         body: JSON.stringify({ osId: osDaIa, nome: nome.trim() || null, servicos: itens(servicos), produtos: itens(produtos) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição.", "erro"); return; }
+      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição. Tente de novo.", "erro"); return; }
       if (!descricao.trim()) {
         setDescricao(d.descricao);
         setSugestaoIa(null);

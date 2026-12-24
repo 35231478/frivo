@@ -86,7 +86,7 @@ describe("reabrir vencido e Rascunho", () => {
     const hoje = "2026-12-22";
     expect(validarNovaValidade("RASCUNHO", "2027-01-01", hoje)).toBeNull();
     expect(validarNovaValidade("RASCUNHO", hoje, hoje)).toBeNull();
-    expect(validarNovaValidade("RASCUNHO", "2026-12-21", hoje)?.mensagem).toBe("A nova validade não pode ser antes de hoje.");
+    expect(validarNovaValidade("RASCUNHO", "2026-12-21", hoje)?.mensagem).toBe("A nova validade não pode ser antes de hoje. Informe hoje ou um dia depois.");
     for (const v of [undefined, "", "22/12/2026", "2026-13-40", 20261222]) expect(validarNovaValidade("RASCUNHO", v, hoje)?.status).toBe(400);
     expect(validarNovaValidade("ENVIADO", "2027-01-01", hoje)?.status).toBe(409);
   });

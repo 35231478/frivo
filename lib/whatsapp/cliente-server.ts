@@ -102,11 +102,11 @@ export async function vincularCliente(
   const c = await conversaDoPainel(empresaId, id);
   if (!c || !podeVer(p, c)) return { ok: false, status: 404, erro: "Conversa não encontrada. Atualize a página." };
   const acoes = acoesDoCliente(p.atender, perm);
-  if (!acoes.vincular) return { ok: false, status: 403, erro: "Sem permissão para vincular o cliente (precisa atender e ver clientes)." };
+  if (!acoes.vincular) return { ok: false, status: 403, erro: "Sem permissão para vincular o cliente (precisa atender e ver clientes). Fale com o administrador." };
   const nomeAntes = c.cliente ? c.cliente.nomeFantasia?.trim() || c.cliente.nome : null;
 
   if (pedido.clienteId === null) {
-    if (!c.clienteId) return { ok: false, status: 409, erro: "A conversa já está sem cliente." };
+    if (!c.clienteId) return { ok: false, status: 409, erro: "A conversa já está sem cliente. Atualize a página." };
     await prisma.whatsappConversa.update({ where: { id: c.id }, data: { clienteId: null, contatoClienteId: null } });
     await evento(empresaId, c.id, p.usuarioId, `${nomeDeQuem} desvinculou o cliente ${nomeAntes}`, agora);
     return { ok: true, painel: (await painelDoCliente(empresaId, p, perm, id))! };
@@ -118,7 +118,7 @@ export async function vincularCliente(
   let contatoId: string | null = null;
   if (pedido.contatoClienteId) {
     const k = await prisma.contatoCliente.findFirst({ where: { id: pedido.contatoClienteId, clienteId: cliente.id, empresaId, ativo: true }, select: { id: true } });
-    if (!k) return { ok: false, status: 400, erro: "Contato não encontrado neste cliente." };
+    if (!k) return { ok: false, status: 400, erro: "Contato não encontrado neste cliente. Atualize a página." };
     contatoId = k.id;
   }
   const doTelefone = (await candidatosPorTelefone(empresaId, c.telefone)).find((x) => x.clienteId === cliente.id);
@@ -127,7 +127,7 @@ export async function vincularCliente(
 
   let guardou = false;
   if (pedido.guardarContato && !doTelefone) {
-    if (!acoes.guardarContato) return { ok: false, status: 403, erro: "Sem permissão para editar clientes (guardar o número como contato)." };
+    if (!acoes.guardarContato) return { ok: false, status: 403, erro: "Sem permissão para editar clientes (guardar o número como contato). Fale com o administrador." };
     const novo = await prisma.contatoCliente.create({
       data: { empresaId, clienteId: cliente.id, nome: c.nomePerfil?.trim() || "Contato do WhatsApp", whatsapp: telefoneParaCadastro(c.telefone), tipo: "OUTRO" },
       select: { id: true },

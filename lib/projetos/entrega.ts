@@ -55,7 +55,7 @@ export const labelSituacaoPendencia = (s: string) => LABEL_SITUACAO_PENDENCIA[s 
 
 export const MSG_DESCRICAO_PENDENCIA = "Descreva a pendência.";
 export const MSG_JUSTIFICATIVA = "Informe a justificativa.";
-export const MSG_PRAZO_PENDENCIA = "Data inválida.";
+export const MSG_PRAZO_PENDENCIA = "Data inválida. Confira o dia, o mês e o ano.";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const diaValido = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
@@ -70,7 +70,7 @@ export type PendenciaInput = z.infer<typeof pendenciaSchema>;
 export const ACOES_PENDENCIA = ["RESOLVER", "JUSTIFICAR", "REABRIR"] as const;
 export type AcaoPendencia = (typeof ACOES_PENDENCIA)[number];
 export const acaoPendenciaSchema = z.object({
-  acao: z.enum(ACOES_PENDENCIA, { errorMap: () => ({ message: "Ação inválida." }) }),
+  acao: z.enum(ACOES_PENDENCIA, { errorMap: () => ({ message: "Ação inválida. Atualize a página e tente de novo." }) }),
   justificativa: z.string().trim().max(1000, "Até 1000 caracteres.").optional().nullable().transform((v) => v || null),
 }).superRefine((d, ctx) => {
   if (d.acao === "JUSTIFICAR" && !d.justificativa) ctx.addIssue({ code: "custom", path: ["justificativa"], message: MSG_JUSTIFICATIVA });
@@ -153,7 +153,7 @@ export const MSG_EQUIPAMENTOS_STARTUP = "Escolha os equipamentos.";
 export const startupSchema = z.object({
   tipoOsId: z.string({ required_error: MSG_TIPO_OS_STARTUP }).trim().min(1, MSG_TIPO_OS_STARTUP),
   tecnicoId: z.string().trim().optional().nullable().transform((v) => v || null),
-  dataAgendada: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || diaValido(v), "Data inválida."),
+  dataAgendada: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || diaValido(v), "Data inválida. Confira o dia, o mês e o ano."),
   equipamentoIds: z.array(z.string().min(1)).max(200, "Até 200 equipamentos por OS.").default([]),
   /** D-63: o formulário de cada tipo de equipamento ("f:<id>" da empresa ou "b:<modelo>" da biblioteca) */
   formularios: z.record(z.string().min(1).max(60), z.string().min(3).max(120)).default({}),
@@ -266,7 +266,7 @@ export const CANAIS_TERMO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalTermo = (typeof CANAIS_TERMO)[number];
 export const LABEL_CANAL_TERMO: Record<CanalTermo, string> = { WHATSAPP: "por WhatsApp", EMAIL: "por e-mail", LINK: "pelo link copiado" };
 export const envioTermoSchema = z.object({
-  canal: z.enum(CANAIS_TERMO, { errorMap: () => ({ message: "Canal de envio inválido." }) }),
+  canal: z.enum(CANAIS_TERMO, { errorMap: () => ({ message: "Canal de envio inválido. Atualize a página e tente de novo." }) }),
   garantiaMeses: mesesOpcional.optional(),
 });
 export const entregarSchema = z.object({ garantiaMeses: mesesOpcional.optional() });

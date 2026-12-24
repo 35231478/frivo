@@ -137,7 +137,7 @@ export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "No
               <FormField label="Nome completo" required error={nome && !nomeOk ? "Informe o nome completo." : undefined}>
                 <Input value={nome} onChange={(e) => setNome(e.target.value)} caixa="nome" data-campo-nome placeholder="Como no documento" />
               </FormField>
-              <FormField label="CPF" required error={cpf && !cpfOk ? "CPF inválido." : undefined}
+              <FormField label="CPF" required error={cpf && !cpfOk ? "CPF inválido: confira os dígitos." : undefined}
                 dica="É o CPF que identifica quem abre o link: o colaborador digita o dele e o sistema confere com este.">
                 <Input value={cpf} onChange={(e) => setCpf(formatarDocumento(e.target.value))} inputMode="numeric" data-campo-cpf placeholder="000.000.000-00" />
               </FormField>

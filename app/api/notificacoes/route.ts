@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
   const c = corpo.data;
   if ("aberto" in c) return NextResponse.json({ ok: true, marcadas: await lerAvisosDoRegistro(dono, c.aberto) });
   const n = await marcarNotificacao(dono, "todas" in c ? { lida: true } : c);
-  if (!("todas" in c) && !n) return NextResponse.json({ erro: "Notificação não encontrada" }, { status: 404 });
+  if (!("todas" in c) && !n) return NextResponse.json({ erro: "Notificação não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true, marcadas: n });
 }

@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   // ── Exportar ──
   if (acao === "exportar") {
     if (!podeExportar(permissoes, user.role, entidade))
-      return NextResponse.json({ erro: "Sem permissão para exportar (precisa ver a lista e de “Relatórios › Exportar”)" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para exportar (precisa ver a lista e de “Relatórios › Exportar”). Fale com o administrador." }, { status: 403 });
     const linhas = await linhasExportacao(entidade, ids, empresaId); // só registros da empresa da sessão
     registrar({ ...quem, entidade, acao, total: ids.length, exportados: linhas.length - 1 });
     await registrarExportacao(user, `Lista selecionada (${entidade})`, { linhas: linhas.length - 1, formato: "csv" });
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
     }
     let r: ResultadoItem;
     if (!nomes.has(itemId)) {
-      r = { ok: false, codigo: "nao_encontrado", motivo: "Não encontrado (ou de outra empresa)" };
+      r = { ok: false, codigo: "nao_encontrado", motivo: "Registro não encontrado. Atualize a página." };
     } else if (!podeAcao(permissoes, user.role, entidade, acao)) {
       // Mesma permissão da ação individual, conferida por item
       r = { ok: false, codigo: "sem_permissao", motivo: "Sem permissão para esta ação. Fale com o administrador." };

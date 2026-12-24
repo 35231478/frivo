@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 }
 
 const schema = z.object({
-  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido."),
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido. Confira a data."),
   acao: z.enum(["FECHAR", "REABRIR"]),
   motivo: z.string().max(300, "O motivo tem no máximo 300 caracteres.").optional().nullable(),
 }).strict();

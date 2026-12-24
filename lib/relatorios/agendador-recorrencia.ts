@@ -163,7 +163,7 @@ export function lerRecorrencia(c: Record<string, unknown>, campos: Record<string
   }
   if (typeof c.inicio === "string" && c.inicio) {
     if (diaValido(c.inicio)) q.inicio = c.inicio;
-    else campos.inicio = "Data inválida.";
+    else campos.inicio = "Data inválida. Confira o dia, o mês e o ano.";
   } else if (q.intervalo > 1) q.inicio = hoje;
   return q;
 }

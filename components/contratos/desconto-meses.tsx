@@ -35,12 +35,12 @@ export function JanelaDescontoMeses({ contratoId, numero, onFechar }: { contrato
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d) { setErroLeitura(d?.erro ?? "Não foi possível ler as cobranças previstas."); return; }
+        if (!r.ok || !d) { setErroLeitura(d?.erro ?? "Não foi possível ler as cobranças previstas. Tente de novo."); return; }
         setPrevistas(d.previstas);
         setLimite(d.limite ?? null);
         if (d.previstas[0]) setInicio(mesAno(d.previstas[0]));
       })
-      .catch(() => { if (vivo) setErroLeitura("Sem conexão: não foi possível ler as cobranças previstas."); });
+      .catch(() => { if (vivo) setErroLeitura("Sem conexão: não foi possível ler as cobranças previstas. Tente de novo."); });
     return () => { vivo = false; };
   }, [contratoId]);
 

@@ -154,7 +154,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       r = await chamar("projetos", "POST", { corpo: corpo({ responsavelId: "uInativo" }) });
       expect(r.json.campos).toEqual({ responsavelId: "O responsável está inativo." });
       r = await chamar("projetos", "POST", { corpo: corpo({ dataFim: "2026-11-01" }) });
-      expect(r.json.campos.dataFim).toBe("O fim não pode ser antes do início.");
+      expect(r.json.campos.dataFim).toBe("O fim não pode ser antes do início. Confira as datas.");
       expect(await prisma.projeto.count()).toBe(0);
     });
     it("editar grava o que mudou na trilha; nada mudou não grava", async () => {

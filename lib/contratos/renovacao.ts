@@ -26,7 +26,7 @@ export const MESES_RENOVACAO_PADRAO = 12;
 /** O que a rota própria (/api/configuracoes/contratos) aceita: inteiro de 0 a 365 */
 export const contratoAvisoDiasSchema = z.object({
   avisoDias: z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
-    .min(0, "Os dias não podem ser negativos.").max(CONTRATO_AVISO_DIAS_MAX, `No máximo ${CONTRATO_AVISO_DIAS_MAX} dias.`),
+    .min(0, "Os dias não podem ser negativos. Informe zero ou mais.").max(CONTRATO_AVISO_DIAS_MAX, `No máximo ${CONTRATO_AVISO_DIAS_MAX} dias.`),
 }).strict();
 
 /** Os dias de aviso da empresa (vazio ou fora da faixa = o padrão de fábrica) */

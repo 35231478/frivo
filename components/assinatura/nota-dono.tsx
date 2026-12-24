@@ -129,7 +129,7 @@ export function NotaDono({ inicial, aoMudar }: { inicial?: PainelNota; aoMudar?:
     <section className="space-y-4" data-nota-dono>
       {painel.faltaSql && (
         <p className="text-sm rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" role="status" data-falta-sql>
-          Falta aplicar o SQL da nota fiscal: a configuração não salva.
+          Falta atualizar o banco: a configuração da nota não salva.
         </p>
       )}
 

@@ -36,7 +36,7 @@ describe("17/12 — vocabulário: Local", () => {
     expect(ler("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx")).toContain('rotulo="Local" vazio="Todos os locais"');
     expect(ler("lib/pmoc.ts")).toContain('"Selecione o local."');
     const r = equipamentoSchema.safeParse({ unidadeId: "", tipo: "SPLIT" });
-    expect(JSON.stringify(r.error?.issues)).toContain("Local é obrigatório");
+    expect(JSON.stringify(r.error?.issues)).toContain("Escolha o local.");
   });
 
   it("QR Code com a grafia da regra na ficha do equipamento", () => {

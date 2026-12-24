@@ -11,7 +11,7 @@ import { CARTOES, type CartaoSemana } from "@/lib/ia/semana";
 import { CartaoPropostaIA, type DesfechoProposta } from "@/components/ia/cartao-proposta-ia";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const MSG_SEMANA_OFFLINE = "Sem conexão.";
+const MSG_SEMANA_OFFLINE = "Sem conexão. Tente de novo.";
 export const MSG_SEMANA_ERRO = "Sua semana não carregou agora.";
 
 type Estado = { fase: "carregando" } | { fase: "pronto"; cartoes: CartaoSemana[] } | { fase: "erro"; msg: string };

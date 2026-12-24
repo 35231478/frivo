@@ -75,8 +75,8 @@ export type EscolhaResolvida =
   | { ok: false; motivo: string; status: 400 | 403 };
 
 const SEM_PERMISSAO = (papel: PapelEscolha) => papel === "cliente"
-  ? "Sem permissão para marcar a etiqueta Cliente (Clientes › Editar)."
-  : "Sem permissão para marcar a etiqueta Fornecedor (Financeiro › Fluxo de caixa ou Configurações).";
+  ? "Sem permissão para marcar a etiqueta Cliente (Clientes › Editar). Fale com o administrador."
+  : "Sem permissão para marcar a etiqueta Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador.";
 
 /**
  * Ao salvar: devolve o id que a rota grava (clienteId no papel cliente, fornecedorId no papel fornecedor). Valor
@@ -90,7 +90,7 @@ export async function resolverEscolha(tx: Tx, quem: QuemAlterou, papel: PapelEsc
   const { empresaId } = quem;
 
   if (papel === "fornecedor") {
-    if (l.tipo !== "cadastro") return { ok: false, motivo: "Cadastro não encontrado.", status: 400 };
+    if (l.tipo !== "cadastro") return { ok: false, motivo: "Cadastro não encontrado. Atualize a página.", status: 400 };
     if (!permite.fornecedor) return { ok: false, motivo: SEM_PERMISSAO(papel), status: 403 };
     const r = await marcarFornecedorAoLancar(tx, quem, l.clienteId, permite.fornecedor);
     return r.ok ? { ok: true, id: r.fornecedorId, marcou: r.marcou, nome: r.nome } : { ok: false, motivo: r.motivo, status: 400 };
@@ -99,7 +99,7 @@ export async function resolverEscolha(tx: Tx, quem: QuemAlterou, papel: PapelEsc
   // Papel cliente
   if (l.tipo === "cadastro") {
     const c = await tx.cliente.findFirst({ where: { id: l.clienteId, empresaId }, select: { id: true, ativo: true, nome: true, nomeFantasia: true, perfilCliente: true } });
-    if (!c) return { ok: false, motivo: "Cadastro não encontrado.", status: 400 };
+    if (!c) return { ok: false, motivo: "Cadastro não encontrado. Atualize a página.", status: 400 };
     const nome = c.nomeFantasia || c.nome;
     if (!c.ativo) return { ok: false, motivo: `${nome} está inativo: reative o cadastro antes de salvar.`, status: 400 };
     if (c.perfilCliente) return { ok: true, id: c.id, marcou: false, nome };
@@ -110,15 +110,15 @@ export async function resolverEscolha(tx: Tx, quem: QuemAlterou, papel: PapelEsc
   }
 
   const f = await tx.fornecedor.findFirst({ where: { id: l.fornecedorId, empresaId }, select: { id: true, nome: true, ativo: true, clienteId: true } });
-  if (!f) return { ok: false, motivo: "Cadastro não encontrado.", status: 400 };
+  if (!f) return { ok: false, motivo: "Cadastro não encontrado. Atualize a página.", status: 400 };
   if (!f.ativo) return { ok: false, motivo: `${f.nome} está inativo: reative o cadastro antes de salvar.`, status: 400 };
   // Já ganhou a etiqueta Cliente (por outra tela, depois que o campo carregou): segue com o cliente ligado
   if (f.clienteId) return resolverEscolha(tx, quem, "cliente", `${PREFIXO_CADASTRO_CLIENTE}${f.clienteId}`, permite);
-  if (!permite.clienteCriar) return { ok: false, motivo: "Sem permissão para marcar a etiqueta Cliente (Clientes › Criar).", status: 403 };
+  if (!permite.clienteCriar) return { ok: false, motivo: "Sem permissão para marcar a etiqueta Cliente (Clientes › Criar). Fale com o administrador.", status: 403 };
   const r = await trocarPerfil(tx, quem, { tipo: "fornecedor", id: f.id }, "cliente", true, permite);
   if (r.status === "recusado") return { ok: false, motivo: r.motivo, status: 400 };
   const ligado = await tx.fornecedor.findFirst({ where: { id: f.id, empresaId }, select: { clienteId: true } });
-  if (!ligado?.clienteId) return { ok: false, motivo: "Cadastro não encontrado.", status: 400 };
+  if (!ligado?.clienteId) return { ok: false, motivo: "Cadastro não encontrado. Atualize a página.", status: 400 };
   return { ok: true, id: ligado.clienteId, marcou: r.status === "feito", nome: f.nome };
 }
 
@@ -167,7 +167,7 @@ export async function conferirEscolhaSemGravar(db: typeof prisma, quem: QuemAlte
     if (e instanceof DesfazerConferencia) return e.resultado;
     throw e;
   }
-  return { ok: false, motivo: "Cadastro não encontrado.", status: 400 };
+  return { ok: false, motivo: "Cadastro não encontrado. Atualize a página.", status: 400 };
 }
 
 type UsuarioDaRota = { empresaId: string; id?: string | null; name?: string | null; permissoes: unknown; role: string };
@@ -217,7 +217,7 @@ export function fornecedorAoGravar(gravar: () => Promise<{ ok: true; id: string 
     if (g.ok) return g.id;
     const corpo = (await g.resposta.json().catch(() => ({}))) as { erro?: string };
     const { ErroRecorrencia } = await import("@/lib/compras/recorrencia-server");
-    throw new ErroRecorrencia(g.resposta.status, corpo.erro ?? "Cadastro não encontrado.");
+    throw new ErroRecorrencia(g.resposta.status, corpo.erro ?? "Cadastro não encontrado. Atualize a página.");
   };
 }
 

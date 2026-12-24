@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  */
 function segredo(): string {
   const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET não configurado: o link do pacote não pode ser gerado.");
+  if (!s) throw new Error("Não foi possível gerar o link do pacote. Fale com o suporte do Frivo.");
   return s;
 }
 
