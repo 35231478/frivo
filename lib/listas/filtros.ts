@@ -959,6 +959,7 @@ export function wherePedidosCompra(empresaId: string, sp: SP, { ids = [] }: { id
       { projeto: { numero: c } },
       { codigoReferencia: c },
       { vinculos: { some: { nota: { numero: c } } } }, { notasCompra: { some: { numero: c } } },
+      { contasPagar: { some: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE", numero: c } } } } },
       ...(ids.length ? [{ id: { in: ids } }] : []),
     ] });
   }

@@ -25,6 +25,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { temFiltro } from "@/lib/listagem/tem-filtro";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { etiquetaNota } from "@/lib/compras/rotulos";
 import { FAIXAS_COMPRA, LABEL_FAIXA, LABEL_MOVIMENTO, SEM_CUSTOS, totaisDaCompra, type FaixaCompra, type MovimentoTela } from "@/lib/compras/movimento";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 import type { LinhaCompra } from "@/lib/compras/lista-server";
@@ -214,13 +215,13 @@ function Corpo(props: ListaComprasProps) {
       },
     })),
     ...linhas.map((l): LinhaPro => ({
-      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens },
+      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
         sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
         numero: <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
-        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map((n) => n.numero).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
+        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
         fornecedor: <span className="text-ink-muted">{l.fornecedor?.nome ?? "—"}</span>,
         tipo: <span className="text-ink-muted">{l.tipoCompra === "SERVICO" ? "Serviço" : "Produto"}</span>,
         valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{l.valor == null ? "—" : semMoeda(l.valor)}</span>,
@@ -257,7 +258,7 @@ function Corpo(props: ListaComprasProps) {
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
               { id: "data", titulo: "Compra", largura: 100, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
               { id: "previsao", titulo: "Previsão", largura: 100 },
-              { id: "nf", titulo: "Nº da NF", largura: 110, classe: "truncate" },
+              { id: "nf", titulo: "Nº da NF", largura: 180, classe: "truncate" },
               { id: "fornecedor", titulo: "Fornecedor", minimo: 170, obrigatoria: true, classe: "truncate" },
               { id: "tipo", titulo: "Tipo", largura: 90 },
               { id: "valor", titulo: "Valor (R$)", largura: 120, alinhar: "direita", obrigatoria: true },
@@ -296,7 +297,7 @@ function Corpo(props: ListaComprasProps) {
                   </span>
                   <span className="block text-sm text-ink truncate">{l.fornecedor?.nome ?? "Sem fornecedor"}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>NF {l.notas.map((n) => n.numero).join(", ")}</span>}
+                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
                   </span>
                 </Link>
                 {temAcoes(l) && acoes(l)}

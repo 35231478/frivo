@@ -20,7 +20,7 @@ type SP = Record<string, string | undefined>;
 /** Uma linha da lista: a compra (qualquer movimento) */
 export interface LinhaCompra {
   id: string; numero: string; status: StatusPedido; statusEm: string; movimento: MovimentoTela; tipoCompra: TipoCompra;
-  data: string; previsao: string | null; notas: { id: string; numero: string }[];
+  data: string; previsao: string | null; notas: { id: string; numero: string; serie: string | null; servico?: boolean }[];
   fornecedor: { nome: string; email: string | null; telefone: string | null } | null;
   valor: number | null; itens: string; origem: PedidoTela["origem"]; motivo: string | null; comprador: string | null; tokenPublico: string;
   podeAlterar: boolean; podeReceber: boolean; podeEnviar: boolean; podeDuplicar: boolean; podeExcluir: boolean;
@@ -98,6 +98,11 @@ function valorDaLinha(p: PedidoTela): number | null {
   return p.itens.some((i) => i.valorPago != null || i.valorCompra != null) ? p.compra!.resumo!.total : null;
 }
 
+const SELECT_NFSE = {
+  where: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE" } } },
+  select: { notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
+} satisfies Prisma.PedidoCompraInterno$contasPagarArgs;
+
 export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, sp: SP, agora = new Date()) {
   const { empresaId } = u;
   const periodo = periodoCompras(sp, agora);
@@ -124,15 +129,18 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const antes = faixa === "TODOS" ? regras.length : 0;
   const pedidos = faixa === "RECORRENTE" || take === daPagina.length ? [] : await prisma.pedidoCompraInterno.findMany({
     where: faixa === "TODOS" ? filtro : { AND: [filtro, WHERE_FAIXA[faixa]] },
-    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true } } }, orderBy: [{ dataCompra: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
+    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE }, orderBy: [{ dataCompra: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
   });
   const linhas: LinhaCompra[] = pedidos.map((p) => {
     const t = pedidoParaTela(p, u);
     return {
       id: t.id, numero: t.numero, status: t.status, statusEm: t.statusEm, movimento: t.compra!.movimento, tipoCompra: t.compra!.tipoCompra,
       data: t.compra!.dataCompra ?? chaveDiaBR(p.criadoEm), previsao: t.prazoNecessario, 
-      // A nota pode estar ligada por item ou ao pedido inteiro
-      notas: [...new Map([...t.notas.map((n) => ({ id: n.notaId, numero: n.numero })), ...p.notasCompra].map((n) => [n.id, n])).values()],
+      // A NF-e pode estar ligada por item ou ao pedido inteiro; a NFS-e chega pela conta a pagar da compra de serviço
+      notas: [...new Map([
+        ...p.vinculos.map(({ nota: { id, numero, serie } }) => ({ id, numero, serie })), ...p.notasCompra,
+        ...p.contasPagar.flatMap((c) => c.notasRecebidas.map((n) => ({ ...n, servico: true }))),
+      ].map((n) => [n.id, n])).values()],
       fornecedor: t.fornecedor ? { nome: t.fornecedor.nome, email: t.fornecedor.email ?? null, telefone: t.fornecedor.telefone ?? null } : null,
       valor: valorDaLinha(t), itens: t.itens.map((i) => `${i.descricao} (${i.quantidade.toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
       origem: t.origem, motivo: t.motivo ?? null, comprador: t.comprador?.nome ?? null, tokenPublico: t.tokenPublico,

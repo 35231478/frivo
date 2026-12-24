@@ -51,7 +51,7 @@ async function montar(props: Record<string, unknown> = {}) {
   const { AvisosProvider } = await import("@/components/ui/avisos").then((m: any) => ({ AvisosProvider: m.Avisos ?? m.AvisosHost ?? m.HostAvisos ?? null }));
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   const tela = createElement(ListaCompras, {
-    linhas: [linha(1), linha(2, { movimento: "COMPRA", status: "CONCLUIDO", podeReceber: false, notas: [{ id: "n1", numero: "4571" }] })], regras: [regra], faixas: FAIXAS, faixa: "TODOS",
+    linhas: [linha(1), linha(2, { movimento: "COMPRA", status: "CONCLUIDO", podeReceber: false, notas: [{ id: "n1", numero: "4571", serie: "1" }, { id: "s1", numero: "6622", serie: "5", servico: true }] })], regras: [regra], faixas: FAIXAS, faixa: "TODOS",
     total: 3, pagina: 1, porPagina: 25, periodo: periodoTela(lerPeriodo({ mes: "2026-12" }, new Date("2026-12-23T12:00:00Z"))), q: "", hoje: "2026-12-23",
     compradores: [{ id: "u1", nome: "Rui" }], podeCriar: true, podeImportar: true, verRecebidas: true, ...props,
   } as any);
@@ -100,7 +100,7 @@ describe("Compras: a tabela", () => {
     expect(cab).toEqual(["Selecionar a página", "Nº do pedido", "Compra", "Previsão", "Nº da NF", "Fornecedor", "Tipo", "Valor (R$)", "Tipo de movimento", "Enviar", "Ações"]);
     expect([...t.querySelectorAll("tbody tr")].map((r) => r.getAttribute("data-recorrente") ?? r.getAttribute("data-linha"))).toEqual(["r1", "c1", "c2"]);
     expect(txt($("[data-linha='c1'] [data-valor]"))).toBe("1.234,50");
-    expect(txt($("[data-linha='c2'] [data-notas]"))).toBe("4571");
+    expect(txt($("[data-linha='c2'] [data-notas]"))).toBe("NF-e 4571-1, Série 5 / NFS-e 6622");
     expect($$("[data-tabela-pedidos] [data-movimento-linha]").map(txt)).toEqual(["Pedido recorrente", "Pedido de compra", "Compra"]);
   });
 
