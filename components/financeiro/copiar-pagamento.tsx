@@ -16,7 +16,7 @@ export function CopiarPagamento({ conta, boleto, celular = false }: { conta: Par
   return (
     <>
       {conta.linhaDigitavel && <Copiar texto={conta.linhaDigitavel} rotulo="Copiar código de barras" feito="Código de barras copiado." numero={conta.numero} tipo="boleto" celular={celular}>{boleto}</Copiar>}
-      {conta.pix && <Copiar texto={conta.pix} rotulo="Copiar Pix" feito="Pix copiado." numero={conta.numero} tipo="pix" celular={celular}><QrCode className="w-3.5 h-3.5" aria-hidden /></Copiar>}
+      {conta.pix && <Copiar texto={conta.pix} rotulo="Copiar PIX" feito="PIX copiado." numero={conta.numero} tipo="pix" celular={celular}><QrCode className="w-3.5 h-3.5" aria-hidden /></Copiar>}
     </>
   );
 }
