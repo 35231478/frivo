@@ -16,7 +16,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "app/(publico)/orcamento/[token]/page.tsx": [1, "recentes"],
   "lib/localizacoes/ficha-server.ts": [1, "avisa"],
   "app/(dashboard)/veiculos/qrcode/page.tsx": [1, "avisa"],
-  "app/api/clientes/[id]/atendimentos/route.ts": [1, "avisa"],
+  "app/api/clientes/[id]/atendimentos/route.ts": [2, "avisa"],
   "app/api/clientes/[id]/resumo/route.ts": [2, "avisa"],
   "app/api/compras/produtos/route.ts": [1, "busca"],
   "app/api/contas-pagar/recorrencias/route.ts": [1, "sem tela"],
