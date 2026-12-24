@@ -7,6 +7,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { carregarDocumento, type DocumentoCarregado, type ReferenciaDoPlano } from "@/lib/pmoc-documento-server";
 import { competenciaValida, montarRelatorioMensal, type RelatorioMensal } from "@/lib/pmoc-relatorio-mensal";
 import { gerarPdfRelatorioMensal, type RelatorioMensalPdf } from "@/lib/pmoc-relatorio-mensal-pdf";
+import { recortarPorLocal } from "@/lib/pmoc-local";
 import { textoDaAprovacao } from "@/lib/pmoc-aprovacao-mes";
 import { alteracaoDepoisDaAprovacao, atendimentosDasOs, conteudoDosMeses, osDosMeses } from "@/lib/pmoc-aprovacao-server";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
@@ -18,17 +19,19 @@ export type ResultadoRelatorio =
   | { ok: true; pdf: RelatorioMensalPdf & { versao: string }; modelo: RelatorioMensal; carregado: DocumentoCarregado }
   | { ok: false; motivo: "PLANO" | "MES" };
 
-/** O relatório do mês `mes` ("AAAA-MM") do plano: PLANO = não existe para esta referência; MES = mês sem relatório */
-export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date(), origem?: string | null): Promise<ResultadoRelatorio> {
+/** O relatório do mês `mes` ("AAAA-MM") do plano, inteiro ou de um `local` só (a aprovação do RT é a do mês inteiro): PLANO = não existe para esta referência; MES = mês sem relatório */
+export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date(), origem?: string | null, local?: string | null): Promise<ResultadoRelatorio> {
   const carregado = await carregarDocumento(ref, agora, origem);
   if (!carregado) return { ok: false, motivo: "PLANO" };
+  const dados = local ? recortarPorLocal(carregado.dados, local) : carregado.dados;
+  if (!dados) return { ok: false, motivo: "PLANO" };
   if (!competenciaValida(mes, carregado.dados.pmoc, chaveDiaBR(agora))) return { ok: false, motivo: "MES" };
   // D-28: a aprovação do RT no sistema, quando há (opcional)
   const aprovacao = await prisma.pmocAprovacaoMes.findFirst({ where: { pmocId: carregado.pmocId, mes, ativo: true }, select: { rtNome: true, rtRegistro: true, aprovadoEm: true, conteudo: true } });
   const atendimentos = await atendimentosDasOs(osDosMeses(carregado, [mes]));
   // D-29: o registro mudou depois da aprovação? O PDF diz quando e o que mudou
   const alteracao = aprovacao ? await alteracaoDepoisDaAprovacao(aprovacao, (await conteudoDosMeses(carregado, [mes], atendimentos)).get(mes)) : null;
-  const modelo = montarRelatorioMensal(carregado.dados, mes, atendimentos, aprovacao ? textoDaAprovacao(aprovacao) : null, alteracao);
+  const modelo = montarRelatorioMensal(dados, mes, atendimentos, aprovacao ? textoDaAprovacao(aprovacao) : null, alteracao);
   // DOC-83: guardado pelo conteúdo (lib/pdf-pelo-conteudo); a versão vira o ETag da resposta
   const versao = versaoDoConteudo(GERADOR_RELATORIO_MENSAL, modelo);
   const pdf = await pdfPeloConteudo(versao, () => gerarPdfRelatorioMensal(modelo));

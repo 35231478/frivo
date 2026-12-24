@@ -323,7 +323,7 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       const { pmocDoEquipamento } = await import("@/lib/pmoc-qr-server");
       const e = (id: string, ativo = true, clienteId = "c1") => ({ id, ativo, unidade: { clienteId } });
       expect(await pmocDoEquipamento("e1", e("q1"), AGORA)).toEqual({
-        vigenteAte: "2027-12-31", rtNome: "Eng. Rita Campos (fictícia)", rtRegistro: "CREA-GO 12345", ultima: "2027-02-12", proxima: "2027-04-10",
+        pmocId: "p1", vigenteAte: "2027-12-31", rtNome: "Eng. Rita Campos (fictícia)", rtRegistro: "CREA-GO 12345", ultima: "2027-02-12", proxima: "2027-04-10",
       });
       // fora do plano, inativo, levado para outro cliente, só em plano expirado: nada
       expect(await pmocDoEquipamento("e1", e("q2"), AGORA)).toBeNull();

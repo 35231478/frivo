@@ -25,6 +25,7 @@ import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 import { assinaturasDosPlanos } from "@/lib/pmoc-assinatura-server";
 import { cpfMascarado } from "@/lib/pmoc-assinatura";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
+import { recortarPorLocal } from "@/lib/pmoc-local";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -174,7 +175,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     prisma.pmocOcorrencia.findMany({
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
       select: {
-        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } },
+        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true, unidadeId: true } },
         ordemServico: { select: { id: true, numero: true } }, osCorretiva: { select: { id: true, numero: true } },
       },
     }),
@@ -224,7 +225,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
         rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
       cliente: p.cliente, unidade: p.unidade, equipamentos, retirados,
-      locais: locais.map(([id, nome]) => (id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), estado: cron.estado,
+      locais: locais.map(([id, nome]) => ({ ...((id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), id })), estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
@@ -233,7 +234,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       assinaturaCliente: assinado && assinado.situacao !== "SEM" ? { situacao: assinado.situacao, nome: assinado.nome ?? "", cpf: cpfMascarado(assinado.cpf), em: assinado.em!, imagem: assinado.imagem } : null,
       laudos: locais.map(([unidadeId, local]) => {
         const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
-        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
+        return { local, unidadeId, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
       }),
       diasAvisoLaudo: diasLaudo,
       ambientes: ambientes.map((a) => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) })),
@@ -250,13 +251,15 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 const GERADOR_DOCUMENTO = "pmoc-documento-6"; // 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
- * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo
+ * O PDF do documento do plano, inteiro ou de um `local` só (null = plano não existe para esta referência, ou não cobre o local). DOC-83: guardado pelo conteúdo
  * (lib/pdf-pelo-conteudo): a mesma versão do modelo e da ART não gera o PDF de novo; `versao` vira o ETag.
  */
-export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
+export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null, local?: string | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
   const c = await carregarDocumento(ref, agora, origem);
   if (!c) return null;
-  const modelo = montarDocumento(c.dados);
+  const dados = local ? recortarPorLocal(c.dados, local) : c.dados;
+  if (!dados) return null;
+  const modelo = montarDocumento(dados);
   const versao = versaoDoConteudo(GERADOR_DOCUMENTO, { modelo, art: c.art?.nome ?? null }, [c.art?.bytes]);
   return { ...(await pdfPeloConteudo(versao, () => gerarPdfDocumento(modelo, c.art))), versao, carregado: c };
 }

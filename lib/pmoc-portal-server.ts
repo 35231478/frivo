@@ -33,10 +33,12 @@ export interface OsFeitaPortal { id: string; numero: string; data: string | null
 /** `aReagendar`: a visita marcada cujo dia passou sem atendimento (o "A reagendar" do Início, lib/portal/inicio) */
 export interface ProximaPortal { data: string; numero: string | null; local?: string | null; aReagendar?: boolean }
 /** Um local do plano (o do plano e os dos equipamentos cobertos), com os laudos dele */
-export interface LocalDoPlanoPortal { unidadeId: string; unidadeNome: string; laudos: LaudoTela[] }
+export interface LocalDoPlanoPortal { unidadeId: string; unidadeNome: string; laudos: LaudoTela[]; /** O plano cobre equipamento nele: há documento só do local (lib/pmoc-local) */ temDocumento?: boolean }
 export interface PlanoPortal {
   id: string; nome: string; unidadeId: string; unidadeNome: string; dataInicio: string; dataExpiracao: string; situacao: SituacaoPlanoPortal;
   rtNome: string | null; rtCrea: string | null; artNumero: string | null; temArt: boolean;
+  /** `soDocumento`: a rota da ART não abre para o contato, mas o arquivo dela vai no fim do documento */
+  artNoDocumento?: boolean;
   /** A UF do registro e o RNP do responsável técnico ligado ao plano */
   rtRegistroUf?: string | null; rtRnp?: string | null;
   /** Fiscalização: o telefone e o e-mail do RT */
@@ -95,7 +97,7 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
   const planos = await prisma.pmoc.findMany({
     where: { ...ondeDocumentoDoPortal(empresaId, clienteId, agora, locais), id: { notIn: [...jaListados] } },
     select: {
-      id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, contrato: { select: { status: true } },
+      id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, contrato: { select: { status: true } },
       responsavelTecnico: { select: { registroUf: true, rnp: true } },
       equipamentos: { where: { equipamento: { ativo: true, unidadeId: { in: [...locais] } } }, select: { equipamento: { select: { unidade: { select: { id: true, nome: true } } } } } },
     },
@@ -114,22 +116,22 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
     const doLocal = laudosParaTela(laudos.filter((l) => l.unidadeId === u.id), agora, diasAviso);
     return [{
       id: p.id, nome: p.nome, unidadeId: u.id, unidadeNome: u.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!,
-      situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false,
+      situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false, artNoDocumento: !!(p.art?.arquivoNome || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
-      feitas: null, proximas: null, laudos: doLocal, locais: [{ unidadeId: u.id, unidadeNome: u.nome, laudos: doLocal }], soDocumento: true,
+      feitas: null, proximas: null, laudos: doLocal, locais: [{ unidadeId: u.id, unidadeNome: u.nome, laudos: doLocal, temDocumento: true }], soDocumento: true,
     }];
   });
 }
 
-export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null; comDocumentoDeOutroLocal?: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
+export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null; comDocumentoDeOutroLocal?: boolean; /** Só os planos que cobrem este local, com as visitas e os laudos dele */ soLocal?: string }, agora = new Date()): Promise<PlanoPortal[]> {
   const doLocal = await planosDoLocal(empresaId, clienteId, op, agora);
   if (!op.comDocumentoDeOutroLocal || !op.locais) return doLocal;
-  return [...doLocal, ...(await planosSoDocumento(empresaId, clienteId, op.locais, doLocal.map((p) => p.id), agora))];
+  return [...doLocal, ...(await planosSoDocumento(empresaId, clienteId, op.soLocal ? [op.soLocal] : op.locais, doLocal.map((p) => p.id), agora))];
 }
 
-async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null }, agora: Date): Promise<PlanoPortal[]> {
+async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null; soLocal?: string }, agora: Date): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
-    where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
+    where: { ...ondePlanoDoPortal(empresaId, clienteId, agora, op.locais), ...(op.soLocal ? { OR: [{ unidadeId: op.soLocal }, { equipamentos: { some: { equipamento: { ativo: true, unidadeId: op.soLocal, unidade: { ativo: true } } } } }] } : {}) },
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
       unidade: { select: { nome: true } }, contrato: { select: { status: true } },
       // Os outros locais do cliente que o plano cobre (o Usuário de local vê só os dele)
@@ -143,13 +145,14 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
   const ids = planos.map((p) => p.id);
   const locaisDe = new Map(planos.map((p) => {
     const outros = new Map(p.equipamentos.flatMap((e) => (e.equipamento.unidade && e.equipamento.unidade.id !== p.unidadeId ? [[e.equipamento.unidade.id, e.equipamento.unidade.nome] as const] : [])));
-    return [p.id, [[p.unidadeId, p.unidade.nome] as const, ...[...outros].sort((a, b) => a[1].localeCompare(b[1], "pt-BR", { numeric: true }))]] as const;
+    const todos = [[p.unidadeId, p.unidade.nome] as const, ...[...outros].sort((a, b) => a[1].localeCompare(b[1], "pt-BR", { numeric: true }))];
+    return [p.id, op.soLocal ? todos.filter(([id]) => id === op.soLocal) : todos] as const;
   }));
   const locais = [...new Set([...locaisDe.values()].flatMap((l) => l.map(([id]) => id)))];
   const hoje = hojeISO(agora);
   const [execucoes, laudos, diasAviso] = await Promise.all([
     op.verOS ? prisma.pmocExecucao.findMany({
-      where: { pmocId: { in: ids } },
+      where: { pmocId: { in: ids }, ...(op.soLocal ? { equipamento: { unidadeId: op.soLocal } } : {}) },
       select: { pmocId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true, clienteId: true, empresaId: true, previsaoConclusao: true, unidade: { select: { nome: true } },
         atividades: { where: { status: { notIn: ["CANCELADA", "CONCLUIDA"] }, dataAgendada: { not: null } }, select: { dataAgendada: true }, orderBy: { dataAgendada: "asc" }, take: 1 } } } },
     }) : Promise.resolve([]),
@@ -201,7 +204,7 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       }
       proximas = semProximas ? [] : [...chaves.values()].sort((a, b) => a.data.localeCompare(b.data) || (a.numero ?? "").localeCompare(b.numero ?? "")).slice(0, PROXIMAS_PORTAL);
     }
-    const laudosDosLocais = doPlanoLocais.map(([unidadeId, unidadeNome]) => ({ unidadeId, unidadeNome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === unidadeId), agora, diasAviso) }));
+    const laudosDosLocais = doPlanoLocais.map(([unidadeId, unidadeNome]) => ({ unidadeId, unidadeNome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === unidadeId), agora, diasAviso), temDocumento: p.equipamentos.some((e) => e.equipamento.unidade?.id === unidadeId) }));
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
       rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
@@ -209,7 +212,7 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
       meses: mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),
       feitas, proximas,
-      laudos: laudosDosLocais[0].laudos, locais: laudosDosLocais,
+      laudos: laudosDosLocais[0]?.laudos ?? [], locais: laudosDosLocais,
     };
   });
 }
