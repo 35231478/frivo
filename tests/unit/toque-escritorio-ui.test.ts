@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * O dia do dono pelo celular, parte 1: o toque de 44 px das peças comuns vale só no escritório e só abaixo de lg, o sino
+ * O dia do dono pelo celular, parte 1: o toque de 44 px das peças comuns vale só no escritório, abaixo de lg e no tablet deitado, o sino
  * abre nas Pendências quando não há notificação nova, o botão Solicitações fica abaixo do painel do sino e a Conta por
  * foto está no ⊕ do topo.
  */
@@ -98,11 +98,19 @@ describe("Conta por foto no ⊕ do topo", () => {
 describe("toque de 44 px só no escritório", () => {
   const css = readFileSync("app/globals.css", "utf8");
   const bloco = css.slice(css.indexOf("Toque de 44 px nas telas do escritório"), css.indexOf("/* Configurações: a opção achada na busca"));
-  it("as regras ficam abaixo de lg e presas à casca do escritório", () => {
+  it("as regras valem abaixo de lg e ficam presas à casca do escritório", () => {
     expect(bloco).toContain("@media (max-width: 1023.98px)");
     const seletores = bloco.split("\n").map((l) => l.trim()).filter((l) => /^[:[.]/.test(l));
     expect(seletores.length).toBeGreaterThan(5);
-    for (const s of seletores) expect(s, s).toMatch(/^(:root:has\(\[data-escritorio\]\)|\[data-menu-celular\])/);
+    for (const s of seletores) expect(s, s).toMatch(/^(:root:has\(\[data-escritorio\]\)|:is\(\[data-menu-celular\], \[data-menu-lateral\]\))/);
+  });
+  it("tablet deitado (toque sem mouse, de 1024 para cima): as mesmas regras, e nenhuma vale com mouse", () => {
+    const medias = [...bloco.matchAll(/@media ([^{]+) \{/g)].map((m) => m[1]);
+    expect(medias).toContain("(max-width: 1023.98px), (pointer: coarse)");
+    for (const m of medias.slice(0, 3)) expect(m).toBe("(max-width: 1023.98px), (pointer: coarse)");
+    // o botão pequeno da lista ganha área invisível, e não altura: a linha fica como está
+    expect(bloco).toMatch(/:is\(\.h-7, [^{]*::before \{\s+content: "";\s+position: absolute;/);
+    expect(bloco).not.toMatch(/(tr|td)[^{]*\{[^}]*height/);
   });
   it("só a casca do escritório tem a marca", () => {
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toContain("data-escritorio");
