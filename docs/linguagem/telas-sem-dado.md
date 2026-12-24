@@ -438,6 +438,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Colaboradores · Equipes | `components/equipes/gaveta-equipes.tsx` | não se aplica: o vazio está no montador de equipes | sem pesquisa | sim | sim |
 | Colaboradores · Montar equipes | `components/equipes/montador-equipes.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
 | Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
+| Editar colaborador · Demitir | `components/colaborador/cabecalho-colaborador.tsx` | não se aplica: a janela só lista o que está vinculado | sem pesquisa | sim | sim |
 | Configuração | `components/config/admissao-config-client.tsx` | não se aplica: oferece Usar a lista padrão | sem pesquisa | sim | sim |
 | Dados financeiros do colaborador · Dados financeiros | `components/folha/folha-colaborador.tsx` | não se aplica: o cálculo aparece sempre | sem pesquisa | sim | sim |
 | Dados financeiros do colaborador · Lançamentos do mês | `components/folha/lancamentos-do-mes.tsx` | sim: “Nenhum lançamento neste mês.” | sem pesquisa | sim | sim |
