@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { bancoDeEmissao } from "@/lib/bancos";
+import { bloqueioDeTodosOsBancos } from "@/lib/bancos";
 import { encargosDaEmpresa } from "@/lib/financeiro/boleto-server";
 import { emailConfigAtiva, getEmailsCobranca } from "@/lib/email";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
@@ -15,7 +15,7 @@ export async function contextoDaRenegociacao(empresaId: string, clienteId: strin
   const [empresa, bancos, bloqueio, emailAtivo, emails, encargos] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    bancoDeEmissao(empresaId).then((b) => b.bloqueioDeEmissao(empresaId)),
+    bloqueioDeTodosOsBancos(empresaId),
     emailConfigAtiva(empresaId), getEmailsCobranca(cliente), encargosDaEmpresa(empresaId),
   ]);
   return {

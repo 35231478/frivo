@@ -45,4 +45,21 @@ export async function bancosLigados(empresaId: string): Promise<AdaptadorBanco[]
   return r;
 }
 
+/**
+ * Por que NENHUM boleto sai agora (null = algum banco emite): com o Inter e o Itaú ligados, o certificado vencido de um
+ * não para o outro. Cada conta emite pelo seu banco, e a do banco parado fica de fora com o motivo. Com um banco só, é o
+ * bloqueio dele, como sempre.
+ */
+export async function bloqueioDeTodosOsBancos(empresaId: string): Promise<string | null> {
+  const ligados = await bancosLigados(empresaId);
+  if (!ligados.length) return adaptadorInter.bloqueioDeEmissao(empresaId);
+  let primeiro: string | null = null;
+  for (const a of ligados) {
+    const bloqueio = await a.bloqueioDeEmissao(empresaId);
+    if (!bloqueio) return null;
+    primeiro ??= bloqueio;
+  }
+  return primeiro;
+}
+
 export { TEXTO_INTER_DESLIGADO };
