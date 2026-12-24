@@ -27,8 +27,11 @@ function civil(d: string | null | undefined): Date | null {
 const chave = (d: Date) => d.toISOString().slice(0, 10);
 const numero = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
-/** Os primeiros `quantidade` vencimentos (AAAA-MM-DD); com `aPartirDe`, só os desse dia em diante */
-export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; quantidade?: number; diaCliente?: number | null; aPartirDe?: string | null }): string[] {
+/**
+ * Os primeiros `quantidade` vencimentos (AAAA-MM-DD); com `aPartirDe`, só os desse dia em diante. `doMesAtual`: contrato
+ * novo com início no passado, em que os meses já passados não viram cobrança (a mesma regra da previsão)
+ */
+export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; quantidade?: number; diaCliente?: number | null; aPartirDe?: string | null; doMesAtual?: boolean }): string[] {
   const inicio = civil(c.inicio), hoje = civil(o.hoje);
   if (!inicio || !hoje) return [];
   const passo = MESES_POR_PERIODICIDADE[c.periodicidade ?? ""] ?? 1;
@@ -41,6 +44,7 @@ export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; qua
   // Sem término, a janela da previsão conta de hoje; o contrato que começa mais à frente conta do início dele
   const base = inicio > hoje ? inicio : hoje;
   return competenciasDoContrato(inicio, fim, base, passo)
+    .filter(({ ano, mes }) => !o.doMesAtual || ano * 12 + mes >= hoje.getUTCFullYear() * 12 + hoje.getUTCMonth() + 1)
     .map(({ ano, mes }) => chave(vencimentoDaCompetencia(conta as unknown as Parameters<typeof vencimentoDaCompetencia>[0], ano, mes, o.diaCliente)))
     .filter((v) => !o.aPartirDe || v >= o.aPartirDe)
     .slice(0, o.quantidade ?? 4);

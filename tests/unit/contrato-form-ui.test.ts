@@ -122,6 +122,22 @@ describe("uma página só, na ordem da venda", () => {
     expect(document.body.textContent).not.toContain("Recorrência de OS");
   });
 
+  it("salvou: o Salvar fica travado até a tela trocar (outro clique não cria um segundo contrato); com erro, volta a valer", async () => {
+    await montar();
+    rotas["POST /api/contratos"] = undefined; // a API recusa
+    const salvar = () => $<HTMLButtonElement>("[data-salvar-contrato]")!;
+    await clicar(salvar());
+    expect([salvar().disabled, nav.push]).toEqual([false, []]);
+    rotas["POST /api/contratos"] = { id: "ct-novo" };
+    await clicar(salvar());
+    expect(nav.push).toEqual(["/contratos/ct-novo"]);
+    expect(salvar().disabled).toBe(true);
+    await act(async () => { salvar().form!.requestSubmit(); });
+    await flush();
+    expect(chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/contratos")).toHaveLength(2); // a recusada e a gravada
+    expect(nav.push).toHaveLength(1);
+  });
+
   it("os planos de manutenção ficam em Atendimento: no novo, o aviso; no salvo, os planos ligados e o atalho; sem o módulo PMOC, nada", async () => {
     await montar();
     expect(bloco("atendimento").querySelector("[data-planos-depois]")!.textContent).toContain("Salve o contrato para criar o plano de manutenção");
@@ -181,6 +197,13 @@ describe("uma página só, na ordem da venda", () => {
     await act(async () => { vencer.value = "10"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
     expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",").every((d) => d.endsWith("-10"))).toBe(true);
     expect($('input[name="diasAposVencimento"]')).toBeNull();
+    // Início no passado: o primeiro vencimento é o que será criado (do mês atual em diante)
+    const mes = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7)) - 1;
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, `01/01/${Number(hoje.slice(0, 4)) - 1}`);
+    const termino = $<HTMLSelectElement>("[data-termino]")!;
+    await act(async () => { termino.value = "24"; termino.dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush();
+    expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",")[0]).toBe(`${Math.floor(mes / 12)}-${String((mes % 12) + 1).padStart(2, "0")}-10`);
   });
 
   it("No dia da geração grava 0 dias (vazio, no dia 1, valeria 30)", async () => {
@@ -523,7 +546,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 
   it("com a permissão: liga o automático, libera a aprovação automática; desligar o automático desliga a aprovação; ⓘ fora de botão; período na nota vai junto", async () => {
     nav.sp = new URLSearchParams();
-    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    // Sem a resposta do PUT: a gravação é recusada e a tela continua aberta, para salvar mais de uma vez
     await montar(permissoesTotais(), editarCt());
     expect($("[data-automacao-sem-permissao]")).toBeNull();
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true); // só com o automático ligado
@@ -589,7 +612,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 
   it("PR3-B: NFS-e e boleto automáticos — cada um pede a sua permissão; ligam com o automático; desligar o automático desliga os dois; sem serviço avisa", async () => {
     nav.sp = new URLSearchParams();
-    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    // Sem a resposta do PUT: a gravação é recusada e a tela continua aberta, para salvar mais de uma vez
     // Só Medições: as duas chaves travadas, com o porquê
     await montar({ ...permissoesVazias(), contratos: { visualizar: true, editar: true }, clientes: { visualizar: true }, financeiro: { visualizar: true, medicoes: true } }, editarCt({ faturamentoAutomatico: true }));
     expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([true, true]);

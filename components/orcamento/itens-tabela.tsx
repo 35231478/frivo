@@ -289,7 +289,7 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 }
 
 // Desktop: Descrição (com a observação embaixo) | Qtd | Unitário | Total | (excluir) — linhas compactas, tipo planilha
-const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
+const COLUNAS = "grid grid-cols-[minmax(0,8fr)_minmax(0,14fr)_minmax(0,15fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
 export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros }: ItensTabelaProps) {
@@ -526,7 +526,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                     className={cn("font-semibold", cTot.classe)}
                   />
                 ) : (
-                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{formatarMoeda(total)}</div>
+                  <div className="text-right font-semibold text-ink whitespace-nowrap pr-1 py-1.5 sm:px-2 sm:py-0.5 tabular-nums" data-campo="total">{formatarMoeda(total)}</div>
                 )}
               </label>
 
