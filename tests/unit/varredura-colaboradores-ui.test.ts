@@ -66,6 +66,19 @@ async function listaVazia(filtros: Record<string, unknown> = {}, permissoes = GE
   }) }), permissoes);
 }
 
+describe("24/12: nenhum item que o servidor recusa", () => {
+  it("Exportar para o Excel some para quem não vê CPF, RG e documentos; Importar fica", async () => {
+    await listaVazia();
+    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais ações']"));
+    expect($("[data-exportar-colaboradores]")).toBeTruthy();
+    act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = "";
+    await listaVazia({ semDadosPessoais: true });
+    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais ações']"));
+    expect($("[data-exportar-colaboradores]")).toBeNull();
+    expect($("[data-importar='colaboradores']")).toBeTruthy();
+  });
+});
+
 describe("lista vazia", () => {
   it("sem filtro, quem gerencia tem o botão 'Novo colaborador' no vazio, e ele abre o cadastro", async () => {
     await listaVazia();

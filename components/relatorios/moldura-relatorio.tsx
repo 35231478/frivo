@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { MaisDoRelatorio, RECOLHIDO, TITULO_RECOLHIDO, VoltaDoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { useVoltaDosRelatorios } from "@/components/relatorios/volta-relatorios";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
 import { ChipLista } from "@/components/financeiro/relacao-contas-view";
@@ -67,6 +67,7 @@ export const TOTAL_PRESO = { "data-total-preso": "" } as const;
 export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, editar, estrela, children }: MolduraRelatorioProps) {
   const quadro = useRef<HTMLElement>(null);
   const { cheia, alternar } = useTelaCheia(() => quadro.current);
+  const volta = useVoltaDosRelatorios();
   const [mais, setMais] = useState(false);
   const icone = "p-2 max-lg:p-3.5 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
   return (
@@ -82,9 +83,9 @@ export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, aco
           </div>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}
           <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", !mais && RECOLHIDO)}>
-            <Link prefetch={false} href={URL_RELATORIOS} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+            {volta && <Link prefetch={false} href={volta} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
               <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
-            </Link>
+            </Link>}
             <AcessarOutroRelatorio atual={id} />
           </div>
         </div>
