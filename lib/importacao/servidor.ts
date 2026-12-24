@@ -26,6 +26,7 @@ import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { mapaDeClientes } from "@/lib/clientes/sem-documento";
+import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha, MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
@@ -52,13 +53,17 @@ export async function carregarContexto(
   const existentes = new Map<string, string>();
   const refs: Record<string, OpcaoRef[]> = {};
   const mapas: Record<string, Map<string, string>> = {};
-  /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id */
+  /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id; e o nome → documento */
   const clientesPorDoc = async () => {
     const [cs, fs] = await Promise.all([
-      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
+      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } }),
       prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
     ]);
     mapas.clientes = mapaDeClientes(cs);
+    // A planilha que só traz o nome do cliente (as do Field Control) também acha o cadastro
+    const peloNome = clientesPeloNome(cs);
+    mapas.clientesNome = peloNome.docs;
+    mapas.clientesNomeAmbiguos = peloNome.ambiguos;
     // Para a linha com o documento de quem é só fornecedor dizer isso (e não "cliente não encontrado")
     mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   };
@@ -667,7 +672,8 @@ async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string
   if (l.status === "criar") {
     const t = tipo ?? tipos.get("e:OUTRO");
     if (!t) throw new ErroLinha("Tipo de equipamento não encontrado. Atualize a página.");
-    const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
+    // Marca e modelo podem esperar a visita, como no cadastro pelo escritório
+    const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), marca: String(campos.marca ?? ""), modelo: String(campos.modelo ?? ""), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
   const existe = await tx.equipamento.count({ where: { id: l.existenteId, empresaId, unidade: { clienteId } } });

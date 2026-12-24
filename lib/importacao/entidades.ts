@@ -377,18 +377,17 @@ const SIM_NAO: OpcaoRef[] = [{ valor: "sim", rotulo: "Sim", aceitos: ["s", "x", 
  * cliente"…): o cabeçalho normalizado (sem acento, minúsculas, "_" no lugar de espaço e símbolo).
  */
 const APELIDOS_DOC_CLIENTE = ["cpf_cnpj_do_cliente", "cnpj_cpf_do_cliente", "cnpj_do_cliente", "cpf_do_cliente", "documento_do_cliente"];
+/** A planilha do sistema anterior traz muitas vezes só o nome do cliente: a linha o acha pelo nome do cadastro */
+const APELIDOS_NOME_CLIENTE = ["nome_do_cliente", "nome_cliente", "cliente", "razao_social"];
 const COLUNA_CLIENTE: ColunaImportacao = {
-  chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente (já cadastrado — importe os clientes primeiro); cliente sem documento: o nome dele. É o que liga a linha ao cliente.",
-  exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", ...APELIDOS_DOC_CLIENTE],
+  chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente (já cadastrado — importe os clientes primeiro); sem ele, o nome do cliente. É o que liga a linha ao cliente.",
+  exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE],
 };
 /** O documento sem cliente é de quem é só fornecedor? Então a mensagem diz isso (o fornecedor não vira cliente). */
 function msgSoFornecedor(doc: string, ctx: ContextoImportacao): string | undefined {
   const f = ctx.mapas?.fornecedoresPorDoc?.get(doc);
   return f ? `cnpj_cpf: ${formatarDocumento(doc)} é do fornecedor “${f}”, não de um cliente.` : undefined;
 }
-/** O cliente da linha, pelo documento (só da empresa da sessão). */
-/** O relatório de contas a receber do sistema anterior traz só o nome do cliente: a linha o acha pelo nome do cadastro */
-const APELIDOS_NOME_CLIENTE = ["nome_do_cliente", "nome_cliente", "cliente", "razao_social"];
 const COLUNA_NOME_CLIENTE: ColunaImportacao = { chave: "nome_do_cliente", titulo: "nome_do_cliente", exemplo: "", apelidos: APELIDOS_NOME_CLIENTE.slice(1), ajuda: "Nome do cliente, como está no cadastro, para a linha sem CNPJ/CPF" };
 /** O CNPJ/CPF da linha ou, sem ele, o do cliente com aquele nome (o nome de um cliente só). O cliente sem documento volta pelo nome */
 function documentoDoClientePeloNome(v: Record<string, Celula>, ctx: ContextoImportacao, erros: string[]): string | undefined {
@@ -401,7 +400,11 @@ function documentoDoClientePeloNome(v: Record<string, Celula>, ctx: ContextoImpo
   if (!doc) erros.push(`cnpj_cpf: nenhum cliente com o nome “${t}”. Importe os clientes antes ou preencha o CNPJ ou CPF.`);
   return doc;
 }
-function lerCliente(v: Celula, erros: string[], ctx: ContextoImportacao) {
+/** O cliente da linha, pelo documento ou, sem ele, pelo nome (só da empresa da sessão). */
+function lerCliente(linha: Record<string, Celula>, erros: string[], ctx: ContextoImportacao) {
+  const antes = erros.length;
+  const v = documentoDoClientePeloNome(linha, ctx, erros) ?? null;
+  if (erros.length > antes) return undefined;
   // O documento de um cliente cadastrado vale como está gravado (também o antigo, com dígito que não confere)
   const cadastrado = ctx.mapas?.clientes?.get(digitos(texto(v) ?? "") || "-");
   if (cadastrado) return cadastrado;
@@ -452,6 +455,7 @@ const unidades: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações (acesso, portaria, horário…)", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE],
   linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("local")],
   conferirPlanilha: umPrincipalPorCliente("o local"),
@@ -466,7 +470,7 @@ const unidades: DefImportacao = {
     if (!rotulo) erros.push("nome: obrigatório.");
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
-    const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
+    const clienteId = lerCliente(v, erros, ctx);
     // id_sistema de uma unidade de OUTRO cliente: não move unidade de cliente
     if (id && clienteId && ctx.mapas?.unidadeDoCliente?.has(id) && ctx.mapas.unidadeDoCliente.get(id) !== clienteId)
       erros.push(`id_sistema “${id}” é de um local de outro cliente. O local não muda de cliente pela planilha.`);
@@ -505,6 +509,7 @@ const contatos: DefImportacao = {
     { chave: "principal", titulo: "principal", ajuda: "Sim = contato principal do cliente (só um por cliente). Vazio = não muda.", exemplo: "Sim", opcoes: SIM_NAO.map((o) => o.rotulo), apelidos: ["contato_principal"] },
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE],
   linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("contato")],
   conferirPlanilha: juntarConferencias(umPrincipalPorCliente("o contato"), emailRepetidoNaPlanilha),
@@ -520,7 +525,7 @@ const contatos: DefImportacao = {
     else if (rotulo.length < 2) erros.push("nome: use pelo menos 2 letras.");
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
-    const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
+    const clienteId = lerCliente(v, erros, ctx);
     if (id && clienteId && ctx.mapas?.contatoDoCliente?.has(id) && ctx.mapas.contatoDoCliente.get(id) !== clienteId)
       erros.push(`id_sistema “${id}” é de um contato de outro cliente. Um contato não muda de cliente pela planilha.`);
     const tipo = opcao(v.tipo, TIPOS_CONTATO, "tipo");
@@ -545,7 +550,7 @@ const contatos: DefImportacao = {
 /** Apelidos que as pessoas (e outros sistemas) usam para os tipos do Frivo */
 export const APELIDOS_TIPO_EQUIPAMENTO: Record<string, string[]> = {
   AR_CONDICIONADO_SPLIT: ["split", "hi wall", "hi-wall", "hiwall", "split hi wall", "split hi-wall", "parede", "split parede", "split inverter", "hi wall inverter", "split hi wall inverter"],
-  AR_CONDICIONADO_JANELA: ["janela", "acj", "ar de janela"],
+  AR_CONDICIONADO_JANELA: ["janela", "acj", "ar de janela", "ar condicionado de janela", "ar-condicionado de janela", "ar condicionado janela", "ar-condicionado janela"],
   AR_CONDICIONADO_CENTRAL: ["central", "ar central"],
   AR_CONDICIONADO_PORTATIL: ["portatil", "portátil"],
   CASSETE: ["cassete", "cassette", "k7", "split cassete", "split cassette", "split k7", "cassete inverter"],
@@ -586,11 +591,13 @@ export function lerCapacidade(v: Celula): { valor?: string; erro?: string } {
   if (v == null || (typeof v === "string" && !v.trim())) return {};
   if (typeof v === "number") return v >= 1000 ? { valor: formatarBtu(v) } : { erro: `capacidade: “${v}” sem unidade — escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
   const t = String(v).trim();
-  const m = t.match(/^([\d.,\s]+?)\s*(btu\/?h?|btus|tr|ton|toneladas?)?\.?$/i);
+  const m = t.match(/^([\d.,\s]+?)\s*(btu\/?h?|btus|tr|ton|toneladas?|hp)?\.?$/i);
   const n = m ? numero(m[1].replace(/\s/g, "")) : undefined;
   if (!m || n === undefined || Number.isNaN(n) || n <= 0) return { erro: `capacidade: “${t}” não é uma capacidade (ex.: 12.000 BTU, 5 TR).` };
   const un = (m[2] ?? "").toLowerCase();
   if (un.startsWith("btu")) return { valor: formatarBtu(n) };
+  // VRF: a etiqueta traz a potência em HP, e o cadastro guarda como veio (não há conversão única para BTU)
+  if (un === "hp") return { valor: `${String(n).replace(".", ",")} HP` };
   if (un) return { valor: formatarTr(n) };
   return n >= 1000 ? { valor: formatarBtu(n) } : { erro: `capacidade: “${t}” sem unidade — escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
 }
@@ -608,8 +615,8 @@ const equipamentos: DefImportacao = {
     COLUNA_CLIENTE,
     { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial", "nome_do_local", "local"] },
     { chave: "tipo", titulo: "tipo", ajuda: "Tipo do equipamento (split, cassete, piso-teto, VRF…). Vazio = Outro, ao criar.", exemplo: "Split Hi-Wall (parede)", apelidos: ["tipo_equipamento", "categoria", "tipo_de_equipamento", "tipo_do_equipamento"] },
-    { chave: "marca", titulo: "marca", obrig: true, ajuda: "Marca / fabricante", exemplo: "LG", apelidos: ["fabricante"] },
-    { chave: "modelo", titulo: "modelo", obrig: true, ajuda: "Modelo", exemplo: "S4-Q12JA3WF" },
+    { chave: "marca", titulo: "marca", ajuda: "Marca / fabricante. Vazia no equipamento novo: completar na visita", exemplo: "LG", apelidos: ["fabricante"] },
+    { chave: "modelo", titulo: "modelo", ajuda: "Modelo. Vazio no equipamento novo: completar na visita", exemplo: "S4-Q12JA3WF" },
     { chave: "capacidade", titulo: "capacidade", ajuda: "Com a unidade: 12.000 BTU ou 5 TR (só o número, de 1.000 para cima, é BTU)", exemplo: "12.000 BTU", apelidos: ["btu", "btus", "capacidade_btu", "potencia_btu", "tr"] },
     { chave: "fluido", titulo: "fluido", ajuda: "Fluido refrigerante (R410A, R32, R22…)", exemplo: "R410A", apelidos: ["gas", "gas_refrigerante", "refrigerante"] },
     { chave: "tensao", titulo: "tensao", ajuda: "Tensão (127V, 220V, 380V…)", exemplo: "220V", apelidos: ["voltagem", "tensao_v"] },
@@ -621,6 +628,7 @@ const equipamentos: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE],
   linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("equipamento")],
   avisarPlanilha(linhas) {
@@ -630,7 +638,7 @@ const equipamentos: DefImportacao = {
     for (const l of linhas) {
       const d = l.dados;
       if (!d || d.semChave !== true) continue;
-      const k = chaveParecido(String(d.clienteId), String(d.unidadeId), String(d.marca), String(d.modelo), d.capacidade as string | undefined);
+      const k = chaveParecido(String(d.clienteId), String(d.unidadeId), String(d.marca ?? ""), String(d.modelo ?? ""), d.capacidade as string | undefined);
       if (vistos.has(k)) avisos.set(l.linha, `Igual à linha ${vistos.get(k)} (mesmo cliente, unidade, marca, modelo e capacidade): confira se não é o mesmo equipamento.`);
       else vistos.set(k, l.linha);
     }
@@ -652,11 +660,9 @@ const equipamentos: DefImportacao = {
     const marca = livre(v.marca);
     const modelo = livre(v.modelo);
     const ambiente = livre(v.ambiente);
-    const rotulo = [marca, modelo].filter(Boolean).join(" ") + (ambiente ? ` — ${ambiente}` : "");
-    if (!marca) erros.push("marca: obrigatória. Sem a informação, escreva “Não informada”.");
-    if (!modelo) erros.push("modelo: obrigatório.");
+    const rotulo = [marca, modelo].filter(Boolean).join(" ") + (ambiente ? ` — ${ambiente}` : "") || texto(v.tipo) || "";
     const id = lerId(v.id_sistema, erros);
-    const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
+    const clienteId = lerCliente(v, erros, ctx);
     const serie = texto(v.numero_serie);
     const patrimonio = texto(v.patrimonio);
     const jaCadastrado = [id && `id:${id}`, serie && `serie:${chaveCodigo(serie)}`, patrimonio && `pat:${chaveCodigo(patrimonio)}`]
@@ -699,9 +705,11 @@ const equipamentos: DefImportacao = {
     const chaves = digitado.filter(([k]) => !(id && ctx.mapas?.ambiguas?.has(k))).map(([k]) => k);
     const semChave = chaves.length === 0;
     if (!texto(v.tipo) && !jaCadastrado) avisos.push("tipo vazio: se o equipamento for novo, entra como “Outro”.");
+    const incompleto = [!marca && "marca", !modelo && "modelo"].filter(Boolean).join(" e ");
+    if (incompleto && !jaCadastrado) avisos.push(`Sem ${incompleto}: completar na visita.`);
     if (semChave) {
       avisos.push("Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento.");
-      const parecidos = ctx.mapas?.parecidos?.get(chaveParecido(clienteId!, unidadeId!, marca!, modelo!, cap.valor));
+      const parecidos = ctx.mapas?.parecidos?.get(chaveParecido(clienteId!, unidadeId!, marca ?? "", modelo ?? "", cap.valor));
       if (parecidos) avisos.push(`Possível duplicado — já cadastrado nesta unidade: ${parecidos}.`);
     }
     return {
@@ -1404,7 +1412,7 @@ const contratos: DefImportacao = {
   avisoPrevia: `${AVISO_CONTRATO_SUSPENSO} A planilha só cadastra contratos novos: o que já existe fica de fora se está igual e, se mudou, se ajusta na tela do contrato.`,
   colunas: [
     { chave: "numero", titulo: "numero", ajuda: "Número do contrato (vazio = o próximo da numeração da empresa)", exemplo: "CT-2026-001", apelidos: ["numero_contrato", "contrato", "n_contrato", "nº_contrato", "numero_do_contrato", "n_do_contrato"] },
-    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "tipo", titulo: "tipo", obrig: true, ajuda: "Manutenção Preventiva, Corretiva, Completa, Instalação, Locação ou Assistência Técnica", exemplo: "Manutenção Preventiva", opcoes: OPCOES_TIPO_CONTRATO.map((o) => o.rotulo), apelidos: ["tipo_contrato", "modalidade", "tipo_de_contrato", "tipo_do_contrato"] },
     { chave: "situacao", titulo: "situacao", ajuda: "Ativo (entra Suspenso até a revisão), Encerrado ou Cancelado. Vazio = Ativo", exemplo: "Ativo", opcoes: OPCOES_SITUACAO_CONTRATO.map((o) => o.rotulo), apelidos: ["status", "situação"] },
     { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Data de início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
@@ -1420,6 +1428,7 @@ const contratos: DefImportacao = {
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART do contrato", exemplo: "", apelidos: ["art"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE],
   exportar: (c) => ({
     numero: txt(c.numero), cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente as { cpfCnpj?: string; nome?: string }), tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo),
     situacao: situacaoContratoImportacao(String(c.status)), data_inicio: diaExportado(c.dataInicio), data_fim: diaExportado(c.dataFim), valor_mensal: valorExportado(c.valorMensal),
@@ -1432,10 +1441,11 @@ const contratos: DefImportacao = {
   validar(v, ctx, _atual, mudou) {
     const erros: string[] = [];
     const numeroTxt = texto(v.numero);
-    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
-    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const quem = documentoDoClientePeloNome(v, ctx, erros);
+    const semDocumento = clienteSemDocumentoPeloNome(quem, ctx.mapas?.clientes);
+    const doc = semDocumento || erros.length ? undefined : lerDocumento(quem ?? null, erros, true);
     const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
-    const rotulo = [numeroTxt ?? "(número automático)", doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
+    const rotulo = [numeroTxt ?? "(número automático)", texto(v.nome_do_cliente) ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (numeroTxt && numeroTxt.length > 40) erros.push("numero: no máximo 40 caracteres.");
     const noFrivo = numeroTxt && numeroTxt.length <= 40 ? ctx.mapas?.contratosNoFrivo?.get(chaveNumeroContrato(numeroTxt)) : undefined;
@@ -1517,7 +1527,7 @@ const pmocs: DefImportacao = {
   soCadastra: "A planilha só cadastra planos novos. O que já existe (mesmo nome na mesma unidade) fica de fora se está igual; se mudou, vira erro na prévia, e a alteração se faz na tela do PMOC.",
   avisoPrevia: "Cada plano entra como RASCUNHO: não gera cronograma, OS nem aviso ao cliente até alguém revisar e publicar pela tela.",
   colunas: [
-    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade do cliente (vazio = a Principal)", exemplo: "Principal", apelidos: ["local", "unidade_nome"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do plano", exemplo: "PMOC 2026 — Sede", apelidos: ["plano", "nome_plano", "pmoc"] },
     { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "início"] },
@@ -1528,6 +1538,7 @@ const pmocs: DefImportacao = {
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART", exemplo: "", apelidos: ["art"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição do plano", exemplo: "", apelidos: ["observacoes", "obs"] },
   ],
+  colunasLidas: [COLUNA_NOME_CLIENTE],
   exportar: (p) => {
     const u = p.unidade as { nome?: string; principal?: boolean } | null;
     return {
@@ -1543,11 +1554,12 @@ const pmocs: DefImportacao = {
   },
   validar(v, ctx, _atual, mudou) {
     const erros: string[] = [];
-    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
-    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const quem = documentoDoClientePeloNome(v, ctx, erros);
+    const semDocumento = clienteSemDocumentoPeloNome(quem, ctx.mapas?.clientes);
+    const doc = semDocumento || erros.length ? undefined : lerDocumento(quem ?? null, erros, true);
     const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     const nome = livre(v.nome);
-    const rotulo = [nome, doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
+    const rotulo = [nome, texto(v.nome_do_cliente) ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > 200) erros.push("nome: no máximo 200 caracteres.");
