@@ -6,8 +6,9 @@
 import { prisma } from "@/lib/prisma";
 import { juntarFolhaDoCaixa } from "@/lib/financeiro/sigilo-folha";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { hojeBR, lerPeriodo } from "@/lib/periodo";
-import { movimentosRealizados } from "@/lib/financeiro/movimentos";
+import { abrirContas, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { fontesDoRealizado, type Db } from "@/lib/financeiro/movimentos-server";
 import { criarTransferencia, type ResultadoTransferencia } from "@/lib/financeiro/transferencias-server";
 import {
@@ -19,7 +20,7 @@ export type FaturasDaConta =
   | { ok: false; motivo: "NAO_ENCONTRADA" | "NAO_E_CARTAO" | "SEM_DIAS"; erro: string };
 
 export async function faturasDaConta(empresaId: string, contaId: string, agora = new Date(), db: Db = prisma, semFolha = false): Promise<FaturasDaConta> {
-  const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { tipo: true, diaFechamento: true, diaVencimento: true } });
+  const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { id: true, tipo: true, diaFechamento: true, diaVencimento: true, saldoInicial: true, saldoInicialEm: true } });
   if (!c) return { ok: false, motivo: "NAO_ENCONTRADA", erro: "Conta não encontrada. Atualize a página." };
   if (c.tipo !== "CARTAO_CREDITO") return { ok: false, motivo: "NAO_E_CARTAO", erro: MSG_FATURA.naoECartao };
   if (!cartaoComDias(c)) return { ok: false, motivo: "SEM_DIAS", erro: MSG_FATURA.semDias };
@@ -32,11 +33,15 @@ export async function faturasDaConta(empresaId: string, contaId: string, agora =
     where: { empresaId, contaDestinoId: contaId, excluidaEm: null, faturaMes: { not: null } }, select: { id: true, faturaMes: true },
   });
   const faturaDe = new Map(ligadas.map((t) => [`te-${t.id}`, t.faturaMes]));
+  const doCartao = movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId);
+  // O saldo inicial do cartão entra na primeira fatura, como no saldo da conta (com movimento anterior à data dele, a conta abre no primeiro)
+  const aberta = abrirContas([c], doCartao).contas[0];
+  const abertura = { dia: aberta.saldoInicialEm ? chaveDiaCivil(aberta.saldoInicialEm) : doCartao.map((m) => m.dia).sort()[0] ?? hoje, saldo: Number(aberta.saldoInicial ?? 0) };
   // Sem a permissão Folha, a despesa de folha paga no cartão entra junta por dia, como na aba Movimentações
-  const movimentos = juntarFolhaDoCaixa(movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId), await folhaOculta(empresaId, semFolha, db))
+  const movimentos = juntarFolhaDoCaixa(doCartao, await folhaOculta(empresaId, semFolha, db))
     .map((m) => (faturaDe.has(m.id) ? { ...m, faturaMes: faturaDe.get(m.id) } : m));
   const dias = { diaFechamento: c.diaFechamento, diaVencimento: c.diaVencimento };
-  return { ok: true, faturas: faturasDoCartao(movimentos, dias, hoje), hoje, dias };
+  return { ok: true, faturas: faturasDoCartao(movimentos, dias, hoje, undefined, abertura), hoje, dias };
 }
 
 /**

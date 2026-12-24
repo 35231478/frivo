@@ -92,15 +92,15 @@ describe("respostas do Edione: o que se paga a mais vira crédito no cartão", (
   });
 
   it("crédito que cobre só parte: Paga em parte, com o que falta já abatido", () => {
-    const f = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 120, "2027-01"), mov("b", "2027-01-20", 50)], D, HOJE));
+    const f = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 120, "2027-01"), mov("b", "2027-01-20", 50)], D, "2027-02-10"));
     expect(f["2027-02"]).toMatchObject({ creditoAnterior: 20, aPagar: 30, credito: 0, situacao: "PAGA_PARCIAL" });
   });
 
   it("estornos acima das compras também ficam de crédito (o cartão deve à empresa); sem excedente, nada muda", () => {
-    const f = por(faturasDoCartao([mov("e", "2026-12-20", 40, { tipo: "ENTRADA" }), mov("b", "2027-01-20", 100)], D, HOJE));
+    const f = por(faturasDoCartao([mov("e", "2026-12-20", 40, { tipo: "ENTRADA" }), mov("b", "2027-01-20", 100)], D, "2027-02-10"));
     expect(f["2027-01"]).toMatchObject({ total: -40, aPagar: 0, credito: 40 });
     expect(f["2027-02"]).toMatchObject({ creditoAnterior: 40, aPagar: 60 });
-    const g = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 100, "2027-01"), mov("b", "2027-01-20", 50)], D, HOJE));
+    const g = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 100, "2027-01"), mov("b", "2027-01-20", 50)], D, "2027-02-10"));
     expect(g["2027-01"]).toMatchObject({ credito: 0 });
     expect(g["2027-02"]).toMatchObject({ creditoAnterior: 0, aPagar: 50 });
   });

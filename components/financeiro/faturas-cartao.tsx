@@ -14,7 +14,7 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
  */
 
 export const TOM_SITUACAO_FATURA: Record<SituacaoFatura, TomStatus> = {
-  ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto",
+  ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto", PASSOU: "previsto",
 };
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
@@ -58,6 +58,8 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
   const i = faturas.indexOf(f);
   const maisNova = i > 0 ? faturas[i - 1] : null;
   const maisAntiga = i < faturas.length - 1 ? faturas[i + 1] : null;
+  // A dívida fica na última fechada até esta fechar: na aberta, só o aviso, com o caminho para pagar
+  const faltaDaAnterior = f.situacao === "ABERTA" && maisAntiga && maisAntiga.aPagar > 0 ? maisAntiga : null;
   const seta = "inline-flex items-center justify-center w-9 h-9 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-alt";
 
   return (
@@ -85,6 +87,16 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
           <Kpi icone={CreditCard} rotulo="A pagar" className="col-span-2 lg:col-span-1"><span data-fatura-a-pagar>{formatarMoeda(f.aPagar)}</span></Kpi>
         </dl>
 
+        {f.passou > 0 && maisNova && (
+          <p className="text-sm text-ink" data-fatura-passou>
+            Faltaram <b className="tabular-nums">{formatarMoeda(f.passou)}</b>, somados na <Link href={hrefFatura(maisNova.mes)} className="text-primary-700 underline">fatura de {rotuloMesFatura(maisNova.mes)}</Link>.
+          </p>
+        )}
+        {faltaDaAnterior && (
+          <p className="text-sm text-ink" data-fatura-falta-anterior>
+            Faltam <b className="tabular-nums">{formatarMoeda(faltaDaAnterior.aPagar)}</b> da <Link href={hrefFatura(faltaDaAnterior.mes)} className="text-primary-700 underline">fatura de {rotuloMesFatura(faltaDaAnterior.mes)}</Link>.
+          </p>
+        )}
         {(f.creditoAnterior > 0 || f.credito > 0) && (
           <ul className="text-sm text-ink space-y-1" data-fatura-creditos>
             {f.creditoAnterior > 0 && <li data-fatura-credito-anterior>Crédito da fatura anterior abatido: <b className="tabular-nums">{formatarMoeda(f.creditoAnterior)}</b></li>}
@@ -101,7 +113,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
         <header className="px-4 py-3 border-b border-surface-border">
           <h3 className="text-sm font-semibold text-ink">Lançamentos <span className="text-ink-muted font-normal">({f.lancamentos.length})</span></h3>
         </header>
-        {f.lancamentos.length === 0 ? (
+        {f.lancamentos.length === 0 && f.saldoAnterior <= 0 ? (
           <PrimeiraVez frase={MSG_FATURA.vazia} data-fatura-vazia />
         ) : (
           <>
@@ -116,6 +128,13 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
+                  {f.saldoAnterior > 0 && (
+                    <tr data-saldo-anterior>
+                      <td className="px-4 py-2" />
+                      <td colSpan={2} className="px-3 py-2 text-ink">Saldo anterior</td>
+                      <td className="px-4 py-2 text-right tabular-nums whitespace-nowrap text-ink">{formatarMoeda(f.saldoAnterior)}</td>
+                    </tr>
+                  )}
                   {f.lancamentos.map((l) => (
                     <tr key={l.id} data-lancamento-fatura={l.id}>
                       <td className="px-4 py-2 tabular-nums text-ink-muted whitespace-nowrap">{dia(l.dia)}</td>
@@ -138,6 +157,11 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
               </table>
             </div>
             <ul className="sm:hidden divide-y divide-surface-border">
+              {f.saldoAnterior > 0 && (
+                <li className="px-4 py-3 flex items-start justify-between gap-3 text-ink" data-saldo-anterior-cartao>
+                  <span>Saldo anterior</span><span className="tabular-nums whitespace-nowrap font-medium">{formatarMoeda(f.saldoAnterior)}</span>
+                </li>
+              )}
               {f.lancamentos.map((l) => (
                 <li key={l.id} className="px-4 py-3 space-y-1" data-lancamento-cartao={l.id}>
                   <div className="flex items-start justify-between gap-3">
