@@ -37,6 +37,8 @@ export interface LocalDoPlanoPortal { unidadeId: string; unidadeNome: string; la
 export interface PlanoPortal {
   id: string; nome: string; unidadeId: string; unidadeNome: string; dataInicio: string; dataExpiracao: string; situacao: SituacaoPlanoPortal;
   rtNome: string | null; rtCrea: string | null; artNumero: string | null; temArt: boolean;
+  /** O contato é Usuário de local e o plano cobre também locais que ele não vê: o documento e o registro do mês saem só dos dele */
+  parcial?: boolean;
   /** `soDocumento`: a rota da ART não abre para o contato, mas o arquivo dela vai no fim do documento */
   artNoDocumento?: boolean;
   /** A UF do registro e o RNP do responsável técnico ligado ao plano */
@@ -104,21 +106,22 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
   if (!planos.length) return [];
-  const cobertos = planos.map((p) => p.equipamentos.map((e) => e.equipamento.unidade).filter((u): u is { id: string; nome: string } => !!u)
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }))[0]);
+  // Quem responde por mais de um local vê todos os dele no mesmo cartão
+  const cobertos = planos.map((p) => [...new Map(p.equipamentos.flatMap((e) => (e.equipamento.unidade ? [[e.equipamento.unidade.id, e.equipamento.unidade] as const] : []))).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true })));
   const [laudos, diasAviso] = await Promise.all([
-    prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId: { in: [...new Set(cobertos.filter(Boolean).map((u) => u!.id))] }, ativo: true }, select: SELECT_LAUDO }),
+    prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId: { in: [...new Set(cobertos.flat().map((u) => u.id))] }, ativo: true }, select: SELECT_LAUDO }),
     diasAvisoLaudo(empresaId),
   ]);
   return planos.flatMap((p, i) => {
-    const u = cobertos[i];
+    const [u] = cobertos[i];
     if (!u) return [];
-    const doLocal = laudosParaTela(laudos.filter((l) => l.unidadeId === u.id), agora, diasAviso);
+    const meus = cobertos[i].map((x) => ({ unidadeId: x.id, unidadeNome: x.nome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === x.id), agora, diasAviso), temDocumento: true }));
     return [{
       id: p.id, nome: p.nome, unidadeId: u.id, unidadeNome: u.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!,
       situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false, artNoDocumento: !!(p.art?.arquivoNome || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
-      feitas: null, proximas: null, laudos: doLocal, locais: [{ unidadeId: u.id, unidadeNome: u.nome, laudos: doLocal, temDocumento: true }], soDocumento: true,
+      feitas: null, proximas: null, laudos: meus[0].laudos, locais: meus, soDocumento: true, parcial: true,
     }];
   });
 }
@@ -138,7 +141,8 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       equipamentos: {
         where: { equipamento: { ativo: true, unidade: { ativo: true, clienteId, empresaId, ...(op.locais ? { id: { in: [...op.locais] } } : {}) } } },
         select: { equipamento: { select: { unidade: { select: { id: true, nome: true } } } } },
-      } },
+      },
+      _count: { select: { equipamentos: { where: { equipamento: { ativo: true, unidadeId: { notIn: [...(op.locais ?? [])] } } } } } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
   if (!planos.length) return [];
@@ -150,9 +154,11 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
   }));
   const locais = [...new Set([...locaisDe.values()].flatMap((l) => l.map(([id]) => id)))];
   const hoje = hojeISO(agora);
+  // O Usuário de local vê as visitas dos locais dele, mesmo no plano que cobre outros
+  const visiveis = op.soLocal ? [op.soLocal] : op.locais;
   const [execucoes, laudos, diasAviso] = await Promise.all([
     op.verOS ? prisma.pmocExecucao.findMany({
-      where: { pmocId: { in: ids }, ...(op.soLocal ? { equipamento: { unidadeId: op.soLocal } } : {}) },
+      where: { pmocId: { in: ids }, ...(visiveis ? { equipamento: { unidadeId: { in: [...visiveis] } } } : {}) },
       select: { pmocId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true, clienteId: true, empresaId: true, previsaoConclusao: true, unidade: { select: { nome: true } },
         atividades: { where: { status: { notIn: ["CANCELADA", "CONCLUIDA"] }, dataAgendada: { not: null } }, select: { dataAgendada: true }, orderBy: { dataAgendada: "asc" }, take: 1 } } } },
     }) : Promise.resolve([]),
@@ -210,8 +216,8 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
       rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
-      meses: mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),
-      feitas, proximas,
+      meses: op.locais && !laudosDosLocais.some((l) => l.temDocumento) ? [] : mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),
+      feitas, proximas, ...(op.locais && p._count.equipamentos ? { parcial: true } : {}),
       laudos: laudosDosLocais[0]?.laudos ?? [], locais: laudosDosLocais,
     };
   });

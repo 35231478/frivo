@@ -78,6 +78,20 @@ describe("o recorte do plano por local", () => {
     const m = montarDocumento(dados());
     expect(campo(m.identificacao, "Abrangência")).toBeUndefined(); expect(m.nomeArquivo).toBe("PMOC 2026.pdf");
   });
+  it("vários locais de um responsável: só os dele, com a contagem; todos os do plano = o plano inteiro", () => {
+    const tres = dados({ equipamentos: [equip("a1", 1), equip("b1", 2), equip("c1", 3)] }), d = recortarPorLocal(tres, ["u2", "u3"])!;
+    expect(d.equipamentos.map((e) => e.id)).toEqual(["b1", "c1"]);
+    expect(campo(montarDocumento(d).identificacao, "Abrangência")).toBe("Unidade 2 e Unidade 3, 2 dos 3 locais do plano");
+    expect(recortarPorLocal(tres, ["u1", "u2", "u3"])).toBe(tres); expect(recortarPorLocal(tres, [])).toBeNull();
+  });
+  it("o responsável pelo local sai na identificação e na assinatura do documento e do registro do mês dele, e não no do plano", () => {
+    const comResp = (ativo = true) => dados({ locais: dados().locais!.map((l) => ({ ...l, contatoResponsavel: { nome: `Resp. ${l.nome}`, cargo: "Gerente", ativo } })) });
+    const d = recortarPorLocal(comResp(), "u2")!, m = montarDocumento(d);
+    expect([campo(m.identificacao, "Responsável pelo local"), m.responsavelLocal]).toEqual(["Resp. Unidade 2 · Gerente", "Resp. Unidade 2 · Gerente"]);
+    expect(montarRelatorioMensal(d, "2026-10").assinaturas.estabelecimento).toBe("Resp. Unidade 2 · Gerente\nRede");
+    for (const x of [comResp(), recortarPorLocal(comResp(false), "u2")!]) { const n = montarDocumento(x); expect([campo(n.identificacao, "Responsável pelo local"), n.responsavelLocal]).toEqual([undefined, undefined]); }
+    expect(montarRelatorioMensal(comResp(), "2026-10").assinaturas.estabelecimento).toBe("Rede");
+  });
   it("o ?local= vazio é o plano inteiro; o caminho do local volta do login do portal", () => {
     expect([localPedido(null), localPedido("  "), localPedido("u1")]).toEqual([null, null, "u1"]);
     const url = loginComDestino("/portal/documentos/local/u1_4");
@@ -111,7 +125,7 @@ describe("os caminhos até o documento do local", () => {
     expect(principal()).toEqual(["Documento do local", "/api/portal/pmocs/p1/documento?local=u2&inline=1"]);
     expect($$("[data-documento-local]")).toHaveLength(0);
     expect((document.querySelector("[data-relatorio-mensal-plano] input[name='local']") as HTMLInputElement).value).toBe("u2");
-    await cartao({ planos: [{ ...PLANO, unidadeId: "u2", unidadeNome: "Unidade 2", soDocumento: true, locais: [PLANO.locais[1]] }] });
+    await cartao({ planos: [{ ...PLANO, unidadeId: "u2", unidadeNome: "Unidade 2", soDocumento: true, parcial: true, locais: [PLANO.locais[1]] }] });
     expect(principal()[1]).toBe("/api/portal/pmocs/p1/documento?local=u2&inline=1");
     expect(document.querySelector("[data-art-sem-arquivo]")).toBeNull();
     await cartao({ planos: [{ ...PLANO, soDocumento: true, temArt: false, artNoDocumento: true }] });
@@ -129,14 +143,18 @@ describe("os caminhos até o documento do local", () => {
     expect(ver({ href: "/portal/login?destino=x", todos: null, entrar: true })).toEqual(["Documento do PMOC (entrar)", "/portal/login?destino=x", null]);
     expect(ver(null)).toBeNull();
   });
-  it("escritório: a janela 'Documento por local' abre o do plano ou o relatório do mês de cada um", async () => {
+  it("escritório: a janela 'Documentos por local' abre o do plano ou o relatório do mês de cada um; quem só vê não envia", async () => {
+    const LOCAIS = { locais: ["u1", "u2"].map((id) => ({ id, nome: `Unidade ${id[1]}`, equipamentos: 1, responsavel: null, devidas: 0, realizadas: 0, atrasadas: 0, naoRealizadas: 0, percentual: null, proxima: null })), contatos: [], emailDaEmpresa: true };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(LOCAIS), { headers: { "content-type": "application/json" } })));
     const { DocumentoPorLocal } = await import("@/components/pmoc/documento-por-local");
     const caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-    await act(async () => root!.render(createElement(DocumentoPorLocal, { pmocId: "p1", locais: [{ id: "u1", nome: "Unidade 1" }, { id: "u2", nome: "Unidade 2" }], meses: ["2026-10"], onFechar: () => {} })));
-    const links = () => $$("[data-local]").map((a) => a.getAttribute("href"));
+    await act(async () => { root!.render(createElement(DocumentoPorLocal, { pmocId: "p1", meses: ["2026-10"], bloqueio: null, podeEnviar: false, onFechar: () => {} })); await new Promise((r) => setTimeout(r, 10)); });
+    const links = () => $$("[data-abrir-local]").map((a) => a.getAttribute("href"));
     expect(links()).toEqual(["/api/pmocs/p1/documento?local=u1&inline=1", "/api/pmocs/p1/documento?local=u2&inline=1"]);
+    expect($$("[data-canal], [data-enviar-a-todos]")).toHaveLength(0);
     const s = document.querySelector("[data-documento-do-local]") as HTMLSelectElement;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(s, "2026-10"); s.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(links()[1]).toBe("/api/pmocs/p1/relatorio-mensal?mes=2026-10&local=u2&inline=1");
+    vi.unstubAllGlobals();
   });
 });

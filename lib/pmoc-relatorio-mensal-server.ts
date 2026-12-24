@@ -20,7 +20,7 @@ export type ResultadoRelatorio =
   | { ok: false; motivo: "PLANO" | "MES" };
 
 /** O relatório do mês `mes` ("AAAA-MM") do plano, inteiro ou de um `local` só (a aprovação do RT é a do mês inteiro): PLANO = não existe para esta referência; MES = mês sem relatório */
-export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date(), origem?: string | null, local?: string | null): Promise<ResultadoRelatorio> {
+export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date(), origem?: string | null, local?: string | readonly string[] | null): Promise<ResultadoRelatorio> {
   const carregado = await carregarDocumento(ref, agora, origem);
   if (!carregado) return { ok: false, motivo: "PLANO" };
   const dados = local ? recortarPorLocal(carregado.dados, local) : carregado.dados;

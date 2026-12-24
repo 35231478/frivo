@@ -100,11 +100,19 @@ export async function destinoDoCliente(clienteId: string, empresaId: string): Pr
   };
 }
 
+/** O responsável pelo local (cadastro do local), com o WhatsApp e o e-mail dele. null = sem responsável ativo */
+export async function destinoDoLocal(unidadeId: string, clienteId: string, empresaId: string): Promise<(DestinoDoCliente & { local: string }) | null> {
+  const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, telefone: true, email: true, ativo: true } } } });
+  if (!u) return null;
+  const c = u.contatoResponsavel?.ativo ? u.contatoResponsavel : null, limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+  return { local: u.nome, contato: limpo(c?.nome), whatsapp: limpo(c?.whatsapp) ?? limpo(c?.telefone), email: limpo(c?.email) };
+}
+
 /* ───────── documento ───────── */
 
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
-const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } satisfies Prisma.UnidadeSelect;
+const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: { select: { nome: true, cargo: true, ativo: true } } } satisfies Prisma.UnidadeSelect;
 const SELECT_EQUIPAMENTO = {
   id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
   setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { clienteId: true, ...SELECT_LOCAL } },
@@ -283,7 +291,7 @@ const GERADOR_DOCUMENTO = "pmoc-documento-7"; // 7: o registro das execuções, 
  * O PDF do documento do plano, inteiro ou de um `local` só (null = plano não existe para esta referência, ou não cobre o local). DOC-83: guardado pelo conteúdo
  * (lib/pdf-pelo-conteudo): a mesma versão do modelo e da ART não gera o PDF de novo; `versao` vira o ETag.
  */
-export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null, local?: string | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
+export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null, local?: string | readonly string[] | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
   const c = await carregarDocumento(ref, agora, origem);
   if (!c) return null;
   const dados = local ? recortarPorLocal(c.dados, local) : c.dados;

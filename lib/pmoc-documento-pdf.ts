@@ -380,7 +380,7 @@ function assinantes(m: ModeloDocumento, assinatura?: PDFImage | null) {
   const cliente = m.identificacao[0]?.campos[0]?.valor;
   return [
     { nome, apoio: demais.join("\n") },
-    { nome: "Responsável pelo estabelecimento", apoio: [cliente, ...(m.assinaturaCliente?.linhas ?? [])].filter(Boolean).join("\n"), imagem: assinatura },
+    { nome: "Responsável pelo estabelecimento", apoio: [m.assinaturaCliente ? null : m.responsavelLocal, cliente, ...(m.assinaturaCliente?.linhas ?? [])].filter(Boolean).join("\n"), imagem: assinatura },
   ];
 }
 

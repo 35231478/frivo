@@ -46,7 +46,7 @@ import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
-import { DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
+import { CumpridoPorLocal, DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-acompanhamento";
@@ -282,6 +282,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
+  const [locaisVersao, setLocaisVersao] = useState(0);
   /** Trocou o RT pela janela: a Identificação mostra o novo, sem perder o que está digitado nos outros campos */
   async function aoTrocarRt() {
     const r = await fetch(`/api/pmocs/${pmoc!.id}`, { cache: "no-store" }).catch(() => null), d = r?.ok ? await r.json().catch(() => null) : null;
@@ -448,7 +449,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
-                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documento por local</ItemMenu>}
+                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documentos por local</ItemMenu>}
                   {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && <ItemMenu id="trocar-rt" icone={UserCheck} onClick={() => { fechar(); setAcaoMenu("trocar-rt"); }}>Trocar o responsável técnico</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
@@ -477,7 +478,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 </>
               )}
             </MenuAcoes>
-            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} locais={locaisDoDocumento} meses={mesesRelatorio} onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} meses={mesesRelatorio} bloqueio={bloqueioEnvio(pmoc)} podeEnviar={podeEnviar} aoEnviar={() => setHistoricoVersao((v) => v + 1)} onFechar={() => { setAcaoMenu(null); setLocaisVersao((v) => v + 1); }} />}
             {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "prorrogar" && (
@@ -565,7 +566,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* ── Acompanhamento: os números do plano ── */}
       {aba === "acompanhamento" && pmoc && (
-        <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+        <div className="space-y-4">
+          <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+          {locaisDoDocumento.length > 1 && <CumpridoPorLocal key={`locais-${locaisVersao}`} pmocId={pmoc.id} onDocumentos={() => setAcaoMenu("por-local")} />}
+        </div>
       )}
 
       {/* ── Identificação ── */}
