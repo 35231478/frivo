@@ -219,22 +219,20 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
   }
 
   if (c.execucoes.length) {
-    d.titulo("Registro das execuções");
     d.tabela(
       [{ titulo: "Mês", largura: 40 }, { titulo: "Data de execução", largura: 64 }, { titulo: "Ordem de serviço", largura: 58 }, { titulo: "Serviço", largura: d.util - 432 },
         { titulo: "Equipamentos", largura: 76, direita: true }, { titulo: "Executado por", largura: 90 }, { titulo: "Aprovado por", largura: 104 }],
       c.execucoes.map((x) => [x.mes, x.data, x.os, x.servico, String(x.equipamentos), x.executadoPor, x.aprovadoPor]),
-      { links: c.execucoes.map((x) => [null, null, x.osHref]) },
+      { secao: "Registro das execuções", links: c.execucoes.map((x) => [null, null, x.osHref]) },
     );
   }
 
-  d.titulo("Pendências");
-  if (!c.pendencias.length) { d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
+  if (!c.pendencias.length) { d.titulo("Pendências"); d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
   const pendencias = agruparPendencias(c.pendencias);
   d.tabela(
     [{ titulo: "Data prevista", largura: 62 }, { titulo: "Equipamento", largura: 176, negrito: true }, { titulo: "Serviço", largura: 110 }, { titulo: "Ordem de serviço", largura: 62 }, { titulo: "Situação", largura: d.util - 410 }],
     pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
-    { links: pendencias.map((p) => [null, null, null, p.osHref]) },
+    { secao: "Pendências", links: pendencias.map((p) => [null, null, null, p.osHref]) },
   );
 }
 
@@ -242,15 +240,16 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
 export const ITENS_NA_QUEBRA = 3;
 
 function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
-  d.titulo(`${numero}. Planejamento das atividades`);
+  // O tipo com as primeiras atividades
+  const comeco = (p: ModeloDocumento["planejamento"][number]) => 28 + (p.servicos.length ? d.linhas(`Periodicidade: ${p.servicos.join(", ")}.`, d.util - 8, 9).length * 13 + 4 : 0) + Math.min(ITENS_NA_QUEBRA, p.atividades.length || 1) * 16;
+  d.titulo(`${numero}. Planejamento das atividades`, m.planejamento.length ? 2 + comeco(m.planejamento[0]) : undefined);
   if (!m.planejamento.length) {
     d.paragrafo("Nenhum equipamento ativo no plano.", { cor: C.apoio });
     return;
   }
   d.espaco(2); // DOC-80: sem o parágrafo que explica a seção
   for (const p of m.planejamento) {
-    // O tipo com as primeiras atividades
-    d.garantir(28 + (p.servicos.length ? d.linhas(`Periodicidade: ${p.servicos.join(", ")}.`, d.util - 8, 9).length * 13 + 4 : 0) + Math.min(ITENS_NA_QUEBRA, p.atividades.length || 1) * 16);
+    d.garantir(comeco(p));
     d.caixa(MARGEM, d.y, d.util, 20, C.acentoClaro);
     d.escrever(d.caber(p.tipo, d.util - 130, 9.5, d.negrito), MARGEM + 8, d.y + 5.5, { tamanho: 9.5, fonte: d.negrito, cor: cor(acento.hover) });
     const n = p.equipamentos === 1 ? "1 equipamento" : `${p.equipamentos} equipamentos`;
@@ -327,7 +326,6 @@ export const TITULO_AMBIENTES = "Relação dos ambientes climatizados";
 function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
   const a = m.ambientes;
   if (!a) return;
-  d.titulo(`${numero}. ${TITULO_AMBIENTES}`);
   const numeros = { direita: true } as const;
   const larguras = [106, 80, 82, 48, 62, 62];
   d.tabela(
@@ -339,7 +337,7 @@ function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
       ...a.linhas.map((l) => [l.ambiente, l.equipamentos, l.capacidade, l.area, l.fixos, l.flutuantes, l.carga]),
       ["Total", "", "", a.total.area, a.total.fixos, a.total.flutuantes, ""],
     ],
-    { estilo: (l) => (l === a.linhas.length ? { negrito: true, fundo: C.acentoClaro } : undefined), junto: (l) => l === a.linhas.length - 1, grupo: (l) => (a.linhas[l] ?? a.linhas[a.linhas.length - 1]).local },
+    { secao: `${numero}. ${TITULO_AMBIENTES}`, estilo: (l) => (l === a.linhas.length ? { negrito: true, fundo: C.acentoClaro } : undefined), junto: (l) => l === a.linhas.length - 1, grupo: (l) => (a.linhas[l] ?? a.linhas[a.linhas.length - 1]).local },
   );
   if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8.25, cor: C.apoio, depois: 4 });
 }
@@ -418,14 +416,13 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   for (const p of m.texto) d.paragrafo(p, { tamanho: 9.5, depois: 7 });
   const assinaturaCliente = await embutirLogo(doc, m.assinaturaCliente?.imagem ?? null);
 
-  d.titulo("2. Equipamentos cobertos");
   if (m.equipamentos.length) {
     d.tabela(
       [{ titulo: "TAG", largura: 62, negrito: true }, { titulo: "Equipamento", largura: 142 }, { titulo: "Tipo", largura: 96 }, { titulo: "Capacidade", largura: 76 }, { titulo: m.equipamentos[0].grupo ? "Ambiente" : "Local e ambiente", largura: d.util - 376 }],
       m.equipamentos.map((e) => [e.tag, e.descricao, e.tipo, e.capacidade, e.grupo?.ambiente ?? e.local]),
-      { grupo: (l) => m.equipamentos[l].grupo?.local },
+      { secao: "2. Equipamentos cobertos", grupo: (l) => m.equipamentos[l].grupo?.local },
     );
-  } else d.paragrafo("Nenhum equipamento ativo neste plano.", { cor: C.apoio });
+  } else { d.titulo("2. Equipamentos cobertos"); d.paragrafo("Nenhum equipamento ativo neste plano.", { cor: C.apoio }); }
   if (m.inativos > 0) d.paragrafo(`${m.inativos === 1 ? "1 equipamento do plano está inativo" : `${m.inativos} equipamentos do plano estão inativos`} no cadastro e não entra${m.inativos === 1 ? "" : "m"} no cronograma.`, { tamanho: 8.25, cor: C.apoio, depois: 4 });
 
   // A relação dos ambientes entra depois dos equipamentos, só quando há ambiente; as seções seguintes andam um número

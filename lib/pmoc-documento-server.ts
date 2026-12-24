@@ -285,7 +285,7 @@ async function registroDoPlano(c: DocumentoCarregado, locais: LocaisDaComparacao
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-7"; // 7: o registro das execuções, a periodicidade por tipo e o contato do cliente; 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
+const GERADOR_DOCUMENTO = "pmoc-documento-8"; // 8: o título da seção na folha do começo do que vem embaixo; 7: o registro das execuções, a periodicidade por tipo e o contato do cliente; 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
  * O PDF do documento do plano, inteiro ou de um `local` só (null = plano não existe para esta referência, ou não cobre o local). DOC-83: guardado pelo conteúdo
