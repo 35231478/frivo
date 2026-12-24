@@ -30,8 +30,17 @@ o que cada um faz, o que pode dar errado e o que acontece quando dá.
    - Quem vê: Configurações › Gerenciar.
    - O detalhe diz o problema e o que fazer, e o clique leva à tela que resolve.
    - O aviso some sozinho na primeira rodada que dá certo.
-6. **Mensagem sem segredo.** O erro guardado passa por `mensagemDoErro`, que troca `Bearer …` e `?token=` por `***`.
-7. **Fuso.** O horário do cron é UTC. A tela mostra o horário de Brasília. Contagem de dias usa dia civil de Brasília (`lib/fuso.ts`).
+   - Fica fora do aviso dele a rotina que não rodou: isso é do Frivo (item 6).
+6. **Rotina que não rodou** (`lib/rotinas/vigia.ts`). A Vercel não avisa quando o agendamento não dispara nem quando corta a rodada.
+   - Não rodou: passaram 2 h do horário previsto e nenhuma rodada começou.
+   - Interrompida: a rodada passou do prazo da trava sem terminar. A rodada seguinte fecha a linha como FALHOU.
+   - Falhou: a rodada inteira deu erro.
+   - Onde aparece: em `/admin/rotinas`, no sino de quem administra o Frivo (SUPER_ADMIN) e num e-mail, cada rotina no máximo uma vez por dia.
+   - Quem confere: o fim das rodadas e o sino, no máximo uma vez por hora em cada instância. A rodada que falha inteira confere sempre. O sino de quem usa o sistema cobre o agendador inteiro parado.
+   - Rotina nova ou com horário novo só conta depois de vista pela primeira vez (marca `vista:` em `rotina_marcas`).
+7. **O que fez.** A tela soma os números do resumo da rodada (`lib/rotinas/quanto-fez.ts`).
+8. **Mensagem sem segredo.** O erro guardado passa por `mensagemDoErro`, que troca `Bearer …` e `?token=` por `***`.
+9. **Fuso.** O horário do cron é UTC. A tela mostra o horário de Brasília. Contagem de dias usa dia civil de Brasília (`lib/fuso.ts`).
 
 ## Inventário
 
@@ -53,7 +62,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Orçamentos a fazer (08:47) | ok | ok (avisoEm) | novo trava | ok | ok | novo inativa; ok módulo | aberto dias em ms |
 | ARTs (08:53) | ok | ok (chave depois do envio) | novo trava (fecha o e-mail em dobro) | ok por empresa; novo aviso | ok | novo inativa | ok |
 | Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com `BOLETO_INTER_CONFIRMAR=1` e a chave do Inter ligada; sem a geral, nenhuma consulta | ok |
-| Conferir boletos (09:13) | ok | ok | Inter: só nota | Inter: só nota | ok | Inter: só nota | Inter: só nota |
+| Conferir boletos (09:13) | ok | ok | ok trava e registro | ok por empresa; prazo de 270 s | ok | só com o banco ligado | ok |
 | Régua de cobrança (09:31, segunda a sábado) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
 | Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
 
@@ -82,13 +91,12 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 
 ## Inter (só leitura e nota; nada mudou)
 
-O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o aviso do Inter (`/api/webhooks/inter`) ficaram como estão. O diff contra a master é vazio nesses arquivos. A tela do dono lê o estado do Inter em `IntegracaoInter.ultimoErro` e `ultimoAvisoEm`, e o do Itaú em `IntegracaoBancaria`. Notas para um PR futuro, com aprovação:
+A rota da conferência diária (`/api/cron/conferir-boletos`) passa pelo registro e pela trava; a conferência em si (`boleto-conferir-server.ts`) é a mesma. O caminho de emissão e o aviso do Inter (`/api/webhooks/inter`) ficaram como estão. A tela do dono lê o estado do Inter em `IntegracaoInter.ultimoErro` e `ultimoAvisoEm`, e o do Itaú em `IntegracaoBancaria`. Notas para um PR futuro, com aprovação:
 
 1. A conferência compara a situação com `===`: um texto novo do banco (maiúsculas, acento) cai como "sem mudança".
 2. O token do aviso do Inter fica em texto puro no banco. Os outros segredos ficam cifrados.
 3. O aviso do Inter não confere se a integração está ativa antes de processar.
 4. O aviso do Inter e o do Itaú respondem 200 mesmo quando o banco não responde à consulta. O banco não reenvia, e a conferência diária cobre a lacuna.
-5. A conferência diária não passa pelo registro: a tela mostra só o estado do cartão de cada banco.
 
 ## Corrigido depois (#1412)
 
