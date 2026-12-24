@@ -109,10 +109,10 @@ describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
     await motor.conferirRetrato("aA");
     expect(motor.passaramParaOutro.size).toBe(0); // 403 de permissão não é a OS trocada
     recusa = { status: 403, corpo: { erro: "Esta atividade não está atribuída a este colaborador. Fale com o escritório.", foraDoEscopo: true } };
-    const antes = motor.estado.versao;
+    const antes = motor.atual.versao;
     await motor.conferirRetrato("aA");
     expect([...motor.passaramParaOutro]).toEqual(["aA"]);
-    expect(motor.estado.versao).toBeGreaterThan(antes);
+    expect(motor.atual.versao).toBeGreaterThan(antes);
     expect((await banco.retrato("aA"))?.retrato).toBeTruthy(); // a cópia fica: o que foi gravado ainda se vê
     recusa = null;
     await motor.baixarRetrato("aA");
