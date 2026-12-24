@@ -29,7 +29,7 @@ import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
-import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export type VeiculoLinha = {
   id: string;
@@ -210,7 +210,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
-      etiqueta: () => etiquetaDeCadastro("Tipo", f.tipos.join(","), tipos),
+      etiqueta: () => etiquetaDeOpcao("Tipo", f.tipos.join(","), tipos),
       render: () => <CaixasEscolhas rotulo="Tipo" opcoes={tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} />,
     },
     {
