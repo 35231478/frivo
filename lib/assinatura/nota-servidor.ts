@@ -227,7 +227,7 @@ async function pendentes(lida: ConfigLida): Promise<NotaPendente[]> {
         ...(desde ? [{ situacao: "PAGA", pagaEm: { gte: desde, lt: hojeDiaCivil() }, OR: [{ nota: null }, { nota: { situacao: "CANCELADA", numero: null } }] }] : []),
       ],
     },
-    orderBy: { vencimento: "desc" }, take: 200,
+    orderBy: { vencimento: "desc" },
     select: {
       id: true, situacao: true, vencimento: true, valorCentavos: true, nota: { select: { situacao: true, motivo: true, tentativas: true } },
       assinatura: { select: { empresa: { select: { nome: true, nomeFantasia: true } } } },
