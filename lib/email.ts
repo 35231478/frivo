@@ -448,7 +448,8 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
     ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: (destinos: string[]) => unico.antesDeEnviar(destinos.join(", ")) } : {}),
     variaveis: {
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
-      vencimento: c.dataVencimento ? [formatarData(c.dataVencimento), semJuros].filter(Boolean).join(", ") : "—",
+      // Lida depois do vencimento ("vence hoje (10/04/2027…)"), a data precisa da explicação
+      vencimento: c.dataVencimento ? [formatarData(c.dataVencimento), semJuros && dias < 0 ? `dia sem banco: ${semJuros}` : semJuros].filter(Boolean).join(", ") : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
     },
