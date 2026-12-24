@@ -37,7 +37,6 @@ export const AJUDA_ENTRADAS = "O que entrou no período, menos o que voltou ao f
 export const AJUDA_ABC =
   "Os produtos com consumo, do maior valor consumido (consumo × custo médio) ao menor: A até 80% do valor acumulado, B até 95%, C o resto.";
 export const AJUDA_COBERTURA = "Em quantos dias o saldo final do período acaba, no ritmo de consumo dele.";
-export const AJUDA_VALOR_ESTOQUE = "Valor em estoque: o saldo final × o custo médio de hoje, sem o reservado para OS. O Custo total da Posição de estoque inclui o reservado.";
 
 export const TITULO_MOVIMENTACOES = "Movimentações de estoque";
 export const SUB_MOVIMENTACOES = "Cada entrada, saída, separação, devolução e ajuste do período, de todos os produtos.";

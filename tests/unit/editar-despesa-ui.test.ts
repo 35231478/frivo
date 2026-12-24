@@ -396,7 +396,8 @@ describe("Editar no painel: a ordem é a da receita e do Conta Azul", () => {
     const p = await noPainel();
     expect(p.querySelectorAll("[data-rodape-detalhe]").length).toBe(1);
     expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Voltar", "Outras ações", "Salvar"]);
-    expect(p.querySelector("[data-rodape-lancamento]")).toBeNull();
+    // os botões do formulário estão na faixa do painel, não num rodapé solto no miolo (a peça do #1841)
+    expect(p.querySelector("[data-miolo-detalhe] [data-rodape-lancamento]")).toBeNull();
     // e o Salvar do rodapé grava
     await act(async () => { p.querySelector<HTMLElement>("[data-rodape-detalhe] [data-salvar]")!.click(); });
     await esperar();

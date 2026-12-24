@@ -3,7 +3,6 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";

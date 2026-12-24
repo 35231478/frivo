@@ -51,7 +51,7 @@ Estas contas são diferentes por definição. A dica de cada uma diz qual é.
 | Número | Uma tela | Outra tela |
 |---|---|---|
 | Orçamentos aprovados | Situação dos orçamentos: pela data de criação | Relatórios, Total aprovado: pelo dia da aprovação |
-| Valor do estoque | Giro, Valor em estoque: sem o reservado para OS | Posição de estoque, Custo total: com o reservado |
+| Valor do estoque | Giro, Valor em estoque: o saldo no fim do período, mais o separado para OS | Posição de estoque, Custo total: o saldo de hoje, mais o separado para OS |
 | Contrato | Situação dos contratos: cobranças pelo vencimento | Margem por contrato: receita da competência menos os custos |
 | Margem por OS e por técnico | Sem a mensalidade do contrato, que não é de uma OS | Margem por contrato e por cliente: com a mensalidade |
 
