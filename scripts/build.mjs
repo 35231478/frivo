@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { LIMITE_VERCEL, agrupar, contar, desfazer, deveAgrupar, entradasNaVercel } from "./agrupar-rotas.mjs";
 
-export const HEAP_VERCEL_MB = 4096;
+export const HEAP_VERCEL_MB = 5632;
 export const HEAP_COM_TIPOS_MB = 12288;
 
 /** --max-old-space-size / --max_old_space_size, com o valor depois de "=" ou de espaço (o Node aceita as duas grafias) */

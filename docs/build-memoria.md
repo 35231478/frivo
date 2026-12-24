@@ -22,7 +22,7 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
 3. **`experimental.webpackMemoryOptimizations: true`:** ganho pequeno, cerca de 0,1 GB a menos e uns 6 s mais rápido.
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
-   - na Vercel, **4096 MB**;
+   - na Vercel, **5632 MB** (era 4096 MB até 24/12, ver "24/12: a compilação passou do teto na Vercel");
    - no CI e local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
@@ -169,6 +169,19 @@ os filhos, a cada 0,3 s; uma rodada de cada):
 - **O que custa:** com o cache cheio e válido, o build é cerca de 2 minutos mais rápido. Do zero, sem cache é mais rápido.
 
 **O que mudou:** só a variável no job de build. O passo que guarda `.next/cache` continua no fluxo.
+
+## 24/12: a compilação passou do teto na Vercel
+
+**Problema:** o deploy de produção da master `e5517659d` morreu com "JavaScript heap out of memory" na compilação, com o
+heap em 3,6 GB e o teto de 4096 MB. Desta vez a máquina não acabou: foi o teto do próprio Node.
+
+**A causa:** o projeto cresceu. Em 16/12 a compilação sem cache ficava em 3,5 GB de RSS, já perto do teto. O CI passou
+porque lá o teto é 12288 MB.
+
+**O que mudou:** o teto na Vercel foi de 4096 para **5632 MB**. A máquina continua a de 8 GB. A regra é sobrar pelo menos
+1 GB com todos os processos somados.
+
+**Medição:** pendente. Entra nesta seção, com 5120, 5632 e 6144.
 
 ## Plano B
 
