@@ -7,6 +7,7 @@ import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
+import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
 import { cn } from "@/lib/utils";
 import { mensagemDaLinha, nomeDaColuna } from "@/lib/importacao/nome-coluna";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -42,7 +43,7 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 type LinhaPrevia = Omit<LinhaAnalisada, "dados" | "existenteId" | "chave">;
 type LinhaErro = Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">;
 type LinhaAviso = Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] };
-interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[] }
+interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; loteId?: string }
 
 const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   criar: { rotulo: "Criar", cls: "bg-success-50 text-success-700 border-success-200" },
@@ -212,6 +213,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
     void enviar(false, fs, null);
   }
 
+  // Quem configura a empresa desfaz ali mesmo, como na Implantação (o servidor confere de novo)
+  const podeDesfazer = pode("configuracoes", "gerenciar");
   function recomecar() {
     setArquivos([]); setXmlRecusados([]); setAnalise(null); setResultado(null); setErro(""); setEtapa("escolher"); setLigacoes(undefined); setLigar(null);
   }
@@ -447,6 +450,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </Button>
             )}
             <Button type="button" variant="secondary" onClick={recomecar} data-acao="recomecar">Importar outra planilha</Button>
+            {resultado.loteId && resultado.criados > 0 && podeDesfazer && (
+              <DesfazerImportacao lote={{ id: resultado.loteId, entidade, arquivo: arquivos.map((a) => a.name).join(", "), criadoEm: new Date().toISOString() }}
+                onDesfeito={(terminou) => { if (terminou) recomecar(); onConcluido?.(); }} />
+            )}
             {depois}
           </div>
         </section>
