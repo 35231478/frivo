@@ -294,7 +294,7 @@ export function TelaFormularios() {
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
       {podeGerenciar && (
-        <button type="button" onClick={() => duplicarFormulario(f)} aria-label={`Duplicar ${f.nome}`} title="Duplicar" data-duplicar-formulario={f.id}
+        <button type="button" onClick={() => duplicarFormulario(f)} aria-label={`Clonar ${f.nome}`} title="Clonar" data-duplicar-formulario={f.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
           <Copy className="w-4 h-4" aria-hidden />
         </button>
@@ -466,8 +466,8 @@ export function TelaFormularios() {
               <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar para o Excel</span>
             </Button>
             {podeGerenciar && aba !== "inativos" && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Duplicar" aria-label="Duplicar" data-duplicar-gaveta>
-                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Duplicar</span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Clonar" aria-label="Clonar" data-duplicar-gaveta>
+                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Clonar</span>
               </Button>
             )}
             {/* no celular, só o ícone: o título do formulário continua visível */}

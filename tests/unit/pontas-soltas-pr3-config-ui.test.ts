@@ -210,7 +210,7 @@ describe("C10: trocar o Tipo do perfil", () => {
   });
 });
 
-describe("C11: Duplicar perfil", () => {
+describe("C11: Clonar perfil", () => {
   it("clique duplo grava uma cópia só; o botão trava enquanto grava e avisa o sucesso", async () => {
     let soltar!: (v: unknown) => void;
     cadastro.salvar.mockImplementation(() => new Promise((r) => { soltar = r; }));
@@ -224,7 +224,7 @@ describe("C11: Duplicar perfil", () => {
     expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(true);
     await act(async () => { soltar({ ok: true, item: { id: "p2" } }); });
     await esperar();
-    expect(avisos.toast).toHaveBeenCalledWith('Perfil duplicado: "Supervisor de teste (cópia)".');
+    expect(avisos.toast).toHaveBeenCalledWith('Perfil clonado: "Supervisor de teste (cópia)".');
     expect(cadastro.recarregar).toHaveBeenCalledTimes(1);
     expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(false);
   });

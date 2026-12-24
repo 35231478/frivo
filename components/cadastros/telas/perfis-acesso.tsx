@@ -54,7 +54,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
       }}
       acoesLinha={(p, recarregar) => pode("configuracoes", "gerenciar") && (
         <button
-          type="button" title={`Duplicar ${p.nome}`} aria-label={`Duplicar ${p.nome}`}
+          type="button" title={`Clonar ${p.nome}`} aria-label={`Clonar ${p.nome}`}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded disabled:opacity-50 disabled:pointer-events-none"
           // Travado enquanto grava (o clique duplo criava duas cópias); a trava em ref vale já no segundo clique
           disabled={duplicando !== null} aria-busy={duplicando === p.id || undefined} data-duplicar-perfil={p.id}
@@ -63,7 +63,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
             gravando.current = true; setDuplicando(p.id); setErro("");
             try {
               const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
-              if (r.ok) { toast(`Perfil duplicado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
+              if (r.ok) { toast(`Perfil clonado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
             } finally { gravando.current = false; setDuplicando(null); }
           }}
         >

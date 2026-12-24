@@ -11,6 +11,7 @@ Quem escreve texto de tela lê este guia antes. Termo novo entra aqui antes de e
 - Software sério e neutro. Voz impessoal: sem "você", sem "pra/pro", sem gíria, sem "!", sem emoji, sem "Olá", "Pronto", "Ótimo", "com sucesso", "por favor".
 - **Rótulo curto.** Um substantivo ou dois: "Cliente", "Vencimento", "Valor (R$)".
 - **Verbo no botão.** O botão diz o que faz: "Salvar", "Emitir nota", "Gerar medição". Nunca "OK", "Sim" ou "Continuar" quando cabe o verbo.
+- **Clonar** é o nome único de criar um registro com os dados de outro, em todo o sistema (não "Duplicar" nem "Criar cópia").
 - **Ajuda no ícone.** Explicação, regra de preenchimento e "como funciona" vão na ⓘ (`components/ui/dica.tsx`), nunca num parágrafo na tela.
 - **Aviso com o problema e a ação.** Primeiro o que está errado, depois o que fazer, em uma ou duas frases curtas: "Cliente sem e-mail. Preencha o e-mail no cadastro para enviar o orçamento."
 - **Instrução no imperativo, botão no infinitivo.** "Escolha outro local.", "Confira os campos." no aviso; "Escolher", "Conferir" no botão.
