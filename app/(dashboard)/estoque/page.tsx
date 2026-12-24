@@ -9,6 +9,7 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { FILTROS_SITUACAO, listarEstoque, SEM_CATEGORIA } from "@/lib/estoque/servidor";
 import { ListaEstoque } from "@/components/estoque/lista-estoque";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const metadata: Metadata = { title: "Situação de estoque" };
 
@@ -23,7 +24,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   const veCusto = usuarioVeCustoDeCompra(u);
   const [lista, categorias] = await Promise.all([
     listarEstoque(u.empresaId, sp, { comCusto: veCusto, abaPadrao: "disponivel" }),
-    prisma.categoriaProduto.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.categoriaProduto.findMany({ where: { empresaId: u.empresaId, ...ativoOuEscolhido(sp.categoria) }, orderBy: { nome: "asc" }, select: { id: true, nome: true, ativo: true } }),
   ]);
   const { itens, total, pagina, porPagina, busca, contagemAbas, contagemSituacao, abaPadrao, totais, locais, local } = lista;
   return (
@@ -37,7 +38,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       hrefCadastro={pode(u.permissoes, "configuracoes", "visualizar", u.role) ? "/estoque/produtos" : null}
       situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
       usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
-      categorias={[...categorias.map((c) => ({ value: c.id, label: c.nome })), ...(categorias.length ? [{ value: SEM_CATEGORIA, label: "Sem categoria" }] : [])]}
+      categorias={[...categorias.map((c) => opcaoDoFiltro(c.id, c.nome, c.ativo)), ...(categorias.length ? [{ value: SEM_CATEGORIA, label: "Sem categoria" }] : [])]}
       // Com o estoque do veículo ligado, a outra aba é o estoque de cada veículo
       abasDaTela={locais.some((l) => l.tipo === "VEICULO") ? <AbasDaTela abas={[{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }]} /> : undefined}
     />

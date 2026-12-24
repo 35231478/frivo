@@ -13,6 +13,7 @@
  *  - G14: "Nova Cobrança" só aparece para quem pode criar cobrança.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
@@ -349,6 +350,42 @@ describe("G1: data que não existe não vale calada (32ª volta)", () => {
     expect(aviso()).toContain("Ficou 10/01/2026");
     await clicar();
     expect(salvou).toHaveBeenCalledTimes(1);
+  });
+
+  it("o aviso fica no lugar dele e empurra o que vem abaixo; não some sozinho (43ª volta)", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    await montar(createElement(InputData, { defaultValue: "2026-01-10" }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026"); await sair(campo);
+    const p = $("[data-aviso-data]")!;
+    expect(p.className).not.toMatch(/absolute|fixed|z-/);
+    // Fora da caixa do campo: o calendário, que se guia pela altura dela, não sai do lugar
+    expect($("[data-abrir-calendario]")!.parentElement!.contains(p)).toBe(false);
+    expect(readFileSync("components/ui/input-data.tsx", "utf8")).not.toMatch(/setTimeout\(\(\) => setAviso\(""\)/);
+  });
+
+  it("quem sai do campo clicando só vê o aviso ao soltar: o botão não foge do clique", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    await montar(createElement(InputData, { defaultValue: "2026-01-10" }));
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    const mouse = async (tipo: string) => act(async () => { document.body.dispatchEvent(new MouseEvent(tipo, { bubbles: true })); await new Promise((r) => setTimeout(r, 5)); });
+    await digitar(campo, "31022026");
+    await mouse("mousedown"); await sair(campo);
+    expect([campo.value, aviso()]).toEqual(["10/01/2026", null]);
+    await mouse("mouseup");
+    expect(aviso()).toContain("Ficou 10/01/2026");
+  });
+
+  it("o formulário acusou o campo: fica só a mensagem dele", async () => {
+    const { InputData } = await import("@/components/ui/input-data");
+    const { FormField } = await import("@/components/ui/form-field");
+    const tela = (error?: string) => createElement(FormField, { label: "Vencimento", required: true, error, children: createElement(InputData, { defaultValue: "2026-01-10" }) });
+    await montar(tela());
+    const campo = $<HTMLInputElement>("[data-input-data]")!;
+    await digitar(campo, "31022026"); await sair(campo);
+    expect(aviso()).not.toBeNull();
+    await montar(tela("Informe o vencimento."));
+    expect([aviso(), $("[data-erro-campo]")?.textContent]).toEqual([null, "Informe o vencimento."]);
   });
 
   it("a data antiga gravada com ano errado não some de quem só passa pelo campo", async () => {

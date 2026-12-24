@@ -8,6 +8,7 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabe
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { PmocConfigModal } from "@/components/pmoc/pmoc-config-botao";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 /**
  * O ALTO DO PMOC (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita Filtros (Status,
@@ -24,7 +25,7 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
   const [configurando, setConfigurando] = useState(false);
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", sp.get("status"), status),
       render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={status} />,
     },
     { id: "atrasadas", label: "OS atrasadas", params: ["atrasadas"], etiqueta: () => "Só com OS atrasadas", render: () => <FiltroCanceladosUrl navegar={navegar} param="atrasadas" rotulo="Só com OS atrasadas" /> },

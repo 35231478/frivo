@@ -47,6 +47,7 @@ import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 import { SELECT_COMECOU } from "@/lib/os/comecou";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export type SPOrdens = Record<string, string | undefined>;
 
@@ -89,8 +90,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
-    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.usuario.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.responsavelId, sp.criadorId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.tipoOsId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, nome: true }, orderBy: { numero: "asc" } }),
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (contagem e R$)
     // + quantas OS têm pedido do portal para conferir (o filtro rápido "Pedido recebido — conferir")
@@ -118,12 +119,12 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     // As opções dos filtros Estado, Marcador e Obra (só dependem da empresa: na 1ª onda, não depois de tudo)
     Promise.all([
       prisma.unidade.findMany({ where: { empresaId, estado: { not: null } }, select: { estado: true }, distinct: ["estado"], orderBy: { estado: "asc" } }),
-      prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, cor: true }, orderBy: { nome: "asc" } }),
+      prisma.osMarcador.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.marcadorId, sp.marcadorClienteId) }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
       temModulo(empresaId, "projetos").then((tem) => tem
-        ? prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } })
+        ? prisma.projeto.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.projetoId) }, select: { id: true, numero: true, titulo: true, ativo: true }, orderBy: { criadoEm: "desc" } })
         : []),
       // O filtro "Colaborador": quem executa as visitas
-      prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+      prisma.tecnico.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.colaboradorId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     ]),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
@@ -282,17 +283,17 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     opcoes: {
       // Só o escolhido no endereço: a lista inteira vem quando o painel Filtros abre
       clientes,
-      usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
-      tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
-      colaboradores: colaboradores.map((t) => ({ value: t.id, label: t.nome })),
+      usuarios: usuarios.map((u) => opcaoDoFiltro(u.id, u.nome, u.ativo)),
+      tiposOs: tiposOs.map((t) => opcaoDoFiltro(t.id, t.nome, t.ativo)),
+      colaboradores: colaboradores.map((t) => opcaoDoFiltro(t.id, t.nome, t.ativo)),
       contratos: contratos.map((c) => ({ value: c.id, label: numeroENome(c) })),
       // O filtro "Estado": só os estados onde a empresa tem local de atendimento
       ufs: ufsDaEmpresa
         .map((u) => (u.estado ?? "").trim().toUpperCase()).filter((v, i, a) => v && a.indexOf(v) === i),
       // O filtro "Marcador" (as etiquetas ativas da empresa)
-      marcadores: marcadoresAtivos.map((m) => ({ value: m.id, label: m.nome, cor: m.cor })),
+      marcadores: marcadoresAtivos.map((m) => ({ ...opcaoDoFiltro(m.id, m.nome, m.ativo), cor: m.cor })),
       // Projetos (O-1, PR B): o filtro "Obra" (só as obras ativas; vazio com o módulo desligado)
-      projetos: projetosAtivos.map((p) => ({ value: p.id, label: `${p.numero} ${p.titulo}` })),
+      projetos: projetosAtivos.map((p) => opcaoDoFiltro(p.id, `${p.numero} ${p.titulo}`, p.ativo)),
     },
   };
 }

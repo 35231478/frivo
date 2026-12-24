@@ -7,6 +7,7 @@ import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { registrarVoltar } from "@/components/ui/camadas";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { filtroLigado } from "@/components/listagem/filtros-lista";
 import { useLugarDosCampos } from "@/components/listagem/cabecalho-lista";
 
 type Navegar = (m: Record<string, string | null>) => void;
@@ -23,7 +24,7 @@ export const alternarCampoDoFiltro = (id: string | null) => window.dispatchEvent
 export function useMenuFiltros(filtros: FiltroDef[], navegar: Navegar) {
   const sp = useSearchParams();
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
-  const ligado = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
+  const ligado = (f: FiltroDef) => filtroLigado(f, sp);
 
   // Escolheu o valor, o campo fecha (fica a etiqueta). O de dois campos (de/até), o largo e o texto em digitação ficam
   const valorDe = (f: FiltroDef) => f.params.map((k) => sp.get(k) ?? "").join("|");

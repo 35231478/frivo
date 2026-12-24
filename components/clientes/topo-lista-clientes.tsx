@@ -24,6 +24,7 @@ import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcado
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
@@ -115,7 +116,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const marcadorId = sp.get("marcadorId") ?? "";
   const filtros: FiltroDef[] = [
     {
-      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
+      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => etiquetaDeOpcao("Segmento", segmento, LABELS_SEGMENTO),
       render: () => (
         <select value={segmento} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
           className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">

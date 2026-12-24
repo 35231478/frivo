@@ -16,6 +16,7 @@ import { TopoListaPrazos } from "@/components/os/topo-lista-prazos";
 import { temFiltro } from "@/lib/listagem/tem-filtro";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const metadata: Metadata = { title: "Etapas com prazo" };
 
@@ -51,7 +52,7 @@ export default async function EtapasComPrazoPage({
       where, orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
       select: { id: true, status: true, etapaAtual: true, etapas: { orderBy: { ordem: "asc" }, select: { ordem: true, prazoLimite: true } } },
     }),
-    prisma.prazoTemplate.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.prazoTemplate.findMany({ where: { empresaId, ...ativoOuEscolhido(templateId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
   const total = chaves.length;
   // Atrasados primeiro, depois pelo limite da etapa atual
@@ -76,7 +77,7 @@ export default async function EtapasComPrazoPage({
     ...Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label })),
     { value: STATUS_VENCE_HOJE, label: "Vence hoje" },
   ];
-  const opcoesModelo = templates.map((t) => ({ value: t.id, label: t.nome }));
+  const opcoesModelo = templates.map((t) => opcaoDoFiltro(t.id, t.nome, t.ativo));
 
   return (
     <ListaUrl chave="prazos" paramBusca="q" qAtual="">
@@ -90,7 +91,7 @@ export default async function EtapasComPrazoPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {paginaDePrazos.length === 0 ? (
-          temFiltro(sp) ? <SemResultado /> : <PrimeiraVez frase="Nenhuma etapa com prazo." texto="As etapas entram pela OS, em Adicionar etapas." acao={<Link href="/ordens" className="btn-secondary">Ver ordens de serviço</Link>} />
+          temFiltro({ ...sp, status: opcoesStatus.some((o) => o.value === status) ? status : undefined }) ? <SemResultado /> : <PrimeiraVez frase="Nenhuma etapa com prazo." texto="As etapas entram pela OS, em Adicionar etapas." acao={<Link href="/ordens" className="btn-secondary">Ver ordens de serviço</Link>} />
         ) : (
           <div className="divide-y divide-surface-border">
             {paginaDePrazos.map(({ p, atual }) => {

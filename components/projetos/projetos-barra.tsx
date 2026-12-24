@@ -10,6 +10,8 @@ import type { Opcao } from "@/components/listagem/listagem-ui";
 import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
 import { useSearchParams } from "next/navigation";
 import { formatarDiaCivil } from "@/lib/os/prazos";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
+import { opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 /** Os filtros rápidos da lista de Obras: contadores na barra da tabela; ligados, também etiqueta com X */
 const RAPIDOS = [
@@ -25,12 +27,12 @@ const MEDICOES: Opcao[] = [{ value: "emitir", label: "A emitir" }, { value: "agu
  * (lib/projetos/regras › lerFiltrosProjetos).
  */
 export function TopoListaObras({ total, podeCriar, usuarios, situacoes }: {
-  total: number; podeCriar: boolean; usuarios: { id: string; nome: string }[]; situacoes: Opcao[];
+  total: number; podeCriar: boolean; usuarios: { id: string; nome: string; ativo: boolean }[]; situacoes: Opcao[];
 }) {
   const { navegar, limpar } = useListaUrl();
   const sp = useSearchParams();
   const [novaAberta, setNovaAberta] = useState(false);
-  const responsaveis = usuarios.map((u) => ({ value: u.id, label: u.nome }));
+  const responsaveis = usuarios.map((u) => opcaoDoFiltro(u.id, u.nome, u.ativo));
   const filtros = filtrosObras({ get: (k) => sp.get(k) ?? "", situacoes, responsaveis });
   const extras: EtiquetaFiltro[] = RAPIDOS.filter((r) => sp.get(r.param) === r.valor)
     .map((r) => ({ id: r.param, texto: r.rotulo, remover: () => navegar({ [r.param]: null }) }));
@@ -42,7 +44,7 @@ export function TopoListaObras({ total, podeCriar, usuarios, situacoes }: {
         filtros={<BotaoFiltros tela="projetos" filtros={filtros} navegar={navegar} paramsExtras={RAPIDOS.map((r) => r.param)} />}
         novo={podeCriar ? <BotaoNovo rotulo="Nova obra" onClick={() => setNovaAberta(true)} dados={{ "data-novo-projeto": "" }} /> : null}
       />
-      {podeCriar && <ProjetoGaveta aberto={novaAberta} onFechar={() => setNovaAberta(false)} usuarios={usuarios} />}
+      {podeCriar && <ProjetoGaveta aberto={novaAberta} onFechar={() => setNovaAberta(false)} usuarios={usuarios.filter((u) => u.ativo)} />}
       <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />
     </>
   );
@@ -64,14 +66,13 @@ export function ContadoresObras({ atrasadas, comAlerta }: { atrasadas: number; c
 }
 
 function filtrosObras({ get, situacoes, responsaveis }: { get: (k: string) => string; situacoes: Opcao[]; responsaveis: Opcao[] }): FiltroDef[] {
-  const rotuloDe = (ops: Opcao[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   return [
     {
-      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => `Situação: ${rotuloDe(situacoes, get("situacao"))}`,
+      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => etiquetaDeOpcao("Situação", get("situacao"), situacoes),
       render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" opcoes={situacoes} rotulo="Situação" className="w-full" />,
     },
     {
-      id: "responsavel", label: "Responsável", params: ["responsavel"], etiqueta: () => `Responsável: ${rotuloDe(responsaveis, get("responsavel"))}`,
+      id: "responsavel", label: "Responsável", params: ["responsavel"], etiqueta: () => etiquetaDeCadastro("Responsável", get("responsavel"), responsaveis),
       render: () => <FiltroSelectUrl param="responsavel" vazio="Todos os responsáveis" opcoes={responsaveis} rotulo="Responsável" className="w-full" />,
     },
     {
@@ -86,7 +87,7 @@ function filtrosObras({ get, situacoes, responsaveis }: { get: (k: string) => st
       ),
     },
     {
-      id: "medicao", label: "Medição", params: ["medicao"], etiqueta: () => `Medição: ${rotuloDe(MEDICOES, get("medicao"))}`,
+      id: "medicao", label: "Medição", params: ["medicao"], etiqueta: () => etiquetaDeOpcao("Medição", get("medicao"), MEDICOES),
       render: () => <FiltroSelectUrl param="medicao" vazio="Todas as medições" rotulo="Medição" className="w-full" opcoes={MEDICOES} />,
     },
     {

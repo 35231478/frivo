@@ -6,6 +6,7 @@
  */
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { nomesDosCadastros } from "@/lib/listagem/etiqueta-filtro";
 
 /** A cor e o nome; mais de dois, os dois primeiros e "+N" (todos no título) */
 export function MarcadoresNaLista({ marcadores }: { marcadores: { nome: string; cor: string }[] }) {
@@ -25,7 +26,7 @@ const lista = (valor: string) => valor.split(",").filter(Boolean);
 
 /** Os nomes escolhidos, para a etiqueta do filtro aplicado */
 export const nomesEscolhidos = (opcoes: readonly { value: string; label: string }[], valor: string) =>
-  lista(valor).map((v) => opcoes.find((o) => o.value === v)?.label ?? "—").join(", ");
+  nomesDosCadastros(valor, opcoes);
 
 export function FiltroMarcadores({ opcoes, valor, onChange, dado = "marcador" }: {
   opcoes: readonly { value: string; label: string; cor?: string }[]; valor: string; onChange: (v: string | null) => void; dado?: string;

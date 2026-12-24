@@ -32,6 +32,7 @@ import {
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -154,7 +155,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       ),
     },
     {
-      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => `Etapa: ${ROTULO_ETAPA[etapa as keyof typeof ROTULO_ETAPA] ?? etapa}`,
+      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => etiquetaDeOpcao("Etapa", etapa, ROTULO_ETAPA),
       render: () => (
         <Select aria-label="Etapa" value={etapa} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa>
           <option value="">Todas as etapas</option>

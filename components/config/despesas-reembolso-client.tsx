@@ -114,7 +114,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
           </label>
         )}
         {cfg.quando === "A_CADA_N_DIAS" && (
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             <label className="space-y-1 w-28"><span className="text-sm font-medium text-ink">A cada (dias)</span>
               <Input type="number" min={1} value={cfg.nDias} disabled={desab} onChange={(e) => mudar({ nDias: Number(e.target.value) })} aria-label="A cada quantos dias" aria-invalid={!!erros.nDias} />
               {erroDe("nDias")}

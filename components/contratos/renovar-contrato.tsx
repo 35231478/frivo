@@ -174,7 +174,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
           <ToggleSwitch label="Renovar" description={`Data de término atual: ${dataDaChave(dados.fimAtual)}`} checked={renovar} onChange={setRenovar} disabled={salvando} />
           {renovar && (
             <div className="space-y-2">
-              <div className="flex items-end gap-3">
+              <div className="flex items-start gap-3">
                 <div className="w-28 shrink-0">
                   <label className="text-xs font-semibold text-ink" htmlFor="renovacao-meses">Por mais (meses)</label>
                   <Input id="renovacao-meses" type="number" inputMode="numeric" min={1} max={RENOVAR_MESES_MAX} data-renovar-meses
