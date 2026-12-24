@@ -92,7 +92,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         </div>
       ))}
 
-      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
+      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
         {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} /> : relatorios.map((r) => {
