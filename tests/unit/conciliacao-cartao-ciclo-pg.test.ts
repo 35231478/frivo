@@ -15,8 +15,8 @@ const dia = (s: string) => new Date(`${s}T00:00:00Z`);
 const TODAS = { exata: true, aproximada: true } as PreferenciasConciliacao, EXATA = { exata: true, aproximada: false } as PreferenciasConciliacao;
 
 describe("a linha do banco e a compra no cartão", () => {
-  const c = { tipo: "SAIDA" as const, valor: 199.99, dia: "2026-11-28", compra: "2026-10-21", ciclo: { de: "2026-10-20", ate: "2026-11-19" } };
-  const linha = (d: string) => ({ dia: d, valor: -199.99 });
+  const c = { tipo: "SAIDA" as const, valor: 199.99, dia: "2026-11-28", compra: "2026-10-21", ciclo: { de: "2026-10-20", ate: "2026-11-19" }, origem: "DESPESA" as const, descricao: "Gás R-410A", nome: "Refrigeração Norte" };
+  const linha = (d: string) => ({ dia: d, valor: -199.99, descricao: "REFRIGERACAO NORTE" });
   it("no dia da compra é exata; no resto do ciclo, aproximada; fora dele, não serve", () => {
     expect([combina(linha("2026-10-21"), c, EXATA), grauDoPar(linha("2026-10-21"), c)]).toEqual([true, "ENCONTRAMOS"]);
     expect([combina(linha("2026-11-10"), c, TODAS), combina(linha("2026-11-10"), c, EXATA), diasDoPar(linha("2026-11-10"), c), grauDoPar(linha("2026-11-10"), c)]).toEqual([true, false, 5, "QUASE_LA"]);

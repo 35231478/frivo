@@ -9,9 +9,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AL | 42 | `claude/soma-al` | `d17fff2ff` | #2234 |
 | AM | 31 | `claude/soma-am` | `67f770383` | #2234 |
 | AN | 22 | `claude/soma-an` | `c2d9edb66` | #2234 |
-| AO | 7 | `claude/soma-ao` | `f634491aa` | #2235 |
-| AP | 21 | `claude/soma-ap` | `ed4ef3d5c` | #2235 |
-| AQ | 13 | `claude/soma-aq` | `42cf0a183` | #2235 |
+| AO | 7 | `claude/soma-ao` | `94e902fca` | #2235 |
+| AP | 21 | `claude/soma-ap` | `9837ea1ec` | #2235 |
+| AQ | 13 | `claude/soma-aq` | `be8a6bcc4` | #2235 |
 | AR | 28 | `claude/soma-ar` | a ponta do ramo | sem PR ainda |
 
 - **#2234 (AL + AM + AN):** ramo `claude/pacote-fila-24-12-an`, base `master`.
@@ -29,15 +29,16 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### AO + AP + AQ (#2235)
 
 - **Passou:** tipos do código na ponta `f151c1aed` e os testes ligados a cada conflito e a cada correção.
-- **AO, em outra nuvem:** tipos do projeto, partes 1 a 5 de 12 com banco e 1 a 7 de 12 sem banco.
+- **AO, orçamentos:** roteiro clicado em 1440 e 390, com o mesmo total no link, no PDF, na OS, na venda, na obra e na fatura. O roteiro incluía os dois commits que ficaram de fora.
+- **AO, PMOC:** tipos do projeto, partes 1 a 5 de 12 com banco e 1 a 7 de 12 sem banco.
 - **AP, em outra nuvem:** build, telas em 1440 e 390, 8 de 16 partes sem banco e 8 de 30 com banco.
-- **Falta:** a CI do PR, com a suíte inteira. **Nenhuma tela do AQ foi conferida depois da junção.** Olhar primeiro: teclado nas listas de escolha e nos itens do orçamento (#2191 a #2196), Contas a pagar, DRE do ano (#2198) e o registro das rotinas (#2188 e #2189).
+- **Falta:** a CI do PR, com a suíte inteira. **Nenhuma tela do AQ foi conferida depois da junção, e ninguém assumiu o teste completo dele.** Olhar primeiro: teclado nas listas de escolha e nos itens do orçamento (#2191 a #2196), Contas a pagar, DRE do ano (#2198) e o registro das rotinas (#2188 e #2189).
 
 ### AR (sem PR)
 
 - **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228.
-- **Passou:** os 72 arquivos de teste que os PRs mudaram, 17 deles com banco.
-- **Falta:** suíte inteira, build e telas.
+- **Passou:** tipos do código sem erro, os 72 arquivos de teste que os PRs mudaram, as travas do projeto e os testes ligados aos arquivos em conflito.
+- **Falta:** tipos dos testes, suíte inteira, build e telas. A sessão que testou o AK assumiu o teste e devolve em `claude/soma-ar-correcoes`.
 - **Olhar primeiro na tela:** Mapa (pino com a ordem da rota e o atraso, grupo com a foto, botão Atualizar), Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
 
 ## Arquivos de SQL
@@ -60,7 +61,11 @@ Dois commits de `claude/soma-ao-correcoes` mudam o que o cliente vê no link e n
 - **`e32301277`:** o desconto em reais aparece como foi digitado, e o imposto fica todo no preço dos itens. Hoje, R$ 1.500,00 aparece como R$ 1.503,29.
 - **`7c3632d6d`:** o mesmo serviço, em várias linhas, sai com o mesmo preço em todas.
 
-O total aprovado não muda em nenhum dos dois. Os outros quatro commits do mesmo lote, só de aparência, entraram no AO.
+Os dois vão juntos, nesta ordem, depois do #2161. O total aprovado não muda. O link calcula de novo ao abrir, por isso o orçamento já enviado passa a mostrar os valores novos. Os outros quatro commits do mesmo lote, só de aparência, entraram no AO.
+
+## Para o próximo pacote
+
+- **#2253:** a conciliação sugere o débito pago com juros. Entra depois do #2211, que está no AR.
 
 ## Pendências pequenas
 
