@@ -137,12 +137,12 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
           )}
         </div>
       )}
-      <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`}>
+      <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`} folha>
         {editando && <EditarEmLote tipo={lista.tipo} contas={lista.contas} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
       </Modal>
       {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
           botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}
-      <Modal aberto={!!acao} onFechar={() => fecharExecucao(false)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>
+      <Modal aberto={!!acao} onFechar={() => fecharExecucao(false)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""} folha>
         {acao && <ExecucaoLote lista={lista} acao={acao} contaPadraoId={contaPadraoId} onMudou={() => { mudouRef.current = true; }} onFechar={fecharExecucao} />}
       </Modal>
     </div>
@@ -440,7 +440,9 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={() => onFechar(false)} disabled={etapa === "enviando"}>Voltar</Button>
         <Button variant={acao === "cancelar" || acao === "excluir" || acao === "emAberto" ? "danger" : "primary"} onClick={confirmar} disabled={nE === 0 || etapa === "enviando"} data-confirmar-lote>
-          {etapa === "enviando" ? <Loader2 className="w-4 h-4 animate-spin" /> : null} {rot.rotulo} ({nE})
+          {etapa === "enviando" ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{" "}
+          {/* No celular o nome inteiro não cabe ao lado do Voltar; o título da janela já diz o que muda */}
+          {acao === "vencimento" ? <><span className="sm:hidden">Salvar ({nE})</span><span className="hidden sm:inline">{rot.rotulo} ({nE})</span></> : `${rot.rotulo} (${nE})`}
         </Button>
       </div>
     </div>

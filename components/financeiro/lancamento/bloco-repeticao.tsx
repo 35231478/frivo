@@ -61,7 +61,7 @@ export function ConfiguracaoRepeticao({ valor, ultimas, onChange }: {
         <optgroup label="Mais usadas">{grupo("atalhos")}</optgroup>
         <option value={PERSONALIZAR} data-personalizar>Personalizar…</option>
       </Select>
-      <Modal aberto={personalizar} onFechar={() => setPersonalizar(false)} titulo="Recorrência" tamanho="sm">
+      <Modal aberto={personalizar} onFechar={() => setPersonalizar(false)} titulo="Recorrência" tamanho="sm" folha>
         <PersonalizarRepeticao valor={valor} onCancelar={() => setPersonalizar(false)} onConfirmar={(c) => { onChange(c); setPersonalizar(false); }} />
       </Modal>
     </>

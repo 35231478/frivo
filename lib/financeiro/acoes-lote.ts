@@ -349,7 +349,7 @@ export const textoIgnoradas = (porMotivo: { motivo: string; n: number }[]) =>
 export function avisoDoLote(tipo: TipoLista, acao: AcaoLote, r: { feitas: unknown[]; ignoradas: { motivo: string }[]; total?: string | null }): { texto: string; tipo: "sucesso" | "info"; temIgnoradas: boolean } {
   const { feito } = rotuloLote(tipo, acao);
   const f = r.feitas.length, i = r.ignoradas.length;
-  const feitas = f ? `${f} ${f === 1 ? feito[0] : feito[1]}${r.total ? ` · ${r.total}` : ""}.` : `Nenhuma conta ${feito[0]}.`;
+  const feitas = f ? `${f} ${f === 1 ? `conta ${feito[0]}` : `contas ${feito[1]}`}${r.total ? ` · ${r.total}` : ""}.` : `Nenhuma conta ${feito[0]}.`;
   const { porMotivo } = resumoLote(r.ignoradas.map((x) => ({ id: "", numero: "", motivo: x.motivo, saldo: 0 })));
   return { texto: i ? `${feitas}\n${i} ${i === 1 ? "ignorada" : "ignoradas"}: ${textoIgnoradas(porMotivo)}.` : feitas, tipo: f ? "sucesso" : "info", temIgnoradas: i > 0 };
 }

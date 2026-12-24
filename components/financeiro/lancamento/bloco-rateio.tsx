@@ -167,7 +167,7 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
     onAplicar(validos.map((c) => ({ ...c, percentual: percentualDoValor(c.valor, linha.valor) })));
   }
   return (
-    <Modal aberto onFechar={onFechar} titulo="Rateio de centro de custo" tamanho="lg">
+    <Modal aberto onFechar={onFechar} titulo="Rateio de centro de custo" tamanho="lg" folha>
       <div className="space-y-3" data-rateio-centros={numero - 1}>
         <FormField label={`Centros de custo da linha ${numero}`} dica={AJUDA_CENTROS}>
           <div className="space-y-2">
