@@ -4,7 +4,7 @@
  * As correções feitas em campo pelo técnico já têm a sua tabela (`equipamento_alteracoes_campo`) e entram na mesma
  * linha do tempo. Só leitura na tela: vem do que foi gravado.
  */
-export type AcaoEquipamento = "CRIADO" | "ATUALIZADO" | "INATIVADO" | "REATIVADO" | "CAMPO";
+export type AcaoEquipamento = "CRIADO" | "ATUALIZADO" | "INATIVADO" | "REATIVADO" | "TROCADO" | "CAMPO";
 
 export interface AlteracaoCampo {
   campo: string;
@@ -92,6 +92,7 @@ export function fraseDaAlteracaoEquipamento(acao: AcaoEquipamento, quem: string 
     case "CRIADO": return q ? `Equipamento cadastrado por ${q}` : "Equipamento cadastrado";
     case "INATIVADO": return q ? `${q} inativou o equipamento` : "Equipamento inativado";
     case "REATIVADO": return q ? `${q} reativou o equipamento` : "Equipamento reativado";
+    case "TROCADO": return q ? `${q} trocou por outro equipamento` : "Trocado por outro equipamento";
     case "CAMPO": return q ? `${q} corrigiu o cadastro em campo` : "Cadastro corrigido em campo";
     default: return q ? `${q} atualizou o equipamento` : "Equipamento atualizado";
   }

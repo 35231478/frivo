@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { EquipamentoPerfil } from "@/components/equipamentos/equipamento-perfil";
+import { trocasDoEquipamento } from "@/lib/equipamento/trocar-server";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
@@ -111,6 +112,8 @@ export default async function EquipamentoPerfilPage({
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session.user.permissoes, role: session.user.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
   const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
+  // Trocar por outro: as duas fichas apontam uma para a outra
+  const trocas = await trocasDoEquipamento(empresaId, id);
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa
   const prazos = await prazosAvisoDaEmpresa(empresaId);
 
@@ -123,6 +126,7 @@ export default async function EquipamentoPerfilPage({
       avisoGarantiaDias={prazos.garantiaEquipamento}
       visaoGeral={visaoGeral}
       ligacoes={ligacoes}
+      trocas={trocas}
       alteracoesPendentes={alteracoesPendentes}
       indicadores={indicadores}
       equipamento={equipamento as any}
