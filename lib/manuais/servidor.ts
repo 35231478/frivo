@@ -17,6 +17,7 @@ import { apagarPartes, guardarParte, juntarPartes } from "@/lib/arquivos/partes"
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { identificarTipo, nomeSeguro } from "@/lib/anexos";
 import { LIMITE_POR_HORA, perguntasNaUltimaHora } from "@/lib/ia/assistente";
+import { avisarLimiteIa, conferirLimiteIa } from "@/lib/ia/limite-server";
 import { ErroManual, lerManualPdf, type ClienteLeitura } from "@/lib/manuais/leitura-server";
 import {
   BYTES_PARTE, ENVIO_VALIDO, MAX_BYTES_NO_BANCO, MAX_BYTES_PDF, MAX_BYTES_TABELA, MAX_PARTES, MAX_PERGUNTA, MSG, assuntoPerigoso, codigosDaPergunta, cortarTrecho, forcaDoModelo,
@@ -25,6 +26,12 @@ import {
 } from "@/lib/manuais/regras";
 
 export { ErroManual };
+
+/** O limite de gasto da Frivo IA no mês (ou os pedidos do teste) para também a leitura do manual */
+async function conferirLimite(empresaId: string) {
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) throw new ErroManual(limite, 429);
+}
 
 /** Uma tabela com várias marcas vira um manual por marca e modelo; acima disto, recusa */
 const MAX_GRUPOS_TABELA = 40;
@@ -128,6 +135,7 @@ export async function enviarManual(
   // PDF: a leitura (páginas sempre; códigos pela IA, conferidos) e o custo medido
   // o mesmo limite por hora das outras leituras com IA; a tabela CSV não passa por aqui (não usa a IA)
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
+  await conferirLimite(empresaId);
   const inicio = Date.now();
   const leitura = await lerManualPdf(bytes, op);
   const g = await guardar(empresaId, "manual-equipamento", bytes, mime);
@@ -169,6 +177,7 @@ export async function enviarManual(
     }
     return m.id;
   }, { timeout: 60_000, maxWait: 10_000 }));
+  if (leitura.modelo) await avisarLimiteIa(empresaId);
   return {
     manuais: await listarManuais(empresaId, { ids: [id] }),
     descartados: leitura.descartados,
@@ -199,6 +208,7 @@ export async function receberParte(empresaId: string, usuarioId: string, p: { en
   if (p.parte === 0) {
     if (identificarTipo(p.bytes) !== "application/pdf") throw new ErroManual(MSG.tipo, 415);
     if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
+    await conferirLimite(empresaId);
   }
   if (!(await guardarParte(empresaId, idDoEnvio(empresaId, usuarioId, p.envio), p.parte, p.bytes))) throw new ErroManual(MSG.semArmazenamento, 503);
 }

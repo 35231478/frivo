@@ -10,6 +10,7 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoRepetido, mensagemContatoRepetido, type DadosContato } from "@/lib/clientes/contato-repetido";
 import { cabeMaisUm } from "@/lib/portal/limite-acessos";
 import { limiteDoCliente, outroAdministrador } from "@/lib/portal/limite-acessos-server";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 
 /**
  * Caçada do portal P4-2: por que o contato com acesso ao portal volta SEM o acesso ao ser reativado. Inativo, ele não
@@ -121,6 +122,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       // Sem caber, o acesso sai como no "Revogar" (a senha e a troca pendente); o contato volta às listas
       data: motivo ? { ativo: true, senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } : { ativo: true },
     });
+    // O contato volta com o acesso que tinha; sem vaga, o acesso já estava fora desde a inativação
+    if (!existente.ativo && existente.senha && !motivo) await registrarNoAcesso({ empresaId, clienteId: id, contato: existente }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "REATIVOU", detalhe: "Contato reativado" }]);
     return NextResponse.json({ ...contatoSeguro(reativado), ...(motivo ? { aviso: avisoReativadoSemAcesso(motivo) } : {}) });
   }
   const parsed = contatoContextoSchema.safeParse(body);
@@ -151,5 +154,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { ativo: false } });
+  if (existente.ativo && existente.senha) await registrarNoAcesso({ empresaId, clienteId: id, contato: existente }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "INATIVOU", detalhe: "Contato inativado" }]);
   return NextResponse.json({ ok: true });
 }

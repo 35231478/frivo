@@ -15,7 +15,7 @@ import { filtroListaPagar } from "@/lib/financeiro/lista-pagar-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { lerPeriodo } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { situacaoCertificadoInter } from "@/lib/inter-api";
+import { situacaoCertificadoDosBancos } from "@/lib/bancos/certificados-server";
 import { diasParaVencer } from "@/lib/nfse/regras";
 import { STATUS_AVISO_PROBLEMA } from "@/lib/nfse/webhook";
 import { whereFalhaResolvida } from "@/lib/nfse/nota";
@@ -99,7 +99,7 @@ function consultas({ ctx, escopo: e, somenteLeitura = false }: QuemVeAlertas): R
 
     async certificadoBanco() {
       if (!e.certificadoBanco || somenteLeitura || !pode("financeiro", "visualizar")) return null;
-      const sit = await situacaoCertificadoInter(empresaId, agora);
+      const sit = await situacaoCertificadoDosBancos(empresaId, agora);
       const dias = sit?.dias ?? null;
       if (!sit || !certificadoAvisa(dias)) return null;
       return { quantidade: 1, dias, validade: formatarData(sit.validoAte), recente: dias < 0 ? "vencido" : "vencendo", botoes: [{ rotulo: "Atualizar certificado", href: "/configuracoes/integracoes/inter" }] };

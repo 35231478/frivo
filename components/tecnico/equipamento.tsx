@@ -26,7 +26,7 @@ import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/
 import {
   MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, caixasDeTexto, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
-import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, ServicoNoEquipamento, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
@@ -51,6 +51,7 @@ import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipamento";
+import { MSG_ILEGIVEL_AVISADA, MSG_ILEGIVEL_GUARDADA, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
 import { ROTULO_COMPLETAR_CADASTRO, textoFaltaDaEtiqueta } from "@/lib/tecnico/cadastro-equipamento";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
 import { TelaUnidadeExterna, equipamentoEhExterno } from "@/components/tecnico/unidade-externa";
@@ -191,11 +192,17 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     dados: comModuloEquip && podeEditarDadosDaExterna(config?.corrigirEquipamento) && !equipamentoEhExterno(e.equipamento),
   };
   const [telaExterna, setTelaExterna] = useState(false);
-  const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento);
+  const ilegivel = !!e.equipamento.etiquetaIlegivel || !!r?.fichas?.[equipamentoId]?.etiquetaIlegivel;
+  const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento, ilegivel);
   const sugestaoEnviada = r?.correcao?.modo === "SUGERE"
     && (!!e.equipamento.correcaoLocal?.campos.some((c) => c === "Marca" || c === "Modelo") || (r.fichas?.[equipamentoId]?.sugestoesPendentes ?? 0) > 0);
   const podeCompletar = !so && !!r?.correcao;
   const [completar, setCompletar] = useState(false);
+  // Sem etiqueta ou com ela apagada: um toque avisa o escritório e a visita segue (sem sinal também)
+  const avisarIlegivel = async () => {
+    await registrar([{ tipo: "etiquetaIlegivel", atividadeId: x.atividade.id, equipamentoId } as NovaOperacao]);
+    toast(typeof navigator !== "undefined" && !navigator.onLine ? MSG_ILEGIVEL_GUARDADA : MSG_ILEGIVEL_AVISADA);
+  };
   // Item 7: a última medição de cada item (outra visita), ao lado do campo — o técnico compara ao medir de novo
   const medicoesAnteriores = r?.fichas?.[equipamentoId]?.medicoes;
   const anteriorDe = (it: ItemTela) => { const m = medicaoAnteriorDoItem(medicoesAnteriores, it); return m ? textoMedicaoAnterior(m) : null; };
@@ -567,6 +574,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <Dica rotulo="Progresso" texto={`${progresso.prontos} de ${progresso.total}. ${regraAgora ? DICA_PROGRESSO_COM_FOTOS : DICA_PROGRESSO_EQUIPAMENTO}`} lado="direita" className="[&_button]:text-white/70" />
           </div>
         </section>
+        {/* A OS de um equipamento abre direto aqui: o serviço e o problema relatado à vista */}
+        {r && <ServicoNoEquipamento r={r} x={x} />}
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
@@ -587,13 +596,17 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         })()}
         {/* A ficha sem marca ou modelo: a visita é a hora de completar (o PMOC usa os dois) */}
         {faltaCadastro && (
-          <div className="rounded-card border border-atencao/20 bg-atencao-claro pl-4 pr-2 py-1 min-h-[48px] flex items-center gap-2" role="status" data-falta-cadastro>
-            <p className="flex-1 min-w-0 text-sm font-semibold text-ink">{faltaCadastro}</p>
+          <div className="rounded-card border border-atencao/20 bg-atencao-claro pl-4 pr-2 py-1 min-h-[48px] flex flex-wrap items-center gap-x-2" role="status" data-falta-cadastro>
+            <p className="flex-1 basis-56 py-2 text-sm font-semibold text-ink">{faltaCadastro}</p>
             {sugestaoEnviada ? <span className="pr-2 text-sm text-ink-muted" data-cadastro-sugerido>Aguardando o escritório</span>
               : podeCompletar && (
                 <button type="button" onClick={() => setCompletar(true)} data-completar-cadastro
                   className="shrink-0 min-h-[48px] px-3 text-sm font-semibold text-primary-700 touch-target">{ROTULO_COMPLETAR_CADASTRO}</button>
               )}
+            {!so && !ilegivel && !sugestaoEnviada && (
+              <button type="button" onClick={() => void avisarIlegivel()} data-etiqueta-ilegivel
+                className="shrink-0 min-h-[48px] px-3 text-sm font-semibold text-primary-700 touch-target">{ROTULO_ETIQUETA_ILEGIVEL}</button>
+            )}
           </div>
         )}
         {/* Direção A: a ficha (foto, histórico, dados técnicos) recolhida numa linha, como os detalhes da OS */}

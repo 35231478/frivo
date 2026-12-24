@@ -144,7 +144,7 @@ describe("o sino e o painel de pendências", () => {
     const um = itemPendencia("orcamentosAFazer", { ...base, orcamentosAFazer: 1, orcamentoAFazerOsId: "os1" });
     expect(um).toMatchObject({ rotulo: "Orçamento a fazer", valor: 1, href: "/ordens/os1", tom: "atencao", icone: "orcamento" });
     const varios = itemPendencia("orcamentosAFazerVencidos", { ...base, orcamentosAFazerVencidos: 3, orcamentoAFazerVencidoOsId: "os9" });
-    expect(varios).toMatchObject({ rotulo: "Orçamento a fazer com prazo vencido", valor: 3, href: URL_ORCAMENTOS_A_FAZER, tom: "atrasado" });
+    expect(varios).toMatchObject({ rotulo: "Orçamento a fazer com prazo vencido", valor: 3, href: "/ordens?aviso=orcamento-vencido&periodo=todos", tom: "atrasado" });
     expect(URL_ORCAMENTOS_A_FAZER).toBe("/ordens?orcamento=a-fazer&periodo=todos");
 
     const escopo = escopoDoSino({ permissoes: permissoesTotais(), role: "OPERADOR", restrito: false });

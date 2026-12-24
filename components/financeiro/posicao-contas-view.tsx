@@ -68,7 +68,8 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-posicao={p.lado}>
-      <CabecalhoRelatorio id="posicao-contas" titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
+      <CabecalhoRelatorio id="posicao-contas" titulo={TITULO_POSICAO} sub={SUB_POSICAO}
+        acoes={<ExportarRelatorio href={(f) => hrefPosicao(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} />
@@ -97,7 +98,6 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
             </select>
           </label>
         )}
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefPosicao(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={filtros} navegar={navegar} />

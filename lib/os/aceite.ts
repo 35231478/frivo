@@ -376,6 +376,8 @@ export interface PendenciaAceite {
   concluidaEm: Date | string | null;
   /** O que foi feito, em poucas palavras (tipos de serviço ou a descrição) */
   servico: string;
+  /** O local da OS (o Início do cliente com vários locais diz de qual é) */
+  local?: string | null;
 }
 
 /** "OS-123 · 05/11 · Manutenção preventiva" */

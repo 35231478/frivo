@@ -11,5 +11,5 @@ export async function contextoDaSessao(): Promise<ContextoIA | null> {
   const session = await auth();
   if (!session?.user) return null;
   const u = session.user;
-  return { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
+  return { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, tecnicoId: u.tecnicoId ?? null, desligados: await modulosDesligados(u.empresaId) };
 }

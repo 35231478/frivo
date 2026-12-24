@@ -29,10 +29,10 @@ const ROTA_MOV = "app/api/estoque/[produtoId]/movimentacoes/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
   it("as duas telas de estoque explicam no ⓘ do título", () => {
-    for (const [arq, rotulo] of [[ESTOQUE, "Situação de estoque"], [PRODUTO, "Histórico de movimentações"]] as const) {
+    for (const [arq, uso] of [[ESTOQUE, '<Dica texto={AJUDA} rotulo="Situação de estoque" lado="direita" />'], [PRODUTO, "dica={AJUDA}"]] as const) {
       const src = ler(arq);
       expect(src, arq).toContain('import { Dica } from "@/components/ui/dica";');
-      expect(src, arq).toContain(`<Dica texto={AJUDA} rotulo="${rotulo}" lado="direita" />`);
+      expect(src, arq).toContain(uso);
       expect(src, arq).toMatch(/^const AJUDA =/m);
     }
   });

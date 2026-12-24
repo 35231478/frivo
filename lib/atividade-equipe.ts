@@ -81,6 +81,8 @@ export function textoTecnicosAtividade(a: TecnicosAtividadeInfo, op: { especiali
 }
 
 export const MSG_SEM_EXECUTOR_TELA = "Escolha quem executa: uma equipe ou um ou mais colaboradores.";
+/** A equipe foi escolhida, mas nenhum integrante entrou na atividade (falta a competência no tipo de OS, ou todos saíram) */
+export const MSG_EQUIPE_SEM_EXECUTOR_TELA = "A equipe escolhida está sem colaborador nesta atividade. Habilite um integrante ou escolha outro colaborador.";
 
 /** Atividades antigas (antes da seleção obrigatória) podem não ter executor — só exibimos o aviso. */
 export function atividadeSemExecutor(a: any) {

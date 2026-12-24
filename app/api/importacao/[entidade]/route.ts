@@ -3,6 +3,7 @@ import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
+import { ocuparPrincipal } from "@/lib/importacao/local-principal";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, ErroGravacao, gravarImportacao, textoComErros } from "@/lib/importacao/servidor";
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
@@ -69,6 +70,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
+    // Local no endereço do "Principal" criado com o cliente: ocupa o lugar dele, sem criar um segundo
+    analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda
     analise = await compararComOFrivo(g.entidade, analise, g.empresaId);
   } catch (e) {

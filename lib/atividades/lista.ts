@@ -7,10 +7,11 @@
  *
  * Os parâmetros do endereço (os mesmos da planilha exportada):
  *   hoje=1       só as agendadas para hoje (Brasília) — o "Ver hoje"
- *   busca        a busca do alto: número da OS, cliente, localização, título, tipo de OS ou colaborador
+ *   busca        a busca do alto: título, tipo de OS, colaborador e tudo o que acha a OS (lib/listas/busca-os)
  *   numero       o número da OS (ou parte dele), dos links antigos
  *   clienteId    o cliente
  *   tecnicoId    o colaborador responsável pela atividade
+ *   projetoId    a obra (D-58)
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
@@ -25,6 +26,9 @@ import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
+import { obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
+import { buscaDaOs } from "@/lib/listas/busca-os";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 
 /**
  * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou
@@ -50,7 +54,7 @@ export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as 
 export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
 
 /** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
-export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId"] as const;
+export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId", "projetoId"] as const;
 
 export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -69,7 +73,7 @@ const MAIS_UM_DIA = 24 * 60 * 60 * 1000;
  * O filtro das atividades. `escopoOs` é o "Ver só os próprios" de OS (lib/escopo/proprios › filtroOrdens): a lista
  * mostra só as atividades das OS que a pessoa vê.
  */
-export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}): Prisma.AtividadeOsWhereInput {
+export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}, telefone?: DonosDoTelefone | null): Prisma.AtividadeOsWhereInput {
   const os: Prisma.OrdemServicoWhereInput = { empresaId, ...escopoOs };
   const numero = um(sp.numero);
   // VO-37: a coluna mostra o número do chamado quando a OS veio de um (portal, QR, WhatsApp); a busca acha pelos dois,
@@ -77,6 +81,9 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   if (numero) os.AND = [{ OR: [{ numero: { contains: numero, mode: "insensitive" } }, { chamadoNumero: { contains: numero, mode: "insensitive" } }] }];
   const clienteId = um(sp.clienteId);
   if (clienteId) os.clienteId = clienteId;
+  // D-58: as visitas de uma obra (a OS gerada pela etapa ou ligada à mão), como na lista de OS
+  const projetoId = um(sp.projetoId);
+  if (projetoId) os.projetoVinculo = { projetoId };
   // Como no Field: a descrição da OS e o tipo de OS (o da visita; sem ele, o da OS)
   const descricao = um(sp.descricao);
   if (descricao) os.descricao = { contains: descricao, mode: "insensitive" };
@@ -125,14 +132,12 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     ands.push({
       OR: [
         { titulo: contem },
+        { ordemServico: { projetoVinculo: { etapa: { nome: contem } } } },
         { tipoOs: { nome: contem } },
         { tecnico: { nome: contem } },
         { tecnicosEquipe: { some: { tecnico: { nome: contem } } } },
-        { ordemServico: { numero: contem } },
-        { ordemServico: { chamadoNumero: contem } },
-        { ordemServico: { cliente: { nome: contem } } },
-        { ordemServico: { cliente: { nomeFantasia: contem } } },
-        { ordemServico: { unidade: { nome: contem } } },
+        // o resto é da OS, com a pesquisa única dela: número, descrição, cliente, telefone, local, endereço e série
+        ...buscaDaOs(busca, telefone).map((ordemServico) => ({ ordemServico })),
       ],
     });
   }
@@ -181,6 +186,7 @@ export interface AtividadeDoBanco {
     id: string; numero: string; chamadoNumero: string | null; descricao?: string | null;
     cliente: { nome: string; nomeFantasia: string | null };
     unidade: { nome: string; logradouro?: string | null; numero?: string | null; cidade?: string | null; estado?: string | null } | null;
+    projetoVinculo?: { projeto: { id: string; numero: string; titulo: string }; etapa: { nome: string } | null } | null;
   };
 }
 
@@ -198,6 +204,8 @@ export interface LinhaAtividade {
   localizacao: string | null;
   endereco: string | null;
   titulo: string; tipo: string | null;
+  /** D-58: a obra e a etapa, na OS de obra */
+  obra?: ObraDaVisita | null;
   situacao: string; colaborador: string | null; colaboradorAvatar: string | null;
   /** Lote 9: o id do responsável (o "Trocar técnico" sugere quem sai) */
   colaboradorId?: string | null;
@@ -218,6 +226,7 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
     situacao: a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
     arquivada: !!a.arquivadaEm,
+    ...(a.ordemServico.projetoVinculo && { obra: obraDaVisita(a.ordemServico.projetoVinculo) }),
     ...(a.tecnicoId !== undefined && { colaboradorId: a.tecnicoId }),
   };
 }
