@@ -65,6 +65,22 @@ describe("app: pausar", () => {
     }
   });
 
+  it("23/12, em dupla: a folha diz que a pausa vale para o colega; o sino tem legenda; a pausa de outra OS diz qual OS para", async () => {
+    const { ModalPausar } = await import("@/components/tecnico/pausa");
+    const pessoas = [["t1", "Ana Fictícia", true], ["t2", "Bruno Fictício", true], ["t3", "Caio Fictício", false]].map(([id, nome, presente]) => ({ id, nome, presente, responsavel: id === "t1", horas: null }));
+    const presentes = { perguntar: true, informado: true, informadoEm: null, informadoPor: null, eu: "t1", pessoas };
+    const abrir = async (r: any, os?: string) => { await montar(createElement(ModalPausar, { r: { motivosPausa: MOTIVOS, ...r }, x: tela(), os, registrar: vi.fn(), onFechar: vi.fn() } as any)); };
+    const fechar = async () => { await act(async () => root?.unmount()); caixa?.remove(); };
+    await abrir({ presentes }, "OS-0012");
+    expect(document.body.textContent).toContain("Pausar OS-0012");
+    expect($("[data-pausa-da-equipe]")!.textContent).toBe("A pausa vale também para Bruno."); // o Caio não está junto
+    expect($("[data-legenda-sino]")!.textContent!.trim()).toBe("Avisa o escritório");
+    await fechar();
+    await abrir({ presentes: { ...presentes, pessoas: pessoas.slice(0, 1) } });
+    expect(document.body.textContent).toContain("Pausar atividade");
+    expect($("[data-pausa-da-equipe]")).toBeNull();
+  });
+
   it("modal: motivo obrigatório (diz o que falta); escolher e pausar grava a operação com o motivo do cadastro", async () => {
     const { BotaoPausar } = await import("@/components/tecnico/pausa");
     const registrar = vi.fn(async () => {});
@@ -80,7 +96,8 @@ describe("app: pausar", () => {
     expect($("[data-motivo-pausa='Falta de peça/material']")!.textContent).toBe("Falta de peça/material");
     expect($("[data-motivo-pausa='Falta de peça/material'] [data-avisa-escritorio]")).not.toBeNull();
     expect($("[data-motivo-pausa='Falta de peça/material']")!.getAttribute("aria-label")).toBe("Falta de peça/material, avisa o escritório");
-    expect(document.body.textContent).not.toContain("Avisa o escritório");
+    // g2-30: sem repetir em cada motivo; 23/12: uma legenda só, que explica o sino
+    expect(document.body.textContent!.split("Avisa o escritório")).toHaveLength(2);
     // g2-31: o botão principal padrão (não mais preto), fixo no rodapé da folha (g2-29)
     expect($("[data-confirmar-pausa]")!.className).toContain("bg-primary-600");
     expect($("[data-confirmar-pausa]")!.className).not.toContain("bg-ink");

@@ -66,7 +66,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!cartao) {
     const existe = escopo.restrito && await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true } });
     return existe
-      ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 })
+      ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO, foraDoEscopo: true }, { status: 403 })
       : NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
   }
   const execucao = await carregarExecucao(empresaId, cartao.osId, atividadeId);

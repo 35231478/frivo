@@ -558,13 +558,28 @@ export class MotorSync {
     if (emCurso) await emCurso.catch(() => null);
     return this.baixarRetrato(atividadeId);
   }
+  /**
+   * 23/12: as OS que o servidor disse que passaram para outro técnico (403 com `foraDoEscopo`). Com a OS aberta, a tela
+   * seguia oferecendo "Cheguei"; o técnico pausava o que fazia e só depois via a recusa. Vale enquanto o app está aberto:
+   * o Meu dia (com sinal) já não traz a OS, e a cópia guardada fica até o que foi gravado nela subir.
+   */
+  readonly passaramParaOutro = new Set<string>();
+  private async conferirSePassou(atividadeId: string, r: Response) {
+    if (r.status !== 403 || this.passaramParaOutro.has(atividadeId)) return;
+    const c = await r.json().catch(() => null) as { foraDoEscopo?: boolean } | null;
+    if (!c?.foraDoEscopo) return;
+    this.passaramParaOutro.add(atividadeId);
+    await this.recontar(true);
+  }
+
   private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online() || this.travado) { this.publicar(); return null; }
     const pedidoEm = this.agora();
     try {
       const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}`, { cache: "no-store" }, this.prazoLeituraMs);
       if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return null; }
-      if (!r.ok) return null;
+      if (!r.ok) { await this.conferirSePassou(atividadeId, r); return null; }
+      this.passaramParaOutro.delete(atividadeId);
       const retrato: RetratoAtividade = await r.json();
       await this.banco.guardarRetrato(retrato, pedidoEm);
       this.semRede = false;
@@ -579,7 +594,7 @@ export class MotorSync {
   }
 
   /**
-   * 23/12, dois técnicos na mesma OS aberta: pergunta só a marca do que já foi gravado (poucos bytes) e baixa a OS
+   * 23/12, a OS aberta (em dupla ou alterada pelo escritório): pergunta só a marca do que já foi gravado (poucos bytes) e baixa a OS
    * inteira quando ela mudou. Retrato antigo (sem marca): nada a comparar.
    */
   conferirRetrato(atividadeId: string): Promise<void> {
@@ -590,7 +605,8 @@ export class MotorSync {
       try {
         const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}?marca=1`, { cache: "no-store" }, this.prazoLeituraMs);
         if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return; }
-        if (r.ok && ((await r.json()) as { marca?: string }).marca !== guardada) await this.baixarRetrato(atividadeId);
+        if (!r.ok) await this.conferirSePassou(atividadeId, r);
+        else if (((await r.json()) as { marca?: string }).marca !== guardada) await this.baixarRetrato(atividadeId);
       } catch { this.semRede = true; this.publicar(); }
     });
   }
