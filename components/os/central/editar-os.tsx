@@ -1,6 +1,8 @@
 "use client";
 
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
+import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
+import { MOTIVOS_REAGENDAR } from "@/lib/os/motivo-reagendar";
 import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
 
 import { useEffect, useState } from "react";
@@ -159,6 +161,8 @@ export function EditarOs({
   // O que a gaveta abriu: o servidor avisa se outra pessoa mudou o mesmo campo enquanto isso
   const [aberta, setAberta] = useState(() => ({ form: inicial(), ...agendaInicial() }));
   const [sugestoes, setSugestoes] = useState<Sugestoes>(SEM_SUGESTAO);
+  // Celular: por que a visita mudou de dia (opcional; vai para o histórico da OS)
+  const [motivo, setMotivo] = useState("");
   const travado = somenteLeitura || salvando;
 
   const atividades: any[] = Array.isArray(os.atividades) ? os.atividades : [];
@@ -182,7 +186,7 @@ export function EditarOs({
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
-    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
+    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); setMotivo(""); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, os, atividadeDaVisita]);
   useEffect(() => {
@@ -261,6 +265,7 @@ export function EditarOs({
             data: dia, antes: { agenda: `${aberta.dia} ${aberta.hora}` }, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}),
             // VO-39: o segundo "Salvar" com o mesmo dia e hora confirma o conflito de horário avisado
             ...(conflitoAvisado === `${dia}|${hora}` ? { confirmarConflito: true } : {}),
+            ...(motivo ? { motivo } : {}),
         }, "PATCH");
         const d = await res.json().catch(() => null);
         if (!res.ok) {
@@ -432,11 +437,21 @@ export function EditarOs({
           )}
           abaixoDaHora={mostrarSugestaoHora && (
             <button type="button" onClick={() => setHora(sugestoes.hora!.hora)} title={sugestoes.hora!.motivo} data-sugestao-hora
-              className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
+              className={cn("mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover", ALVO_TOQUE_LG)}>
               Usar {sugestoes.hora!.hora} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.hora!.motivo})</span>
             </button>
           )}
         />
+
+        {/* No celular, remarcar já diz por quê: o cliente não estava, pediu outra data… (lib/os/motivo-reagendar) */}
+        {agendaMudou && !!dia && !!ini.dia && !agendaTravada && (
+          <FormField label="Motivo da mudança" className="lg:hidden">
+            <Select value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo da mudança" data-motivo-reagendar>
+              <option value="">Não informar</option>
+              {MOTIVOS_REAGENDAR.map((m) => <option key={m} value={m}>{m}</option>)}
+            </Select>
+          </FormField>
+        )}
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>
@@ -448,7 +463,7 @@ export function EditarOs({
           </FormField>
           {mostrarSugestaoPrazo && (
             <button type="button" onClick={() => upd("prazoExecucao", prazoSugerido!)} title={sugestoes.prazo!.motivo} data-sugestao-prazo
-              className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
+              className={cn("mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover", ALVO_TOQUE_LG)}>
               Usar {diaMes(prazoSugerido!)} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.prazo!.motivo})</span>
             </button>
           )}

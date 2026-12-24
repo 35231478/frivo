@@ -77,6 +77,17 @@ export const recusaLocalSchema = z.object({
 export type RecusaLocal = z.infer<typeof recusaLocalSchema>;
 /** O motivo da lista e o detalhe, num texto só: "Discorda do serviço: a sala 2 não gela" */
 export const motivoDaRecusa = (motivo: string | null, detalhe: string) => [motivo ?? "", detalhe.trim()].filter(Boolean).join(": ").slice(0, RECUSA_MAX);
+/**
+ * CLIENTE AUSENTE (24/12): não havia ninguém do cliente para assinar. O escritório registra com o próprio nome, no mesmo
+ * lugar do "Cliente não assinou"; a confirmação segue pendente. Ninguém assina como se fosse o cliente.
+ */
+export const MOTIVO_AUSENTE = "Cliente ausente";
+const OBSERVACAO_AUSENTE_MAX = RECUSA_MAX - MOTIVO_AUSENTE.length - 2;
+export const clienteAusenteSchema = z.object({
+  observacao: z.string().trim().max(OBSERVACAO_AUSENTE_MAX, `A observação vai até ${OBSERVACAO_AUSENTE_MAX} caracteres.`).optional().nullable(),
+}).strict();
+export type ClienteAusente = z.infer<typeof clienteAusenteSchema>;
+export const foiAusencia = (r: Pick<RecusaDaOs, "motivo">) => r.motivo === MOTIVO_AUSENTE || r.motivo.startsWith(`${MOTIVO_AUSENTE}:`);
 /** A última recusa registrada na OS (só enquanto o cliente não confirma) */
 export interface RecusaDaOs { motivo: string; em: string; por: string | null }
 

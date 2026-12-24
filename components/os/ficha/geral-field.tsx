@@ -54,7 +54,7 @@ function Campo({ children, apagado, className, dados }: { children: ReactNode; a
 
 /** O botão quadrado de contorno do Field (copiar, editar, mapa) */
 function BotaoQuadrado({ titulo, onClick, href, children, dados }: { titulo: string; onClick?: () => void; href?: string | null; children: ReactNode; dados?: Record<`data-${string}`, string> }) {
-  const cls = "shrink-0 w-10 h-10 rounded-lg border border-acento text-acento bg-white inline-flex items-center justify-center hover:bg-acento-claro";
+  const cls = "shrink-0 w-10 h-10 max-lg:w-11 max-lg:h-11 rounded-lg border border-acento text-acento bg-white inline-flex items-center justify-center hover:bg-acento-claro";
   if (href) return <a href={href} target="_blank" rel="noopener noreferrer" title={titulo} aria-label={titulo} className={cls} {...dados}>{children}</a>;
   return <button type="button" onClick={onClick} title={titulo} aria-label={titulo} className={cls} {...dados}>{children}</button>;
 }
@@ -73,7 +73,7 @@ function BotaoCopiar({ texto, titulo, dados }: { texto: string; titulo: string; 
 /** O lápis do cadastro (o de hoje), no quadrado do Field */
 /** A moldura do lápis some junto com ele (empty:hidden): sem a permissão de editar o cadastro, não fica um quadrado vazio */
 function LapisQuadrado({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 w-10 h-10 rounded-lg border border-acento text-acento bg-white inline-flex empty:hidden items-center justify-center [&_button]:text-acento">{children}</span>;
+  return <span className="shrink-0 w-10 h-10 max-lg:w-11 max-lg:h-11 rounded-lg border border-acento text-acento bg-white inline-flex empty:hidden items-center justify-center [&_button]:text-acento max-lg:[&_button]:min-w-11 max-lg:[&_button]:min-h-11 max-lg:[&_button]:-m-px max-lg:[&_button]:inline-flex max-lg:[&_button]:items-center max-lg:[&_button]:justify-center">{children}</span>;
 }
 
 /** Resumo da OS com a IA (parte 7): components/os/ficha/resumo-os */
@@ -124,7 +124,7 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
           </dl>
         )}
         <button type="button" onClick={() => setDetalhes((v) => !v)} aria-expanded={detalhes} data-ver-mais-cliente
-          className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
+          className="mt-3 max-lg:mt-0 max-lg:min-h-11 max-lg:px-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
           {detalhes ? <>Ver menos detalhes <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Ver mais detalhes <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
         </button>
       </div>

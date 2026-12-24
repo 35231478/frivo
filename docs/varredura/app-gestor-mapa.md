@@ -468,3 +468,21 @@ Prints em 390: `docs/prints/app-gestor-celular/67-` e `68-`.
 
 Conferido como Supervisor em 390: 124 telas, 1.087 cliques e 490 links, sem nenhuma resposta "sem permissão" depois das duas
 últimas correções. Pela API, 1.972 leituras sem CPF, RG nem documento de colaborador, e com a correção do #1770 também sem PIX e conta bancária.
+
+## Corrigido na nona rodada (o encarregado, 390 e 360): o dia na rua
+
+Toques e segundos de cada tarefa: `docs/app-gestor/um-dia-do-encarregado.md`.
+
+| Problema | Onde aparecia | Correção | Resultado |
+|---|---|---|---|
+| Urgência com 11 toques | ⊕ do topo | OS urgente abre a nova OS já com a prioridade | corrigido, 9 toques |
+| Remarcar sem dizer por quê | Editar a OS | Motivo da mudança, opcional, vai para o histórico | corrigido |
+| Acompanhar parava na lista de atividades | OS em andamento | abre a visita em andamento | corrigido |
+| Solicitar compra só no fim da aba Movimentações | OS | também em Mais opções | corrigido |
+| Cliente ausente sem registro | OS, confirmação do cliente | Cliente ausente, com observação | corrigido |
+| Sem o horário de cada pessoa | Atividades do dia | aba Equipe | corrigido |
+| Linha da atividade sem quem executa | Atividades do dia | nome na linha | corrigido |
+| Campo da pesquisa atrás do relógio | lupa do topo | abaixo da barra | corrigido |
+| Itens de menu e botões da OS com menos de 44 px | OS | 44 px abaixo de 1024 px | corrigido |
+
+Prints em 390: `docs/prints/app-gestor-celular/69-` a `72-`.

@@ -33,6 +33,7 @@ import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
+import { telaDeCelular, visitaEmCurso } from "@/lib/os/visita-em-curso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
@@ -204,6 +205,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     if (c && !abaInicial) { setAba("comentarios"); setConversa(c); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function abrirNovaCompra() { setAbrirCompra((v) => v + 1); rolarAte("[data-recolhido=compras-os]"); }
+
   /** Um id de aba (de hoje ou antiga), de pendência ou de clique: a aba, o atendimento ou os prazos */
   function irPara(id: string) {
     if (id === "relatorios") setAbrirRelatorios((v) => v + 1);
@@ -241,6 +244,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       if (semData) { setEditandoAtividade(semData); return; }
       // OS sem atividade: "Agendar visita" já abre o formulário da nova atividade no painel
       if (d.nova) setPedirNova((v) => v + 1);
+      // 24/12: no celular, "Acompanhar" abre a visita em andamento e vai até ela (com várias visitas, as concluídas vêm antes)
+      const emCurso = !d.agendar && !d.nova && telaDeCelular() ? visitaEmCurso(os.atividades ?? []) : null;
+      if (emCurso) {
+        setAbrirVisita((v) => ({ id: emCurso.id, vez: (v?.vez ?? 0) + 1 }));
+        rolarAte(`[data-atividade="${CSS.escape(emCurso.id)}"]`); return;
+      }
       setTimeout(irAoPainel, 0); return;
     }
     if (d.tipo === "conferir") { abrirConferir(); return; }
@@ -323,7 +332,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       <div className="space-y-4">
         <MovimentacoesAba osId={os.id} versao={versaoMateriais}
           conferir={pode("ordens", "conferirMateriais") ? () => { setAbrirMateriais((v) => v + 1); rolarAte("[data-recolhido=materiais-os]"); } : null}
-          solicitarCompra={podeSolicitarCompra ? () => { setAbrirCompra((v) => v + 1); rolarAte("[data-recolhido=compras-os]"); } : null} />
+          solicitarCompra={podeSolicitarCompra ? abrirNovaCompra : null} />
         <RecolhidoFrivo titulo="Materiais da OS" resumo="Conferência, separação e o material lançado em campo" dados="materiais-os" abrirVez={abrirMateriais}>
           {/* A conferência dos materiais desta OS (a regra da fila): aviso, destaques e aprovar */}
           <ConferenciaMateriaisOs osId={os.id} versao={versaoMateriais} onAprovada={() => router.refresh()} />
@@ -395,6 +404,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("cobranca"); } }}
         pedidoAceite={pedidoAceite} pedidoDeEdicao={pedidoDeEdicao}
+        solicitarCompra={podeSolicitarCompra ? () => { if (aba !== "movimentacoes") trocarAba("movimentacoes"); abrirNovaCompra(); } : null}
       />
 
       {erroAcao && (
