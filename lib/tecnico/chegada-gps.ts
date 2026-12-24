@@ -18,6 +18,7 @@
 import { z } from "zod";
 import { haversine } from "@/lib/geo";
 import { coordDaRota } from "@/lib/tecnico/chegada-longe";
+import { unidadeGenerica } from "@/lib/tecnico/inicio-dia";
 
 /* ───────── o raio (Equipes › App do colaborador; coluna configuracoes.app_raio_chegada_m) ───────── */
 
@@ -117,9 +118,13 @@ export interface CartaoChegada {
   local?: { nome: string | null } | null; aguardandoPedido?: boolean;
 }
 
-/** O nome que a pergunta usa: a unidade; sem ela, o nome do local; sem ele, o cliente */
+/**
+ * O nome que a pergunta usa: a unidade; sem ela, o nome do local; sem ele, o cliente. Nome que não diz o lugar
+ * ("Principal", "Matriz"…) dá a vez ao cliente (primeira vez no app, 23/12: "Chegou em Principal?").
+ */
 export function nomeDoLocalChegada(c: CartaoChegada): string {
-  return (c.unidade ?? "").trim() || (c.local?.nome ?? "").trim() || c.cliente.trim();
+  const nome = (c.unidade ?? "").trim() || (c.local?.nome ?? "").trim();
+  return (unidadeGenerica(nome) && c.cliente.trim()) || nome;
 }
 
 /**

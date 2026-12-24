@@ -71,6 +71,8 @@ describe("A29: o chip em duas linhas, a ordem e a OS de origem", () => {
     // Sem dados do cliente (config do app): só o número e o tipo
     expect(linhasDoChipOs({ numero: "OS-1", local: "", tipo: "Corretiva", cliente: "" })).toEqual({ linha1: "OS-1", linha2: "Corretiva" });
     // A guardada de antes (sem local/tipo): o número e o cliente
+    // 23/12: local que não diz o lugar dá a vez ao cliente
+    expect(linhasDoChipOs({ numero: "OS-1", local: "Principal", tipo: "Corretiva", cliente: "Padaria Sol" })).toEqual({ linha1: "OS-1 · Padaria Sol", linha2: "Corretiva" });
     expect(linhasDoChipOs({ numero: "OS-1", cliente: "Padaria Sol" })).toEqual({ linha1: "OS-1 · Padaria Sol", linha2: "" });
   });
 

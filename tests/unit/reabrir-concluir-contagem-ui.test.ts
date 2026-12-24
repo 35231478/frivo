@@ -127,9 +127,9 @@ describe("item 4: regras puras da segunda confirmação", () => {
   it("contagem e texto", () => {
     expect(registradosNaVisita([{ feito: true }, { feito: false }, { feito: true }])).toBe(2);
     expect(registradosNaVisita(undefined)).toBe(0);
-    expect(textoRegistrados(1, 6)).toBe("Equipamentos registrados nesta visita: 1 de 6 previstos");
-    expect(textoRegistrados(2, null)).toBe("Equipamentos registrados nesta visita: 2");
-    expect(textoRegistrados(1, 1)).toBe("Equipamentos registrados nesta visita: 1 de 1 previsto");
+    expect(textoRegistrados(1, 6)).toBe("Equipamentos registrados: 1 de 6");
+    expect(textoRegistrados(2, null)).toBe("Equipamentos registrados: 2");
+    expect(textoRegistrados(1, 1)).toBe("Equipamentos registrados: 1 de 1");
   });
   it("quando pedir: previsto acima dos registrados; 'todos' abaixo da unidade (ou sem a lista)", () => {
     expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 6 })).toBe("A OS prevê 6 equipamentos e só 1 foi registrado nesta visita.");
@@ -149,7 +149,7 @@ const SEIS: Eq[] = Array.from({ length: 6 }, (_, i) => ({ id: `u${i}`, titulo: `
 describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
   it("sem previsto e sem 'todos': mostra a contagem e conclui no primeiro toque, como antes", async () => {
     await abrir();
-    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados nesta visita: 2");
+    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados: 2");
     expect(botao().textContent).toBe("Concluir atividade");
     await clicar(botao());
     expect(await concluidas()).toHaveLength(1);
@@ -157,7 +157,7 @@ describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
 
   it("previsto 6, 1 registrado (o caso da OS-4479): pergunta; 'Voltar e registrar' fecha sem concluir; o segundo toque conclui", async () => {
     await abrir(UM, { equipamentosPrevistos: 6 });
-    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados nesta visita: 1 de 6 previstos");
+    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados: 1 de 6");
     // 23/12 (um dia inteiro): a pergunta empurrava o "Concluir mesmo assim" para fora da tela; o botão volta para a vista
     const vistos: Element[] = [];
     const original = Element.prototype.scrollIntoView;

@@ -21,7 +21,7 @@ import { lerKm } from "@/lib/veiculos/hodometro";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 import { novoId } from "@/lib/tecnico/offline/motor";
-import { itemGeraAlerta, primeiroObrigatorioFaltando, type RespostaDoItem } from "@/lib/veiculos/checklist";
+import { itemGeraAlerta, itemObrigatorioFaltando, primeiroObrigatorioFaltando, type RespostaDoItem } from "@/lib/veiculos/checklist";
 import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type ResumoPorteiro, type SituacaoDiario } from "@/lib/checklist-diario/regras";
 import { fimDoPeriodo, frequenciaValida, textoPrazoChecklist } from "@/lib/veiculos/frequencia-checklist";
 import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
@@ -138,6 +138,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   // Varredura do app (22/12): o aviso do "Enviar checklist" (item obrigatório sem resposta) fica junto do botão; no
   // topo, o técnico, lá embaixo, tocava e nada parecia acontecer. O de um item (a foto que não deu) continua no topo.
   const [erroEnvio, setErroEnvio] = useState("");
+  // 23/12: o item que falta aparece marcado e a tela vai até ele (procurar o item na lista era com o técnico)
+  const [faltando, setFaltando] = useState<string | null>(null);
+  useEffect(() => { if (faltando) document.querySelector(`[data-item-checklist="${faltando}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [faltando]);
   const [salvando, setSalvando] = useState(false);
   const [naoVou, setNaoVou] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -153,8 +156,10 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
     setErro(""); setErroEnvio("");
     // Na correção, a foto já enviada vale para o item obrigatório de foto
     const conferir = corrigir ? Object.fromEntries(modelo.itens.map((it) => [it.id, { valor: respostas[it.id]?.valor ?? null, foto: respostas[it.id]?.foto ?? (comFoto.has(it.id) ? "mantida" : null) }])) : respostas;
-    const falta = (resumo.hodometro ? faltaHodometro(hodometro) : null) ?? primeiroObrigatorioFaltando(modelo.itens, conferir);
-    if (falta) { setErroEnvio(falta); return; }
+    const semKm = resumo.hodometro ? faltaHodometro(hodometro) : null;
+    if (semKm) { setErroEnvio(semKm); setFaltando(null); return; }
+    const falta = primeiroObrigatorioFaltando(modelo.itens, conferir);
+    if (falta) { setErroEnvio(falta); setFaltando(null); const id = itemObrigatorioFaltando(modelo.itens, conferir)!.id; setTimeout(() => setFaltando(id)); return; }
     const km = resumo.hodometro && !hodometro.semLeitura ? lerKm(hodometro.texto) : null;
     setSalvando(true);
     try {
@@ -218,8 +223,8 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           onChange={(v) => { setErro(""); setErroEnvio(""); setHodometro(v); }} />
       )}
 
-      <ItensChecklist grupoApp itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
-        onResposta={(itemId, r) => { setErro(""); setErroEnvio(""); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
+      <ItensChecklist grupoApp faltando={faltando} itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
+        onResposta={(itemId, r) => { setErro(""); setErroEnvio(""); setFaltando(null); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
 
       {resumo.fotosPedidas && <PassoFotosVeiculo pedido={resumo.fotosPedidas} placa={veiculo.placa} fotos={fotosVeiculo} onFotos={setFotosVeiculo} />}
 

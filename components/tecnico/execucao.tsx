@@ -35,6 +35,10 @@ import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
+/** 23/12, primeiro dia: a câmera, a conferência e os leitores antes de o técnico precisar deles sem sinal (sob-demanda.tsx) */
+export const adiantarDaOs = () => Promise.all([
+  import("@/components/tecnico/camera-rapida"), import("@/components/tecnico/conferencia-rapida"), import("@/components/tecnico/leitor-etiqueta"), import("@/components/os/scanner-qr"),
+]).then(() => true);
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
@@ -248,6 +252,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
   const podeCadastrar = !so && cadastroNoAparelho(config, usuario) && !!r.cadastro;
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
+  const [concluiuAgora, setConcluiuAgora] = useState(false);
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
   // T2 (13): o tipo de OS diz quais abas aparecem (vistoria: sem Materiais); a lembrada que sumiu volta a Equipamentos
   const abas = abasDaOs(perfilDoTipoOs(x.atividade.tipoOs));
@@ -456,7 +461,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
-      {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}
+      {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} trazer={concluiuAgora} />}
       <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} origem={origem} recusada={recusada} />
       {/* Item 15 (A26): o vínculo recusado (o equipamento já conta em outra atividade da OS), com a saída */}
       {!previa && <RecusasDeVinculo r={r} x={x} fila={fila} />}
@@ -645,7 +650,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
             ...(acompanhante ? { acompanhante } : {}),
           } },
         ]);
-        setConcluir(false);
+        setConcluir(false); setConcluiuAgora(true);
       }} />}
     </div>
   );
@@ -1247,6 +1252,16 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // 23/12 (um dia inteiro): a pergunta entra acima do botão e o empurrava para fora da tela; o botão volta para a vista
   const refConcluir = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (confirmandoMenos) refConcluir.current?.scrollIntoView({ block: "end" }); }, [confirmandoMenos]);
+  // O que apaga o botão, na ordem da folha: o primeiro que falta, com o caminho até ele
+  const faltaNaFolha = [
+    { falta: trava, nome: "itens antes de concluir", onde: "[data-falta-antes]" },
+    { falta: faltaTermino, nome: "horário de término", onde: "[data-termino]" },
+    { falta: !!travaMat, nome: "materiais", onde: "[data-passo-materiais]" },
+    { falta: matPendente.invalida, nome: "quantidade do material", onde: "[data-passo-materiais]" },
+    { falta: faltaResumo, nome: "resumo", onde: "[data-resumo-escritorio]" },
+    { falta: faltaRevisao, nome: "conferir o resumo", onde: "[data-resumo-escritorio]" },
+    { falta: quantidadeInvalida, nome: "quantidade executada", onde: "[data-quantidade-obra]" },
+  ].find((f) => f.falta) ?? null;
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
@@ -1310,7 +1325,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <p className="text-sm tabular-nums" data-resumo-visita data-feitos={resumoEquip.feitos} data-com-pendencia={resumoEquip.comPendencia}
                 data-nao-atendidos={resumoEquip.naoAtendidos}>{textoResumoDaVisita(resumoEquip)}</p>
             )}
-            {semRegistro > 0 && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
+            {semRegistro > 0 && x.atividade.tipoOs?.avisarNaoAtendidos !== false && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
             {!suspeito && tempo?.inicio && (
               <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
             )}
@@ -1393,7 +1408,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">Voltar e registrar</button>
             </div>
           )}
-          <button ref={refConcluir} type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+          {/* Primeira vez no app (23/12): o botão apagado não dizia o que faltava, e o campo ficava fora da tela, no alto */}
+          {faltaNaFolha && (
+            <button type="button" data-falta-na-folha={faltaNaFolha.onde} onClick={() => corpo.current?.querySelector(faltaNaFolha.onde)?.scrollIntoView?.({ block: "center" })}
+              className="w-full min-h-[44px] text-sm font-semibold text-ink underline underline-offset-2">Falta: {faltaNaFolha.nome}</button>
+          )}
+          <button ref={refConcluir} type="button" disabled={!!faltaNaFolha} onClick={async () => {
             // Item 4 (Reabrir OS): abaixo do que a OS pede, o primeiro toque só pergunta; o segundo conclui
             if (menosQuePedido && !confirmandoMenos) { setConfirmandoMenos(true); return; }
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"

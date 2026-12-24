@@ -17,7 +17,7 @@ export const MSG_SESSAO_EXPIRADA_API = "Sua sessão expirou. Entre de novo: o qu
 /** A API do escritório sem sessão: nada foi gravado (o formulário continua na tela com o que foi digitado) */
 export const MSG_SESSAO_EXPIRADA_ESCRITORIO = "Sessão expirada: nada foi salvo. Entre de novo para continuar.";
 /** O aviso do login quando o app do técnico perdeu a sessão */
-export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no celular e sobe depois.";
+export const MSG_SESSAO_EXPIRADA = "Entre para abrir o app. O que foi gravado sem sinal continua no celular e sobe depois.";
 
 /** A18: o "Entrar de novo" do app (Perfil › Sincronização): o login com o motivo, voltando para o app */
 export const URL_ENTRAR_DE_NOVO = "/login?callbackUrl=%2Ftecnico&motivo=expirou";
