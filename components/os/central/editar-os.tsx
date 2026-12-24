@@ -256,8 +256,9 @@ export function EditarOs({
           const motivo = conflito
             ? `${d.erro} Para mover mesmo assim, clique em Salvar de novo.`
             : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
+          const feito = mudouTecnico && !alterados.length ? "O técnico foi trocado" : "Os campos da OS foram salvos";
           // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
-          erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `${mudouTecnico && !alterados.length ? "O técnico foi trocado" : "Os campos da OS foram salvos"}, mas o dia não: ${motivo}` : motivo }, motivo);
+          erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `${feito}, mas o dia não: ${motivo}` : motivo }, motivo);
           if (salvouCampos) onAtualizado(atualizada);
           return;
         }
