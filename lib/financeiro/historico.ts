@@ -59,6 +59,7 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   BOLETO_PAGO_ENCERRADA: "Informou o boleto pago no banco, sem baixa, da receita",
   BOLETO_VENCIMENTO: "Alterou o vencimento do boleto da receita",
   COBRANCA_ENVIADA: "Enviou a cobrança da receita",
+  CONFIRMACAO_ENVIADA: "Enviou a confirmação de pagamento da receita",
   FATURADA: "Faturou a receita",
   REABERTA: "Voltou para previsão a receita",
   RETENCOES: "Alterou as retenções da receita",
