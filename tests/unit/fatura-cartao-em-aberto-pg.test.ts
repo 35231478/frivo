@@ -107,7 +107,7 @@ describe.skipIf(!URL_PG)("pagar a fatura com compras em aberto (PostgreSQL real)
     // A baixa de 28/10 já é do ciclo de nov, mas a compra continua em out
     expect(await fatura("2026-10", "2026-10-28")).toMatchObject({ total: 487.2, pago: 400, aPagar: 87.2, situacao: "PAGA_PARCIAL" });
     expect((await fatura("2026-11", "2026-10-28")).total).toBe(366.65);
-    expect(await fatura("2026-11", "2026-11-20")).toMatchObject({ saldoAnterior: 87.2, total: 453.85, aPagar: 453.85 });
+    expect(await fatura("2026-11", "2026-11-21")).toMatchObject({ saldoAnterior: 87.2, total: 453.85, aPagar: 453.85 });
   });
 
   it("paga inteira a seguinte: o cartão fica zerado e a que não abriu não se paga", async () => {
