@@ -380,9 +380,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
 
   // "Pago" (despesa) e "Recebido" (receita), como no Conta Azul: só à vista, sem repetir. A data segue o vencimento (até
-  // hoje) enquanto a pessoa não escolher outra
+  // hoje) enquanto a pessoa não escolher outra. Aberta pela conciliação, não: conciliar é que dá a baixa, com a linha do banco
   const lado = tipo === "receita" ? "receber" : "pagar";
-  const aceitaBaixa = !edicao && !repetir && !parcelado;
+  const aceitaBaixa = !edicao && !repetir && !parcelado && !(noPainelNova && !noPainelNova.inteira);
   const [baixado, setBaixado] = useState(false);
   const [diaBaixa, setDiaBaixa] = useState<string | null>(null);
   const comBaixa = aceitaBaixa && baixado;
