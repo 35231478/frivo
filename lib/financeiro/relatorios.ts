@@ -215,7 +215,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
         // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
         { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
-          descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
+          descricao: "A receita menos o material, a mão de obra e a despesa de campo por OS, obra, contrato, cliente ou técnico: o lucro bruto e a margem, no total e mês a mês." },
       ],
     },
     {

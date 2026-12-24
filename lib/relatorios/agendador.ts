@@ -72,7 +72,7 @@ export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   { id: "situacao-contratos", nome: "Situação dos contratos", grupo: VENDAS, alcance: "periodo" },
   { id: "situacao-orcamentos", nome: "Situação dos orçamentos", grupo: VENDAS, alcance: "periodo" },
   { id: "impostos-notas", nome: "Impostos por nota fiscal", grupo: VENDAS, alcance: "periodo" },
-  { id: "margem", nome: "Margem por OS, obra e contrato", grupo: VENDAS, alcance: "periodo" },
+  { id: "margem", nome: "Margem de lucro", grupo: VENDAS, alcance: "periodo" },
   { id: "compras-categorias", nome: "Compras por categoria e por mês", grupo: COMPRAS, alcance: "periodo" },
   { id: "compras-produtos", nome: "Compras por produto", grupo: COMPRAS, alcance: "periodo" },
   { id: "compras-notas", nome: "Relação das compras", grupo: COMPRAS, alcance: "periodo" },
