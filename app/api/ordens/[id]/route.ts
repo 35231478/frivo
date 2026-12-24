@@ -30,6 +30,7 @@ import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
+import { notificarVisitaVoltou } from "@/lib/push/visita-cancelada";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
@@ -437,6 +438,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   if (reabrindo) {
     await sincronizarStatusOs(id, empresaId, usuarioId);
+    // Quem recebeu "OS cancelada, não precisa mais ir" fica sabendo que ela voltou
+    agendarPush(() => notificarVisitaVoltou(empresaId, { osId: id }));
     return NextResponse.json(await prisma.ordemServico.findUniqueOrThrow({ where: { id } }));
   }
 

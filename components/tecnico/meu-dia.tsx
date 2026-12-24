@@ -7,6 +7,7 @@ import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { ouvirPushNaAba } from "@/lib/chat/novidades-cliente";
 import { cn } from "@/lib/utils";
 import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
@@ -259,13 +260,17 @@ function SemNadaGuardado({ oQue, erro, semSinal, onTentar, atualizando }: { oQue
   );
 }
 
-/** O sinal voltou, ou o técnico voltou para o app (saiu do mapa/telefone): a lista se atualiza sozinha (Meu dia e Agenda) */
-function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
+/**
+ * O sinal voltou, o técnico voltou para o app (saiu do mapa/telefone) ou chegou um aviso com o app aberto (visita nova,
+ * reagendada ou cancelada pelo escritório): a lista se atualiza sozinha (Meu dia e Agenda)
+ */
+export function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
   useEffect(() => {
     const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
     window.addEventListener("online", aoVoltar);
     document.addEventListener("visibilitychange", aoVoltar);
-    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
+    const pararDeOuvir = ouvirPushNaAba(aoVoltar);
+    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); pararDeOuvir(); };
   }, [carregar]);
 }
 
