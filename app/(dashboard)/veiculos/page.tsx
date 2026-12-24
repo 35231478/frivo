@@ -1,6 +1,6 @@
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
-import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
+import { BarraMassaVeiculos } from "@/components/veiculos/barra-massa-veiculos";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
@@ -123,7 +123,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       tipos={Object.entries(TIPOS_VEICULO).map(([value, label]) => ({ value, label }))}
       resumo={{ ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, avaria, semChecklist, diasAviso: dias }}
     />
-    <BarraAcoesMassa />
+    <BarraMassaVeiculos />
     </SelecaoMassaProvider>
   );
 }

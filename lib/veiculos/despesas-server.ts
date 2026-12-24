@@ -163,10 +163,11 @@ async function lancarDocumento(
   r.criadas++;
 }
 
-/** As contas dos documentos para a ficha (número e situação), de quem pode ver o Financeiro */
+/** As contas dos documentos para a ficha (número, situação e se falta a categoria), de quem pode ver o Financeiro */
 export async function contasDaFicha(empresaId: string, ids: (string | null)[]) {
   const validos = ids.filter((i): i is string => !!i);
   if (!validos.length) return {};
-  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: validos } }, select: { id: true, numero: true, status: true } });
-  return Object.fromEntries(contas.map((c) => [c.id, { numero: c.numero, status: c.status as string }]));
+  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: validos } }, select: { id: true, numero: true, status: true, categoriaId: true, _count: { select: { rateios: true } } } });
+  // Rateada, a categoria está em cada linha do rateio
+  return Object.fromEntries(contas.map((c) => [c.id, { numero: c.numero, status: c.status as string, semCategoria: !c.categoriaId && !c._count.rateios }]));
 }

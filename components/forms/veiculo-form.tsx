@@ -56,6 +56,7 @@ import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, documento
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AvisoSemCategoria } from "@/components/veiculos/aviso-sem-categoria";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists" | "historico";
@@ -81,7 +82,7 @@ interface Opt { id: string; nome: string; ativo?: boolean }
 interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; infracaoEm: string | null; condutorId: string | null; dataInicioValidade: string | null }
 const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null, infracaoEm: null, condutorId: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
-export interface ContaDaDespesa { numero: string; status: string }
+export interface ContaDaDespesa { numero: string; status: string; semCategoria?: boolean }
 
 /** O valor do formulário (texto) no campo de dinheiro. Em type="number", "1.500,50" virava 1,50 */
 const reaisOuNulo = (v: string | number | null | undefined) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -328,6 +329,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   const listaDocumentos = (
     <>
+      <AvisoSemCategoria aba="documentos" contas={documentos.map((d) => (d.contaPagarId ? contasDespesa[d.contaPagarId] : undefined))}
+        gera={geraConta && documentos.some((d) => !d.contaPagarId && tipoTemDespesa(d.tipo) && !!reaisOuNulo(d.valor))} />
       {documentos.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum documento adicionado." />
       ) : (
@@ -812,6 +815,8 @@ function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, some
 
   return (
     <FormSection title="Histórico de manutenções">
+      <AvisoSemCategoria aba="manutencoes" contas={manutencoes.map((mn) => contas[mn.contaPagarId])}
+        gera={lanca && manutencoes.some((mn) => Number(mn.custo) > 0 && !contaDa(mn))} />
       {manutencoes.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhuma manutenção registrada." />
       ) : (
