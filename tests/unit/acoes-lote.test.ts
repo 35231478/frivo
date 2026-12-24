@@ -95,6 +95,29 @@ describe("resumo: quem entra, quem fica de fora e por quê; a soma é do saldo d
   });
 });
 
+describe("linha 726: o aviso das que ficam de fora concorda com a quantidade", () => {
+  const aviso = (motivo: string, n: number) => textoIgnoradas([{ motivo, n }]);
+  it("com uma só, no singular; com mais de uma, no plural", () => {
+    for (const [motivo, uma, duas] of [
+      ["Esta conta já foi recebida.", "1 já foi recebida", "2 já foram recebidas"],
+      ["Esta conta já foi paga.", "1 já foi paga", "2 já foram pagas"],
+      ["Esta conta foi excluída.", "1 foi excluída", "2 foram excluídas"],
+      ["Esta conta já está cancelada.", "1 já está cancelada", "2 já estão canceladas"],
+      ["Conta recebida.", "1 recebida", "2 recebidas"],
+      ["Conta cancelada não recebe baixa.", "1 cancelada não recebe baixa", "2 canceladas não recebem baixa"],
+      ["Conta recebida não pode ser cancelada.", "1 recebida não pode ser cancelada", "2 recebidas não podem ser canceladas"],
+      ["Conta já paga não muda: lance um estorno ou um ajuste.", "1 já paga não muda: lance um estorno ou um ajuste", "2 já pagas não mudam: lance um estorno ou um ajuste"],
+      ["Já tem pagamento lançado.", "1 já tem pagamento lançado", "2 já têm pagamento lançado"],
+      ["Já está em aberto: não tem recebimento.", "1 já está em aberto: não tem recebimento", "2 já estão em aberto: não têm recebimento"],
+      ["Já está nesta conta.", "1 já está nesta conta", "2 já estão nesta conta"],
+      ["Não está agendada.", "1 não está agendada", "2 não estão agendadas"],
+      ["Conta recebida/cancelada não emite boleto.", "1 recebida/cancelada não emite boleto", "2 recebidas/canceladas não emitem boleto"],
+      ["Já existe um boleto emitido para esta conta.", "1 já existe um boleto emitido para esta conta", "2 já têm boleto emitido"],
+      ["Sem boleto emitido.", "1 sem boleto emitido", "2 sem boleto emitido"],
+    ]) expect([aviso(motivo, 1), aviso(motivo, 2)]).toEqual([uma, duas]);
+  });
+});
+
 describe("vencimento novo", () => {
   it("empurrar no calendário civil (vira o mês/ano, bissexto, negativo adianta)", () => {
     expect(empurrarDiaCivil("2026-11-20", 30)).toBe("2026-12-20");
