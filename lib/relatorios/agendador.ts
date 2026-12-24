@@ -43,7 +43,7 @@ export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   { id: "fluxo-mensal", nome: "Fluxo de caixa mensal", grupo: FLUXO, alcance: "ano" },
   { id: "visao-de-caixa", nome: "Visão de caixa", grupo: "Visão de caixa", alcance: "acumulado" },
   { id: "visao-caixa-centro", nome: "Visão de caixa por centro de custo", grupo: "Visão de caixa", alcance: "periodo" },
-  { id: "inadimplentes", nome: "Análise de inadimplentes", grupo: ANALISE, alcance: "dia" },
+  { id: "inadimplentes", nome: "Inadimplentes", grupo: ANALISE, alcance: "dia" },
   { id: "baixas", nome: "Análise de recebimentos e pagamentos", grupo: ANALISE, alcance: "periodo" },
   { id: "baixas-pagar", nome: "Análise de pagamentos", grupo: ANALISE, alcance: "periodo" },
   { id: "analise-categorias", nome: "Análise por categorias", grupo: ANALISE, alcance: "periodo" },

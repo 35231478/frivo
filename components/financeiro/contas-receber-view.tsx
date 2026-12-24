@@ -454,10 +454,10 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (a tela dela, só do receber, no mês da
+                // Na ordem do Conta Azul: os Inadimplentes, a Relação (a tela dela, só do receber, no mês da
                 // lista) e a página dos relatórios
                 <>
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
@@ -484,7 +484,7 @@ function ContasReceberCorpo({
               {(f) => (
                 <>
                   {podeFaturarMes && <ItemMenu id="faturar-mes" icone={Receipt} href="/financeiro/faturar">Faturar o mês</ItemMenu>}
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.receita}>Importar com ajuda da IA</ItemMenu>}
