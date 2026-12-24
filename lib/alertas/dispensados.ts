@@ -50,7 +50,7 @@ export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendiment
   atendimentoEstourado: { rotulo: "Prazo de atendimento estourado", area: "operacao", tom: "atrasado", icone: "atrasada", href: "/ordens?atendimento=estourado&periodo=todos" },
   atendimentoVencendo: { rotulo: "Prazo de atendimento vencendo", area: "operacao", tom: "atencao", icone: "atrasada", href: "/ordens?atendimento=vencendo&periodo=todos" },
   checklistPendente: { rotulo: "Checklists pendentes", area: "operacao", tom: "acento", icone: "veiculo", href: "/veiculos?aviso=sem_checklist" },
-  checklistsComAlertas: { rotulo: "Checklists com alertas", area: "operacao", tom: "atencao", icone: "veiculo", href: hrefChecklistsComAlertas(undefined, null) },
+  checklistsComAlertas: { rotulo: "Veículos com avaria", area: "operacao", tom: "atencao", icone: "veiculo", href: hrefChecklistsComAlertas(undefined, null) },
   checklistNaoVaiUsar: { rotulo: "Não vão usar o veículo hoje", href: "/veiculos/checklist?aba=diario" },
   veiculosManutencao: { rotulo: "Veículos em manutenção", href: "/veiculos?status=manutencao" },
   boletosPagos: { rotulo: "Boletos pagos hoje", href: () => hrefBoletosPagosHoje() },
