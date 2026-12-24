@@ -51,7 +51,8 @@ import {
   type FiltroTipo, type TipoLancamentoFila,
 } from "@/lib/importacoes/lancamentos";
 import { boletoLido } from "@/lib/importacoes/boleto-lido";
-import { observacaoDaConta } from "@/lib/importacoes/pagina-lancamento";
+import { boletosDoTexto } from "@/lib/importacoes/boleto-no-pdf";
+import { observacaoDaConta, textosDoPdf } from "@/lib/importacoes/pagina-lancamento";
 import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
 import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -140,6 +141,28 @@ const MSG_LEITURA: Record<number, string> = {
 export const MSG_SEM_LEITURA = "Leitura de foto e PDF desligada nesta empresa. Preencha à mão.";
 export const MSG_LER_NA_FILA = "Chegou por e-mail e ainda não foi lido. Use Ler de novo ou preencha à mão.";
 
+export const MSG_SEM_FORNECEDOR = "O fornecedor não foi lido. Use Ler de novo ou escolha em Criar despesa.";
+
+/**
+ * O boleto em PDF pelo texto do arquivo (lib/importacoes/boleto-no-pdf), com o fornecedor do cadastro que está na página.
+ * Vazio: o PDF não tem texto ou não é boleto.
+ */
+async function boletosDoPdf(empresaId: string, bytes: Uint8Array): Promise<LeituraDocumento[]> {
+  const achados = boletosDoTexto((await textosDoPdf(bytes)).textos);
+  if (!achados.length) return [];
+  const cnpjs = [...new Set(achados.flatMap((a) => a.cnpjs))].slice(0, 200);
+  const [cadastrados, empresa] = await Promise.all([
+    cnpjs.length ? prisma.fornecedor.findMany({ where: { empresaId, documento: { in: cnpjs.flatMap((c) => [c, formatarCpfCnpj(c)]) } }, select: { nome: true, documento: true } }) : [],
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } }),
+  ]);
+  const nomes = new Map(cadastrados.map((f) => [f.documento!.replace(/\D/g, ""), f.nome]));
+  return achados.map(({ leitura, cnpjs: daPagina }) => {
+    const dele = daPagina.filter((c) => nomes.has(c) && c !== empresa?.cnpj?.replace(/\D/g, ""));
+    // Dois fornecedores na mesma página: não dá para saber quem recebe
+    return dele.length === 1 ? { ...leitura, fornecedorDocumento: dele[0], fornecedorNome: nomes.get(dele[0])! } : leitura;
+  });
+}
+
 export interface ResultadoLeitura {
   lido: boolean;
   erro: string | null;
@@ -160,7 +183,7 @@ export async function arquivoDaLinha(empresaId: string, id: string, db: Prisma.T
 
 /**
  * Lê o arquivo e grava a leitura (ou o motivo de não ter lido). `comIa` = a empresa tem o módulo Frivo IA: só aí PDF e
- * foto são lidos. Um arquivo com vários lançamentos vira uma linha por lançamento. Ler de novo refaz as linhas, e só
+ * foto são lidos; sem ela, e no que chega por e-mail, o boleto em PDF é lido pelo código de barras escrito nele. Um arquivo com vários lançamentos vira uma linha por lançamento. Ler de novo refaz as linhas, e só
  * vale enquanto nenhuma virou conta. Nunca lança erro de leitura: ele fica na linha, e a pessoa preenche à mão.
  */
 export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<ResultadoLeitura> {
@@ -204,6 +227,11 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
   const r = lerArquivoDaFila(bytes);
   if (r.ok) return gravar([r.leitura], null);
   if (!r.precisaIa) return gravar([], r.erro);
+  // Sem a leitura de PDF, ou sem uma pessoa pedindo (e-mail): o boleto ainda é lido pelo código de barras escrito nele
+  if (r.tipo === "pdf" && (!o.comIa || !usuarioId)) {
+    const boletos = await boletosDoPdf(empresaId, bytes);
+    if (boletos.length) return gravar(boletos, o.comIa && boletos.some((b) => !b.fornecedorDocumento) ? MSG_SEM_FORNECEDOR : null);
+  }
   if (!o.comIa) return gravar([], MSG_SEM_LEITURA);
   // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
   if (!usuarioId) return gravar([], MSG_LER_NA_FILA);
