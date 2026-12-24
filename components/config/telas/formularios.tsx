@@ -54,7 +54,7 @@ const COLUNAS: ColunaPro[] = [
 const ABAS: readonly { id: AbaAtivosInativos; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Arquivados" }];
 type Visibilidade = "PUBLICO" | "INTERNO";
 const ROTULO_VISIBILIDADE: Record<Visibilidade, string> = { PUBLICO: "Público", INTERNO: "Interno" };
-const DICA_VISIBILIDADE = "Público: as respostas saem no relatório do cliente. Interno: ficam só na gestão.";
+const DICA_VISIBILIDADE = "Público: as respostas saem no relatório do cliente. Interno: ficam só na gestão, também nas OS já respondidas.";
 
 interface Campo {
   id?: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown;
