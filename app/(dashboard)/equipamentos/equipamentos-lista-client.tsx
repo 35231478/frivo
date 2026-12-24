@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -52,7 +53,7 @@ interface Props {
   total: number;
   filtros: FiltrosListagem;
   opcoes: { clientes: OpcaoBusca[]; unidades: OpcaoBusca[]; setores: string[]; fluidos: string[]; tipos: OpcaoBusca[] };
-  resumo: { ativos: number; vencendo: number; vencidas: number; semQr: number; parados: number; emAtencao: number };
+  resumo: { ativos: number; /** Só contado com a lista vazia: decide a frase */ inativos?: number; vencendo: number; vencidas: number; semQr: number; parados: number; emAtencao: number };
   /** A empresa usa a situação do equipamento (desligada no app e sem nenhuma gravada: filtro e atalhos somem) */
   usaSituacao: boolean;
 }
@@ -157,7 +158,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             <BarraDaLista esquerda={contadoresUi} />
             {filtrosAtivos
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez frase="Nenhum equipamento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} />} />}
+              : <PrimeiraVez frase={fraseVazia("equipamento", { inativos: resumo.inativos })} acao={podeCriar && <AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} />} />}
           </div>
         ) : (
           <>

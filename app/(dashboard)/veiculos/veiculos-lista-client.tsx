@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis, useIdsMarcados } from "@/components/acoes-massa/selecao";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -140,7 +141,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
             <BarraDaLista esquerda={contadoresUi} />
             {filtrosAtivos > 0
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez frase="Nenhum veículo cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />}
+              : <PrimeiraVez frase={fraseVazia("veículo", { inativos: resumo.inativos })} acao={podeGerenciar && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />}
           </div>
         ) : (
           <>

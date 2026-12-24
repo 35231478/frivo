@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -95,7 +96,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
             <BarraDaLista esquerda={<ContadoresLista contadores={contadores} />} />
             {f.q || f.status !== "ativa"
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez icone={UsersRound} frase="Nenhuma equipe cadastrada." acao={podeGerenciar && <AcaoVazio rotulo="Nova equipe" onClick={() => setMontando(true)} />} />}
+              : <PrimeiraVez icone={UsersRound} frase={fraseVazia("equipe", { feminino: true, inativos: resumo.inativas })} acao={podeGerenciar && <AcaoVazio rotulo="Nova equipe" onClick={() => setMontando(true)} />} />}
           </div>
         ) : (
           <>
