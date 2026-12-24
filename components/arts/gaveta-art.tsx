@@ -13,7 +13,8 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
-import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
+import type { ArtDetalhe, ItemArtTela, OpcoesDoItem } from "@/lib/arts/art-server";
+import { Dica } from "@/components/ui/dica";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -27,14 +28,22 @@ const ROTULO_ETAPA: Record<string, string> = {
   RENOVADA: "Renovada pelo link", RENOVADA_ESCRITORIO: "Aviso ao escritório (ART nova)",
 };
 
-type RascunhoItem = { id?: string; contratoId: string; unidadeId: string; contratante: string; inicio: string; termino: string; arquivoNome?: string | null };
-const ITEM_VAZIO: RascunhoItem = { contratoId: "", unidadeId: "", contratante: "", inicio: "", termino: "" };
+type RascunhoItem = { id?: string; clienteId: string; contratoId: string; unidadeId: string; contratante: string; inicio: string; termino: string; arquivoNome?: string | null };
+const ITEM_VAZIO: RascunhoItem = { clienteId: "", contratoId: "", unidadeId: "", contratante: "", inicio: "", termino: "" };
+
+const DICA_PDF_DO_ITEM = "Vai no fim do PMOC e no portal deste cliente. Com mais de um cliente na ART, o arquivo geral não vai: ele traz os contratos dos outros.";
 
 /**
  * Anotações 01/12 (D): a ART aberta numa gaveta — os dados e o arquivo, os itens (locais/contratos; na múltipla, com
- * contratante, vigência e PDF próprios), o "Enviar pelo WhatsApp" de cada vencimento, onde é usada e o histórico.
+ * cliente, vigência e PDF próprios), o "Enviar pelo WhatsApp" de cada vencimento, onde é usada e o histórico.
  */
 const MSG_ENCERRAR = "Ela deixa de valer e sai dos avisos de vencimento. Contratos, PMOCs e orçamentos continuam mostrando o número.";
+
+/** O cliente inativo não é oferecido, mas o do item que se edita continua na lista */
+function comOAtual(clientes: OpcaoSimples[], id: string, itens: ItemArtTela[]): OpcaoSimples[] {
+  const atual = id && !clientes.some((c) => c.id === id) ? itens.find((i) => i.clienteId === id) : null;
+  return atual ? [{ id, nome: atual.clienteNome }, ...clientes] : clientes;
+}
 
 export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir, clienteFixo }: {
   artId: string | null; onFechar: () => void; onAlterada: () => void; clientes: OpcaoSimples[]; rts: RtOpcao[]; podeEditar: boolean; podeExcluir: boolean;
@@ -48,6 +57,8 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   const [arquivoItem, setArquivoItem] = useState<File | null>(null);
   const [errosItem, setErrosItem] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState(false);
+  /** Os contratos e locais do cliente escolhido no item (o da ART já vem com ela) */
+  const [doCliente, setDoCliente] = useState<(OpcoesDoItem & { clienteId: string }) | null>(null);
 
   const carregar = useCallback(async () => {
     if (!artId) return;
@@ -62,6 +73,21 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   const recarregar = async () => { await carregar(); onAlterada(); };
   const multipla = art?.tipo === "MULTIPLA";
 
+  const clienteDoItem = item?.clienteId ?? "";
+  useEffect(() => {
+    if (!multipla || !clienteDoItem || clienteDoItem === art?.clienteId) return;
+    let vale = true;
+    void (async () => {
+      const r = await fetch(`/api/arts?${new URLSearchParams({ opcoes: "1", clienteId: clienteDoItem })}`).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
+      if (!vale) return;
+      if (!d) { setErrosItem({ geral: "Não foi possível carregar os contratos e locais. Tente de novo." }); return; }
+      setDoCliente({ ...d, clienteId: clienteDoItem });
+    })();
+    return () => { vale = false; };
+  }, [multipla, clienteDoItem, art?.clienteId]);
+  const opcoes: OpcoesDoItem | null = !art ? null : !multipla || clienteDoItem === art.clienteId ? art.opcoes : doCliente?.clienteId === clienteDoItem ? doCliente : null;
+
   async function whatsapp(itemId: string | null) {
     const janela = window.open("about:blank", "_blank");
     const r = await fetch(`/api/arts/${artId}/whatsapp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId }) }).catch(() => null);
@@ -74,11 +100,12 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
 
   async function salvarItem() {
     if (!item) return;
+    if (multipla && !item.clienteId) { setErrosItem({ clienteId: "Escolha o cliente." }); return; }
     setOcupado(true); setErrosItem({});
     const anexo = await prepararArquivoArt(arquivoItem);
     if (anexo.erro !== undefined) { setOcupado(false); setErrosItem({ geral: anexo.erro, arquivo: anexo.erro }); return; }
     const f = new FormData();
-    for (const k of ["contratoId", "unidadeId", "contratante", "inicio", "termino"] as const) f.set(k, item[k]);
+    for (const k of ["clienteId", "contratoId", "unidadeId", "contratante", "inicio", "termino"] as const) f.set(k, item[k]);
     if (anexo.arquivo) f.set("arquivo", anexo.arquivo);
     const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
@@ -140,7 +167,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
             <section className="space-y-2" data-dados-art>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill tom={TOM_SITUACAO_ART[art.situacao]} data-situacao-art={art.situacao}>{ROTULO_SITUACAO_ART[art.situacao]}</StatusPill>
-                <span className="text-xs text-ink-muted">{ROTULO_TIPO_ART[art.tipo as TipoArt]} · {art.clienteNome}</span>
+                <span className="text-xs text-ink-muted">{ROTULO_TIPO_ART[art.tipo as TipoArt]} · {art.clientesResumo}</span>
                 {podeEditar && !art.encerrada && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditando(true)} data-editar-art><Pencil className="h-3.5 w-3.5" /> Editar</Button>}
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -171,13 +198,14 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                 {abertos.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-item-art={i.id}>
                     <span className="min-w-0 flex-1">
-                      <span className="font-medium">{[i.contratoNumero ? `Contrato ${i.contratoNumero}` : null, i.unidadeNome, i.contratante].filter(Boolean).join(" · ")}</span>
+                      {multipla && <span className="block font-medium" data-cliente-item>{i.clienteNome}</span>}
+                      <span className={multipla ? "block" : "font-medium"}>{[i.contratoNumero ? `Contrato ${i.contratoNumero}` : null, i.unidadeNome, i.contratante].filter(Boolean).join(" · ")}</span>
                       {multipla && <span className="block text-xs text-ink-muted">{dataBr(i.inicio ?? art.inicio)} a {dataBr(i.termino ?? art.termino)} · {textoDias(i.dias)}{i.arquivoNome ? "" : " · sem PDF"}</span>}
                     </span>
                     {multipla && <StatusPill tom={TOM_SITUACAO_ART[i.situacao]} tamanho="sm">{ROTULO_SITUACAO_ART[i.situacao]}</StatusPill>}
                     {multipla && i.arquivoNome && <a href={`/api/arts/${art.id}/arquivo?item=${i.id}&inline=1`} target="_blank" rel="noreferrer" aria-label={`PDF do item: ${i.arquivoNome}`} className="text-acento"><FileText className="h-4 w-4" /></a>}
                     {podeEditar && multipla && <button type="button" onClick={() => whatsapp(i.id)} aria-label="Enviar a renovação deste item pelo WhatsApp" className="rounded p-1 text-ink-muted hover:text-ink" data-whatsapp-item={i.id}><MessageCircle className="h-4 w-4" /></button>}
-                    {podeEditar && <button type="button" onClick={() => { setErrosItem({}); setItem({ id: i.id, contratoId: i.contratoId ?? "", unidadeId: i.unidadeId ?? "", contratante: i.contratante ?? "", inicio: i.inicio ?? "", termino: i.termino ?? "", arquivoNome: i.arquivoNome }); }}
+                    {podeEditar && <button type="button" onClick={() => { setErrosItem({}); setItem({ id: i.id, clienteId: i.clienteId, contratoId: i.contratoId ?? "", unidadeId: i.unidadeId ?? "", contratante: i.contratante ?? "", inicio: i.inicio ?? "", termino: i.termino ?? "", arquivoNome: i.arquivoNome }); }}
                       aria-label="Editar item" className="rounded p-1 text-ink-muted hover:text-ink"><Pencil className="h-4 w-4" /></button>}
                     {podeEditar && <button type="button" onClick={() => tirarItem(i)} aria-label="Tirar item" className="rounded p-1 text-ink-muted hover:text-atrasado-texto" data-tirar-item={i.id}><Trash2 className="h-4 w-4" /></button>}
                   </li>
@@ -186,20 +214,27 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
               {item && (
                 <div className="space-y-2 rounded-lg border border-surface-border bg-surface-alt/50 p-3" data-form-item-art>
                   <div className="grid gap-2 sm:grid-cols-2">
+                    {multipla && (
+                      <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">Cliente
+                        <Select value={item.clienteId} onChange={(e) => setItem({ ...item, clienteId: e.target.value, contratoId: "", unidadeId: "" })} placeholder="Escolha o cliente" data-campo-cliente-item>
+                          {comOAtual(art.opcoes.clientes, item.clienteId, art.itens).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                        </Select>
+                      </label>
+                    )}
                     <label className="flex flex-col gap-1 text-sm font-medium">Contrato
-                      <Select value={item.contratoId} onChange={(e) => setItem({ ...item, contratoId: e.target.value })} placeholder="Nenhum" data-campo-contrato-item>
-                        {art.opcoes.contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}</option>)}
+                      <Select value={item.contratoId} disabled={!opcoes} onChange={(e) => setItem({ ...item, contratoId: e.target.value })} placeholder="Nenhum" data-campo-contrato-item>
+                        {(opcoes?.contratos ?? []).map((c) => <option key={c.id} value={c.id}>{c.numero}</option>)}
                       </Select>
                     </label>
                     <label className="flex flex-col gap-1 text-sm font-medium">Local
-                      <Select value={item.unidadeId} onChange={(e) => setItem({ ...item, unidadeId: e.target.value })} placeholder="Nenhum" data-campo-local-item>
-                        {art.opcoes.unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                      <Select value={item.unidadeId} disabled={!opcoes} onChange={(e) => setItem({ ...item, unidadeId: e.target.value })} placeholder="Nenhum" data-campo-local-item>
+                        {(opcoes?.unidades ?? []).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
                       </Select>
                     </label>
                     {multipla && (
                       <>
                         <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">Contratante
-                          <Input value={item.contratante} onChange={(e) => setItem({ ...item, contratante: e.target.value })} maxLength={150} placeholder={`Vazio = ${art.clienteNome}`} data-campo-contratante-item />
+                          <Input value={item.contratante} onChange={(e) => setItem({ ...item, contratante: e.target.value })} maxLength={150} placeholder="Vazio = o cliente do item" data-campo-contratante-item />
                         </label>
                         <label className="flex flex-col gap-1 text-sm font-medium">Início
                           <InputData value={item.inicio} onChange={(x) => setItem({ ...item, inicio: x })} aria-label="Início do item" />
@@ -207,7 +242,8 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                         <label className="flex flex-col gap-1 text-sm font-medium">Término
                           <InputData value={item.termino} onChange={(x) => setItem({ ...item, termino: x })} aria-label="Término do item" />
                         </label>
-                        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">{item.arquivoNome ? `PDF do item (atual: ${item.arquivoNome})` : "PDF do item"}
+                        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+                          <span className="flex items-center gap-1">{item.arquivoNome ? `PDF do item (atual: ${item.arquivoNome})` : "PDF do item"}<Dica texto={DICA_PDF_DO_ITEM} rotulo="PDF do item" /></span>
                           <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivoItem(e.target.files?.[0] ?? null)} className="text-sm" data-campo-arquivo-item />
                         </label>
                       </>

@@ -30,7 +30,7 @@ const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 const ITEM = { id: "i1", contratoId: "k1", contratoNumero: "CT-1", unidadeId: null, unidadeNome: null, contratante: null, inicio: null, termino: null, arquivoNome: null, encerrado: false, substituidoPorArtId: null, situacao: "VENCENDO", dias: 12 };
 const ART = {
-  id: "a1", clienteId: "c1", clienteNome: "Condomínio Aurora (fictício)", numero: "SP-100", tipo: "INDIVIDUAL", responsavelTecnicoId: "t1", rtNome: "Eng. Fictício",
+  id: "a1", clienteId: "c1", clienteNome: "Condomínio Aurora (fictício)", clientes: [{ id: "c1", nome: "Condomínio Aurora (fictício)" }], clientesResumo: "Condomínio Aurora (fictício)", numero: "SP-100", tipo: "INDIVIDUAL", responsavelTecnicoId: "t1", rtNome: "Eng. Fictício",
   registroRt: "CREA-SP 1", inicio: "2026-04-01", termino: "2027-03-22", valor: 1500, observacao: null, arquivoNome: "art.pdf", encerrada: false, substituidaPor: null,
   situacao: "VENCENDO", dias: 12, itens: [ITEM],
 };

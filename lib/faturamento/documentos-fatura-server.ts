@@ -1,7 +1,7 @@
 import type { Session } from "next-auth";
 import { lerBytes, type LinhaArquivo } from "@/lib/arquivos/servidor";
-import { arquivoDaArt, configArt } from "@/lib/arts/art-server";
-import { situacaoDoTermino, textoDias } from "@/lib/arts/art";
+import { arquivoDaArt, configArt, ondeArtDoCliente, SELECT_ARQUIVO_DA_ART } from "@/lib/arts/art-server";
+import { arquivoNoPlano, situacaoDoTermino, textoDias } from "@/lib/arts/art";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { contratoPublico } from "@/lib/contratos/publico-server";
 import { gerarRelatorioMensalContrato, mesesDoRelatorioDoContrato } from "@/lib/contratos/relatorio-mensal-server";
@@ -44,19 +44,19 @@ async function itensDaFatura(u: Session["user"], medicaoId: string, agora: Date)
   }
   if (pode(u.permissoes, "clientes", "visualizar", u.role)) {
     const item = await prisma.artItem.findFirst({
-      where: { empresaId, contratoId: c.id, encerradoEm: null, art: { empresaId, clienteId: c.cliente.id, encerradaEm: null } }, orderBy: { criadoEm: "desc" },
-      select: { id: true, termino: true, arquivoNome: true, art: { select: { id: true, numero: true, tipo: true, termino: true, arquivoNome: true } } },
+      where: { empresaId, contratoId: c.id, encerradoEm: null, art: { empresaId, ...ondeArtDoCliente(c.cliente.id), encerradaEm: null } }, orderBy: { criadoEm: "desc" },
+      select: { id: true, termino: true, art: { select: { id: true, numero: true, termino: true, ...SELECT_ARQUIVO_DA_ART } } },
     });
     const href = `/arts?cliente=${c.cliente.id}`;
     if (!item) itens.push({ chave: "ART", nome: "ART", situacao: "FALTA", detalhe: "nenhuma no contrato", href, ler: null });
     else {
       const { art } = item, nome = `ART ${numeroArt(art.numero)}`;
       const s = situacaoDoTermino(art.tipo === "MULTIPLA" ? item.termino ?? art.termino : art.termino, false, (await configArt(empresaId)).avisoDias, agora);
-      const tem = !!(item.arquivoNome || art.arquivoNome), vencida = s.situacao === "VENCIDA";
+      const arquivo = arquivoNoPlano(art, { clienteId: c.cliente.id, contratoId: c.id }), tem = !!arquivo, vencida = s.situacao === "VENCIDA";
       itens.push({
         chave: "ART", nome, href, situacao: vencida || !tem ? "FALTA" : s.situacao === "VENCENDO" ? "VENCENDO" : "PRONTO",
         detalhe: vencida || tem ? textoDias(s.dias) || "sem término" : "sem arquivo",
-        ler: vencida || !tem ? null : async () => doArquivo(await arquivoDaArt(empresaId, art.id, item.arquivoNome ? item.id : null)),
+        ler: vencida || !tem ? null : async () => doArquivo(await arquivoDaArt(empresaId, art.id, arquivo!.itemId)),
       });
     }
   }

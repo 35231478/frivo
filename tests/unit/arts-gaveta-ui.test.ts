@@ -13,9 +13,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/components/ui/avisos", () => ({ confirmar: vi.fn(async () => true), toast: vi.fn() }));
 
 const ART = (extra: Record<string, unknown> = {}) => ({
-  id: "a1", clienteId: "c1", clienteNome: "Cliente (fictício)", numero: "SP-1", tipo: "INDIVIDUAL", responsavelTecnicoId: null, rtNome: null,
+  id: "a1", clienteId: "c1", clienteNome: "Cliente (fictício)", clientes: [{ id: "c1", nome: "Cliente (fictício)" }], clientesResumo: "Cliente (fictício)", numero: "SP-1", tipo: "INDIVIDUAL", responsavelTecnicoId: null, rtNome: null,
   registroRt: null, inicio: "2026-01-01", termino: "2026-12-31", valor: null, observacao: null, arquivoNome: null, encerrada: false, substituidaPor: null,
-  situacao: "VIGENTE", dias: 15, itens: [], opcoes: { contratos: [], unidades: [] }, envios: [], pmocs: [], orcamentos: [], anteriores: [], ...extra,
+  situacao: "VIGENTE", dias: 15, itens: [], opcoes: { contratos: [], unidades: [], clientes: [] }, envios: [], pmocs: [], orcamentos: [], anteriores: [], ...extra,
 });
 
 let root: Root; let caixa: HTMLDivElement;
@@ -40,6 +40,47 @@ async function abrir(art: ReturnType<typeof ART>, perms = { podeEditar: true, po
   await esperar();
 }
 const acaoEnviada = () => vi.mocked(fetch).mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "PUT").map((c) => ((c[1] as RequestInit).body as FormData).get("acao"));
+
+describe("ART múltipla: itens de clientes diferentes", () => {
+  const AURORA = { id: "c1", nome: "Condomínio Aurora (fictício)" }, HOTEL = { id: "c2", nome: "Hotel Brisa (fictício)" };
+  const item = (extra: Record<string, unknown>) => ({
+    id: "i1", clienteId: "c1", clienteNome: AURORA.nome, contratoId: "k1", contratoNumero: "CT-1", unidadeId: null, unidadeNome: null, contratante: null, inicio: "2026-01-01", termino: "2026-12-31",
+    arquivoNome: null, encerrado: false, substituidoPorArtId: null, situacao: "VIGENTE", dias: 200, ...extra,
+  });
+  const MULTIPLA = () => ART({
+    tipo: "MULTIPLA", clienteNome: AURORA.nome, clientes: [AURORA, HOTEL], clientesResumo: `${AURORA.nome} e mais 1`,
+    itens: [item({}), item({ id: "i2", clienteId: "c2", clienteNome: HOTEL.nome, contratoId: "k2", contratoNumero: "CT-2", termino: "2026-02-10", situacao: "VENCENDO", dias: 12 })],
+    opcoes: { contratos: [{ id: "k1", numero: "CT-1" }], unidades: [], clientes: [AURORA, HOTEL] },
+  });
+  const escolher = async (sel: string, valor: string) => {
+    const el = $(sel) as HTMLSelectElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, valor); el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+  };
+
+  it("cada item mostra o cliente e a situação dele; incluir pede o cliente e lista os contratos do escolhido", async () => {
+    const enviados: FormData[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") enviados.push(init.body as FormData);
+      const corpo = String(url).includes("opcoes=1") ? { contratos: [{ id: "k2", numero: "CT-2" }], unidades: [{ id: "u2", nome: "Recepção" }] } : init?.method ? { id: "i9" } : atual;
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    await abrir(MULTIPLA());
+    expect([...document.querySelectorAll("[data-cliente-item]")].map((e) => e.textContent)).toEqual([AURORA.nome, HOTEL.nome]);
+    expect($("[data-item-art='i2']")!.textContent).toContain("vence em 12 dias");
+    expect($("[data-dados-art]")!.textContent).toContain("e mais 1");
+    await clicar($("[data-incluir-item-art]"));
+    await clicar($("[data-salvar-item-art]"));
+    expect($("[data-erro-item-art]")!.textContent).toBe("Escolha o cliente.");
+    expect(enviados).toHaveLength(0);
+    await escolher("[data-campo-cliente-item]", "c2");
+    expect(vi.mocked(fetch).mock.calls.some((c) => String(c[0]) === "/api/arts?opcoes=1&clienteId=c2")).toBe(true);
+    expect([...document.querySelectorAll("[data-campo-contrato-item] option")].map((o) => o.textContent)).toContain("CT-2");
+    await escolher("[data-campo-contrato-item]", "k2");
+    await clicar($("[data-salvar-item-art]"));
+    expect([enviados[0].get("clienteId"), enviados[0].get("contratoId")]).toEqual(["c2", "k2"]);
+  });
+});
 
 describe("ART: encerrar e reabrir pela gaveta", () => {
   it("aberta: Excluir e Encerrar; depois de encerrar: Excluir e Reabrir, que volta a ART", async () => {
