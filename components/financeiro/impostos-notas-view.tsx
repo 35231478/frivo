@@ -11,6 +11,7 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { SemResultado } from "@/components/ui/sem-dado";
 
@@ -21,6 +22,8 @@ export interface ImpostosNotasViewProps {
   clientes: { id: string; nome: string }[];
   cliente: { id: string; nome: string } | null;
   linhas: LinhaImpostos[];
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
   total: TotaisImpostos;
 }
 
@@ -138,6 +141,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
               </tbody>
             </table>
           </div>
+          {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="notas" />}
         </div>
       )}
     </div>
