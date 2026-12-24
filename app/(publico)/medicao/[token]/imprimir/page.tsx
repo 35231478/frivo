@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
@@ -38,14 +39,14 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
 
   // DOC-42: as mesmas seções da página (consolidado, resumo mensal e relatórios do mês), com as fotos por referência
   // no tamanho de impressão (DOC-44)
-  const relatorios = await relatoriosDaMedicao(medicao, true);
+  const [relatorios, orgao] = await Promise.all([relatoriosDaMedicao(medicao, true), orgaoDaFatura(medicao.empresaId, medicao.contratoId)]);
 
   return (
     <>
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0 space-y-6">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
-          <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />
+          <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} />
         </div>
         <RelatoriosDaMedicaoSecoes dados={relatorios} impressao
           classeCartao="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" />

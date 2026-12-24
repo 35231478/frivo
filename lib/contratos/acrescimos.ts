@@ -5,15 +5,16 @@
  *  - o reajuste pelo índice não é acréscimo: ele corrige a base;
  *  - acréscimo e supressão não se compensam (cortar 20% não abre espaço para subir 45%);
  *  - "só da parcela" não muda o contrato e fica fora; o reajuste desfeito ou dispensado, também.
- * Só avisa, nunca trava: o limite que vale é o do contrato e do regulamento do órgão.
+ * Só avisa, nunca trava: o limite que vale é o do contrato e do regulamento do órgão, e cada contrato pode ter o seu
+ * (o campo "Limite de acréscimo"; vazio = 25%).
  */
 import { PREFIXO_HISTORICO_VALOR } from "@/lib/contratos/valor-contrato";
 
 export const LIMITE_ACRESCIMO = 25;
-/** A partir daqui a tela avisa que está perto */
-export const AVISO_ACRESCIMO = 20;
+/** A tela avisa que está perto a partir de 80% do limite (20% no limite de 25%) */
+export const avisoAPartirDe = (limite: number) => limite * 0.8;
 
-export interface Acrescimos { /** O valor inicial de cada cobrança, corrigido pelos reajustes */ base: number; /** % sobre a base */ acrescimo: number; supressao: number }
+export interface Acrescimos { /** O valor inicial de cada cobrança, corrigido pelos reajustes */ base: number; /** % sobre a base */ acrescimo: number; supressao: number; /** O limite deste contrato, em %. Sem ele, 25 */ limite?: number }
 
 const numero = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const LINHA = new RegExp(`^${PREFIXO_HISTORICO_VALOR}: R\\$\\s*([\\d.]+,\\d{2}) → R\\$\\s*([\\d.]+,\\d{2})`);
@@ -57,7 +58,8 @@ const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits:
 /** "Acréscimos somam 34,6% do valor inicial reajustado. Passa de 25%…". null = longe do limite */
 export function avisoDeAcrescimo(a: Acrescimos): { passou: boolean; texto: string } | null {
   // O centavo do arredondamento dos itens não faz 25% virar "passou"
-  const passou = a.acrescimo > LIMITE_ACRESCIMO + 0.05;
-  if (!passou && a.acrescimo < AVISO_ACRESCIMO) return null;
-  return { passou, texto: `Acréscimos somam ${pct(a.acrescimo)} do valor inicial reajustado. ${passou ? "Passa de" : "Perto de"} ${LIMITE_ACRESCIMO}%: confira o limite no contrato.` };
+  const limite = a.limite ?? LIMITE_ACRESCIMO;
+  const passou = a.acrescimo > limite + 0.05;
+  if (!passou && a.acrescimo < avisoAPartirDe(limite)) return null;
+  return { passou, texto: `Acréscimos somam ${pct(a.acrescimo)} do valor inicial reajustado. ${passou ? "Passa de" : "Perto de"} ${pct(limite)}: confira o limite no contrato.` };
 }

@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { totaisDoContrato, type TipoDescontoContrato } from "@/lib/contratos/itens";
-import { execucaoDoContrato, type Execucao } from "@/lib/contratos/execucao";
+import { comValorGlobal, execucaoDoContrato, type Execucao } from "@/lib/contratos/execucao";
 import { contratoPublico } from "@/lib/contratos/publico-server";
 import type { ResumoAno } from "@/lib/contratos/parcela";
 import type { Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 type Contrato = Repeticao & {
-  id: string; status: string; dataInicio: Date; dataFim: Date | null; valorMensal: unknown; descontoTipo: TipoDescontoContrato | null; desconto: unknown;
+  id: string; status: string; dataInicio: Date; dataFim: Date | null; valorMensal: unknown; valorGlobal?: unknown; descontoTipo: TipoDescontoContrato | null; desconto: unknown;
   itens: { quantidade: unknown; valorUnitario: unknown }[]; cliente: { orgaoPublico: boolean };
 };
 
@@ -20,7 +20,7 @@ export async function execucaoParaVer(empresaId: string, c: Contrato, porAno: re
   const faturadas = contas.filter((x) => x.status !== "PREVISTO" && x.status !== "CANCELADO");
   const chaves = new Set(faturadas.map((x) => `${x.refAno}-${x.refMes}`));
   const abertas = contas.filter((x) => x.status === "PREVISTO").reduce((s, x) => s + Number(x.valor), 0);
-  return execucaoDoContrato({
+  return comValorGlobal(execucaoDoContrato({
     ...c, valorMensal: Number(c.valorMensal ?? 0),
     descontoMensal: totaisDoContrato(c.itens.map((i) => ({ quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario) })), { tipo: c.descontoTipo, valor: c.desconto == null ? null : Number(c.desconto) }).desconto,
     recebido: porAno.reduce((s, a) => s + a.recebido, 0),
@@ -31,5 +31,5 @@ export async function execucaoParaVer(empresaId: string, c: Contrato, porAno: re
       ano: x.refAno!, mes: x.refMes!, status: x.status, valor: Number(x.valor),
       fatura: x.medicao && x.medicao.status !== "CANCELADA" ? { liquido: Number(x.medicao.valorLiquido), retencoes: Number(x.medicao.valorRetencoes), desconto: Number(x.medicao.descontoValor) } : null,
     })),
-  });
+  }), c.valorGlobal == null ? null : Number(c.valorGlobal));
 }

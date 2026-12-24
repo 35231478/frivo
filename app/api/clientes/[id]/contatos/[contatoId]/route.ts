@@ -47,7 +47,7 @@ async function repeteOutro(clienteId: string, empresaId: string, contatoId: stri
   return r ? erroNoCampo(r.campo === "e-mail" ? "email" : "telefone", mensagemContatoRepetido(r), 409) : null;
 }
 
-const ROTULOS = { nome: "Nome", cargo: "Cargo", tipo: "Tipo", telefone: "Telefone", whatsapp: "WhatsApp", email: "E-mail" };
+const ROTULOS = { nome: "Nome", cargo: "Cargo", matricula: "Matrícula", tipo: "Tipo", telefone: "Telefone", whatsapp: "WhatsApp", email: "E-mail" };
 
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();

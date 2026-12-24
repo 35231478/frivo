@@ -1,4 +1,4 @@
-import { Gauge } from "lucide-react";
+import { AlertTriangle, Gauge } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { formatarMoeda } from "@/lib/utils";
 import type { Execucao } from "@/lib/contratos/execucao";
@@ -10,7 +10,8 @@ import type { Execucao } from "@/lib/contratos/execucao";
 export function ExecucaoDoContrato({ e }: { e: Execucao }) {
   const pct = e.percentual == null ? null : e.percentual.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   const linhas: [string, string, string | null][] = [
-    ["contratado", "Valor contratado", e.contratado == null ? null : formatarMoeda(e.contratado)],
+    ["contratado", e.soma !== undefined ? "Valor global" : "Valor contratado", e.contratado == null ? null : formatarMoeda(e.contratado)],
+    ["soma", "Soma das cobranças", e.soma ? formatarMoeda(e.soma.valor) : null],
     ["faturado", "Faturado", formatarMoeda(e.faturado)],
     ["saldo", e.encerrado ? "Saldo não executado" : "Saldo a executar", e.saldo == null ? null : formatarMoeda(e.saldo)],
     ["parcelas", "Parcelas faturadas", e.parcelas.total == null ? String(e.parcelas.faturadas) : `${e.parcelas.faturadas} de ${e.parcelas.total}`],
@@ -38,6 +39,11 @@ export function ExecucaoDoContrato({ e }: { e: Execucao }) {
             </div>
           ))}
         </dl>
+        {e.soma?.passou && (
+          <p role="status" className="flex items-start gap-2 rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-soma-acima-do-global>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> As cobranças somam mais que o valor global. Confira o valor global em Editar.
+          </p>
+        )}
       </div>
     </FormSection>
   );

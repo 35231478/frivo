@@ -730,7 +730,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
                   {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
-                  <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                  <ContatosManager comMatricula={orgaoPublicoVal} clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
                     titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
                     onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                 </aside>
@@ -974,7 +974,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         <div id="contatos" className="scroll-mt-24" data-secao-contatos>
         <SecaoCadastro {...secao("contatos")} titulo="Contatos" icone={<Users className="w-4 h-4" />} selo={isEditing ? contatosAtivos.length : contatosNovos.length}>
           {isEditing ? (
-            <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+            <ContatosManager comMatricula={orgaoPublicoVal} clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
               sugestao={sugestaoContato ? { nome: watch("nome"), email: sugestaoContato.email, telefone: sugestaoContato.telefone } : null}
               prefillNonce={consultaNonce} />
           ) : (

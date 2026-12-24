@@ -50,6 +50,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { ContratoPublicoCampos, type ContatoDoOrgao } from "@/components/contratos/contrato-publico-campos";
+import { contratoEhPublico, diasDoAteste, publicoParaOFormulario, resumoDoPublico } from "@/lib/contratos/publico";
 import { comNovoValor, type Acrescimos } from "@/lib/contratos/acrescimos";
 import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
@@ -106,6 +108,9 @@ export interface ContratoComRelacoes extends SemDecimal<Contrato> {
   historicoStatus?: HistoricoStatusItem[];
   prazosAtendimento?: RegraAtendimento[];
   artItens?: { artId: string }[];
+  /** Contrato público: o fiscal e o gestor gravados */
+  fiscal?: ContatoDoOrgao | null;
+  gestor?: ContatoDoOrgao | null;
   /** Contratos (itens, 15/12): os itens de serviço gravados */
   itens?: { id: string; servicoId: string | null; descricao: string; quantidade: number | string; valorUnitario: number | string }[];
 }
@@ -162,8 +167,12 @@ interface ContratoFormProps {
   categoriaPadrao?: { nome: string } | null;
   /** D2 (como no CA): a próxima parcela prevista do contrato Ativo (null = nenhuma: o valor novo vale só para o contrato) */
   proximaParcela?: ProximaParcela | null;
-  /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto de 25%). null/ausente = particular */
+  /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto do limite). null/ausente = particular */
   acrescimos?: Acrescimos | null;
+  /** Editar: o cliente é órgão público ou o contrato nasceu de licitação (o bloco Contrato público aparece sozinho) */
+  publicoPeloCadastro?: boolean;
+  /** Editar vindo de Outras ações › Contrato público: o bloco já abre ligado */
+  ligarPublico?: boolean;
 }
 
 /**
@@ -174,7 +183,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, publicoPeloCadastro = false, ligarPublico = false, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -249,6 +258,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [salvandoValor, setSalvandoValor] = useState(false);
   const itensContrato = useMemo(() => itens.map(itemDaTabela), [itens]);
   const totaisItens = totaisDoContrato(itensContrato, desconto);
+
+  // Contrato público (número e processo no órgão, valor global, fiscal…): só aparece com órgão público, licitação ou quando a pessoa liga
+  const [publico, setPublico] = useState(() => {
+    const p = publicoParaOFormulario(base, !!modelo);
+    return ligarPublico ? { ...p, contratoPublico: true } : p;
+  });
+  const [mexeuNoPublico, setMexeuNoPublico] = useState(ligarPublico);
 
   const historicoStatus: HistoricoStatusItem[] = initialData?.historicoStatus ?? [];
 
@@ -624,6 +640,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       // D2: onde vale o valor novo (só quando a pergunta apareceu)
       ...(aplicarValor ? { aplicarValor } : {}),
       ...(isEditing && versaoAberta.current ? { versao: versaoAberta.current } : {}),
+      // Contrato particular: nada vai, e o gravado fica como está
+      ...(mostrarPublico && !soProxima ? { publico } : {}),
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -676,11 +694,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
   const proximoReajuste = (
     <ProximoReajuste
-      c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
+      c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteDataBase: publico.contratoPublico === false ? null : publico.reajusteDataBase, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
       podeDecidir={isEditing && podePerm("contratos", "editar")}
     />
   );
+
+  const peloCadastro = isEditing ? publicoPeloCadastro : !!daLicitacao || (enderecoCliente?.clienteId === clienteIdSelecionado && !!enderecoCliente.end.orgaoPublico);
+  const ehPublico = contratoEhPublico(publico.contratoPublico, peloCadastro);
+  const mostrarPublico = ehPublico || mexeuNoPublico;
+  const contatosDoOrgao = [base?.fiscal, base?.gestor].filter((c, i, l): c is ContatoDoOrgao => !!c && l.findIndex((x) => x?.id === c.id) === i);
 
   const camposItens = (
     <div className="card-padded" data-itens-do-contrato>
@@ -718,7 +741,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       )}
       {/* "Só a próxima cobrança" não muda o contrato: não é aditivo */}
       {acrescimos && aplicar !== "PROXIMA" && valorMensalNum != null && (
-        <div className="mt-3"><AvisoAcrescimo a={comNovoValor(acrescimos, Number(initialData?.valorMensal ?? 0), valorMensalNum)} /></div>
+        <div className="mt-3"><AvisoAcrescimo a={comNovoValor({ ...acrescimos, limite: publico.limiteAcrescimo ?? undefined }, Number(initialData?.valorMensal ?? 0), valorMensalNum)} /></div>
       )}
     </div>
   );
@@ -1030,6 +1053,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         </FormField>
       </BlocoRecolhido>
 
+      {mostrarPublico && (
+        <BlocoRecolhido titulo="Contrato público" aberto={ligarPublico} dado="contrato-publico" resumo={ehPublico ? resumoDoPublico(publico) : "Desligado"}>
+          <ContratoPublicoCampos clienteId={clienteIdSelecionado} valor={publico} ligado={ehPublico} somaDasCobrancas={valorTotalCalc}
+            gravados={contatosDoOrgao} comReajuste={!!watch("reajusteAtivo")} diasDePrazo={diasDoAteste(diasAposVal)} onChange={(p) => { setMexeuNoPublico(true); setPublico(p); }} />
+        </BlocoRecolhido>
+      )}
+
       {/* O que só a climatização tem: fechado para quem só quer cobrar todo mês */}
       <BlocoRecolhido titulo="Atendimento" aberto={abrirAtendimento} dado="atendimento" resumo={resumoAtendimento || "Locais, prazo, responsável técnico, ART e PMOC"}>
         <div data-campo-nome="unidadeIds" data-campo-com-erro={erros.erroDe("unidadeIds") ? "" : undefined}>
@@ -1216,7 +1246,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   <InputNumero valor={numeroDoCampo(reajustePercentualVal)} onChange={(n) => setValue("reajustePercentual", n as any, { shouldDirty: true })} placeholder="0,00" data-reajuste-percentual />
                 </FormField>
               )}
-              <FormField label="Mês de aniversário" hint="Vazio: o mês do início.">
+              <FormField label="Mês de aniversário" hint={publico.reajusteDataBase && publico.contratoPublico !== false ? "Vale a data-base, em Contrato público." : "Vazio: o mês do início."}>
                 <Select {...register("reajusteMesAniversario")} placeholder="Mês do início">
                   {Object.entries(LABELS_MES).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
                 </Select>
