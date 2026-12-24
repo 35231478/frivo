@@ -348,7 +348,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
         )}
 
         {aba === "ativas" && !busca.trim() && (
-          <dl className="border border-surface-border rounded-lg text-sm" data-rodape-contas>
+          <dl className="border border-surface-border rounded-lg text-sm [&_dd]:whitespace-nowrap" data-rodape-contas>
             {([["bancos", "Em bancos"], ["caixinha", "Em caixinha"], ["cartoes", "Cartões de crédito"]] as const).filter(([g]) => grupos[g].quantas > 0).map(([g, rotulo]) => (
               <div key={g} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-grupo={g}>
                 <dt className="text-ink-muted">{rotulo} <span className="text-xs text-ink-subtle">({grupos[g].quantas})</span></dt>

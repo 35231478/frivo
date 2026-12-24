@@ -91,14 +91,14 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
         <span className="text-ink-subtle font-normal truncate" title={conta.nome}>{conta.nome}</span>
       </h1>
 
-      <div className="card p-4 space-y-4">
+      <div className="card p-4 space-y-4 max-md:space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="block">
+          <div className="flex flex-wrap items-end gap-2 max-md:w-full max-md:flex-nowrap">
+            <label className="block max-md:flex-1 max-md:min-w-0">
               <span className="block text-sm font-medium text-ink mb-1">Conta</span>
-              <span className="relative inline-flex">
+              <span className="relative inline-flex max-md:w-full">
                 <select value={conta.id} onChange={(e) => trocarConta(e.target.value)} aria-label="Conta" data-seletor-conta
-                  className="appearance-none h-10 pl-3 pr-9 min-w-[14rem] rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500">
+                  className="appearance-none h-10 pl-3 pr-9 min-w-[14rem] max-md:min-w-0 max-md:w-full rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500">
                   {contas.map((c) => <option key={c.id} value={c.id}>{c.ativo ? c.nome : `${c.nome} (inativa)`}</option>)}
                 </select>
                 <ChevronDown className="w-4 h-4 text-ink-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
@@ -106,7 +106,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
             </label>
             {(podeEditar || janelas) && (
               <MenuAcoes rotulo="Ações da conta" largura="min-w-64" dadosGatilho={{ "data-acoes-conta": "menu" }} classeGatilho={`${botao} h-10`}
-                gatilho={<>Ações da conta <ChevronDown className="w-4 h-4" /></>}>
+                gatilho={<><span>Ações<span className="max-md:sr-only"> da conta</span></span> <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>
                     {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} onClick={() => { fechar(); setEditando("conta"); }}>Editar conta e integração</ItemMenu>}
@@ -119,13 +119,14 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                         <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos ignorados</ItemMenu>
                       </>
                     )}
+                    <ItemMenu id="analise-categorias" icone={BarChart3} href={hrefAnalise} className="md:hidden">Análise por categorias</ItemMenu>
                     {podeEditar && !!conta.boleto && <ItemMenu id="configurar-boletos" icone={FileText} href={hrefSecaoConfig("banco-inter")}>Configurar boletos</ItemMenu>}
                   </>
                 )}
               </MenuAcoes>
             )}
             {/* Como no Conta Azul: ao lado de Ações da conta; abre a análise do Fluxo de caixa filtrada nesta conta e no mês */}
-            <Link href={hrefAnalise} className={`${botao} h-10`} data-analise-categorias>
+            <Link href={hrefAnalise} className={`${botao} h-10 ${podeEditar || janelas ? "max-md:hidden" : ""}`} data-analise-categorias>
               <BarChart3 className="w-4 h-4" aria-hidden /> Análise por categorias
             </Link>
           </div>
@@ -140,7 +141,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               </>
             )}
           </div>
-          <div className="flex flex-wrap justify-end gap-6">
+          <div className="flex flex-wrap justify-end gap-6 max-md:w-full max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:[&>*]:text-left max-md:[&_.justify-end]:justify-start">
             <p className="text-right" data-saldo-atual>
               <span className="block text-xs text-ink-muted">Saldo atual no Frivo</span>
               <strong className={`tabular-nums text-lg ${conta.saldo < 0 ? "text-atrasado" : "text-ink"}`}>{formatarMoeda(conta.saldo)}</strong>

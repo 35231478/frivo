@@ -49,7 +49,7 @@ export function TituloComEstrela({ id, nome, editar, children }: { id: string; n
         {children}
         <EstrelaRelatorio id={id} nome={nome} favorito={favoritos.includes(id)} alternar={alternar} />
       </div>
-      <span className="ml-1.5 max-sm:ml-0 max-sm:my-1 inline-flex items-center gap-2 flex-wrap">{href && <EditarRelatorio href={href} />}<SalvarPersonalizado nome={nome} /></span>
+      <span className="ml-1.5 max-sm:ml-0 max-sm:my-1 inline-flex items-center gap-2 flex-wrap" data-acoes-titulo>{href && <EditarRelatorio href={href} />}<SalvarPersonalizado nome={nome} /></span>
     </div>
   );
 }

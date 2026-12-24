@@ -429,10 +429,10 @@ function ContasReceberCorpo({
       <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
       {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a receber" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de empurrar a página para o lado */}
-      <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
+      <div className="flex flex-wrap max-md:flex-nowrap items-center justify-between gap-3" data-topo-lista>
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
         <h1 className="page-title min-w-0 lg:truncate">Contas a receber</h1>
-        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
+        <div className="flex flex-wrap max-md:flex-nowrap max-md:shrink-0 items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
           {podeFaturarMes && (
@@ -473,7 +473,7 @@ function ContasReceberCorpo({
             {sincroniza && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden" data-menu-topo-celular>
+          <div className="md:hidden order-first" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
