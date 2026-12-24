@@ -259,7 +259,7 @@ describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQ
     const n = String((await integ()).nossoNumeroProximo).padStart(8, "0");
     falharProximaEmissaoSimulada(falha);
     const r = await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
-    expect([r.status, r.json.erro]).toEqual([502, `${causa} Antes de emitir de novo, conferir no Itaú se saiu o boleto de nosso número ${n}.`]);
+    expect([r.status, r.json.erro]).toEqual([502, `${causa} Antes de emitir de novo, confira no Itaú se saiu o boleto de nosso número ${n}.`]);
     expect((await conta(id)).boletoStatus).toBeNull();
     expect((await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) })).status).toBe(201);
   });

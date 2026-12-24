@@ -24,7 +24,7 @@ import {
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
 
 /** Sem resposta e sem aparecer na consulta: o que conferir antes de tentar de novo (a nova tentativa leva outro número) */
-const PODE_TER_SAIDO = "Antes de emitir de novo, conferir no Itaú se saiu o boleto de nosso número";
+const PODE_TER_SAIDO = "Antes de emitir de novo, confira no Itaú se saiu o boleto de nosso número";
 export const textoPodeTerSaido = (nossoNumero: string) => `${PODE_TER_SAIDO} ${nossoNumero}.`;
 /** O erro pede essa conferência: nenhuma rotina emite de novo sozinha */
 export const boletoItauPodeTerSaido = (erro: string | null | undefined) => !!erro?.includes(PODE_TER_SAIDO);
