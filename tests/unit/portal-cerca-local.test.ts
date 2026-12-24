@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  contatoVeLocal, dentroDoLocal, escopoDoCadastro, escopoDoContrato, escopoDoLocal, locaisDoContato, permissoesDoPapel,
+  contatoVeLocal, dentroDoLocal, escopoDoCadastro, escopoDoContrato, escopoDoLocal, escopoDoRelatorioDoContrato, locaisDoContato, permissoesDoPapel,
 } from "@/lib/portal/escopo-local";
 
 const RAIZ = join(__dirname, "../..");
@@ -60,7 +60,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/pmocs/[id]/documento/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
   "app/api/portal/pmocs/[id]/relatorio-mensal/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404 (o registro do mês, fiscalização)" },
   "app/api/portal/laudos/[id]/arquivo/route.ts": { usa: ["g.locais"], por: "o laudo de outro local é 404" },
-  "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoContrato(g.contato)"], por: "o contrato que cobre outro local é 404 (decisão 7)" },
+  "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoRelatorioDoContrato(g.contato, localId)"], por: "no contrato que cobre outro local, só o relatório do local dele; o inteiro e o de outro são 404" },
   "app/api/portal/obras/[id]/relatorio/route.ts": { usa: ["obraDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/obras/[id]/documentos/[documentoId]/route.ts": { usa: ["documentoDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/reclamacoes/route.ts": { usa: ["locaisDoContato(sessao.user)", "sessao.user.localPadrao"], por: "reclama só dos locais do contato" },
@@ -157,6 +157,13 @@ describe("regras do escopo por papel (lib/portal/escopo-local)", () => {
   it("contrato: o Usuário de local vê só o que cobre apenas os locais dele", () => {
     expect(escopoDoContrato(carlos)).toEqual({});
     expect(escopoDoContrato(rui)).toEqual({ unidades: { some: { unidadeId: { in: ["sul"] } }, every: { unidadeId: { in: ["sul"] } } } });
+  });
+
+  it("relatório mensal: no contrato que cobre outros locais, o Usuário de local só passa com o local dele", () => {
+    const doLocal = { unidades: { some: { unidadeId: { in: ["sul"] } } } };
+    expect(escopoDoRelatorioDoContrato(rui, "sul")).toEqual(doLocal);
+    for (const outro of ["norte", "", null, undefined]) expect(escopoDoRelatorioDoContrato(rui, outro), String(outro)).toEqual(escopoDoContrato(rui));
+    expect(escopoDoRelatorioDoContrato(carlos, "norte")).toEqual({});
   });
 
   it("permissões: o Usuário de local perde as do cliente inteiro; os outros ficam como estão", () => {
