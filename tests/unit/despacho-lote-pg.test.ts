@@ -5,7 +5,7 @@
  *    empresa voltam com o motivo; o dia e a hora não mudam; histórico "Técnico trocado"; competência conferida;
  *  - chuva: "Remarcar" para outro dia na hora de cada uma; o e-mail "Visita remarcada" ao cliente, com o resultado no
  *    Histórico (avisado ou o motivo); o conflito de horário volta e só move com a confirmação;
- *  - sem horário marcado pede a hora; sem "ordens › editar", 403;
+ *  - a visita sem hora muda de dia e segue sem hora; sem "ordens › editar", 403;
  *  - "Passou do horário": hoje, com a hora já passada e sem início.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run tests/unit/despacho-lote-pg
  */
@@ -312,9 +312,24 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect((await historico(a))[0].detalhes).toMatch(/com conflito confirmado/);
   });
 
-  it("sem horário marcado pede a hora; sem dia, recusa; sem ordens › editar, 403", async () => {
+  it("D-65: a visita sem hora muda de dia e segue sem hora, junto com a que tem hora; o e-mail e o Histórico dizem só o dia", async () => {
+    const semHora = await visita({ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true, duracaoMin: 60 });
+    const v9 = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    await visita({ tecnicoId: "tAna", dataAgendada: br("12:00", AMANHA), duracaoMin: 60 }); // meio-dia ocupado: sem hora não disputa
+    const r = await lote({ acao: "remarcar", ids: [semHora, v9], dia: AMANHA, avisarClientes: true });
+    expect(r.json.itens.map((i: any) => i.ok)).toEqual([true, true]);
+    const ler = (id: string) => prisma.atividadeOs.findUnique({ where: { id }, select: { dataAgendada: true, semHorario: true, tecnicoId: true } });
+    expect(await ler(semHora)).toEqual({ dataAgendada: br("12:00", AMANHA), semHorario: true, tecnicoId: "tAna" });
+    expect(await ler(v9)).toEqual({ dataAgendada: br("09:00", AMANHA), semHorario: false, tecnicoId: "tAna" });
+    expect((await historico(semHora))[0].detalhes).toBe("Movida para 16/03/2027 sem hora marcada pela lista de Atividades");
+    expect(emails.enviados.map((e: any) => e.variaveis.data_visita).sort()).toEqual(["terça-feira, 16/03/2027", "terça-feira, 16/03/2027 às 09:00"]);
+    // Com a hora escolhida, passa a ter hora
+    expect((await lote({ acao: "remarcar", ids: [semHora], dia: AMANHA, hora: "15:00" })).json.itens[0].ok).toBe(true);
+    expect(await ler(semHora)).toMatchObject({ dataAgendada: br("15:00", AMANHA), semHorario: false });
+  });
+
+  it("sem dia, recusa; sem ordens › editar, 403", async () => {
     const semHora = await visita({ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true });
-    expect((await lote({ acao: "remarcar", ids: [semHora], dia: AMANHA })).json.itens[0]).toMatchObject({ ok: false, motivo: "Sem horário marcado: informe a hora." });
     expect((await lote({ acao: "remarcar", ids: [semHora], dia: AMANHA, hora: "09:00" })).json.itens[0].ok).toBe(true);
     expect((await lote({ acao: "remarcar", ids: [semHora] })).status).toBe(400);
     como(montarPermissoes({ ordens: ["visualizar"] }));
