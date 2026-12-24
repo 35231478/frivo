@@ -6,7 +6,7 @@
  *  - nasce vazia (sem cidade no serviço, vale o de sempre: nada muda para ninguém);
  *  - é idempotente (roda três vezes, com cidade gravada, sem erro e sem mudar nada);
  *  - a mesma cidade não entra duas vezes no serviço (entra em outro); apagar o serviço ou a empresa leva as dele;
- *  - dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`).
+ *  - com o SQL do INSS por cidade, dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`).
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/sql-servico-municipios
  */
@@ -19,6 +19,8 @@ const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 60_000 });
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-06-30_servico_municipios.sql");
+/** O que veio depois na mesma tabela (INSS por cidade): entra só na comparação com o Prisma */
+const DEPOIS = path.join(RAIZ, "prisma/sql/2027-07-14_servico_municipio_inss.sql");
 const SCHEMA = `teste_sql_serv_mun_${process.pid}`;
 const PRISMA = `teste_sql_serv_mun_prisma_${process.pid}`;
 const T = "servico_municipios";
@@ -110,6 +112,7 @@ describe.skipIf(!URL)("SQL de produção: impostos por cidade no serviço (Postg
   it("dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`)", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    psql(["-f", DEPOIS]);
     expect(colunas(SCHEMA, T)).toBe(colunas(PRISMA, T));
     expect(indices(SCHEMA, T)).toBe(indices(PRISMA, T));
     expect(chaves(SCHEMA, T)).toBe(chaves(PRISMA, T));

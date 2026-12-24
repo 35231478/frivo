@@ -1,64 +1,58 @@
 "use client";
 
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { PieChart } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { serieGrafico } from "@/lib/ui/tokens";
-import { LADOS_ANALISE, ROTULO_LADO, hrefCategoriaNoExtrato, type ItemCategoria, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
+import { valorSemMoeda } from "@/lib/planilha";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { BASE_ANALISE, hrefDaCategoria, situacaoTotal, type ItemCategoria } from "@/lib/financeiro/analise-categorias";
+import { AJUDA_BASE, ROTULO_SITUACAO_VALOR, SITUACOES, type ValoresSituacao } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { SEM, type FiltroMontado } from "@/lib/relatorios/montador";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { SeletorContas } from "@/components/financeiro/seletor-contas";
-import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { CabecalhoRelatorio, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { AbrirNivel, BotaoNiveis } from "@/components/relatorios/abrir-nivel";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface AnaliseCategoriasViewProps {
   periodo: PeriodoTela;
   dias: { de: string; ate: string };
-  lado: LadoAnalise;
+  base: Base;
+  filtros: FiltroMontado[];
   receitas: ItemCategoria[];
   despesas: ItemCategoria[];
   totalReceitas: number;
   totalDespesas: number;
   resultado: number;
-  contas: { id: string; nome: string }[];
-  escolhidas: string[];
-  contasParam: string;
 }
 
 /**
- * Análise por categorias (docs/fluxo-extrato/proposta.md, Parte 4.3), o relatório avançado do fluxo de caixa. Sem o
- * print do Conta Azul: feita pelo rascunho, no padrão dele. O período, as contas e Realizado ou Previsto; as
- * receitas e as despesas por categoria, a maior primeiro, com a parte de cada uma no total; o resultado do período.
- * Cada categoria abre o extrato filtrado nela.
+ * Análise por categorias (docs/fluxo-extrato/proposta.md, Parte 4.3; Conta Azul, linhas 155 a 161): o período, a data que
+ * vale e as pílulas; as receitas e as despesas por categoria, a maior primeiro, com o em aberto, o vencido, o baixado e a
+ * parte de cada uma no total. Cada categoria abre por centro de custo, e o nome leva à lista de onde o valor veio.
  */
 export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
-  const router = useRouter();
-  const navegar = (m: Record<string, string | null>) => {
-    const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-    for (const [k, v] of Object.entries(m)) { if (v === null || v === "") q.delete(k); else q.set(k, v); }
-    const s = q.toString();
-    router.push(`/financeiro/fluxo-caixa/categorias${s ? `?${s}` : ""}`);
-  };
+  const ir = useNavegarRelatorio("/financeiro/fluxo-caixa/categorias");
+  // A escolha nova tira o parâmetro antigo do mesmo filtro (o Previsto e a lista de contas)
+  const navegar = (m: Record<string, string | null>) => ir({ ...m, ...("base" in m && { lado: null }), ...("f_conta" in m && { contas: null }) });
   const consulta = useSearchParams();
   const exportar = (formato: string) => `/api/financeiro/fluxo-caixa/exportar?${new URLSearchParams({ ...Object.fromEntries(consulta ?? []), visao: "categorias", formato })}`;
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="analise-categorias" icone={<PieChart className="w-5 h-5 text-ink-muted" />} titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
+      <CabecalhoRelatorio id="analise-categorias" titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-analise>
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} />
-        <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
-        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border sm:ml-auto" role="group" aria-label="Previsto ou realizado" data-lado-analise>
-          {LADOS_ANALISE.map((l) => (
-            <button key={l} type="button" onClick={() => navegar({ lado: l === "previsto" ? "previsto" : null })} aria-pressed={p.lado === l} data-lado={l}
-              className={cn("px-3 py-1.5 text-sm font-medium rounded-md transition-colors", p.lado === l ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
-              {ROTULO_LADO[l]}
-            </button>
-          ))}
-        </div>
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
+        <FiltrarPeriodoPor base={p.base} padrao={BASE_ANALISE} navegar={navegar} />
       </div>
+
+      <FaixaPilulas filtros={p.filtros} navegar={navegar} />
 
       <div className="grid gap-3 md:grid-cols-3" data-resumo-analise>
         <Numero rotulo="Receitas" valor={p.totalReceitas} dado="receitas" />
@@ -66,10 +60,8 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
         <Numero rotulo="Resultado" valor={p.resultado} dado="resultado" destaque />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Secao titulo="Receitas por categoria" itens={p.receitas} total={p.totalReceitas} cor={serieGrafico.serie1} tipo="ENTRADA" p={p} />
-        <Secao titulo="Despesas por categoria" itens={p.despesas} total={p.totalDespesas} cor={serieGrafico.serie2} tipo="SAIDA" p={p} />
-      </div>
+      <Secao titulo="Receitas por categoria" itens={p.receitas} total={p.totalReceitas} tipo="ENTRADA" p={p} />
+      <Secao titulo="Despesas por categoria" itens={p.despesas} total={p.totalDespesas} tipo="SAIDA" p={p} />
     </div>
   );
 }
@@ -83,43 +75,78 @@ function Numero({ rotulo, valor, dado, destaque }: { rotulo: string; valor: numb
   );
 }
 
-function Secao({ titulo, itens, total, cor, tipo, p }: {
-  titulo: string; itens: ItemCategoria[]; total: number; cor: string; tipo: "ENTRADA" | "SAIDA"; p: AnaliseCategoriasViewProps;
-}) {
-  const maior = Math.max(...itens.map((i) => i.valor), 0) || 1;
+const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
+const nome = "sticky left-0 z-10 bg-white text-left py-2 max-sm:text-xs";
+
+function Secao({ titulo, itens, total, tipo, p }: { titulo: string; itens: ItemCategoria[]; total: number; tipo: "ENTRADA" | "SAIDA"; p: AnaliseCategoriasViewProps }) {
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
+  const alternar = (id: string) => setAbertas((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
+  const niveis = { algumAberto: abertas.size > 0, expandir: () => setAbertas(new Set(itens.map((i) => i.nome))), recolher: () => setAbertas(new Set()) };
+  const quadro = useQuadroRelatorio({ titulo, niveis: itens.length ? niveis : undefined });
+  const soma = situacaoTotal(itens), colunas = SITUACOES.filter((k) => k !== "perda" || soma.perda !== 0);
+  // A lista de destino filtra uma conta e a categoria; com outra pílula marcada, o total dela seria outro
+  const marcados = p.filtros.filter((f) => f.marcados), conta = marcados.find((f) => f.id === "conta")?.marcados;
+  const abre = marcados.every((f) => f.id === "conta" || f.id === "categoria");
+  const link = (i: ItemCategoria) => (abre ? hrefDaCategoria(i, tipo, { ...p.dias, base: p.base, conta: conta?.map((c) => (c === SEM && p.base === "baixa" ? CONTA_EM_BRANCO : c)).join(",") }) : null);
+  const celulas = (x: { valor: number; percentual: number; situacao: ValoresSituacao }) => (
+    <>
+      {colunas.map((k) => <td key={k} className={cn(td, k === "vencido" && x.situacao.vencido ? "text-atrasado" : "text-ink-muted")} data-valor={k}>{valorSemMoeda(x.situacao[k])}</td>)}
+      <td className={cn(td, "bg-surface-alt/40 font-medium text-ink")} data-valor="total">{valorSemMoeda(x.valor)}</td>
+      <td className={cn(td, "text-ink-muted")} data-valor="percentual">{x.percentual.toLocaleString("pt-BR")}%</td>
+    </>
+  );
   return (
-    <section id={tipo === "ENTRADA" ? "receitas" : "despesas"} className="card overflow-hidden scroll-mt-4" data-secao-analise={tipo === "ENTRADA" ? "receitas" : "despesas"}>
-      <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
-        <h2 className="text-sm font-semibold text-ink flex items-center gap-2"><PieChart className="w-4 h-4 text-ink-muted" /> {titulo}</h2>
-        <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(total)}</span>
-      </header>
-      {itens.length === 0 ? (
-        <SemResultado compacto periodo frase="Nenhum lançamento no período." data-secao-vazia />
-      ) : (
-        <ul className="divide-y divide-surface-border">
-          {itens.map((i) => {
-            const href = hrefCategoriaNoExtrato(i, tipo, { ...p.dias, contas: p.contasParam || null, lado: p.lado });
-            const corpo = (
-              <>
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="min-w-0 text-ink sm:truncate" title={i.nome}>{i.nome}</span>
-                  <span className="shrink-0 tabular-nums text-ink"><span className="text-ink-muted mr-2">{i.percentual.toLocaleString("pt-BR")}%</span>{formatarMoeda(i.valor)}</span>
-                </div>
-                <div className="mt-1.5 h-2 rounded-full bg-surface-alt overflow-hidden" aria-hidden>
-                  <div className="h-full rounded-full" style={{ width: `${(i.valor / maior) * 100}%`, background: cor }} />
-                </div>
-              </>
-            );
-            return (
-              <li key={i.nome} data-categoria-analise={i.nome}>
-                {href
-                  ? <Link href={href} className="block px-4 py-2.5 hover:bg-surface-alt/60" title={`${i.quantidade} ${i.quantidade === 1 ? "lançamento" : "lançamentos"}`}>{corpo}</Link>
-                  : <div className="px-4 py-2.5" title={`${i.quantidade} ${i.quantidade === 1 ? "lançamento" : "lançamentos"}`}>{corpo}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <section id={tipo === "ENTRADA" ? "receitas" : "despesas"} className="scroll-mt-4" data-secao-analise={tipo === "ENTRADA" ? "receitas" : "despesas"}>
+      <div {...quadro.cartao}>
+        <header className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
+          <h2 className="text-sm font-semibold text-ink">{titulo}</h2>
+          {itens.length > 0 && <BotaoNiveis {...niveis} />}
+        </header>
+        {itens.length === 0 ? (
+          <SemResultado compacto periodo frase="Nenhum lançamento no período." data-secao-vazia />
+        ) : (
+          <>
+            {quadro.barra}
+            <div {...quadro.rolagem}>
+              <table className="min-w-full text-sm">
+                <thead className="bg-surface-alt/60 text-xs text-ink-muted">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[280px]">Categoria e centro de custo</th>
+                    {[...colunas.map((k) => ROTULO_SITUACAO_VALOR[k]), "Total", "%"].map((t) => <th key={t} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{t}</th>)}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-border">
+                  {itens.map((i) => {
+                    const href = link(i), aberta = abertas.has(i.nome);
+                    return (
+                      <Fragment key={i.nome}>
+                        <tr className="hover:bg-surface-alt/40" data-categoria-analise={i.nome}>
+                          <th scope="row" className={cn(nome, "px-3 font-medium text-ink")}>
+                            <AbrirNivel aberto={aberta} nome={i.nome} aoAlternar={() => alternar(i.nome)}>
+                              {href ? <Link href={href} className="hover:text-acento hover:underline" title={`${i.quantidade} ${i.quantidade === 1 ? "lançamento" : "lançamentos"}`}>{i.nome}</Link> : i.nome}
+                            </AbrirNivel>
+                          </th>
+                          {celulas(i)}
+                        </tr>
+                        {aberta && i.centros.map((c) => (
+                          <tr key={c.centroId ?? "sem"} className="hover:bg-surface-alt/40" data-centro-analise={c.nome}>
+                            <th scope="row" className={cn(nome, "pl-9 pr-3 font-normal text-ink-muted")}>{c.nome}</th>
+                            {celulas(c)}
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                  <tr className="bg-surface-alt/60 font-semibold" data-categoria-analise="total">
+                    <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:text-xs">Total</th>
+                    {celulas({ valor: total, percentual: total ? 100 : 0, situacao: soma })}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

@@ -3,7 +3,7 @@
  *  - o frete entra no total, na cobrança (linha de produto) e na proposta da NF-e; editar troca, zero tira, ausente mantém;
  *  - o número pode ser trocado enquanto o registro é rascunho; repetido é recusado, e a sequência continua dele;
  *  - orçamento aprovado depois do primeiro vencimento escolhido: a cobrança não nasce vencida;
- *  - excluir em lote: só o rascunho nunca enviado, com a permissão; imprimir em lote: só os da empresa, sem os cancelados;
+ *  - excluir em lote: o aprovado fica, e pede a permissão; imprimir em lote: só os da empresa, sem os cancelados;
  *  - o SQL de produção roda duas vezes no banco sem erro.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/postgres" npx vitest run tests/unit/venda-frete-numero-pg
  */
@@ -154,9 +154,10 @@ describe.skipIf(!URL_PG)("Frete, número, imprimir e excluir em lote (PostgreSQL
     expect(dia(c.dataVencimento)! >= hoje).toBe(true);
   });
 
-  it("excluir em lote: só o rascunho nunca enviado; sem a permissão, 403 e nada sai", async () => {
+  it("excluir em lote: o enviado sai e o aprovado fica; sem a permissão, 403 e nada sai", async () => {
     const [a, b] = [(await criar()).json.id, (await criar()).json.id];
-    await prisma.orcamento.update({ where: { id: b }, data: { status: "ENVIADO", enviadoEm: new Date() } });
+    await prisma.orcamento.update({ where: { id: b }, data: { status: "APROVADO", enviadoEm: new Date(), assinadoEm: new Date() } });
+    await prisma.orcamento.update({ where: { id: a }, data: { status: "ENVIADO", enviadoEm: new Date() } });
     const lote = (ids: string[]) => chamar("acoes-massa", "POST", {}, { entidade: "orcamentos", acao: "excluir", ids });
     const p = permissoesTotais() as any; p.orcamentos.excluir = false; logar(p);
     expect((await lote([a])).status).toBe(403);

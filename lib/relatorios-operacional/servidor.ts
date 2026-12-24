@@ -53,7 +53,7 @@ export async function avaliadasDaTela(ctx: ContextoRelatorio): Promise<OsAvaliad
   const { periodo, tecnicoId, tipoOsId } = ctx.filtros;
   const atividade: Prisma.AtividadeOsWhereInput[] = [
     ...(tipoOsId ? [whereTipo(tipoOsId)] : []),
-    ...(tecnicoId ? [{ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] }] : []),
+    ...(tecnicoId ? [whereColaborador(tecnicoId)] : []),
   ];
   return osAvaliadas(ctx.empresaId, { de: periodo.gte ?? undefined, ate: periodo.lt ?? undefined }, {
     AND: [whereOs(ctx), ...(atividade.length ? [{ atividades: { some: { AND: [{ status: "CONCLUIDA" as const }, ...atividade] } } }] : [])],
@@ -179,7 +179,7 @@ const SELECT_HORAS = { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_
 async function concluidasComHoras(ctx: ContextoRelatorio, colab: string | null) {
   const where = whereAtividadesRelatorio(ctx, { lista: "concluidas", em: null, tipo: null, colab });
   const atividades = await lerListaInteira((j) => prisma.atividadeOs.findMany({ where, select: SELECT_HORAS, orderBy: { id: "asc" }, ...j }), 20_000);
-  return { atividades, horas: await horasSemDobra(prisma, ctx.empresaId, atividades, ctx.agora) };
+  return { atividades, horas: await horasSemDobra(prisma, ctx.empresaId, atividades) };
 }
 
 export async function painelColaboradores(ctx: ContextoRelatorio): Promise<PainelColaboradores> {

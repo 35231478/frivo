@@ -5,6 +5,7 @@
  * um clique abre o conteúdo embaixo, sem sair da tela. O conteúdo só é montado quando a seção abre.
  * OS aberta no jeito do Field (parte 1): as outras seções viraram abas; fica "Prazos e etapas", na Geral.
  */
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { forwardRef, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ export const SecaoOsRecolhida = forwardRef<HTMLElement, {
   const corpo = `secao-os-${id}`;
   return (
     <section ref={ref} tabIndex={-1} data-secao-os={id} data-aberta={aberta ? "" : undefined}
-      className="bg-white rounded-card border border-surface-border shadow-card min-w-0 scroll-mt-4 focus:outline-none">
+      className={cn("bg-white rounded-card border border-surface-border shadow-card min-w-0 focus:outline-none", ABAIXO_DO_CABECALHO)}>
       <h2 className="m-0">
         <button type="button" onClick={onAlternar} aria-expanded={aberta} aria-controls={corpo} data-abrir-secao={id}
           className="w-full flex items-center gap-3 px-4 sm:px-5 py-3.5 text-left rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento">

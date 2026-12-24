@@ -2,6 +2,8 @@
 
 Decisão do Edione (16/12 20:15): sai o menu Medições. Entra o caminho "Faturar o mês": o usuário vê tudo o que há para cobrar na competência, agrupado por cliente, desmarca o que fica para depois e gera uma fatura por cliente. É a fatura consolidada do ServiceTitan (cada serviço continua separado dentro dela) com o faturamento de OS do Omie.
 
+Uma fatura guarda uma retenção só (uma alíquota de cada imposto). Quando as origens do cliente têm retenções diferentes (um contrato com ISS retido e outro sem), sai uma fatura para cada retenção (`lib/faturamento/separar-por-retencao.ts`).
+
 O motor não muda. A fatura continua sendo o modelo `Medicao`, com as mesmas travas contra cobrança dobrada, retenções, conta a receber, NFS-e e boleto Inter. O que muda é a tela e o caminho.
 
 ## O que o motor já tem (e onde)
