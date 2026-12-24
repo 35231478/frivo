@@ -14,9 +14,9 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
 import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
-import { mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
+import { editaReabrindo, mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
 import {
-  AVISO_VENCIDO, MOTIVO_REABRA, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento, motivoSemCompartilhar, respostaPorFora,
+  AVISO_VENCIDO, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento, motivoSemCompartilhar, respostaPorFora,
   type AbaOrcamento, type ModoPainelOrcamento,
 } from "@/lib/orcamentos/painel";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
@@ -199,8 +199,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const venda = !!topo.venda;
   const podeReabrir = pode("orcamentos", "editar") && reabrir.tipo !== "nao";
   const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
-  const motivoEditar = topo.podeEditar ? null : topo.etapa === "EXPIRADO" ? MOTIVO_REABRA
-    : topo.etapa === "RASCUNHO" ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
+  const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
   const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
