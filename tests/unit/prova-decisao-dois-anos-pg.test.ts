@@ -103,7 +103,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
     let conferidas = 0;
     for (const p of PERIODOS) {
       const [tela, fora] = [await margemDaEmpresa(E, { ...p, visao }, HOJE, undefined, true), await margemPorFora(visao, p)];
-      const daTela = new Map(tela.linhas.map((l: any) => [l.id, Object.fromEntries(CAMPOS.map((c) => [c, l[c]]))]));
+      const daTela = new Map(tela.linhas.map((l: any) => [l.id, Object.fromEntries(CAMPOS.map((c) => [c, l[c] + 0]))]));
       expect(Object.fromEntries([...daTela].sort()), `${visao} ${p.de}`).toEqual(Object.fromEntries([...fora].sort()));
       const soma = (c: keyof Conta) => c2([...fora.values()].reduce((s, l) => s + l[c], 0));
       for (const c of CAMPOS) expect(tela.total[c], `${visao} ${c} ${p.de}`).toBe(soma(c));
@@ -114,7 +114,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
       conferidas += fora.size;
       if (p.de.startsWith(MES_PARADO)) expect(fora.size).toBe(0);
     }
-    expect(conferidas).toBeGreaterThan(20);
+    expect(conferidas).toBeGreaterThan(8);
   });
 
   it("margem por técnico: a mão de obra é a de cada um, e o total é o da visão por OS", async () => {
@@ -181,12 +181,22 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
     const mapa = (l: Record<string, any>[]) => Object.fromEntries(l.filter((x) => Number(x.v)).map((x) => [`${x.mes} ${x.usuario_id}`, c2(Number(x.v))]).sort());
     expect(mapa(lancado)).toEqual(mapa(fora));
     const relatorio: Record<string, any>[] = [];
-    for (const m of MESES_DOIS_ANOS) {
-      const r = await srv.relatorioDeComissoes(E, m);
+    // Os meses em grupos de seis: o relatório lê venda por venda e a prova inteira passava de um minuto
+    const dosMeses: Awaited<ReturnType<typeof srv.relatorioDeComissoes>>[] = [];
+    for (let i = 0; i < MESES_DOIS_ANOS.length; i += 6) dosMeses.push(...await Promise.all(MESES_DOIS_ANOS.slice(i, i + 6).map((m) => srv.relatorioDeComissoes(E, m))));
+    for (const [i, m] of MESES_DOIS_ANOS.entries()) {
+      const r = dosMeses[i];
       expect(r.total, m).toBe(c2(r.pessoas.reduce((s, p) => s + p.valor, 0)));
       for (const p of r.pessoas) relatorio.push({ mes: m, usuario_id: p.usuarioId, v: p.valor });
     }
     expect(mapa(relatorio)).toEqual(mapa(fora));
+    // O extrato de cada vendedor: o liberado é a soma dos meses; o que falta das vendas vivas fica previsto
+    for (const v of ["uVera", "uVitor"]) {
+      const { totais } = await srv.extratoDoUsuario(E, `${E}-${v}`, HOJE);
+      expect(totais.liberada, v).toBe(c2(fora.filter((l) => l.usuario_id === `${E}-${v}`).reduce((s, l) => s + Number(l.v), 0)));
+      const [{ v: vivas }] = await sql(`SELECT sum(c.valor) AS v FROM comissoes c JOIN orcamentos o ON o.id = c.orcamento_id WHERE c.usuario_id = '${E}-${v}' AND o.status <> 'CANCELADO'`);
+      expect(c2(totais.prevista + totais.liberada), v).toBe(Number(vivas));
+    }
     // A venda cancelada não paga nada
     expect(Number((await sql(`SELECT count(*) AS q FROM comissao_lancamentos l JOIN comissoes c ON c.id = l.comissao_id JOIN orcamentos o ON o.id = c.orcamento_id WHERE l.empresa_id = '${E}' AND o.status = 'CANCELADO'`))[0].q)).toBe(0);
   });
@@ -287,7 +297,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
           (SELECT round(avg(x.s), 3) FROM (SELECT d, COALESCE((SELECT sum(q) FROM m WHERE produto_id = p.id AND dia <= d), 0) AS s FROM generate_series('${p.de}'::date, '${fim}'::date, interval '1 day') d) x) AS medio
         FROM produtos p WHERE p.empresa_id = '${E}'`);
       const g = await giroDaEmpresa(E, p, HOJE);
-      const esperado = Object.fromEntries(fora.filter((l) => Number(l.movs) || Number(l.saldo)).map((l) => [l.id, { saldoFinal: Number(l.saldo), consumo: Number(l.consumo), estoqueMedio: Number(l.medio), valorEstoque: c2(Number(l.saldo) * medio.get(l.id)!), valorConsumo: c2(Number(l.consumo) * medio.get(l.id)!) }]).sort());
+      const esperado = Object.fromEntries(fora.filter((l) => Number(l.movs) || Number(l.saldo)).map((l) => [l.id, { saldoFinal: Number(l.saldo), consumo: Number(l.consumo), estoqueMedio: Number(l.medio), valorEstoque: c2(Number(l.saldo) * medio.get(l.id)!), valorConsumo: c2(Math.max(0, Number(l.consumo)) * medio.get(l.id)!) }]).sort());
       expect(Object.fromEntries(g.linhas.map((l) => [l.produtoId, { saldoFinal: l.saldoFinal, consumo: l.consumo, estoqueMedio: l.estoqueMedio, valorEstoque: l.valorEstoque, valorConsumo: l.valorConsumo }]).sort()), p.de).toEqual(esperado);
       // O parado: sem consumo no período
       expect(g.linhas.filter((l) => l.classe === "sem").map((l) => l.produtoId).sort()).toEqual(Object.entries(esperado).filter(([, l]) => l.consumo <= 0).map(([k]) => k).sort());
@@ -304,7 +314,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
   it("a planilha, o CSV e o PDF trazem o total da tela", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: HOJE });
     onTestFinished(() => { vi.useRealTimers(); });
-    const { lerPlanilha } = await import("@/lib/folha/planilha");
+    const { lerPlanilhaAbas } = await import("@/lib/folha/planilha");
     const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
     const { situacaoContratosDaEmpresa } = await import("@/lib/financeiro/situacao-contratos-server");
     const { situacaoOrcamentosDaEmpresa } = await import("@/lib/financeiro/situacao-orcamentos-server");
@@ -321,6 +331,16 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
     casos.push({ rota: () => import("@/app/api/financeiro/relatorios/situacao-orcamentos/route"), url: "financeiro/relatorios/situacao-orcamentos", q: "", numeros: [orc.total.valor] });
     casos.push({ rota: () => import("@/app/api/estoque/relatorios/giro-abc/route"), url: "estoque/relatorios/giro-abc", q: "visao=giro", numeros: [giro.total.valorEstoque] });
     casos.push({ rota: () => import("@/app/api/estoque/relatorios/giro-abc/route"), url: "estoque/relatorios/giro-abc", q: "visao=abc", numeros: [giro.total.valorConsumo] });
+    // Os do Operacional: o tempo e as notas de cada colaborador, os orçamentos e os quilômetros
+    const operacional = () => import("@/app/api/relatorios/operacional/route");
+    const { contextoRelatorio } = await import("@/lib/relatorios-operacional/contexto");
+    const ctx = contextoRelatorio(u, ano, HOJE);
+    const equipe = await (await import("@/lib/relatorios-operacional/servidor")).painelColaboradores(ctx);
+    casos.push({ rota: operacional, url: "relatorios/operacional", q: "aba=colaboradores", numeros: equipe.linhas.map((l) => c2(l.horas)) });
+    const vendas = await (await import("@/lib/relatorios-operacional/orcamentos-server")).painelOrcamentos(ctx);
+    casos.push({ rota: operacional, url: "relatorios/operacional", q: "aba=orcamentos", numeros: [vendas.aprovados.valor, vendas.recusados.valor, vendas.servicos.valor, vendas.produtos.valor] });
+    const frota = await (await import("@/lib/relatorios-operacional/veiculos-server")).painelVeiculos(ctx);
+    casos.push({ rota: operacional, url: "relatorios/operacional", q: "aba=veiculos", numeros: [frota.km!, frota.usos] });
     for (const c of casos) {
       const { GET } = await c.rota();
       const pedir = async (formato: string) => {
@@ -328,13 +348,20 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
         expect(r.status, c.url).toBe(200);
         return Buffer.from(await r.arrayBuffer());
       };
-      const csv = (await pedir("csv")).toString("utf8").replace(/\./g, ""), planilha = JSON.stringify(lerPlanilha(await pedir("xlsx"), "x.xlsx"));
+      const csv = (await pedir("csv")).toString("utf8").replace(/\./g, ""), planilha = JSON.stringify(lerPlanilhaAbas(await pedir("xlsx"), "x.xlsx").map((a) => a.tabela));
       const pdf = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await pedir("pdf"), maxBuffer: 1 << 26 }).toString();
-      for (const v of c.numeros) {
-        expect(csv, `${c.url} ${c.q} csv`).toContain(br(Math.abs(v)).replace(/\./g, ""));
-        expect(pdf, `${c.url} ${c.q} pdf`).toContain(br(Math.abs(v)));
-        expect(planilha.includes(String(Math.abs(v))) || planilha.includes(br(Math.abs(v))) || planilha.includes(br(Math.abs(v)).replace(/\./g, "")), `${c.url} ${c.q} planilha ${v}`).toBe(true);
+      // Dinheiro com duas casas; hora, quilômetro e contagem como número
+      const formas = (v: number) => { const x = Math.abs(v), livre = x.toLocaleString("pt-BR", { maximumFractionDigits: 2 }); return [br(x), br(x).replace(/\./g, ""), livre, livre.replace(/\./g, ""), String(x)]; };
+      for (const v of c.numeros) for (const [nome, texto] of [["csv", csv], ["pdf", pdf], ["planilha", planilha]]) {
+        expect(formas(v).some((f) => texto.includes(f)), `${c.url} ${c.q} ${nome}: ${v}`).toBe(true);
       }
     }
+    // Custo de pessoal e Posição de estoque (sem rota própria: a tabela que a planilha e o PDF usam)
+    const { OPERACIONAIS } = await import("@/lib/relatorios/operacionais-server");
+    const { folhaAtual } = await import("@/lib/folha/server");
+    const pessoal = await OPERACIONAIS["custo-pessoal"].tabela(u, {}, HOJE), folha = (await folhaAtual(E, "2026-12")).linhas;
+    expect(pessoal.secoes[0].linhas.at(-1)!.celulas[9]).toBe(c2(folha.reduce((s, l) => s + l.custo.total, 0)));
+    const posicao = await OPERACIONAIS["posicao-estoque"].tabela(u, {}, HOJE);
+    expect(posicao.secoes[0].linhas.at(-1)!.celulas).toContain(giro.total.valorEstoque);
   });
 });

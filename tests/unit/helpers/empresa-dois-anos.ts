@@ -190,7 +190,7 @@ export async function montarEmpresaDoisAnos(prisma: PrismaClient, empresaId: str
           if (mov.some((m) => m.refId === oid && m.produtoId === id(p))) continue;
           const q = s.int(1, 16) / 4;
           mov.push({ produtoId: id(p), data: hora(vaga.d, ini), tipo: "SAIDA", origem: "OS", quantidade: -q, refId: oid, custoUnitario: null });
-          if (cancelada || s.chance(0.08)) mov.push({ produtoId: id(p), data: new Date(hora(vaga.d, ini).getTime() + s.int(1, 20) * 86_400_000), tipo: "SAIDA", origem: "OS", quantidade: q, refId: oid, custoUnitario: null });
+          if (cancelada || s.chance(0.08)) mov.push({ produtoId: id(p), data: new Date(hora(vaga.d, ini).getTime() + (mes === "2025-07" || mes === "2026-12" ? 0.1 : s.int(1, 20)) * 86_400_000), tipo: "SAIDA", origem: "OS", quantidade: q, refId: oid, custoUnitario: null });
         }
         // Despesa de campo: do bolso do técnico vira reembolso (uma conta a pagar); só a aprovada é custo
         if (!cancelada && s.chance(0.35)) {
