@@ -197,7 +197,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
     if ("motivo" in dest) { status = "SEM_DESTINO"; detalhe = dest.motivo; }
     else if (!(await emailConfigAtiva(empresaId))) { status = "INDISPONIVEL"; detalhe = MOTIVO_EMPRESA_SEM_EMAIL; }
     else {
-      let envio: { ok: boolean; erro?: string };
+      let envio: Awaited<ReturnType<typeof enviarEmail>>;
       try {
         envio = await enviarEmail(empresaId, {
           tipo: TEMPLATE_AVISO[d.evento], para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
@@ -207,7 +207,8 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
         console.error("[aviso ao cliente] falha ao enviar o e-mail", e);
         envio = { ok: false, erro: "erro inesperado" };
       }
-      if (envio.ok) { status = "ENVIADO"; para = dest.para; }
+      if (envio.ok) { status = "ENVIADO"; para = envio.para ?? dest.para; }
+      else if (envio.semDestinatario) { status = "SEM_DESTINO"; detalhe = envio.erro ?? null; }
       else { status = "INDISPONIVEL"; detalhe = `${PREFIXO_FALHA_ENVIO}: ${envio.erro ?? "sem detalhe"}`; }
     }
   }

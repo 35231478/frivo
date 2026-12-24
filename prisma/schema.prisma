@@ -631,6 +631,7 @@ model Empresa {
   fornecedores            Fornecedor[]
   emailTemplates          EmailTemplate[]
   emailLogs               EmailLog[]
+  avisosParados           AvisoParado[]
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
@@ -1344,6 +1345,22 @@ model EmailTemplate {
 
   @@unique([empresaId, tipo])
   @@map("email_templates")
+}
+
+/// O cliente parou de receber um aviso opcional por e-mail (link do rodapé ou Minha conta do portal). A linha existe = parou
+model AvisoParado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  /// Sempre em minúsculas
+  email     String
+  /// VISITA | ORCAMENTO | VENCIMENTO | PAGAMENTO | PEDIDO
+  grupo     String
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, email, grupo])
+  @@map("avisos_parados")
 }
 
 model EmailLog {

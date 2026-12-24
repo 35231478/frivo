@@ -316,7 +316,7 @@ export function quadroDeValores(valores?: readonly { rotulo: string; valor: stri
  *  - `cor`: a cor da empresa (a do portal) no cabeçalho e no botão; sem ela, o acento do sistema;
  *  - `logoSrc`: o endereço do logo (no envio, `cid:logo-empresa`); só a altura é fixa, o logo retangular não deforma.
  */
-export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: string; botaoLabel?: string; botaoUrl?: string; cor?: string | null; logoSrc?: string | null }): string {
+export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: string; botaoLabel?: string; botaoUrl?: string; cor?: string | null; logoSrc?: string | null; pararUrl?: string | null }): string {
   const { empresa, corpoHtml, botaoLabel, botaoUrl } = opts;
   const cor = opts.cor && /^#[0-9a-f]{6}$/i.test(opts.cor) ? opts.cor : acento.DEFAULT;
   const nome = escaparHtml(empresa.nome);
@@ -330,6 +330,8 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
     : "";
   const endereco = [empresa.endereco, empresa.cidade && `${empresa.cidade}${empresa.estado ? "/" + empresa.estado : ""}`].filter(Boolean).map((x) => escaparHtml(String(x))).join(" — ");
   const contatos = [empresa.telefone, empresa.email, empresa.site].filter(Boolean).map((x) => escaparHtml(String(x))).join(" · ");
+
+  const parar = opts.pararUrl ? `<br/><a href="${escaparHtml(opts.pararUrl)}" style="color:${neutro.secundario};text-decoration:underline;">Parar de receber estes avisos</a>` : "";
 
   // Sem "não responda": o e-mail sai com "Responder para" da empresa, e há modelos que pedem a resposta
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
@@ -345,7 +347,7 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
         </td></tr>
         <tr><td style="padding:18px 28px;background:${neutro.fundo};border-top:1px solid ${neutro.borda};font-size:12px;color:${neutro.secundario};line-height:1.5;">
           <strong style="color:${neutro.texto};">${nome}</strong><br/>
-          ${endereco ? endereco + "<br/>" : ""}${contatos}
+          ${endereco ? endereco + "<br/>" : ""}${contatos}${parar}
         </td></tr>
       </table>
     </td></tr>

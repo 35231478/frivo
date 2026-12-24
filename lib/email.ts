@@ -22,8 +22,15 @@ import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local"
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
 import { motivoNaoUsarRemetente } from "@/lib/email-remetente";
 import { amostraParaLer } from "@/lib/email-variaveis";
+import { grupoDoTipo, MSG_NINGUEM_RECEBE, semQuemParou } from "@/lib/mensagens/parar";
+import { apiDeAvisos, paginaDeAvisos, tokenDeAvisos } from "@/lib/mensagens/parar-link";
+import { quemParou } from "@/lib/mensagens/parar-server";
 
-export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
+export interface ResultadoEmail {
+  ok: boolean; erro?: string; para?: string; cc?: string[];
+  /** Ninguém para receber (inclusive quem parou de receber este aviso): não é falha do envio */
+  semDestinatario?: boolean;
+}
 
 /** O endereço do sistema (links nos e-mails que saem sem um pedido do navegador, ex.: o relatório automático) */
 export function baseUrl(): string {
@@ -69,7 +76,8 @@ async function visualDaEmpresa(empresaId: string) {
   ]);
   return empresa && { empresa, dados: empresaDoEmail(empresa), cor: visual?.portalCorPrimaria, logoDoCadastro: visual?.portalLogo || empresa.logo };
 }
-type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
+/** `pararUrl`: o link "Parar de receber" do rodapé, só no aviso opcional */
+type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>> & { pararUrl?: string | null };
 
 /** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
 async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[] }) {
@@ -86,7 +94,7 @@ async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: str
   const logo = await logoEmLinha(v.logoDoCadastro);
   const html = montarEmailHtml({
     empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
-    cor: v.cor, logoSrc: logo ? `cid:${CID_LOGO}` : null,
+    cor: v.cor, logoSrc: logo ? `cid:${CID_LOGO}` : null, pararUrl: v.pararUrl,
   });
   return { assunto: substituirVariaveis(assuntoBase, vars), html, logo };
 }
@@ -102,6 +110,11 @@ function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string
   const endereco = usaFixo ? fixo : cfg.remetente!;
   return { from: cfg.nomeRemetente ? `${cfg.nomeRemetente} <${endereco}>` : endereco, fixo: usaFixo ? fixo : null };
 }
+
+/** O botão "Cancelar inscrição" do provedor de e-mail. De um clique só com um destinatário: com cópia, não dá para saber quem clicou */
+const cabecalhoParar = (token: string, pessoas: number) => (pessoas === 1
+  ? { "List-Unsubscribe": `<${apiDeAvisos(baseUrl(), token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+  : { "List-Unsubscribe": `<${paginaDeAvisos(baseUrl(), token)}>` });
 
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
 export async function enviarEmail(empresaId: string, p: {
@@ -126,13 +139,24 @@ export async function enviarEmail(empresaId: string, p: {
    * da conexão no meio é tentada de novo na hora: se a primeira já tinha sido aceita, o provedor só confirma.
    */
   chaveUnica?: string;
-  /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído) */
-  antesDeEnviar?: () => Promise<unknown>;
+  /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído), com quem vai receber */
+  antesDeEnviar?: (destinos: string[]) => Promise<unknown>;
 }): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
-  const destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
+  let destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
   if (!destinos.length) return { ok: false, erro: "Destinatário sem e-mail." };
+
+  // Aviso que não é obrigatório: não vai para quem parou de receber, e leva o link para parar
+  const grupo = grupoDoTipo(p.tipo);
+  const parados = grupo && await quemParou(empresaId, grupo, [...destinos, ...(p.cc ?? [])]);
+  let parar: string | null = null;
+  if (grupo && parados) {
+    const quem = semQuemParou(destinos, p.cc ?? [], parados);
+    if (!quem) return { ok: false, erro: MSG_NINGUEM_RECEBE, semDestinatario: true };
+    destinos = quem.para; p = { ...p, cc: quem.cc };
+    parar = baseUrl() ? tokenDeAvisos({ empresaId, grupo, emails: [...destinos, ...quem.cc] }) : null;
+  }
 
   const visual = await visualDaEmpresa(empresaId);
   if (!visual) return { ok: false, erro: "Empresa não encontrada. Atualize a página." };
@@ -143,7 +167,7 @@ export async function enviarEmail(empresaId: string, p: {
   const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
-  const { assunto, html, logo } = await montarMensagem(visual, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
+  const { assunto, html, logo } = await montarMensagem({ ...visual, pararUrl: parar && paginaDeAvisos(baseUrl(), parar) }, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
   let ok = true, erro: string | undefined;
   try {
@@ -158,8 +182,8 @@ export async function enviarEmail(empresaId: string, p: {
       ...anexoDoLogo(logo),
     ];
     const attachments = anexos.length ? anexos : undefined;
-    const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any;
-    await p.antesDeEnviar?.();
+    const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
+    await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
     const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
     let res = await mandar();
     if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
@@ -171,7 +195,7 @@ export async function enviarEmail(empresaId: string, p: {
     data: { empresaId, para: destinos.join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
   }).catch((e) => console.error("[email] registro", (e as Error)?.message));
 
-  return { ok, erro };
+  return { ok, erro, para: destinos.join(", "), cc: p.cc };
 }
 
 /**
@@ -428,7 +452,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
     tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: () => unico.antesDeEnviar([dest.para, ...(dest.cc ?? [])].filter(Boolean).join(", ")) } : {}),
+    ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: (destinos: string[]) => unico.antesDeEnviar(destinos.join(", ")) } : {}),
     variaveis: {
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
@@ -437,7 +461,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
     },
   });
   // Para quem foi (o histórico da parcela mostra)
-  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+  return r;
 }
 
 /**
@@ -484,7 +508,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
       }))),
     },
   });
-  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+  return r;
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
