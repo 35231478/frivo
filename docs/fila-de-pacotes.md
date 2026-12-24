@@ -11,11 +11,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI rodando |
-| AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `98b3c0e3f` | #2291, aberto sobre o #2286 |
+| AS | 22 | `claude/soma-as` | `793cc9f46` | #2291, aberto sobre o #2286 na ponta `98b3c0e3f` |
 | AT | 29 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
 - **AR, AS e AT:** cada ramo já contém os anteriores.
-- **Base do #2291:** o ramo do #2286. Quando o AR entrar, a base passa para a `master`.
+- **Base do #2291:** o ramo do #2286. A CI dele foi cancelada para dar a vez ao AR. Quando o AR entrar, a base passa para a `master` e a ponta de `claude/soma-as` vai para `claude/pacote-fila-24-12-as` num push só.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -26,7 +26,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228. A ponta `711193fc5` do #2022 também está nele.
 - **Passou:** tipos do projeto inteiro sem erro, as travas do projeto e os testes ligados aos arquivos mudados (6.890 sem banco e 1.249 com banco).
 - **Suíte inteira:** fica por conta da CI do #2286. Fora dela, um quarto (745 arquivos, com banco) passou em outra nuvem.
-- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato, fatura, conciliação, sino e Perguntar no app conferidos em 1440 e 390. Falta ver as correções de Ctrl+Enter, DRE, Rotinas e veículos. As correções chegam em `claude/soma-ar-correcoes`.
+- **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato, fatura, conciliação, sino e Perguntar no app conferidos em 1440 e 390. Ctrl+Enter, setas da conciliação, DRE do ano e desconto do orçamento também conferidos. Rotinas só com teste automático.
+- **Ctrl+Enter com um grupo do menu lateral aberto:** não salva nem fecha a tela cheia; o clique em Salvar funciona. O conserto entra pelo AS.
 - **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
 
 ### AS
