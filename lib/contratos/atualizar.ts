@@ -69,7 +69,7 @@ const IMPEDE_INFORMADO = {
 
 /** O percentual informado entra neste contrato? null = entra; senão, o motivo */
 function motivoDoInformado(b: BaseDoPercentual | undefined, renovando: boolean): string | null {
-  if (!b) return "Contrato não encontrado";
+  if (!b) return "Contrato não encontrado. Atualize a página.";
   if (!b.impede || (renovando && (b.impede === "TERMINA" || b.impede === "INATIVO"))) return null;
   return IMPEDE_INFORMADO[b.impede];
 }
