@@ -168,7 +168,7 @@ describe("a tela da fila de importações", () => {
     const dados = { descricao: "x", valor: 10, vencimento: "2026-12-25", categoriaId: null };
     await montar(tela({ selecionado: detalhe({ dados }) }));
     expect(document.body.textContent).toContain("25/12/2026. Feriado: Natal. Boleto sem juros até segunda, 28/12.");
-    for (const o of [{ dados: { ...dados, vencimento: "2026-12-16" } }, { dados, tipoLancamento: "RECEITA" }]) {
+    for (const o of [{ dados: { ...dados, vencimento: "2026-12-16" } }, { dados, tipoLancamento: "RECEITA" as const }]) {
       act(() => root.unmount()); root = createRoot(caixa);
       await montar(tela({ selecionado: detalhe(o) }));
       expect(document.body.textContent).not.toContain("sem juros");
