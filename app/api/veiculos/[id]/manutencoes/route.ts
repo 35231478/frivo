@@ -3,9 +3,13 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { veiculoManutencaoSchema } from "@/lib/validations";
+import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { valorDaTrilha } from "@/lib/auditoria/trilha";
 import { manutencaoQueDefine, revisaoDepoisDeExcluir } from "@/lib/veiculos/proxima-revisao";
+
+/** D-44: a tela mostra a oficina ao lado da data */
+const FORNECEDOR = { fornecedor: { select: { id: true, nome: true } } } as const;
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,11 +28,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = veiculoManutencaoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
-  const { dataRealizacao, proximaData, anexoUrl, ...rest } = parsed.data;
+  const { dataRealizacao, proximaData, anexoUrl, fornecedorId, ...rest } = parsed.data;
+  try { await validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true }); }
+  catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
   const manutencao = await prisma.veiculoManutencao.create({
+    include: FORNECEDOR,
     data: {
       ...rest,
+      fornecedorId: fornecedorId || null,
       veiculoId: id,
       dataRealizacao: new Date(dataRealizacao),
       proximaData: proximaData ? new Date(proximaData) : null,
@@ -97,18 +105,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const manutencaoId = new URL(req.url).searchParams.get("manutencaoId");
   if (!manutencaoId) return NextResponse.json({ erro: "manutencaoId obrigatório" }, { status: 400 });
 
-  const atual = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id, veiculo: { empresaId } }, select: { id: true } });
+  const atual = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id, veiculo: { empresaId } }, select: { id: true, fornecedorId: true } });
   if (!atual) return NextResponse.json({ erro: "Manutenção não encontrada. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const parsed = veiculoManutencaoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
-  const { dataRealizacao, proximaData, anexoUrl, ...rest } = parsed.data;
+  const { dataRealizacao, proximaData, anexoUrl, fornecedorId, ...rest } = parsed.data;
+  try { await validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true, manter: [atual.fornecedorId] }); }
+  catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const manutencao = await prisma.veiculoManutencao.update({
     where: { id: atual.id },
+    include: FORNECEDOR,
     data: {
       ...rest,
+      ...(fornecedorId !== undefined && { fornecedorId: fornecedorId || null }),
       dataRealizacao: new Date(dataRealizacao),
       proximaData: proximaData ? new Date(proximaData) : null,
       // O formulário não mexe no anexo: só troca quando o campo vem no corpo

@@ -104,7 +104,8 @@ describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da 
     const mais = ler("components/clientes/mais-acoes-cliente.tsx");
     expect(mais).toContain('const podeExcluir = !!excluivel && pode("clientes", "excluir");');
     expect(mais).toContain("<InativarRegistro");
-    expect(mais).toContain("window.print()");
+    // a folha do cadastro, não a tela com abas e botões
+    expect(mais).toContain("href={`/clientes/${id}/ficha`}");
     const ficha = ler("app/(dashboard)/clientes/[id]/page.tsx");
     expect(ficha).toContain('pode(u.permissoes, "clientes", "excluir", u.role) ? clientesExcluiveis(u.empresaId, [id])');
     expect(ler("components/forms/cliente-form.tsx")).toContain("<MaisAcoesCliente");

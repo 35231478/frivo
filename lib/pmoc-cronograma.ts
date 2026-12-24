@@ -428,6 +428,9 @@ export function descricaoDaOs(tipoOs: string, nomePmoc: string, periodo: string)
   const [ano, mes] = periodo.split("-");
   return `${tipoOs} — ${nomeComPmoc(nomePmoc)} (${mes}/${ano})`;
 }
+/** Como no Field, a descrição do contrato vai junto, embaixo, quando ele pede ("Replicar descrição nas ordens de serviço") */
+export const comDescricaoDoContrato = (descricao: string, c: { replicarDescricaoOs: boolean; descricaoServicos: string | null } | null) =>
+  (c?.replicarDescricaoOs && c.descricaoServicos?.trim() ? `${descricao}\n\n${c.descricaoServicos.trim()}` : descricao);
 /** Marca da OS gerada pelo cronograma no campo de competência da recorrência (como os contratos fazem) */
 export const periodoDaOs = (periodo: string) => `PMOC:${periodo}`;
 

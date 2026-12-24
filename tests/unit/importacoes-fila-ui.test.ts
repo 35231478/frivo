@@ -164,6 +164,21 @@ describe("a tela da fila de importações", () => {
     expect(chamadas.at(-1)).toBe(`POST /api/contas-pagar/importacoes/lote {"acao":"descartar","ids":["d1","d1b"]}`);
   });
 
+  it("a página de cada lançamento: abre a prévia nela; com um lançamento só, não aparece", async () => {
+    const na = (pagina: number, o = {}) => detalhe({ leitura: { ...detalhe().leitura!, pagina }, ...o });
+    const dois = [na(1), na(4, { id: "d1b", parte: 2 })];
+    await montar(tela({ lancamentos: dois }));
+    expect([...caixa.querySelectorAll("[data-ver-pagina]")].map((x) => x.textContent)).toEqual(["Página 1", "Página 4"]);
+    expect(q("[data-previa-pdf]")!.getAttribute("src")).toBe("/api/contas-pagar/importacoes/d1/arquivo");
+    await clicar("[data-lancamento-fila=d1b] [data-ver-pagina]");
+    expect(q("[data-previa-pdf]")!.getAttribute("src")).toBe("/api/contas-pagar/importacoes/d1/arquivo#page=4");
+    // Com o formulário aberto, a prévia vai para a página do lançamento dele
+    await clicar("[data-lancamento-fila=d1] [data-criar-despesa]");
+    expect(q("[data-previa-pdf]")!.getAttribute("src")).toMatch(/#page=1$/);
+    await montar(tela({ selecionado: na(1) }));
+    expect(q("[data-ver-pagina]")).toBeNull();
+  });
+
   it("Transformar em receita, no menu Ações; sem Contas a receber, a receita não cria nem anexa", async () => {
     await montar(tela());
     respostas["POST /api/contas-pagar/importacoes/lote"] = { status: 200, corpo: { alterados: 1 } };

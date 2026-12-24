@@ -27,7 +27,7 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
 import { SELECT_COMECOU, visitaComecou } from "@/lib/os/comecou";
 import {
-  descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
+  comDescricaoDoContrato, descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
   nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
   type PlanoCronograma, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
@@ -47,6 +47,7 @@ interface PlanoCarregado {
   id: string; nome: string; empresaId: string; clienteId: string;
   /** O contrato ligado ao plano: a OS gerada leva o contrato (relatório de manutenções, material de campo, saída de Ativo) */
   contratoId: string | null;
+  contrato: { descricaoServicos: string | null; replicarDescricaoOs: boolean } | null;
   /** PMOC B-1: o técnico OU a equipe padrão do plano */
   executorPlano: { tecnicoPadraoId: string | null; equipePadraoId: string | null };
   estado: EstadoCronograma;
@@ -64,7 +65,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true } },
+      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true, descricaoServicos: true, replicarDescricaoOs: true } },
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -85,7 +86,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     os: x.ordemServicoId ? ordens.get(x.ordemServicoId) ?? null : null,
   }));
   return {
-    id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId, contratoId: pmoc.contratoId,
+    id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId, contratoId: pmoc.contratoId, contrato: pmoc.contrato,
     executorPlano: { tecnicoPadraoId: pmoc.tecnicoPadraoId, equipePadraoId: pmoc.equipePadraoId },
     estado: {
       pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)!, contrato: pmoc.contrato },
@@ -218,7 +219,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
           // O plano ligado a um contrato passa o contrato para a OS (anotação do dono, 30/11 — decisão C.2)
           contratoId: c.contratoId, tipoOsId,
           status: "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: periodoDaOs(nova.periodo), prioridade: "NORMAL",
-          descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: previsto,
+          descricao: comDescricaoDoContrato(descricaoDaOs(titulo, c.nome, nova.periodo), c.contrato), previsaoConclusao: previsto,
           prazoExecucao: prazoPadrao(previsto, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
             // A visita nasce no dia do cronograma, na hora padrão da agenda (antes: o meio-dia "sem horário")
