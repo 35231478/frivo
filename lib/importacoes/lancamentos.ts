@@ -45,9 +45,9 @@ export function lerArquivoDaFila(bytes: Uint8Array): ResultadoSemIa {
   return lerDocumentoSemIa({ bytes });
 }
 
-/** A nota que a própria empresa emitiu (o CNPJ dela ou de uma filial) é receita; o resto, despesa */
-export function tipoSugerido(l: Pick<LeituraDocumento, "fornecedorDocumento">, cnpjEmpresa: string | null | undefined): TipoLancamentoFila {
-  const doc = (l.fornecedorDocumento ?? "").replace(/\D/g, "");
+/** A nota que a própria empresa emitiu (o CNPJ dela ou de uma filial) é receita, mesmo com um dígito mal lido; o resto, despesa */
+export function tipoSugerido(l: Pick<LeituraDocumento, "fornecedorDocumento" | "emitenteLido">, cnpjEmpresa: string | null | undefined): TipoLancamentoFila {
+  const doc = (l.fornecedorDocumento ?? l.emitenteLido ?? "").replace(/\D/g, "");
   return doc.length === 14 && !!cnpjEmpresa && mesmaRaizCnpj(doc, cnpjEmpresa) ? "RECEITA" : "DESPESA";
 }
 

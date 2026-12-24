@@ -77,7 +77,7 @@ export default async function ReciboPagarPage({ params }: { params: Promise<{ id
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
-        <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo-pagar={conta.numero}>
+        <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas data-recibo-pagar={conta.numero}>
           <CabecalhoDocumento empresa={empresa} rotulo="Recibo" numero={conta.numero} titulo="Recibo" />
           <div className="py-6 print:py-4 space-y-5 print:space-y-4 text-ink">
             <div className="ml-auto w-full sm:w-80"><ValorTotal rotulo="Valor pago" valor={formatarMoeda(valor)} atributos={{ "data-recibo-valor": "" }} /></div>

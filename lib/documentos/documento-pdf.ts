@@ -16,6 +16,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -103,7 +104,7 @@ function formatarDia(dia: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<ArquivoGerado & { paginas: number }> {
+async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolhas) {
   const assinado = !!dados.assinatura?.em;
   const titulo = `${dados.titulo} · ${dados.colaborador.nome}`;
 
@@ -113,13 +114,13 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   doc.setSubject(dados.titulo);
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm);
+  const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm, ajustes);
   const { d } = padrao;
 
   d.novaPagina();
   timbre(padrao, dados.titulo);
   d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
-  d.y += 4;
+  d.espaco(4);
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
   if (dados.exigeAssinatura && !assinado) {
@@ -137,11 +138,11 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   let secao = 0;
   const campos = camposPreenchidos(dados.tipo, dados.valores);
   if (campos.length) {
-    d.y += 6;
+    d.espaco(6);
     quadroDoTipo(d, ++secao, campos);
   }
   if (dados.itens.length) {
-    d.y += 6;
+    d.espaco(6);
     // O termo de responsabilidade também lista o que está sob guarda — mas lá não é "entrega de EPI"
     tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
   }
@@ -153,7 +154,7 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
       { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
       { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
     ] : [];
-    d.y += 6;
+    d.espaco(6);
     // A prova inteira na mesma folha, com o título
     d.manterJunto(d.alturaCampos(prova) + 40);
     d.secao(++secao, assinado ? "Prova da assinatura" : "Assinatura");
@@ -170,7 +171,7 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
         d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
         d.y += 14;
         d.pagina.drawImage(foto, { x: MARGEM, y: d.altura - d.y - altura, width: largura, height: altura });
-        d.y += altura + 12;
+        d.y += altura; d.espaco(12);
       }
 
       d.paragrafo(
@@ -187,9 +188,13 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   }
 
   d.rodapes(d.paginas.length);
-  return {
+  return { d, salvar: async () => ({
     bytes: await doc.save(),
     paginas: doc.getPageCount(),
     nomeArquivo: `${dados.titulo} - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  };
+  }) };
+}
+
+export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<ArquivoGerado & { paginas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoDocumento(dados, ajustes));
 }
