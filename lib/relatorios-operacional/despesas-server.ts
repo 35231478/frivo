@@ -11,7 +11,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { CATEGORIAS_DESPESA, NOME_CATEGORIA, situacaoDespesa, type CategoriaDespesa } from "@/lib/tecnico/despesas";
-import type { ListaDespesa, RecorteLista } from "./abas";
+import type { RecorteLista, SituacaoDespesa } from "./abas";
 import type { ContextoRelatorio } from "./contexto";
 import { despesasDosOrcamentos } from "./orcamentos-server";
 
@@ -25,7 +25,7 @@ export interface PainelDespesas {
 }
 
 /** Os valores em centavos, para a soma fechar */
-interface DespesaLida { id: string; tecnicoId: string; tecnico: string; categoria: string; centavos: number; situacao: Exclude<ListaDespesa, "des-total">; aguardando: boolean }
+interface DespesaLida { id: string; tecnicoId: string; tecnico: string; categoria: string; centavos: number; situacao: SituacaoDespesa; aguardando: boolean }
 
 const nomeDoTipo = (c: string) => NOME_CATEGORIA[c as CategoriaDespesa] ?? c;
 /** As opções do filtro Tipo de despesa */
@@ -82,11 +82,11 @@ export async function painelDespesasDaTela(ctx: ContextoRelatorio, veOrcamentos:
 
 export interface LinhaDespesaRelatorio {
   id: string; dia: string; tecnicoId: string; colaborador: string; categoria: string; tipo: string; descricao: string | null; os: string | null; cliente: string | null;
-  situacao: Exclude<ListaDespesa, "des-total">; aguardando: boolean; valor: number;
+  situacao: SituacaoDespesa; aguardando: boolean; valor: number;
 }
 
 export async function listaDeDespesas(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todas: DespesaLida[]; valor: number; detalhar: (l: DespesaLida[]) => Promise<LinhaDespesaRelatorio[]> }> {
-  const todas = (await lerDespesas(ctx)).filter((d) => (r.lista === "des-total" || d.situacao === r.lista) && (!r.cat || d.categoria === r.cat) && (!r.colab || d.tecnicoId === r.colab));
+  const todas = (await lerDespesas(ctx)).filter((d) => (r.lista === "des-total" || (r.lista === "des-aprovar" ? d.situacao === "des-pendentes" && d.aguardando : d.situacao === r.lista)) && (!r.cat || d.categoria === r.cat) && (!r.colab || d.tecnicoId === r.colab));
   return {
     todas, valor: somar(todas).valor,
     detalhar: async (l) => {

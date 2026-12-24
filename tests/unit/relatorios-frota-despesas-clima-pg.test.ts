@@ -238,6 +238,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
       expect([li.total, li.valor], l).toEqual([x.quantas, x.valor]);
       expect(li.linhas.reduce((n: number, y: any) => n + cent(y.valor), 0), l).toBe(cent(x.valor));
     }
+    expect(await total(c, r("des-aprovar")), "a aprovar").toBe(d.aguardando);
     for (const [grupos, k] of [[d.porTipo, "cat"], [d.porColaborador, "colab"]] as const) {
       expect(grupos.reduce((n, g) => n + cent(g.valor), 0)).toBe(cent(d.total.valor));
       for (const g of grupos) { const li = await lista(c, r("des-total", { [k]: g.id })); expect([li.total, li.valor], g.nome).toEqual([g.quantas, g.valor]); }

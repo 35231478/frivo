@@ -6,7 +6,7 @@ import type { RelatorioTabela, SecaoTabela } from "@/lib/relatorios/tabela";
 import { formatarData, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { lerPrazo, lerSituacaoPrazo, medidos, percentualCumprimento, PRAZOS, ROTULO_RECORTE_SITUACAO, ROTULO_SITUACAO_PRAZO, SEM_MOTIVO, SITUACOES_PRAZO, type LinhaCumprimento, type PrazoRelatado } from "@/lib/prazos/cumprimento";
 import { rotuloMotivoAtraso } from "@/lib/os/prazo-execucao";
-import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type ListaDespesa, type ListaOrcamento, type ListaOs, type ListaVeiculo, type RecorteLista } from "./abas";
+import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type ListaDespesa, type ListaOrcamento, type ListaOs, type ListaVeiculo, type SituacaoDespesa, type RecorteLista } from "./abas";
 import { ROTULO_SITUACAO_RELATORIO } from "./atividades";
 import { ROTULO_SITUACAO as ROTULO_SITUACAO_PMOC } from "@/lib/pmoc-cumprimento";
 import { lerSituacaoPmoc, ROTULO_PMOC, SITUACOES_PMOC } from "./climatizacao";
@@ -219,7 +219,7 @@ export function secoesVeiculos(p: PainelVeiculos): SecaoTabela[] {
   ];
 }
 
-export const ROTULO_DESPESA: Record<Exclude<ListaDespesa, "des-total">, string> = { "des-reembolsadas": "Reembolsada", "des-pendentes": "Pendente de reembolso", "des-empresa": "Paga pela empresa" };
+export const ROTULO_DESPESA: Record<SituacaoDespesa, string> = { "des-reembolsadas": "Reembolsada", "des-pendentes": "Pendente de reembolso", "des-empresa": "Paga pela empresa" };
 
 export function secoesDespesas(p: PainelDespesasNaTela): SecaoTabela[] {
   const grupo = (titulo: string, coluna: string, l: PainelDespesasNaTela["porTipo"]): SecaoTabela => ({
@@ -334,7 +334,7 @@ const ROTULO_LISTA_ORCAMENTO: Record<ListaOrcamento, string> = {
 };
 
 const ROTULO_LISTA_VEICULO: Record<ListaVeiculo, string> = { "vei-uso": "Veículos em uso", "vei-parados": "Veículos sem uso no período", "vei-manutencao": "Veículos em manutenção", "vei-todos": "Veículos", "vei-usos": "Dias de uso" };
-const ROTULO_LISTA_DESPESA: Record<ListaDespesa, string> = { "des-total": "Despesas do período", "des-reembolsadas": "Despesas reembolsadas", "des-pendentes": "Despesas pendentes de reembolso", "des-empresa": "Despesas pagas pela empresa" };
+const ROTULO_LISTA_DESPESA: Record<ListaDespesa, string> = { "des-total": "Despesas do período", "des-reembolsadas": "Despesas reembolsadas", "des-pendentes": "Despesas pendentes de reembolso", "des-aprovar": "Despesas aguardando aprovação", "des-empresa": "Despesas pagas pela empresa" };
 
 /** O nome da lista aberta: "Concluídas · 20/12/2026", "Avaliações · Nota 5", "Concluídas · Marcos Silva" */
 export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; tipo?: string | null; form?: string | null; pergunta?: string | null; local?: string | null; veiculo?: string | null; categoria?: string | null; equipamento?: string | null }): string {
