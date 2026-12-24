@@ -124,6 +124,7 @@ export const veiculoEmUso = (v: { status?: string | null } | null | undefined) =
  * O que a página do app leva para o porteiro funcionar até sem sinal (a cópia guardada pelo navegador): os dias da
  * semana, o veículo, o modelo com os itens e o que o servidor já sabe de hoje. null = este colaborador não tem porteiro.
  */
+export interface HodometroFeito { km: number; temFoto: boolean }
 export interface ResumoPorteiro {
   dias: number[];
   /** Hoje, pelo servidor, na hora em que a página foi montada */
@@ -137,7 +138,9 @@ export interface ResumoPorteiro {
   /** FR 4: o dia do checklist FEITO no período de `diaServidor` (semanal, quinzenal, mensal). Ausente = nenhum */
   feitoNoPeriodo?: string | null;
   /** D13 — o checklist feito hoje, para corrigir até o fim do dia (as respostas; a foto só "tem"). Ausente = nenhum. */
-  feitoHoje?: { itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null } | null;
+  feitoHoje?: { itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null; hodometro?: HodometroFeito | null } | null;
+  /** O checklist pede a quilometragem; `anterior` = a última conhecida (para o aviso de leitura menor). Ausente = não pede */
+  hodometro?: { anterior: number | null };
   /**
    * Fotos do veículo pelo app: o escritório pediu fotos DESTE veículo ao colaborador ("Pedir fotos ao responsável") —
    * o último passo do checklist. Ausente = nenhum pedido aberto.
