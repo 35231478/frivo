@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { conferirConexao } from "@/lib/ui/conexao";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 
@@ -16,23 +17,23 @@ export const ATUALIZAR_LISTA_MS = 60_000;
 /**
  * A lista se atualiza sozinha (por isso o alto não tem botão Atualizar): a cada minuto enquanto a aba está à vista e
  * assim que a pessoa volta para a aba. `router.refresh()` relê só os dados do servidor: busca, filtros, seleção e
- * rolagem ficam como estão.
+ * rolagem ficam como estão. Sem internet não relê: a lista fica como está, com a faixa "Sem conexão desde…" no alto.
  */
 export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_MS) {
   const roteador = useRouter();
   useEffect(() => {
     if (!ligado) return;
-    let ultima = Date.now();
-    const atualizar = () => {
+    let ultima = Date.now(), vivo = true;
+    const atualizar = async () => {
       if (document.visibilityState !== "visible") return;
       ultima = Date.now();
-      roteador.refresh();
+      if (await conferirConexao() && vivo) roteador.refresh();
     };
     const t = setInterval(atualizar, intervalo);
     // Volta para a aba: relê na hora se passou um tempo (trocar de aba e voltar logo não recarrega)
-    const aoVoltar = () => { if (document.visibilityState === "visible" && Date.now() - ultima > intervalo / 2) atualizar(); };
+    const aoVoltar = () => { if (document.visibilityState === "visible" && Date.now() - ultima > intervalo / 2) void atualizar(); };
     document.addEventListener("visibilitychange", aoVoltar);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", aoVoltar); };
+    return () => { vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", aoVoltar); };
   }, [ligado, intervalo, roteador]);
 }
 

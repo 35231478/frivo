@@ -63,8 +63,11 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
   },
   {
     // APIs internas — rede primeiro com timeout curto. As do app do técnico ficam de fora: ele guarda
-    // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede
-    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/"),
+    // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede.
+    // Fora também o que uma tela aberta o dia todo pergunta a cada minuto (posições, versão da agenda, sino): a cópia
+    // guardada de uma hora atrás apareceria como se fosse de agora
+    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/")
+      && !/^\/api\/(calendario\/versao|mapa\/posicoes|alertas|notificacoes)$/.test(url.pathname),
     handler: "NetworkFirst",
     options: {
       plugins: [paginaSemInternet],

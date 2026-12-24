@@ -16,7 +16,8 @@ import type { AtividadeDoDia, TecnicoDaOperacao } from "@/lib/operacao/atividade
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push, replace: vi.fn() }), usePathname: () => "/linha-do-tempo", useSearchParams: () => new URLSearchParams() }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push, replace: vi.fn() }), usePathname: () => "/linha-do-tempo", useSearchParams: () => new URLSearchParams() }));
 
 const DIA = "2026-12-15";
 const br = (hhmm: string) => new Date(`${DIA}T${hhmm}:00.000-03:00`).toISOString();
@@ -154,6 +155,24 @@ describe("Linha do tempo — menu e permissão", () => {
     expect(moduloDaRota("/linha-do-tempo")).toBe("calendario");
     expect(PAGINAS_DO_PAINEL).toContain("/linha-do-tempo");
   });
+  it("monitor de parede: virou o dia, a tela em Hoje passa sozinha para o dia novo; num dia escolhido, fica", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-16T02:59:00Z") }); // 23h59 de 15/12
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+    try {
+      await montar({ agoraIso: "2026-12-16T02:59:00Z" });
+      expect(caixa.querySelector("[data-hoje]")!.getAttribute("href")).toBe("?"); // sem dia no endereço: a tela acompanha
+      refresh.mockClear();
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(refresh).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(refresh).toHaveBeenCalled();
+      refresh.mockClear();
+      window.history.replaceState(null, "", `?dia=${DIA}`);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(refresh).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "?"); vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
+
   it("no menu, entre a Agenda e o Mapa", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync("components/layout/sidebar.tsx", "utf8");
