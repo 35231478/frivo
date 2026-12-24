@@ -13,7 +13,7 @@ import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
-import { STATUS_ENCERRADOS, descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
+import { STATUS_ENCERRADOS, caminhoValendo, descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
 import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
 import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
@@ -125,7 +125,8 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
     agendadoSemHorario: !temHoraMarcada(visita),
     visitaPassou: estado.rotulo === "A reagendar",
     tecnicoAgendado: visita?.tecnico?.nome ?? null,
-    aCaminho: caminhos[0] ?? null,
+    // O toque antigo, sem início, não vale: a visita remarcada não aparece "a caminho" (no serviço já iniciado, fica o registro)
+    aCaminho: caminhos[0] && (inicios.length || STATUS_ENCERRADOS.has(os.status) || caminhoValendo(caminhos[0].quando)) ? caminhos[0] : null,
     iniciadoEm: inicios[0] ?? os.dataInicio ?? null,
     concluidoEm: os.dataConclusao,
     tecnicos: tecnicos as string[],

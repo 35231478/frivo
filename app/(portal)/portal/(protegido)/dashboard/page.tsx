@@ -21,6 +21,7 @@ import { diaBR, PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/co
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
+import { AtualizarSozinha } from "@/components/portal/atualizar-sozinha";
 import { Situacao } from "@/components/portal/equipamentos-portal";
 import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
@@ -139,6 +140,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
   return (
     <div className="space-y-6">
+      {andamento.length > 0 && <AtualizarSozinha />}
       <PortalTitulo
         titulo="Início"
         // PC-25: o nome do cliente já está no topo; aqui só a frase de boas-vindas que a empresa escreveu

@@ -66,7 +66,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   );
   // Sem local escolhido e mais de um local: o nome do local vai junto, para não confundir dois "Split sala 1"
   const nomeDoLocal = useMemo(() => new Map(unidades.map((u) => [u.id, u.nome])), [unidades]);
-  const comLocal = !unidadeId && unidades.length > 1;
+  const pedeLocal = unidades.length > 1;
+  const comLocal = !unidadeId && pedeLocal;
 
   // PC-01: escolher o equipamento escolhe o local dele (o chamado nunca sai sem local quando o equipamento tem um)
   function escolherEquipamento(id: string) {
@@ -120,7 +121,11 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     // Caçada do portal P-3: o segundo clique (ou Enter) antes de a página do chamado abrir criava outro chamado. A trava
     // em ref vale já no segundo clique, e depois do sucesso o botão continua travado até a navegação
     if (gravando.current) return;
-    if (!erros.validar(descricao.trim().length < 5 ? { descricao: "Descreva o problema com mais detalhes." } : {})) return;
+    if (!erros.validar({
+      // Varredura 23/12: com mais de um local, o chamado sem local não diz aonde o técnico vai
+      ...(pedeLocal && !unidadeId ? { unidadeId: "Escolha o local." } : {}),
+      ...(descricao.trim().length < 5 ? { descricao: "Descreva o problema com mais detalhes." } : {}),
+    })) return;
     gravando.current = true;
     setEnviando(true);
     let foi = false;
@@ -175,7 +180,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       <ResumoDeErros className="py-2 px-3" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="Local" name="unidadeId" valor={unidadeId}>
+        <FormField label="Local" name="unidadeId" valor={unidadeId} required={pedeLocal}>
           {/* Um cliente pode ter muitas unidades e muitos equipamentos: campo com busca */}
           <BuscaSelect
             rotulo="Local" atributos={{ "data-unidade": "" }} placeholder="Selecione"
