@@ -55,7 +55,8 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
     fetch(`/api/projetos${incluir ? `?incluir=${encodeURIComponent(incluir)}` : ""}`).then((r) => r.json()).then((d) => setObras(Array.isArray(d) ? d : [])).catch(() => {});
   }, [incluir]);
   return (
-    <div className="lg:max-w-[25%]">
+    // Um quarto da linha, como os outros campos; ao lado do documento o formulário é estreito, e o quarto não cabe "Sem obra"
+    <div className="w-full lg:w-[max(25%,15rem)] max-w-full">
       <FormField label="Obra" name="projetoId">
         <Select value={valor} onChange={(e) => onChange(e.target.value)} data-campo-obra-conta>
           <option value="">Sem obra</option>
@@ -163,9 +164,10 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
         // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela
         fimDasInformacoes: chaveNfe ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 [&_.max-w-md]:max-w-none">
+          <div className="flex flex-wrap gap-4">
             {comObra && <CampoObra valor={projetoId} onChange={setProjetoId} />}
-            <CampoChaveNfe chave={chaveNfe} />
+            {/* Os 44 números numa linha só: sem lugar ao lado da obra, a chave desce para a linha dela */}
+            <div className="flex-1 min-w-full sm:min-w-[min(100%,28rem)]"><CampoChaveNfe chave={chaveNfe} /></div>
           </div>
         ) : comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
         abaixoDaForma: (e) => comBoleto(e) ? (
