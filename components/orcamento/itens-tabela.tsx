@@ -6,6 +6,7 @@ import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
@@ -525,7 +526,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                     className={cn("font-semibold", cTot.classe)}
                   />
                 ) : (
-                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{formatarMoeda(total)}</div>
+                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{valorSemMoeda(total)}</div>
                 )}
               </label>
 
