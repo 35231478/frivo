@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SELECT_LINHA_FATURA, SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, semPedidoNaFatura, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
 import { aguardandoPedido } from "@/lib/pedido-cliente/regra";
-import { podeLiberarSemPedido } from "@/lib/pedido-cliente/acesso";
+import { podeLiberarSemPedido, veValorDoPedidoCliente } from "@/lib/pedido-cliente/acesso";
 import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 const lista = (v: string | null) => (v ?? "").split(",").map((x) => x.trim()).filter((x) => x && x.length <= 64).slice(0, 500);
@@ -51,11 +51,12 @@ export async function GET(req: NextRequest) {
     ...orcs.map((o) => ({ tipo: "orcamento" as const, id: o.id, numero: o.codigo, clienteId: o.clienteId, valor: Number(o.totalGeral) || 0, aguardando: aguardandoPedido(situacaoDoOrcamento(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
   ];
   const c = oss[0]?.cliente ?? orcs[0]?.cliente ?? clienteDaFatura;
+  const veValor = veValorDoPedidoCliente(session);
   return NextResponse.json({
-    itens,
+    itens: veValor ? itens : itens.map((i) => ({ ...i, valor: null })),
     mesmoCliente: new Set(itens.map((i) => i.clienteId)).size <= 1,
     cliente: c ? { nome: nomeExibido(c), comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, comprasTelefone: c.comprasTelefone } : null,
-    total: await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)),
+    total: veValor ? await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)) : null,
     podeLiberar: podeLiberarSemPedido(session),
   });
 }

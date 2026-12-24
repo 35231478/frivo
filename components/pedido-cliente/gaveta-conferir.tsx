@@ -15,7 +15,9 @@ interface PedidoConferir {
   id: string; numero: string; data: string; valor: number | null; observacao: string | null; situacao: string;
   /** Quem não pode conferir não vê Confirmar/Recusar (o servidor recusa do mesmo jeito) */
   podeConferir?: boolean;
-  temAnexo: boolean; anexoNome: string | null; total: number; alerta: string | null; cliente: string; enviadoPor: string | null; criadoEm: string;
+  /** false = os valores não vieram (sem Orçamentos nem Financeiro) */
+  veValor?: boolean;
+  temAnexo: boolean; anexoNome: string | null; total: number | null; alerta: string | null; cliente: string; enviadoPor: string | null; criadoEm: string;
   ordens: { id: string; numero: string }[]; orcamentos: { id: string; codigo: string }[];
 }
 
@@ -96,8 +98,8 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
             <dl className="rounded-lg bg-surface-page px-3 py-2.5 text-sm grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5" data-pedido-conferir>
               <dt className="text-ink-muted">Cliente</dt><dd className="text-ink font-semibold">{p.cliente}</dd>
               <dt className="text-ink-muted">Pedido</dt><dd className="text-ink" data-conferir-numero>nº {p.numero} · {dataBR(p.data)}</dd>
-              <dt className="text-ink-muted">Valor</dt><dd className="text-ink" data-conferir-valor>{p.valor != null ? reais(p.valor) : "não informado"}</dd>
-              <dt className="text-ink-muted">Cobre</dt><dd className="text-ink" data-conferir-itens>{itens.join(", ") || "—"} <span className="text-ink-muted">· Total {reais(p.total)}</span></dd>
+              {p.veValor !== false && <><dt className="text-ink-muted">Valor</dt><dd className="text-ink" data-conferir-valor>{p.valor != null ? reais(p.valor) : "não informado"}</dd></>}
+              <dt className="text-ink-muted">Cobre</dt><dd className="text-ink" data-conferir-itens>{itens.join(", ") || "—"} {p.total != null && <span className="text-ink-muted">· Total {reais(p.total)}</span>}</dd>
               {p.enviadoPor && <><dt className="text-ink-muted">Enviado por</dt><dd className="text-ink">{p.enviadoPor}</dd></>}
               {p.observacao && <><dt className="text-ink-muted">Observação</dt><dd className="text-ink">{p.observacao}</dd></>}
             </dl>

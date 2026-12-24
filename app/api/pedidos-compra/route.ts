@@ -10,7 +10,7 @@ import { pedidoCompraSchema } from "@/lib/validations";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
-import { MOTIVO_AVULSO_PADRAO } from "@/lib/compras/pedido";
+import { MOTIVO_AVULSO_PADRAO, veValoresDoPedido } from "@/lib/compras/pedido";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
@@ -89,7 +89,11 @@ export async function GET(req: NextRequest) {
     // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
     ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
-  return NextResponse.json(pedidos);
+  // Quem só enxerga a OS, o orçamento ou a obra vê o andamento, sem preço (lib/compras/pedido › veValoresDoPedido)
+  return NextResponse.json(pedidos.map((x) => (veValoresDoPedido(u, x) ? x : {
+    ...x, itens: x.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null })),
+    frete: null, seguro: null, impostos: null, outrasDespesas: null, desconto: null, parcelas: null, contaBancariaId: null, formaPagamento: null,
+  })));
 }
 
 /**

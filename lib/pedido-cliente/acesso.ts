@@ -23,6 +23,12 @@ export function podeVerPedidos(session: Session) {
   return pode(permissoes, "ordens", "visualizar", role) || pode(permissoes, "orcamentos", "visualizar", role)
     || pode(permissoes, "financeiro", "visualizar", role) || pode(permissoes, "financeiro", "medicoes", role);
 }
+/** O valor do pedido e o total do que ele cobre: a regra da lista de OS (Orçamentos ou Financeiro) e quem informa o pedido */
+export function veValorDoPedidoCliente(session: Session) {
+  const { permissoes, role } = session.user;
+  return pode(permissoes, "orcamentos", "visualizar", role) || pode(permissoes, "financeiro", "visualizar", role)
+    || pode(permissoes, "financeiro", "medicoes", role) || pode(permissoes, "ordens", "editar", role);
+}
 export const MSG_SEM_PERMISSAO_VER_PEDIDO = "Sem permissão para ver o pedido do cliente.";
 export const MSG_SEM_PERMISSAO_PEDIDO = "Sem permissão para informar o pedido do cliente.";
 export const MSG_SEM_PERMISSAO_LIBERAR = "Sem permissão para liberar sem pedido do cliente.";
