@@ -1,8 +1,10 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AlertTriangle, Check, ChevronDown, Loader2, Plus, Search, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ehDigitacao, seguirParaOProximo } from "@/components/ui/proximo-campo";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
@@ -503,6 +505,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
     function fora(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) { setAberto(false); onFechado?.(); } }
     document.addEventListener("mousedown", fora);
     buscaRef.current?.focus();
+    buscaRef.current?.setSelectionRange(busca.length, busca.length);
     listaRef.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
     return () => document.removeEventListener("mousedown", fora);
   }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -510,24 +513,35 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
     if (aberto) listaRef.current?.querySelector(`[data-indice="${ativo}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [aberto, ativo]);
 
-  function abrir() {
-    setBusca("");
-    setAtivo(Math.max(0, todas.findIndex((o) => o.tipo === "equipe" && escolhidas.includes(o.id))));
+  /** `letra`: a primeira digitada com a lista fechada, que já pesquisa */
+  function abrir(letra = "") {
+    setBusca(letra);
+    setAtivo(letra ? 0 : Math.max(0, todas.findIndex((o) => o.tipo === "equipe" && escolhidas.includes(o.id))));
     setAberto(true);
   }
-  function fechar(foco = true) { setAberto(false); setBusca(""); if (foco) botaoRef.current?.focus(); onFechado?.(); }
-  function escolher(o: OpcaoQuem | undefined) {
+  function fechar(foco = true) {
+    // O botão fica escondido com a lista aberta, e escondido não recebe foco: a tela atualiza antes
+    if (foco) { flushSync(() => { setAberto(false); setBusca(""); }); botaoRef.current?.focus(); } else { setAberto(false); setBusca(""); }
+    onFechado?.();
+  }
+  /** Pelo Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, fica neste */
+  function escolher(o: OpcaoQuem | undefined, peloTeclado = false) {
     if (!o) return;
     if (o.tipo === "colaborador") onColaborador(o.id); else onEquipe(o.id);
     fechar();
+    if (peloTeclado) seguirParaOProximo(ref.current);
   }
+  const noNovo = podeCriar && ativo === opcoes.length;
+  // O foco volta ao campo antes de a janela abrir: é para ele que ela devolve ao fechar
+  function cadastrarNovo() { const nome = busca.trim(); fechar(); setCadastro(nome); }
   function teclas(e: React.KeyboardEvent) {
-    const ultimo = opcoes.length - 1;
+    // A última parada das setas é o "Novo colaborador" do pé, para quem pode criar
+    const ultimo = opcoes.length - (podeCriar ? 0 : 1);
     if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(ultimo, i + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAtivo((i) => Math.max(0, i - 1)); }
-    else if (e.key === "Enter") { e.preventDefault(); escolher(opcoes[ativo]); }
+    else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (noNovo) cadastrarNovo(); else escolher(opcoes[ativo], true); }
     else if (e.key === "Escape") { e.preventDefault(); fechar(); }
-    else if (e.key === "Tab") fechar(false);
+    else if (e.key === "Tab") fechar();
   }
 
   if (!carregando && !inativada && todas.length === 0) {
@@ -557,7 +571,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
         ref={botaoRef} type="button" aria-label={rotulo ?? `Quem executa: pesquisar ${oQue}`} aria-haspopup="listbox" aria-expanded={aberto}
         hidden={aberto}
         onClick={() => (aberto ? fechar(false) : abrir())}
-        onKeyDown={(e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !aberto) { e.preventDefault(); abrir(); } }}
+        onKeyDown={(e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !aberto) { e.preventDefault(); abrir(); } else if (!aberto && ehDigitacao(e)) { e.preventDefault(); abrir(e.key); } }}
         className={cn("w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all",
           "focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
           equipeSel ? "border-primary-300 bg-primary-50/40" : "border-surface-campo", aberto && "hidden")}
@@ -625,8 +639,8 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
           </ul>
           {podeCriar && (
             <button
-              type="button" onClick={() => { const nome = busca.trim(); fechar(false); setCadastro(nome); }} data-novo-colaborador
-              className="w-full flex items-center gap-2 px-3 py-2.5 max-lg:min-h-11 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page"
+              type="button" onClick={cadastrarNovo} data-novo-colaborador data-opcao-ativa={noNovo || undefined}
+              className={cn(noNovo && "!bg-primary-50", "w-full flex items-center gap-2 px-3 py-2.5 max-lg:min-h-11 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page")}
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {busca.trim() && opcoes.length === 0 ? `Cadastrar “${busca.trim()}”` : "Novo colaborador"}

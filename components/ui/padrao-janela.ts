@@ -12,7 +12,7 @@ import { acaoDoRodape, acharRodape, ehEnviar, marcarRodape } from "@/lib/ui/jane
 import { primeiroCampo } from "@/components/ui/tela-cheia";
 
 /** Computador (mouse e teclado): no celular, focar um campo abre o teclado da tela por cima da janela */
-const noComputador = () => typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+export const noComputador = () => typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
 /**
  * Ao abrir, no computador, o foco vai para o 1º campo do conteúdo (como no Conta Azul), para digitar direto; sem campo,
