@@ -3,7 +3,7 @@
  * cartão) é conferida contra o PostgreSQL em boletos-problema-pg.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { problemaDoBoleto } from "@/lib/financeiro/boleto-problema";
+import { problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 
 const agora = new Date("2026-12-16T15:00:00.000Z");
 const base = { status: "A_RECEBER", boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779...", boletoCodigoBarras: "0779", boletoEmitidoEm: "2026-12-16T10:00:00.000Z", recebimentos: [] };
@@ -28,6 +28,13 @@ describe("problemaDoBoleto", () => {
     expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "MANUAL" }], boletoLinhaDigitavel: null, boletoCodigoBarras: null }, agora)).toBe("RECEBIDO_POR_FORA");
     expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "BOLETO" }] }, agora)).toBeNull();
     expect(problemaDoBoleto({ ...base, status: "RECEBIDO", recebimentos: [{ origem: "MANUAL" }], boletoStatus: "CANCELADO" }, agora)).toBeNull();
+  });
+  it("pago no banco com a conta cancelada, renegociada ou em perda: o dinheiro entrou e nenhuma conta mostra", () => {
+    for (const status of ["CANCELADO", "RENEGOCIADO", "PERDA"]) {
+      expect(problemaDoBoleto({ ...base, boletoStatus: "PAGO", status }, agora)).toBe("PAGO_ENCERRADA");
+      expect(problemaDoBoleto({ ...base, boletoStatus: "CANCELADO", status }, agora)).toBeNull();
+    }
+    expect(TEXTO_PROBLEMA.PAGO_ENCERRADA.length).toBeLessThan(110);
   });
   it("vencido no banco com a conta em aberto: falta a segunda via; cancelado à mão não é problema", () => {
     expect(problemaDoBoleto({ ...base, boletoStatus: "VENCIDO" }, agora)).toBe("VENCIDO");

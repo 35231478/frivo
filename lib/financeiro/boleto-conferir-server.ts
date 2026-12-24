@@ -4,11 +4,13 @@
  * "Conferir no banco" da conta. A empresa vem sempre de quem chama.
  *
  *  - pago no banco: baixa pelo caminho único (registrarRecebimento), na data que o banco informou;
+ *  - pago no banco numa conta encerrada (cancelada, renegociada ou em perda): a conta não muda, o boleto passa a Pago, o
+ *    histórico registra e o sino avisa uma vez. Reaberta, a conferência dá a baixa;
  *  - cancelado/expirado no banco: o boleto passa a Cancelado/Vencido;
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
 import { agendarPush, comLoteDePush } from "@/lib/push/eventos";
-import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
+import { notificarBoletoDeContaEncerrada, notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
@@ -16,6 +18,9 @@ import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-serve
 import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
+import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
+import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { formatarData, formatarMoeda } from "@/lib/utils";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
@@ -40,6 +45,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     select: {
       id: true, status: true, valor: true, valorRecebido: true,
       boletoId: true, boletoBanco: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+      recebimentos: { where: { origem: "BOLETO" }, select: { id: true }, take: 1 },
     },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
@@ -70,10 +76,15 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     mudou = true;
   }
 
-  // Conta cancelada não é mexida pelo banco; já paga só acerta a situação do boleto
-  if (conta.status === "CANCELADO") return { conferencia, situacaoBanco, mudou };
+  // Conta encerrada não é mexida pelo banco: o dinheiro que entrou fica à vista, com um aviso só
+  if (contaEncerrada(conta.status)) {
+    if (conferencia === "PAGO") mudou = (await boletoPagoDeContaEncerrada(empresaId, conta.id, leitura.valorRecebido ?? Number(conta.valor), leitura.dataPagamento(reservaData))) || mudou;
+    return { conferencia, situacaoBanco, mudou };
+  }
 
-  if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
+  // Já paga só acerta a situação do boleto; a reaberta com o boleto pago (sem baixa nenhuma do boleto) recebe agora
+  const semBaixa = conta.boletoStatus === "PAGO" && (conta.status === "A_RECEBER" || conta.status === "ATRASADO") && !conta.recebimentos.length;
+  if (conferencia === "PAGO" && (conta.boletoStatus !== "PAGO" || semBaixa)) {
     // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
     const partes = partesDoRecebimento(saldoDaConta(conta), leitura.valorRecebido);
     const contaBancariaId = await banco.contaDeRecebimento(empresaId);
@@ -95,6 +106,17 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     mudou = true;
   }
   return { conferencia, situacaoBanco, mudou };
+}
+
+/** Uma vez por boleto: dois avisos do banco ao mesmo tempo não registram nem avisam em dobro */
+async function boletoPagoDeContaEncerrada(empresaId: string, contaId: string, valor: number, dia: Date): Promise<boolean> {
+  const { count } = await prisma.contaReceber.updateMany({
+    where: { id: contaId, empresaId, OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }] }, data: { boletoStatus: "PAGO" },
+  });
+  if (!count) return false;
+  await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "BOLETO_PAGO_ENCERRADA", detalhe: `${formatarMoeda(valor)} em ${formatarData(dia)}` });
+  agendarPush(() => notificarBoletoDeContaEncerrada(empresaId, contaId, valor));
+  return true;
 }
 
 const LOTE = 100;

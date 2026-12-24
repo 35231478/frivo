@@ -9,7 +9,7 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import { soAtivas } from "@/lib/rotinas/servidor";
 import { resumoDoDia } from "@/lib/notificacoes-email/avisos-financeiros-server";
 import { enviarPush, quemSao, usuariosComAparelho } from "@/lib/push/servidor";
-import { msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
+import { msgBoletoDeContaEncerrada, msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
 
 /** O recebimento antigo, registrado agora para acertar o histórico, não é novidade para ninguém */
 const DIAS_DE_NOVIDADE = 7;
@@ -38,6 +38,20 @@ export async function notificarRecebimento(empresaId: string, recebimentoId: str
       contaId: c.id, numero: c.numero, cliente: c.cliente?.nomeFantasia || c.cliente?.nome,
       valor: Number(r.valor) + Number(r.jurosMulta) - Number(r.desconto), boleto, pessoa: pessoa?.nome, parcial: c.status !== "RECEBIDO",
     }),
+  });
+}
+
+/** O banco recebeu o boleto de uma conta que não cobra mais nada: uma vez por conta, para quem vê o Contas a receber */
+export async function notificarBoletoDeContaEncerrada(empresaId: string, contaId: string, valor: number) {
+  const c = await prisma.contaReceber.findFirst({
+    where: { id: contaId, empresaId, excluidaEm: null },
+    select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+  });
+  const usuarios = c ? await usuariosComAparelho(empresaId) : [];
+  if (!c || !usuarios.length) return null;
+  return enviarPush({
+    empresaId, tipo: "PAGAMENTO_RECEBIDO", alcance: "escritorio", usuarios, chave: `boleto-encerrada:${c.id}`,
+    mensagem: msgBoletoDeContaEncerrada({ contaId: c.id, numero: c.numero, cliente: c.cliente?.nomeFantasia || c.cliente?.nome, valor }),
   });
 }
 

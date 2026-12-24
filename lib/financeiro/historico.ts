@@ -56,6 +56,7 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   EXCLUIDA: "Excluiu a receita",
   BOLETO_EMITIDO: "Emitiu o boleto da receita",
   BOLETO_CANCELADO: "Cancelou o boleto da receita",
+  BOLETO_PAGO_ENCERRADA: "Informou o boleto pago no banco, sem baixa, da receita",
   BOLETO_VENCIMENTO: "Alterou o vencimento do boleto da receita",
   COBRANCA_ENVIADA: "Enviou a cobrança da receita",
   FATURADA: "Faturou a receita",
