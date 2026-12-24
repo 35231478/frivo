@@ -10,6 +10,7 @@ import { adaptadorItau } from "@/lib/bancos/itau";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
+import { lembretesNaoEnviados, TIPO_NAO_ENVIADO, type LembreteNaoEnviado } from "@/lib/financeiro/lembrete-nao-enviado-server";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
 import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
@@ -117,6 +118,14 @@ const INCLUDE_ORIGEM = {
       notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
 } satisfies Prisma.ContaReceberInclude;
 
+/** O histórico da conta: os eventos gravados e os lembretes que não saíram, o mais novo primeiro */
+function linhaDoTempo(eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: Date; usuario: { nome: string } | null }[], naoEnviados: LembreteNaoEnviado[]) {
+  const linhas = eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm, usuario: e.usuario?.nome ?? null }));
+  if (!naoEnviados.length) return linhas;
+  return [...linhas, ...naoEnviados.map((l) => ({ id: l.id, tipo: TIPO_NAO_ENVIADO, detalhe: l.detalhe, criadoEm: l.em, usuario: null }))]
+    .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime());
+}
+
 /** Detalhes para a gaveta: origem com links, OS ligadas, boleto, notas, parcelas, recebimentos e a linha do tempo. */
 export async function detalhesDaConta(empresaId: string, id: string) {
   const conta = await prisma.contaReceber.findFirst({
@@ -206,6 +215,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
   const proximas = conta.recorrenciaId ? (await contarProximasEmAberto(prisma, empresaId, [conta])).get(conta.id) ?? 0 : 0;
 
   const pedidoBoleto = pedidoNaTela(c);
+  const naoEnviados = await lembretesNaoEnviados(empresaId, { id });
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
     valorBruto: conta.valorBruto == null ? null : num(conta.valorBruto),
@@ -284,7 +294,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     ...(pedidoBoleto ? { pedidoBoleto } : {}),
     notas: c.notasFiscais,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm,
-    eventos: conta.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm, usuario: e.usuario?.nome ?? null })),
+    eventos: linhaDoTempo(conta.eventos, naoEnviados),
     notasParaRegra: c.notasFiscais.map((n) => ({ status: n.status })),
     medicaoId: c.medicaoId, orcamentoId: c.orcamentoId, contratoId: c.contratoId, boletoStatus: c.boletoStatus,
   };

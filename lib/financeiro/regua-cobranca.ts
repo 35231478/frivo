@@ -204,6 +204,11 @@ export function detalheDoLembrete(etapa: number, canal: CanalRegua, para: string
   return `Lembrete automático ${rotuloEtapa(etapa)} (${textoEtapa(etapa)}) por ${canal === "EMAIL" ? "e-mail" : "WhatsApp"} para ${para}`;
 }
 
+/** O lembrete que não saiu, com o motivo */
+export function detalheDoNaoEnviado(etapa: number, canal: CanalRegua, motivo: string | null): string {
+  return `Lembrete automático ${rotuloEtapa(etapa)} (${textoEtapa(etapa)}) por ${canal === "EMAIL" ? "e-mail" : "WhatsApp"}. ${motivo?.trim() || "Motivo não informado."}`;
+}
+
 /**
  * As datas de vencimento que podem ter etapa hoje: do dia mais antigo (última etapa + janela) ao mais novo (a primeira
  * etapa), como deslocamentos a partir de hoje (`de` e `ate` em dias; negativo = passado).
