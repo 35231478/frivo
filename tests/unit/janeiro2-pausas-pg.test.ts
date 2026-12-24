@@ -188,13 +188,26 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     const [rInt] = await sync([op("naoConcluida", "aB", { dados: { pausaClientId: (await pausasDe("aB"))[0].clientId } })]);
     expect(rInt).toMatchObject({ ok: false, status: 409, erro: "Só uma pausa por impedimento encerra a visita como não concluída." });
     const cliente = motivo("Cliente ausente");
-    const pC = pausar("aC", { motivoId: cliente.id, motivo: cliente.nome });
+    let pC = pausar("aC", { motivoId: cliente.id, motivo: cliente.nome });
     await sync([pC]);
+    // Dois técnicos na mesma OS (23/12): o colega retomou enquanto este tinha o "Encerrar visita" aberto. A OS segue em
+    // andamento e o aviso diz isso; a gravação não fica recusada (segurava todas as próximas deste celular)
+    await sync([op("retomar", "aC", { dados: { pausaClientId: (pC as any).dados.clientId } })]);
+    const [tarde] = await sync([op("naoConcluida", "aC", { dados: { pausaClientId: (pC as any).dados.clientId, observacao: "x" } })]);
+    expect(tarde).toMatchObject({ ok: true, dados: { jaRetomada: true, aviso: "OS já retomada por outro técnico. A visita continua aberta." } });
+    // a pausa deste celular nem entrou (a do colega veio antes e já foi retomada): idem
+    const [semPausa] = await sync([op("naoConcluida", "aC", { dados: { pausaClientId: randomUUID() } })]);
+    expect(semPausa).toMatchObject({ ok: true, dados: { jaRetomada: true } });
+    expect(await prisma.atividadeOs.findUnique({ where: { id: "aC" } })).toMatchObject({ status: "EM_ANDAMENTO" });
+    await prisma.atividadePausa.deleteMany({ where: { atividadeId: "aC" } });
+    await sync([pC = pausar("aC", { motivoId: cliente.id, motivo: cliente.nome })]);
     const nc = op("naoConcluida", "aC", { dados: { pausaClientId: (pC as any).dados.clientId, observacao: "portaria fechada" } });
     const [r1] = await sync([nc]);
     expect(r1).toMatchObject({ ok: true });
     const [r2] = await sync([{ ...nc, id: randomUUID() }]);
     expect(r2).toMatchObject({ ok: true }); // de novo: já estava
+    const [r3] = await sync([op("naoConcluida", "aC", { dados: { pausaClientId: randomUUID() } })]);
+    expect(r3).toMatchObject({ ok: true, dados: { jaEstava: true } }); // o colega já encerrou: nada a fazer
     const a = await prisma.atividadeOs.findUnique({ where: { id: "aC" } });
     expect(a).toMatchObject({ status: "AGENDADA", dataAgendada: null, iniciadaEm: null });
     const p = (await pausasDe("aC"))[0];
