@@ -596,7 +596,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect($("[data-painel-atividades]")!.hasAttribute("data-destacado")).toBe(true);
   });
 
-  it("Atividades no painel: chip de atraso no fuso certo e o formulário respondido marcado no cartão", async () => {
+  it("Atividades no painel: chip de atraso no fuso certo e o resumo do técnico marcado no cartão", async () => {
     // a que não começou e passou do dia atrasa; a já iniciada, não (lib/os/comecou)
     await montar(fixture());
     expect($$("[data-prazo-atividade]").map((c) => c.getAttribute("data-prazo-atividade"))).toEqual(["EM_ANDAMENTO"]);
@@ -604,7 +604,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     const os = fixture(); os.atividades[1].status = "AGENDADA";
     await montar(os);
     expect($$("[data-prazo-atividade]").map((c) => [c.getAttribute("data-prazo-atividade"), c.textContent])).toEqual([["ATRASADO", "Atrasada 3 dias"]]);
-    expect($$("[data-formulario-respondido]")).toHaveLength(1);
+    expect($$("[data-resumo-do-tecnico]")).toHaveLength(1);
   });
 
   it("OS sem nada pendente: nada acende e não há 'Também falta'", async () => {
