@@ -112,6 +112,25 @@ describe.skipIf(!URL_PG)("Impressão da OS no PDF (PostgreSQL real)", () => {
     expect(await texto("os2")).toContain("09:00");
   });
 
+  it("empresa que nunca salvou a tela, ou nova só com os horários: o PDF segue sem valores; salvou, vale a escolha", async () => {
+    const gravar = (v: unknown) => prisma.configuracao.update({ where: { empresaId: "e2" }, data: { relatorioOsConfig: v } });
+    for (const nunca of [null, {}, { tempos: { ativo: true, cliente: true } }]) {
+      await gravar(nunca);
+      const t = await texto("os2");
+      for (const s of ["Valores da OS", "ABC1D23"]) expect(t, `${JSON.stringify(nunca)}: ${s}`).not.toContain(s);
+    }
+    // salva antes de existir a seção Valores: as outras valem, e os valores seguem fora
+    const { totais: _t, ...semValores } = CONFIG_RELATORIO_PADRAO;
+    await gravar(semValores);
+    expect(await texto("os2")).toContain("ABC1D23");
+    expect(await texto("os2")).not.toContain("Valores da OS");
+    await salvar({ totais: true }, "e2");
+    expect(await texto("os2")).toContain("Valores da OS");
+    await salvar({ totais: false }, "e2");
+    expect(await texto("os2")).not.toContain("Valores da OS");
+    await salvar({ totais: true }, "e2");
+  });
+
   it("formulário Interno não sai no PDF do cliente, nem com a seção ligada; Público volta a sair", async () => {
     await salvar({ checklistGeral: true });
     await prisma.formularioTemplate.update({ where: { id: "f1" }, data: { visibilidade: "INTERNO" } });
@@ -122,6 +141,7 @@ describe.skipIf(!URL_PG)("Impressão da OS no PDF (PostgreSQL real)", () => {
   });
 
   it("mudar a opção refaz o PDF guardado; salvar o mesmo reaproveita; a outra empresa não muda", async () => {
+    await salvar({ totais: true }, "e2");
     const m = armazenamentoEmMemoria();
     definirArmazenamento(m);
     await salvar({ totais: true });

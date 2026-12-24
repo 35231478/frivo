@@ -134,14 +134,14 @@ export interface GeralDaOsNoPdf {
   assinaturas: AssinaturaNoPdf[];
 }
 
-/** Do relatório da OS (os dados da página) para o PDF, conforme as seções ligadas */
-export function geralDaOsNoPdf(d: Pick<RelatorioOsDados, "previstoVinculado" | "totais" | "secoes" | "assinaturas">, secoes: SecoesLigadas | null | undefined): GeralDaOsNoPdf {
+/** Do relatório da OS (os dados da página) para o PDF, conforme as seções ligadas. Quem nunca salvou a tela segue sem as assinaturas */
+export function geralDaOsNoPdf(d: Pick<RelatorioOsDados, "previstoVinculado" | "totais" | "secoes" | "assinaturas">, secoes: SecoesLigadas | null | undefined, telaSalva = true): GeralDaOsNoPdf {
   const x = { secoes };
   const dasVisitas = new Set(d.secoes.flatMap((s) => s.assinaturas.map((a) => a.url)));
   return {
     previsto: ve(x, "previstoVinculado") ? d.previstoVinculado?.aviso ?? null : null,
     totais: ve(x, "totais") ? d.totais ?? null : null,
-    assinaturas: ve(x, "assinaturas") ? d.assinaturas.coletadas.filter((a) => !dasVisitas.has(a.url)) : [],
+    assinaturas: telaSalva && ve(x, "assinaturas") ? d.assinaturas.coletadas.filter((a) => !dasVisitas.has(a.url)) : [],
   };
 }
 

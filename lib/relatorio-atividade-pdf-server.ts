@@ -63,12 +63,12 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
     atividade: {
       titulo: a.titulo, tipoOs: a.tipoOs ? { nome: a.tipoOs.nome } : null, tecnico: a.tecnico ? { nome: a.tecnico.nome } : null,
       tecnicosEquipe: a.tecnicosEquipe.map((t) => ({ tecnico: { nome: t.tecnico.nome } })),
-      veiculo: veiculoDaAtividade(a.veiculo), dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, concluidaEm: a.concluidaEm, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
+      veiculo: d.telaSalva ? veiculoDaAtividade(a.veiculo) : null, dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, concluidaEm: a.concluidaEm, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
     },
     equipamentos: d.equipamentos, adicionais: d.adicionais, fotosServico: d.fotosServico, materiais: d.materiais, aceite: d.aceite, numero: d.numero, geradoEm,
     // R4: o mesmo conteúdo da página (título, localização, horas reais, resumo, seções do modelo, conclusão) e a verificação
     conteudo: d.conteudo,
-    secoes: d.secoes, geral: d.geral, assinaturasColetadas: d.assinaturasColetadas,
+    secoes: d.secoes, geral: d.telaSalva ? d.geral : null, assinaturasColetadas: d.telaSalva ? d.assinaturasColetadas : [],
     verificacao: { codigo: d.verificacao.codigo, url: urlBase ? `${urlBase.replace(/\/$/, "")}${linkRelatorioAtividade(a)}` : null },
   };
 }

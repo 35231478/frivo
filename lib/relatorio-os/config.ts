@@ -31,7 +31,7 @@ export const SECOES_RELATORIO = [
   { id: "naoAtendidos", label: "Equipamentos não atendidos", dica: "Equipamentos da OS que não foram marcados como feitos." },
   { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade. No PDF, a data da visita sai sempre, e as horas também até a primeira escolha salva." },
   { id: "observacoes", label: "Observações", dica: "Observações da OS e do relatório." },
-  { id: "totais", label: "Valores (serviços + produtos = total)", dica: "A linha de totais, como no Field: a soma das abas Serviços e Produtos da OS e o total. OS sem nenhuma linha de valor não mostra.", opcional: true },
+  { id: "totais", label: "Valores (serviços + produtos = total)", dica: "A linha de totais, como no Field: a soma das abas Serviços e Produtos da OS e o total. OS sem nenhuma linha de valor não mostra. No PDF, só sai depois de salvar esta tela.", opcional: true },
   { id: "assinaturas", label: "Assinaturas", dica: "Assinaturas coletadas e campos para assinatura do responsável e do cliente." },
   { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. No relatório da atividade e no PDF, o fecho é o Responsável técnico: a assinatura só quando foi capturada." },
 ] as const;
@@ -118,9 +118,17 @@ export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId):
 export type SecoesLigadas = Record<SecaoRelatorioId, boolean>;
 export const secoesLigadas = (config: ConfigRelatorioOs): SecoesLigadas =>
   Object.fromEntries(TODAS.map((s) => [s.id, mostraSecao(config, s.id)])) as SecoesLigadas;
-/** No PDF, a empresa que nunca salvou "Horários e duração" segue com as horas da visita, como sempre saíram; salvou, vale a escolha */
-export const secoesNoPdf = (config: ConfigRelatorioOs, salvo: unknown): SecoesLigadas =>
-  ({ ...secoesLigadas(config), ...(!(salvo as Partial<ConfigRelatorioOs> | null)?.tempos && { tempos: true }) });
+/** A empresa já salvou Impressão da OS? A nova nasce só com "Horários e duração" gravado; o salvar grava todas as seções */
+export const telaJaSalva = (salvo: unknown): boolean => !!(salvo as Partial<ConfigRelatorioOs> | null)?.equipe;
+
+/**
+ * As seções no PDF. Empresa que nunca salvou "Horários e duração" ou "Valores" segue com o PDF de sempre: com as horas da
+ * visita e sem os valores. Salvou a tela, vale a escolha de cada uma.
+ */
+export function secoesNoPdf(config: ConfigRelatorioOs, salvo: unknown): SecoesLigadas {
+  const escolhidas = (salvo ?? {}) as Partial<ConfigRelatorioOs>;
+  return { ...secoesLigadas(config), ...(!escolhidas.tempos && { tempos: true }), ...(!escolhidas.totais && { totais: false }) };
+}
 
 const secaoSchema = z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict();
 /**

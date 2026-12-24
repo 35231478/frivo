@@ -22,7 +22,7 @@ const SELECT_HORAS = {
 import { adicionaisDe, assinaturasDaAtividade, blocosAtendidos, formulariosDaAtividade, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
 import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
-import { secoesNoPdf } from "@/lib/relatorio-os/config";
+import { secoesNoPdf, telaJaSalva } from "@/lib/relatorio-os/config";
 import { checklistDosFormularios, fotosDosFormularios } from "@/lib/relatorio-os/formulario-lido";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
@@ -259,6 +259,8 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     conteudo,
     /** As seções ligadas em Configurações › Impressão da OS: o PDF esconde a desligada, como a página */
     secoes: secoesNoPdf(config, cfgHigienizacao?.relatorioOsConfig),
+    /** Nunca salvou a tela: o PDF segue como sempre saiu, sem o veículo, o formulário e as assinaturas dele */
+    telaSalva: telaJaSalva(cfgHigienizacao?.relatorioOsConfig),
     /** O formulário da atividade (sem equipamento) e as assinaturas colhidas nos formulários, como na seção da página */
     geral: { checklist: checklistDosFormularios(formularios, atividade.titulo), fotos: fotosDosFormularios(formularios) },
     assinaturasColetadas: assinaturasDaAtividade(atividade).filter((a, i, todas) => todas.findIndex((x) => x.url === a.url) === i),
