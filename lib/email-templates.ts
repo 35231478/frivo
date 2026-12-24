@@ -335,8 +335,9 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
     : "";
   // Quem não passa `logoSrc` (avisos internos) só leva o logo se ele já for um endereço http(s)
   const logoSrc = opts.logoSrc ?? (empresa.logo && /^https?:\/\//i.test(empresa.logo) ? empresa.logo : null);
+  // Fundo branco atrás do logo: o logo escuro sumia no topo com a cor da empresa
   const logo = logoSrc
-    ? `<img src="${escaparHtml(logoSrc)}" alt="${nome}" height="40" style="height:40px;width:auto;max-width:160px;border-radius:6px;vertical-align:middle;margin-right:10px;" />`
+    ? `<img src="${escaparHtml(logoSrc)}" alt="${nome}" height="40" style="height:40px;width:auto;max-width:160px;padding:5px 8px;background:${neutro.superficie};border-radius:8px;vertical-align:middle;" />`
     : "";
   const endereco = [empresa.endereco, empresa.cidade && `${empresa.cidade}${empresa.estado ? "/" + empresa.estado : ""}`].filter(Boolean).map((x) => escaparHtml(String(x))).join(" — ");
   const contatos = [empresa.telefone, empresa.email, empresa.site].filter(Boolean).map((x) => escaparHtml(String(x))).join(" · ");
@@ -348,7 +349,7 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${neutro.superficie};border-radius:14px;overflow:hidden;border:1px solid ${neutro.borda};">
         <tr><td style="background:${cor};padding:20px 28px;">
-          ${logo}<span style="color:${neutro.superficie};font-size:18px;font-weight:700;vertical-align:middle;">${nome}</span>
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>${logo ? `<td style="padding-right:12px;">${logo}</td>` : ""}<td style="color:${neutro.superficie};font-size:18px;line-height:1.25;font-weight:700;">${nome}</td></tr></table>
         </td></tr>
         <tr><td style="padding:28px;font-size:15px;line-height:1.6;color:${neutro.texto};">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>${corpoHtml}</td></tr>${botao}</table>
