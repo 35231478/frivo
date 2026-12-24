@@ -72,6 +72,19 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 
 **Recibo de comissão:** não encontrei um documento com esse nome no sistema. O pagamento de comissão que vira conta a pagar usa o recibo de conta a pagar.
 
+## Etiquetas
+
+Etiqueta não leva cabeçalho nem página X de Y: o papel é recortado ou adesivo. O que vale é a posição na folha e o código legível.
+
+| Etiqueta | Problema | Correção |
+|---|---|---|
+| Produto, folha adesiva de 14 e de 21 | A primeira folha saía 0,5 cm mais baixa que o papel adesivo e abria uma folha em branco depois dela | Todas as folhas começam no mesmo ponto; nenhuma em branco |
+| Produto, código de barras | Números esticados; barras com até 9,2 cm de largura | Números na proporção certa; barras com até 5,6 cm, dentro da faixa do EAN-13 |
+| Produto | O preço mudava de altura conforme o nome tinha uma ou duas linhas | Preço e barras no mesmo lugar em todas |
+| QR Code | Nome longo e logo aumentavam a etiqueta além da conta da folha; logo larga passava da borda | Nome em até duas linhas; a conta usa os textos e a logo de verdade; logo dentro da etiqueta |
+| QR Code e avulsas | O tamanho do papel ficava por conta da impressora | A4 em pé |
+| QR Code | A prévia "em tamanho real" acompanhava a largura da tela | A prévia é a folha A4, com a margem |
+
 ## Lote 1
 
 | Defeito | Antes | Depois |
@@ -194,7 +207,6 @@ Conferência: seis casos de prova e de 1 a 30 locais, nenhum aviso.
 
 ## Depois
 
-- Etiquetas.
 - Relatório da OS, relatório da atividade e anexos da medição (lote 7).
 
 ## Espera decisão do Edione
