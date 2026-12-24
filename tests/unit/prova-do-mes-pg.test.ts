@@ -257,7 +257,7 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       if (mes === "2026-11") expect(retido).toBe(650);
       if (mes === "2026-12") expect(vendido).toBe(43487.02); // sem os 300,00 da parcela cancelada
       const relacao = await relacaoVendasDaEmpresa(E, { mes }, { exportar: true }, agora);
-      const porItem = await itensVendidosDaEmpresa(E, { mes, tipo: "servicos" }, agora);
+      const porItem = await itensVendidosDaEmpresa(E, { mes, tipo: "servico" }, agora);
       conferir(mes, "Vendas do mês, com o imposto retido", r2(vendido + retido), {
         "Relação de vendas": relacao.total.valor, "Relação de vendas, linha a linha": soma(relacao.linhas.map((l) => l.valor)),
         "Vendas por cliente": (await vendasClientesDaEmpresa(E, { mes }, agora)).maiores!.total.valor,
