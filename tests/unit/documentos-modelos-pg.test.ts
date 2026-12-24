@@ -433,6 +433,21 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
       .toBe("409 Este documento não pede assinatura.");
   });
 
+  it("papel assinado leva a prova mesmo que o modelo deixe de pedir assinatura; o que espera assinatura segue o modelo", async () => {
+    const modeloId = await criarModelo({ nome: "Termo", tipo: "TERMO", texto: "Recebi, {{nome}}, o notebook em {{entregaEm}}." });
+    const gerar = async () => (await chamar("gerados", "POST", { id: "t1", corpo: { modeloId, valores: { entregaEm: "16/11/2026" } } })).json.id;
+    const lerPdf = async (id: string) => textoDoPdf((await chamar("pdf", "GET", { id })).bytes!);
+    const [assinado, esperando] = [await gerar(), await gerar()];
+    await chamar("assinar", "POST", { id: assinado, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
+    // papel de antes de as opções ficarem gravadas nele: vale o modelo de agora
+    await prisma.documentoEmitido.updateMany({ where: { id: { in: [assinado, esperando] } }, data: { valores: { entregaEm: "16/11/2026" } } });
+    await prisma.documentoModelo.update({ where: { id: modeloId }, data: { exigeAssinatura: false } });
+    const texto = await lerPdf(assinado);
+    for (const t of ["Prova da assinatura", "Marina Alves Pereira", "200.1.2.3"]) expect(texto).toContain(t);
+    expect(texto).not.toContain("PRÉVIA");
+    expect(await lerPdf(esperando)).not.toContain("Prova da assinatura");
+  });
+
   /* ───────────────────────── o disciplinar ───────────────────────── */
 
   it("sem \"› disciplinar\" a advertência não é gerada", async () => {
