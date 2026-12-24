@@ -19,7 +19,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { semCamposForaDaFicha } from "@/lib/colaborador/ficha";
 import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
-import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
+import { inativarColaborador, reativarColaborador, statusHttp } from "@/lib/acoes-massa/regras";
+import { conferirLoginLigado, inativarLoginLigado } from "@/lib/colaborador/login-ligado-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
@@ -225,28 +226,15 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Inativar o USUÁRIO de login junto (opcional): mesma regra e travas de Configurações › Usuários,
   // conferidas ANTES de mexer no colaborador (nada pela metade)
-  let usuarioId: string | null = null;
-  if (corpo?.inativarUsuario === true) {
-    if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role))
-      return NextResponse.json({ erro: "Sem permissão para inativar usuários (Configurações › gerenciar)." }, { status: 403 });
-    const impacto = await impactoColaborador(id, empresaId);
-    if (!impacto) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
-    if (impacto.usuarioVinculado) {
-      const registro = await prisma.usuario.findUnique({ where: { id: impacto.usuarioVinculado.id } });
-      const bloqueio = registro && await verificarAtivoCadastro("usuarios", registro, false, ctx);
-      if (bloqueio) return NextResponse.json({ erro: `Usuário de login: ${bloqueio}` }, { status: 409 });
-      usuarioId = impacto.usuarioVinculado.id;
-    }
-  }
+  const login = await conferirLoginLigado(id, corpo?.inativarUsuario, ctx);
+  if (!login.ok) return NextResponse.json({ erro: login.erro }, { status: login.status });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await inativarColaborador(id, ctx);
   if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrado" : r.motivo }, { status: statusHttp(r) });
-  if (usuarioId) {
-    const ru = await definirAtivoCadastro("usuarios", usuarioId, false, ctx);
-    if (!ru.ok) return NextResponse.json({ ok: true, aviso: `Colaborador inativado, mas o usuário não: ${ru.motivo}` });
-  }
-  return NextResponse.json({ ok: true, usuarioInativado: !!usuarioId });
+  const falhou = await inativarLoginLigado(login.usuarioId, ctx);
+  if (falhou) return NextResponse.json({ ok: true, aviso: `Colaborador inativado, mas o usuário não: ${falhou}` });
+  return NextResponse.json({ ok: true, usuarioInativado: !!login.usuarioId });
 }
 
 /**

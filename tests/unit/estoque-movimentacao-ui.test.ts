@@ -157,7 +157,7 @@ describe("Movimentações manuais", () => {
     } as any)); });
     await esperar();
   }
-  const abrirMenu = () => clicar($("[data-tabela-planilha] [aria-haspopup='menu'], table [aria-haspopup='menu']"));
+  const abrirMenu = () => clicar($("[data-tabela-planilha] tbody [aria-haspopup='menu']"));
 
   it("Ações: Detalhes, Editar e Excluir; Excluir pergunta antes e atualiza a lista", async () => {
     gravacao = { status: 200, corpo: { ok: true } };

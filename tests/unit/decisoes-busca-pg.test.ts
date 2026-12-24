@@ -224,6 +224,44 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     expect((await buscar("  ")).json).toEqual({ grupos: [] });
   });
 
+  it("OS pelo nome do prédio (24/12): local e rua, com ou sem acento, as últimas primeiro, com o caminho da lista inteira", async () => {
+    await prisma.unidade.createMany({ data: [
+      { id: "unP", empresaId: "e1", clienteId: "c1", nome: "Edifício Araçuaí", logradouro: "Rua 12" },
+      { id: "unPE2", empresaId: "e2", clienteId: "c2", nome: "Edifício Araçuaí", logradouro: "Rua 12" },
+    ] });
+    const dia = (n: number) => new Date(Date.UTC(2026, 0, n));
+    await prisma.ordemServico.createMany({ data: [
+      ...Array.from({ length: 7 }, (_, i) => ({ id: `pr${i}`, empresaId: "e1", numero: `9${i}`, clienteId: "c1", unidadeId: "unP", descricao: "Limpeza", criadoPorId: i === 0 ? "uTec" : "uGestor", criadoEm: dia(i + 1) })),
+      { id: "prE2", empresaId: "e2", numero: "90", clienteId: "c2", unidadeId: "unPE2", descricao: "Limpeza", criadoPorId: "uOutra" },
+    ] });
+    try {
+      logar("uGestor");
+      const grupo = (await buscar("edificio aracuai")).json.grupos.find((g: any) => g.id === "ordens");
+      expect(grupo.itens.map((i: any) => i.id)).toEqual(["pr6", "pr5", "pr4", "pr3"]);
+      expect(grupo.itens[0].detalhe).toBe("Edifício Araçuaí · Polar Refrigeração Fictícia");
+      expect(grupo.verTudo).toBe("/ordens?busca=edificio+aracuai");
+      // a lista que o "Ver tudo" abre traz as sete, mesmo as de um ano atrás, e nada da outra empresa
+      const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
+      const naLista = async (busca: string) => (await prisma.ordemServico.findMany({ where: await whereOrdensDaLista("e1", { busca }), select: { id: true }, orderBy: { id: "asc" } })).map((o: any) => o.id);
+      expect(await naLista("edificio aracuai")).toEqual(["pr0", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6"]);
+      expect(await naLista("rua 12")).toHaveLength(7);
+      expect(await naLista("12")).toEqual([]); // só número: é a OS que se procura, não a rua
+      // a API de OS e "Adicionar vínculo" acham pelos mesmos campos
+      const { GET } = await import("@/app/api/ordens/route");
+      const daApi = await (await GET(new NextRequest("http://localhost/api/ordens?busca=aracuai"))).json();
+      expect(daApi).toHaveLength(7);
+      const vinculos = await import("@/app/api/ordens/[id]/vinculos/route");
+      const opcoes = (await (await vinculos.GET(new NextRequest("http://localhost/api/ordens/osTec/vinculos?buscar=aracuai"), { params: Promise.resolve({ id: "osTec" }) })).json()).opcoes;
+      expect([opcoes.length, opcoes[0].cliente]).toEqual([7, "Edifício Araçuaí · Polar Refrigeração Fictícia"]);
+      // "Ver só os próprios" vale também aqui
+      logar("uTec");
+      expect(porGrupo((await buscar("aracuai")).json).ordens).toEqual(["pr0"]);
+    } finally {
+      await prisma.ordemServico.deleteMany({ where: { unidadeId: { in: ["unP", "unPE2"] } } });
+      await prisma.unidade.deleteMany({ where: { id: { in: ["unP", "unPE2"] } } });
+    }
+  });
+
   it("contas a receber, contas a pagar e fornecedores da empresa, cada grupo com a permissão da tela (prova de 22/12)", async () => {
     logar("uAdm");
     const r = (await buscar("gelo")).json;

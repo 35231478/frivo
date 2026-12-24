@@ -523,6 +523,13 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect((await salvar()).periodicidade).toBe("ANUAL");
   });
 
+  it("caçada, 38ª volta: sem ajuste gravado (veio de orçamento ou de planilha), abrir e salvar mantém a data; antes gravava Antecipar", async () => {
+    nav.sp = new URLSearchParams();
+    await montar(permissoesTotais(), editarCt({ ajusteFinsDeSemana: null }));
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    expect((await salvar()).ajusteFinsDeSemana).toBe("MANTER");
+  });
+
   it("contrato antigo semanal/quinzenal abre como mensal (o seletor não oferece os dois)", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt({ periodicidade: "QUINZENAL" }));
