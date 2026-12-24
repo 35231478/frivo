@@ -113,6 +113,7 @@ describe("5. a OS aberta", () => {
     // as leituras que eram em série estão dentro do Promise.all
     const bloco = fonte.slice(fonte.indexOf("] = await Promise.all(["), fonte.indexOf("const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;"));
     for (const x of ["carregarGaleria(", "contasVinculadas(", "contarFormulariosDaOs(", "osJaFaturada(", "configConferencia(", "obraDaOs(", "conversasDaOs(", "avisosChegadaDaOs("]) expect(bloco, x).toContain(x);
-    expect(fonte.match(/await /g)?.length ?? 0).toBeLessThan(20);
+    // (duas são da releitura, que só acontece quando o ajuste da abertura mexeu na OS)
+    expect(fonte.match(/await /g)?.length ?? 0).toBeLessThan(22);
   });
 });
