@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); window.location.hash = ""; });
 
-async function montar(hash: string, ms = 6000) {
+async function montar(hash: string, ms = 6000, noToque = false) {
   const secao = document.createElement("div");
   secao.id = "atividade-a2";
   const rolar = vi.fn();
@@ -31,7 +31,7 @@ async function montar(hash: string, ms = 6000) {
   document.body.appendChild(secao);
   window.location.hash = hash;
   const { ManterAncora } = await import("@/components/relatorio/manter-ancora");
-  await act(async () => root.render(createElement(ManterAncora, { ms })));
+  await act(async () => root.render(createElement(ManterAncora, { ms, noToque })));
   return { rolar, secao };
 }
 
@@ -60,5 +60,21 @@ describe("ManterAncora", () => {
     expect(desligado).toBe(true);
     vi.useRealTimers();
     dois.secao.remove();
+  });
+
+  it("na lista de equipamentos: só no toque (o endereço muda), e o toque seguinte solta o anterior", async () => {
+    const ir = (hash: string) => act(async () => { window.location.hash = hash; await new Promise((r) => setTimeout(r, 20)); });
+    const { rolar, secao } = await montar("", 6000, true);
+    expect(rolar).not.toHaveBeenCalled();
+    await ir("#atividade-a2");
+    const n = rolar.mock.calls.length;
+    expect(n).toBeGreaterThan(0);
+    mudouAltura();
+    expect(rolar).toHaveBeenCalledTimes(n + 1);
+    await ir("#outra-coisa");
+    expect(desligado).toBe(true);
+    mudouAltura();
+    expect(rolar).toHaveBeenCalledTimes(n + 1);
+    secao.remove();
   });
 });
