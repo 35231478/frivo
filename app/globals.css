@@ -750,6 +750,9 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   border-top: 1px solid theme("colors.surface.border");
   background: #fff;
 }
+/* Dentro de um cartão da janela em tela cheia, a fileira fica no fim do cartão, e não presa embaixo */
+[data-corpo-janela] [data-cartao-janela] [data-rodape-janela] { position: static !important; margin: 0 !important; padding: 1rem 0 0 !important; }
+[data-corpo-janela]:has([data-cartao-janela] [data-rodape-janela]) { padding-bottom: 1.25rem; }
 /* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
 [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
 /* O Safari do iOS 17 e anteriores só aplica o desfoque com o prefixo, que o autoprefixer não gera para o

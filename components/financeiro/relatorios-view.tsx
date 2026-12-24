@@ -100,7 +100,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
     <div className="space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-botoes-topo>
         {novo && (
           <Link href={URL_NOVO_PERSONALIZADO} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-novo-personalizado>
             <Plus className="w-4 h-4" aria-hidden /> {TITULO_NOVO_PERSONALIZADO}

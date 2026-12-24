@@ -160,7 +160,7 @@ export function GavetaCobrancas({ aberta, onFechar }: { aberta: boolean; onFecha
 function ConteudoGaveta({ onFechar }: { onFechar: () => void }) {
   const c = useCobrancas(onFechar);
   return (
-    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" alteracoesNaoSalvas={c.mudou}
+    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" setaVoltar alteracoesNaoSalvas={c.mudou}
       rodape={
         <>
           <Button type="button" variant="secondary" onClick={onFechar} data-cancelar-cobrancas>{c.podeEditar ? "Cancelar" : "Fechar"}</Button>

@@ -509,7 +509,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo 
   return (
     // Gaveta lateral, como no Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 4); guarda o rascunho
     <Drawer
-      aberto onFechar={onFechar} titulo={titulo[0].toUpperCase() + titulo.slice(1)} largura="w-full sm:w-[480px]"
+      aberto onFechar={onFechar} titulo={titulo[0].toUpperCase() + titulo.slice(1)} largura="w-full sm:w-[480px]" setaVoltar
       alteracoesNaoSalvas={JSON.stringify(f) !== JSON.stringify(inicial)}
       rodape={
         <div className="flex justify-end gap-2">
