@@ -4,7 +4,8 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HEAP_COM_TIPOS_MB, HEAP_VERCEL_MB, nodeOptionsDoBuild } from "../../scripts/build.mjs";
+import { HEAP_COM_TIPOS_MB, HEAP_VERCEL_MB, comoNaVercel, nodeOptionsDoBuild } from "../../scripts/build.mjs";
+import { LIVRE_MINIMO_MB, MAQUINA_VERCEL_MB, PICO_AVISO_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
 
 const raiz = new URL("../../", import.meta.url);
 const ler = (f: string) => readFileSync(new URL(f, raiz), "utf8");
@@ -23,6 +24,15 @@ describe("heap do next build (scripts/build.mjs)", () => {
     // 06/12: a checagem de tipos chegou a 6,6 GB de RSS na master e estourou o teto de 6 GB no CI (runner de 16 GB)
     // 20/12: chegou a 8,8 GB e estourou o teto de 8 GB (#1170); o runner tem 16 GB e a compilação já terminou
     expect(HEAP_COM_TIPOS_MB).toBe(12288);
+  });
+
+  it("o build do CI usa o MESMO teto da Vercel: o que estoura lá estoura antes aqui (e5517659d passou no CI com 12 GB)", () => {
+    expect(comoNaVercel({ VERCEL: "1" })).toBe(true);
+    expect(comoNaVercel({ FRIVO_BUILD_COMO_VERCEL: "1" })).toBe(true);
+    expect([{}, { VERCEL: "" }, { FRIVO_BUILD_COMO_VERCEL: "0" }].map(comoNaVercel)).toEqual([false, false, false]);
+    for (const NODE_OPTIONS of [undefined, "--max_old_space_size=8192", "--max-old-space-size=12288 --trace-warnings"]) {
+      expect(nodeOptionsDoBuild({ FRIVO_BUILD_COMO_VERCEL: "1", NODE_OPTIONS })).toBe(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS }));
+    }
   });
 
   it("na Vercel o teto é sempre o do script: o herdado sai, com hífen OU underline (o painel tinha --max_old_space_size=8192)", () => {
@@ -46,7 +56,9 @@ describe("heap do next build (scripts/build.mjs)", () => {
     const { semCacheDoWebpack } = await import("../../next.config");
     expect(semCacheDoWebpack({ VERCEL: "1" }, false)).toBe(true);
     expect(semCacheDoWebpack({ VERCEL: "1" }, true)).toBe(false); // next dev
-    expect(semCacheDoWebpack({ FRIVO_BUILD_SEM_CACHE: "1" }, false)).toBe(true); // job de build do CI
+    expect(semCacheDoWebpack({ FRIVO_BUILD_COMO_VERCEL: "1" }, false)).toBe(true); // job de build do CI
+    expect(semCacheDoWebpack({ FRIVO_BUILD_COMO_VERCEL: "1" }, true)).toBe(false);
+    expect(semCacheDoWebpack({ FRIVO_BUILD_SEM_CACHE: "1" }, false)).toBe(true);
     expect(semCacheDoWebpack({ FRIVO_BUILD_SEM_CACHE: "1" }, true)).toBe(false);
     expect(semCacheDoWebpack({}, false)).toBe(false); // local
     expect(semCacheDoWebpack({ VERCEL: "" }, false)).toBe(false);
@@ -72,26 +84,33 @@ describe("next.config: tipos e lint no next build", () => {
     expect(c.eslint?.ignoreDuringBuilds).toBe(true);
   });
 
-  it("fora da Vercel (CI e local) o next build continua checando", async () => {
+  it("local o next build continua checando os tipos; o lint é só o npm run lint", async () => {
     vi.stubEnv("VERCEL", "");
     const c = await carregar();
     expect(c.typescript?.ignoreBuildErrors).toBe(false);
-    expect(c.eslint?.ignoreDuringBuilds).toBe(false);
+    expect(c.eslint?.ignoreDuringBuilds).toBe(true);
   });
 
-  it("no CI (FRIVO_BUILD_SEM_TIPOS=1) o build pula só os tipos, que o job Typecheck do mesmo portão checa; o lint fica", async () => {
+  it("no build do CI (FRIVO_BUILD_COMO_VERCEL=1) valem as regras da Vercel: sem tipos (job Typecheck do mesmo portão) e sem lint", async () => {
     vi.stubEnv("VERCEL", "");
+    vi.stubEnv("FRIVO_BUILD_COMO_VERCEL", "1");
+    const c = await carregar();
+    expect(c.typescript?.ignoreBuildErrors).toBe(true);
+    expect(c.eslint?.ignoreDuringBuilds).toBe(true);
+    const ci = ler(".github/workflows/ci.yml");
+    const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  robo:"));
+    expect(build).toMatch(/FRIVO_BUILD_COMO_VERCEL: 1/);
+    expect(ci.split("FRIVO_BUILD_COMO_VERCEL: 1")).toHaveLength(2); // só no job de build
+    expect(ci).not.toMatch(/FRIVO_BUILD_SEM_(TIPOS|CACHE)/); // uma regra só, a da Vercel
+    expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
+  });
+
+  it("FRIVO_BUILD_SEM_TIPOS=1 pula os tipos", async () => {
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("FRIVO_BUILD_COMO_VERCEL", "");
     vi.stubEnv("FRIVO_BUILD_SEM_TIPOS", "1");
     const c = await carregar();
     expect(c.typescript?.ignoreBuildErrors).toBe(true);
-    expect(c.eslint?.ignoreDuringBuilds).toBe(false);
-    const ci = ler(".github/workflows/ci.yml");
-    const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  robo:"));
-    expect(build).toMatch(/FRIVO_BUILD_SEM_TIPOS: 1/);
-    expect(ci.split("FRIVO_BUILD_SEM_TIPOS: 1")).toHaveLength(2); // só no job de build
-    expect(build).toMatch(/FRIVO_BUILD_SEM_CACHE: 1/);
-    expect(ci.split("FRIVO_BUILD_SEM_CACHE: 1")).toHaveLength(2);
-    expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
   });
 
   it("na Vercel um processo só gera as páginas (sobra memória para a coleta dos arquivos); CI e local ficam no padrão", async () => {
@@ -107,6 +126,17 @@ describe("next.config: tipos e lint no next build", () => {
     const c = (await import("../../next.config")).default as { experimental?: { webpackBuildWorker?: boolean; webpackMemoryOptimizations?: boolean } };
     expect(c.experimental?.webpackBuildWorker).toBe(true);
     expect(c.experimental?.webpackMemoryOptimizations).toBe(true);
+  });
+
+  it("o lint roda no job Typecheck, exigido pelo portão, com configuração de verdade (sem ela o next lint não confere nada)", () => {
+    const ci = ler(".github/workflows/ci.yml");
+    const typecheck = ci.slice(ci.indexOf("\n  typecheck:"), ci.indexOf("\n  testes:"));
+    expect(typecheck).toContain("- run: npm run lint -- --quiet");
+    expect(typecheck).not.toMatch(/npm run lint.*\|\| true/);
+    expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
+    const regras = JSON.parse(ler(".eslintrc.json")) as { extends: string[]; rules: Record<string, string> };
+    expect(regras.extends).toContain("next/core-web-vitals");
+    expect(Object.keys(regras.rules).filter((r) => r.startsWith("react-hooks/"))).toEqual([]);
   });
 
   it("o CI mantém o job Typecheck (tsc --noEmit) no portão único", () => {
@@ -134,5 +164,53 @@ describe("next.config: tipos e lint no next build", () => {
     const jobs = ["typecheck", "testes", "build"];
     expect(ci.match(/id: checkout1\n\s+continue-on-error: true/g)).toHaveLength(jobs.length);
     expect(ci.match(/if: steps\.checkout1\.outcome == 'failure' && steps\.checkout2\.outcome == 'failure'\n/g)?.length).toBeGreaterThanOrEqual(jobs.length);
+  });
+});
+
+describe("pico de memória do build (scripts/memoria-do-build.mjs)", () => {
+  it("soma o processo do build e todos os descendentes, e deixa de fora o resto da máquina", () => {
+    const processos = [
+      { pid: 30, pai: 20, mb: 4000 }, // neto antes do filho na lista
+      { pid: 10, pai: 1, mb: 200 },
+      { pid: 20, pai: 10, mb: 300 },
+      { pid: 21, pai: 10, mb: 50 },
+      { pid: 99, pai: 1, mb: 9000 },
+    ];
+    expect(memoriaDaArvore(10, processos)).toEqual({ soma: 4550, maior: 4000 });
+  });
+
+  it("guarda o maior pico da rodada e ignora a leitura feita depois que o build terminou", () => {
+    const leituras = [[{ pid: 5, pai: 1, mb: 100 }], [{ pid: 5, pai: 1, mb: 900.4 }, { pid: 6, pai: 5, mb: 100 }], [{ pid: 5, pai: 1, mb: 10 }], [{ pid: 7, pai: 1, mb: 9999 }]];
+    const m = acompanhar(5, { ler: () => leituras.shift()!, intervalo: 1_000_000 });
+    for (let i = 0; i < 4; i++) m.medir();
+    expect(m.parar()).toEqual({ soma: 1000, maior: 900 });
+    expect(acompanhar(5, { ler: () => [], intervalo: 1_000_000 }).parar()).toBeNull();
+  });
+
+  it("com menos de 1 GB livre dos 8 da Vercel avisa; com menos de 0,5 GB reprova", () => {
+    expect([PICO_AVISO_MB, PICO_MAXIMO_MB]).toEqual([7168, 7680]);
+    expect(MAQUINA_VERCEL_MB - PICO_AVISO_MB).toBe(LIVRE_MINIMO_MB);
+    expect(HEAP_VERCEL_MB).toBeLessThan(PICO_AVISO_MB);
+    const ver = (soma: number) => { const r = avaliarPico({ soma, maior: 5000 }); return [r.cabe, r.texto.includes("ver docs/build-memoria.md")]; };
+    expect(ver(7168)).toEqual([true, false]);
+    expect(ver(7169)).toEqual([true, true]);
+    expect(ver(7680)).toEqual([true, true]);
+    expect(ver(7681)).toEqual([false, true]);
+    expect(avaliarPico({ soma: 7681, maior: 5000 }).texto).toContain("7681 MB");
+    expect(avaliarPico(null).cabe).toBe(true);
+  });
+
+  it("mede um processo de verdade com filho (Linux)", async () => {
+    if (process.platform !== "linux") return;
+    const { spawn } = await import("node:child_process");
+    const neto = "const b=Buffer.alloc(150<<20,1);setTimeout(()=>b.length,20000)";
+    const pai = spawn(process.execPath, ["-e", `require("child_process").spawn(process.execPath,["-e",${JSON.stringify(neto)}]);setTimeout(()=>{},20000)`], { detached: true });
+    try {
+      const m = acompanhar(pai.pid!, { intervalo: 100 });
+      await new Promise((f) => setTimeout(f, 2500));
+      const pico = m.parar()!;
+      expect(pico.maior).toBeGreaterThan(150);
+      expect(pico.soma).toBeGreaterThan(pico.maior + 20);
+    } finally { process.kill(-pai.pid!, "SIGKILL"); }
   });
 });
