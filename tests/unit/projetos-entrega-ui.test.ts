@@ -116,6 +116,8 @@ describe("a aba Entrega", () => {
     expect(texto($("[data-garantia-obra]"))).toContain("Garantia da obra: 12 meses a partir da entrega");
     expect(texto($("[data-situacao-termo]"))).toBe("Termo ainda não enviado.");
     expect($("[data-ver-termo]")!.getAttribute("href")).toBe("/api/projetos/p1/entrega/termo/pdf");
+    // As etiquetas dos equipamentos desta obra, com a volta para a aba Entrega
+    expect($("[data-imprimir-etiquetas-obra]")!.getAttribute("href")).toBe("/qrcodes/imprimir?obra=p1&de=%2Fprojetos%2Fp1%3Faba%3Dentrega");
     for (const s of ["[data-cadastrar-equipamentos]", "[data-gerar-startup]", "[data-nova-pendencia]", "[data-enviar-termo]", "[data-anexar-termo]"]) expect($(s), s).toBeTruthy();
   });
 
@@ -123,7 +125,7 @@ describe("a aba Entrega", () => {
     respostas[`GET ${URL_E}`] = { status: 200, corpo: ENTREGA() };
     await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar"] }), "entrega");
     expect($("[data-bloco-pendencias-obra]")).toBeTruthy();
-    for (const s of ["[data-cadastrar-equipamentos]", "[data-gerar-startup]", "[data-nova-pendencia]", "[data-resolver='pd1']", "[data-enviar-termo]", "[data-editar-garantia]"]) expect($(s), s).toBeNull();
+    for (const s of ["[data-imprimir-etiquetas-obra]", "[data-cadastrar-equipamentos]", "[data-gerar-startup]", "[data-nova-pendencia]", "[data-resolver='pd1']", "[data-enviar-termo]", "[data-editar-garantia]"]) expect($(s), s).toBeNull();
     await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar", "editar"] }), "entrega");
     expect($("[data-nova-pendencia]")).toBeTruthy();
     expect($("[data-cadastrar-equipamentos]")).toBeNull();
@@ -168,6 +170,7 @@ describe("a aba Entrega", () => {
     await clicar(linhas()[0].querySelector("[data-repetir='0']"));
     expect((campo(1, "marca") as HTMLInputElement).value).toBe("Marca Polar (fictícia)");
     expect((campo(1, "numeroSerie") as HTMLInputElement).value).toBe("");
+    expect(linhas()[1].querySelector("[data-repetir]")).toBeNull(); // nada do mesmo item abaixo
     await digitar(campo(1, "numeroSerie"), "SN-CAMPO");
     respostas["POST /api/projetos/p1/entrega/equipamentos"] = { status: 400, corpo: { erro: "Já existe um equipamento com este número de série neste cliente.", campos: { "linha:1.numeroSerie": "Já existe um equipamento com este número de série neste cliente." } } };
     await clicar($("[data-salvar-lote]"));

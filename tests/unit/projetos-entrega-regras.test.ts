@@ -122,6 +122,16 @@ describe("as linhas do contrato viram equipamentos sugeridos", () => {
       ["Marca (fictícia)", "M-12", "12.000 BTU/h", "t1", "S0", "TAG-1"], ["Marca (fictícia)", "M-12", "12.000 BTU/h", "t1", "S1", ""], ["Marca (fictícia)", "M-12", "12.000 BTU/h", "t1", "S2", ""],
     ]);
   });
+  it("repetir não passa para outro item do contrato; o mesmo item em outra linha do contrato recebe", () => {
+    const base = [
+      ...expandirLinhaContrato({ ...item, quantidade: 2 }), ...expandirLinhaContrato({ id: "i2", descricao: "Condensadora 28 HP (fictícia)", unidade: "un", quantidade: 1 }),
+      ...expandirLinhaContrato({ ...item, id: "aditivo", quantidade: 1 }),
+    ];
+    base[0] = { ...base[0], tipoEquipamentoId: "t1", marca: "Marca (fictícia)", modelo: "M-12" };
+    expect(repetirAbaixo(base, 0).map((l) => l.modelo)).toEqual(["M-12", "M-12", "", "M-12"]);
+    // As linhas avulsas (sem item) repetem entre si
+    expect(repetirAbaixo([linhaVazia({ modelo: "A" }), linhaVazia()], 0).map((l) => l.modelo)).toEqual(["A", "A"]);
+  });
   it("cada linha com as regras do cadastro: o erro vai para o campo da linha", () => {
     const { ok, campos } = validarLinhas([
       { tipoEquipamentoId: "t1", marca: "Marca (fictícia)", modelo: "M-12" },
