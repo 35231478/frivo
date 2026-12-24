@@ -101,7 +101,7 @@ export function pendenciasDestinatario(d: DestinatarioNfe): Pendencia[] {
   const add = (texto: string) => p.push({ area: "tomador", texto, link: LINK_CLIENTE(d.id), rotuloLink: "Editar o cliente" });
   const doc = digitos(d.cpfCnpj ?? "");
   if (!doc) add("CPF ou CNPJ do cliente.");
-  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido: confira os dígitos.");
   if (!d.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[d.endereco, "logradouro"], [d.numero, "número"], [d.bairro, "bairro"], [d.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);
@@ -138,7 +138,7 @@ export function pendenciasEmitenteNfe(e: EmitenteNfe, agora: Date = new Date()):
   if (!digitos(e.inscricaoEstadual ?? "")) p.push({ area: "emitente", texto: "A empresa está sem inscrição estadual: a NF-e de produto exige.", link: "/configuracoes", rotuloLink: "Abrir Dados da empresa" });
   if (!/^[A-Za-z]{2}$/.test((e.uf ?? "").trim())) add("Falta a UF do emitente nos Dados fiscais.");
   if (e.certificadoValidoAte && e.certificadoValidoAte.getTime() < agora.getTime()) add("O certificado digital venceu: envie o novo em Dados fiscais.");
-  if (!e.tokenDisponivel) p.push({ area: "emitente", texto: "A integração com o PlugNotas não está configurada neste servidor. Avise o suporte." });
+  if (!e.tokenDisponivel) p.push({ area: "emitente", texto: "A emissão de NF-e não está ligada. Fale com o suporte do Frivo." });
   return p;
 }
 
@@ -231,7 +231,7 @@ export function errosTransporte(t: TransporteNfe, valorFrete: number): string[] 
   if (!ehModalidadeFrete(t.modalidadeFrete)) e.push("Escolha a modalidade do frete.");
   if (t.modalidadeFrete === 9 && valorFrete > 0) e.push("Com valor de frete, escolha quem paga o frete.");
   const doc = digitos(t.transpCpfCnpj ?? "");
-  if (doc && !(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) e.push("CPF/CNPJ da transportadora inválido.");
+  if (doc && !(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) e.push("CPF/CNPJ da transportadora inválido: confira os dígitos.");
   if ((doc || t.transpInscricaoEstadual?.trim()) && !t.transpNome?.trim()) e.push("Informe o nome da transportadora.");
   if (t.transpUf?.trim() && !/^[A-Za-z]{2}$/.test(t.transpUf.trim())) e.push("UF da transportadora: duas letras.");
   if (t.transpInscricaoEstadual?.trim() && !t.transpUf?.trim()) e.push("Com a inscrição estadual da transportadora, informe a UF dela.");

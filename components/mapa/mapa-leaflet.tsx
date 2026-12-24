@@ -115,6 +115,8 @@ function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores, for
   foraRef.current = foraDaCidade;
   useEffect(() => { mapa.invalidateSize(); }, [mapa, tamanho]);
   useEffect(() => {
+    // O cartão aberto empurraria o mapa para caber, e a rota ou os pinos sairiam da tela
+    mapa.closePopup();
     const certos = pontos.current.filter((i) => !foraRef.current?.[i.id]), p = certos.length ? certos : pontos.current;
     if (!p.length) { mapa.setView(BRASIL, 4); return; }
     mapa.fitBounds(L.latLngBounds(p.map((t) => [t.lat, t.lng] as L.LatLngTuple)), { padding: [48, 48], maxZoom: 15 });

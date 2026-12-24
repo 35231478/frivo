@@ -124,7 +124,7 @@ describe.skipIf(!URL_PG)("Caçada faturas 2 (PostgreSQL real)", () => {
 
   it("FA-8: gerar-mes recusa mês 13", async () => {
     const r = await chamar("medicoes/gerar-mes", "POST", { mes: 13, ano: 2026 });
-    expect([r.status, r.json?.erro]).toEqual([400, "Mês ou ano inválido."]);
+    expect([r.status, r.json?.erro]).toEqual([400, "Mês ou ano inválido. Confira a data."]);
     expect(await prisma.medicao.count({ where: { mes: 13 } })).toBe(0);
   });
 });

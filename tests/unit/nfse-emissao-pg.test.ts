@@ -275,7 +275,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(t).toEqual([
         "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes).",
         "O certificado digital venceu: envie o novo em Dados fiscais.",
-        "A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte.",
+        "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo.",
         "A medição MED-2026-0012 já tem NF registrada à mão (nº 555): não emitimos outra.",
       ]);
     });

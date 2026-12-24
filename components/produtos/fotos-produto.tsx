@@ -131,7 +131,7 @@ export function FotosDoProdutoSecao({ item, mudar, aposCriar }: GrupoFormProps) 
     if (f.arquivo) { URL.revokeObjectURL(f.src); setFotos((fs) => fs.filter((x) => x.id !== f.id)); return; }
     if (!(await confirmar({ titulo: "Remover foto", mensagem: "A foto sai do cadastro do produto.", confirmarTexto: "Remover", perigo: true }))) return;
     const r = await fetch(`/api/produtos/${item!.id}/fotos/${f.id}`, { method: "DELETE" }).catch(() => null);
-    if (r?.ok) setFotos((fs) => fs.filter((x) => x.id !== f.id)); else toast("Não foi possível remover a foto.", "erro");
+    if (r?.ok) setFotos((fs) => fs.filter((x) => x.id !== f.id)); else toast("Não foi possível remover a foto. Tente de novo.", "erro");
   }
 
   return (

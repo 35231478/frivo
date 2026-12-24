@@ -8,8 +8,8 @@
  */
 import { competenciaValida } from "@/lib/folha/calculo";
 
-export const MSG_COMPETENCIA_INVALIDA = "Competência inválida (AAAA-MM)";
-export const MSG_MES_FUTURO = "Mês futuro não pode ser fechado";
+export const MSG_COMPETENCIA_INVALIDA = "Competência inválida. Confira o mês e o ano.";
+export const MSG_MES_FUTURO = "Mês futuro não pode ser fechado. Escolha o mês atual ou um anterior.";
 
 /** Por que não dá para fechar `competencia` ("AAAA-MM") quando o mês atual é `atual`; null = pode fechar */
 export function motivoNaoFecharMes(competencia: string, atual: string): string | null {

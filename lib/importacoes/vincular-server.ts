@@ -27,7 +27,7 @@ export async function anexarALancamento(empresaId: string, usuarioId: string | n
     const alvo = conta.tipo === "RECEITA"
       ? await tx.contaReceber.findFirst({ where: { id: conta.id, empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, select: { id: true, numero: true } })
       : await tx.contaPagar.findFirst({ where: { id: conta.id, empresaId, status: { not: "CANCELADO" } }, select: { id: true, numero: true, status: true, linhaDigitavel: true, formaPagamento: true } });
-    if (!alvo) throw new ErroFila("Lançamento não encontrado.", 404);
+    if (!alvo) throw new ErroFila("Lançamento não encontrado. Atualize a página.", 404);
     const documento = await tx.documentoImportado.findFirst({ where: { id, empresaId }, select: { leitura: true } });
     valor = (documento?.leitura as unknown as LeituraDocumento | null)?.valor ?? null;
     if (!documento) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);

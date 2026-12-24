@@ -464,7 +464,7 @@ function PausarRepeticao({ regra, onFeito }: { regra: NonNullable<DetalhePagar["
     }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição. Tente de novo.", "erro"); return; }
     toast(pausar ? "Repetição pausada." : "Repetição retomada.");
     onFeito();
   }

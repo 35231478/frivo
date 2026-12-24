@@ -14,7 +14,7 @@ import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import { CATEGORIAS_DESPESA, lerValor, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import {
-  descricaoQuando, diaDoReembolso, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, REEMBOLSO_PADRAO, ROTULO_QUANDO, type ReembolsoConfig,
+  descricaoQuando, diaDoReembolso, diaExiste, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, REEMBOLSO_PADRAO, ROTULO_QUANDO, type ReembolsoConfig,
 } from "@/lib/reembolso/config";
 import { MAX_DIA_FIXO, MAX_DIA_UTIL } from "@/lib/comissoes/regras";
 
@@ -49,8 +49,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     for (const c of CATEGORIAS_DESPESA) {
       const l = limites[c.id];
       const pd = l.porDespesa.trim() ? lerValor(l.porDespesa) : null, pdia = l.porDia.trim() ? lerValor(l.porDia) : null;
-      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido.";
-      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido.";
+      if (pd !== null && !(pd > 0)) e[`lim-${c.id}-despesa`] = "Valor inválido. Confira o campo.";
+      if (pdia !== null && !(pdia > 0)) e[`lim-${c.id}-dia`] = "Valor inválido. Confira o campo.";
       if (pd !== null || pdia !== null) lim[c.id] = { porDespesa: pd, porDia: pdia };
     }
     const r = reembolsoConfigSchema.safeParse({ ...cfg, limites: lim });
@@ -76,7 +76,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
   }
 
   const desab = !podeEditar;
-  const previa = diaDoReembolso(cfg, hoje);
+  // Data ou intervalo em branco: não há o que prever (a conta quebrava a tela)
+  const previa = cfg.quando === "A_CADA_N_DIAS" && (!diaExiste(cfg.base) || cfg.nDias < 1) ? null : diaDoReembolso(cfg, hoje);
   return (
     <div className="space-y-5" data-config-reembolso>
       {!podeEditar && <SomenteLeitura permissao="Financeiro › Fluxo de caixa" />}
@@ -134,9 +135,9 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
             <span className="text-xs text-ink-muted">O aprovado a menos de {cfg.antecedenciaDias} {cfg.antecedenciaDias === 1 ? "dia" : "dias"} da data vai para a data seguinte.</span>
           </label>
         )}
-        <p className="text-sm rounded-lg bg-surface-alt px-3 py-2 text-ink" data-previa-quando>
+        {previa && <p className="text-sm rounded-lg bg-surface-alt px-3 py-2 text-ink" data-previa-quando>
           {descricaoQuando(cfg)}. Aprovado hoje: reembolso em <strong>{dm(previa)}</strong>.
-        </p>
+        </p>}
       </section>
 
       <section className="card p-4 space-y-3" data-secao="pagamento">
@@ -188,6 +189,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
           </table>
         </div>
         <p className="text-xs text-ink-muted">O limite não bloqueia: o app avisa o colaborador e a despesa chega ao escritório com o sinal de atenção.</p>
+        <p className="text-xs text-atencao-texto" data-sinais-antigos>Mudar os limites ou os dias do aviso também muda os sinais das despesas já lançadas.</p>
       </section>
 
       {podeEditar && <div className="flex flex-wrap justify-end gap-2">

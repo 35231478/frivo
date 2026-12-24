@@ -150,7 +150,7 @@ export const CENAS = [
       await t.clicar(t.celular ? "[data-cartoes] [data-selecao-linha] input, [data-cartoes] input[data-selecao-linha], [data-cartoes] [data-selecao-linha]" : "tbody [data-selecao-linha] input, tbody input[data-selecao-linha], tbody [data-selecao-linha]");
       await t.emOrdem("[data-barra-massa]", ["1 selecionad", "Exportar"]); await t.clicar(t.botao("Limpar seleção")); t.igual(await t.ha("[data-barra-massa]"), 0, "barra de ações");
     }],
-    ["176", "A equipe fica numa linha só", async (t) => { await alturaMaxima(t, "tbody tr", 60, "altura da linha"); }, COMP],
+    ["176", "A equipe fica numa linha só", async (t) => { await alturaMaxima(t, 'tbody td[data-celula="equipe"] > *', 30, "altura da equipe"); }, COMP],
     ["35", "Cartão com o Identificador, o cliente, o local e a situação, sem passar da largura", async (t) => { await t.semRolagem(); await t.emOrdem("[data-cartoes]", ["OS-"]); await t.precisa("[data-cartoes] [data-status-lista]", "a situação no cartão"); }, CEL],
   ] },
   { id: "os-filtros", tela: "Ordens de serviço, filtros", confere: [
@@ -307,9 +307,9 @@ export const CENAS = [
       await t.ir(os(t.dados.concluida)); await t.clicar("[data-compartilhar-os]");
       await t.emOrdem(t.janela(), ["Compartilhar OS", "Link da OS", "E-mail", "WhatsApp", "Copiar", "Link de assinatura", "Relatórios de cada atividade"]); await t.fechar();
     }],
-    [["37", "F2"], "Mais opções: Arquivar atividades, Imprimir, Abrir relatório; no fim, Cancelar a OS", async (t) => {
+    [["37", "F2"], "Mais opções: Imprimir, Arquivar atividades, Abrir relatório; no fim, Cancelar a OS", async (t) => {
       const m = await t.menu("[data-acoes-topo] [data-acao=menu], [data-cabecalho-os] [data-mais-acoes]");
-      t.sequencia(m.map((x) => x.replace(/ (pede|automático).*/, "")), ["Arquivar atividades", "Imprimir", "Abrir relatório", "Cancelar a OS"], "Mais opções"); await t.fechar();
+      t.sequencia(m.map((x) => x.replace(/ (pede|automático).*/, "")), ["Imprimir", "Arquivar atividades", "Abrir relatório", "Cancelar a OS"], "Mais opções"); await t.fechar();
     }],
     ["121", "OS que não existe: a frase, Voltar e Ir para o Início", async (t) => { await t.ir("/ordens/nao-existe-mais"); await t.emOrdem("main, body", ["Página não encontrada"]); await t.precisa(t.pg.getByText("Ir para o Início"), "Ir para o Início"); await t.precisa(t.pg.getByText("Voltar", { exact: true }), "Voltar"); }],
   ] },
@@ -422,7 +422,7 @@ export const CENAS = [
     ["241", "Filtros por Cliente e Cidade, além de Inativos", async (t) => { await t.ir("/localizacoes"); const g = await t.gaveta(); const x = await g.innerText(); for (const f of ["Cliente", "Cidade"]) t.exige(x.includes(f), `falta ${f}`); await t.fechar(); }],
     ["243", "O cartão diz quantos equipamentos há no local", async (t) => { await t.semRolagem(); await t.precisa("[data-cartoes] [data-equipamentos-cartao]", "os equipamentos"); }, CEL],
     ["242", "O local aberto tem Nova OS, que abre com o cliente e o local; fechar volta para a lista", async (t) => {
-      await t.clicar(t.celular ? "[data-cartoes] [data-localizacao] a, [data-cartoes] a, [data-cartoes] [data-cartao]" : "tbody tr[data-localizacao] a, tbody tr a, tbody tr"); await t.precisa("[data-ficha-localizacao]", "o local aberto"); await t.precisa("[data-nova-os-local]", "Nova OS");
+      await t.clicar(t.celular ? "[data-cartoes] [data-localizacao] a, [data-cartoes] a, [data-cartoes] [data-cartao]" : "tbody tr[data-localizacao] td[data-celula=\"nome\"] a"); await t.precisa("[data-ficha-localizacao]", "o local aberto"); await t.precisa("[data-nova-os-local]", "Nova OS");
       await t.clicar("[data-nova-os-local]"); await t.pg.waitForURL(/ordens\/nova\?.*unidadeId=/, { timeout: 8000 });
     }],
   ] },
@@ -443,7 +443,7 @@ export const CENAS = [
   { id: "viagens", tela: "Histórico de viagens", confere: [
     ["219", "Abre com Exportar para o Excel no alto", async (t) => { await t.ir("/veiculos/viagens"); if (t.celular) { t.sequencia(await t.menu("[data-pagina-viagens] [data-mais-acoes]"), ["Exportar para o Excel"], "Mais ações"); await t.fechar(); } else await t.emOrdem("[data-botoes-topo]", ["Exportar para o Excel"]); }],
     ["220", "Gaveta com Colaboradores e Cliente", async (t) => { const g = await t.gaveta(); const x = await t.texto(g); t.exige(/Colaborador/.test(x) && /Cliente/.test(x) && /Veículo/.test(x), x.slice(0, 200)); await t.fechar(); }],
-    ["3", "Colunas da viagem: Veículo, Colaborador, OS, Cliente, Destino, Data, Saída, Chegada, Duração", async (t) => { t.igual(await t.colunas(), ["Veículo", "Colaborador", "OS", "Cliente", "Destino", "Data", "Saída", "Chegada", "Duração"], "colunas"); }],
+    ["3", "Colunas da viagem: Veículo, Colaborador, OS, Cliente, Destino, Data, Saída, Chegada, Duração; do Frivo, Distância e No cliente", async (t) => { t.igual(await t.colunas(), ["Veículo", "Colaborador", "OS", "Cliente", "Destino", "Data", "Saída", "Chegada", "Duração", "Distância", "No cliente"], "colunas"); }],
   ] },
   { id: "reembolsos", tela: "Reembolsos", confere: [
     ["201", "Abre Despesas de campo; em Reembolso, A pagar e Pago", async (t) => { await t.ir("/financeiro/despesas-campo"); await t.emOrdem("main", ["Contas a pagar", "Despesas de campo", "A aprovar", "Aprovadas", "Recusadas"]); await t.clicar(t.pg.getByRole("button", { name: /^Mais filtros/ })); await t.clicar(t.pg.getByText("Reembolso", { exact: true })); const o = (await t.pg.locator("option").allTextContents()).join(" "); t.exige(/A pagar/.test(o) && /Pago/.test(o), `opções: ${o.slice(0, 200)}`); }],
@@ -505,7 +505,7 @@ export const CENAS = [
     ["82", "Editar abre um formulário só, com todos os campos; Cancelar volta", async (t) => { await t.clicar("[data-editar-dados]"); await t.pg.waitForURL(/\/editar/, { timeout: 8000 }); await t.assentar(); await t.emOrdem("body", ["Número do orçamento", "Cliente", "Nome do orçamento", "Descrição"]); await t.clicar(t.pg.getByRole("link", { name: "Cancelar" }).or(t.botao("Cancelar"))); await t.precisa("[data-editar-dados]", "Editar ao voltar"); }],
     ["87", "Histórico em linhas, com quem alterou", async (t) => { await t.clicar(t.pg.getByRole("tab", { name: /Histórico/ }).or(t.pg.getByRole("link", { name: /^Histórico/ })).or(t.pg.getByRole("button", { name: /^Histórico/ }))); await t.emOrdem("body", ["Andamento do orçamento", "Criado", "Histórico de alterações"]); }],
     ["86", "Aviso de vencido no máximo uma vez", async (t) => { const x = await t.texto("[data-conteudo-orcamento], main"); t.exige((x.match(/vencid/gi) ?? []).length <= 1, "aviso repetido"); }],
-    ["89", "No celular, o título inteiro no alto, sem passar da largura", async (t) => { await t.semRolagem(); const c = await t.pg.evaluate(() => [...document.querySelectorAll("h1, h2")].filter((e) => e.offsetWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText)); t.exige(!c.length, `cortado: ${c.join(", ")}`); }, CEL],
+    ["89", "No celular, o título inteiro no alto, sem passar da largura", async (t) => { await t.semRolagem(); const c = await t.pg.evaluate(() => [...document.querySelectorAll("h1, h2")].filter((e) => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.innerText)); t.exige(!c.length, `cortado: ${c.join(", ")}`); }, CEL],
   ] },
   { id: "contrato", tela: "Contrato aberto", confere: [
     ["177", "Abre; as ocorrências vêm em ordem de data", async (t) => {

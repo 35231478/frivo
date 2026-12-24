@@ -44,7 +44,7 @@ const dinheiro = (rotulo: string) => z.coerce.number({ invalid_type_error: `${ro
  */
 export const lancamentoSchema = z.object({
   tipo: z.enum(TIPOS_LANCAMENTO, { errorMap: () => ({ message: "Escolha o tipo: hora extra, bônus ou desconto" }) }),
-  data: z.string().regex(DATA, "Data inválida"),
+  data: z.string().regex(DATA, "Data inválida. Confira o dia, o mês e o ano."),
   porHoras: z.boolean().default(false),
   valor: dinheiro("Valor").optional().nullable(),
   horas: dinheiro("Horas").optional().nullable(),

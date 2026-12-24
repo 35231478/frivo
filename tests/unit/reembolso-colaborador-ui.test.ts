@@ -171,7 +171,7 @@ describe("ficha › Dados de pagamento", () => {
     expect(putFicha).toHaveLength(0);
     const chave = $<HTMLInputElement>("[data-pix-chave]")!;
     expect(chave.getAttribute("aria-invalid")).toBe("true");
-    expect(document.getElementById(chave.getAttribute("aria-describedby")!)!.textContent).toBe("CPF inválido.");
+    expect(document.getElementById(chave.getAttribute("aria-describedby")!)!.textContent).toBe("CPF inválido: confira os dígitos.");
     expect($("[data-agencia]")!.getAttribute("aria-invalid")).toBe("true");
     expect($("[data-conta]")!.getAttribute("aria-invalid")).toBe("true");
     // corrigindo, o erro sai do campo
@@ -180,7 +180,7 @@ describe("ficha › Dados de pagamento", () => {
   });
 
   it("o erro do servidor (campos) cai no campo certo", async () => {
-    respostaPut = () => json({ erro: "CPF ou CNPJ do titular inválido.", campos: { titularDocumento: "CPF ou CNPJ do titular inválido." } }, 400);
+    respostaPut = () => json({ erro: "CPF ou CNPJ do titular inválido: confira os dígitos.", campos: { titularDocumento: "CPF ou CNPJ do titular inválido: confira os dígitos." } }, 400);
     await abrirFicha();
     await digitar($("[data-titular-nome]"), "Maria Souza");
     await digitar($("[data-titular-documento]"), "11144477735");
@@ -188,7 +188,7 @@ describe("ficha › Dados de pagamento", () => {
     expect(putFicha).toHaveLength(1);
     const doc = $<HTMLInputElement>("[data-titular-documento]")!;
     expect(doc.getAttribute("aria-invalid")).toBe("true");
-    expect(document.getElementById(doc.getAttribute("aria-describedby")!)!.textContent).toBe("CPF ou CNPJ do titular inválido.");
+    expect(document.getElementById(doc.getAttribute("aria-describedby")!)!.textContent).toBe("CPF ou CNPJ do titular inválido: confira os dígitos.");
     expect(toast).not.toHaveBeenCalled();
   });
 

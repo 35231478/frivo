@@ -148,7 +148,7 @@ describe("regras puras", () => {
     expect(campos({ tipo: "HORA_EXTRA", data: "2026-12-01", porHoras: true, horas: 2 })).toEqual(["valorHora: Informe o valor da hora"]);
     expect(campos({ tipo: "HORA_EXTRA", data: "2026-12-01", porHoras: true, horas: 800, valorHora: 10 })).toEqual(["horas: Horas demais para um mês"]);
     expect(campos({ tipo: "VALE", data: "2026-12-01", valor: 10 })[0]).toMatch(/^tipo: /);
-    expect(campos({ tipo: "BONUS", data: "01/12/2026", valor: 10 })).toEqual(["data: Data inválida"]);
+    expect(campos({ tipo: "BONUS", data: "01/12/2026", valor: 10 })).toEqual(["data: Data inválida. Confira o dia, o mês e o ano."]);
     expect(campos({ tipo: "BONUS", data: "2026-12-01", valor: 10, extra: 1 }).length).toBe(1); // .strict(): nada além do formulário
   });
 });

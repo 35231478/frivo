@@ -4,6 +4,7 @@
  * de contas e a baixa da Análise de recebimentos e pagamentos. A conta com rateio entra com a parte marcada, a mesma
  * regra das listas e da Relação de contas (lib/financeiro/rateio-parte). Regras puras.
  */
+import { compararSemAcento } from "@/lib/ordem-texto";
 import { ORIGENS_EXTRATO, ROTULO_ORIGEM_EXTRATO, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
@@ -55,7 +56,7 @@ export function filtrarPelasPilulas<T extends Classificado>(
       if (!opcoes.has(v)) opcoes.set(v, { valor: v, rotulo: nome(v) ?? (p === "pessoa" && r.nomePessoa ? r.nomePessoa : "Registro não encontrado. Atualize a página.") });
     }
     const lista = p === "origem" ? ORIGENS_EXTRATO.flatMap((x) => opcoes.get(x) ?? [])
-      : [...opcoes.values()].sort((a, b) => Number(a.valor === SEM) - Number(b.valor === SEM) || a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" }));
+      : [...opcoes.values()].sort((a, b) => Number(a.valor === SEM) - Number(b.valor === SEM) || compararSemAcento(a.rotulo, b.rotulo));
     const { opcoes: todas, marcados: ativo } = marcarOpcoes(lista, marcados[p], nome);
     if (ativo) ativos.push([p, new Set(ativo)]);
     if (todas.length > 1 || ativo) filtros.push({ id: p, titulo: o.titulos?.[p] ?? TITULO[p], opcoes: todas, marcados: ativo });
@@ -79,7 +80,7 @@ export function filtrarPelasPilulas<T extends Classificado>(
  */
 export function pilulasDoCadastro(nomes: NomesDasPilulas, quais: readonly ("origem" | "categoria" | "centro" | "conta")[]): FiltroMontado[] {
   const doMapa = (m: ReadonlyMap<string, string>, sem: string): OpcaoFiltro[] =>
-    [...[...m].map(([valor, rotulo]) => ({ valor, rotulo })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" })), { valor: SEM, rotulo: sem }];
+    [...[...m].map(([valor, rotulo]) => ({ valor, rotulo })).sort((a, b) => compararSemAcento(a.rotulo, b.rotulo)), { valor: SEM, rotulo: sem }];
   const opcoes = {
     origem: () => ORIGENS_EXTRATO.map((x) => ({ valor: x, rotulo: ROTULO_ORIGEM_EXTRATO[x] })),
     categoria: () => doMapa(nomes.categorias, ROTULO_SEM.categoria), centro: () => doMapa(nomes.centros, ROTULO_SEM.centro), conta: () => doMapa(nomes.contas, ROTULO_SEM.conta),

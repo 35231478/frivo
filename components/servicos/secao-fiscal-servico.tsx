@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CampoCadastroForm, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { FormField } from "@/components/ui/form-field";
@@ -194,6 +195,7 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: 
           <CampoCadastroForm {...props("nfseTributacao")} />
           <CampoCadastroForm {...props("aliquotaISS")} campo={aliquota} />
         </div>
+        <AvisoIssAlto valor={valores.aliquotaISS} />
         {/* 17/12, item 2: onde o ISS é devido. Padrão: município do prestador (LC 116, art. 3º); marcado: o local */}
         <div className="flex items-center gap-1">
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-campo="issDevidoNoLocal">

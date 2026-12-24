@@ -120,7 +120,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
   if (d.cadastroClienteId && (d.fornecedorId || d.tecnicoId)) return erroNoCampo("fornecedorId", "Escolha um cadastro só.");
   const chaveNfe = d.chaveNfe?.replace(/\D/g, "") || null;
-  if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida (44 dígitos com dígito verificador).");
+  if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida: confira os 44 dígitos.");
   const parcelado = ehParcelado(d.parcelas);
   if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
   const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;

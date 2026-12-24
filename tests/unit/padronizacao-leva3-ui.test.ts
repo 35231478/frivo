@@ -155,7 +155,7 @@ describe("Formulários", () => {
     expect($("[data-novo-formulario]")).not.toBeNull();
     expect($$("[data-menu-formulario]")).toHaveLength(4); // tabela + cartões do celular
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Arquivar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Arquivar"]); // o Excluir fica à vista na linha
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
     expect(somenteLeitura()).toEqual([]);
     expect($$("[data-formulario] [data-abrir-formulario]").map((b) => b.getAttribute("aria-label"))).toEqual(["Editar Checklist de instalação", "Editar Vistoria de entrega"]);
@@ -500,7 +500,7 @@ describe("Banco Inter (gaveta de Integrações bancárias)", () => {
     expect($("[data-gerar-webhook]")).toBeNull();
     expect($<HTMLFieldSetElement>("[data-gaveta-inter] fieldset")!.disabled).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    expect(txt($("[data-aviso-sandbox]"))).toBe("Sandbox");
+    expect(txt($("[data-aviso-sandbox]"))).toBe("Teste");
     expect(gravacoes()).toEqual([]);
   });
 
@@ -562,7 +562,7 @@ describe("Dados da empresa", () => {
     await abrir(GERENCIA);
     await clicar($("[data-salvar-empresa]"));
     expect(gravacoes()).toHaveLength(1);
-    expect(gravacoes()[0]).toMatchObject({ url: "/api/empresa", metodo: "PUT", corpo: { nome: "Clima Total", cnpj: "12345678000190" } });
+    expect(gravacoes()[0]).toMatchObject({ url: "/api/empresa", metodo: "PUT", corpo: { nome: "Clima Total", cnpj: "12.345.678/0001-90" } });
     // A empresa do teste não tem endereço nem cidade: o aviso de salvo já diz o que falta (#1858)
     expect(await toasts()).toEqual([["Dados salvos. Falta: endereço e cidade.", "info"]]);
     expect(document.body.querySelector(".bg-ok-claro")).toBeNull();

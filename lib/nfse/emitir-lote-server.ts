@@ -16,7 +16,7 @@ import { falha, ok, type ContextoItem, type ResultadoItem } from "@/lib/acoes-ma
  */
 export async function emitirNfseDaFatura(medicaoId: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const medicao = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId: ctx.empresaId }, select: { id: true } });
-  if (!medicao) return falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+  if (!medicao) return falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
   try {
     const previa = await previaEmissao(ctx.empresaId, medicaoId);
     if (previa.pendencias.length) return falha("bloqueado", textoPendenciaNfse(previa.pendencias));

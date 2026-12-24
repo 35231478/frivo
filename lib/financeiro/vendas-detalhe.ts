@@ -12,6 +12,7 @@
  *    A venda sem itens (o lançamento avulso, a parcela da obra) aparece à parte, para o total bater.
  * Regras puras; o servidor em vendas-relatorios-server.ts.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import { rotuloMesMargem } from "@/lib/financeiro/margem";
 import { dataBr, type Venda } from "@/lib/financeiro/vendas-relatorios";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
@@ -34,7 +35,7 @@ export const SUB_ITENS: Record<TipoItem, string> = {
 export const URL_ITENS_VENDIDOS = "/financeiro/relatorios/vendas-itens";
 export const API_ITENS_VENDIDOS = "/api/financeiro/relatorios/vendas-itens";
 export const AJUDA_SITUACAO =
-  "Recebido: as baixas, com juros e multa, menos desconto e tarifa. Em aberto: o que falta receber. Vencido: a parte do em aberto que venceu antes de hoje. A conta parcelada soma as parcelas.";
+  "Recebido: as baixas, com juros e multa, menos desconto e tarifa. Em aberto: o que falta receber. Vencido: a parte do em aberto que venceu antes de hoje, sem a previsão de contrato ainda não cobrada. A conta parcelada soma as parcelas.";
 export const AJUDA_ITENS =
   "Os itens da fatura; sem fatura, os do orçamento ou do contrato. O valor da venda se reparte pelos itens na proporção de cada um, então a soma dos itens é o valor vendido.";
 
@@ -123,7 +124,7 @@ export function relacaoVendas(
   for (const s of SITUACOES_VENDA) porSituacao[s].valor /= 100;
 
   const filtradas = doVendedor.filter((v) => !filtro.situacao || situacaoDaVenda(sit(v)) === filtro.situacao)
-    .sort((a, b) => a.dia.localeCompare(b.dia) || a.cliente.localeCompare(b.cliente, "pt-BR") || a.contaId.localeCompare(b.contaId));
+    .sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.cliente, b.cliente) || a.contaId.localeCompare(b.contaId));
   const t = { vendas: 0, desconto: 0, valor: 0, recebido: 0, aberto: 0, vencido: 0 };
   const linhas: LinhaRelacaoVenda[] = filtradas.map((v) => {
     const s = sit(v), d = detalhes.get(v.contaId), desconto = cent(d?.desconto ?? 0);
@@ -267,7 +268,7 @@ export function itensVendidos(
       chave, nome: l.nome, quantidade: milesimos(l.q), vendas: l.contas.size, clientes: l.clientes.size, valor: l.v / 100,
       percentual: doTipo ? Math.round((l.v / doTipo) * 1000) / 10 : 0, recebido: l.r / 100, aberto: l.a / 100, vencido: l.ve / 100,
     }))
-    .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.valor - a.valor || compararTexto(a.nome, b.nome));
   return {
     linhas,
     total: { itens: linhas.length, quantidade: milesimos(q), vendas: contas.size, clientes: clientes.size, valor: doTipo / 100, recebido: rec / 100, aberto: abe / 100, vencido: ven / 100 },

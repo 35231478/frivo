@@ -85,13 +85,13 @@ export function PortalConfigClient() {
         : <ErroAoCarregar oque="a configuração do portal" onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} data-erro-portal />)}
       <fieldset disabled={!podeEditar || !carregado} className="space-y-4 min-w-0">
       <FormGrid cols={2}>
-        <FormField label="Cor primária do portal">
+        <FormField label="Cor primária do portal" dica="Usada também nos e-mails enviados pela empresa e na página do QR Code.">
           <div className="flex items-center gap-2">
             <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} className="w-10 h-10 rounded border border-surface-border cursor-pointer" />
             <Input value={cor} onChange={(e) => setCor(e.target.value)} className="flex-1 font-mono text-xs" />
           </div>
         </FormField>
-        <FormField label="Logo do portal" dica="Exibido no cabeçalho do portal. Em branco, é usado o logo da empresa.">
+        <FormField label="Logo do portal" dica="Exibido também nos e-mails enviados pela empresa e na página do QR Code. Em branco, é usado o logo da empresa.">
           <div className="flex items-center gap-2">
             {logo && (
               <div className="relative">
@@ -107,7 +107,7 @@ export function PortalConfigClient() {
           </div>
         </FormField>
       </FormGrid>
-      <FormField label="Mensagem de boas-vindas" dica="Exibida no painel inicial do portal.">
+      <FormField label="Mensagem de boas-vindas" dica="Exibida no painel inicial do portal. Aparece também na página pública do QR Code quando a mensagem do QR Code está em branco.">
         <Textarea value={boasVindas} onChange={(e) => setBoasVindas(e.target.value)} rows={3} placeholder="Ex.: Acompanhe aqui as ordens de serviço, os documentos e o financeiro." />
       </FormField>
       <div className="border-t border-surface-border pt-2" data-config-aceite>
@@ -140,6 +140,7 @@ export function PortalConfigClient() {
           <VoltarAoPadrao disabled={!carregado} aplicar={() => {
             setCor(acento.DEFAULT); setBoasVindas(""); setLogo(null); setErro(null);
             setAceiteObrigatorio(PADRAO_PORTAL.portalAceiteObrigatorio); setTolerancia(String(PADRAO_PORTAL.preventivaToleranciaDias));
+            setVideosChamado(String(PADRAO_PORTAL.portalVideosPorChamado)); setVideosDia(String(PADRAO_PORTAL.portalVideosPorDia));
           }} />
           <Button onClick={salvar} loading={salvando} disabled={!carregado} data-salvar-portal><Check className="w-4 h-4" /> Salvar</Button>
         </div>

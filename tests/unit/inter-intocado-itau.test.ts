@@ -16,12 +16,14 @@ const INTER: Record<string, string> = {
   "lib/bancos/inter.ts": "0bf078acdf99b4c3a33a41201fe2b228c8bc403342cfd0d9daa8784da07e8ea0",
   "lib/financeiro/inter-cobranca.ts": "9038c08dddbfb4f31ab3746a49cc91878e522cb6bf6b0067e707b3864ecce34d",
   "lib/financeiro/boleto-situacao.ts": "658034540864b8e4910f10c43204192584632423eb361df2c430015919c85d68",
-  "app/api/integracoes/inter/route.ts": "d06befdc2bf9b03fa054702e13da531b9339aeeaea53b2ebc466e0d045275c42",
+  // Configurações do financeiro: ligar sem credencial, certificado ou chave é recusado e diz o que falta (como no Itaú)
+  "app/api/integracoes/inter/route.ts": "cc1635d976a23fbbcf25f78d9be18761d47ecc3f6b3aa776d048303b91c63ebd",
   "app/api/webhooks/inter/route.ts": "8c4fed9e3930a858a133656e043ed3e5c1370d357e61d6010d613c247c6134ad",
   "app/api/inter/sincronizar/route.ts": "a66fa3229f8d459819fecbfd4173000e3558798ad28b12e6a97f0d591697b2c1",
   // Linguagem (6, #1354): só o texto da dica das credenciais ficou mais curto (o guia de linguagem); nada da lógica
   // Proteção da emissão: entraram duas linhas (o import e a seção do teste e das chaves); o resto da gaveta é o mesmo
-  "components/config/bancos/gaveta-inter.tsx": "e8090fd39cb8747f7a550624e590c6e8cf08cb7dede68946503cb745b7e67d9d",
+  // Configurações do financeiro: o ambiente se chama Teste, como no Itaú (só o texto)
+  "components/config/bancos/gaveta-inter.tsx": "a86933ecbf7857df76f48d1d3f931b659a4c8f91c54ea2c0f0a900d34b8f2189",
 };
 
 describe("Itaú sem mexer no Inter", () => {

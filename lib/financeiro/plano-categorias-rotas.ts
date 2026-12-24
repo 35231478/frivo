@@ -26,7 +26,7 @@ export function respostaErro(e: unknown) {
 
 const nome = z.string().trim().min(1, "Informe o nome.").max(120, "Use até 120 caracteres.");
 const tipo = z.enum(["RECEITA", "DESPESA"], { errorMap: () => ({ message: "Escolha Receita ou Despesa." }) });
-const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida.").optional().nullable();
+const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida. Escolha outra.").optional().nullable();
 const codigo = z.string().trim().max(MAX_CODIGO, `Use até ${MAX_CODIGO} caracteres.`).optional().nullable().transform((v) => v || null);
 const id = z.string().min(1).max(40);
 

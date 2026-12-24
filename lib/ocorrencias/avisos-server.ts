@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { filaDoDia } from "@/lib/rotinas/tempo";
 import { comResumoDePush, enviarPush } from "@/lib/push/servidor";
 import { agendarPush } from "@/lib/push/eventos";
-import { msgOcorrencia } from "@/lib/push/tipos";
+import { clienteNoAviso, msgOcorrencia } from "@/lib/push/tipos";
 import { baseUrl, enviarEmailInterno, type ResultadoEmail } from "@/lib/email";
 import { partesBR } from "@/lib/fuso";
 import { montarEmailHtml } from "@/lib/email-templates";
@@ -49,7 +49,7 @@ async function pushDa(id: string, motivo: string, chave: string, usuarios?: stri
   if (!para.length) return;
   await enviarPush({
     empresaId: o.empresaId, tipo: "OCORRENCIA", alcance: "pessoal", usuarios: para, chave,
-    mensagem: msgOcorrencia({ id: o.id, motivo, tipo: ROTULO_TIPO[o.tipo as TipoOcorrencia], titulo: tituloDe(o), cliente: o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null }),
+    mensagem: (q) => msgOcorrencia({ id: o.id, motivo, tipo: ROTULO_TIPO[o.tipo as TipoOcorrencia], titulo: tituloDe(o), cliente: clienteNoAviso(q, o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null) }),
   });
 }
 

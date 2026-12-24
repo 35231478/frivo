@@ -31,7 +31,7 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/push/servidor", async (orig) => ({
   ...(await orig<typeof import("@/lib/push/servidor")>()),
   usuariosComAparelho: vi.fn(async () => []),
-  enviarPush: vi.fn(async (p: any) => { push.envios.push(p); return { enviados: p.usuarios.length }; }),
+  enviarPush: vi.fn(async (p: any) => { push.envios.push({ ...p, mensagem: typeof p.mensagem === "function" ? p.mensagem({ restrito: true }) : p.mensagem }); return { enviados: p.usuarios.length }; }),
 }));
 
 const TOTAIS = permissoesTotais();

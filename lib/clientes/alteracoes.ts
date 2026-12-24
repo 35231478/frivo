@@ -3,6 +3,8 @@
  * editar, trocar a imagem, inativar, reativar) vira um registro em `cliente_alteracoes`, com a lista do que mudou.
  * Só leitura na tela: vem do que foi gravado.
  */
+import { formatarDocumento } from "@/lib/documento";
+
 // IN-20: na tela o cliente se inativa e se reativa; os códigos gravados em cliente_alteracoes ficam como estão
 export type AcaoCliente = "CRIADO" | "ATUALIZADO" | "ARQUIVADO" | "DESARQUIVADO" | "JUNTADO" | "JUNTADO_A_OUTRO";
 
@@ -65,6 +67,8 @@ export function textoDoValor(campo: string, v: unknown): string | null {
   if (campo === "dataNascimento") return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10).split("-").reverse().join("/");
   if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
   if (typeof v === "boolean") return v ? "Sim" : "Não";
+  // CPF e CNPJ com a pontuação: gravar o mesmo número com a máscara não é uma mudança
+  if (campo === "cpfCnpj") return formatarDocumento(String(v).trim()) || null;
   const s = String(v).trim();
   return s ? s : null;
 }

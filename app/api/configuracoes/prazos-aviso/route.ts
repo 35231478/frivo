@@ -8,8 +8,7 @@ import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 /**
  * PRAZOS DE AVISO da empresa da sessão (GER-05): garantia do equipamento, fora da faixa e garantia da obra, em dias.
  * GET e PUT: Configurações (visualizar e gerenciar). O PUT grava só o que vier (um ou mais dos três).
- * O campo na tela de Configurações é pedido à sessão Configurações; esta rota já grava e valida
- * (a tela geral de Configurações não sobrescreve estes campos).
+ * A tela: Configurações › Etapas com prazo › Prazos de aviso (components/config/prazos-aviso-client).
  */
 export async function GET() {
   const guard = await exigirPermissao("configuracoes", "visualizar");

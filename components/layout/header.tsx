@@ -512,7 +512,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
           </button>
 
           {sinoAberto && (
-            <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-sm:max-h-[calc(100dvh-5.5rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
+            <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-lg:max-h-[calc(100dvh-9rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
               <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total} naoLidasAntes={naoLidas}
                 pendencias={!alertas ? (
                   sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />

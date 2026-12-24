@@ -173,32 +173,22 @@ describe("a chave \"Medir o uso do app\"", () => {
     expect(configAppParaPayload({ ...CONFIG_APP_PADRAO, medirUso: false }).appMedirUso).toBe(false);
     expect(fs.readFileSync(path.join(RAIZ, "app/api/configuracoes/route.ts"), "utf8")).toContain("appMedirUso: z.boolean().optional(),");
   });
-  it("na tela do App do colaborador: ligada, com o link do painel e a explicação no (i); desligar some o link e salva", async () => {
+  it("D1 (24/12): nenhuma tela do app mede nem envia; a chave e o link saem da tela, e salvar mantém o que estava gravado", async () => {
+    const arquivos = ["components/tecnico", "lib/tecnico", "app/tecnico"].flatMap((d) => (fs.readdirSync(path.join(RAIZ, d), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(RAIZ, d, f)));
+    expect(arquivos.length).toBeGreaterThan(50);
+    expect(arquivos.filter((f) => /ROTA_MEDICOES|api\/tecnico\/metricas/.test(fs.readFileSync(f, "utf8")))).toEqual([]);
     const { AppColaboradorClient } = await import("@/components/equipes/app-colaborador-client");
     const fetchFalso = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchFalso);
-    await montar(createElement(AppColaboradorClient, { inicial: CONFIG_APP_PADRAO }));
-    const secao = $("[data-secao-metricas-app]")!;
-    expect(txt(secao)).toContain("Medir o uso do app");
-    expect($<HTMLAnchorElement>("[data-link-metricas-app]")!.getAttribute("href")).toBe("/equipes/app-colaborador/metricas");
-    const chave = secao.querySelector<HTMLElement>("[role='switch']")!;
-    expect(chave.getAttribute("aria-checked")).toBe("true");
-    await act(async () => { chave.click(); });
-    expect($("[data-link-metricas-app]")).toBeNull();
+    await montar(createElement(AppColaboradorClient, { inicial: { ...CONFIG_APP_PADRAO, medirUso: false } }));
+    expect(document.body.textContent).not.toMatch(/Medir o uso|Métricas do app/);
+    await act(async () => { $("[data-voltar-ao-padrao]")!.click(); });
     await act(async () => { $("[data-salvar]")!.click(); });
     await act(async () => { await Promise.resolve(); });
-    const corpo = JSON.parse(String((fetchFalso.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(corpo.appMedirUso).toBe(false);
+    expect(JSON.parse(String((fetchFalso.mock.calls[0] as unknown as [string, RequestInit])[1].body)).appMedirUso).toBe(false);
   });
-  it("com o App do colaborador desligado (Módulos), a seção não aparece", async () => {
-    const { AppColaboradorClient } = await import("@/components/equipes/app-colaborador-client");
-    await montar(createElement(AppColaboradorClient, { inicial: CONFIG_APP_PADRAO, appLigado: false }));
-    expect($("[data-secao-metricas-app]")).toBeNull();
-  });
-  it("a página do painel volta ao App do colaborador com a medição ou o módulo desligado, e exige quem configura", () => {
-    const pagina = fs.readFileSync(path.join(RAIZ, "app/(dashboard)/equipes/app-colaborador/metricas/page.tsx"), "utf8");
-    expect(pagina).toContain(`pode(u.permissoes, "configuracoes", "gerenciar", u.role)`);
-    expect(pagina).toContain(`if (!appLigado || !medindo) redirect("/equipes/app-colaborador")`);
+  it("o endereço antigo do painel volta ao App do colaborador", () => {
+    expect(fs.readFileSync(path.join(RAIZ, "app/(dashboard)/equipes/app-colaborador/metricas/page.tsx"), "utf8")).toContain('redirect(hrefSecaoConfig("app-colaborador"))');
   });
 });
 

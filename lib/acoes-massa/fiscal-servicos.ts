@@ -13,7 +13,7 @@ const CODIGO: Record<number, CodigoFalha> = { 400: "invalido", 403: "sem_permiss
  */
 export async function aplicarFiscalServico(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const atual = await prisma.servico.findFirst({ where: { id, empresaId: ctx.empresaId } });
-  if (!atual) return falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+  if (!atual) return falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
   const mudar = mudancasServico(atual as Record<string, unknown>, ctx.dados ?? {});
   const chaves = Object.keys(mudar);
   if (!chaves.length) return ok("Já estava assim");

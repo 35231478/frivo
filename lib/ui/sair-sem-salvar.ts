@@ -27,7 +27,7 @@ export const TEXTO_SAIR_SEM_SALVAR: TextoSairSemSalvar = TEXTO_DESCARTAR_EDICOES
 
 /** O Esc pode sair da tela? Não quando há uma janela, um menu ou uma lista aberta: o Esc é deles */
 export const escPodeSair = (doc: Pick<Document, "querySelector">) =>
-  !doc.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]');
+  !doc.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]:not([data-secao-recolhe])');
 
 /** Depois do envio, o tempo em que o salvar costuma navegar para a próxima tela (sem perguntar) */
 export const JANELA_DO_ENVIO_MS = 8000;
