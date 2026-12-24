@@ -60,14 +60,14 @@ describe("a tela", () => {
   });
   afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); });
   const esperar = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
-  async function montar(linhas: ReturnType<typeof L>[], conciliar = true) {
+  async function montar(linhas: ReturnType<typeof L>[], conciliar = true, par: (l: ReturnType<typeof L>) => any = () => null) {
     const { AbaPendentes } = await import("@/components/financeiro/conciliacao/aba-pendentes");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const p = permissoesTotais();
     p.financeiro.conciliar = conciliar;
     const conta = { id: "c1", nome: "Itaú", tipo: "CORRENTE", ativo: true };
     const aba = createElement(AbaPendentes, {
-      conta, pares: linhas.map((linha) => ({ linha, par: null })), resumo: { todos: linhas.length, recebimentos: 1, pagamentos: 1 }, aviso: null, importou: true, hoje: "2027-03-12", contas: [conta],
+      conta, pares: linhas.map((linha) => ({ linha, par: par(linha) })), resumo: { todos: linhas.length, recebimentos: 1, pagamentos: 1 }, aviso: null, importou: true, hoje: "2027-03-12", contas: [conta],
     });
     await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: p, children: aba })); });
     await esperar();
@@ -89,5 +89,24 @@ describe("a tela", () => {
     expect(corpos[0][1].ids).toEqual(["pix"]);
     await montar([PIX, VOLTA], false);
     expect(caixa.querySelector<HTMLButtonElement>("[data-arquivar-dois]")!.disabled).toBe(true);
+  });
+  it("Encontramos não marca o devolvido, e o Conciliar em lote não o leva nem com Todos os lançamentos", async () => {
+    const OUTRO = L("outro", "18", 480, "PIX RECEBIDO EMPORIO SERRA");
+    await montar([PIX, VOLTA, OUTRO], true, (l) => (l.valor < 0 ? null : {
+      chave: `cr:${l.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: l.dia, valor: l.valor, descricao: "Serviço", nome: l.descricao.replace("PIX RECEBIDO ", ""), numero: "CR-1", href: "", contaBancariaId: "c1",
+    }));
+    const escolher = async (rotulo: string) => {
+      await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-selecionar-menu]")!.click(); });
+      const item = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((b) => b.textContent === rotulo)!;
+      await act(async () => { item.click(); });
+    };
+    const lote = () => caixa.querySelector<HTMLButtonElement>("[data-lote-conciliar]")!;
+    await escolher("Encontramos");
+    expect(caixa.querySelector("[data-texto-selecao]")!.textContent).toBe("1 recebimento selecionado");
+    await escolher("Todos os lançamentos");
+    expect(caixa.querySelector("[data-texto-selecao]")!.textContent).toBe("3 lançamentos selecionados");
+    await act(async () => { lote().click(); });
+    await esperar();
+    expect(corpos).toEqual([["/api/financeiro/conciliacao/lote", { pares: [{ itemId: "outro", chave: "cr:outro" }] }]]);
   });
 });

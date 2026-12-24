@@ -1,7 +1,7 @@
 /**
  * O dinheiro que foi e voltou (regra pura, sem banco): o PIX devolvido e o pagamento estornado aparecem no extrato em
- * duas linhas, de mesmo valor e sentido contrário. Nenhuma das duas paga conta nenhuma: a conciliação automática deixa
- * as duas pendentes, e a tela oferece arquivar o par.
+ * duas linhas, de mesmo valor e sentido contrário. Nenhuma das duas paga conta nenhuma: a conciliação automática e o
+ * Conciliar em lote deixam as duas pendentes, e a tela oferece arquivar o par.
  */
 import { chaveDaDescricao, distanciaDias, type LinhaBanco } from "@/lib/financeiro/conciliacao";
 
@@ -57,4 +57,5 @@ export const MSG_DEVOLUCAO = {
   botao: "Arquivar os dois",
   dica: "O dinheiro foi e voltou: arquivados, os dois saem das pendentes e o saldo não muda.",
   feito: "2 lançamentos do banco arquivados.",
+  lote: "Lançamento com devolução no extrato: confira e concilie pela linha.",
 } as const;

@@ -28,7 +28,7 @@ import {
   ehAberto, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
-import { paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
+import { linhasComDevolucao, MSG_DEVOLUCAO, paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
 import {
   aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
@@ -112,6 +112,8 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
   const devolucoes = useMemo(() => paresDeDevolucao(pares.map((p) => p.linha)), [pares]);
+  // Nem o Encontramos nem o Conciliar da barra levam estas (a mesma regra da conciliação automática)
+  const devolvidas = useMemo(() => linhasComDevolucao(pares.map((p) => p.linha)), [pares]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
@@ -159,19 +161,21 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const esperaRevisar = (p: ParTela) => !parDe(p) && !!comJuros[p.linha.id] && !rascunhos[p.linha.id];
   // O que o Conciliar da barra leva: os pares e as linhas novas já preenchidas (o que a pessoa não pode lançar fica)
   const prontos = marcados.filter((p) => {
+    if (devolvidas.has(p.linha.id)) return false;
     const par = parDe(p);
     if (par) return !ehAberto(par) || lancaNa(p.linha);
     if (esperaRevisar(p)) return false;
     const r = rascunhoDe(p);
     return rascunhoPronto(r) && (r.aba === "transferencia" || lancaNa(p.linha));
   });
-  const itensSelecao = visiveis.map((p) => { const par = parDe(p); return { id: p.linha.id, grau: par && grauDoPar(p.linha, par), sugestao: !!sugestoes[p.linha.id] }; });
+  const itensSelecao = visiveis.map((p) => { const par = parDe(p); return { id: p.linha.id, grau: par && grauDoPar(p.linha, par), sugestao: !!sugestoes[p.linha.id], devolvida: devolvidas.has(p.linha.id) }; });
   const selecionar = (s: SelecaoPendentes) => setSel(new Set(idsDaSelecao(itensSelecao, s)));
   const todosMarcados = visiveis.length > 0 && marcados.length === visiveis.length;
 
   async function conciliarLote() {
     if (!prontos.length || lote) return;
-    const fora = marcados.length - prontos.length;
+    const comVolta = marcados.filter((p) => devolvidas.has(p.linha.id)).length;
+    const fora = marcados.length - prontos.length - comVolta;
     setLote("conciliar");
     try {
       const r = await fetch("/api/financeiro/conciliacao/lote", {
@@ -189,7 +193,8 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       const n = d.feitos.length, f = d.falhas.length;
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
-      if (fora) toast(`${plural(fora, "lançamento ficou", "lançamentos ficaram")} de fora: ${marcados.some(esperaRevisar) ? MSG_COM_JUROS.foraDoLote : marcados.some((p) => !prontos.includes(p) && !lancaNa(p.linha)) ? "falta permissão ou preenchimento" : "falta preencher a descrição ou a categoria"}.`, "info");
+      if (comVolta) toast(MSG_DEVOLUCAO.lote, "info");
+      if (fora) toast(`${plural(fora, "lançamento ficou", "lançamentos ficaram")} de fora: ${marcados.some((p) => !devolvidas.has(p.linha.id) && esperaRevisar(p)) ? MSG_COM_JUROS.foraDoLote : marcados.some((p) => !prontos.includes(p) && !devolvidas.has(p.linha.id) && !lancaNa(p.linha)) ? "falta permissão ou preenchimento" : "falta preencher a descrição ou a categoria"}.`, "info");
       atualizar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setLote(""); }
   }
@@ -280,7 +285,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               </>}
             </MenuAcoes>
             <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
-            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
+            <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : !prontos.length && marcados.some((p) => devolvidas.has(p.linha.id)) ? MSG_DEVOLUCAO.lote : undefined} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={() => setEditarLote(true)} disabled={!semPar.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-editar><Pencil className="w-4 h-4" />Editar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
