@@ -28,6 +28,7 @@ import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 import { anoDoEndereco, inteiroEntre, mesDoEndereco } from "@/lib/listagem/valor-do-endereco";
 
@@ -275,27 +276,27 @@ export default async function CalendarioPage({
         o resto da tela é da grade */}
     <div className="card overflow-visible -mt-2 sm:-mt-3">
         {/* Barra única: título · mês · visão (no celular o mês desce para a 2ª linha) */}
-        <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 gap-y-2" data-barra-calendario>
+        <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 max-sm:gap-x-1.5 gap-y-2" data-barra-calendario>
           <div className="order-1 flex items-center gap-2 min-w-0">
-            <CalendarDays className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+            <CalendarDays className="w-5 h-5 text-ink-muted shrink-0 max-sm:hidden" aria-hidden />
             <h1 className="page-title text-lg sm:text-xl flex items-center gap-1.5">Agenda <Dica texto={AJUDA} rotulo="Agenda" lado="direita" /></h1>
           </div>
 
           <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center gap-2 sm:pl-3 sm:border-l sm:border-surface-border">
-            <Link prefetch={false} href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
-            <Link prefetch={false} href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+            <Link prefetch={false} href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className={cn("p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt", ALVO_TOQUE_LG)}><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+            <Link prefetch={false} href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className={cn("p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt", ALVO_TOQUE_LG)}><ChevronRight className="w-4 h-4" aria-hidden /></Link>
             <div className="ml-1 text-base font-bold text-ink leading-tight whitespace-nowrap" data-rotulo-periodo>{rotuloPeriodo}</div>
             <Link prefetch={false} href={baseParams({ mes: hojeBR.mes + 1, ano: hojeBR.ano, dia: hojeBR.dia })}
-              className="ml-1 inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
+              className="ml-1 inline-flex items-center px-3 py-1 max-lg:min-h-11 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
               Hoje
             </Link>
           </div>
 
-          <div className="order-2 sm:order-3 ml-auto flex items-center gap-2">
+          <div className="order-2 sm:order-3 ml-auto flex items-center gap-2 max-sm:gap-1.5 max-[379px]:[&_a]:px-2">
             <AtualizarCalendario />
             <div className="flex rounded-lg border border-surface-border overflow-hidden text-sm">
-              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
-              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
+              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 max-sm:px-2.5 py-1.5", ALVO_TOQUE_LG, view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
+              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 max-sm:px-2.5 py-1.5", ALVO_TOQUE_LG, view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
             </div>
             {/* OP M12 (prints do Field, 18/12): como no Calendário do Field, a Nova OS também fica no topo da Agenda */}
             {podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}

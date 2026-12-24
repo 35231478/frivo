@@ -136,6 +136,17 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     expect(JSON.stringify(lista)).not.toContain("texto livre");
   });
 
+  it("OS concluída com o equipamento marcado como não atendido: a preventiva do mês não conta como feita", async () => {
+    const { equipamentosDoPortal } = await import("@/lib/portal/equipamentos-server");
+    const situacao = async () => (await equipamentosDoPortal(C1, AGORA)).find((e) => e.id === "eqC")!.situacao;
+    expect(await situacao()).toBe("EM_DIA");
+    const onde = { atividadeId: "atC", equipamentoId: "eqC" };
+    const { feitoEm } = await prisma.atividadeEquipamento.findFirst({ where: onde });
+    await prisma.atividadeEquipamento.updateMany({ where: onde, data: { feito: false, feitoEm: null, observacao: "Equipamento parado." } });
+    try { expect(await situacao()).not.toBe("EM_DIA"); }
+    finally { await prisma.atividadeEquipamento.updateMany({ where: onde, data: { feito: true, feitoEm, observacao: null } }); }
+  });
+
   it("a tolerância da empresa segura novembro até 10/12; sem configuração, vale o mês", async () => {
     const { equipamentosDoPortal } = await import("@/lib/portal/equipamentos-server");
     await prisma.configuracao.create({ data: { empresaId: "e1", preventivaToleranciaDias: 10 } });

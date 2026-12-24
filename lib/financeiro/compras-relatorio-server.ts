@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { totalDaConta } from "@/lib/arredondar";
 import { valorDaDevolucao } from "@/lib/compras/recebimento";
+import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
@@ -74,6 +75,9 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
   });
 }
 
+/** O valor da nota lançada menos o que voltou ao fornecedor */
+const ficouDaNota = (n: { valorTotal: unknown }, d?: { devolvido: number }) => Math.round((Number(n.valorTotal) - (d?.devolvido ?? 0)) * 100) / 100;
+
 export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = new Date(), db: Db = prisma) {
   const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
   const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
@@ -81,9 +85,10 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
     where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
     select: { id: true, dataEmissao: true, valorTotal: true, categoriaId: true, fornecedorId: true, categoria: { select: { nome: true } } },
   });
+  const devolucoes = await devolucoesDasNotas(empresaId, notas, db);
   const compras: Compra[] = [
-    ...notas.map((n) => ({
-      notaId: n.id, dia: chaveDiaBR(n.dataEmissao), valor: Number(n.valorTotal),
+    ...notas.map((n) => ({ n, valor: ficouDaNota(n, devolucoes.get(n.id)) })).filter((x) => x.valor > 0 || !devolucoes.get(x.n.id)?.devolvido).map(({ n, valor }) => ({
+      notaId: n.id, dia: chaveDiaBR(n.dataEmissao), valor,
       categoriaId: n.categoriaId, categoria: n.categoria?.nome ?? null, fornecedorId: n.fornecedorId,
     })),
     ...await comprasSemNota(empresaId, periodo, db),
@@ -108,13 +113,18 @@ export async function notasDeCompra(empresaId: string, periodo: Periodo, db: Db 
       },
     },
   });
-  const semNota = await comprasSemNota(empresaId, periodo, db);
-  return [...registros.map((n) => ({
+  const [semNota, devolucoes] = await Promise.all([comprasSemNota(empresaId, periodo, db), devolucoesDasNotas(empresaId, registros, db)]);
+  /** A parte de cada produto da nota que não voltou ao fornecedor */
+  const parte = (notaId: string, produtoId: string | null) => {
+    const i = devolucoes.get(notaId)?.itens.find((x) => x.id === produtoId);
+    return i ? Math.max(0, 1 - i.devolvido / i.quantidade) : 1;
+  };
+  return [...registros.filter((n) => !devolucoes.get(n.id)?.devolvido || ficouDaNota(n, devolucoes.get(n.id)) > 0).map((n) => ({
     notaId: n.id, dia: chaveDiaBR(n.dataEmissao), numero: n.numero, fornecedorId: n.fornecedorId, fornecedor: n.fornecedor?.nome ?? n.emitenteNome,
-    categoria: n.categoria?.nome ?? null, valor: Number(n.valorTotal),
-    itens: n.itens.map((i) => ({
+    categoria: n.categoria?.nome ?? null, valor: ficouDaNota(n, devolucoes.get(n.id)),
+    itens: n.itens.map((i) => ({ i, p: parte(n.id, i.produtoId) })).filter((x) => x.p > 1e-6).map(({ i, p }) => ({
       numeroItem: i.numeroItem, produtoId: i.produtoId, produto: i.produto?.nome ?? null, unidadeProduto: i.produto?.unidade ?? null,
-      descricao: i.descricaoFornecedor, unidade: i.unidade, quantidade: Number(i.quantidade), fator: Number(i.fatorConversao), valorTotal: Number(i.valorTotal),
+      descricao: i.descricaoFornecedor, unidade: i.unidade, quantidade: Math.round(Number(i.quantidade) * p * 10_000) / 10_000, fator: Number(i.fatorConversao), valorTotal: Math.round(Number(i.valorTotal) * p * 100) / 100,
     })),
   })), ...semNota.map(({ categoriaId: _c, ...n }) => n)];
 }

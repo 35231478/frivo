@@ -134,3 +134,30 @@ describe("Menu de ações: link", () => {
     expect($("[data-menu-acoes]")).not.toBeNull();
   });
 });
+
+describe("Menu de ações: rolagem", () => {
+  const rolar = async (alvo: EventTarget) => { await act(async () => { alvo.dispatchEvent(new Event("scroll")); }); await esperar(); };
+
+  it("a rolagem do campo de busca e a do próprio menu não fecham; a da área em volta do botão e a da página fecham", async () => {
+    const area = () => createElement("div", { "data-area": "" }, createElement("input", { "data-busca": "" }), menu());
+    await montar(area());
+    await clicar($('[data-acao="menu"]'));
+    await rolar($("[data-busca]")!);
+    await rolar($("[data-menu-acoes]")!);
+    expect($("[data-menu-acoes]")).not.toBeNull();
+    await rolar($("[data-area]")!);
+    expect($("[data-menu-acoes]")).toBeNull();
+    await clicar($('[data-acao="menu"]'));
+    await rolar(document);
+    expect($("[data-menu-acoes]")).toBeNull();
+  });
+
+  it("a dica (ⓘ) segue a mesma regra", async () => {
+    await montar(createElement("div", { "data-area": "" }, createElement("input", { "data-busca": "" }), createElement(Dica, { texto: "Texto da dica", rotulo: "Campo" })));
+    await clicar($("[data-dica]"));
+    await rolar($("[data-busca]")!);
+    expect($("[data-dica-texto]:not([hidden])")).not.toBeNull();
+    await rolar($("[data-area]")!);
+    expect($("[data-dica-texto]:not([hidden])")).toBeNull();
+  });
+});

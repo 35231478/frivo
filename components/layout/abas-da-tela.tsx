@@ -24,7 +24,7 @@ export function AbasDaTela({ abas }: { abas: AbaDaTela[] }) {
             href={a.href}
             aria-current={ativa ? "page" : undefined}
             className={cn(
-              "px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
+              "max-lg:min-h-11 max-lg:inline-flex max-lg:items-center px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
               ativa ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink",
             )}
           >

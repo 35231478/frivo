@@ -371,7 +371,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($$("[data-coberto]").map((l) => l.getAttribute("data-coberto"))).toEqual(["q1", "q2"]);
     // auditoria 05/12, N10: a confirmação da casa vem antes; "Cancelar" não chama o servidor
     await clicar($("[data-coberto='q1'] button[title='Excluir do PMOC']"));
-    expect(texto($("[data-confirmacao]"))).toContain("Split da recepção deixa de ser coberto por este plano");
+    expect(texto($("[data-confirmacao]"))).toContain("Split da recepção sai do plano");
     await clicar($("[data-confirmar-nao]"));
     expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
     await clicar($("[data-coberto='q1'] button[title='Excluir do PMOC']"));

@@ -20,6 +20,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ColabMontador { id: string; nome: string; funcao: string; ausente: string | null; foto: string | null }
@@ -221,7 +222,9 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
               </label>
             </div>
             <ul className="p-2 space-y-1.5 max-h-[50vh] md:max-h-[calc(100vh-300px)] overflow-y-auto" data-pool>
-              {pool.length === 0 && <li><SemResultado compacto frase="Nenhum colaborador." onLimpar={() => { setBusca(""); setSoSemEquipe(false); }} /></li>}
+              {colaboradores.length === 0
+                ? <li><PrimeiraVez compacto frase="Nenhum colaborador cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" href="/colaboradores/novo" />} /></li>
+                : pool.length === 0 && <li><SemResultado compacto busca={busca.trim() || undefined} onLimpar={() => { setBusca(""); setSoSemEquipe(false); }} /></li>}
               {pool.map((c) => (
                 <CartaoColab key={c.id} id={`pool|${c.id}`} c={c} desabilitado={!podeGerenciar}
                   equipesDele={equipesDe.get(c.id) ?? []} todas={equipes}

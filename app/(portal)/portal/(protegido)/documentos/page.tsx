@@ -74,9 +74,9 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
 
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
-  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.map((p) => p.unidadeId), meusLocais, agora) : [];
-  // O PMOC é por local: com o filtro, só o do local escolhido
-  const planos = local ? planosTodos.filter((p) => p.unidadeId === local) : planosTodos;
+  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.flatMap((p) => p.locais.map((l) => l.unidadeId)), meusLocais, agora) : [];
+  // Com o filtro, só os planos que cobrem o local escolhido (o plano de vários locais é gravado num só)
+  const planos = local ? planosTodos.filter((p) => p.locais.some((l) => l.unidadeId === local)) : planosTodos;
   const locaisSemPlano = local ? locaisSemPlanoTodos.filter((l) => l.unidadeId === local) : locaisSemPlanoTodos;
   const nomeDoLocal = locais.find((l) => l.id === local)?.nome;
 

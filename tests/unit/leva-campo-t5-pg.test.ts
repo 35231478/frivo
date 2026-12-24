@@ -284,6 +284,14 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     comoEscritorio();
     const lista = (await chamar("ordens/[id]/equipamentos-removidos", "GET", { id: "osA" })).json.removidos;
     expect(lista.find((q: any) => q.id === removido.id)).toMatchObject({ atividadeId: "a1", equipamentoId: x, fotos: 1, respostas: 1, materiais: 1, removidoPor: "João Fictício", canal: "app" });
+    // Um registro guardado sem todas as partes: 400 com o motivo (era erro do servidor) e nada é gravado
+    for (const dados of [{}, [], { ...removido.dados, fotos: undefined }, { ...removido.dados, vinculo: null }]) {
+      await prisma.osEquipamentoRemovido.update({ where: { id: removido.id }, data: { dados: JSON.parse(JSON.stringify(dados)) } });
+      expect(await chamar("ordens/[id]/equipamentos-removidos/[removidoId]", "POST", { id: "osA", removidoId: removido.id }))
+        .toEqual({ status: 400, json: { erro: "O registro removido está incompleto e não pode ser recuperado." } });
+    }
+    expect(await vinculado(x)).toBeNull();
+    await prisma.osEquipamentoRemovido.update({ where: { id: removido.id }, data: { dados: removido.dados } });
     const rec = await chamar("ordens/[id]/equipamentos-removidos/[removidoId]", "POST", { id: "osA", removidoId: removido.id });
     expect(rec).toMatchObject({ status: 200, json: { ok: true, equipamentoId: x, atividadeId: "a1" } });
     const volta = await vinculado(x);

@@ -19,7 +19,7 @@ import { Calculator, KeyRound } from "lucide-react";
 const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
 
 /**
- * O ALTO DE NOTAS DE COMPRA (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita
+ * O ALTO DE NOTAS DE COMPRAS (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita
  * Filtros (Situação e Data do período), Atualizar lista e, em Mais ações, Reprocessar pela chave (as notas que chegam da SEFAZ) e Enviar ao contador; e, para
  * quem gerencia o estoque, o primário Importar NF de compra, que abre a gaveta com o campo do XML. `?importar=1` (o botão
  * de mesmo nome no Estoque) abre a tela com a gaveta aberta; fechar tira o parâmetro. O atalho "Sem obra" vira etiqueta.
@@ -64,7 +64,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
   return (
     <>
       <CabecalhoLista
-        titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
+        titulo="Notas de compras" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeAtualizar || acoes.length > 0 ? (

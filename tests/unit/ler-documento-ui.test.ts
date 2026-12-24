@@ -398,7 +398,7 @@ describe("Ler documento: aviso de duplicidade e o documento vindo do chat (PR4)"
     expect(tituloDuplicidade([DUP_VALOR as any])).toBe("Já existe conta deste fornecedor com o mesmo valor e vencimento.");
     expect(tituloDuplicidade([DUP_CHAVE, { ...DUP_CHAVE, id: "x" }] as any)).toBe("Esta NF-e já foi lançada em outras contas.");
     const nota = { tipo: "nota", id: "n1", numero: "4855", descricao: "REFRIGAS", vencimento: null, valor: 2856, motivo: "chave" } as any;
-    expect(tituloDuplicidade([nota])).toBe("Esta NF-e já está em Notas de compra (nº 4855).");
+    expect(tituloDuplicidade([nota])).toBe("Esta NF-e já está em Notas de compras (nº 4855).");
     expect(linhaDuplicidade(nota).replace(/\s/g, " ")).toBe("NF-e 4855 · REFRIGAS · R$ 2.856,00");
   });
 

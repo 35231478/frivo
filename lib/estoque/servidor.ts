@@ -19,7 +19,7 @@ import { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque } from "@/lib
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
 import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
-import { localPadrao, temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
+import { localPadrao, quantidadeRegistrada, temMaisDeUmLocal, type LocalDaEmpresa, type SaldoNoLocal } from "@/lib/estoque/locais";
 
 export { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque };
 
@@ -47,7 +47,7 @@ export interface Movimentar {
    */
   localId?: string | null;
   /**
-   * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Preferências ›
+   * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Conferência e estoque ›
    * "Bloquear saída sem estoque", lida por quem chama em lib/estoque/bloqueio). Sem isto, o negativo passa com aviso.
    */
   bloquearNegativo?: boolean;
@@ -238,7 +238,7 @@ export interface LinhaEstoque {
   /** Disponível + reservado, sem negativo, vezes o custo médio; null = sem custo ou sem permissão de ver custo */
   custoTotal: number | null;
   /** O saldo em cada local; só na empresa com mais de um local */
-  locais?: { id: string; nome: string; quantidade: number | null }[];
+  locais?: { id: string; nome: string; quantidade: number | null; registrado?: number }[];
   /** Preço de venda do cadastro (valor padrão); null = sem preço */
   preco: number | null;
 }
@@ -318,7 +318,8 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
   const contaReserva = !local || local.id === localPadrao(locais)?.id;
   let linhas = candidatos.map((p) => ({
     id: p.id, minimo: p.estoqueMinimo, saldoEmpresa: Number(p.saldo),
-    saldo: noLocal ? noLocal.get(p.id)?.find((x) => x.localId === local!.id)?.quantidade ?? 0 : arred(Number(p.saldo)),
+    // Veículo sem contagem: o que foi registrado nele
+    saldo: noLocal ? quantidadeRegistrada(noLocal.get(p.id)?.find((x) => x.localId === local!.id) ?? { quantidade: 0 }) : arred(Number(p.saldo)),
     reservado: contaReserva ? reservados.get(p.id) ?? 0 : 0,
   }));
   if (local) linhas = linhas.filter((p) => p.saldo !== 0 || p.reservado > 0);
@@ -355,8 +356,8 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
 }
 
 /** Os locais em que o produto tem saldo (ou o veículo sem contagem), com o nome */
-const comNome = (saldos: readonly { localId: string; quantidade: number | null }[], locais: readonly LocalDaEmpresa[]) =>
-  saldos.flatMap((s) => { const l = locais.find((x) => x.id === s.localId); return l && s.quantidade !== 0 ? [{ id: l.id, nome: l.nome, quantidade: s.quantidade }] : []; });
+const comNome = (saldos: readonly SaldoNoLocal[], locais: readonly LocalDaEmpresa[]) =>
+  saldos.flatMap((s) => { const l = locais.find((x) => x.id === s.localId); return l && s.quantidade !== 0 ? [{ id: l.id, nome: l.nome, quantidade: s.quantidade, ...(s.registrado && { registrado: s.registrado }) }] : []; });
 
 /** Ordena pelas colunas que são conta (reservado, custos e, no filtro por local, o disponível); sem valor fica por último */
 function ordenarPelaConta<T extends { saldo: number; reservado: number; medio: number | null; custoTotal: number | null }>(linhas: T[], ordem: { campo: string | null; dir: "asc" | "desc" }, porLocal: boolean) {
