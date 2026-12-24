@@ -224,6 +224,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             dica="Ligado: com duas pessoas ou mais, o app pergunta quem está junto, e horas, desempenho e comissão contam só os presentes. Desligado: contam todos da atividade."
             checked={cfg.perguntarPresentes} onChange={set("perguntarPresentes")}
           />
+          <ToggleSwitch
+            label="Assumir visita de colega"
+            dica="Ligado: o técnico assume a visita de hoje de um colega da mesma equipe, se ainda não começou e se faz aquele tipo de OS. O colega e o escritório são avisados."
+            checked={cfg.assumirVisita} onChange={set("assumirVisita")}
+          />
         </ToggleGroup>
       </section>
 

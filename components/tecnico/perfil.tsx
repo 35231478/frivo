@@ -112,7 +112,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   ligarExterna: "Ligação da unidade externa", fotoExterna: "Foto da unidade externa", corrigirEquipamento: "Correção do cadastro do equipamento",
   etiquetaLida: "Etiqueta lida no cadastro", etiquetaIlegivel: "Etiqueta ilegível",
   desvincularEquipamento: "Equipamento desvinculado",
-  desfazerCadastroEquipamento: "Cadastro desfeito", precisaOrcamento: "Precisa de orçamento", presentes: "Presentes",
+  desfazerCadastroEquipamento: "Cadastro desfeito", precisaOrcamento: "Precisa de orçamento", presentes: "Presentes", assumirVisita: "Visita assumida", devolverVisita: "Visita devolvida",
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
   fotosVeiculo: "Fotos do veículo",

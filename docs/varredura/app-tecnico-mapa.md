@@ -344,3 +344,14 @@ Onze serviços de ponta a ponta, do "Cheguei" ao relatório. Toques, medições,
 Etiqueta por foto (OCR); o relatório do cliente aberto pelo link depois de concluir (na base local o envio fica
 pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatualizado" e "Lista cortada depois de concluir"
 (reabrir e concluir de novo: no dia simulado a OS não reabriu porque já tinha comissão liberada, como manda a regra).
+
+## Assumir a visita de um colega (24/12, desligado por padrão)
+
+| Tela | O que faz | Resultado |
+|---|---|---|
+| Configurações › App do colaborador › Assumir visita de colega | Liga a opção na empresa | ok |
+| Hoje › Visitas da equipe › Assumir | Passa a visita ainda não iniciada do colega, com aviso, histórico e Desfazer | ok |
+| Assumir sem sinal | "Assumida, aguardando sinal"; o servidor confere na volta e mostra o motivo da recusa | ok |
+| Lista do dia depois de assumir | Ficava com a visita no colega quando outra leitura estava em curso | corrigido |
+
+Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.

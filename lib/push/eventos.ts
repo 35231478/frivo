@@ -22,7 +22,7 @@ import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDaEmpresa, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
+  aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
   msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
@@ -670,6 +670,25 @@ export function notificarImpedimento(pausaId: string) {
     await enviarPush({ empresaId: p.empresaId, tipo: "IMPEDIMENTO", alcance: "escritorio", registro: { tipo: "ordem", id: p.atividade.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave: `impedimento:${pausaId}`,
       mensagem: msgImpedimento({ osNumero: p.atividade.ordemServico.numero, tecnico: p.atividade.tecnico?.nome, motivo: p.motivo, observacao: p.observacao, osId: p.atividade.ordemServicoId }) });
   });
+}
+
+/** Assumir visita (24/12): o colega que saiu (ou para quem ela voltou) e o escritório. Cada toque é um evento. */
+export async function notificarVisitaAssumida(p: { empresaId: string; atividadeId: string; sai: string; entra: string; devolvida: boolean }, agora: Date = new Date()) {
+  const [a, pessoas] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId, tecnicoId: p.entra }, select: { dataAgendada: true, semHorario: true, ordemServicoId: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } }),
+    prisma.tecnico.findMany({ where: { empresaId: p.empresaId, id: { in: [p.sai, p.entra] } }, select: { id: true, nome: true } }),
+  ]);
+  // Assumida e devolvida antes de o aviso sair: vale só o último toque
+  if (!a) return;
+  const nome = (id: string) => pessoas.find((x) => x.id === id)?.nome ?? "";
+  const comum = { osNumero: a.ordemServico.numero, cliente: a.ordemServico.cliente?.nomeFantasia || a.ordemServico.cliente?.nome, quando: a.dataAgendada ? quandoBR(a.dataAgendada, !a.semHorario) : null, devolvida: p.devolvida };
+  const chave = `assumida:${p.atividadeId}:${agora.getTime()}`;
+  const colega = p.devolvida ? p.entra : p.sai, quemTocou = p.devolvida ? p.sai : p.entra;
+  const doColega = msgVisitaDoColega({ ...comum, colega: nome(quemTocou), agora: agora.getTime() });
+  await enviarPush({ empresaId: p.empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(p.empresaId, [colega]), chave: `${chave}:colega`,
+    mensagem: (q) => (q.restrito ? doColega : { ...doColega, url: "/atividades?hoje=1" }) });
+  await enviarPush({ empresaId: p.empresaId, tipo: "VISITA_ASSUMIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave,
+    mensagem: msgVisitaAssumida({ ...comum, osId: a.ordemServicoId, de: nome(p.sai), para: nome(p.entra) }) });
 }
 
 /** O material lançado em campo deixou o produto negativo: um aviso por produto por dia. */

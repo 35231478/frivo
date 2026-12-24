@@ -16,6 +16,8 @@ import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
+import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
+import type { VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -219,6 +221,8 @@ interface RespostaMeuDia {
   outroAparelho?: { pendentes: number; em: string; umAparelho: boolean } | null;
   /** Fotos do veículo pelo app: os pedidos abertos do escritório ("Pedir fotos ao responsável"); ausente em listas antigas */
   pedidosFotos?: PedidoFotosApp[];
+  /** Assumir visita: as visitas de hoje da equipe; ausente = a empresa não ligou */
+  daEquipe?: VisitaDaEquipe[];
 }
 interface RespostaAgenda {
   tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[];
@@ -417,6 +421,9 @@ export function MeuDia() {
   }, [motor, capturarPosicao, usuario.id, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
   useAtualizarAoVoltar(carregar);
+  // Assumir visita: um pedido da lista já em curso saiu antes de o servidor gravar e traz a visita com o colega. O segundo
+  // só parte depois dele, com a resposta certa
+  const carregarDepoisDeAssumir = useCallback(async () => { await carregar(); await carregar(); }, [carregar]);
   // Meia-noite com o app na frente: pede o dia novo sem o técnico precisar sair e voltar
   const diaDeAgora = chaveDiaBR(new Date(useAgora()));
   const diaDaTela = useRef(diaDeAgora);
@@ -503,6 +510,7 @@ export function MeuDia() {
         </SecaoInicio>
       )}
       {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d && d.tecnico && !hojeNaoDesceu && <VisitasDaEquipe visitas={d.daEquipe} fila={fila} listaEm={r?.baixadoEm} onMudou={carregarDepoisDeAssumir} />}
       {d && g.encerradas.length > 0 && (
         <SecaoInicio titulo="Concluídas" data-secao-encerradas>
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
