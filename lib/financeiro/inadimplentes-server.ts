@@ -12,6 +12,7 @@ import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import type { Prisma } from "@prisma/client";
 import { lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
+import { lembretesNaoEnviados, TIPO_NAO_ENVIADO } from "@/lib/financeiro/lembrete-nao-enviado-server";
 import type { ParamsUrl } from "@/lib/listagem";
 import { baseDaAnalise, marcadosDaAnalise, pilulasDasContas } from "@/lib/financeiro/analise-base-server";
 import type { Base } from "@/lib/relatorios/fontes";
@@ -23,7 +24,7 @@ import {
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { contaDeFatura } from "@/lib/financeiro-status";
 
-type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento">;
+type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento" | "cobrancaLembrete">;
 
 /** O WhatsApp e o e-mail de cobrança do cliente: a mesma regra das mensagens do Contas a receber */
 const SELECT_CONTATO = { nome: true, nomeFantasia: true, email: true, telefone: true, celular: true, whatsappFaturamento: true, emailsFaturamento: true } as const;
@@ -139,20 +140,24 @@ export async function relatorioInadimplentes(empresaId: string, sp: ParamsUrl, a
   return { analise: analisarInadimplentes(comParte(vencidas), agora), resolvidas: analisarResolvidas(comParte(daAba), agora), periodo: periodoTela(periodo), base, filtros };
 }
 
-/** O histórico de cobranças do cliente (só da empresa): os eventos de cobrança das contas dele, o mais novo primeiro */
+/** O histórico de cobranças do cliente (só da empresa): os eventos de cobrança das contas dele e os lembretes que não saíram, o mais novo primeiro */
 export async function historicoCobrancaCliente(empresaId: string, clienteId: string, limite = 100, db: Db = prisma): Promise<EventoCobranca[]> {
-  const eventos = await db.contaReceberEvento.findMany({
+  const [eventos, naoEnviados] = await Promise.all([db.contaReceberEvento.findMany({
     where: { empresaId, tipo: { in: [...TIPOS_HISTORICO_COBRANCA] }, contaReceber: { empresaId, clienteId } },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
     select: {
       id: true, tipo: true, detalhe: true, criadoEm: true, contaReceberId: true,
       contaReceber: { select: { numero: true } }, usuario: { select: { nome: true } },
     },
-  });
-  return eventos.map((e) => ({
+  }), lembretesNaoEnviados(empresaId, { clienteId }, limite, db)]);
+  const lista: EventoCobranca[] = eventos.map((e) => ({
     id: e.id, em: e.criadoEm.toISOString(), tipo: e.tipo, rotulo: ROTULO_EVENTO_CR[e.tipo] ?? e.tipo,
     contaId: e.contaReceberId, numero: e.contaReceber.numero, detalhe: e.detalhe, quem: e.usuario?.nome ?? "Frivo",
   }));
+  for (const l of naoEnviados) lista.push({
+    id: l.id, em: l.em.toISOString(), tipo: TIPO_NAO_ENVIADO, rotulo: ROTULO_EVENTO_CR[TIPO_NAO_ENVIADO], contaId: l.contaId, numero: l.numero, detalhe: l.detalhe, quem: "Frivo",
+  });
+  return lista.sort((a, b) => b.em.localeCompare(a.em)).slice(0, limite);
 }
 
 export type CanalLembrete = "whatsapp" | "email";
