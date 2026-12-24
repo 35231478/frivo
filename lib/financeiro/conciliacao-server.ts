@@ -44,7 +44,7 @@ import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx
 import {
   avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
   automacoesEmOrdem, paresSugeridos, PREFERENCIAS_AUTOMATICA_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
-  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
+  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PessoaDoBanco, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
 import { linhasRepetidas, MOTIVO_REPETIDA } from "@/lib/financeiro/conciliacao-automatica";
 import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
@@ -340,6 +340,18 @@ export interface TelaConciliacao {
   sugestoes: Record<string, SugestaoLancamento>;
 }
 
+/** Os clientes e fornecedores da empresa, para a sugestão não trocar a pessoa que o banco escreveu na linha */
+export async function pessoasDoBanco(empresaId: string, db: Db): Promise<PessoaDoBanco[]> {
+  const [clientes, fornecedores] = await Promise.all([
+    db.cliente.findMany({ where: { empresaId }, select: { nome: true, nomeFantasia: true } }),
+    db.fornecedor.findMany({ where: { empresaId }, select: { nome: true, razaoSocial: true } }),
+  ]);
+  return [
+    ...clientes.map((c) => ({ tipo: "ENTRADA" as const, nome: nomeExibido(c), nomes: [c.nome, c.nomeFantasia] })),
+    ...fornecedores.map((f) => ({ tipo: "SAIDA" as const, nome: f.nome, nomes: [f.nome, f.razaoSocial] })),
+  ];
+}
+
 /** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
 export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma, semFolha = false): Promise<TelaConciliacao> {
   const faixa = { gte: diaGravado(dias.de), lte: diaGravado(dias.ate) };
@@ -358,7 +370,7 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const candidatos = linhas.length
     ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
     : [];
-  const pares = paresSugeridos(linhas, candidatos, preferencias);
+  const pares = paresSugeridos(linhas, candidatos, preferencias, candidatos.length ? await pessoasDoBanco(empresaId, db) : []);
   const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
   const porMes = new Map<string, number>();
   for (const a of antes) { const m = chaveDiaCivil(a.data).slice(0, 7); porMes.set(m, (porMes.get(m) ?? 0) + 1); }

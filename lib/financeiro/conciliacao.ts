@@ -129,18 +129,44 @@ const PALAVRAS_DO_BANCO = new Set(["PIX", "TED", "DOC", "TEF", "TRANSF", "TRANSF
   "ENVIADO", "ENVIADA", "RECEBIDO", "RECEBIDA", "RECEBIMENTO", "DEBITO", "CREDITO", "CONTA", "BANCO", "LTDA", "EIRELI", "PARA", "DAS", "DOS", "COM"]);
 const palavrasDoTexto = (s: string) => [...new Set(chaveDaDescricao(s).split(" "))].filter((t) => t.length >= 3 && !PALAVRAS_DO_BANCO.has(t));
 
-/** Quantas palavras da descrição do banco aparecem no nome ou na descrição do lançamento (o banco corta nomes longos) */
+/** Quantas palavras do banco estão entre as do Frivo (o banco corta nomes longos) */
+const quantasBatem = (doBanco: readonly string[], doFrivo: readonly string[]) => doBanco.filter((t) => doFrivo.some((f) => f === t || (t.length >= 4 && f.startsWith(t)))).length;
+
+/** Quantas palavras da descrição do banco aparecem no nome ou na descrição do lançamento */
 export function palavrasEmComum(linha: Pick<LinhaBanco, "descricao">, c: Pick<CandidatoFrivo, "descricao" | "nome">): number {
-  const doFrivo = palavrasDoTexto(`${c.nome} ${c.descricao}`);
-  return palavrasDoTexto(linha.descricao).filter((t) => doFrivo.some((f) => f === t || (t.length >= 4 && f.startsWith(t)))).length;
+  return quantasBatem(palavrasDoTexto(linha.descricao), palavrasDoTexto(`${c.nome} ${c.descricao}`));
+}
+
+/** Um cliente (ENTRADA) ou fornecedor (SAIDA) da empresa: o nome da tela e os que o banco pode escrever */
+export interface PessoaDoBanco { tipo: CandidatoFrivo["tipo"]; nome: string; nomes: readonly (string | null | undefined)[] }
+/** Com duas palavras do nome na linha, o banco disse de quem é o dinheiro */
+const PALAVRAS_QUE_NOMEIAM = 2;
+
+/**
+ * O banco escreveu o nome de outra pessoa? Então o lançamento não é sugerido: a mensalidade de um cliente com o mesmo
+ * valor da de outro entrava no lugar, e o pagamento em dobro baixava a conta errada. O lançamento sem cliente nem
+ * fornecedor continua valendo, e o pagador fora do cadastro não muda nada.
+ */
+export function deOutraPessoa(linha: LinhaBanco, pessoas: readonly PessoaDoBanco[]): (c: CandidatoFrivo) => boolean {
+  const doBanco = palavrasDoTexto(linha.descricao), tipo = tipoDaLinha(linha);
+  const pontos = new Map<string, number>();
+  let maior = 0;
+  for (const p of doBanco.length >= PALAVRAS_QUE_NOMEIAM ? pessoas : []) {
+    if (p.tipo !== tipo) continue;
+    const n = Math.max(0, ...p.nomes.map((x) => (x ? quantasBatem(doBanco, palavrasDoTexto(x)) : 0)));
+    if (n > (pontos.get(p.nome) ?? 0)) pontos.set(p.nome, n);
+    maior = Math.max(maior, n);
+  }
+  return (c) => maior >= PALAVRAS_QUE_NOMEIAM && !!c.nome && c.origem !== "TRANSFERENCIA"
+    && Math.max(pontos.get(c.nome) ?? 0, quantasBatem(doBanco, palavrasDoTexto(c.nome))) < maior;
 }
 
 /**
  * O par sugerido de cada linha: o candidato que combina, com a data mais perto. No empate, o que já se mexeu ganha da
  * conta em aberto; entre iguais, ganha o que tem o nome escrito na linha do banco. Linhas na ordem do dia; um candidato
- * serve a uma linha só.
+ * serve a uma linha só. Com as `pessoas` da empresa, a linha que traz o nome de uma não recebe o lançamento de outra.
  */
-export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[], prefs: PreferenciasConciliacao): Map<string, CandidatoFrivo> {
+export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[], prefs: PreferenciasConciliacao, pessoas: readonly PessoaDoBanco[] = []): Map<string, CandidatoFrivo> {
   const pares = new Map<string, CandidatoFrivo>();
   if (!prefs.exata && !prefs.aproximada) return pares;
   const usados = new Set<string>();
@@ -148,8 +174,10 @@ export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[
   for (const l of ordem) {
     let melhor: CandidatoFrivo | null = null;
     let dMelhor = Infinity, nMelhor = 0;
-    for (const c of candidatos) {
-      if (usados.has(c.chave) || !combina(l, c, prefs)) continue;
+    const servem = candidatos.filter((c) => !usados.has(c.chave) && combina(l, c, prefs));
+    const outra = servem.length ? deOutraPessoa(l, pessoas) : () => false;
+    for (const c of servem) {
+      if (outra(c)) continue;
       const d = diasDoPar(l, c), n = palavrasEmComum(l, c);
       const mesmoLado = melhor && ehAberto(melhor) === ehAberto(c);
       const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor : ehAberto(melhor)));

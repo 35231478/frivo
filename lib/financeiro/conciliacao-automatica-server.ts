@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import {
   automacoesDaEmpresa, candidatosDaConta, conciliar, ITEM_PENDENTE, LIGACAO_VALENDO, novoLancamento, preferenciasDaEmpresa, type Resultado,
+  pessoasDoBanco,
 } from "@/lib/financeiro/conciliacao-server";
 import { desfazerComModo } from "@/lib/financeiro/conciliacao-desfazer-server";
 import type { ModoDesfazer } from "@/lib/financeiro/conciliacao-desfazer";
@@ -53,8 +54,9 @@ export async function conciliarSozinho(p: QuemImporta & { importacaoId: string }
     [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))], db, p.semFolha, dias[0],
   );
   const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, podeReceber: p.podeReceber, podePagar: p.podePagar, automatica: true };
+  const pessoas = candidatos.length ? await pessoasDoBanco(p.empresaId, db) : [];
   let feitos = 0;
-  for (const { linha, par } of paresAutomaticos(linhas, todas, candidatos, prefs, p)) {
+  for (const { linha, par } of paresAutomaticos(linhas, todas, candidatos, prefs, p, pessoas)) {
     if (Date.now() > ate) return feitos;
     if ((await conciliar({ ...quem, itemId: linha.id, chave: par.chave }, agora, db)).ok) feitos++;
   }

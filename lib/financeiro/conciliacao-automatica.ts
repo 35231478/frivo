@@ -4,9 +4,10 @@
  *
  * O Frivo só concilia sozinho quando não há dúvida: a linha do banco serve a um lançamento só e o lançamento serve a uma
  * linha só. Dois lançamentos iguais no mesmo dia, a conta com boleto valendo no banco (pode ser outro pagamento) e a
- * folha para quem não a vê ficam pendentes, com o par sugerido, para uma pessoa conferir.
+ * folha para quem não a vê ficam pendentes, com o par sugerido, para uma pessoa conferir. A linha que traz o nome de
+ * outro cliente ou fornecedor também fica pendente.
  */
-import { combina, ehAberto, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
+import { combina, deOutraPessoa, ehAberto, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PessoaDoBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
 
 export interface ParAutomatico { linha: LinhaBanco; par: CandidatoFrivo }
 
@@ -24,6 +25,7 @@ const semPergunta = (c: CandidatoFrivo, poderes: { podeReceber: boolean; podePag
 export function paresAutomaticos(
   linhas: readonly LinhaBanco[], todas: readonly LinhaBanco[], candidatos: readonly CandidatoFrivo[],
   prefs: Pick<PreferenciasComAutomatica, "conciliarExata" | "conciliarAproximada">, poderes: { podeReceber: boolean; podePagar: boolean },
+  pessoas: readonly PessoaDoBanco[] = [],
 ): ParAutomatico[] {
   const pares: ParAutomatico[] = [];
   const usadas = new Set<string>(), usados = new Set<string>();
@@ -33,6 +35,7 @@ export function paresAutomaticos(
       const servem = candidatos.filter((c) => !usados.has(c.chave) && combina(linha, c, regra));
       if (servem.length !== 1) continue;
       const par = servem[0];
+      if (deOutraPessoa(linha, pessoas)(par)) continue;
       if (todas.some((l) => l.id !== linha.id && !usadas.has(l.id) && combina(l, par, regra))) continue;
       usadas.add(linha.id); usados.add(par.chave);
       pares.push({ linha, par });
