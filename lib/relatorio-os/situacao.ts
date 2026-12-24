@@ -77,6 +77,14 @@ export function soRepeteSituacao(texto: string, situacao: SituacaoEquipamento | 
   return SO_A_SITUACAO[situacao].includes(semMarcas(texto));
 }
 
+/**
+ * O defeito encontrado e consertado na mesma visita, na observação do equipamento: "Resolvido: compressor em curto"
+ * (o app escreve ao voltar para Normal: lib/tecnico/situacao-equipamento › trocaComDefeito). No resumo para o cliente,
+ * vira uma linha própria, e não um problema em aberto.
+ */
+export const PREFIXO_RESOLVIDO = "Resolvido:";
+export const ehResolvido = (texto: string) => texto.trimStart().startsWith(PREFIXO_RESOLVIDO);
+
 /** O escopo: "Atendidos 3 de 11 equipamentos da localização" (só quando o total faz sentido) */
 export function textoEscopo(atendidos: number, totalDaLocalizacao: number | null): string | null {
   if (!totalDaLocalizacao || atendidos <= 0 || atendidos > totalDaLocalizacao) return null;

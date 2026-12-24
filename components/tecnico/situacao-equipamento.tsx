@@ -11,12 +11,12 @@ import { FotosDoEquipamento } from "@/components/tecnico/fotos-equipamento";
 import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
   MAX_NECESSIDADE, MSG_NORMAL_COM_ATENCAO, avisoNormalComAtencao, caixasDeTexto, dadosDaSituacao, decidirSituacao, ehFotoProblema, pedeDescricao, proximaSituacao,
-  situacaoNaTela, valorSituacao, type DadosSituacao, type RegrasSituacao, type ValorSituacao,
+  situacaoNaTela, valorSituacao, trocaComDefeito, type DadosSituacao, type MudancaSituacao, type RegrasSituacao, type ValorSituacao,
 } from "@/lib/tecnico/situacao-equipamento";
 import type { EquipamentoTela, FotoTela } from "@/lib/tecnico/offline/tipos";
 
 
-type Mudanca = { situacao: SituacaoEquipamento | null } | { necessidade: string | null };
+type Mudanca = MudancaSituacao;
 
 /**
  * A gravação da situação com o valor que o técnico estava vendo (`antes`, a regra de quem prevalece). Dois toques
@@ -74,6 +74,15 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, aoObservar, onde, regras
   const naObservacao = campo === "observacao";
   const descricao = (naObservacao ? e.observacao : e.necessidade) ?? "";
   const fotos = e.fotos.filter(ehFotoProblema);
+  /** Voltar para Normal com o defeito escrito: ele vai para a observação como "Resolvido: …" (e volta, no toque errado) */
+  const escolher = (nova: SituacaoEquipamento | null) => {
+    if (nova) toqueLeve();
+    const troca = trocaComDefeito(e, nova);
+    void (async () => {
+      await aoMudar(troca ? { situacao: nova, necessidade: troca.necessidade } : { situacao: nova });
+      if (troca) await aoObservar(troca.observacao);
+    })();
+  };
   return (
     <section className="space-y-2" data-secao="situacao" data-situacao-equip={onde}>
       <h2 className="text-sm font-bold text-ink">
@@ -85,7 +94,7 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, aoObservar, onde, regras
           return (
             <button key={s} type="button" disabled={so} aria-pressed={escolhida} data-situacao={s} data-escolhida={escolhida || undefined} data-sugerida={sugerida || undefined}
               aria-label={sugerida ? `${ROTULO_SITUACAO[s]}, sugestão pelo checklist` : undefined}
-              onClick={() => { const nova = proximaSituacao(t.escolhida, s); if (nova) toqueLeve(); void aoMudar({ situacao: nova }); }}
+              onClick={() => escolher(proximaSituacao(t.escolhida, s))}
               className={cn("min-h-[52px] px-1 py-1.5 text-sm leading-tight inline-flex flex-col items-center justify-center touch-target transition-colors",
                 escolhida ? cn(ESCOLHIDO[SIGNIFICADO_SITUACAO[s]], "font-bold") : sugerida ? "bg-white text-ink font-semibold" : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
               <span className="inline-flex items-center gap-1">{escolhida && <Check className="w-4 h-4" aria-hidden data-check-escolhido />}{ROTULO_SITUACAO[s]}</span>

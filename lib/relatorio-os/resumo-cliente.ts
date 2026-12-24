@@ -8,9 +8,10 @@
  *   1. o que foi feito e onde: "Higienização química de 18 equipamentos nos locais Bloco 01, Administrativo, ...";
  *   2. os serviços extras, quando houver;
  *   3. o resultado: "Todos funcionando normalmente após o serviço.";
- *   4. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
- *   5. os não atendidos, com o motivo;
- *   6. a recomendação: o que o técnico registrou que o equipamento precisa (nada é inventado).
+ *   4. o que estava com defeito e foi consertado na visita ("Resolvido: ...");
+ *   5. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
+ *   6. os não atendidos, com o motivo;
+ *   7. a recomendação: o que o técnico registrou que o equipamento precisa (nada é inventado).
  *
  * Dois usos, a mesma entrada (a estrutura do resumo do relatório, sem a identificação do aparelho):
  *  - `textoResumoCliente`: o TEXTO DE BASE, determinístico, montado NO APARELHO (sem sinal também). É o que o técnico
@@ -19,7 +20,7 @@
  *    (lib/ia/resumo-conclusao), delimitados e SEM tipo, capacidade, marca, modelo, TAG ou número de série.
  * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
  */
-import { PESO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { PESO_SITUACAO, PREFIXO_RESOLVIDO, ehResolvido, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
   resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
 } from "@/lib/relatorio-os/resumo-equipamentos";
@@ -150,6 +151,17 @@ function linhaDosProblemas(m: Montagem): string | null {
   return frases.length ? frases.join(" ") : null;
 }
 
+/** "Resolvido na visita: compressor em curto (Coordenação)." O defeito consertado, só nos equipamentos em Normal */
+function linhaDosResolvidos(m: Montagem): string | null {
+  const ls = m.linhas.filter((l) => l.situacao === "FUNCIONANDO").flatMap((l) => {
+    const textos = l.encontrado.filter(ehResolvido).map((t) => minuscula(semPonto(t.trimStart().slice(PREFIXO_RESOLVIDO.length).split("\n")[0]))).filter(Boolean);
+    return textos.length ? [`${cortar(textos.join("; "), MAX_DETALHE)} (${ondeDaLinha(l, m)})`] : [];
+  });
+  if (!ls.length) return null;
+  const resto = ls.length - MAX_ITENS;
+  return `Resolvido na visita: ${ls.slice(0, MAX_ITENS).join("; ")}${resto > 0 ? `; e mais ${resto}` : ""}.`;
+}
+
 function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | null {
   const ns = e.naoAtendidos ?? [];
   if (!ns.length) return null;
@@ -194,7 +206,7 @@ export function textoResumoCliente(e: EntradaResumoCliente): string {
     return [e.semEquipamento ? "Serviço sem equipamento." : null, linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
   }
   return [
-    linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
+    linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosResolvidos(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
   ].filter(Boolean).join("\n");
 }
 

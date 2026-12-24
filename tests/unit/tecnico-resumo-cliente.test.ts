@@ -150,3 +150,22 @@ describe("G1: os dados que a IA lê", () => {
     expect(dadosResumoClienteIA({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("");
   });
 });
+
+describe("o defeito resolvido na visita (cada tipo de serviço, 24/12)", () => {
+  it("corretiva: o que estava com defeito e foi consertado vira uma linha, sem recomendação nem problema em aberto", () => {
+    expect(textoResumoCliente({ servico: "Manutenção corretiva", atendidos: [eq("Salão", null, { observacoes: ["Resolvido: Compressor em curto"] })] }).split("\n")).toEqual([
+      "Manutenção corretiva de 1 equipamento no local Salão.",
+      "Funcionando normalmente após o serviço.",
+      "Resolvido na visita: compressor em curto (Salão).",
+    ]);
+  });
+  it("só a primeira linha da observação, e só no equipamento em Normal", () => {
+    const texto = textoResumoCliente({ servico: null, atendidos: [
+      eq("Sala 1", null, { observacoes: ["Resolvido: dreno entupido.\nTampa trocada"] }),
+      eq("Sala 2", null, { situacao: "PARADO", observacoes: ["Resolvido: fusível"] }),
+    ] });
+    expect(texto).toContain("Resolvido na visita: dreno entupido (Sala 1).");
+    expect(texto).not.toContain("Tampa trocada");
+    expect(texto.match(/Resolvido na visita/g)).toHaveLength(1);
+  });
+});

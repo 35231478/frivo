@@ -173,6 +173,16 @@ describe("o seletor no fim do Checklist", () => {
     ]);
   });
 
+  it("consertado na visita: de Parado para Normal, o defeito escrito vira a observação Resolvido, à vista", async () => {
+    respostasEqA = { i1: r("OK"), i2: r("OK") }; eqA = { situacao: "PARADO", necessidade: "Compressor em curto" };
+    await abrir();
+    await clicar($("[data-etapa=checklist]"));
+    await clicar(opcao("FUNCIONANDO"));
+    await esperarAte(() => opcao("FUNCIONANDO").getAttribute("aria-pressed") === "true", "Normal escolhido");
+    expect(await situacoes()).toEqual([{ equipamentoId: "eqA", situacao: "FUNCIONANDO", necessidade: null, antes: { situacao: "PARADO", necessidade: "Compressor em curto" } }]);
+    await esperarAte(() => ($("[data-secao=observacao-equipamento] textarea") as HTMLTextAreaElement | null)?.value === "Resolvido: Compressor em curto", "a observação com o defeito resolvido");
+  });
+
   // Item 9 (A33): o antigo "O que precisa" (sempre à vista, 1 linha) virou "O que está acontecendo", que só abre em
   // Atenção/Parado e cresce com o texto; o resto (grava ao sair, Ditar, 300) continua igual
   it("'O que está acontecendo': abre em Atenção, grava ao sair, com o Ditar (com sinal)", async () => {
