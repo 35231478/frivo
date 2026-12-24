@@ -199,12 +199,14 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
         </FormField>
       </div>
 
-      <FormField label="Tipo do problema" name="tipoProblemaId">
-        <Select value={tipoProblemaId} onChange={(e) => escolherTipo(e.target.value)} className="min-h-[44px] sm:max-w-md" data-tipo-problema>
-          <option value="">Selecione</option>
-          {tiposProblema.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-        </Select>
-      </FormField>
+      {tiposProblema.length > 0 && (
+        <FormField label="Tipo do problema" name="tipoProblemaId">
+          <Select value={tipoProblemaId} onChange={(e) => escolherTipo(e.target.value)} className="min-h-[44px] sm:max-w-md" data-tipo-problema>
+            <option value="">Selecione</option>
+            {tiposProblema.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+          </Select>
+        </FormField>
+      )}
 
       {/* Urgência com critério (rodada 2): três opções com a definição à vista; Urgente e Crítico pedem um motivo
           (um toque, não trava) e mostram o prazo do contrato, quando ele promete */}
