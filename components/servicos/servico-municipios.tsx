@@ -152,7 +152,7 @@ export function ServicoMunicipios({ servicoId, aposCriar, aoMudarNovas }: {
 
       {form && (
         <div data-form-cidade-servico className="space-y-3 rounded-lg border border-surface-border bg-surface-alt/50 p-3">
-          <div className="grid grid-cols-[1fr_5.5rem] sm:grid-cols-[1fr_5.5rem_8rem] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] sm:grid-cols-[minmax(0,1fr)_5.5rem_8rem] gap-3">
             {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
             <div className="flex flex-col gap-1 text-sm font-medium text-ink">
               <span aria-hidden>Cidade</span>
