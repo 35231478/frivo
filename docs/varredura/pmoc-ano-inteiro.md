@@ -25,13 +25,13 @@ Base de QA local, dados fictícios (Polar Climatização e Colégio Horizonte Az
 
 ## O que foi corrigido (um PR por assunto)
 
-| Assunto | O que acontecia |
-|---|---|
-| Renovação | O plano novo nascia sem quem executa e sem os ambientes climatizados. As OS de 2027 sairiam sem técnico. |
-| Não atendido | O equipamento que o técnico marcou como não atendido contava como manutenção realizada: agosto saía com 100%. |
-| Portal | A visita que passou sumia de "Próximas manutenções" ou aparecia na data antiga. O filtro por local escondia o plano dos outros locais. |
-| Relatório e documento | O PDF dizia só o primeiro local. O equipamento que saiu do plano perdia a TAG e o nome nos meses em que foi atendido. |
-| Ficha do plano | Sem aviso da ART vencida; "Renovar" só no menu "Mais"; laudos de um local só; visita atrasada como "Agendada"; equipamento tirado do plano continuava nas OS futuras; plano já renovado pedia para renovar. |
+| PR | Assunto | O que acontecia |
+|---|---|---|
+| #1719 | Renovação | O plano novo nascia sem quem executa e sem os ambientes climatizados. As OS de 2027 sairiam sem técnico. |
+| #1720 | Não atendido | O equipamento que o técnico marcou como não atendido contava como manutenção realizada: agosto saía com 100%. |
+| #1721 | Portal | A visita que passou sumia de "Próximas manutenções" ou aparecia na data antiga. O filtro por local escondia o plano dos outros locais. |
+| #1722 | Relatório e documento | O PDF dizia só o primeiro local. O equipamento que saiu do plano perdia a TAG e o nome nos meses em que foi atendido. |
+| este | Ficha do plano | Sem aviso da ART vencida; "Renovar" só no menu "Mais"; laudos de um local só; visita atrasada como "Agendada"; equipamento tirado do plano continuava nas OS futuras; plano já renovado pedia para renovar. |
 
 ## Regras de RT e decisões de negócio (não alteradas)
 
@@ -50,3 +50,4 @@ Base de QA local, dados fictícios (Polar Climatização e Colégio Horizonte Az
 
 - A lista de PMOCs mostra só o primeiro local do plano (a lista está em outro PR).
 - No contrato, "Próximo vencimento" mostra a cobrança em aberto mais antiga, mesmo vencida: em dezembro, dizia 04/02/2026.
+- Em Pendências, os itens de laudo (ausente, vencido, vencendo) contam vários planos e abrem um só, porque a lista de PMOCs não tem filtro por laudo. Fica para depois dos PRs da lista (#1664) e das pendências (#1675).
