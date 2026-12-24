@@ -41,7 +41,7 @@ import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/ex
 import { DesfazerConciliacao } from "@/components/financeiro/conciliacao/desfazer-conciliacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
-import { ACOES_DE_LEITURA, acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { ACOES_DE_LEITURA, acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel, motivoNaoExclui } from "@/lib/financeiro/extrato-acoes";
 import { EditarLancamentoConciliado, type LancamentoConciliado } from "@/components/financeiro/editar-lancamento-conciliado";
 import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -279,7 +279,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             {acoes.includes("comprovante") && end.comprovante && <ItemMenu id="ver-comprovante" icone={Paperclip} onClick={() => { fechar(); window.open(end.comprovante!, "_blank", "noopener"); }}>Ver comprovante</ItemMenu>}
             {acoes.includes("detalhes") && <ItemMenu id="ver-detalhes" icone={Eye} onClick={() => { fechar(); abrirNoPainel(conta); }}>Ver detalhes do lançamento</ItemMenu>}
             {acoes.includes("clonar") && <ItemMenu id="clonar-lancamento" icone={Copy} onClick={() => { fechar(); router.push(end.clonar); }}>Clonar lançamento</ItemMenu>}
-            {acoes.includes("excluir") && <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>}
+            {acoes.includes("excluir") && <ItemMenu id="excluir-lancamento" icone={Trash2} perigo desabilitado={!!motivoNaoExclui(l.id, l.conciliada)} motivo={motivoNaoExclui(l.id, l.conciliada)} onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>}
           </>
         )}
       </MenuAcoes>
