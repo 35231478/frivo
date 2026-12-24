@@ -111,6 +111,22 @@ describe("no formulário do orçamento", () => {
     expect(anexos.map((a) => a.corpo.get("legenda"))).toEqual(["Sala"]);
   });
 
+  it("com pavimento, as linhas da medida entram no \"Adicionar em\", e não em Sem pavimento", async () => {
+    await montar();
+    const medir = async (area: string) => { await clicar("[data-medir-ambiente]"); await digitar("area", area); await digitar("metros", "4"); await clicar("[data-adicionar-ambiente]"); };
+    await medir("15");
+    await clicar("[data-adicionar-pavimento]"); // o primeiro recebe os itens já digitados
+    await clicar("[data-adicionar-pavimento]");
+    expect($<HTMLSelectElement>("[data-destino-do-item] select")!.selectedOptions[0].textContent).toBe("1º pavimento");
+    await medir("30");
+    await salvar();
+    const orc = posts.find((p) => p.url === "/api/orcamentos")!.corpo;
+    const onde = (l: { catalogoId: string; pavimento: string | null }[]) => l.map((x) => [x.catalogoId, x.pavimento]);
+    expect(onde(orc.servicos)).toEqual([["i12", "Térreo"], ["i18", "1º pavimento"]]);
+    // Com kit na instalação de 12.000, o cano já vem nela; na de 18.000, entra à parte
+    expect(onde(orc.produtos).map(([, p]) => p)).toEqual(["Térreo", "1º pavimento", "1º pavimento"]);
+  });
+
   it("medir outro limpa a janela e conta; o aparelho que o cliente já tem fica de fora", async () => {
     await montar();
     await clicar("[data-medir-ambiente]");
