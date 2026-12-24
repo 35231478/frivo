@@ -8,20 +8,21 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, enquantoDerTempo, filaDoDia, juntos, temTempo } from "@/lib/rotinas/tempo";
-import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
 import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
-  chaveLembrete, decidirSemDomingo, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
+  chaveLembrete, decidirEmDiaUtil, detalheDoLembrete, etapaDoTexto, lembreteDoVencimento, faixaDeVencimentos, FOLGA_FERIADO_DIAS, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
   MSG_REGUA,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
-import { diaDaSemanaBR } from "@/lib/mensagens/horario";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { acertoNaRotina, falhaNaRotina, soAtivas, soEmUso } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
@@ -67,14 +68,14 @@ export async function definirClienteNaRegua(empresaId: string, clienteId: string
 
 /** As parcelas em aberto, com saldo, do cliente na régua, cujo vencimento pode ter etapa hoje (decididas por canal) */
 async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, canal: CanalRegua) {
-  const f = faixaDeVencimentos(cfg.dias);
+  const f = faixaDeVencimentos(cfg.dias), feriados = await feriadosDaEmpresa(prisma, empresaId);
   const contas = await prisma.contaReceber.findMany({
     where: {
       empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, excluidaEm: null, perdaEm: null,
       // Caçada da cobrança K-3: o boleto que o banco deu por pago e a baixa não entrou ("Boleto com problema") não é
       // cobrado: o cliente pagou (sem boleto, o campo é nulo: o OR mantém essas)
       OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }],
-      dataVencimento: { gte: hojeDiaCivil(agora, f.de), lte: hojeDiaCivil(agora, Math.max(f.ate, 1)) }, // o de amanhã entra: sábado cobre o domingo
+      dataVencimento: { gte: hojeDiaCivil(agora, f.de), lte: hojeDiaCivil(agora, f.ate) },
       cliente: { reguaCobrancaAtiva: true },
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
@@ -82,6 +83,7 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
       lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
+      formaPagamento: true, boletoStatus: true, boletoBanco: true,
     },
   });
   const comSaldo = contas
@@ -91,11 +93,10 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
   const seguras = await emConciliacao(empresaId, comSaldo.map((c) => parcelaCobrada(c, saldoDaConta(c))), agora);
   return comSaldo.map((c) => ({ ...c, emConciliacao: seguras.get(c.id) ?? null }))
     .map((c) => {
-      const atraso = -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0);
       // K-6: só contam as etapas do vencimento atual (a data mudou: a régua recomeça)
       const vencAtual = chaveDiaCivil(c.dataVencimento!);
       const enviadas = c.lembretesCobranca.filter((l) => l.status === "ENVIADO" && lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
-      return { conta: c, atraso, decisao: decidirSemDomingo({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, atraso, enviadas, diaSemana: diaDaSemanaBR(agora) }) };
+      return { conta: c, vencida: passouDoPrazo(vencAtual, chaveDiaBR(agora), cobradaPorBoleto(c), feriados), decisao: decidirEmDiaUtil({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, enviadas, hoje: chaveDiaBR(agora), vencimento: vencAtual, boleto: cobradaPorBoleto(c), feriados }) };
     });
 }
 
@@ -116,6 +117,11 @@ const jaEnviado = (d: object) => "motivo" in d && d.motivo === "JA_ENVIADA";
 /** A etapa que a prévia mostra: a do lembrete de hoje ou a que já saiu hoje; null = não entra */
 const etapaNaPrevia = (d: { etapa: number } | { motivo: string; etapa?: number }) =>
   ("motivo" in d && !jaEnviado(d)) || d.etapa === undefined ? null : d.etapa;
+
+/** Por que nada sai hoje (fim de semana ou feriado), ou null no dia útil */
+export async function semEnvioHoje(empresaId: string, agora = new Date()): Promise<string | null> {
+  return ehDiaUtilDaCobranca(chaveDiaBR(agora), await feriadosDaEmpresa(prisma, empresaId)) ? null : MSG_REGUA.naoUtil;
+}
 
 /** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada): o e-mail e, se ligado, o WhatsApp */
 export async function previaDoDia(empresaId: string, agora = new Date()): Promise<ItemPrevia[]> {
@@ -139,10 +145,10 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
   }
   if (cfg.whatsapp.ativo) {
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
-    for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
+    for (const { conta: c, decisao, vencida } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
       const etapa = etapaNaPrevia(decisao);
       if (etapa === null) continue;
-      const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapa) : canal.motivo;
+      const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(etapa, vencida)) : canal.motivo;
       const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
       itens.push({
         ...base(c, etapa, "WHATSAPP"), para,
@@ -163,7 +169,7 @@ const resumoZerado = (): ResumoRegua => ({ empresas: 0, enviados: 0, semDestinat
 
 /** As que saem hoje: com etapa e sem dinheiro a conciliar */
 const deHoje = (lista: Awaited<ReturnType<typeof candidatas>>) =>
-  lista.flatMap(({ conta, decisao }) => ("motivo" in decisao || conta.emConciliacao ? [] : [{ conta, etapa: decisao.etapa }]));
+  lista.flatMap(({ conta, decisao, vencida }) => ("motivo" in decisao || conta.emConciliacao ? [] : [{ conta, etapa: decisao.etapa, vencida }]));
 
 /** O vencimento da parcela na chave do lembrete (K-6) */
 const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencimento!);
@@ -176,11 +182,11 @@ export const ENVIANDO_PRESO_MS = 60 * 60 * 1000;
 /** Fica no lembrete que saiu do sistema sem a resposta do provedor (a rotina ou a conexão caiu no meio) */
 export const MSG_SEM_CONFIRMACAO = "Entrega não confirmada: o envio foi interrompido.";
 
-/** As contas com lembrete programado cujo dia pode ser hoje (do vencimento de hoje em diante) */
+/** As contas com lembrete programado cujo dia pode ser hoje (o boleto que venceu em dia sem banco ainda tem o de hoje) */
 const ondeProgramado = (agora: Date) => ({
   lembreteDiasAntes: { not: null }, status: { in: ["A_RECEBER", "ATRASADO"] }, excluidaEm: null, perdaEm: null,
   AND: [{ OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }] }],
-  dataVencimento: { gte: hojeDiaCivil(agora, 0), lte: hojeDiaCivil(agora, MAX_DIAS_LEMBRETE) },
+  dataVencimento: { gte: hojeDiaCivil(agora, -FOLGA_FERIADO_DIAS), lte: hojeDiaCivil(agora, MAX_DIAS_LEMBRETE) },
   cliente: { reguaCobrancaAtiva: true },
 }) satisfies Prisma.ContaReceberWhereInput;
 
@@ -320,17 +326,19 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     const contas = await prisma.contaReceber.findMany({
       where: { ...ondeProgramado(agora), empresaId }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
       select: {
-        id: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, lembreteDiasAntes: true, cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+        id: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, formaPagamento: true, boletoStatus: true, lembreteDiasAntes: true, cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
         lembretesCobranca: { where: { canal: "EMAIL", status: "ENVIADO" }, select: { etapa: true, chave: true } },
       },
     });
+    const feriados = await feriadosDaEmpresa(prisma, empresaId);
     const hoje = contas.flatMap((c) => {
       if (!(saldoDaConta(c) > 0)) return [];
       const vencAtual = chaveDiaCivil(c.dataVencimento!);
+      if (passouDoPrazo(vencAtual, chaveDiaBR(agora), cobradaPorBoleto(c), feriados)) return [];
       const enviadas = c.lembretesCobranca.filter((l) => lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
       // -0 não é um dia da régua: a etapa do dia do vencimento é 0
       const etapa = c.lembreteDiasAntes ? -c.lembreteDiasAntes : 0;
-      const d = decidirSemDomingo({ regua: [etapa], maxEnvios: enviadas.length + 1, atraso: -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0) || 0, enviadas, diaSemana: diaDaSemanaBR(agora) });
+      const d = decidirEmDiaUtil({ regua: [etapa], maxEnvios: enviadas.length + 1, enviadas, hoje: chaveDiaBR(agora), vencimento: vencAtual, boleto: cobradaPorBoleto(c), feriados });
       return "motivo" in d ? [] : [{ conta: c, etapa: d.etapa }];
     });
     if (!hoje.length || !(await emailConfigAtiva(empresaId))) return;
@@ -350,8 +358,8 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
     if (!canal.ok) return;
     resumo.whatsapp.empresas++;
-    await juntos(enquantoDerTempo(deHoje(await candidatas(empresaId, cfg, agora, "WHATSAPP"))), ENVIOS_JUNTOS, async ({ conta, etapa }) => {
-      const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapa);
+    await juntos(enquantoDerTempo(deHoje(await candidatas(empresaId, cfg, agora, "WHATSAPP"))), ENVIOS_JUNTOS, async ({ conta, etapa, vencida }) => {
+      const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(etapa, vencida));
       if (typeof modelo === "string") return; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
       try {
         if (!(await reservar(empresaId, conta.id, "WHATSAPP", etapa, venc(conta)))) return;

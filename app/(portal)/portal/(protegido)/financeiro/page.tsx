@@ -10,7 +10,9 @@ import { BoletoAcoes } from "@/components/portal/boleto-acoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
-import { diaCivilPassou } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, diaCivilPassou } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -51,7 +53,7 @@ export default async function PortalFinanceiro() {
     verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
-        id: true, numero: true, lancamentoId: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
+        id: true, numero: true, lancamentoId: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true, formaPagamento: true,
         boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true, valorLiquido: true, valorRetencoes: true } },
         ...SELECT_SERIE_RECEBER,
@@ -100,8 +102,11 @@ export default async function PortalFinanceiro() {
     return { ...b, valor, pago: recebidaEmParte(b) ? { ja: recebidoDaConta(b), total: Number(b.valor) } : null, origens: origensDe(b), boleto: boletoParaOCliente(b), pagar: pagar && pagar.aPagar === valor ? pagar : null };
   });
 
+  // O boleto que vence em fim de semana ou feriado ainda não está vencido no dia útil seguinte: o banco recebe sem juros
+  const feriados = await feriadosDaEmpresa(prisma, user.empresaId), hoje = chaveHojeBR();
+  const noPrazo = (b: (typeof boletos)[number]) => (b.dataVencimento ? textoSemJuros(chaveDiaCivil(b.dataVencimento), hoje, cobradaPorBoleto(b), feriados) : null);
   const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
-  const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento)).length;
+  const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento) && !noPrazo(b)).length;
 
   // As pagas inteiras e a parte paga das que seguem em aberto, da mais recente para trás
   const pagamentos = [
@@ -138,7 +143,8 @@ export default async function PortalFinanceiro() {
           ) : (
             <div className="divide-y divide-surface-linha">
               {boletos.map((b) => {
-                const vencido = diaCivilPassou(b.dataVencimento); // vencido só depois do dia (Brasília)
+                const semJuros = noPrazo(b);
+                const vencido = diaCivilPassou(b.dataVencimento) && !semJuros; // vencido só depois do dia (Brasília)
                 return (
                   <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
                     <div className="min-w-0 space-y-1">
@@ -146,6 +152,7 @@ export default async function PortalFinanceiro() {
                       <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
                         <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
+                        {semJuros && <span data-sem-juros>{semJuros}</span>}
                       </p>
                       {b.pago && (
                         <p className="text-xs text-ink-muted" data-pago-em-parte>

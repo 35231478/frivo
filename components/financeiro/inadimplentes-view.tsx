@@ -316,7 +316,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                           {p.semNota && <span className="block text-xs text-atencao-texto" data-sem-nota>{SEM_NOTA}</span>}
                           {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span></td>
+                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span>{p.semJuros && <span className="block text-xs text-ink-muted" data-sem-juros>{p.semJuros}</span>}</td>
                         <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</td>
                         <td className="px-3 py-2 text-center">{botaoHistorico(c, p)}</td>
                         <td className="px-4 py-2 text-right">
@@ -377,7 +377,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                             <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="block text-ink hover:text-primary-700 hover:underline">
                               <span className="text-ink-muted mr-1 whitespace-nowrap">{p.numero}</span>{p.descricao}
                             </Link>
-                            <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span></span>
+                            <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span>{p.semJuros && <> · {p.semJuros}</>}</span>
                             {p.semNota && <span className="block text-xs text-atencao-texto">{SEM_NOTA}</span>}
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
                             <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>

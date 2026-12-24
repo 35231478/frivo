@@ -14,7 +14,7 @@
  *     a empresa que agenda, não há chamado para contar.
  */
 import { z } from "zod";
-import { feriadosNacionais } from "@/lib/dias-uteis";
+import { ehFeriado, type FeriadosDaEmpresa } from "@/lib/dias-uteis";
 import { instanteBR, partesBR } from "@/lib/fuso";
 
 /* ───────── o que o contrato promete ───────── */
@@ -90,16 +90,12 @@ export interface Expediente { inicio: number; fim: number }
  * lida sem os feriados só olha o dia da semana.
  */
 export type Jornada = readonly (Expediente | null)[] & { readonly feriados?: FeriadosDaEmpresa };
-/** Os feriados que a empresa cadastrou: os de uma data só ("2027-02-09") e os de todo ano ("06-13") */
-export interface FeriadosDaEmpresa { datas: ReadonlySet<string>; todoAno: ReadonlySet<string> }
+export { ehFeriado, type FeriadosDaEmpresa };
 
 /** A jornada com os feriados junto. Fora do JSON de propósito: quem recebe a jornada no aparelho só usa os dias da semana */
 export function comFeriados(jornada: Jornada, feriados: FeriadosDaEmpresa): Jornada {
   return Object.defineProperty([...jornada], "feriados", { value: feriados, enumerable: false }) as Jornada;
 }
-/** O dia ("AAAA-MM-DD") é feriado para a empresa: nacional ou cadastrado por ela */
-export const ehFeriado = (dia: string, f: FeriadosDaEmpresa) =>
-  feriadosNacionais(Number(dia.slice(0, 4))).has(dia) || f.datas.has(dia) || f.todoAno.has(dia.slice(5));
 /** O expediente do dia ("AAAA-MM-DD"); null = dia da semana sem expediente, ou feriado */
 export function expedienteDoDia(jornada: Jornada, dia: string): Expediente | null {
   if (jornada.feriados && ehFeriado(dia, jornada.feriados)) return null;

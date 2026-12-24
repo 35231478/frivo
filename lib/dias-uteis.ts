@@ -42,3 +42,9 @@ export function ehDiaUtil(chave: string): boolean {
   const semana = d.getUTCDay();
   return semana !== 0 && semana !== 6 && !feriadosNacionais(d.getUTCFullYear()).has(chave);
 }
+
+/** Os feriados que a empresa cadastrou: os de uma data só ("2027-02-09") e os de todo ano ("06-13") */
+export interface FeriadosDaEmpresa { datas: ReadonlySet<string>; todoAno: ReadonlySet<string> }
+/** O dia ("AAAA-MM-DD") é feriado para a empresa: nacional ou cadastrado por ela */
+export const ehFeriado = (dia: string, f: FeriadosDaEmpresa) =>
+  feriadosNacionais(Number(dia.slice(0, 4))).has(dia) || f.datas.has(dia) || f.todoAno.has(dia.slice(5));

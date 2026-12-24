@@ -16,6 +16,7 @@
  */
 import { round2 as centavos } from "@/lib/arredondar";
 import { ENCARGO_MAXIMO, type Encargos } from "@/lib/financeiro/boleto-encargos";
+import { passouDoPrazo, SEM_FERIADOS, type FeriadosDaEmpresa } from "@/lib/financeiro/dia-util-cobranca";
 
 export const MEIOS_COBRANCA = ["BOLETO", "PIX"] as const;
 export type MeioCobranca = (typeof MEIOS_COBRANCA)[number];
@@ -96,15 +97,17 @@ export interface SugestaoEncargos { meio: MeioCobranca; dias: number; multa: num
 /**
  * A multa e os juros do padrão da empresa para um recebimento atrasado: a multa sobre o valor recebido e os juros
  * pro rata dia (a taxa ao mês / 30 × dias de atraso), como o banco calcula no boleto. Null quando não há atraso, o
- * meio não tem padrão (dinheiro, cartão…) ou o padrão é zero.
+ * meio não tem padrão (dinheiro, cartão…), o padrão é zero ou o boleto que venceu em dia sem banco foi pago no dia útil seguinte.
  */
 export function sugestaoEncargos(o: {
   valor: number; vencimento: string | null; dataRecebimento: string; forma: string | null; padrao: EncargosPorMeio | null;
+  /** Os feriados que a empresa cadastrou: o boleto que vence num deles não tem multa nem juros até o dia útil seguinte */
+  feriados?: FeriadosDaEmpresa;
 }): SugestaoEncargos | null {
   const meio = meioDaForma(o.forma);
   if (!meio || !o.padrao || !o.vencimento || !(o.valor > 0)) return null;
   const dias = diasEntre(o.vencimento.slice(0, 10), o.dataRecebimento.slice(0, 10));
-  if (dias <= 0) return null;
+  if (dias <= 0 || !passouDoPrazo(o.vencimento.slice(0, 10), o.dataRecebimento.slice(0, 10), meio === "BOLETO", o.feriados ?? SEM_FERIADOS)) return null;
   const e = o.padrao[meio];
   const multa = centavos((o.valor * e.multaPercentual) / 100);
   const juros = centavos((o.valor * e.jurosPercentualMes) / 100 / 30 * dias);

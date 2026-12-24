@@ -12,6 +12,8 @@
  *  - os destinatários são os da cobrança do cliente (os mesmos do boleto), respeitando a preferência do cliente
  *    "receber lembretes" no e-mail.
  *
+ * Só em dia útil, com os feriados que a empresa cadastrou (./dia-util-cobranca).
+ *
  * COBRANÇA C3 — a mesma régua também por WhatsApp (ligado à parte, com o módulo Atendimento pelo WhatsApp e o número
  * conectado). Fora da janela de 24 h a Meta só aceita MODELO aprovado: a empresa escolhe, entre os modelos que cadastrou
  * em Configurações › WhatsApp, um para até o vencimento (D-x, D0) e um para o atraso (D+x). A régua preenche as
@@ -19,6 +21,8 @@
  * Só recebe quem escolheu o WhatsApp: o WhatsApp de cobrança do cliente ou, sem ele, os contatos com o Financeiro por
  * WhatsApp (ou e-mail e WhatsApp) na aba Comunicação. O celular do cadastro sozinho não recebe lembrete automático.
  */
+
+import { diaUtilAnterior, diasEntre, diaUtilSeguinte, ehDiaUtilDaCobranca, somarDias, ultimoDiaSemJuros, type FeriadosDaEmpresa } from "@/lib/financeiro/dia-util-cobranca";
 
 export const CANAIS_REGUA = ["EMAIL", "WHATSAPP"] as const;
 export type CanalRegua = (typeof CANAIS_REGUA)[number];
@@ -60,7 +64,7 @@ export const MSG_REGUA = {
   titulo: "Régua de cobrança",
   descricao: "Lembretes automáticos antes e depois do vencimento de cada parcela",
   emailDesligado: "O e-mail da régua está desligado",
-  dica: "Ligada, de segunda a sábado, pela manhã, o Frivo manda por e-mail os lembretes das parcelas em aberto nos dias escolhidos. O WhatsApp da régua liga à parte, com os mesmos dias. Cada lembrete sai uma vez só por canal e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
+  dica: "Ligada, nos dias úteis, pela manhã, o Frivo manda por e-mail os lembretes das parcelas em aberto nos dias escolhidos. O WhatsApp da régua liga à parte, com os mesmos dias. Cada lembrete sai uma vez só por canal e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
   diasInvalidos: `Escolha de 1 a ${MAX_ETAPAS} dias, entre ${-DIA_MIN} dias antes e ${DIA_MAX} dias depois do vencimento, sem repetir.`,
   maxInvalido: `O limite de lembretes por parcela vai de 1 a ${MAX_ENVIOS_LIMITE}.`,
   limiteMenorQueEtapas: "O limite é menor que o número de dias da régua: as últimas etapas não vão sair.",
@@ -70,6 +74,7 @@ export const MSG_REGUA = {
   clienteVolta: "Cliente de volta na régua.",
   vazioFora: "Nenhum cliente fora da régua.",
   vazioPrevia: "Nenhum lembrete para hoje.",
+  naoUtil: "Hoje não é dia útil. Os lembretes saem no próximo dia útil.",
 } as const;
 
 /* ───────── C3: WhatsApp ───────── */
@@ -149,10 +154,12 @@ export function motivoNaoSalvarRegua(c: { dias: unknown; maxEnvios: unknown }): 
  * faltam), se ainda dentro da janela. Antes da primeira etapa, ou passada a janela da última que chegou: nenhuma.
  */
 export function etapaDoDia(regua: readonly number[], atraso: number): number | null {
+  const etapa = etapaQueChegou(regua, atraso);
+  return etapa !== null && atraso - etapa <= JANELA_ETAPA_DIAS ? etapa : null;
+}
+function etapaQueChegou(regua: readonly number[], atraso: number): number | null {
   const chegaram = regua.filter((d) => d <= atraso);
-  if (!chegaram.length) return null;
-  const etapa = Math.max(...chegaram);
-  return atraso - etapa <= JANELA_ETAPA_DIAS ? etapa : null;
+  return chegaram.length ? Math.max(...chegaram) : null;
 }
 
 export type MotivoSemLembrete = "FORA_DA_ETAPA" | "JA_ENVIADA" | "LIMITE";
@@ -169,17 +176,27 @@ export function decidirLembrete(p: { regua: readonly number[]; maxEnvios: number
   return { etapa };
 }
 
+/** A etapa ainda vale: dentro da janela, ou hoje é o primeiro dia útil desde ela (o feriado emendado não perde o lembrete) */
+const etapaVale = (passados: number, hoje: string, f: FeriadosDaEmpresa) =>
+  passados <= JANELA_ETAPA_DIAS || diaUtilSeguinte(somarDias(hoje, -passados), f) === hoje;
+
 /**
- * A mesma decisão com a régua parada no domingo (lib/mensagens/horario). `diaSemana`: 0 = domingo … 6 = sábado.
- *  - sábado, parcela que vence no domingo: sai o lembrete do dia do vencimento (o texto diz "amanhã"), menos quando a
- *    régua já tem a etapa de um dia antes;
- *  - passado o domingo, o lembrete do dia não sai mais: quem paga na segunda não recebe "em atraso".
+ * A mesma decisão, só em dia útil (como no Conta Azul). `hoje` e `vencimento`: "AAAA-MM-DD".
+ *  - a etapa que cai em fim de semana ou feriado sai no dia útil seguinte;
+ *  - o boleto que vence em dia sem banco pode ser pago no dia útil seguinte sem juros: o lembrete do dia sai nesse dia, e o
+ *    atraso só começa depois dele;
+ *  - o Pix e as outras formas não têm esse prazo: o lembrete do dia sai no dia útil anterior (o texto diz "amanhã"), menos
+ *    quando a régua já tem outra etapa nesse dia. Passado o vencimento, ele não sai mais.
  */
-export function decidirSemDomingo(p: Parameters<typeof decidirLembrete>[0] & { diaSemana: number }): ReturnType<typeof decidirLembrete> {
-  const venceNoDomingo = (((p.diaSemana - p.atraso) % 7) + 7) % 7 === 0;
-  if (venceNoDomingo && p.atraso === -1 && p.regua.includes(0) && !p.regua.includes(-1)) return decidirLembrete({ ...p, atraso: 0 });
-  const d = decidirLembrete(p);
-  return venceNoDomingo && p.atraso > 0 && d.etapa === 0 ? { motivo: "FORA_DA_ETAPA" } : d;
+export function decidirEmDiaUtil(p: Omit<Parameters<typeof decidirLembrete>[0], "atraso"> & { hoje: string; vencimento: string; boleto: boolean; feriados: FeriadosDaEmpresa }): ReturnType<typeof decidirLembrete> {
+  if (!ehDiaUtilDaCobranca(p.hoje, p.feriados)) return { motivo: "FORA_DA_ETAPA" };
+  const passou = diasEntre(p.vencimento, p.hoje);
+  const atraso = passou > 0 && p.hoje <= ultimoDiaSemJuros(p.vencimento, p.boleto, p.feriados) ? 0 : passou;
+  const etapa = etapaQueChegou(p.regua, atraso);
+  const adiantado = !p.boleto && !ehDiaUtilDaCobranca(p.vencimento, p.feriados) && p.regua.includes(0);
+  if (adiantado && passou < 0 && p.hoje === diaUtilAnterior(p.vencimento, p.feriados) && !p.regua.includes(passou)) return decidirLembrete({ ...p, atraso: 0 });
+  if (etapa === null || (adiantado && etapa === 0) || !etapaVale(atraso - etapa, p.hoje, p.feriados)) return { motivo: "FORA_DA_ETAPA" };
+  return decidirLembrete({ ...p, atraso: etapa });
 }
 
 /**
@@ -199,6 +216,9 @@ export function lembreteDoVencimento(chave: string, vencimento: string): boolean
 /** O modelo do e-mail: até o vencimento, o lembrete de vencimento; depois, a cobrança em atraso */
 export const modeloDaEtapa = (etapa: number) => (etapa <= 0 ? "LEMBRETE_VENCIMENTO" : "COBRANCA_ATRASO") as "LEMBRETE_VENCIMENTO" | "COBRANCA_ATRASO";
 
+/** O texto é o do dia em que o lembrete sai: o "no dia" que atrasou e sai com a conta vencida já é cobrança em atraso */
+export const etapaDoTexto = (etapa: number, vencida: boolean) => (vencida ? Math.max(1, etapa) : etapa);
+
 /** O que fica no histórico da parcela */
 export function detalheDoLembrete(etapa: number, canal: CanalRegua, para: string): string {
   return `Lembrete automático ${rotuloEtapa(etapa)} (${textoEtapa(etapa)}) por ${canal === "EMAIL" ? "e-mail" : "WhatsApp"} para ${para}`;
@@ -206,8 +226,10 @@ export function detalheDoLembrete(etapa: number, canal: CanalRegua, para: string
 
 /**
  * As datas de vencimento que podem ter etapa hoje: do dia mais antigo (última etapa + janela) ao mais novo (a primeira
- * etapa), como deslocamentos a partir de hoje (`de` e `ate` em dias; negativo = passado).
+ * etapa), como deslocamentos a partir de hoje (`de` e `ate` em dias; negativo = passado). A folga dos dois lados é o
+ * feriado emendado: a etapa espera o dia útil seguinte, e o lembrete do dia do Pix sai no anterior.
  */
+export const FOLGA_FERIADO_DIAS = 7;
 export function faixaDeVencimentos(regua: readonly number[]): { de: number; ate: number } {
-  return { de: -(Math.max(...regua) + JANELA_ETAPA_DIAS), ate: -Math.min(...regua) };
+  return { de: -(Math.max(...regua) + JANELA_ETAPA_DIAS + FOLGA_FERIADO_DIAS), ate: Math.max(-Math.min(...regua), FOLGA_FERIADO_DIAS) };
 }

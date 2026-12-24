@@ -45,6 +45,7 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
               <div className="text-right">
                 <p className="text-xs text-ink-muted">Vencimento</p>
                 <p className="text-base font-semibold text-ink" data-vencimento>{b.vencimento ? formatarData(b.vencimento) : "—"}</p>
+                {b.semJuros && <p className="text-xs text-ink-muted" data-sem-juros>{b.semJuros}</p>}
               </div>
             </div>
             <p className="text-xs text-ink-muted">Cobrança {b.numero}</p>

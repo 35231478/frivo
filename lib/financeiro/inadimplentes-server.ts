@@ -6,7 +6,9 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ROTULO_EVENTO_CR } from "@/lib/financeiro/conta-receber-gestao";
-import { inicioHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, inicioHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import type { Prisma } from "@prisma/client";
 import { lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
 import type { ParamsUrl } from "@/lib/listagem";
@@ -42,7 +44,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
     where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
-      previsaoRecebimento: true, boletoStatus: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
+      previsaoRecebimento: true, boletoStatus: true, formaPagamento: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
       cliente: { select: SELECT_CONTATO },
       // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
       ...SELECT_SERIE_RECEBER,
@@ -56,12 +58,14 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
       _max: { criadoEm: true },
     })
     : [];
+  const feriados = await feriadosDaEmpresa(prisma, empresaId), hoje = chaveDiaBR(agora);
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
   return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, faturada: contaDeFatura(c),
+    semJuros: c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), hoje, cobradaPorBoleto(c), feriados) : null,
   }));
 }
 
