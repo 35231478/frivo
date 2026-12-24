@@ -36,6 +36,8 @@ export interface ContaGestao {
 /** Receita avulsa com retenção na fonte: o valor é o da nota menos as retenções gravadas */
 export const MSG_VALOR_RETENCAO = "Receita com retenção na fonte: o valor é o da nota menos as retenções. Para mudar, cancele e lance de novo.";
 
+export const MSG_VALOR_FATURA = "O valor vem da fatura. Para mudar, cancele a fatura e gere outra.";
+
 /** Medição vem antes de contrato: a mensalidade aprovada é uma medição do contrato. */
 export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemConta {
   if (c.medicaoId) return "MEDICAO";
@@ -148,6 +150,8 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
   if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
   if (c.renegociacao) return { valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null };
   if (c.valorBruto != null) return { valor: MSG_VALOR_RETENCAO, vencimento: null };
+  // 37ª volta: a cobrança valia uma coisa e a fatura (e a nota que sai dela), outra. Como a parcela da venda no Conta Azul
+  if (c.medicaoId) return { valor: MSG_VALOR_FATURA, vencimento: null };
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
 
