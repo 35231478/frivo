@@ -117,6 +117,27 @@ describe("F10: lançamento encontrado", () => {
     expect(par("PIX ENVIADO IMOBILIARIA SAO BENTO", [...contas, conta("p:9", "", "Outra", "PAGAMENTO")])).toBe("p:9");
   });
 
+  it("a linha com o nome de um cliente não recebe a conta de outro com o mesmo valor", () => {
+    const conta = (chave: string, dia: string, nome: string, origem: CandidatoFrivo["origem"] = "RECEBER_ABERTA") => ({ ...cand(chave, dia, 480, "ENTRADA", origem), nome, descricao: "Mensalidade" });
+    const pessoas = [
+      { tipo: "ENTRADA" as const, nome: "Clínica Aurora", nomes: ["Clínica Aurora Ltda", null] },
+      { tipo: "ENTRADA" as const, nome: "Bom Ar", nomes: ["Condomínio Três Marias", "Bom Ar"] },
+      { tipo: "SAIDA" as const, nome: "Padaria Girassol", nomes: ["Padaria Girassol"] },
+    ];
+    const par = (descricao: string, cs: CandidatoFrivo[]) => paresSugeridos([linha("l", "2026-12-12", 480, descricao)], cs, AMBAS, pessoas).get("l")?.chave;
+    const deOutro = conta("cr:2", "2026-12-10", "Bom Ar"), dela = conta("r:1", "2026-12-15", "Clínica Aurora", "RECEBIMENTO");
+    // A do próprio cliente ganha, mesmo com a data mais longe; sem ela, nada (o segundo pagamento da mesma mensalidade)
+    expect(par("PIX RECEBIDO CLINICA AURORA LTDA", [deOutro, dela])).toBe("r:1");
+    expect(par("PIX RECEBIDO CLINICA AURORA LTDA", [deOutro])).toBeUndefined();
+    // O banco escreve a razão social e a tela mostra o nome fantasia
+    expect(par("PIX RECEBIDO CONDOMINIO TRES MARIAS", [deOutro])).toBe("cr:2");
+    // Uma palavra só, pagador fora do cadastro, nome de fornecedor numa entrada e lançamento sem cliente: como antes
+    expect(par("PIX RECEBIDO CLINICA", [deOutro])).toBe("cr:2");
+    expect(par("PIX RECEBIDO JOANA PEREIRA", [deOutro])).toBe("cr:2");
+    expect(par("PIX RECEBIDO PADARIA GIRASSOL", [deOutro])).toBe("cr:2");
+    expect(par("PIX RECEBIDO CLINICA AURORA LTDA", [conta("cr:3", "2026-12-10", "")])).toBe("cr:3");
+  });
+
   it("com as duas preferências desligadas, não sugere nada", () => {
     expect(paresSugeridos([linha("l", "2026-12-10", 1)], [cand("r:1", "2026-12-10", 1)], { exata: false, aproximada: false }).size).toBe(0);
   });
