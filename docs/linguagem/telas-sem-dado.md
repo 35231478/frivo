@@ -413,6 +413,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Contatos do local | `components/forms/contatos-local.tsx` | sim: “Nenhum contato adicionado.” | sem pesquisa | página | página |
 | Várias telas · Ficha do cliente | `components/clientes/ficha-cliente.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | página |
 | Várias telas · Histórico | `components/clientes/historico-cadastro.tsx` | sim: “Nenhuma alteração registrada.” | sem pesquisa | página | sim |
+| Cliente · Portal · Histórico do acesso | `components/forms/portal-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | página | sim |
 | Várias telas · Histórico | `components/clientes/historico-cliente.tsx` | sim: “Nada registrado para este cliente.” | sim | página | sim |
 | Várias telas · Locais | `components/forms/unidades-manager.tsx` | sim: “Nenhum local cadastrado.” | sim | página | não se aplica: os locais vêm com a página; a leitura é do endereço da empresa |
 | Várias telas · Locais do cliente | `components/forms/unidades-local.tsx` | sim: “Nenhum outro local.” | sem pesquisa | página | página |
