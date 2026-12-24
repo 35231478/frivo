@@ -290,7 +290,7 @@ nomes	input[aria-label='Validade']	input[aria-label='Validade do orçamento']	te
 nomes	input[aria-label="Início da vigência"]	input[aria-label="Data de início"]	tests/unit/contrato-form-ui.test.ts tests/unit/projetos-sugestao-ui.test.ts
 nomes	input[placeholder='Ex.: Contrato, Belma']	input[placeholder='Ex.: Contrato, Varejo']	tests/unit/decisoes-config-ui.test.ts tests/unit/tabela-preco-clientes-ui.test.ts tests/unit/tabela-preco-regra-ui.test.ts
 nomes	input[placeholder="Ex.: Contrato, Belma"]	input[placeholder="Ex.: Contrato, Varejo"]	tests/unit/leva-g-ui.test.ts
-nomes	input[placeholder="Pesquisar por cliente ou NF"]	input[placeholder="Pesquisar no período selecionado"]	tests/unit/nfe-central-ui.test.ts
+nomes	input[placeholder="Pesquisar por cliente ou NF"]	input[placeholder="Pesquisar"]	tests/unit/nfe-central-ui.test.ts
 nomes	Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.	Cancelar não exclui nada, e o orçamento pode ser reaberto. Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.	*
 nomes	Já entrou dinheiro em R/1: não dá para desfazer.	Já entrou dinheiro em R/1: a renegociação não pode ser desfeita.	testes
 nomes	Já entrou dinheiro em R/2: não dá para desfazer.	Já entrou dinheiro em R/2: a renegociação não pode ser desfeita.	testes
@@ -470,12 +470,11 @@ nomes	Pedido nº 4500100 enviado — em conferência	Pedido nº 4500100 enviado,
 nomes	Pedido recebido — conferir	Pedido recebido, a conferir	*	components/ordens/ordens-lista-client.tsx
 nomes	Pedido recebido — conferir	Pedido recebido, a conferir	testes
 nomes	Periodicidade	Frequência	lib/acoes-massa/server.ts
-nomes	Pesquisar	Pesquisar no período selecionado	components/financeiro/contas-pagar-view.tsx components/financeiro/contas-receber-view.tsx components/fiscal/notas-central.tsx
-nomes	Pesquisar contas a pagar	Pesquisar no período selecionado	*
-nomes	Pesquisar contas a receber	Pesquisar no período selecionado	*
-nomes	Pesquisar notas	Pesquisar no período selecionado	components/fiscal/notas-central.tsx
-nomes	Pesquisar notas de produto	Pesquisar no período selecionado	*
-nomes	Pesquisar por cliente ou NF	Pesquisar no período selecionado	*
+nomes	Pesquisar contas a pagar	Pesquisar	*
+nomes	Pesquisar contas a receber	Pesquisar	*
+nomes	Pesquisar notas	Pesquisar	components/fiscal/notas-central.tsx
+nomes	Pesquisar notas de produto	Pesquisar	*
+nomes	Pesquisar por cliente ou NF	Pesquisar	*
 nomes	Pessoas com acesso ao sistema e seus perfis. A senha é criada pela própria pessoa, pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; alterações valem no próximo acesso.	Cada pessoa cria a própria senha pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; mudanças valem no próximo acesso.	*
 nomes	Pessoas: a conversa com cada técnico, com e sem OS; cada mensagem leva a OS dela, e dentro da OS aparecem só as daquela OS. OS: uma conversa por OS, com todos os envolvidos. O cliente não vê. Atualiza sozinha enquanto esta tela está aberta.	Pessoas: a conversa com cada técnico, com e sem OS. OS: uma conversa por OS, com todos os envolvidos; o cliente não vê.	*
 nomes	Placa já cadastrada	Placa já cadastrada. Confira a placa.	*

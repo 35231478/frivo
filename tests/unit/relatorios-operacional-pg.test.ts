@@ -159,7 +159,7 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
   });
 
   const FILTROS: Record<string, string>[] = [
-    {}, { periodo: "todos" }, { periodo: "12m" }, { clienteId: "c1" }, { tecnicoId: "tC" }, { tecnicoId: "tM" }, { tipoOsId: "prev" }, { tipoOsId: "sem" },
+    {}, { periodo: "todos" }, { periodo: "12m" }, { clienteId: "c1" }, { tecnicoId: "tC" }, { tecnicoId: "tM" }, { tipoOsId: "prev" }, { tipoOsId: "sem" }, { tecnicoId: "tC,tJ" }, { tipoOsId: "prev,sem", tecnicoId: "tJ,tM", periodo: "todos" },
     { clienteId: "c2", tecnicoId: "tJ" }, { clienteId: "c2", tecnicoId: "tC", tipoOsId: "corr", periodo: "todos" }, { de: "2026-12-19", ate: "2026-12-20" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (f) => {
@@ -187,11 +187,26 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
       expect(lista.total, l.nome).toBe(l.atividades);
       expect(lista.horas).toBeCloseTo(l.horas, 6);
       expect(lista.linhas.reduce((x: number, y: any) => x + y.horas, 0)).toBeCloseTo(l.horas, 6);
+      const ordens = await s.listaDoNumero(c, r("os-atendidas", { colab: l.id }), null) as any;
+      expect(ordens.total, l.nome).toBe(l.ordens);
+      expect(ordens.linhas.map((x: any) => x.id).sort()).toEqual([...new Set(lista.linhas.map((x: any) => x.osId))].sort());
       const notas = await s.listaDoNumero(c, r("avaliacoes", { colab: l.id }), null) as any;
       expect([notas.total, notas.media], l.nome).toEqual([l.avaliacoes, l.media]);
     }
-    if (f.tecnicoId) expect(col.linhas.every((l) => l.id === f.tecnicoId)).toBe(true);
+    if (f.tecnicoId) expect(col.linhas.every((l) => f.tecnicoId.split(",").includes(l.id))).toBe(true);
   }, 60_000);
+
+  it("mais de um colaborador ou tipo no filtro: a lista é a união do que cada um traz, sem repetir", async () => {
+    const ids = async (f: Record<string, string>) => ((await s.listaDoNumero(ctx({ periodo: "todos", ...f }), r("periodo"), null)) as any).linhas.map((l: any) => l.id).sort();
+    for (const [k, a, b] of [["tecnicoId", "tC", "tJ"], ["tipoOsId", "prev", "sem"]]) {
+      const [x, y, juntos] = [await ids({ [k]: a }), await ids({ [k]: b }), await ids({ [k]: `${a},${b}` })];
+      expect(x.length && y.length).toBeTruthy();
+      expect(juntos).toEqual([...new Set([...x, ...y])].sort());
+    }
+    // Id repetido, vazio ou de outra empresa não muda a conta nem abre dado alheio
+    expect(await ids({ tecnicoId: "tC,,tC,tZ" })).toEqual(await ids({ tecnicoId: "tC" }));
+    expect(await ids({ tecnicoId: "tZ" })).toEqual([]);
+  });
 
   it("o gráfico mostra os 7 dias, com os zerados, no dia de Brasília (23h30 é do dia 20)", async () => {
     const p = await s.painelAtividades(ctx());
@@ -228,9 +243,9 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
     const { SELECT_QUEM_CONTA } = await import("@/lib/equipes/presentes");
     const alvos = await prisma.atividadeOs.findMany({ where: { empresaId: "e1", status: "CONCLUIDA" }, select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } } });
     const ordem = (m: Map<string, number>) => [...m].sort(([a], [b]) => a.localeCompare(b));
-    const inteira = ordem(await horasSemDobra(prisma, "e1", alvos, AGORA));
+    const inteira = ordem(await horasSemDobra(prisma, "e1", alvos));
     expect(inteira.length).toBeGreaterThan(8);
-    for (const lote of [1, 2, 3]) expect(ordem(await horasSemDobra(prisma, "e1", alvos, AGORA, lote)), String(lote)).toEqual(inteira);
+    for (const lote of [1, 2, 3]) expect(ordem(await horasSemDobra(prisma, "e1", alvos, lote)), String(lote)).toEqual(inteira);
   });
 
   it("o tempo da linha de uma concluída é o da ficha da OS", async () => {

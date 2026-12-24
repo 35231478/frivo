@@ -360,6 +360,25 @@ describe.skipIf(!URL_PG)("Entrega ao contador (PostgreSQL real)", () => {
     expect(dentro.filter((n) => n.startsWith("Documentos enviados/"))).toHaveLength(3);
   });
 
+  it.skipIf(!TEM_UNZIP)("a empresa deixou de pedir documentos: a lista fica vazia, e o que já foi enviado continua no pacote", async () => {
+    const { id } = await ateAssinada();
+    const { salvarConfig, configDaEmpresa, progressoDaAdmissao } = await import("@/lib/admissao/admissao-server");
+    await salvarConfig("e1", { documentos: [] });
+    // antes, a lista padrão voltava sozinha depois do aviso de salvo
+    expect((await configDaEmpresa("e1")).documentos).toEqual([]);
+    const p = await progressoDaAdmissao("e1", id, AGORA);
+    expect(p.documentosFaltando).toEqual([]);
+    expect(p.documentos.map((d) => d.rotulo)).toContain("RG (frente e verso)");
+
+    const r = await chamar("pacote", "GET", { id });
+    expect(r.status).toBe(200);
+    const arquivo = path.join(dirTmp, "pacote3.zip");
+    fs.writeFileSync(arquivo, Buffer.from(r.bytes!));
+    const dentro = execFileSync("unzip", ["-Z", "-1", arquivo], { encoding: "utf8" }).trim().split("\n");
+    expect(dentro).toContain("Documentos enviados/RG (frente e verso).png");
+    expect(dentro.filter((n) => n.startsWith("Documentos enviados/"))).toHaveLength(4);
+  });
+
   it("sem nenhum documento enviado, o pacote é recusado com a mensagem — não um zip vazio", async () => {
     const { id, colaboradorId } = await ateAssinada();
     await prisma.colaboradorDocumento.updateMany({ where: { colaboradorId }, data: { excluidoEm: AGORA } });

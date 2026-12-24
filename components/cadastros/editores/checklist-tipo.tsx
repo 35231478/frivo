@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, Calculator, Camera, Check, Gauge, Layers, ListCheck
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { FormField } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { ROTULO_TIPO_RESPOSTA, TIPOS_RESPOSTA, UNIDADES_SUGERIDAS, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -359,7 +361,7 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
     if (eraSugerido) setNome(v === "GERAL" || v === "VAZIO" ? "" : NOME_SERVICO_PRONTO[v]);
     setInicio(v);
   }
-  const [erro, setErro] = useState<string | null>(null);
+  const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
   const base = `/api/tipos-equipamento/${tipoId}/checklist/modelos`;
   const visiveis = tiposOs.filter((t) => t.ativo || tipos.includes(t.id));
@@ -367,17 +369,20 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
   const emOutro = new Map(modelos.filter((m) => m.id && m.ativo && m.id !== modelo?.id).flatMap((m) => m.tiposOsIds.map((t) => [t, m.nome] as const)));
 
   async function enviar(url: string, metodo: "POST" | "PATCH", corpo: unknown) {
-    setSalvando(true); setErro(null);
+    setSalvando(true); erros.limparTudo();
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo. Tente de novo."); return null; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar o modelo. Tente de novo."); return null; }
       return d as { id?: string };
-    } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }
   async function salvar() {
-    if (nome.trim().length < 2) { setErro("Dê um nome ao modelo (ex.: Corretiva curto)."); return; }
-    if (!tipos.length) { setErro("Escolha para quais tipos de OS o modelo vale."); return; }
+    // Tudo o que falta de uma vez, cada erro no seu campo
+    if (!erros.validar({
+      ...(nome.trim().length < 2 && { nome: "Dê um nome ao modelo (ex.: Corretiva curto)." }),
+      ...(!tipos.length && { tiposOsIds: "Escolha para quais tipos de OS o modelo vale." }),
+    })) return;
     if (modelo?.id) {
       if (await enviar(`${base}/${modelo.id}`, "PATCH", { nome: nome.trim(), tiposOsIds: tipos })) onSalvo(undefined, "Modelo salvo.");
     } else {
@@ -393,10 +398,12 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
 
   return (
     <Modal aberto titulo={modelo?.id ? "Editar modelo de checklist" : "Novo modelo de checklist"} onFechar={onFechar}>
-      <div className="space-y-4" data-modal-modelo>
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-4" data-modal-modelo>
+        <ResumoDeErros />
         {!modelo?.id && (
           <label className="block space-y-1.5">
-            <span className="text-sm font-semibold text-ink">Começar com</span>
+            <span className="text-sm font-medium text-ink">Começar com</span>
             <Select value={inicio} onChange={(e) => escolherInicio(e.target.value as typeof inicio)} name="inicio-modelo" data-inicio-modelo>
               {temGeral && <option value="GERAL">Itens do {NOME_GERAL}</option>}
               <option value="VAZIO">Sem itens</option>
@@ -407,14 +414,14 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
             {pronto && <span className="block text-xs text-ink-muted" data-resumo-pronto>{resumoDaLista(listaPronta(pronto, chaveEnum))}</span>}
           </label>
         )}
-        <label className="block space-y-1.5">
-          <span className="text-sm font-semibold text-ink">Nome do modelo</span>
+        <FormField label="Nome do modelo" name="nome" required>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Ex.: Corretiva (curto)" name="nome-modelo" />
-        </label>
+        </FormField>
         <fieldset className="space-y-1.5">
-          <legend className="text-sm font-semibold text-ink">Vale para os tipos de OS…</legend>
+          <legend className="text-sm font-medium text-ink">Vale para os tipos de OS<span className="text-atrasado ml-0.5" aria-hidden>*</span></legend>
           {visiveis.length === 0 && <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." />}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+          <FormField label="Vale para os tipos de OS" name="tiposOsIds" valor={tipos.length} rotuloOculto>
+          <div role="group" aria-label="Tipos de OS do modelo" className="grid grid-cols-1 sm:grid-cols-2 gap-1">
             {visiveis.map((t) => (
               <label key={t.id} className={cn("flex items-center gap-2 min-h-[44px] rounded-lg px-2", emOutro.has(t.id) ? "opacity-60 cursor-not-allowed" : "hover:bg-surface-linha cursor-pointer")} data-tipo-os-opcao={t.id}>
                 <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={tipos.includes(t.id)} disabled={emOutro.has(t.id) && !tipos.includes(t.id)}
@@ -426,9 +433,9 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
               </label>
             ))}
           </div>
+          </FormField>
           <p className="text-xs text-ink-muted">Os tipos de OS que não estão em nenhum modelo usam o {NOME_GERAL}.</p>
         </fieldset>
-        {erro && <p role="alert" className="text-sm rounded-lg px-3 py-2 border bg-atrasado-claro border-atrasado/20 text-atrasado-texto">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {modelo?.id ? (
             <span className="flex flex-wrap gap-2">
@@ -444,6 +451,7 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
           </div>
         </div>
       </div>
+      </ErrosDoFormulario>
     </Modal>
   );
 }

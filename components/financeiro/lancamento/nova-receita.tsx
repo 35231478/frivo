@@ -147,7 +147,7 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
         extras={importacao ? { documentoImportadoId: importacao.id } : undefined}
         aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
         voltarPara={daFila ? URL_IMPORTAR_IA.receita : undefined}
-        encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null, abaixoDaForma: importacao?.pago }}
+        encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null }}
         confirmarAntesDeSalvar={titulo ? () => confirmar({
           titulo: "Possível duplicidade", mensagem: `${titulo} Salvar mesmo assim?`,
           confirmarTexto: "Salvar mesmo assim", cancelarTexto: "Voltar e conferir",

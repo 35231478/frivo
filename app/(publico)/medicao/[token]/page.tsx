@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
@@ -17,6 +18,7 @@ import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-po
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { escritorioLogado, medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
@@ -52,9 +54,9 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
 
   if (!medicao) notFound();
   // SEG-12: cancelada, o link mostra só "cancelado" (antes: o aviso em cima e o documento inteiro, com CNPJ e valores)
-  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
+  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado empresa={await empresaDoLink(medicao.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
   const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";
@@ -82,7 +84,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
       <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
           {jaAprovada && (
-            <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
+            <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <p className="font-bold" data-banner-aprovada>{doc} aprovada.</p>
@@ -90,7 +92,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
                   Aprovada por {medicao.assinadoPor} em {formatarData(medicao.dataAprovacao, "dd/MM/yyyy 'às' HH:mm")}.
                 </p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">

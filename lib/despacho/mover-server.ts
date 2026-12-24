@@ -18,7 +18,8 @@ import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
 import { chaveDiaBR, horaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { lerDia, limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
-import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, conflitosNoHorario, telaVelha, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
+import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, conflitosNoHorario, telaVelha, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
+import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { MSG_NAO_E_DO_TECNICO, MSG_SEM_AGENDAMENTO, MSG_SEM_HORARIO, MSG_VISITA_MUDOU } from "@/lib/despacho/regras";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
@@ -149,13 +150,13 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
     return { conflitos, novos, gravou: true as const };
   });
   if ("mudou" in res) return falha(409, p.conferirTela ? MSG_LINHA_MUDOU : MSG_VISITA_MUDOU, { codigo: "MUDOU" });
-  const { conflitos } = res;
-  if (!("gravou" in res)) return falha(409, `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, { conflitos: conflitos.map(textoDoConflito) });
+  const conflitos = semRepetir(await textosDosConflitos(empresaId, res.conflitos));
+  if (!("gravou" in res)) return falha(409, `Conflito de horário: ${conflitos.join(", ")}.`, { conflitos });
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} ${p.origem}`
     + (trocaTecnico ? ` (de ${nome(de)} para ${nome(para)})` : "")
-    + (conflitos.length ? `, com conflito confirmado: ${conflitos.map(textoDoConflito).join(", ")}` : "");
+    + (conflitos.length ? `, com conflito confirmado: ${conflitos.join(", ")}` : "");
   const mudouHorario = ativ.semHorario || ativ.dataAgendada?.getTime() !== quando.getTime();
   const acao = trocaTecnico && !mudouHorario ? p.acaoSoTroca : undefined;
   await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }) });

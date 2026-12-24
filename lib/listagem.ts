@@ -130,11 +130,12 @@ export function pontuar(rotulo: string, q: string): number {
 
 export interface Sugestao { id: string; rotulo: string; detalhe?: string | null; href?: string | null }
 
-/** As que mais combinam (empate: ordem alfabética). Achada só por outro campo (ex.: CNPJ) vem depois. */
-export function ranquearSugestoes<T extends Sugestao>(itens: T[], q: string, max = MAX_SUGESTOES): T[] {
+/** As que mais combinam (empate: ordem alfabética ou, com `recentesPrimeiro`, a ordem em que vieram). Achada só por outro campo (ex.: CNPJ) vem depois. */
+export function ranquearSugestoes<T extends Sugestao>(itens: T[], q: string, opcoes: number | { max?: number; recentesPrimeiro?: boolean } = {}): T[] {
+  const { max = MAX_SUGESTOES, recentesPrimeiro = false } = typeof opcoes === "number" ? { max: opcoes } : opcoes;
   return itens
     .map((s) => ({ s, p: Math.max(pontuar(s.rotulo, q), s.detalhe ? pontuar(s.detalhe, q) - 0.5 : 0) }))
-    .sort((a, b) => b.p - a.p || a.s.rotulo.localeCompare(b.s.rotulo, "pt-BR"))
+    .sort((a, b) => b.p - a.p || (recentesPrimeiro ? 0 : a.s.rotulo.localeCompare(b.s.rotulo, "pt-BR")))
     .slice(0, max)
     .map((x) => x.s);
 }

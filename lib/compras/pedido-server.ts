@@ -5,7 +5,7 @@
  */
 import { custosDe, itemComRecebido, recebidoDoItem, recebimentosParaCustos } from "@/lib/compras/recebimento-calc";
 import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
-import { custosLevados, custosQueFaltam, lerParcelas, movimentoDoPedido, parcelasQueFaltam, resumoDaCompra, totaisDaCompra, type TipoCompra } from "@/lib/compras/movimento";
+import { custosLevados, custosQueFaltam, valorDasNotas, lerParcelas, movimentoDoPedido, parcelasQueFaltam, resumoDaCompra, totaisDaCompra, type TipoCompra } from "@/lib/compras/movimento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
@@ -15,6 +15,7 @@ import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
+import { precosPagos } from "@/lib/compras/preco-pago-server";
 import {
   RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, pedidoSemValores, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras, veValoresDoPedido,
   type CompraDoPedidoTela, type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
@@ -41,8 +42,8 @@ export function registrarEventoPedido(
 }
 
 /**
- * Última compra de cada produto (a dica do valor estimado): o valor unitário NA UNIDADE DO PRODUTO,
- * o fornecedor e a data. Fontes, a mais recente vence:
+ * Última compra de cada produto (a dica do valor estimado): o PREÇO pago NA UNIDADE DO PRODUTO (sem o frete e os
+ * impostos que entram no custo do estoque: preco-pago-server), o fornecedor e a data. Fontes, a mais recente vence:
  *  - entrada de estoque com custo, pela NF (traz o fornecedor e a data de emissão) ou manual (ES-03: ORIGENS_ENTRADA_COM_PRECO);
  *  - item de NF já vinculado ao produto (valor ÷ fator de conversão), mesmo antes de lançar.
  * A compra recebida sem NF traz o fornecedor do pedido; a desfeita (alterada ou cancelada) não conta.
@@ -70,7 +71,8 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
     }),
   ]);
   const refs = movs.map((m) => m.refId).filter((x): x is string => !!x);
-  const [notas, semNota] = await Promise.all([
+  const [precoDe, notas, semNota] = await Promise.all([
+    precosPagos(empresaId, movs),
     prisma.notaCompra.findMany({
       where: { empresaId, id: { in: refs } },
       select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
@@ -88,7 +90,7 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
   for (const m of movs) {
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
     ficar(m.produtoId, {
-      valorUnitario: Number(m.custoUnitario),
+      valorUnitario: precoDe(m),
       fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : (m.refId && fornecedorSemNota.get(m.refId)) || null,
       data: nota?.dataEmissao ?? m.data,
     });
@@ -144,7 +146,7 @@ export const INCLUDE_PEDIDO = {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
       pedidoItemId: true, quantidade: true, valorUnitario: true, automatico: true,
-      nota: { select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true } },
+      nota: { select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true, valorTotal: true, vinculosPedido: { select: { quantidade: true, valorUnitario: true } } } },
       pedidoItem: { select: { descricao: true, unidade: true } },
     },
   },
@@ -193,6 +195,14 @@ export function origemDoPedidoCompleto(p: {
 /** Cada item com o que já chegou, das NFs vinculadas e dos recebimentos sem NF */
 const itensRecebidos = (p: PedidoCompleto) => p.itens.map((i) => itemComRecebido({ ...i, vinculos: p.vinculos.filter((v) => v.pedidoItemId === i.id) }));
 
+/** Cada NF ligada por item: o valor dela, o que é desta compra e o que está ligado ao todo (outra compra pode dividir a nota) */
+function notasDaCompra(p: PedidoCompleto) {
+  const valor = (vs: readonly { quantidade: unknown; valorUnitario: unknown }[]) => vs.reduce((s, v) => s + Number(v.quantidade) * Number(v.valorUnitario), 0);
+  return [...new Map(p.vinculos.map((v) => [v.nota.id, v.nota])).values()].map((n) => ({
+    valorTotal: Number(n.valorTotal), itensDaqui: valor(p.vinculos.filter((v) => v.nota.id === n.id)), itensLigados: valor(n.vinculosPedido),
+  }));
+}
+
 /** O único recebimento sem NF que vale (nada devolvido). Mais de um, ou com devolução: null */
 export function recebimentoUnico(p: Pick<PedidoCompleto, "recebimentos">) {
   const valendo = p.recebimentos.filter((r) => r.itens.some((i) => Number(i.quantidade) - Number(i.quantidadeDevolvida) > 1e-6));
@@ -227,7 +237,7 @@ export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
     categoria: p.categoria, centroCusto: p.centroCusto, conta: p.contaBancaria, formaPagamento: p.formaPagamento, custos,
     parcelas: rec ? contas.map((c) => ({ vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : "", valor: Number(c.valorTotal) })) : lerParcelas(p.parcelas),
     gerarFinanceiro: rec ? contas.length > 0 || (total <= 0 && p.gerarFinanceiro) : p.gerarFinanceiro,
-    totalItens, total, resumo: resumoDaCompra(recebidos, combinado, levados), recorrencia: p.recorrencia,
+    totalItens, total, resumo: resumoDaCompra(recebidos, combinado, levados, valorDasNotas(notasDaCompra(p))), recorrencia: p.recorrencia,
     faltaCustos: custosQueFaltam(combinado, levados),
     previstas: pedidoEditavel(p.status) && p.gerarFinanceiro ? parcelasQueFaltam({ itens: recebidos, custos: combinado, levados, parcelas: p.parcelas, prazo: null }) : [],
     recebidaEm: rec ? { data: chaveDiaBR(rec.data), hora: horaBR(rec.data) } : null,

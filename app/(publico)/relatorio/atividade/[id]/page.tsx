@@ -12,6 +12,7 @@ import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-o
 import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
 
@@ -36,9 +37,9 @@ export default async function RelatorioAtividadePage({
   const dados = await carregarAtividade(id, t, { fotos: "referencia" });
   if (!dados) notFound();
   // SEG-12: a OS ou a atividade cancelada, o link (e o /r/<código> que leva até aqui) mostra só "cancelado"
-  if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return <DocumentoCancelado />;
+  if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return <DocumentoCancelado empresa={await empresaDoLink(dados.atividade.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await atividadeVencidaNoLink(dados.atividade)) return <LinkVencido />;
+  if (await atividadeVencidaNoLink(dados.atividade)) return <LinkVencido empresa={await empresaDoLink(dados.atividade.empresaId)} />;
   const link = { base: `/relatorio/atividade/${encodeURIComponent(id)}/foto`, t: String(t) };
   const { empresa, os, numero } = dados;
   const { equipamentos, adicionais, fotosServico } = linkarDocumento({ equipamentos: dados.equipamentos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link);

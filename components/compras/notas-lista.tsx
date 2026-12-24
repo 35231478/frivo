@@ -162,7 +162,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
           {/* No celular a faixa da tabela não aparece: o período fica numa faixa própria acima dos cartões */}
           <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-compra" barra={periodoUi}
+            tela="notas-compra" colunasNoCabecalho barra={periodoUi}
             atributos={{ "data-tabela-notas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>

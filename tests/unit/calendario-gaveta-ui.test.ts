@@ -108,7 +108,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     expect(nav.push, "nada de router.push").not.toHaveBeenCalled();
     expect(chamadas.find((c) => c.metodo === "GET" && c.url === "/api/ordens/a1"), "buscou a OS").toBeTruthy();
     expect(gaveta()).toBeTruthy();
-    expect(tituloDaGaveta()).toBe("Editar a OS OS-0147");
+    expect(tituloDaGaveta()).toBe("Editar a OS-0147");
     expect($<HTMLTextAreaElement>("[data-descricao-os]")!.value).toBe("Preventiva do chiller");
     // o link conferido é o DA gaveta (a casca "Carregando…" também o tem, e ainda anima a saída)
     expect($<HTMLAnchorElement>("[data-abrir-os-completa]", gaveta()!.closest('[role="dialog"]')!)!.getAttribute("href")).toBe("/ordens/a1");
@@ -218,7 +218,7 @@ describe("Calendário — a gaveta em LEITURA (quem não edita vê, não muda)",
     expect(gaveta()).toBeTruthy();
     expect(gaveta()!.hasAttribute("data-somente-leitura")).toBe(true);
     expect(txt($("[data-motivo-leitura]"))).toBe(MSG_SEM_PERMISSAO_EDITAR);
-    expect(tituloDaGaveta(), "o título não promete editar").toBe("OS OS-0147");
+    expect(tituloDaGaveta(), "o título não promete editar").toBe("OS-0147");
     expect($("[data-salvar-os]")).toBeNull();
     expect($("[data-fechar-os]")).toBeTruthy();
     expect(soltos(), "todos os campos travados").toEqual([]);
@@ -288,7 +288,7 @@ describe("Calendário — a gaveta pelos outros caminhos", () => {
     expect($("[data-motivo-leitura]")).toBeNull();
     expect($("[data-abrir-os-completa]")).toBeNull();
     expect($("[data-salvar-os]")).toBeTruthy();
-    expect(tituloDaGaveta()).toBe("Editar a OS OS-0147");
+    expect(tituloDaGaveta()).toBe("Editar a OS-0147");
     await blur(null);
   });
 

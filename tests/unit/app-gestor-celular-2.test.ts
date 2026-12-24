@@ -79,8 +79,8 @@ describe("funil da lista de orçamentos no celular", () => {
   it("o Aguardando pedido desce para a linha de baixo e os quatro quadros do período ficam em duas linhas, à vista", () => {
     const c = ler("components/orcamento/orcamentos-periodo.tsx");
     // antes: o período ocupava a faixa e os contadores ficavam com 19 px (cortados, sem como tocar)
-    expect(c).toMatch(/<div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>/);
-    expect(c).toMatch(/<ContadoresLista className="max-md:basis-full" contadores=/);
+    expect(ler("components/listagem/linha-pesquisa.tsx")).toMatch(/\{depois && <div className="[^"]*max-sm:basis-full/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain("depois={atalhos}");
     expect(c).toContain("max-md:[&_[data-cards]]:grid-cols-2");
   });
 });

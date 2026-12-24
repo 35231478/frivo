@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils";
 import { paramsDe } from "@/lib/listagem";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { ConteudoUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { SelectFiltro } from "@/components/listagem/listagem-ui";
+import { ConteudoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AbasLink } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
@@ -34,6 +36,7 @@ import { AbaOrdens } from "./aba-ordens";
 import { AbaPontuacao } from "./aba-pontuacao";
 import { AbaPrazos, type PainelPrazosNaTela } from "./aba-prazos";
 import { AbaVeiculos } from "./aba-veiculos";
+import { BotaoEscolhas, textoDasEscolhas, useEscolhas, type FiltroAVista } from "./filtros-a-vista";
 import { ListaNumero } from "./lista-numero";
 
 export type ConteudoRelatorio =
@@ -74,29 +77,37 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
   /** Aberto pela página Relatórios do Financeiro: só o Cumprimento de prazos, com o topo dos relatórios e sem as outras abas */
   soPrazos?: boolean;
 }) {
-  const { navegar } = useListaUrl();
+  const { navegar, pendente } = useListaUrl();
   const router = useRouter();
   const [atualizando, iniciar] = useTransition();
   const sp = paramsDe(new URLSearchParams(useSearchParams().toString()));
-  const rotulo = (ops: { value: string; label: string }[], v: unknown) => ops.find((o) => o.value === v)?.label ?? String(v ?? "");
   // Outro período com a lista de um dia aberta: o dia deixaria a lista vazia, então ele sai
   const trocarPeriodo = (m: Record<string, string | null>) => navegar({ ...m, em: null });
 
-  const filtro = (id: string, label: string, vazio: string, ops: { value: string; label: string }[]): FiltroDef => ({
-    id, label, params: [id], etiqueta: () => `${label}: ${rotulo(ops, sp[id])}`, render: () => <FiltroSelectUrl param={id} vazio={vazio} opcoes={ops} rotulo={label} />,
-  });
-  const FILTROS: Record<ParamFiltro, () => FiltroDef> = {
-    clienteId: () => filtro("clienteId", "Cliente", "Todos os clientes", opcoes.clientes),
-    tecnicoId: () => filtro("tecnicoId", "Colaborador", "Todos os colaboradores", opcoes.colaboradores),
-    tipoOsId: () => filtro("tipoOsId", "Tipo de OS", "Todos os tipos", opcoes.tipos),
-    vendedorId: () => filtro("vendedorId", "Vendedor", "Todos os vendedores", opcoes.vendedores),
-    contratoId: () => filtro("contratoId", "Contrato", "Todos os contratos", opcoes.contratos),
-    veiculoId: () => filtro("veiculoId", "Veículo", "Todos os veículos", opcoes.veiculos),
-    categoria: () => filtro("categoria", "Tipo de despesa", "Todos os tipos", opcoes.categorias),
+  const FILTROS: Record<ParamFiltro, Omit<FiltroAVista, "id">> = {
+    clienteId: { label: "Cliente", vazio: "Todos os clientes", opcoes: opcoes.clientes },
+    unidadeId: { label: "Localização", vazio: "Todas as localizações", opcoes: opcoes.locais },
+    tecnicoId: { label: "Colaboradores", vazio: "Todos", opcoes: opcoes.colaboradores, varias: true },
+    tipoOsId: { label: "Tipos de OS", vazio: "Todos", opcoes: opcoes.tipos, varias: true },
+    vendedorId: { label: "Vendedor", vazio: "Todos os vendedores", opcoes: opcoes.vendedores },
+    contratoId: { label: "Contrato", vazio: "Todos os contratos", opcoes: opcoes.contratos },
+    veiculoId: { label: "Veículo", vazio: "Todos os veículos", opcoes: opcoes.veiculos },
+    categoria: { label: "Tipo de despesa", vazio: "Todos os tipos", opcoes: opcoes.categorias },
   };
   // Quem só vê o que é dele não escolhe colaborador nem vendedor
   const escolhe: Partial<Record<ParamFiltro, boolean>> = { tecnicoId: !soDele, vendedorId: opcoes.vendedores.length > 0, veiculoId: !soDele };
-  const filtros = filtrosDaAba(aba).filter((f) => escolhe[f] ?? true).map((f) => FILTROS[f]());
+  const aVista: FiltroAVista[] = filtrosDaAba(aba).filter((f) => escolhe[f] ?? true).map((id) => ({ id, ...FILTROS[id] }));
+  const escolhas = useEscolhas((id) => String(sp[id] ?? ""), navegar, pendente), { valor } = escolhas;
+  // A localização é do cliente: outro cliente a tira
+  const escolher = (id: string, v: string | null) => escolhas.escolher({ [id]: v || null, ...(id === "clienteId" && { unidadeId: null }) });
+  const seletor = (f: FiltroAVista, className: string) => <SelectFiltro valor={valor(f.id)} onChange={(v) => escolher(f.id, v)} vazio={f.vazio} opcoes={f.opcoes} rotulo={f.label} className={className} />;
+  // Os mesmos filtros na gaveta: é ela no celular, e é nela que ficam os filtros salvos
+  const filtros = aVista.map((f): FiltroDef => ({
+    id: f.id, label: f.label, params: [f.id], etiqueta: () => `${f.label}: ${textoDasEscolhas(f.opcoes, valor(f.id))}`,
+    render: () => (f.varias
+      ? <FiltroEscolhas opcoes={f.opcoes} valor={valor(f.id)} onChange={(v) => escolher(f.id, v)} rotulo={f.label} />
+      : seletor(f, "w-full max-w-none")),
+  }));
 
   const botoes = (
     <>
@@ -129,19 +140,26 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
       {!soPrazos && <AbasLink compacta rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />}
       <div className="flex flex-wrap items-end gap-2" data-barra-periodo>
         <BarraPeriodo periodo={periodo} navegar={trocarPeriodo} permitirTodos seteDias dica={DICA_PERIODO[aba]} className="flex-1 sm:flex-none" />
+        {aVista.map((f) => (
+          <div key={f.id} className="hidden md:flex flex-col gap-1 w-48" data-filtro-a-vista={f.id}>
+            <span className="text-xs font-medium text-ink-muted">{f.label}</span>
+            {f.varias ? <BotaoEscolhas filtro={f} valor={valor(f.id)} onChange={(v) => escolher(f.id, v)} />
+              : seletor(f, "w-full h-9 max-lg:h-11")}
+          </div>
+        ))}
         <BotaoFiltros tela="relatorios-operacional" filtros={filtros} navegar={navegar} />
       </div>
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} className="md:hidden" />
       <ConteudoUrl className={cn(atualizando && "opacity-60")}>
         {conteudo.tipo === "lista" ? <ListaNumero aba={aba} sp={sp} qual={conteudo.qual} titulo={conteudo.titulo} lista={conteudo.lista} porPagina={conteudo.porPagina} abreOs={abreOs} />
-          : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} />
+          : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} periodo={periodo.rotulo} />
             : conteudo.tipo === "avaliacoes" ? <AbaAvaliacoes painel={conteudo.painel} sp={sp} abreOs={abreOs} />
               : conteudo.tipo === "colaboradores" ? <AbaColaboradores painel={conteudo.painel} sp={sp} />
                 : conteudo.tipo === "formularios" ? <AbaFormularios painel={conteudo.painel} sp={sp} abreOs={abreOs} />
                   : conteudo.tipo === "pontuacao" ? <AbaPontuacao painel={conteudo.painel} sp={sp} />
                     : conteudo.tipo === "mapa" ? <AbaMapa painel={conteudo.painel} sp={sp} />
                       : conteudo.tipo === "orcamentos" ? <AbaOrcamentos painel={conteudo.painel} sp={sp} />
-                        : conteudo.tipo === "ordens" ? <AbaOrdens painel={conteudo.painel} sp={sp} />
+                        : conteudo.tipo === "ordens" ? <AbaOrdens painel={conteudo.painel} sp={sp} periodo={periodo.rotulo} />
                           : conteudo.tipo === "veiculos" ? <AbaVeiculos painel={conteudo.painel} sp={sp} />
                             : conteudo.tipo === "despesas" ? <AbaDespesas painel={conteudo.painel} sp={sp} />
                               : conteudo.tipo === "climatizacao" ? <AbaClimatizacao painel={conteudo.painel} sp={sp} />

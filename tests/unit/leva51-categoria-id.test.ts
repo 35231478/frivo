@@ -88,16 +88,16 @@ const selo = async (conta: { categoriaId?: string | null; categoria?: string | n
 
 // ═════════════════════════ Depois da migração ═════════════════════════
 describe("conta antiga depois da migração", () => {
-  it("mostra a categoria certa, agora pela ligação por id (nome e cor da categoria)", async () => {
+  it("mostra a categoria certa, agora pela ligação por id", async () => {
     const html = await selo(linha("contaReceber", "cr-mensal"));
     expect(html).toContain("Contrato mensal");
-    expect(html).toContain("color:#16A34A");
+    expect(html).not.toContain("color:"); // cinza em todas as linhas (auditoria, linha 688)
     expect(html).toContain('data-categoria="cat-mensal"');
   });
   it("categoria inativa já usada aparece “(inativa)” e continua ligada", async () => {
     const html = await selo(linha("contaReceber", "cr-pecas"));
     expect(html).toContain("Peças (tabela antiga) (inativa)");
-    expect(html).toContain("color:#F59E0B");
+    expect(html).not.toContain("color:");
   });
   it("conta cujo nome não casou: mostra o texto antigo, sem inventar categoria", async () => {
     const html = await selo(linha("contaReceber", "cr-texto"));
@@ -109,14 +109,14 @@ describe("conta antiga depois da migração", () => {
 
 // ═════════════════════════ O bug: renomear desligava ═════════════════════════
 describe("renomear a categoria mantém as contas ligadas", () => {
-  it("nome novo nas contas, mesma cor, mesma contagem de uso — e o filtro (por id) continua achando", async () => {
+  it("nome novo nas contas, mesma contagem de uso — e o filtro (por id) continua achando", async () => {
     const r = await chamar(categoriaItem, "PATCH", { entidade: "categorias-financeiras", id: "cat-mensal" }, { nome: "Mensalidade de contrato" });
     expect(r.status).toBe(200);
     // As contas não mudaram: continuam apontando para a mesma categoria
     expect(linha("contaReceber", "cr-mensal").categoriaId).toBe("cat-mensal");
     const html = await selo(linha("contaReceber", "cr-mensal"));
     expect(html).toContain("Mensalidade de contrato");
-    expect(html).toContain("color:#16A34A");
+    expect(html).not.toContain("color:"); // cinza em todas as linhas (auditoria, linha 688)
     const i = (await chamar(impacto, "GET", { entidade: "categorias-financeiras", id: "cat-mensal" })).json;
     expect(i.avisos[0]).toBe("Em uso: 2 contas a receber.");
     // Filtro e agrupamento usam o id

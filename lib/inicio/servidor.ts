@@ -56,10 +56,12 @@ export async function resolverTelaInicialDoUsuario(u: UsuarioDaSessao): Promise<
 export async function rotaInicialDoUsuario(u: UsuarioDaSessao): Promise<string> {
   try {
     const tela = await resolverTelaInicialDoUsuario(u);
-    if (tela.origem !== "usuario" && tela.contexto === "escritorio" && (await implantacaoPrimeiro(u))) {
-      if (!(await empresaComecouAgora(u.empresaId))) return HREF_IMPLANTACAO;
-      // Fechou o cartão (ou terminou): a tela inicial de sempre
-      if (await carregarPrimeirosPassos(u)) return ROTA_PRIMEIROS_PASSOS;
+    if (tela.origem !== "usuario" && tela.contexto === "escritorio" && pode(u.permissoes, "configuracoes", "gerenciar", u.role ?? undefined)) {
+      // Empresa nova: o Início enquanto houver passo por fazer (a primeira OS não encerra os Primeiros passos). Fechou o
+      // cartão, terminou ou a empresa trocou a tela inicial (a de fábrica é a Agenda): vale essa
+      const deFabrica = tela.origem === "sempre" || tela.id === "calendario";
+      if (await empresaComecouAgora(u.empresaId)) return deFabrica && (await carregarPrimeirosPassos(u)) ? ROTA_PRIMEIROS_PASSOS : tela.rota;
+      if (await implantacaoPrimeiro(u)) return HREF_IMPLANTACAO;
     }
     return tela.rota;
   } catch {
