@@ -100,7 +100,8 @@ export function faturaDoLancamento(
 }
 
 /** Os dias do cartão, a partir da conta escolhida num formulário; null = não é cartão ou está sem os dias */
-export function diasDoCartao(conta: { tipo?: unknown; diaFechamento?: unknown; diaVencimento?: unknown } | null | undefined): { diaFechamento: number; diaVencimento: number } | null {
+export function diasDoCartao(item: object | null | undefined): { diaFechamento: number; diaVencimento: number } | null {
+  const conta = item as { tipo?: unknown; diaFechamento?: unknown; diaVencimento?: unknown } | null | undefined;
   if (!conta || conta.tipo !== "CARTAO_CREDITO" || !conta.diaFechamento || !conta.diaVencimento) return null;
   return { diaFechamento: Number(conta.diaFechamento), diaVencimento: Number(conta.diaVencimento) };
 }
