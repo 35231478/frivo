@@ -64,7 +64,7 @@ const doContrato = (empresaId: string, contratoId: string) => ({ empresaId, cont
  */
 export async function pedirAssinatura(empresaId: string, contratoId: string, usuarioId: string): Promise<{ token: string; planos: number; clienteId: string }> {
   const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { id: true, clienteId: true, status: true } });
-  if (!contrato) throw new ErroAssinaturaPmoc("Contrato não encontrado.", 404);
+  if (!contrato) throw new ErroAssinaturaPmoc("Contrato não encontrado. Atualize a página.", 404);
   if (efeitoDoContrato(contrato) === "ENCERRADO") throw new ErroAssinaturaPmoc("Contrato cancelado ou encerrado: os planos não recebem assinatura.", 409);
   const planos = await prisma.pmoc.findMany({ where: doContrato(empresaId, contratoId), select: { id: true } });
   if (!planos.length) throw new ErroAssinaturaPmoc("Nenhum plano publicado neste contrato. Publique antes de pedir a assinatura.", 409);

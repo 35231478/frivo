@@ -76,7 +76,7 @@ async function montar(el: ReactElement, permissoes: Permissoes = permissoesTotai
 }
 const toasts = async () => vi.mocked((await import("@/components/ui/avisos")).toast).mock.calls.map((c) => [c[0], c[1] ?? "sucesso"]);
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET" && !c.url.startsWith("/api/preferencias"));
-const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
 
 beforeAll(async () => {
   // Avisos primeiro e sozinho: importar em paralelo cria duas cópias do módulo simulado
@@ -194,7 +194,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     await clicar($("[data-editar-os-abrir]"));
     await digitar($("[data-observacoes-os]"), "Portaria pede crachá");
     await clicar($("[data-salvar-os]"));
-    expect(txt($("[data-erro-os]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-os]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($<HTMLTextAreaElement>("[data-observacoes-os]")!.value).toBe("Portaria pede crachá");
     expect(await toasts()).toEqual([]);
   });

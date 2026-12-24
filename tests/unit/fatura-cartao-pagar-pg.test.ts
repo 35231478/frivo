@@ -151,7 +151,7 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     await prisma.pagamentoContaPagar.create({ data: { contaPagarId: "cp4", valor: 40, dataPagamento: dia("2027-01-15"), contaBancariaId: "cartao" } });
     const corpo = { mes: "2027-02", contaOrigemId: "cc", data: "2027-01-20", valor: 10 };
     expect((await pagar("cartao", { ...corpo, contaOrigemId: "cartaoB" })).json).toMatchObject({ erro: MSG_PAGAR_FATURA.origemCartao });
-    expect((await pagar("cartao", { ...corpo, contaOrigemId: "cc2" })).json).toMatchObject({ campos: { contaOrigemId: "Conta não encontrada." } });
+    expect((await pagar("cartao", { ...corpo, contaOrigemId: "cc2" })).json).toMatchObject({ campos: { contaOrigemId: "Conta não encontrada. Atualize a página." } });
     expect((await pagar("cartao", { ...corpo, data: "2027-01-21" })).json).toMatchObject({ erro: "A data vai até hoje." });
     expect(await prisma.transferenciaConta.count()).toBe(3);
   });

@@ -28,7 +28,7 @@ export function ExcluirCategoriaEmUso({ categoria, itens, onFechar, aoConcluir, 
     void (async () => {
       const r = await fetch(`${url}/excluir`, { cache: "no-store" }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (r?.ok && d?.uso) setDados(d); else setErro(d?.erro ?? "Não deu para conferir o uso agora. Tente de novo.");
+      if (r?.ok && d?.uso) setDados(d); else setErro(d?.erro ?? "Não foi possível conferir o uso. Tente de novo.");
     })();
   }, [url]);
 

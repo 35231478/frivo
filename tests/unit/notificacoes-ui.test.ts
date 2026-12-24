@@ -98,7 +98,7 @@ describe("sino", () => {
     falhar = true;
     await clicar("[data-notificacao=n1] [data-marcar-lida]");
     expect($("[data-notificacao=n1] [data-ponto]").getAttribute("data-ponto")).toBe("nao-lida");
-    expect(txt($("[data-sino-menu] [role=alert]"))).toContain("Não foi possível salvar.");
+    expect(txt($("[data-sino-menu] [role=alert]"))).toContain("Não foi possível salvar. Tente de novo.");
   });
 });
 

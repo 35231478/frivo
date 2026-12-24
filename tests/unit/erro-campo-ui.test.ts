@@ -333,7 +333,7 @@ describe("erro do servidor no campo certo", () => {
 
   it("o `detalhes` do zod (rotas antigas) também cai no campo", async () => {
     act(() => root.render(h(Exemplo)));
-    act(() => { api.erroDaApi({ erro: "Dados inválidos", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } }); });
+    act(() => { api.erroDaApi({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } }); });
     await flush();
     expect($('[data-t="nome"]')!.getAttribute("aria-invalid")).toBe("true");
     expect($("[data-resumo-erros]")!.textContent).toBe("Nome deve ter pelo menos 2 caracteres");

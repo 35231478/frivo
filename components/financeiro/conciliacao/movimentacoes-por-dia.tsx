@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import {
   contagemDosDias, diaDaSemana, passaNoFiltroDias, ROTULO_FILTRO_DIAS, type CartaoDia, type FiltroDias, type LadoBanco, type LinhaDoDia,
 } from "@/lib/financeiro/movimentacoes-dia";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 interface LinhaMinima { id: string; dia: string; tipo: "ENTRADA" | "SAIDA"; valor: number; descricao: string; origem: string }
 
@@ -90,7 +91,7 @@ export function MovimentacoesPorDia<T extends LinhaMinima>({ dias, comBanco, hre
           {todosFechados ? <><ChevronsUpDown className="w-4 h-4" aria-hidden />Abrir todos os dias</> : <><ChevronsDownUp className="w-4 h-4" aria-hidden />Fechar todos os dias</>}
         </button>
       </div>
-      {!visiveis.length && <div className="card py-10 text-center text-sm text-ink-muted" data-sem-dias>{filtro === "COM" ? "Nenhum dia com pendência." : "Nenhum dia sem pendência."}</div>}
+      {!visiveis.length && <div className="card" data-sem-dias><SemResultado periodo frase={filtro === "COM" ? "Nenhum dia com pendência." : "Nenhum dia sem pendência."} /></div>}
       {visiveis.map((d) => {
         const aberto = !fechados.has(d.dia);
         const difere = d.diferenca !== null && Math.round(d.diferenca * 100) !== 0;

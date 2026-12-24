@@ -94,7 +94,7 @@ function blocoDependentes(d: Desenho, dependentes: DependenteFicha[]) {
 
 async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; paginas: number }> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Ficha de Admissão — ${dados.colaborador.nome}`);
+  doc.setTitle(`Ficha de admissão · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Ficha de Admissão (eSocial S-2200)");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
@@ -157,7 +157,7 @@ export interface DadosContratoPdf {
  */
 export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<ArquivoGerado & { paginas: number }> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Contrato assinado — ${dados.colaborador.nome}`);
+  doc.setTitle(`Contrato assinado · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Contrato de trabalho assinado eletronicamente");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");

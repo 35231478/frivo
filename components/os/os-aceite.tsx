@@ -84,7 +84,7 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
   async function assinar(d: AceiteLocal): Promise<string | null> {
     const res = await fetch(`/api/ordens/${osId}/aceite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
     const r = await res.json().catch(() => ({}));
-    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite.";
+    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite. Tente de novo.";
     setAssinando(false);
     toast("Aceite do cliente registrado.");
     await carregar();

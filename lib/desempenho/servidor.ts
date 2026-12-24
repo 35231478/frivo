@@ -28,7 +28,7 @@ export { ErroDesempenho, responder, type Ator } from "./erros";
 const ehUnico = (e: unknown) => !!e && typeof e === "object" && (e as { code?: string }).code === "P2002";
 
 export const MSG_INATIVO = "O Desempenho ainda não foi configurado nesta empresa.";
-export const MSG_PERFIL_NAO_ENCONTRADO = "Grupo do ranking não encontrado.";
+export const MSG_PERFIL_NAO_ENCONTRADO = "Grupo do ranking não encontrado. Atualize a página.";
 export const MSG_PERFIL_REPETIDO = "Já existe um grupo do ranking com este nome.";
 export const MSG_PERFIL_COM_GENTE = "Este grupo tem colaboradores. Mude-os de grupo ou tire-os do Desempenho antes de excluir.";
 export const MSG_TIPO_TRAVADO = "O tipo do grupo não muda depois que ele tem regra. Crie outro grupo.";
@@ -140,7 +140,7 @@ export async function salvarAjustes(ator: Ator, d: z.infer<typeof ajustesSchema>
   await garantirDesempenho(ator.empresaId);
   const ids = [...new Set(d.tiposRetorno)];
   const validos = ids.length ? await prisma.tipoOs.findMany({ where: { empresaId: ator.empresaId, id: { in: ids } }, select: { id: true } }) : [];
-  if (validos.length !== ids.length) throw new ErroDesempenho("Tipo de OS não encontrado.", 404);
+  if (validos.length !== ids.length) throw new ErroDesempenho("Tipo de OS não encontrado. Atualize a página.", 404);
   await prisma.$transaction([
     prisma.desempenhoConfig.update({ where: { empresaId: ator.empresaId }, data: { retornoDias: d.retornoDias } }),
     // CF-10: o mesmo prazo das Comissões (a coluna antiga acompanha)
@@ -225,7 +225,7 @@ export async function definirParticipante(ator: Ator, d: z.infer<typeof particip
     prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId: ator.empresaId }, select: { id: true } }),
     prisma.desempenhoPerfil.findFirst({ where: { id: d.perfilId, empresaId: ator.empresaId }, select: { id: true } }),
   ]);
-  if (!tecnico) throw new ErroDesempenho("Colaborador não encontrado.", 404);
+  if (!tecnico) throw new ErroDesempenho("Colaborador não encontrado. Atualize a página.", 404);
   if (!perfil) throw new ErroDesempenho(MSG_PERFIL_NAO_ENCONTRADO, 404);
   await prisma.desempenhoParticipante.upsert({
     where: { tecnicoId: d.tecnicoId },

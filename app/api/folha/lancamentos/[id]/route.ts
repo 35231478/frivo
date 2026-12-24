@@ -14,6 +14,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const user = guard.session.user!;
   const { id } = await params;
   const parsed = lancamentoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   return tratar(async () => NextResponse.json(await editarLancamento(user.empresaId, id, parsed.data, autorDa(user))));
 }

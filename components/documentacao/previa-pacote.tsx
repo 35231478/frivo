@@ -6,6 +6,7 @@ import { agruparItens, type Pendencia } from "@/lib/documentacao/pacote";
 import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import { formatarData } from "@/lib/utils";
 import type { Previa } from "@/lib/documentacao/pacote-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** As pendências de uma pessoa juntas: "Fulano — ASO (venceu em 10/01/2026), NR-35". */
 function porPessoa(pendencias: readonly Pendencia[]) {
@@ -98,9 +99,7 @@ export function PreviaPacote({ previa, ciente, onCiente, onTirar, desabilitado }
       )}
 
       {previa.itens.length === 0 ? (
-        <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-3" data-previa-vazia>
-          Nenhum documento dos tipos marcados foi encontrado para estes colaboradores.
-        </p>
+        <PrimeiraVez compacto frase="Nenhum documento dos tipos marcados para estes colaboradores." data-previa-vazia />
       ) : (
         <section className="border border-surface-border rounded-lg bg-white overflow-hidden" data-previa-itens>
           <p className="px-3 py-2 text-xs font-semibold text-ink-muted border-b border-surface-linha bg-surface-alt/60" data-previa-resumo>

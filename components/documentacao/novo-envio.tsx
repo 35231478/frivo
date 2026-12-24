@@ -22,6 +22,7 @@ import { CamposEmail, SeletorValidade } from "@/components/documentacao/campos-e
 import { PreviaPacote } from "@/components/documentacao/previa-pacote";
 import { SeletorColaboradores, type ColaboradorDoPacote } from "@/components/documentacao/seletor-colaboradores";
 import { ResultadoEnvio, type Resultado } from "@/components/documentacao/resultado-envio";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** Um cliente do envio: quem vai no pacote dele, a prévia dele e os destinatários dele. */
 interface Destino {
@@ -122,7 +123,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
       const q = new URLSearchParams({ clienteId, ...(contratoId ? { contratoId } : {}) });
       const res = await fetch(`/api/documentacao/sugestoes?${q}`);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { mudar(clienteId, (d) => ({ ...d, carregando: false, erro: data?.erro ?? "Não foi possível buscar os colaboradores." })); return; }
+      if (!res.ok) { mudar(clienteId, (d) => ({ ...d, carregando: false, erro: data?.erro ?? "Não foi possível buscar os colaboradores. Tente de novo." })); return; }
       const sugeridos = (data.colaboradores ?? []) as ColaboradorSugerido[];
       mudar(clienteId, (d) => {
         // quem a pessoa já acrescentou à mão (ou por equipe) continua na lista ao trocar o contrato
@@ -159,7 +160,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
   async function puxarEquipe(clienteId: string, equipeId: string) {
     const res = await fetch(`/api/documentacao/sugestoes?equipeId=${encodeURIComponent(equipeId)}`).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível puxar a equipe.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível puxar a equipe. Tente de novo.", "erro"); return; }
     const membros = (data.colaboradores ?? []) as ColaboradorSugerido[];
     if (!membros.length) { toast("Esta equipe não tem colaboradores ativos.", "erro"); return; }
     mudar(clienteId, (d) => {
@@ -199,7 +200,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selecaoDe(d)),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { mudar(d.clienteId, (x) => ({ ...x, previaErro: data?.erro ?? "Não foi possível montar a prévia." })); return; }
+      if (!res.ok) { mudar(d.clienteId, (x) => ({ ...x, previaErro: data?.erro ?? "Não foi possível montar a prévia. Tente de novo." })); return; }
       mudar(d.clienteId, (x) => ({ ...x, previa: data as Previa, ciente: false }));
     } catch {
       mudar(d.clienteId, (x) => ({ ...x, previaErro: "Sem conexão. Tente de novo." }));
@@ -238,7 +239,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           // A recusa do servidor vence: a razão dele aparece, a prévia é refeita e a tela não anda.
-          const msg = data?.erro ?? "Não foi possível gerar o pacote."; setErro(msg); toast(msg, "erro");
+          const msg = data?.erro ?? "Não foi possível gerar o pacote. Tente de novo."; setErro(msg); toast(msg, "erro");
           if (res.status === 409) void carregarPrevia(d);
           return;
         }
@@ -256,7 +257,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { const msg = data?.erro ?? "Não foi possível enviar o lote."; setErro(msg); toast(msg, "erro"); return; }
+      if (!res.ok) { const msg = data?.erro ?? "Não foi possível enviar o lote. Tente de novo."; setErro(msg); toast(msg, "erro"); return; }
       setResultado({
         tipo: "LOTE", via, lote: data as ResultadoDoLote,
         nomes: Object.fromEntries(destinos.map((d) => [d.clienteId, d.clienteNome])),
@@ -278,7 +279,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
   /** O bloco de um cliente no passo 1: contrato e colaboradores. */
   const blocoQuem = (d: Destino) => (
     <div className="space-y-3" data-destino-quem={d.clienteId}>
-      {d.erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-sugestao>{d.erro}</p>}
+      {d.erro && <ErroAoCarregar compacto oque="os colaboradores" motivo={d.erro} onTentar={() => void sugerir(d.clienteId, d.contratoId)} data-erro-sugestao />}
       {d.contratos.length > 0 && (
         <FormField label="Contrato" dica="Deixe em todos para sugerir quem atende o cliente em qualquer contrato ativo. Escolher um contrato estreita a sugestão.">
           <Select

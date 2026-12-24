@@ -17,6 +17,7 @@ import { LINK_LIGAR_DOCUMENTOS, ROTULO_SITUACAO_EXIGENCIA, acaoDoDocumento, pede
 import { usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import type { ExigenciaDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Origem, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoExigencia, TomStatus> = { ATENDIDA: "ok", CONFERIDA: "ok", VENCE_ANTES: "atencao", VENCIDA: "atrasado", FALTA: "atrasado" };
 interface ValoresExigencia { id?: string; descricao: string; tipoDocumento: string; grupo: string; documentoId: string }
@@ -61,7 +62,7 @@ export function AbaHabilitacao({ f, podeEditar, acao }: PropsAba) {
           </p>
         )}
         {f.veDocumentos && <p className="text-xs text-ink-muted">Certidões em <Link href="/documentos-empresa" className="text-acento hover:underline">Documentos da empresa</Link>.</p>}
-        {!f.exigencias.length && <p className="text-sm text-ink-muted" data-sem-exigencias>Nenhuma exigência. Inclua à mão ou aceite as lidas do edital.</p>}
+        {!f.exigencias.length && <PrimeiraVez compacto frase="Nenhuma exigência cadastrada." texto="Inclua à mão ou aceite as lidas do edital." data-sem-exigencias />}
         {grupos.map(({ g, itens }) => (
           <div key={g} className="space-y-1" data-grupo={g}>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{ROTULO_GRUPO[g]}</h3>

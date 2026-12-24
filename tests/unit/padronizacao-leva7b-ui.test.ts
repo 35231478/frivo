@@ -148,7 +148,7 @@ describe("a faixa de sugestões do pedido avulso", () => {
 
 describe("a sugestão é um extra: nunca atrapalha o pedido", () => {
   it("403 na rota (sem Compras › gerenciar): faixa nenhuma, e o pedido continua funcionando", async () => {
-    respostas["/api/compras/sugestoes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["/api/compras/sugestoes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montar();
     expect($("[data-sugestoes-compra]")).toBeNull();
     expect($("[data-erro-pedido]")).toBeNull();

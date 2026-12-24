@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   try {
     const r = await enviarNotaPorEmail(guard.session.user!.empresaId, id, parsed.data.emails);
     return NextResponse.json(r);

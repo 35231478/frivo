@@ -441,7 +441,7 @@ describe("a tela Conversas por PESSOA (o desenho aprovado)", () => {
     await montar(createElement(ConversasEscritorio, { osInicial: null, pessoaInicial: null, podeEscrever: true, podeConversas: true, podeEnviarConversas: true }));
     // embaixo do nome: UMA linha; a Maria sem sinal com mensagem do escritório esperando; o Carlos no app agora (o ponto)
     const maria = $("[data-pessoa-item='uM']")!;
-    expect(txt(maria.querySelector("[data-situacao]"))).toBe("Pausada — Falta de peça/material · OS-2026-0314 · Sem sinal há 25 min");
+    expect(txt(maria.querySelector("[data-situacao]"))).toBe("Pausada: Falta de peça/material · OS-2026-0314 · Sem sinal há 25 min");
     expect(maria.querySelector("[data-ponto-presenca]")).toBeNull();
     expect(maria.querySelector("a")).toBeNull(); // na lista, o nº não é link (a linha já é o botão)
     const carlos = $("[data-pessoa-item='uC']")!;

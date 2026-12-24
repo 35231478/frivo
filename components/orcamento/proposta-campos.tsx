@@ -18,6 +18,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PropostaState {
   valorMensal: string;

@@ -21,8 +21,8 @@ import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDa
 import { modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { LABEL_MOVIMENTO } from "@/lib/compras/movimento";
 
-const naoAutorizado = () => NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+const naoAutorizado = () => NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
 /** "Ver só os próprios": a OS e o orçamento citados são da pessoa (sem a marca, sempre) */
 const origemNoEscopo = async (u: QuemVe & { empresaId?: string | null }, osId: string | null, orcamentoId: string | null) =>
@@ -132,13 +132,13 @@ export async function POST(req: NextRequest) {
 
   // A OS/orçamento de origem precisa ser da mesma empresa (senão a permissão acima não vale nada)
   if (ordemServicoId && !(await prisma.ordemServico.findFirst({ where: { id: ordemServicoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
   if (orcamentoId && !(await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   }
   if (projetoId && !(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
+    return NextResponse.json({ erro: "Obra não encontrada. Atualize a página." }, { status: 404 });
   }
 
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar (permissão no servidor) e marca a

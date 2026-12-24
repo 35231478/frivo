@@ -296,10 +296,10 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       const antes = await retrato();
       const casos: [string, unknown, number, string][] = [
         ["obrigatório vazio", { itens: [{ itemTemplateId: "i1", valor: "" }] }, 400, "Preencha: Nível do óleo"],
-        ["item de outro modelo", { itens: [{ itemTemplateId: "i9", valor: "OK" }] }, 400, "Item de checklist inválido."],
-        ["item do modelo que este checklist não tem", { itens: [{ itemTemplateId: "i5", valor: "OK" }] }, 400, "Item de checklist inválido."],
+        ["item de outro modelo", { itens: [{ itemTemplateId: "i9", valor: "OK" }] }, 400, "Item de checklist inválido. Atualize a página e tente de novo."],
+        ["item do modelo que este checklist não tem", { itens: [{ itemTemplateId: "i5", valor: "OK" }] }, 400, "Item de checklist inválido. Atualize a página e tente de novo."],
         ["colaborador de outra empresa", { colaboradorId: "t9", itens: [] }, 400, "Colaborador: opção inválida. Escolha de novo."],
-        ["corpo que não é um checklist", { itens: "tudo" }, 400, "Dados inválidos"],
+        ["corpo que não é um checklist", { itens: "tudo" }, 400, "Dados inválidos. Confira os campos e tente de novo."],
       ];
       for (const [nome, corpo, status, erro] of casos) {
         const r = await chamar("checklists/[id]", "PUT", corpo, { id: "p1" });
@@ -352,7 +352,7 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       // reativar pede exatamente { ativo: true }
       for (const corpo of [{ ativo: false }, {}, { ativo: "sim" }]) {
         const x = await chamar("checklists/[id]", "PATCH", corpo, { id: "p1" });
-        expect([x.status, x.json.erro]).toEqual([400, "Ação inválida"]);
+        expect([x.status, x.json.erro]).toEqual([400, "Ação inválida. Atualize a página e tente de novo."]);
       }
       expect(await retrato()).toEqual(antes);
 
@@ -407,13 +407,13 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       const antes = await retrato();
       const casos: [string, string, unknown, number, string][] = [
         ["RT sem CREA", "t2", { crea: "  " }, 400, "Informe o CREA do responsável técnico."],
-        ["campo fora dos três (CPF)", "t1", { nome: "Outro Nome", cpf: "000.000.000-00" }, 400, "Ação inválida"],
-        ["campo fora dos três (tipo)", "t1", { tipo: "RESPONSAVEL_TECNICO" }, 400, "Ação inválida"],
-        ["nada para alterar", "t1", {}, 400, "Ação inválida"],
-        ["{ ativo: false } não inativa por aqui", "t1", { ativo: false }, 400, "Ação inválida"],
+        ["campo fora dos três (CPF)", "t1", { nome: "Outro Nome", cpf: "000.000.000-00" }, 400, "Ação inválida. Atualize a página e tente de novo."],
+        ["campo fora dos três (tipo)", "t1", { tipo: "RESPONSAVEL_TECNICO" }, 400, "Ação inválida. Atualize a página e tente de novo."],
+        ["nada para alterar", "t1", {}, 400, "Ação inválida. Atualize a página e tente de novo."],
+        ["{ ativo: false } não inativa por aqui", "t1", { ativo: false }, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["nome curto demais", "t1", { nome: "A" }, 400, "Nome deve ter pelo menos 2 caracteres"],
         ["telefone curto demais", "t1", { telefone: "123" }, 400, "Telefone inválido"],
-        ["colaborador de outra empresa", "t9", { nome: "Invadido" }, 404, "Não encontrado"],
+        ["colaborador de outra empresa", "t9", { nome: "Invadido" }, 404, "Registro não encontrado. Atualize a página."],
       ];
       for (const [nome, id, corpo, status, erro] of casos) {
         const r = await chamar("tecnicos/[id]", "PATCH", corpo, { id });
@@ -458,12 +458,12 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
     it("recusado não grava: campo fora de nome e cor, nome vazio, cor inválida, outra empresa", async () => {
       const antes = await retrato();
       const casos: [string, string, unknown, number, string][] = [
-        ["tirar os membros por aqui", "eqA", { nome: "X", membroIds: [] }, 400, "Ação inválida"],
-        ["trocar o status por aqui", "eqA", { status: "INATIVA" }, 400, "Ação inválida"],
-        ["nada para alterar", "eqA", {}, 400, "Ação inválida"],
+        ["tirar os membros por aqui", "eqA", { nome: "X", membroIds: [] }, 400, "Ação inválida. Atualize a página e tente de novo."],
+        ["trocar o status por aqui", "eqA", { status: "INATIVA" }, 400, "Ação inválida. Atualize a página e tente de novo."],
+        ["nada para alterar", "eqA", {}, 400, "Ação inválida. Atualize a página e tente de novo."],
         ["nome vazio", "eqA", { nome: "   " }, 400, "Nome é obrigatório"],
         ["cor inválida", "eqA", { cor: "vermelho" }, 400, "Cor inválida"],
-        ["equipe de outra empresa", "eq9", { nome: "Invadida" }, 404, "Não encontrada"],
+        ["equipe de outra empresa", "eq9", { nome: "Invadida" }, 404, "Registro não encontrado. Atualize a página."],
       ];
       for (const [nome, id, corpo, status, erro] of casos) {
         const r = await chamar("equipes/[id]", "PATCH", corpo, { id });

@@ -20,6 +20,6 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     const msg = e instanceof Error && /mudou durante o desfazer/.test(e.message) ? e.message : "Não foi possível desfazer agora. Nada foi apagado; tente de novo.";
     return NextResponse.json({ erro: msg }, { status: 409 });
   }
-  if (!r) return NextResponse.json({ erro: "Importação não encontrada." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Importação não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true, ...r });
 }

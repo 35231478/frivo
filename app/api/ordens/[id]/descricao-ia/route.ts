@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const texto = typeof pedido?.texto === "string" ? pedido.texto.trim() : "";
   if (!texto) return NextResponse.json({ erro: "Escreva a descrição antes de pedir para reescrever." }, { status: 400 });
   if (texto.length > DESCRICAO_MAX) return NextResponse.json({ erro: "A descrição é longa demais para reescrever." }, { status: 400 });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada." }, { status: 503 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada. Fale com o administrador." }, { status: 503 });
   if ((await perguntasNaUltimaHora(ator.usuarioId)) >= LIMITE_POR_HORA)
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429 });
 

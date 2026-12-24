@@ -6,7 +6,7 @@ import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
 
 /** Baixa o anexo da compra (?inline=1 abre no navegador). O pedido e o anexo são da empresa da sessão; senão, 404. */
 export async function GET(req: NextRequest, { params }: Params) {

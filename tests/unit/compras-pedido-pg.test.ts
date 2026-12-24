@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     const em = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id });
     expect(em.json).toMatchObject({ ok: true, emailEnviado: true, status: "COTANDO" });
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} — Clima Total` });
+    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} · Clima Total` });
     expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/pedido-compra/${r.json.tokenPublico}`);
     expect(texto(resend.enviados[0].html)).toContain("para cotação (necessário até 05/11/2026)");
     // Já em cotação: não registra STATUS de novo
