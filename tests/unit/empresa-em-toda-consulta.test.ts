@@ -19,7 +19,9 @@ import { arquivosDoServidor, consultasSemEmpresa } from "./empresa-nas-consultas
 const RAIZ = process.cwd();
 const BASE = path.join(RAIZ, "tests/unit/empresa-em-toda-consulta.json");
 /** Arquivo novo em que nenhuma consulta pode ter empresa, e por quê */
-const SEM_EMPRESA: Record<string, string> = {};
+const SEM_EMPRESA: Record<string, string> = {
+  "lib/publico/empresa-do-link.ts": "descobre de qual empresa é o link público, pelo token dele: é daqui que a empresa sai",
+};
 
 const achadas = new Map(["app", "lib"].flatMap((p) => arquivosDoServidor(RAIZ, p))
   .map((f) => [f, consultasSemEmpresa(f, fs.readFileSync(path.join(RAIZ, f), "utf8"))] as const).filter(([, c]) => c.length > 0));
