@@ -15,7 +15,7 @@ import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento
 import type { EventoHistorico } from "@/lib/equipamento-historico";
 import { separarAtendimentos, tituloRepetido } from "@/lib/equipamentos/atendimentos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeDoEquipamento, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
@@ -140,7 +140,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
 
   const cliente = e.unidade?.cliente;
   const clienteNome = cliente ? (nomeExibido(cliente)) : null;
-  const titulo = e.nome ? e.nome : `${e.marca} ${e.modelo}`;
+  const titulo = nomeOuFabricante(e);
   // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
   const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));
   const diasGarantia = diasRestantesGarantia(e.garantiaAte);

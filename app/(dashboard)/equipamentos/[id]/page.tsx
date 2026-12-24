@@ -1,3 +1,4 @@
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Metadata } from "next";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { notFound } from "next/navigation";
@@ -116,7 +117,7 @@ export default async function EquipamentoPerfilPage({
 
   // Como no Field: a ficha abre num painel por cima da lista (pela lista, a rota interceptada; por um link, a lista vem
   // por baixo). O X e o Esc voltam à lista.
-  const tituloPainel = equipamento.nome || `${equipamento.marca} ${equipamento.modelo}`;
+  const tituloPainel = nomeOuFabricante(equipamento);
   return (
     <PainelSobreLista titulo={tituloPainel} rotaLista={ROTA_LISTA_EQUIPAMENTOS}>
     <EquipamentoPerfil

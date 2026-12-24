@@ -2,6 +2,7 @@
  * PMOC — RENOVAÇÃO anual (servidor): lê o plano de origem, monta a prévia do diálogo e cria o plano
  * novo. As regras (o que vai, o que fica, para onde vai cada data) são as de lib/pmoc-renovacao.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, dataBR, dataISO } from "@/lib/pmoc";
 import { paraData } from "@/lib/pmoc-server";
@@ -39,7 +40,7 @@ const SELECT_ORIGEM = {
 } as const;
 
 type Equip = { nome: string | null; marca: string; modelo: string; patrimonio: string | null };
-const rotuloEquipamento = (e: Equip) => [e.patrimonio, e.nome || `${e.marca} ${e.modelo}`.trim()].filter(Boolean).join(" · ");
+const rotuloEquipamento = (e: Equip) => [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · ");
 
 async function carregarOrigem(pmocId: string, empresaId: string) {
   const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: SELECT_ORIGEM });
