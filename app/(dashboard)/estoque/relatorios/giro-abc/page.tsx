@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { TITULO_VISAO_GIRO, visaoGiroDaUrl } from "@/lib/estoque/relatorios-estoque";
 import { giroDaEmpresa } from "@/lib/estoque/relatorios-estoque-server";
 import { GiroAbcView } from "@/components/estoque/giro-abc-view";
@@ -21,5 +22,6 @@ export default async function GiroAbcPage({ searchParams }: { searchParams: Prom
   const u = session.user;
   if (!pode(u.permissoes, "estoque", "visualizar", u.role) || !usuarioVeCustoDeCompra(u)) redirect("/sem-permissao");
   const r = await giroDaEmpresa(u.empresaId, sp);
-  return <GiroAbcView visao={visaoGiroDaUrl(sp.visao)} periodo={r.periodo} classe={r.classe} linhas={r.linhas} dias={r.dias} total={r.total} classes={r.classes} />;
+  const visao = visaoGiroDaUrl(sp.visao);
+  return <><NomeNaTrilha id="giro-abc" nome={TITULO_VISAO_GIRO[visao]} /><GiroAbcView visao={visao} periodo={r.periodo} classe={r.classe} linhas={r.linhas} dias={r.dias} total={r.total} classes={r.classes} /></>;
 }
