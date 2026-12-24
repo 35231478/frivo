@@ -24,11 +24,12 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-const correio = vi.hoisted(() => ({ configurado: true, enviados: [] as any[], falhaPara: null as string | null }));
+const correio = vi.hoisted(() => ({ configurado: true, enviados: [] as any[], falhaPara: null as string | null, foraDoAr: [] as string[] }));
 vi.mock("@/lib/email", async (orig) => ({
   ...(await orig<typeof import("@/lib/email")>()),
   emailConfigAtiva: vi.fn(async () => correio.configurado),
   enviarEmail: vi.fn(async (empresaId: string, m: any) => {
+    if (correio.foraDoAr.includes(m.para)) return { ok: false, erro: "O serviço de e-mail está fora do ar ou lento. Tente de novo em alguns minutos." };
     correio.enviados.push({ empresaId, ...m });
     return m.para === correio.falhaPara ? { ok: false, erro: "caixa cheia" } : { ok: true };
   }),
@@ -314,9 +315,48 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     await prisma.$executeRawUnsafe(`UPDATE agendamento_relatorio_envios SET criado_em = now() - interval '1 hour' WHERE id = '${preso.id}'`);
     const q2 = await servidor.enviarAgendadosDoDia(dia2);
     expect(q2).toMatchObject({ enviados: 1, jaSaiu: 2, retomados: 1 });
-    expect(await prisma.envioRelatorioAgendado.findUnique({ where: { id: preso.id } })).toMatchObject({ situacao: "FALHOU", chaveAutomatica: null, erro: servidor.MSG_ENVIO_INTERROMPIDO });
+    expect(await prisma.envioRelatorioAgendado.findUnique({ where: { id: preso.id } })).toMatchObject({ situacao: "FALHOU", chaveAutomatica: `${ids[0]}:2026-12-11:${preso.id}`, erro: servidor.MSG_ENVIO_INTERROMPIDO });
     expect(correio.enviados.map((e) => e.para).sort()).toEqual(["pa@escritorio.exemplo", "pb@escritorio.exemplo", "pc@escritorio.exemplo"]);
   }, 90_000);
+
+  it("a retomada não manda de novo para quem já recebeu, mesmo depois de cair duas vezes", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    await prisma.agendamentoRelatorio.updateMany({ data: { ativo: false } });
+    const id = (await criar(base({ nome: "Três pessoas", relatorios: ["baixas"], frequencia: "DIARIA", destinatarios: ["a@escritorio.exemplo", "b@escritorio.exemplo", "c@escritorio.exemplo"] }))).d.agendamento.id;
+    const agora = new Date("2026-12-14T09:51:00Z"), chave = `${id}:2026-12-14`;
+    // Caiu depois do primeiro e-mail; a parte seguinte caiu depois do segundo
+    for (const para of ["a@escritorio.exemplo", "b@escritorio.exemplo"]) {
+      const e = await prisma.envioRelatorioAgendado.create({ data: { empresaId: "e1", agendamentoId: id, periodo: "13/12/2026", destinatarios: ["a@escritorio.exemplo"], automatico: true, chaveAutomatica: chave, criadoEm: new Date(Date.now() - 3_600_000) } });
+      await prisma.emailLog.create({ data: { empresaId: "e1", para, assunto: "Três pessoas", referenciaId: e.id, referenciaTipo: "RELATORIO_AGENDADO", status: "ENVIADO" } });
+      if (para.startsWith("a@")) await prisma.envioRelatorioAgendado.update({ where: { id: e.id }, data: { situacao: "FALHOU", erro: servidor.MSG_ENVIO_INTERROMPIDO, chaveAutomatica: `${chave}:${e.id}` } });
+    }
+    correio.enviados = [];
+    expect(await servidor.enviarAgendadosDoDia(agora)).toMatchObject({ enviados: 1, retomados: 1 });
+    expect(correio.enviados.map((e) => [e.para, e.chaveUnica])).toEqual([["c@escritorio.exemplo", `relatorio:${chave}:c@escritorio.exemplo`]]);
+    expect(await servidor.enviarAgendadosDoDia(agora)).toMatchObject({ enviados: 0, jaSaiu: 1 });
+  }, 60_000);
+
+  it("correio fora do ar: a rotina não insiste no mesmo dia e manda no dia seguinte, só para quem faltou", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    await prisma.agendamentoRelatorio.updateMany({ data: { ativo: false } });
+    const id = (await criar(base({ nome: "Mensal", relatorios: ["baixas"], frequencia: "MENSAL", diaMes: 15, destinatarios: ["a@escritorio.exemplo", "b@escritorio.exemplo"] }))).d.agendamento.id;
+    await prisma.$executeRawUnsafe(`UPDATE agendamentos_relatorio SET atualizado_em = '2026-12-01' WHERE id = '${id}'`);
+    const dia15 = new Date("2026-12-15T09:51:00Z"), dia16 = new Date("2026-12-16T09:51:00Z");
+    correio.enviados = []; correio.foraDoAr = ["b@escritorio.exemplo"];
+    try {
+      expect(await servidor.enviarAgendadosDoDia(dia15)).toMatchObject({ parciais: 1 });
+      const [e] = await prisma.envioRelatorioAgendado.findMany({ where: { agendamentoId: id } });
+      expect(e).toMatchObject({ situacao: "PARCIAL", chaveAutomatica: `${id}:2026-12-15:${e.id}`, erro: expect.stringContaining("fora do ar") });
+      // O correio de mentira não grava o registro de e-mails: aqui vai o que saiu
+      await prisma.emailLog.create({ data: { empresaId: "e1", para: "a@escritorio.exemplo", assunto: "Mensal", referenciaId: e.id, referenciaTipo: "RELATORIO_AGENDADO", status: "ENVIADO" } });
+    } finally { correio.foraDoAr = []; }
+    expect(await servidor.enviarAgendadosDoDia(dia15)).toMatchObject({ enviados: 0, jaSaiu: 1 });
+    await prisma.$executeRawUnsafe(`UPDATE agendamento_relatorio_envios SET criado_em = '2026-12-15 09:51:00' WHERE agendamento_id = '${id}'`);
+    expect(await servidor.enviarAgendadosDoDia(dia16)).toMatchObject({ enviados: 1, parciais: 0 });
+    expect(correio.enviados.map((e) => e.para)).toEqual(["a@escritorio.exemplo", "b@escritorio.exemplo"]);
+    expect(await servidor.enviarAgendadosDoDia(dia16)).toMatchObject({ enviados: 0 });
+    await prisma.agendamentoRelatorio.updateMany({ data: { ativo: true } });
+  }, 60_000);
 
   it("todos os relatórios agendáveis saem, em PDF e planilha, com qualquer período", async () => {
     como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
