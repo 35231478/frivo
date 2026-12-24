@@ -29,7 +29,7 @@ export interface ContaPerda {
 /** Marcar como perda: só a cobrança em aberto (liberada), com saldo e sem boleto que o cliente ainda paga */
 export function motivoNaoMarcarPerda(c: ContaPerda): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "PERDA") return "Esta conta já está marcada como perda.";
+  if (c.status === "PERDA") return "Esta conta já está marcada como perda. Atualize a página.";
   if (c.status === "PARCELADO") return "Conta parcelada: marque a perda em cada parcela.";
   if (c.status === "RENEGOCIADO") return "Conta renegociada: marque a perda nas parcelas da renegociação.";
   if (c.status === "RECEBIDO") return "Conta recebida não vira perda.";
@@ -65,9 +65,9 @@ export function motivoNaoEstornar(c: ContaPerda, r?: RecebimentoEstorno | null):
   if (c.status === "PERDA" && r?.origem !== RECUPERACAO_POSTERIOR) return "Conta em perda: reverta a perda antes de estornar.";
   if (c.status === "RENEGOCIADO") return "Conta renegociada: desfaça a renegociação antes de estornar.";
   if (r) {
-    if (r.estornadoEm) return "Este recebimento já foi estornado.";
+    if (r.estornadoEm) return "Este recebimento já foi estornado. Atualize a página.";
     if (r.origem === "BOLETO") return "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
-    if (r.origem === "LEGADO") return "Este recebimento já foi estornado.";
+    if (r.origem === "LEGADO") return "Este recebimento já foi estornado. Atualize a página.";
     return null;
   }
   if (!temBaixaAntiga(c)) return "Escolha o recebimento a estornar.";

@@ -159,7 +159,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect((await recebimentos(c.id)).map((x: any) => [x.valor, x.estornadoEm])).toEqual([[400, null]]);
 
     // Em perda: nada de marcar de novo, receber, cancelar, excluir, parcelar, cobrar, estornar
-    expect(await marcar(c.id)).toMatchObject({ status: 409, json: { erro: "Esta conta já está marcada como perda." } });
+    expect(await marcar(c.id)).toMatchObject({ status: 409, json: { erro: "Esta conta já está marcada como perda. Atualize a página." } });
     const rec = await receber(c.id, { valor: 10, data: "2026-11-15" });
     expect(rec.status).toBe(409);
     expect(rec.json.erro).toContain("Reverter perda");
@@ -246,7 +246,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
       [r1.id, 300, false, null, null], [r2.id, 200, true, "Lançado em duplicidade", "Ana"],
     ]);
     expect((await eventos(c.id)).at(-1)).toEqual(["ESTORNADA", expect.stringMatching(/^Estorno de R\$\s?200,00 \(recebido em 10\/11\/2026\) · volta a faltar R\$\s?700,00 · Lançado em duplicidade$/)]);
-    expect(await estornar(c.id, { recebimentoId: r2.id, motivo: "De novo" })).toMatchObject({ status: 409, json: { erro: "Este recebimento já foi estornado." } });
+    expect(await estornar(c.id, { recebimentoId: r2.id, motivo: "De novo" })).toMatchObject({ status: 409, json: { erro: "Este recebimento já foi estornado. Atualize a página." } });
 
     // Dois pedidos ao mesmo tempo no mesmo recebimento: um estorna, o outro é recusado; o saldo volta UMA vez
     const duplo = await Promise.all([estornar(c.id, { recebimentoId: r1.id, motivo: "Clique 1" }), estornar(c.id, { recebimentoId: r1.id, motivo: "Clique 2" })]);
@@ -290,7 +290,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(await estornar(antiga.id, { motivo: "De novo" })).toMatchObject({ status: 409, json: { erro: "Escolha o recebimento a estornar." } });
     // O LEGADO não se estorna (já está estornado)
     const leg = (await recebimentos(antiga.id))[0];
-    expect(await estornar(antiga.id, { recebimentoId: leg.id, motivo: "De novo" })).toMatchObject({ status: 409, json: { erro: "Este recebimento já foi estornado." } });
+    expect(await estornar(antiga.id, { recebimentoId: leg.id, motivo: "De novo" })).toMatchObject({ status: 409, json: { erro: "Este recebimento já foi estornado. Atualize a página." } });
 
     // Baixa antiga paga pelo boleto: com o banco
     const antigaBoleto = await prisma.contaReceber.create({ data: {

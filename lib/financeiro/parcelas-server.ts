@@ -32,7 +32,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 /** O plano de parcelas que a tela manda (as regras de soma/quantidade são as de motivoPlanoInvalido) */
 export const planoSchema = z.array(z.object({
-  vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+  vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido. Confira a data."),
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number()),
 })).max(MAX_PARCELAS);
 

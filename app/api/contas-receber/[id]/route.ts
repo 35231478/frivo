@@ -238,7 +238,7 @@ async function editar(req: NextRequest, { params }: Params) {
     const g = await escolhaCliente.gravar();
     if (!g.ok) return g.resposta;
     novoCliente = await prisma.cliente.findFirst({ where: { id: g.id ?? "", empresaId }, select: { id: true, cpfCnpj: true } });
-    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido. Escolha outro." }, { status: 400 });
   }
   // Baixa total: o saldo que falta, com a conta trancada (dois cliques não recebem 2×); grava o
   // recebimento, o evento e quita a medição de origem

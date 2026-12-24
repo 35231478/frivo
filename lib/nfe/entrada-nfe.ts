@@ -21,30 +21,30 @@ export const MSG_NFE_ALTA_DEMAIS = "Valor alto demais para a nota: confira os n�
 export const transporteSchema = z.object({
   modalidadeFrete: z.coerce.number().int().default(9),
   transpNome: texto(120, "Nome da transportadora: até 120 caracteres."),
-  transpCpfCnpj: texto(18, "CPF/CNPJ da transportadora inválido."),
+  transpCpfCnpj: texto(18, "CPF/CNPJ da transportadora inválido: confira os dígitos."),
   transpInscricaoEstadual: texto(20, "Inscrição estadual da transportadora: até 20 caracteres."),
   transpEndereco: texto(120, "Endereço da transportadora: até 120 caracteres."),
   transpCidade: texto(60, "Cidade da transportadora: até 60 caracteres."),
   transpUf: texto(2, "UF da transportadora: duas letras."),
-  volumesQuantidade: opcionalNumero("Quantidade de volumes inválida.")
+  volumesQuantidade: opcionalNumero("Quantidade de volumes inválida. Confira o campo.")
     .refine((v) => v == null || (Number.isInteger(v) && v >= 0 && v <= MAX_VOLUMES_NFE), "Quantidade de volumes: um número inteiro de 0 a 999.999."),
   volumesEspecie: texto(60, "Espécie dos volumes: até 60 caracteres."),
-  pesoLiquido: opcionalNumero("Peso líquido inválido.").refine((v) => v == null || (v >= 0 && v <= MAX_PESO_NFE), "Peso líquido inválido."),
-  pesoBruto: opcionalNumero("Peso bruto inválido.").refine((v) => v == null || (v >= 0 && v <= MAX_PESO_NFE), "Peso bruto inválido."),
+  pesoLiquido: opcionalNumero("Peso líquido inválido. Confira o campo.").refine((v) => v == null || (v >= 0 && v <= MAX_PESO_NFE), "Peso líquido inválido. Confira o campo."),
+  pesoBruto: opcionalNumero("Peso bruto inválido. Confira o campo.").refine((v) => v == null || (v >= 0 && v <= MAX_PESO_NFE), "Peso bruto inválido. Confira o campo."),
 });
 
 const linhaSchema = z.object({
   produtoId: z.string().min(1, "Escolha o produto."),
-  quantidade: numero("Quantidade inválida.").refine((v) => v > 0, "A quantidade precisa ser maior que zero.").refine((v) => v <= MAX_QTD_NFE, MSG_NFE_ALTA_DEMAIS),
-  valorUnitario: numero("Preço inválido.").refine((v) => v > 0, "O preço precisa ser maior que zero.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS),
+  quantidade: numero("Quantidade inválida. Confira o campo.").refine((v) => v > 0, "A quantidade precisa ser maior que zero.").refine((v) => v <= MAX_QTD_NFE, MSG_NFE_ALTA_DEMAIS),
+  valorUnitario: numero("Preço inválido. Confira o campo.").refine((v) => v > 0, "O preço precisa ser maior que zero.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS),
 }).refine((l) => l.quantidade * l.valorUnitario <= MAX_VALOR_NFE, { message: MSG_NFE_ALTA_DEMAIS, path: ["valorUnitario"] });
 
 const corpo = {
   naturezaId: z.string().nullish(),
   linhas: z.array(linhaSchema).max(200, "Até 200 produtos por nota.").optional(),
   // ausentes: zero na emissão; no reenvio, o que estava na nota
-  valorFrete: numero("Valor do frete inválido.").refine((v) => v >= 0, "O frete não pode ser negativo.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS).optional(),
-  valorDesconto: numero("Valor do desconto inválido.").refine((v) => v >= 0, "O desconto não pode ser negativo.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS).optional(),
+  valorFrete: numero("Valor do frete inválido. Confira o campo.").refine((v) => v >= 0, "O frete não pode ser negativo. Informe zero ou mais.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS).optional(),
+  valorDesconto: numero("Valor do desconto inválido. Confira o campo.").refine((v) => v >= 0, "O desconto não pode ser negativo. Informe zero ou mais.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS).optional(),
   transporte: transporteSchema.optional(),
   informacoesComplementares: z.string().max(2000, "Informações complementares: até 2.000 caracteres.").nullish(),
 };

@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("exportar, alterar e importar de volta (PostgreSQL real
         const cargos = await prisma.cargo.count();
         const r = await importar(entidade, await exportar(entidade), formato);
         // A linha igual ao cadastro fica de fora (#1383): quando nenhuma mudou, a resposta diz isso e nada é gravado
-        if (r.status === 400) expect(r.json).toEqual({ erro: "Nada a gravar: tudo já está no Frivo." });
+        if (r.status === 400) expect(r.json).toEqual({ erro: "Nada para importar: tudo já está no Frivo." });
         else { expect(erros(r)).toEqual([]); expect(r.json.criados).toBe(0); }
         expect(await foto(entidade)).toEqual(antes);
         expect(await prisma.cargo.count()).toBe(cargos);

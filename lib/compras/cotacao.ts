@@ -28,9 +28,9 @@ const numeroOuVazio = z.preprocess((v) => {
   const t = String(v).trim();
   if (!t) return null;
   return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-}, z.number({ invalid_type_error: "Valor inválido." }).finite("Valor inválido.").min(0, "O valor não pode ser negativo.").max(10_000_000, "Valor muito alto.").nullable());
+}, z.number({ invalid_type_error: "Valor inválido. Confira o campo." }).finite("Valor inválido. Confira o campo.").min(0, "O valor não pode ser negativo. Informe zero ou mais.").max(10_000_000, "Valor muito alto.").nullable());
 
-const dataOuVazio = z.preprocess((v) => (v === "" || v === undefined ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").nullable());
+const dataOuVazio = z.preprocess((v) => (v === "" || v === undefined ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").nullable());
 
 /** A resposta (pelo link do fornecedor ou digitada pelo comprador) */
 export const respostaCotacaoSchema = z.object({

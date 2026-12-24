@@ -14,7 +14,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { confirmar, toast } from "@/components/ui/avisos";
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
-const SEM_PERMISSAO = "Sem permissão para editar contas a pagar (Financeiro › Fluxo de caixa).";
+const SEM_PERMISSAO = "Sem permissão para editar contas a pagar (Financeiro › Fluxo de caixa). Fale com o administrador.";
 const botao = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 py-2 text-sm font-medium text-ink hover:bg-surface-alt disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap";
 
 /**

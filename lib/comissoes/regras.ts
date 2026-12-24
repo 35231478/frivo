@@ -611,7 +611,7 @@ export const regraSchema = z.object({
   categoria: z.string().trim().max(60).nullish(),
   servicoId: z.string().trim().min(1).nullish(),
   base: z.enum(BASES),
-  valor: z.coerce.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo.").max(VALOR_COLUNA_MAX, "O valor é maior que o permitido."),
+  valor: z.coerce.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo. Informe zero ou mais.").max(VALOR_COLUNA_MAX, "O valor é maior que o permitido."),
   ativo: z.boolean().optional(),
   /** COM-1.2: só em "Sobre: Contratos" */
   tipoContrato: z.enum(TIPOS_CONTRATO).nullish(),

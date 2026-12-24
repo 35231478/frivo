@@ -218,9 +218,9 @@ describe("formulário", () => {
     expect([corpo.get("regimeEspecial"), corpo.has("certificado"), corpo.has("senha")]).toEqual(["", false, false]);
     expect(txt($('[data-mensagem="aviso"]'))).toBe("Dados salvos. Para cadastrar no emissor de NFS-e, falta o que aparece em cima, na situação.");
     expect(txt($("[data-pendencias]"))).toBe("Falta para cadastrar no emissor: Inscrição municipal.");
-    respostas["POST /api/fiscal/emitente"] = { status: 502, corpo: { sincronizado: false, erro: "O emissor de NFS-e recusou o certificado: a senha não confere.", mensagem: "O emissor de NFS-e recusou o certificado: a senha não confere.", emitente: { ...BASE, status: "ERRO", statusLabel: "Erro no emissor de NFS-e" } } };
+    respostas["POST /api/fiscal/emitente"] = { status: 502, corpo: { sincronizado: false, erro: "O emissor de NFS-e recusou o certificado: a senha não confere. Envie o certificado de novo.", mensagem: "O emissor de NFS-e recusou o certificado: a senha não confere. Envie o certificado de novo.", emitente: { ...BASE, status: "ERRO", statusLabel: "Erro no emissor de NFS-e" } } };
     await clicar($("[data-salvar-fiscal]"));
-    expect(txt($('[data-mensagem="erro"]'))).toBe("O emissor de NFS-e recusou o certificado: a senha não confere.");
+    expect(txt($('[data-mensagem="erro"]'))).toBe("O emissor de NFS-e recusou o certificado: a senha não confere. Envie o certificado de novo.");
     expect(txt($("[data-status-emitente]"))).toBe("Erro no emissor de NFS-e");
     respostas["POST /api/fiscal/emitente"] = { status: 400, corpo: { erro: "Senha do certificado incorreta." } };
     await clicar($("[data-salvar-fiscal]"));
@@ -376,7 +376,7 @@ describe("formulário", () => {
     expect([corpo.get("prefeituraLogin"), corpo.has("prefeituraRemover")]).toEqual(["novo", false]);
     act(() => root.unmount()); caixa.remove();
     await montar({ ...ATIVO, prefeitura: { temLogin: false, temSenha: false, ilegivel: true, atualizadaEm: "2026-10-28T15:00:00.000Z" } });
-    expect(txt($("[data-prefeitura-guardada]"))).toBe("A credencial armazenada não pôde ser lida neste servidor. Informe o login e a senha novamente.Excluir");
+    expect(txt($("[data-prefeitura-guardada]"))).toBe("O acesso à prefeitura não pôde ser lido. Informe o login e a senha de novo.Excluir");
   });
 
   it("Testar conexão: mostra o resultado (ok e erro) e atualiza a situação", async () => {

@@ -28,7 +28,7 @@ describe("o que entra numa renegociação", () => {
     expect(motivoNaoRenegociar({ ...aberta, boletoStatus: "CANCELADO" })).toBeNull();
     const casos: [Record<string, unknown>, string][] = [
       [{ excluidaEm: new Date() }, "Esta conta foi excluída."],
-      [{ status: "RENEGOCIADO" }, "Esta conta já foi renegociada."],
+      [{ status: "RENEGOCIADO" }, "Esta conta já foi renegociada. Atualize a página."],
       [{ status: "PERDA" }, "Conta em perda: reverta a perda antes."],
       [{ status: "PARCELADO" }, "Conta parcelada: renegocie as parcelas."],
       [{ status: "PREVISTO" }, "Ainda é previsão: não é cobrança."],
@@ -58,7 +58,7 @@ describe("valores e plano", () => {
     expect(motivoEncargosInvalidos(100, { juros: 0, multa: 0, desconto: 0 })).toBeNull();
     expect(motivoEncargosInvalidos(100, { desconto: 99.99 })).toBeNull();
     expect(motivoEncargosInvalidos(100, { juros: 10, desconto: 109.99 })).toBeNull();
-    for (const e of [{ juros: -1 }, { multa: -0.01 }, { desconto: -5 }]) expect(motivoEncargosInvalidos(100, e)).toBe("Juros, multa e desconto não podem ser negativos.");
+    for (const e of [{ juros: -1 }, { multa: -0.01 }, { desconto: -5 }]) expect(motivoEncargosInvalidos(100, e)).toBe("Juros, multa e desconto não podem ser negativos. Informe zero ou mais.");
     expect(motivoEncargosInvalidos(100, { desconto: 100 })).toBe("O desconto não pode zerar a renegociação.");
     expect(motivoEncargosInvalidos(100, { juros: 10, desconto: 110 })).toBe("O desconto não pode zerar a renegociação.");
     expect(motivoEncargosInvalidos(100, { juros: Number.NaN })).toBe("Juros, multa e desconto: informe valores em R$.");
@@ -94,7 +94,7 @@ describe("desfazer", () => {
   const p = (numero: string, extra = {}) => ({ numero, status: "A_RECEBER", valorRecebido: 0, boletoStatus: null, ...extra });
   it("só enquanto nenhuma cobrança nova teve dinheiro, boleto, perda ou outra renegociação", () => {
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1"), p("R/2")])).toBeNull();
-    expect(motivoNaoDesfazer({ status: "CANCELADO" }, [p("R/1")])).toBe("Esta renegociação já foi desfeita.");
+    expect(motivoNaoDesfazer({ status: "CANCELADO" }, [p("R/1")])).toBe("Esta renegociação já foi desfeita. Atualize a página.");
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1"), p("R/2", { valorRecebido: 10 })])).toBe("Já entrou dinheiro em R/2: a renegociação não pode ser desfeita.");
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1", { status: "RECEBIDO" })])).toBe("Já entrou dinheiro em R/1: a renegociação não pode ser desfeita.");
     expect(motivoNaoDesfazer({ status: "A_RECEBER" }, [p("R", { boletoStatus: "EMITIDO" })])).toBe("Boleto emitido em R: cancele o boleto antes.");
@@ -166,7 +166,7 @@ describe("Renegociar como no Conta Azul (linhas 72 a 77 da auditoria)", () => {
     expect(somarEncargos({ juros: 1, multa: 0, desconto: 0 }, plano)).toEqual({ juros: 6, multa: 2.5, desconto: 10, aReceber: 897.5 });
     expect(motivoParcelasInvalidas(plano)).toBeNull();
     expect(motivoParcelasInvalidas([{ ...plano[0], desconto: 300 }])).toBe("Parcela 1: o desconto não pode zerar a parcela.");
-    expect(motivoParcelasInvalidas([{ ...plano[0], juros: -1 }])).toBe("Parcela 1: juros, multa e desconto não podem ser negativos.");
+    expect(motivoParcelasInvalidas([{ ...plano[0], juros: -1 }])).toBe("Parcela 1: juros, multa e desconto não podem ser negativos. Informe zero ou mais.");
   });
   it("até 60 parcelas aqui; o parcelamento comum continua com 48", () => {
     const n = (q: number) => dividirEmParcelas(6000, q, "2027-01-10");

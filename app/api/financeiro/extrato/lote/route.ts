@@ -14,7 +14,7 @@ import { recusaFolha, recusaFolhaDoPagamento } from "@/lib/financeiro/sigilo-fol
  * as linhas de Contas a receber pedem também a de Contas a receber (sem ela, saem como ignoradas). O pedido é
  * validado uma vez, antes de tocar em qualquer registro. Devolve o que foi feito e o que ficou de fora, com o motivo.
  */
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine(diaQueExiste, "Data inválida");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine(diaQueExiste, "Data inválida. Confira o dia, o mês e o ano.");
 const schema = z.object({
   acao: z.enum(ACOES_LOTE_EXTRATO),
   linhas: z.array(z.string().min(3).max(50)).min(1, "Nenhum lançamento selecionado").max(MAX_LOTE, `No máximo ${MAX_LOTE} lançamentos por vez.`),

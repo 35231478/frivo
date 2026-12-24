@@ -35,7 +35,7 @@ export async function mandarMensagemParaFila(
       conversa: { select: { atendenteId: true, situacao: true, telefone: true, nomePerfil: true } },
     },
   });
-  if (!m || !podeVer(papel, m.conversa)) throw new ErroFila("Mensagem não encontrada.", 404);
+  if (!m || !podeVer(papel, m.conversa)) throw new ErroFila("Mensagem não encontrada. Atualize a página.", 404);
   if (!mensagemVaiParaFila({ direcao: m.direcao, tipo: m.tipo, midia: { situacao: m.midiaSituacao, mime: m.midiaMime } })) {
     throw new ErroFila("Só a foto, o PDF ou o XML recebido pode ir para Importações.");
   }

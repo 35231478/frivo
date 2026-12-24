@@ -102,7 +102,7 @@ describe("o que falta para salvar", () => {
       "itens.0.produtoId": "Escolha o produto do cadastro.", "itens.0.quantidade": "Maior que zero.", "itens.0.valorEstimado": "Informe o valor.",
       fornecedorId: "Escolha o fornecedor.", dataCompra: "Informe a data da compra.", dataRecebimento: "Informe a data de recebimento.", categoriaId: "Escolha a categoria.",
     });
-    expect(faltaNaCompra({ ...base, dataRecebimento: "2026-12-24" }, HOJE)).toEqual({ dataRecebimento: "A data de recebimento não pode ser depois de hoje." });
+    expect(faltaNaCompra({ ...base, dataRecebimento: "2026-12-24" }, HOJE)).toEqual({ dataRecebimento: "A data de recebimento não pode ser depois de hoje. Informe hoje ou um dia anterior." });
   });
   it("Compra de serviços não pede produto; sem Gerar financeiro ou sem o módulo, não pede categoria nem parcela", () => {
     expect(faltaNaCompra({ ...base, tipoCompra: "SERVICO", itens: [{ descricao: "Frete avulso", quantidade: 1, valorEstimado: 200 }] }, HOJE)).toEqual({});

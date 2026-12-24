@@ -40,7 +40,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
     void (async () => {
       const r = await fetch("/api/categorias-financeiras/padrao", { cache: "no-store" }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (!r?.ok) { setFalhou(d?.erro ?? "Sem conexão."); return; }
+      if (!r?.ok) { setFalhou(d?.erro ?? "Sem conexão. Tente de novo."); return; }
       const g = (d?.padroes ?? {}) as Record<string, string>;
       setGravados(g);
       setValores(Object.fromEntries(OPERACOES_DA_TELA.map((o) => [o.id, g[o.id] ?? categoriaSugerida(o, itens)?.id ?? ""])));

@@ -67,7 +67,7 @@ describe("ficha da folha", () => {
   it("F8: sem conexão, a frase é em português e Tentar de novo carrega", async () => {
     responder = () => { throw new TypeError("Failed to fetch"); };
     await abrir();
-    expect(txt(caixa)).toContain("Sem conexão.");
+    expect(txt(caixa)).toContain("Sem conexão:");
     expect(txt(caixa)).not.toContain("Failed");
     responder = () => ({ corpo: FICHA({}) });
     await clicar($("[data-folha-nao-carregou] button"));
@@ -84,7 +84,7 @@ describe("Fechar outro mês", () => {
     await clicar($('[data-item="fechar-outro-mes"]'));
     const botao = () => $<HTMLButtonElement>("[data-confirmar-outro-mes]")!;
     expect(botao().disabled).toBe(true);
-    expect(txt($("[data-erro-outro-mes]"))).toContain("Não foi possível conferir os meses já fechados.");
+    expect(txt($("[data-erro-outro-mes]"))).toContain("Não foi possível conferir os meses já fechados. Tente de novo.");
     responder = () => ({ corpo: { fechados: ["2026-11"] } });
     await clicar($("[data-tentar-meses]"));
     expect(botao().disabled).toBe(false);

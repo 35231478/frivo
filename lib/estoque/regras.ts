@@ -191,7 +191,7 @@ export const lancamentoManualSchema = z.discriminatedUnion("operacao", [
   z.object({
     operacao: z.literal("ENTRADA"),
     quantidade: numero("Informe a quantidade.").refine((n) => n > 0, "A quantidade precisa ser maior que zero.").refine((n) => n < MAX, "Quantidade grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
-    custoUnitario: numero("Custo inválido.").refine((n) => n >= 0, "O custo não pode ser negativo.").optional(),
+    custoUnitario: numero("Custo inválido. Confira o campo.").refine((n) => n >= 0, "O custo não pode ser negativo. Informe zero ou mais.").optional(),
     observacao: obs.optional(),
   }).strict(),
   z.object({
@@ -201,13 +201,13 @@ export const lancamentoManualSchema = z.discriminatedUnion("operacao", [
   }).strict(),
   z.object({
     operacao: z.literal("AJUSTE"),
-    novoSaldo: numero("Informe o saldo correto.").refine((n) => n >= 0, "O saldo correto não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
+    novoSaldo: numero("Informe o saldo correto.").refine((n) => n >= 0, "O saldo correto não pode ser negativo. Informe zero ou mais.").refine((n) => n < MAX, "Valor grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
     observacao: z.string({ required_error: "Ajuste exige o motivo (observação)." }).trim().max(500, "Observação: no máximo 500 caracteres.").min(3, "Ajuste exige o motivo (observação)."),
   }).strict(),
   // Ajuste de custo médio: o custo médio passa a ser o informado (quem pode ver custo de compra; a rota confere)
   z.object({
     operacao: z.literal("CUSTO_MEDIO"),
-    custoMedio: numero("Informe o custo médio.").refine((n) => n >= 0, "O custo médio não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais."),
+    custoMedio: numero("Informe o custo médio.").refine((n) => n >= 0, "O custo médio não pode ser negativo. Informe zero ou mais.").refine((n) => n < MAX, "Valor grande demais."),
     observacao: z.string({ required_error: "Ajuste de custo médio exige o motivo." }).trim().max(500, "Observação: no máximo 500 caracteres.").min(3, "Ajuste de custo médio exige o motivo."),
   }).strict(),
 ]);
