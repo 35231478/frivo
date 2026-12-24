@@ -16,7 +16,7 @@ import { DIAS_APLICADOS } from "@/lib/contratos/reajuste-server";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoAtivo, condContratoCobrando, condContratoPorComecar, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
@@ -60,6 +60,8 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const veOs = pode(u.permissoes, "ordens", "visualizar", u.role);
 
   const where = await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, spDaListaContratos(sp), agora, diasAviso));
+  // A lista em Ativos soma o mesmo que o quadro Ativos: só quem está cobrando (os vencidos têm a soma deles, à parte)
+  const naSoma = spDaListaContratos(sp).status === "ATIVOS" ? { AND: [where, condContratoCobrando(agora)] } : where;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -70,7 +72,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
   const ABERTAS = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 
-  const [contratos, agregadoFiltrado, gAtivos, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
+  const [contratos, agregadoFiltrado, gAtivos, gCobrando, gPorComecar, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
     prisma.contrato.findMany({
       where,
       include: {
@@ -92,9 +94,11 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
       ...janela(pagina, porPagina),
     }),
-    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where, _sum: { valorMensal: true } }),
+    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: naSoma, _sum: { valorMensal: true } }),
     // D14: ativos = Ativo e Em renovação; vencido = ativo com o fim antes de hoje (lib/contratos/vigencia)
     somaDe(condContratoAtivo()),
+    somaDe(condContratoCobrando(agora)),
+    somaDe(condContratoPorComecar(agora)),
     somaDe(condContratoVencendo(diasAviso, agora)),
     somaDe(condContratoVencido(agora)),
     somaDe({ status: "ENCERRADO" }),
@@ -108,7 +112,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
 
   const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
   const qtd = (grupos: { _count: { _all: number } }[]) => grupos.reduce((a, g) => a + g._count._all, 0);
-  const valorMensalAtivos = porMes(gAtivos);
+  const valorMensalAtivos = porMes(gCobrando);
   const cartoes = {
     encerrados: { q: qtd(gEncerrados), v: porMes(gEncerrados) },
     vencidos: { q: qtd(gVencidos), v: porMes(gVencidos) },
@@ -156,7 +160,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       somaMensalFiltrada={porMes(agregadoFiltrado)}
       somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
-        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
+        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gCobrando, 12), porComecar: { q: qtd(gPorComecar), v: porMes(gPorComecar) },
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}

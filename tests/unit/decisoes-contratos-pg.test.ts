@@ -76,13 +76,13 @@ describe.skipIf(!URL_PG)("D14: contratos vencidos e ativos (PostgreSQL real)", (
   }, 180_000);
   afterAll(() => banco.descer());
 
-  it("cards: ativos = Ativo + Em renovação (Suspenso fora); valor mensal e anual sobre o mesmo conjunto", async () => {
+  it("cards: ativos = Ativo + Em renovação (Suspenso fora); valor mensal e anual só do que está cobrando", async () => {
     logarComo(sessao);
     const { resumo } = await abrirLista();
     expect(resumo.ativos).toBe(5); // 4 Ativo + 1 Em renovação
-    // 1000 + 600 + 500 + 300 (trimestral 900/3) + 200 = 2600 por mês
-    expect(resumo.valorMensalTotal).toBe(2600);
-    expect(resumo.valorAnualTotal).toBe(31200);
+    // 500 + 300 (trimestral 900/3) + 200 = 1000 por mês; os dois vencidos (1000 + 600) não cobram mais e ficam à parte
+    expect(resumo.valorMensalTotal).toBe(1000);
+    expect(resumo.valorAnualTotal).toBe(12000);
   });
 
   it("total por ano da lista: dos valores cheios, e não do mês arredondado vezes 12", async () => {
@@ -92,8 +92,8 @@ describe.skipIf(!URL_PG)("D14: contratos vencidos e ativos (PostgreSQL real)", (
     await prisma.contrato.update({ where: { id: "ct-ativo-sem-fim" }, data: { valorMensal: 900 } });
     // Ativos: 1.000 + 500 + 200 por mês, e 1.000 por trimestre: 2.033,33 por mês; 1.700 × 12 + 4.000 = 24.400,00 por ano (e não 24.399,96)
     expect([p.somaMensalFiltrada, p.somaAnualFiltrada]).toEqual([2033.33, 24400]);
-    // Com o Em renovação (600 por mês): 24.400 + 7.200
-    expect(p.resumo.valorAnualTotal).toBe(31600);
+    // No quadro, sem o vencido (1.000 por mês): 24.400 - 12.000
+    expect(p.resumo.valorAnualTotal).toBe(12400);
   });
 
   it("card Vencidos: só Ativo e Em renovação com o fim antes de hoje; o último dia ainda não conta", async () => {
