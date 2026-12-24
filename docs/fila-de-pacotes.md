@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AS já está tudo na master (#2234, #2235, #2286 e #2291, commit `b8a19c290`). Na fila, nesta ordem: AT, AU e AV.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AT já está tudo na master (#2234, #2235, #2286, #2291 e #2319, commit `403003425`). Na fila, nesta ordem: AU e AV.
 
 ## Situação
 
@@ -12,8 +12,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
-| AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, aberto sobre a master |
-| AU | 36 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
+| AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
+| AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | a ponta do ramo | PR próprio, sobre a master |
 | AV | 8 | a sessão Linguagem monta, por cima do AU | | sem PR ainda |
 
 - **AU:** o ramo já contém o AT, e está fechado para PR novo. O que chegar depois do AV fica para o AW.
@@ -65,7 +65,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Sem ver: confirmar o encerramento do contrato até o fim, gerar a fatura depois do cancelamento, a notificação do boleto pago em dobro e a NF-e (a base de teste não tem emissor).
 - **Avisos do celular (#2238):** com a Frivo IA desligada, o aviso do limite dela sai das preferências. O teste antigo não conhecia isso e foi acertado.
 - **Travas acertadas depois da primeira CI:** a leitura dos veículos no dia do técnico entrou na lista de limites, e a tabela de telas sem dado foi refeita. O teste de despesas de campo pela Frivo IA segue o perfil Supervisor do #2257.
-- **Falta:** a CI do #2319. As telas do operacional são conferidas no AU, que contém o AT.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2319.
+- **Falta:** as telas do operacional, conferidas no AU, que contém o AT.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
   - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
@@ -81,7 +82,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Na régua, o PIX já devolvido não segura mais o lembrete da parcela em aberto. Com dúvida de qual entrada voltou, segura. Muda o que o cliente recebe.
 - **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os consertos da multa e da régua foram provados por teste, não na tela.
   - Sem ver: envio real de e-mail e WhatsApp, consulta real ao banco e reembolso com a data da folha.
-- **Falta:** as telas do operacional, as dos três últimos PRs já com o pacote junto, abrir o PR, a suíte inteira e o build na CI dele.
+- **Falta:** as telas do operacional, as dos três últimos PRs já com o pacote junto, a suíte inteira e o build na CI do PR.
+- **Passou:** os testes que os PRs mudaram, as travas do projeto e os testes ligados aos arquivos em conflito. Na última junção, 561 arquivos de teste.
 - **Assumir visita (#2296 com #2258):** a visita não iniciada ontem segue na linha discreta, e a devolvida sai do dia na hora. Vem desligado.
   - Com os dados do cliente desligados no app, o aviso ao colega sai sem o nome do cliente, como os outros avisos da visita.
 - **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
@@ -143,9 +145,8 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AT:** com a CI do #2319 verde, merge.
-2. **AU:** quando o AT entrar, abrir o PR de `claude/soma-au` sobre a master.
-3. **AV:** os oito PRs de texto, por cima do AU, com a sessão Linguagem. O que chegar depois fica para o AW.
-4. **Conserto de tela do AS ou do AT:** entra no AU, para não reiniciar a CI do AT.
-5. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-6. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **AU:** com a CI do PR verde, merge.
+2. **AV:** os oito PRs de texto, por cima do AU, com a sessão Linguagem. O que chegar depois fica para o AW.
+3. **Conserto de tela do AT ou do AU:** entra no AW, para não reiniciar a CI do AU.
+4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
