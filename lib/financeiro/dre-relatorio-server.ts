@@ -84,6 +84,7 @@ export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp
     dre.receitaBruta = montar(filtrarMovimentosDre(f.movimentos, { ...f.params, linhas: null, categorias: null }, f.categorias, f.itens)).receitaBruta;
   }
   if (linhas) dre.linhas = dre.linhas.filter((l) => l.tipo === "resultado" || linhas.includes(l.secao.secao));
+  if (f.params.ordemLinha === "za") dre.linhas.reverse();
   if (f.params.ordemCategoria === "valor") {
     for (const l of dre.linhas) if (l.tipo === "secao") for (const g of l.secao.grupos) g.categorias.sort((a, b) => Math.abs(b.valores.at(-1)!) - Math.abs(a.valores.at(-1)!));
   }

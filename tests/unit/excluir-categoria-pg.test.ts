@@ -93,6 +93,25 @@ describe.skipIf(!URL_PG)("Alterar e excluir categoria; código do centro (Postgr
     expect((await prisma.empresaEvento.findFirst({ where: { empresaId: "e1" }, orderBy: { criadoEm: "desc" } }))).toBeTruthy();
   });
 
+  it("a venda e a compra ainda sem conta seguram a categoria e passam para a nova na troca", async () => {
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "vendaV", empresaId: "e1", nome: "Só na venda", tipo: "RECEITA" }, { id: "compraV", empresaId: "e1", nome: "Só na compra", tipo: "DESPESA" }] });
+    const orc = { empresaId: "e1", clienteId: "c1", criadoPorId: "u1", totalGeral: 100, categoriaId: "vendaV" };
+    await prisma.orcamento.create({ data: { ...orc, id: "o1", codigo: "ORC-1", nome: "Troca de split", tokenPublico: "tk-o1" } });
+    await prisma.pedidoCompraInterno.create({ data: { id: "pc1", empresaId: "e1", numero: "PC-1", solicitanteId: "u1", categoriaId: "compraV" } });
+    expect((await excluir("vendaV")).json.uso).toMatchObject({ orcamentos: 1, contasReceber: 0 });
+    expect((await excluir("compraV")).json.uso).toMatchObject({ compras: 1, contasPagar: 0 });
+    // Excluir direto: em uso, só inativa. Antes ela saía de vez e a venda ficava sem categoria
+    const { excluirCategoria } = await import("@/lib/financeiro/plano-categorias-server");
+    expect([await excluirCategoria("e1", "vendaV", "u1"), await excluirCategoria("e1", "compraV", "u1")]).toEqual(["inativada", "inativada"]);
+    expect((await prisma.orcamento.findUnique({ where: { id: "o1" } })).categoriaId).toBe("vendaV");
+    expect((await excluir("vendaV", "rn")).status).toBe(200);
+    expect((await excluir("compraV", "dn")).status).toBe(200);
+    expect((await prisma.orcamento.findUnique({ where: { id: "o1" } })).categoriaId).toBe("rn");
+    expect((await prisma.pedidoCompraInterno.findUnique({ where: { id: "pc1" } })).categoriaId).toBe("dn");
+    expect(await prisma.categoriaFinanceira.count({ where: { id: { in: ["vendaV", "compraV"] } } })).toBe(0);
+  });
+
   it("271: na despesa, o fornecedor, a nota e a despesa de campo vão junto; a categoria só no rateio de uma regra também conta como uso", async () => {
     await pagar("p1", 80, "dv", linhas("e1", [["dv", 50, 62.5, []], ["dn", 20, 25, []], ["dx", 10, 12.5, []]]));
     await pagar("p2", 15, "dv");

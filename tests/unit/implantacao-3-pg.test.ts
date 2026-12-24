@@ -292,13 +292,53 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     expect(x.status).toBe(200);
     const linhas = lerXlsx(x.buf);
     expect(linhas[0]).not.toContain("salario");
-    expect(linhas[0].join(",")).toBe("nome,cpf,telefone,email,funcao,equipe,cargo,crea,especialidades,endereco,numero,complemento,bairro,cidade,estado,cep,observacoes,id_sistema");
+    expect(linhas[0].join(",")).toBe("nome,cpf,telefone,email,funcao,equipe,cargo,crea,tipos_os,especialidades,endereco,numero,complemento,bairro,cidade,estado,cep,observacoes,id_sistema");
     const volta = await importar("colaboradores", devolta(linhas), "confirmar");
     // Os dois do CPF repetido casam pelo id_sistema (a planilha exportada resolve a ambiguidade)
     expect(volta.json).toMatchObject({ criados: 0, atualizados: 3, comErro: 0 });
     logar(montarPermissoes({ equipes: ["visualizar"] }));
     expect((await baixar("colaboradores", "exportar")).status).toBe(403);
     expect((await importar("colaboradores", csv([["nome", "cpf", "telefone"], ["X", CPF_C, "31988880101"]]), "previa")).status).toBe(403);
+  });
+
+  it("colaboradores: tipos_os dá as Habilidades (Todos ou por nome); sem eles, avisa que não entra em OS; o inativo da ficha fica", async () => {
+    await prisma.tipoOs.createMany({ data: [
+      { id: "to-inst", empresaId: "e1", nome: "Instalação" }, { id: "to-prev", empresaId: "e1", nome: "Manutenção Preventiva" },
+      { id: "to-off", empresaId: "e1", nome: "Antigo", ativo: false }, { id: "to-B", empresaId: "e2", nome: "Só da outra" },
+    ] });
+    const tipos = async (doc: string) => (await prisma.tecnico.findFirst({ where: { empresaId: "e1", cpf: doc }, select: { competencias: { select: { id: true }, orderBy: { id: "asc" } } } })).competencias.map((c: any) => c.id);
+    try {
+      const r = await importar("colaboradores", csv([
+        ["nome", "cpf", "telefone", "equipe", "Habilidades"],
+        ["Ana Todos", CPF_A, "31988880101", "", "todos"],
+        ["Beto Nome", CPF_B, "31988880102", "", "instalacao; Manutenção preventiva;"],
+        ["Caio Vazio", CPF_C, "31988880103", "", ""],
+        ["Dora Escritório", cpf("731004505"), "31988880104", "Administrativo", ""],
+        ["Eva Errada", cpf("731004506"), "31988880105", "", "Só da outra"],
+      ]), "confirmar");
+      expect(r.json).toMatchObject({ criados: 4, comErro: 1 });
+      expect(await tipos(fmtCpf(CPF_A))).toEqual(["to-inst", "to-prev"]);
+      expect(await tipos(fmtCpf(CPF_B))).toEqual(["to-inst", "to-prev"]);
+      expect(await tipos(fmtCpf(CPF_C))).toEqual([]);
+      expect(r.json.avisos.filter((a: any) => /Sem tipos_os/.test(a.avisos.join(" "))).map((a: any) => a.linha)).toEqual([4]);
+      expect(erroGravado(r, 6)).toMatch(/tipos_os “Só da outra” não existe\. Opções válidas: Instalação, Manutenção Preventiva\./);
+      // Atualizar: vazio não muda; com valor, vale a lista e o tipo inativo que a ficha guarda continua
+      await prisma.tecnico.updateMany({ where: { cpf: fmtCpf(CPF_A) }, data: { crea: null } });
+      const ana = await prisma.tecnico.findFirst({ where: { empresaId: "e1", cpf: fmtCpf(CPF_A) } });
+      await prisma.tecnico.update({ where: { id: ana.id }, data: { competencias: { connect: { id: "to-off" } } } });
+      await importar("colaboradores", csv([["nome", "cpf", "tipos_os"], ["Ana Outra", CPF_A, ""]]), "confirmar");
+      expect(await tipos(fmtCpf(CPF_A))).toEqual(["to-inst", "to-off", "to-prev"]);
+      const so = await importar("colaboradores", csv([["nome", "cpf", "tipos_os"], ["Ana Outra", CPF_A, "Instalação"]]), "confirmar");
+      expect(so.json).toMatchObject({ atualizados: 1, comErro: 0 });
+      expect(await tipos(fmtCpf(CPF_A))).toEqual(["to-inst", "to-off"]);
+      // A planilha baixada leva os ativos
+      const linhas = lerXlsx((await baixar("colaboradores", "exportar")).buf);
+      const col = linhas[0].indexOf("tipos_os");
+      expect(linhas.find((l) => l[0] === "Ana Outra")![col]).toBe("Instalação");
+    } finally {
+      await prisma.tecnico.deleteMany({});
+      await prisma.tipoOs.deleteMany({});
+    }
   });
 
   it("colaboradores: reimportar com o cargo que já foi criado não cria de novo", async () => {

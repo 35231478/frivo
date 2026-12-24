@@ -129,7 +129,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Situação">
           {ABAS.map((a) => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)} data-aba-chamados={a.id}
-              className={cn("shrink-0 h-8 px-2.5 sm:px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
+              className={cn("shrink-0 h-11 sm:h-8 px-2.5 sm:px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
               <span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.rotulo}</span>{" "}
               <span className="tabular-nums text-xs opacity-80">{contagem[a.id]}</span>
             </button>

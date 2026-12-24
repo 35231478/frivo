@@ -180,8 +180,9 @@ describe("Nova despesa: Repetir lançamento (P4, o bloco comum)", () => {
     await despesa();
     const chave = $("[data-chave-repetir]")!;
     expect(txt(chave)).toContain("Repetir lançamento?");
-    expect(chave.parentElement?.getAttribute("data-bloco")).toBe("condicao");
-    expect(txt(chave.nextElementSibling!)).toBe("Condição de pagamento");
+    const linha = chave.closest("[data-linha-repetir]")!;
+    expect(linha.parentElement?.getAttribute("data-bloco")).toBe("condicao");
+    expect(txt(linha.nextElementSibling!)).toBe("Condição de pagamento");
     await escolher(selectComOpcao("BOLETO"), "BOLETO");
     expect($('[data-encaixe="forma"]')).not.toBeNull();
 

@@ -33,7 +33,7 @@ export function CancelarChamado({ osId }: { osId: string }) {
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => { setErro(null); setAberto(true); }} data-cancelar-chamado>Cancelar chamado</Button>
+      <Button type="button" variant="outline" size="sm" className="min-h-[44px] md:min-h-0" onClick={() => { setErro(null); setAberto(true); }} data-cancelar-chamado>Cancelar chamado</Button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Cancelar o chamado" tamanho="sm">
         <div className="space-y-3" data-form-cancelar-chamado>
           <p className="text-sm text-ink-muted">A visita não será feita e a empresa será avisada.</p>
@@ -43,8 +43,8 @@ export function CancelarChamado({ osId }: { osId: string }) {
           </label>
           {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-cancelar-chamado>{erro}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Voltar</Button>
-            <Button type="button" variant="danger" onClick={cancelar} loading={enviando} data-confirmar-cancelar-chamado>Cancelar chamado</Button>
+            <Button type="button" variant="secondary" className="min-h-[44px] md:min-h-0" onClick={() => setAberto(false)}>Voltar</Button>
+            <Button type="button" variant="danger" className="min-h-[44px] md:min-h-0" onClick={cancelar} loading={enviando} data-confirmar-cancelar-chamado>Cancelar chamado</Button>
           </div>
         </div>
       </Modal>

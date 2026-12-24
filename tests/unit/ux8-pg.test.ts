@@ -27,6 +27,12 @@ vi.mock("@/lib/portal-server", async (orig) => ({
   requirePortalSession: vi.fn(async () => sessao.portal),
 }));
 
+// O Início do portal se atualiza sozinho (AtualizarSozinha usa o roteador); fora do Next não há roteador montado
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+}));
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const logar = (empresaId = "e1", permissoes: Permissoes = permissoesTotais()) => {

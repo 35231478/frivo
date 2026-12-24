@@ -232,8 +232,8 @@ function Corpo(props: ListaComprasProps) {
     })),
   ];
   const verTodo = periodo.tipo !== "todos" && <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>;
-  const vazia = temFiltro(Object.fromEntries(sp.entries()))
-    ? <SemResultado busca={sp.get("q")} acao={verTodo} />
+  const vazia = temFiltro(Object.fromEntries(sp.entries()), ["tipo"])
+    ? <SemResultado filtros={["tipo"]} busca={sp.get("q")} acao={verTodo} />
     : periodo.tipo !== "todos"
       ? <SemResultado frase={`Nenhuma compra em ${periodo.rotulo.toLowerCase()}.`} acao={verTodo} />
       : <PrimeiraVez frase="Nenhuma compra cadastrada." acao={podeCriar && <AcaoVazio rotulo="Nova compra" href={`${NOVO}COMPRA`} />} />;

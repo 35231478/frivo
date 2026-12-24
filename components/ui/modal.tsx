@@ -110,6 +110,7 @@ export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef:
  * linha embaixo, o conteúdo que rola só no meio e o rodapé preso embaixo, com uma linha em cima, o Cancelar à esquerda
  * e a ação à direita. O rodapé é a fileira de botões no fim do conteúdo (ou o que vier em `RodapeJanela`): não precisa
  * de nada em cada tela. O fundo fica travado e escurecido.
+ * Abre no alto da tela, no mesmo lugar da confirmação (components/ui/avisos.tsx).
  */
 export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena", folha = false, telaCheia = false }: ModalProps) {
   const painelRef = useRef<HTMLDivElement>(null);
@@ -122,7 +123,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
   return (
     // text-left/whitespace-normal: o modal é renderizado no lugar do botão (ex.: célula "Ações" alinhada à
     // direita e sem quebra de linha) e não pode herdar esse alinhamento
-    <div className={cn("fixed inset-0 !m-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-center sm:p-4" : telaCheia ? "" : "items-center p-4", CAMADA.modal)}
+    <div className={cn("fixed inset-0 !m-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-start sm:p-4 sm:pt-10" : telaCheia ? "" : "items-start p-4 pt-[max(1rem,var(--area-segura-topo))] sm:pt-10", CAMADA.modal)}
       role="dialog" aria-modal="true" aria-label={titulo} data-modal data-tamanho-janela={tamanhoDaJanela(tamanho)} {...(folha && { "data-folha": "" })} {...(telaCheia && { "data-tela-cheia": "" })}>
       <div className="absolute inset-0 bg-ink/40" onClick={fechar} data-fundo-janela />
       <div ref={painelRef} data-painel-modal tabIndex={-1} className={cn(

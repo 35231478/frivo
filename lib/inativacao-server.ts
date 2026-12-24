@@ -4,6 +4,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
@@ -39,17 +40,18 @@ const lista = (itens: string[], max = 3) => itens.slice(0, max).join(", ") + (it
  *   ligada a uma medição).
  * A previsão antiga (conta PREVISTO que a aprovação criava antes da Opção A, sem medição e sem
  * boleto) não bloqueia: é cancelada junto, com motivo e evento (cancelarPrevistasDoOrcamento).
- * O bloqueio por OS em execução continua como era (não é do financeiro).
+ * O bloqueio por OS em execução continua como era (não é do financeiro). A OS de garantia não segura o orçamento: ela
+ * não cobra por ele (D-35). `ignorarOsId`: a OS que está virando garantia agora.
  * `semFinanceiro`: quem cancela a venda inteira (lib/nfe/venda-da-nota-server) confere a fatura e as contas à parte e as
  * cancela antes; aqui ficam só as outras travas.
  */
-export async function impactoOrcamento(id: string, empresaId: string, op: { semFinanceiro?: boolean } = {}): Promise<Impacto | null> {
+export async function impactoOrcamento(id: string, empresaId: string, op: { semFinanceiro?: boolean; ignorarOsId?: string } = {}): Promise<Impacto | null> {
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
     select: {
       status: true, assinadoEm: true,
       contratoGerado: { select: { numero: true, status: true } },
-      ordensServico: { select: { ordemServico: { select: { numero: true, chamadoNumero: true, status: true } } } },
+      ordensServico: { select: { ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, emGarantia: true } } } },
       contasReceber: {
         where: { status: { not: "CANCELADO" }, excluidaEm: null },
         select: { id: true, numero: true, status: true, valor: true, medicaoId: true, boletoStatus: true },
@@ -85,10 +87,15 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
       avisos,
     };
   }
+  // A nota da mercadoria continua valendo na SEFAZ: sai antes, cancelada ou devolvida. No cancelar da própria nota
+  // (semFinanceiro) quem confere é ele
+  const nota = op.semFinanceiro ? null : await notaDaVendaEmAberto(empresaId, id);
+  if (nota) return { bloqueio: `${nota.rotulo} ${nota.emitida ? "está emitida: cancele ou devolva a nota" : "está em transmissão: espere a resposta da SEFAZ"} antes de cancelar.`, avisos };
   const osAtivas = o.ordensServico.map((v) => v.ordemServico).filter((os) => os.status !== "CANCELADA");
-  if (o.status === "APROVADO" && osAtivas.length) {
+  const osQueSeguram = osAtivas.filter((os) => !os.emGarantia && os.id !== op.ignorarOsId);
+  if (o.status === "APROVADO" && osQueSeguram.length) {
     return {
-      bloqueio: `Este orçamento aprovado gerou ${forma(osAtivas.length, "a", "as")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
+      bloqueio: `Este orçamento aprovado gerou ${forma(osQueSeguram.length, "a", "as")} ${lista(osQueSeguram.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
       avisos,
     };
   }
@@ -99,6 +106,17 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
   if (osAtivas.length) avisos.push(`Está vinculado ${forma(osAtivas.length, "à", "às")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. O vínculo é mantido (aparece como cancelado na OS).`);
   if (o.pedidosCompra.length) avisos.push(`Tem ${plural(o.pedidosCompra.length, "pedido de compra", "pedidos de compra")} ${forma(o.pedidosCompra.length, "vinculado", "vinculados")} (${lista(o.pedidosCompra.map((p) => p.numero))}) — ${forma(o.pedidosCompra.length, "ele não é cancelado", "eles não são cancelados")} automaticamente.`);
   return { bloqueio: null, avisos, previstasACancelar: previstas.map((c) => c.id) };
+}
+
+/** A NF-e de produto da venda que ainda vale: a caminho ou emitida, sem devolução do valor inteiro. null = nenhuma */
+async function notaDaVendaEmAberto(empresaId: string, orcamentoId: string): Promise<{ rotulo: string; emitida: boolean } | null> {
+  const notas = await prisma.notaFiscalProduto.findMany({
+    where: { empresaId, entrada: false, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] }, OR: [{ orcamentoId }, { contaReceber: { orcamentoId } }] },
+    orderBy: { numero: "asc" },
+    select: { serie: true, numero: true, status: true, valorTotal: true, devolucoes: { where: { status: "CONCLUIDO" }, select: { valorTotal: true } } },
+  });
+  const n = notas.find((x) => x.status !== "CONCLUIDO" || Math.round((Number(x.valorTotal) - x.devolucoes.reduce((s, d) => s + Number(d.valorTotal), 0)) * 100) > 0);
+  return n ? { rotulo: `A NF-e ${rotuloSerieNf(n.serie, n.numero)}`, emitida: n.status === "CONCLUIDO" } : null;
 }
 
 /** Previsão antiga do orçamento: ainda PREVISTO, sem medição e sem boleto emitido (nunca foi cobrança) */

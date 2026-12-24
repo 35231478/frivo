@@ -30,7 +30,7 @@ export function CentrosCustoTela({ titulo, voltar }: { titulo?: string; voltar?:
   return (
     <CadastroPadrao
       entidade="centros-custo" titulo={titulo} voltar={voltar} padraoCa
-      ajuda="Onde a despesa é alocada (obra, frota, administrativo): aparece em toda conta a pagar e no rateio." grupos={{ "Informações gerais": InformacoesGerais }}
+      ajuda="Receitas e despesas separadas por obra, área ou frota. Aparece em toda conta a pagar e no rateio." grupos={{ "Informações gerais": InformacoesGerais }}
       celula={(col, c) => {
         if (col === "uso") return textoDoUso(c.uso);
         if (col === "codigo") return c.codigo ? <span className="tabular-nums">{c.codigo}</span> : <span className="text-ink-subtle max-sm:hidden">—</span>;

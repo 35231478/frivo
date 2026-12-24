@@ -197,6 +197,14 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toMatch(/Último reajuste[\s\S]*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/);
   });
 
+  it("caçada V30-1: o Valor total da vigência segue o valor de agora, e não o gravado antes do reajuste", async () => {
+    logar(permissoesTotais());
+    const total = async () => (await abrir()).replace(/&nbsp;|\u00a0/g, " ").match(/Valor total da vigência[\s\S]*?R\$ ([\d.,]+)/)?.[1];
+    expect(await total()).toBe("18.000,00");
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { valorMensal: 1600 } });
+    expect(await total()).toBe("19.200,00");
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { valorMensal: 1500 } });
+  });
   it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {
     logar(SO_VER());
     const h = await abrir();

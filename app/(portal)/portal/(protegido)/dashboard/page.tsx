@@ -21,6 +21,7 @@ import { diaBR, PortalLinha, PortalSecao, PortalTitulo } from "@/components/port
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
+import { AtualizarSozinha } from "@/components/portal/atualizar-sozinha";
 import { Situacao } from "@/components/portal/equipamentos-portal";
 import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
@@ -140,6 +141,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
   return (
     <div className="space-y-6">
+      {andamento.length > 0 && <AtualizarSozinha />}
       <PortalTitulo
         titulo="Início"
         // PC-25: o nome do cliente já está no topo; aqui só a frase de boas-vindas que a empresa escreveu
@@ -191,7 +193,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                   {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                 </>}
                 direita={ultima.relatorio ? (
-                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center font-medium text-acento hover:underline max-md:min-h-[44px] max-md:pl-3" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
             </PortalSecao>
           )}

@@ -56,7 +56,7 @@ export default async function SemPermissaoPage({ searchParams }: { searchParams:
           data-ir-inicio
           className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
         >
-          <House className="w-4 h-4" aria-hidden /> Ir para o início
+          <House className="w-4 h-4" aria-hidden /> Ir para o Início
         </Link>
         {def && (
           <Link

@@ -14,6 +14,7 @@
  * nova, e ela só entra se for mais nova que a que já está lá.
  */
 import { chegadaVale } from "@/lib/tecnico/aviso-cliente";
+import { fimDaVisitaNaoConcluida } from "@/lib/os/em-curso-server";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, diaCivilDeChave, inicioHojeBR } from "@/lib/fuso";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
@@ -106,7 +107,8 @@ async function osDosTecnicos(empresaId: string, agora: Date): Promise<Map<string
     }
   };
   marcar(emAndamento, "EM_ANDAMENTO"); // em andamento tem prioridade
-  marcar(noLocal.filter((a) => chegadaVale(a.avisosCliente[0].registradoEm, a.dataAgendada && chaveDiaBR(a.dataAgendada), agora)), "NO_LOCAL");
+  const encerradas = await fimDaVisitaNaoConcluida(noLocal.map((a) => a.id));
+  marcar(noLocal.filter((a) => a.avisosCliente[0].registradoEm > (encerradas.get(a.id) ?? 0) && chegadaVale(a.avisosCliente[0].registradoEm, a.dataAgendada && chaveDiaBR(a.dataAgendada), agora)), "NO_LOCAL");
   return porTecnico;
 }
 

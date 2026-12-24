@@ -52,6 +52,15 @@ export function ordenarPorVisita(ids: readonly string[], visitas: Map<string, Re
     const d = campo === "primeiraVisita" ? v?.primeira : v?.ultima;
     return d ? d.getTime() : null;
   };
+  return ordenarPorValor(ids, valor, direcao);
+}
+
+/** Ordena os ids pela média de avaliação. Quem não tem nota fica no fim nas duas direções; no empate, a ordem que veio. */
+export function ordenarPorAvaliacao(ids: readonly string[], medias: ReadonlyMap<string, { media: number | null }>, direcao: "asc" | "desc"): string[] {
+  return ordenarPorValor(ids, (id) => medias.get(id)?.media ?? null, direcao);
+}
+
+function ordenarPorValor(ids: readonly string[], valor: (id: string) => number | null, direcao: "asc" | "desc"): string[] {
   const sinal = direcao === "asc" ? 1 : -1;
   return ids
     .map((id, i) => ({ id, i, v: valor(id) }))
