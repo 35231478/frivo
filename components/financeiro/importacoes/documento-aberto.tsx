@@ -148,7 +148,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
     try {
       const { ok, d } = await postar(`/api/contas-pagar/importacoes/${doc.id}/anexar`, { contaId: l.id, tipo: l.tipo });
       if (!ok) { toast(d.erro ?? "Não foi possível anexar. Tente de novo.", "erro"); return; }
-      toast(`Arquivo anexado na conta ${l.numero}.`);
+      toast(d.boleto ? `Arquivo e boleto na conta ${l.numero}.` : `Arquivo anexado na conta ${l.numero}.`);
       setBuscando(null);
       if (editar) { router.push(enderecoComPainel(hrefDaConta(l.tipo, l.id), l.tipo === "RECEITA" ? "receber" : "pagar")); router.refresh(); return; }
       resolvidos([doc.id]);

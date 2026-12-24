@@ -50,6 +50,7 @@ import {
   automacaoDoDocumento, contraparteDaLeitura, lerArquivoDaFila, leituraReceitaDe, motivoNaoGravarSozinha, tipoSugerido,
   type FiltroTipo, type TipoLancamentoFila,
 } from "@/lib/importacoes/lancamentos";
+import { boletoLido } from "@/lib/importacoes/boleto-lido";
 import { observacaoDaConta } from "@/lib/importacoes/pagina-lancamento";
 import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
 import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
@@ -550,6 +551,8 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   if (!receita && o.semFolha && categoriaId && (await categoriasDeFolha(empresaId)).includes(categoriaId)) throw new ErroFila(MSG_FOLHA, 403);
   const cliente = receita ? await prisma.cliente.findFirst({ where: { id: det.cliente?.id ?? regra?.contraparteId ?? "", empresaId }, select: { id: true, cpfCnpj: true } }) : null;
   if (receita && !cliente) throw new ErroFila(MSG_SEM_CLIENTE, 409);
+  // O boleto lido fica na conta, para copiar na hora de pagar e para o mesmo boleto ser reconhecido se chegar de novo
+  const boleto = receita ? null : boletoLido(det.leitura, dados.valor);
   const varios = det.leitura?.pagina ? await temVariosLancamentos(empresaId, id) : false;
   const observacao = observacaoDaConta(det.nome, det.leitura?.pagina, varios), competencia = det.leitura?.dataEmissao ?? dados.vencimento;
   return prisma.$transaction(async (tx) => {
@@ -571,7 +574,8 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
       entrada: {
         fornecedorId: f?.id ?? null, favorecido: f?.nome ?? det.leitura?.fornecedorNome?.trim() ?? "", fornecedorCnpj: f?.documento ?? det.leitura?.fornecedorDocumento ?? null,
         descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: competencia,
-        contaBancariaId, categoriaId, centroCustoId, observacao, criadoPorId: usuarioId,
+        contaBancariaId, categoriaId, centroCustoId, observacao, criadoPorId: usuarioId, codigoReferencia: det.leitura?.numeroDocumento ?? null,
+        boleto, chaveNfe: det.leitura?.chaveNfe ?? null, formaPagamento: boleto ? "BOLETO" : null,
       },
     });
     await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: conta.id, tipo: det.tipoLancamento } });
