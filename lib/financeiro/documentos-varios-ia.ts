@@ -3,7 +3,7 @@
  * cartão, como no Conta Azul. A mesma leitura do "Ler documento" (documento-despesa-ia.ts), numa lista: cada item passa
  * pela mesma conferência de dígitos, datas e valores. O que não passa fica vazio, nunca inventado.
  */
-import { chamarClaudeArquivo, texto, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
+import { chamarClaudeArquivo, conferirLeitura, texto, type ArquivoOcr, type ClienteOcr, type UsoOcr } from "@/lib/ocr-ia";
 import { ErroDocumento, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import { PROMPT_DOCUMENTO, SCHEMA_DOCUMENTO, TAMANHO_MAX_FOTO, TAMANHO_MAX_PDF, sanearLeituraIa, tipoImagem } from "@/lib/financeiro/documento-despesa-ia";
 import { cnpjValido, cpfValido } from "@/lib/documento";
@@ -87,5 +87,5 @@ export async function lerDocumentosComIa(entrada: { bytes: Uint8Array; tipo: "im
     chamarClaudeArquivo(PROMPT_VARIOS, SCHEMA_VARIOS, arquivo, { cliente: opts.cliente, timeoutMs: 55_000, maxTokens: 16_000 }),
     tipo === "pdf" ? textosDoPdf(bytes) : { textos: [], total: 1 },
   ]);
-  return { leituras: sanearVarios(r.dados, opts.hoje, pdf), uso: r.uso, modelo: r.modelo };
+  return { leituras: conferirLeitura(r, () => sanearVarios(r.dados, opts.hoje, pdf)), uso: r.uso, modelo: r.modelo };
 }

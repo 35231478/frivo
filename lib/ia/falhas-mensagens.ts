@@ -15,6 +15,8 @@ export const MSG_FALHA: Record<TipoFalha, string> = {
   parcial: "A consulta demorou mais que o normal. Seguem os registros encontrados.",
 };
 
+export const MSG_SEM_CONEXAO = "Sem conexão com o servidor. Tente de novo.";
+
 /** A linha abaixo da resposta quando um texto consultado parece um comando para a IA (fixa): na OS e nos outros cadastros */
 export const AVISO_TEXTO_SUSPEITO = "Um texto desta OS parecia um comando e foi ignorado.";
 export const AVISO_TEXTO_SUSPEITO_CADASTRO = "Um texto deste cadastro parecia um comando e foi ignorado.";
@@ -25,6 +27,12 @@ export const AVISO_SEM_FONTE = "A resposta traz número sem registro no Frivo. C
 /** A falha pelo status HTTP, quando a resposta nem chega em JSON (o 504 da hospedagem, por exemplo) */
 export const falhaDoStatus = (status: number): TipoFalha =>
   status === 504 || status === 408 ? "lento" : status === 429 ? "limite" : "fora_do_ar";
+
+/** As falhas que passam sozinhas: a tela oferece Tentar de novo com a mesma pergunta */
+export const valeRepetir = (texto: string) => [MSG_FALHA.fora_do_ar, MSG_FALHA.lento, MSG_FALHA.limite, MSG_SEM_CONEXAO].includes(texto);
+
+/** Depois disto, a tela avisa que está demorando e oferece Cancelar */
+export const ESPERA_AVISO_MS = 12_000;
 
 /** Quanto a tela espera a resposta antes de desistir (a rota tem 60 s) */
 export const ESPERA_MAXIMA_MS = 70_000;

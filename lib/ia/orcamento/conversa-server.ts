@@ -8,8 +8,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { inicioMesBR } from "@/lib/fuso";
 import { ErroIA, LIMITE_POR_HORA, MODELO_IA, custoUsd, perguntasNaUltimaHora, type Uso } from "@/lib/ia/assistente";
+import { avisarLimiteIa, conferirLimiteIa } from "@/lib/ia/limite-server";
 import {
   INSTRUCOES_ORCAMENTO, contextoDoOrcamento, lerResposta, montarMensagens,
   type DocParaPergunta, type MensagemIA, type SegmentoIA,
@@ -17,8 +17,6 @@ import {
 import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
 import { garantirArquivoIa, textoDaPlanilha } from "@/lib/ia/orcamento/documentos-server";
 
-/** Teto de gasto da IA por mês, por empresa, quando a empresa não definiu o dela (US$) */
-export const LIMITE_MENSAL_PADRAO_USD = Number(process.env.IA_LIMITE_MENSAL_USD) || 50;
 /** Mensagens do histórico que a tela recebe */
 const HISTORICO_NA_TELA = 200;
 /** Por chamada: documentos grandes demoram a ser lidos na primeira pergunta */
@@ -29,8 +27,6 @@ export type ClienteIAOrcamento = Pick<Anthropic, "beta" | "files">;
 
 // Textos da tela sem falar de IA nem da chave (regra do Edione, a mesma do "Ler documento"); o motivo técnico vai a ia_uso
 export const MSG_LIMITE_HORA = `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.`;
-export const msgLimiteMes = (limite: number) =>
-  `A empresa chegou ao limite de gasto deste mês (US$ ${limite.toFixed(2).replace(".", ",")}). Fale com o administrador.`;
 export const MSG_INDISPONIVEL = "Indisponível no momento. Tente de novo mais tarde.";
 
 /** O erro da pergunta: a mensagem é a da tela; `motivo` é o técnico, que fica só em ia_uso */
@@ -38,27 +34,11 @@ export class ErroConversa extends ErroIA {
   constructor(message: string, status: number, public motivo: string) { super(message, status); }
 }
 
-/** O gasto da empresa com a IA no mês corrente (Brasília), somado em ia_uso (o chat do topo e o orçamento) */
-export async function gastoDoMes(empresaId: string, agora: Date = new Date()): Promise<number> {
-  const r = await prisma.iaUso.aggregate({
-    where: { empresaId, criadoEm: { gte: inicioMesBR(agora), lt: inicioMesBR(agora, 1) } }, _sum: { custoUsd: true },
-  });
-  return Number(r._sum.custoUsd ?? 0);
-}
-
-/** O teto da empresa (Configurações) ou o padrão */
-export async function limiteMensal(empresaId: string): Promise<number> {
-  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { iaLimiteMensalUsd: true } });
-  const v = c?.iaLimiteMensalUsd == null ? null : Number(c.iaLimiteMensalUsd);
-  return v != null && v >= 0 ? v : LIMITE_MENSAL_PADRAO_USD;
-}
-
 /** Pode perguntar agora? null = pode; senão a mensagem e o status */
 export async function conferirLimites(empresaId: string, usuarioId: string): Promise<{ erro: string; status: number } | null> {
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return { erro: MSG_LIMITE_HORA, status: 429 };
-  const [gasto, limite] = await Promise.all([gastoDoMes(empresaId), limiteMensal(empresaId)]);
-  if (gasto >= limite) return { erro: msgLimiteMes(limite), status: 429 };
-  return null;
+  const limite = await conferirLimiteIa(empresaId);
+  return limite ? { erro: limite, status: 429 } : null;
 }
 
 const paraTela = (m: { id: string; papel: string; texto: string; citacoes: Prisma.JsonValue; criadoEm: Date }): MensagemIA => ({
@@ -202,5 +182,7 @@ export async function registrarUsoOrcamento(d: {
     });
   } catch (e) {
     console.error("[ia-orcamento] não foi possível registrar o uso:", e instanceof Error ? e.message : e);
+    return;
   }
+  if (d.resultado?.custoUsd) await avisarLimiteIa(d.empresaId);
 }

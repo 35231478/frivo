@@ -107,7 +107,7 @@ export function FrivoIA() {
 
   useEffect(() => {
     if (!aberto || estado) return;
-    fetch("/api/ia/chat").then((r) => r.json()).then((d) => setEstado({ disponivel: !!d.disponivel, ferramentas: d.ferramentas ?? [] }))
+    fetch("/api/ia/chat").then((r) => r.json()).then((d) => setEstado({ disponivel: !!d.disponivel, ferramentas: d.ferramentas ?? [], limite: d.limite }))
       .catch(() => setEstado({ disponivel: false, ferramentas: [] }));
   }, [aberto, estado]);
 

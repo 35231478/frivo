@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { registrarUso, type ClienteIA, type RespostaIA } from "@/lib/ia/assistente";
+import { ErroIA, registrarUso, type ClienteIA, type RespostaIA } from "@/lib/ia/assistente";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
@@ -133,6 +134,8 @@ export async function atualizarResumoDaOs(
   const marca = marcaDoResumo(dados);
   if (!resumoPrecisaRefazer(os, marca)) return "em-dia";
   if (!op.cliente && !process.env.ANTHROPIC_API_KEY) return "sem-ia";
+  // Limite de gasto do mês: o resumo fica como está e é refeito na primeira abertura depois que o mês virar
+  if (await conferirLimiteIa(empresaId, { automatica: true })) return "sem-ia";
 
   // O uso da IA fica no registro: de quem concluiu ou, sem pessoa (o link do cliente), de quem abriu a OS
   const ctx = { empresaId, usuarioId: op.usuarioId ?? os.criadoPorId, permissoes: {} as Permissoes };
@@ -150,7 +153,7 @@ export async function atualizarResumoDaOs(
       return n.count ? "refeito" as const : "em-dia" as const;
     } catch (e) {
       console.error("[os-resumo-ia] não refez o resumo:", e instanceof Error ? e.message : e);
-      await registrarUso({ ctx, pergunta, erro: e instanceof Error ? e.message : "erro", duracaoMs: Date.now() - inicio }).catch(() => {});
+      await registrarUso({ ctx, pergunta, erro: e instanceof Error ? e.message : "erro", gasto: e instanceof ErroIA ? e.gasto : undefined, duracaoMs: Date.now() - inicio }).catch(() => {});
       return "erro" as const;
     }
   })();

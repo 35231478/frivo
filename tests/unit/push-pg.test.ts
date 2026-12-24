@@ -190,7 +190,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
     // A34: o administrador trata as ocorrências (ligadas de fábrica)
-    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "IA_LIMITE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
     // Ocorrências desligadas: o tipo some das preferências
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasLigadas: false } });
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("OCORRENCIA");

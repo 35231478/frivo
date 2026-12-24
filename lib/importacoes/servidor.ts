@@ -39,6 +39,7 @@ import { descricaoDaLeituraReceita } from "@/lib/financeiro/documento-receita";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, MAX_LOTE_LINHAS, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
@@ -205,6 +206,8 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
   // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
   if (!usuarioId) return gravar([], MSG_LER_NA_FILA);
   if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar([], "Foto maior que 5 MB. Preencha à mão.");
+  const limite = await conferirLimiteIa(empresaId);
+  if (limite) return gravar([], limite);
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar([], "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[importações] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
@@ -216,7 +219,7 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
     const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
     if (!conhecido) console.error("[importacoes] leitura falhou:", e);
     const status = conhecido ? e.status : 502;
-    await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", duracaoMs: Date.now() - inicio });
+    await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", gasto: e instanceof ErroOcr || e instanceof ErroDocumento ? e.gasto : undefined, duracaoMs: Date.now() - inicio });
     const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
     return gravar([], status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
   }
