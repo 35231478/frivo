@@ -19,6 +19,7 @@ import { orcamentoParaOFormulario } from "@/lib/orcamentos/inicial-server";
 import { copiaDoOrcamento } from "@/lib/orcamentos/copia";
 import { tituloDoFormulario } from "@/lib/orcamentos/venda";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { limiteDeDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { chaveHojeBR } from "@/lib/fuso";
 import { NovaVendaOuContrato } from "@/components/contratos/nova-venda-contrato";
 import { dadosDoNovoContrato } from "@/lib/contratos/novo-server";
@@ -43,6 +44,7 @@ export default async function NovoOrcamentoPage({
   // Sem permissão de criar: volta para a lista (o botão "Novo orçamento" já fica oculto; a API também recusa)
   if (!pode(session.user.permissoes, "orcamentos", "criar", session.user.role)) redirect("/orcamentos");
   const empresaId = session.user.empresaId;
+  const limiteDesconto = await limiteDeDesconto(session.user.id, session.user.role);
   const dadosVenda = await vendaParaOFormulario(empresaId, { vendedorId: session.user.id ?? null, podeTrocar: pode(session.user.permissoes, "orcamentos", "trocarVendedor", session.user.role) });
   // Frente F, item 1: "Clonar orçamento" (Mais ações do orçamento) → o construtor abre com a cópia, editável; o cliente e o
   // local podem mudar antes de criar. O original é da empresa e do escopo da pessoa ("Ver só os próprios"); fora disso,
@@ -61,7 +63,7 @@ export default async function NovoOrcamentoPage({
       });
       return (
         <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-          <OrcamentoForm mode="novo" venda={dadosVenda} {...dados} inicial={copia} copiaDe={{ id: original.inicial.id, codigo: original.inicial.codigo }} />
+          <OrcamentoForm mode="novo" venda={dadosVenda} limiteDesconto={limiteDesconto} {...dados} inicial={copia} copiaDe={{ id: original.inicial.id, codigo: original.inicial.codigo }} />
         </ProtegerSaida>
       );
     }
@@ -96,7 +98,7 @@ export default async function NovoOrcamentoPage({
     const destinatarioInicial = dados.destinatarioInicial && retorno.unidadeId ? { ...dados.destinatarioInicial, unidadeId: retorno.unidadeId } : dados.destinatarioInicial;
     return (
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
+        <OrcamentoForm mode="novo" venda={dadosVenda} limiteDesconto={limiteDesconto} vendaInicial={vendaInicial} itemInicial={itemInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
       </ProtegerSaida>
     );
   }
@@ -105,5 +107,5 @@ export default async function NovoOrcamentoPage({
   const soVenda = !conversaWhatsapp && !osVisivel && !origemVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
     && empresaTemModulo(await modulosDesligados(empresaId), "contratos");
   const contrato = soVenda ? await dadosDoNovoContrato(session.user) : null;
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} limiteDesconto={limiteDesconto} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
 }

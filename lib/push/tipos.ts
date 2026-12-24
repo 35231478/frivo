@@ -19,7 +19,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -67,6 +67,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "ORCAMENTO_DESCONTO", rotulo: "Desconto para aprovar", dica: "Orçamento acima do limite de desconto (quem aprova) e desconto aprovado ou recusado (quem pediu).", podeReceber: (q) => escritorio(q) && (["aprovarDesconto", "criar", "editar"] as const).some((a) => p(q, "orcamentos", a)) },
   { id: "FATURA_APROVADA", rotulo: "Fatura aprovada pelo cliente", dica: "O cliente aprovou a fatura pelo link ou pelo portal. O próximo passo é a nota ou o pedido de compra.", podeReceber: (q) => escritorio(q) && p(q, "financeiro", "medicoes") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "PAGAMENTO_RECEBIDO", rotulo: "Pagamento recebido", dica: "Boleto pago no banco ou recebimento registrado por outra pessoa. Tocar abre a conta.", podeReceber: (q) => escritorio(q) && veReceber(q) },
@@ -318,6 +319,23 @@ export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: 
   return {
     titulo: `Orçamento ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
     corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link."),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+
+/** O orçamento passou do limite de desconto do perfil: para quem aprova */
+export function msgDescontoPedido(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null; desconto: string }): MensagemPush {
+  return {
+    titulo: `Desconto para aprovar: ${a.codigo}`,
+    corpo: juntar(a.cliente, a.quem ? `${a.quem} pediu ${a.desconto}.` : `Pedido de ${a.desconto}.`),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+/** A decisão, para quem pediu */
+export function msgDescontoDecidido(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null; aprovado: boolean; motivo?: string | null }): MensagemPush {
+  return {
+    titulo: `Desconto ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
+    corpo: juntar(a.cliente, a.quem ? `por ${a.quem}` : null, a.aprovado ? null : curto(a.motivo, 100)),
     url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
   };
 }

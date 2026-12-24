@@ -21,6 +21,8 @@ import { msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { ErroLimiteDesconto, reavaliarDesconto, retratoDoDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { LABELS_STATUS_ORCAMENTO } from "@/lib/utils";
@@ -103,6 +105,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (novo === "ENVIADO" && diaCivilPassou(existente.validadeEm)) {
       return NextResponse.json({ erro: msgEnvioVencido(existente.status) }, { status: 400 });
     }
+    const desconto = novo === "ENVIADO" ? travaDoDesconto(existente) : null;
+    if (desconto) return NextResponse.json({ erro: desconto }, { status: 409 });
     // Cancelar = inativar o orçamento: mesma regra do botão (exige "excluir" e não pode ter virado contrato/financeiro)
     if (novo === "CANCELADO") {
       if (!pode(session.user!.permissoes, "orcamentos", "excluir", session.user!.role))
@@ -114,6 +118,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     const atualizado = await prisma.$transaction(async (tx) => {
      // O que o cliente recebeu fica guardado antes de voltar a rascunho
      if (novo === "RASCUNHO") await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
+     if (novo === "ENVIADO" && !(await tx.orcamento.count({ where: { id, ...ONDE_DESCONTO_LIVRE } }))) return null;
      const o = await tx.orcamento.update({
       where: { id },
       data: {
@@ -131,6 +136,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
      if (novo === "CANCELADO") await reabrirRetornosDe(tx, empresaId, { orcamentoId: id });
      return o;
     });
+    if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
     if (novo === "CANCELADO") await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(empresaId, { id, codigo: existente.codigo }, session.user!.id));
     await registrarEvento({
       empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: session.user!.id,
@@ -271,11 +277,16 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (!g.ok) return g.resposta;
     data.clienteId = g.id ?? "";
   }
+  const quem = { id: session.user!.id, role: session.user!.role };
   if (aprovada) {
+    const dinheiroAntes = await retratoDoDesconto(prisma, id);
     const r = await editarVendaAprovada({
       empresaId, usuarioId: session.user!.id, id, versao, dados, valores, clienteId: data.clienteId,
-      unidadeId: destino(data.unidadeId, existente.unidadeId), registrar: registrarPreco,
-    });
+      unidadeId: destino(data.unidadeId, existente.unidadeId),
+      // A venda já fechada não volta a aguardar: acima do limite, a edição não salva
+      registrar: async (tx) => { await registrarPreco(tx); await reavaliarDesconto(tx, { empresaId, orcamentoId: id, quem, antes: dinheiroAntes, vendaAprovada: true }); },
+    }).catch((e) => { if (e instanceof ErroLimiteDesconto) return e; throw e; });
+    if (r instanceof ErroLimiteDesconto) return NextResponse.json({ erro: r.message }, { status: 403 });
     // Outra pessoa editou enquanto isso: diz quem e pergunta, como no rascunho
     if (!r.ok && r.mudou) {
       const { quem, oque } = await quemEditouOrcamento(id);
@@ -291,6 +302,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (agora.status !== existente.status || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
     const antes = await retratoDoOrcamento(tx, id);
+    const dinheiroAntes = await retratoDoDesconto(tx, id);
     if (reabre) await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
@@ -320,7 +332,9 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     const comCampos = await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
     // Nenhum campo do histórico mudou: fica só quem editou e quando, para o aviso de edição ao mesmo tempo
     if (!comCampos && Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
-    return o;
+    // Mudou itens ou desconto: acima do limite de quem salva, volta a aguardar aprovação
+    const desconto = await reavaliarDesconto(tx, { empresaId, orcamentoId: id, quem, antes: dinheiroAntes });
+    return desconto.atualizadoEm ? tx.orcamento.findUniqueOrThrow({ where: { id } }) : o;
   }).catch((e) => { if (e instanceof NumeroEmUso) return e; throw e; });
   if (atualizado instanceof NumeroEmUso) return erroNoCampo("codigo", atualizado.message, 409);
   if (!atualizado) {

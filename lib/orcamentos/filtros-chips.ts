@@ -4,12 +4,13 @@
  * servidor monta o `where` com a mesma regra. Regra pura: a lista, a planilha e os testes usam a mesma.
  */
 import { ETAPAS_CICLO, LABELS_ETAPA, whereEtapa, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
+import { ROTULO_DESCONTO, situacaoDoDesconto, type SituacaoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 /** O Frivo trabalha só em real: o chip Moeda existe (igual ao Field) e tem uma opção */
 export const MOEDAS = [{ value: "BRL", label: "Real (R$)" }] as const;
 export const MOEDA_PADRAO = "BRL";
 
-export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "vendedorId", "catalogo"] as const;
+export const PARAMS_CHIPS = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "vendedorId", "catalogo", "desconto"] as const;
 export type ParamChip = (typeof PARAMS_CHIPS)[number];
 
 /** "a,b,,c" → ["a","b","c"] (sem repetidos e sem vazios) */
@@ -29,6 +30,9 @@ export function lerCatalogo(v: string | null | undefined): { servicos: string[];
   const l = lerLista(v), dos = (letra: string) => l.filter((x) => x.startsWith(`${letra}-`)).map((x) => x.slice(2)).filter(Boolean);
   return { servicos: dos("s"), produtos: dos("p") };
 }
+
+/** O desconto que passou do limite do perfil (lib/orcamentos/aprovacao-desconto) */
+export const OPCOES_DESCONTO = (Object.keys(ROTULO_DESCONTO) as SituacaoDesconto[]).map((s) => ({ value: s, label: ROTULO_DESCONTO[s] }));
 
 /** As situações do chip, na ordem do ciclo */
 export const OPCOES_SITUACOES = ETAPAS_CICLO.map((e) => ({ value: e, label: LABELS_ETAPA[e] }));
@@ -57,6 +61,8 @@ export function condicoesChips(sp: Partial<Record<ParamChip, string | undefined>
   if (autores.length) c.push({ criadoPorId: { in: autores } });
   const vendedores = lerLista(sp.vendedorId);
   if (vendedores.length) c.push({ vendedorId: { in: vendedores } });
+  const descontos = lerLista(sp.desconto).filter((d) => situacaoDoDesconto(d));
+  if (descontos.length) c.push({ descontoAprovacao: { in: descontos } });
   // Produto/Serviço (como no Conta Azul): com qualquer um dos itens escolhidos
   const { servicos, produtos } = lerCatalogo(sp.catalogo);
   if (servicos.length || produtos.length) c.push({ OR: [

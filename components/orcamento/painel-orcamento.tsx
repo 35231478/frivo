@@ -22,6 +22,8 @@ import {
   type AbaOrcamento, type ModoPainelOrcamento,
 } from "@/lib/orcamentos/painel";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
+import { ItensMenuDesconto, RodapeDesconto, useDecidirDesconto, type DescontoNaTela } from "@/components/orcamento/decidir-desconto";
+import { travaDaLinha } from "@/lib/orcamentos/acoes-da-lista";
 
 const ModoCtx = createContext<ModoPainelOrcamento>("direto");
 
@@ -56,6 +58,8 @@ export interface DadosTopo {
   contatos?: { nome: string; principal: boolean }[];
   /** Venda com data (aprovada, ainda se envia ao cliente) */
   venda?: boolean;
+  /** O desconto que passou do limite do perfil (aguardando, aprovado ou recusado) */
+  desconto?: DescontoNaTela | null;
 }
 
 /**
@@ -155,6 +159,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
         </nav>
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
         <RodapeClienteAprovou topo={topo} />
+        <RodapeDesconto id={topo.id} codigo={topo.codigo} desconto={topo.desconto ?? null} />
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
@@ -196,11 +201,13 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
-  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
+  const trava = travaDaLinha(topo);
+  const decidir = useDecidirDesconto(topo);
+  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda, trava);
   // Aprovado não reabre: o caminho é virar venda (que se edita) ou clonar
   const motivoLapis = topo.etapa === "APROVADO" && motivoEditar
     ? (venda ? "Editar a venda aprovada pede Orçamentos › Editar e Aprovar." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
-  const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
+  const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar"), travaDesconto: trava });
   const [aprovando, setAprovando] = useState(false);
 
   async function chamar(url: string, init: RequestInit, ok: string) {
@@ -285,8 +292,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
           gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
           {(f) => (
             <>
-              <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
-              <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f}>Abrir o link do cliente</ItemMenu>
+              <ItensMenuDesconto desconto={topo.desconto ?? null} decidir={decidir} fechar={f} />
+              <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Gerar PDF ou imprimir</ItemMenu>
+              <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Abrir o link do cliente</ItemMenu>
               {/* Frente F, item 1: um orçamento novo com o conteúdo deste, para o mesmo cliente ou para outro cliente ou local */}
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
                 desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
@@ -315,6 +323,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         </button>
       </div>
       {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} />}
+      {decidir.janela}
     </header>
   );
 }

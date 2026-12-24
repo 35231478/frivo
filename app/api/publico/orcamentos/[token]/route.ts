@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 /**
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       enviadoEm: true, visualizadoEm: true, assinadoEm: true, assinadoPor: true, recusadoEm: true,
       prazoExecucao: true, formaPagamento: true, garantiaServico: true, garantiaPecas: true, naoIncluso: true, normas: true,
       totalServicos: true, totalProdutos: true, totalGeral: true, descontoServicos: true, tipoDescontoServicos: true,
-      descontoProdutos: true, tipoDescontoProdutos: true, descontosPavimento: true, issAliquota: true,
+      descontoProdutos: true, tipoDescontoProdutos: true, descontosPavimento: true, issAliquota: true, descontoAprovacao: true,
       empresa: {
         select: {
           nome: true, nomeFantasia: true, cnpj: true, email: true, telefone: true, celular: true,
@@ -46,11 +47,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (orcamento.status === "CANCELADO") {
     return NextResponse.json({ erro: "Orçamento cancelado" }, { status: 410 });
   }
+  // Desconto à espera de aprovação: nada vai ao cliente
+  if (travaDoDesconto(orcamento)) return NextResponse.json({ erro: "Orçamento em revisão" }, { status: 409 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
 
   const sessao = await auth().catch(() => null);
   await registrarVisualizacao(orcamento, { empresaIdSessao: sessao?.user?.empresaId ?? null, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") });
 
-  const { id: _id, empresaId: _e, clienteId: _c, ...publico } = orcamento;
+  const { id: _id, empresaId: _e, clienteId: _c, descontoAprovacao: _d, ...publico } = orcamento;
   return NextResponse.json({ ...publico, etapa: etapaCiclo(orcamento) });
 }

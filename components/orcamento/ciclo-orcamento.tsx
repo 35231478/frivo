@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2 } from "lucide-react";
+import { BellRing, CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2, ShieldCheck, ShieldQuestion, ShieldX } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { motivoDoEvento, mudancasDoEvento } from "@/lib/orcamentos/historico-campos";
 import {
@@ -23,6 +23,7 @@ const ICONE_EVENTO: Record<string, typeof Circle> = {
   LEMBRETE_EMAIL: BellRing, VISUALIZADO: Eye, APROVADO: CheckCircle2, RECUSADO: XCircle, STATUS: ArrowRightLeft, PRECO_TABELA: Tag, VENDEDOR: UserRound,
   // Parte 18e
   MARCADORES: Tags, CONTRATANTE: Building2,
+  DESCONTO_PEDIDO: ShieldQuestion, DESCONTO_APROVADO: ShieldCheck, DESCONTO_RECUSADO: ShieldX, DESCONTO_LIBERADO: ShieldCheck,
 };
 
 /** Pílula da etapa do ciclo (lista e tela) */

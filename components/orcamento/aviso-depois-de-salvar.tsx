@@ -21,7 +21,7 @@ export function AvisoDepoisDeSalvar({ orcamentoId }: { orcamentoId: string }) {
       const bruto = sessionStorage.getItem(chave(orcamentoId));
       if (bruto) { sessionStorage.removeItem(chave(orcamentoId)); aviso = JSON.parse(bruto); }
     } catch { aviso = null; }
-    if (aviso?.msg) toast(aviso.msg, aviso.tipo === "erro" ? "erro" : "sucesso");
+    if (aviso?.msg) toast(aviso.msg, aviso.tipo);
   }, [orcamentoId]);
   return null;
 }

@@ -19,8 +19,9 @@ import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
 import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
-import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
@@ -56,6 +57,8 @@ export default async function OrcamentoPublicoPage({
   if (!orcamento) notFound();
   // SEG-12: cancelado, o link mostra só "cancelado" (nada do cliente nem dos valores)
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
+  // Desconto acima do limite sem aprovação: nem o link nem o PDF saem, para ninguém
+  if (travaDoDesconto(orcamento)) return <OrcamentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 

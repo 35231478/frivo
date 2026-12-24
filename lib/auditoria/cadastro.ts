@@ -20,6 +20,7 @@ export function separarPreco(entidade: EntidadeCadastro, mudancas: readonly stri
 const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: string }[] = [
   { key: "perfilAcessoId", label: "Perfil de acesso", relacao: "perfilAcesso" },
   { key: "exigirDoisFatores", label: "Exigir verificação em duas etapas", formato: "simnao" },
+  { key: "limiteDesconto", label: "Limite de desconto", formato: "percentual" },
   { key: "regraPercentual", label: "Ajuste da tabela", formato: "percentual" },
   { key: "regraAplicaEm", label: "O ajuste vale para" },
   { key: "vigenciaInicio", label: "Data de início", formato: "data" },

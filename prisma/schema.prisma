@@ -1488,6 +1488,8 @@ model Usuario {
   interacoesCliente      InteracaoCliente[]
   orcamentosCriados      Orcamento[]                 @relation("OrcamentoCriador")
   orcamentosVendidos     Orcamento[]                 @relation("OrcamentoVendedor")
+  descontosPedidos       Orcamento[]                 @relation("OrcamentoDescontoPedidoPor")
+  descontosDecididos     Orcamento[]                 @relation("OrcamentoDescontoDecididoPor")
   osVendidas             OrdemServico[]              @relation("OsVendedor")
   medicoesVendidas       Medicao[]                   @relation("MedicaoVendedor")
   contratosVendidos      Contrato[]                  @relation("ContratoVendedor")
@@ -5438,6 +5440,17 @@ model Orcamento {
   /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
   /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
   descontosPavimento      Json?             @map("descontos_pavimento")
+  /// Desconto acima do limite do perfil (lib/orcamentos/aprovacao-desconto): AGUARDANDO | APROVADO | RECUSADO; nulo = nunca
+  /// precisou. Os percentuais são sobre a soma dos itens a preço de tabela. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  descontoAprovacao       String?           @map("desconto_aprovacao")
+  descontoPedidoPct       Decimal?          @map("desconto_pedido_pct") @db.Decimal(7, 4)
+  /// Até quanto foi aprovado: a edição que não passa disso não pede de novo
+  descontoAprovadoPct     Decimal?          @map("desconto_aprovado_pct") @db.Decimal(7, 4)
+  descontoPedidoPorId     String?           @map("desconto_pedido_por_id")
+  descontoPedidoEm        DateTime?         @map("desconto_pedido_em")
+  descontoDecididoPorId   String?           @map("desconto_decidido_por_id")
+  descontoDecididoEm      DateTime?         @map("desconto_decidido_em")
+  descontoMotivo          String?           @map("desconto_motivo")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
@@ -5518,6 +5531,8 @@ model Orcamento {
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   empresa            Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  descontoPedidoPor   Usuario?             @relation("OrcamentoDescontoPedidoPor", fields: [descontoPedidoPorId], references: [id], onDelete: SetNull)
+  descontoDecididoPor Usuario?             @relation("OrcamentoDescontoDecididoPor", fields: [descontoDecididoPorId], references: [id], onDelete: SetNull)
   cliente            Cliente               @relation("OrcamentoCliente", fields: [clienteId], references: [id])
   /// Parte 18e: o Contratante (o cliente que contrata e paga o serviço feito em outro; vazio = o próprio cliente)
   contratanteId      String?               @map("contratante_id")
@@ -5586,6 +5601,7 @@ model Orcamento {
   @@index([contaBancariaId])
   natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
   @@index([naturezaId])
+  @@index([empresaId, descontoAprovacao])
   @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
@@ -8580,6 +8596,9 @@ model PerfilAcesso {
   permissoes    Json
   /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
   exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
+  /// Limite de desconto no orçamento, em % (lib/orcamentos/aprovacao-desconto). Nulo = sem limite; acima dele, o orçamento
+  /// espera quem tem Orçamentos › Aprovar desconto. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  limiteDesconto    Decimal?     @map("limite_desconto") @db.Decimal(5, 2)
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 

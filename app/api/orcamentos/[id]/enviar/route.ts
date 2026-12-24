@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { buildPublicUrl, buildMailtoLink } from "@/lib/orcamento-helpers";
@@ -9,6 +10,7 @@ import { emailConfigAtiva, enviarOrcamento } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { bloqueioEnvio } from "@/lib/orcamentos/ciclo";
+import { ONDE_DESCONTO_LIVRE } from "@/lib/orcamentos/aprovacao-desconto";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
@@ -51,12 +53,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // A venda aprovada continua aprovada: enviar o pedido de venda não reabre a negociação
   const venda = orcamento.status === "APROVADO";
   const atualizado = await prisma.orcamento.update({
-    where: { id },
+    // O desconto pode ter voltado a aguardar entre a leitura e aqui
+    where: { id, ...(!venda && ONDE_DESCONTO_LIVRE) },
     data: {
       ...(!venda && { status: "ENVIADO" }),
       enviadoEm: orcamento.enviadoEm ?? new Date(),
     },
-  });
+  }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
+  if (!atualizado) return NextResponse.json({ erro: "O orçamento mudou agora há pouco. Atualize a página." }, { status: 409 });
 
   const origem = new URL(req.url).origin;
   const publicUrl = buildPublicUrl(orcamento.tokenPublico, origem);

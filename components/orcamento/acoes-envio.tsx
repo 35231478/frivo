@@ -23,6 +23,8 @@ interface AcoesEnvioProps {
   jaEnviadoPorEmail?: boolean;
   /** Venda com data: aprovada, vai como pedido de venda */
   venda?: boolean;
+  /** O desconto acima do limite ainda sem aprovação: nada sai */
+  travaDesconto?: string | null;
 }
 
 
@@ -32,7 +34,7 @@ interface AcoesEnvioProps {
  * cliente abre o link. Só compartilha (varredura 16/12, CO-07): Editar, PDF, Reabrir e a resposta do
  * cliente por fora ficam no topo do orçamento.
  */
-export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false, venda = false }: AcoesEnvioProps) {
+export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false, venda = false, travaDesconto = null }: AcoesEnvioProps) {
   const router = useRouter();
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
@@ -97,7 +99,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
 
   // Enviar: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
   const { pode } = usePermissoes();
-  const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"), venda);
+  const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"), venda, travaDesconto);
 
   return (
     <div className="space-y-3" data-acoes-envio>

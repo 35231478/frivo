@@ -31,6 +31,8 @@ interface TotaisBlocoProps {
   rotuloTotal?: string;
   /** Custo e margem (só para quem tem "Orçamentos › Ver custo e margem") */
   margem?: React.ReactNode;
+  /** Acima do limite de desconto do perfil: o que acontece ao salvar */
+  aviso?: React.ReactNode;
 }
 
 const pct = (v: number) => `${String(v).replace(".", ",")}%`;
@@ -41,7 +43,7 @@ const pct = (v: number) => `${String(v).replace(".", ",")}%`;
  * interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
-  totais: t, desconto, onDesconto, descontoPavimentos = 0, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
+  totais: t, desconto, onDesconto, descontoPavimentos = 0, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem, aviso,
 }: TotaisBlocoProps) {
   const [aberta, setAberta] = useState(false);
   const idConta = useId();
@@ -60,6 +62,7 @@ export function TotaisBloco({
             </div>
           )}
         </div>
+        {aviso}
         {descontoPavimentos > 0 && (
           <p className="text-xs text-ink-muted" data-desconto-dos-pavimentos>
             Pavimentos com desconto de {formatarMoeda(descontoPavimentos)}. O desconto da venda vale sobre o restante.

@@ -11,6 +11,7 @@
  * é sempre exato (não depende de uma rotina rodar).
  */
 import { diaCivilPassou } from "@/lib/fuso";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 export type EtapaCiclo =
   | "RASCUNHO" | "ENVIADO" | "VISUALIZADO" | "APROVADO" | "RECUSADO" | "EXPIRADO" | "CANCELADO" | "CONVERTIDO";
@@ -92,12 +93,14 @@ export const msgEnvioVencido = (status: string) => (status === "RASCUNHO" ? MSG_
 
 /**
  * Por que a proposta não pode ser enviada agora (null = pode): encerrado (aprovado, cancelado,
- * convertido) ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra. A venda aprovada
+ * convertido), desconto à espera de aprovação ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra. A venda aprovada
  * (com a data da venda) vai ao cliente como pedido de venda, sem mudar de situação.
  */
-export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null }, agora: Date = new Date()): string | null {
+export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null; descontoAprovacao?: string | null }, agora: Date = new Date()): string | null {
   if (o.status === "APROVADO" && o.dataVenda) return null;
   if (o.status === "APROVADO" || o.status === "CANCELADO" || o.status === "CONVERTIDA") return MSG_ENVIO_ENCERRADO;
+  const desconto = travaDoDesconto(o);
+  if (desconto) return desconto;
   if (diaCivilPassou(o.validadeEm ?? null, agora)) return msgEnvioVencido(o.status);
   return null;
 }
@@ -274,6 +277,11 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Leva G: preço que veio da tabela do cliente alterado por quem tem a permissão, com o motivo no detalhe
   PRECO_TABELA: "Preço de tabela alterado",
   VENDEDOR: "Vendedor trocado",
+  // Limite de desconto do perfil (lib/orcamentos/aprovacao-desconto)
+  DESCONTO_PEDIDO: "Desconto enviado para aprovação",
+  DESCONTO_APROVADO: "Desconto aprovado",
+  DESCONTO_RECUSADO: "Desconto recusado",
+  DESCONTO_LIBERADO: "Desconto voltou ao limite",
   // Venda aprovada editada (sem nota e sem recebimento) e orçamento aprovado que virou venda
   VENDA_EDITADA: "Venda editada",
   VENDA_CRIADA: "Venda criada",

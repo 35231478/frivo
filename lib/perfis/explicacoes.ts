@@ -60,6 +60,7 @@ export const EXPLICACAO_ACAO: Record<string, string> = {
   "estoque.aprovarContagem": "Abre a contagem, confere as diferenças em valor, aprova ou pede recontagem.",
   "compras.gerenciar": "Cria, edita e cancela pedidos de compra.",
   "orcamentos.aprovar": "Registra a aprovação que o cliente deu por telefone ou mensagem.",
+  "orcamentos.aprovarDesconto": "Libera ou recusa o orçamento que passou do limite de desconto do perfil.",
   "orcamentos.verCusto": "Mostra o custo, o lucro e a margem. Nunca aparece para o cliente.",
   "orcamentos.alterarPrecoTabela": "Muda o preço que vem da tabela do cliente. Pede o motivo.",
   "orcamentos.trocarVendedor": "Passa o orçamento para outro vendedor. Pede o motivo.",

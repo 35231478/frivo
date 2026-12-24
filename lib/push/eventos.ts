@@ -23,10 +23,11 @@ import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosCom
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
 import { chaveDiaBR, ehDiaCivil, partesBR } from "@/lib/fuso";
 import { baixarAvisosResolvidos } from "@/lib/notificacoes/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
@@ -609,6 +610,32 @@ export async function notificarRespostaOrcamento(empresaId: string, orcamentoId:
   const resposta = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId: o.id, empresaId, tipo: o.status === "APROVADO" ? "APROVADO" : "RECUSADO" }, orderBy: { criadoEm: "desc" }, select: { id: true } });
   return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `orcamento:${o.id}:${o.status}${resposta ? `:${resposta.id}` : ""}`,
     mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
+}
+
+const SELECT_AVISO_DESCONTO = {
+  id: true, codigo: true, descontoAprovacao: true, descontoPedidoPct: true, descontoMotivo: true, descontoPedidoPorId: true,
+  cliente: { select: { nome: true, nomeFantasia: true } }, descontoPedidoPor: { select: { nome: true } }, descontoDecididoPor: { select: { nome: true } },
+} as const;
+/** O evento que gerou o aviso existe (a gravação valeu) e o orçamento ainda está na situação dele */
+async function descontoDoAviso(empresaId: string, orcamentoId: string, eventoId: string) {
+  if (!(await prisma.orcamentoEvento.count({ where: { id: eventoId, orcamentoId, empresaId } }))) return null;
+  return prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: SELECT_AVISO_DESCONTO });
+}
+/** Orçamento acima do limite de desconto: avisa quem aprova (menos quem pediu). Um aviso por pedido */
+export async function notificarDescontoPedido(empresaId: string, orcamentoId: string, eventoId: string) {
+  const o = await descontoDoAviso(empresaId, orcamentoId, eventoId);
+  if (!o || o.descontoAprovacao !== "AGUARDANDO") return null;
+  const quem = await quemSao(empresaId, await usuariosDaEmpresa(empresaId));
+  const aprovam = [...quem].filter(([id, q]) => id !== o.descontoPedidoPorId && pode(q.permissoes, "orcamentos", "aprovarDesconto", q.role ?? undefined)).map(([id]) => id);
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_DESCONTO", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: aprovam, chave: `orcamento:${o.id}:DESCONTO:${eventoId}`,
+    mensagem: msgDescontoPedido({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), quem: o.descontoPedidoPor?.nome, desconto: `${pctBR(o.descontoPedidoPct)} de desconto` }) });
+}
+/** O desconto foi aprovado ou recusado: avisa quem pediu */
+export async function notificarDescontoDecidido(empresaId: string, orcamentoId: string, eventoId: string) {
+  const o = await descontoDoAviso(empresaId, orcamentoId, eventoId);
+  if (!o?.descontoPedidoPorId || (o.descontoAprovacao !== "APROVADO" && o.descontoAprovacao !== "RECUSADO")) return null;
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_DESCONTO", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: [o.descontoPedidoPorId], chave: `orcamento:${o.id}:DESCONTO:${eventoId}`,
+    mensagem: msgDescontoDecidido({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), quem: o.descontoDecididoPor?.nome, aprovado: o.descontoAprovacao === "APROVADO", motivo: o.descontoMotivo }) });
 }
 
 /** PC2-13: o cliente pediu ajuste pelo link. Um aviso por pedido (o mesmo orçamento pode receber mais de um) */

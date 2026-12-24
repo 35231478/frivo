@@ -1,6 +1,7 @@
 /** Regras das ações da linha na lista de Orçamentos e vendas (puras: a tela mostra o motivo, o servidor confere de novo) */
 import { editaReabrindo } from "@/lib/orcamentos/reabrir";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
+import { travaDoDesconto, type SituacaoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 export interface LinhaNegociacao {
   id: string; codigo: string; tokenPublico: string; status: string; etapa: EtapaCiclo;
@@ -8,7 +9,11 @@ export interface LinhaNegociacao {
   venda: boolean;
   /** Proposta de contrato: não vira venda avulsa */
   proposta: boolean;
+  /** O desconto acima do limite: a situação e por que esta pessoa não decide (null = sem desconto a decidir) */
+  desconto?: { situacao: SituacaoDesconto; naoDecide: string | null } | null;
 }
+/** Por que nada sai para o cliente (null = sai) */
+export const travaDaLinha = (l: Pick<LinhaNegociacao, "desconto">) => travaDoDesconto({ descontoAprovacao: l.desconto?.situacao });
 type Pode = { editar: boolean; aprovar: boolean };
 
 const SEM_EDITAR = "Sem permissão para editar orçamentos.";
@@ -24,6 +29,8 @@ export function motivoEditarNaLista(l: LinhaNegociacao, p: Pode): string | null 
 /** Por que o orçamento ainda não vira venda (null = vira): o rascunho e o aprovado abrem na venda, já preenchidos */
 export function motivoCriarVenda(l: LinhaNegociacao, p: Pode): string | null {
   if (!p.editar) return SEM_EDITAR;
+  const trava = travaDaLinha(l);
+  if (trava) return trava;
   if (l.proposta) return "Proposta de contrato: use Gerar contrato.";
   if (!p.aprovar) return "Registrar venda pede a permissão Orçamentos › Aprovar.";
   return l.etapa === "RASCUNHO" || l.etapa === "APROVADO" ? null : "Registre a aprovação do cliente antes de criar a venda.";

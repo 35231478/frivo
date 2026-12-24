@@ -12,6 +12,7 @@ import { getPortalSession } from "@/lib/auth-portal";
 import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 /** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
 function naoResponde(status: string) {
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
+  if (orcamento.status !== "ENVIADO" || travaDoDesconto(orcamento)) return naoResponde(travaDoDesconto(orcamento) ? "" : orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) { // validade é dia civil: aprova até o fim do dia (Brasília)
     return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
   }
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const aprovadoPorContatoId = await contatoQueAprovou(sessaoPortal?.user, orcamento);
 
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO" },
+    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
     data: {
       status: "APROVADO",
       assinadoEm: new Date(),
