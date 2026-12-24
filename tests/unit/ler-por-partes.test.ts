@@ -81,6 +81,13 @@ describe("lerPorPartes: a ficha com muitas relações em leituras que saem junta
     expect(f.mock.calls[0][0]).toBe(pequeno);
   });
 
+  it("com uma ida por parte, cada relação sai numa leitura própria", async () => {
+    const args = { where: { id: "os1" }, select: { id: true, cliente: { select: { nome: true } }, tipoOs: { select: { nome: true } }, atividades: { select: { titulo: true } } } };
+    const f = vi.fn(async (a: any) => ler(REG, a));
+    expect(await lerPorPartes(args, f, 1)).toEqual(ler(REG, args));
+    expect(f.mock.calls.map(([a]) => relacoes(a))).toEqual([1, 1, 1]);
+  });
+
   it("lista: cada registro costurado com o dele", async () => {
     const f = async (a: any) => ler([REG, { ...REG, id: "os2", cliente: { id: "c2", nome: "Escola" } }], a);
     expect(await lerPorPartes(ARGS, f)).toEqual(await f(ARGS));

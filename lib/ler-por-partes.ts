@@ -50,16 +50,16 @@ function no(args: Obj, relacoes: Record<string, unknown>, soId: boolean): Obj {
 }
 
 /** Reparte o nó: a 1ª parte leva os campos do registro; as outras, só o `id` e um pedaço das relações. */
-export function repartir(args: Obj): Obj[] {
+export function repartir(args: Obj, limite = IDAS_POR_PARTE): Obj[] {
   const { mapa, relacoes } = relacoesDe(args);
-  if (relacoes.reduce((n, k) => n + idasDe(mapa[k]), 0) <= IDAS_POR_PARTE) return [args];
+  if (relacoes.reduce((n, k) => n + idasDe(mapa[k]), 0) <= limite) return [args];
   const grupos: { rel: Record<string, unknown>; idas: number }[] = [];
   const pesadas: Record<string, unknown>[] = [];
   for (const k of relacoes) {
     const idas = idasDe(mapa[k]);
     // Relação que sozinha passa do limite: repartida por dentro, uma parte por pedaço
-    if (idas > IDAS_POR_PARTE && ehObj(mapa[k])) { for (const p of repartir(mapa[k] as Obj)) pesadas.push({ [k]: p }); continue; }
-    const cabe = grupos.find((g) => g.idas + idas <= IDAS_POR_PARTE);
+    if (idas > limite && ehObj(mapa[k])) { for (const p of repartir(mapa[k] as Obj, limite)) pesadas.push({ [k]: p }); continue; }
+    const cabe = grupos.find((g) => g.idas + idas <= limite);
     if (cabe) { cabe.rel[k] = mapa[k]; cabe.idas += idas; } else grupos.push({ rel: { [k]: mapa[k] }, idas });
   }
   // Os campos do registro vão com o primeiro grupo leve; sem nenhum, numa parte própria
@@ -94,8 +94,9 @@ function comoPedido(valor: unknown, args: unknown): unknown {
   return r;
 }
 
-export async function lerPorPartes<A extends object, R>(args: A, ler: (args: A) => Promise<R>): Promise<R> {
-  const partes = repartir(args as Obj);
+/** `idasPorParte`: menor (1 = cada relação numa leitura) para um registro com poucas relações, lido a cada gravação. */
+export async function lerPorPartes<A extends object, R>(args: A, ler: (args: A) => Promise<R>, idasPorParte = IDAS_POR_PARTE): Promise<R> {
+  const partes = repartir(args as Obj, idasPorParte);
   if (partes.length === 1) return ler(args);
   const lidas = await Promise.all(partes.map((p) => ler(p as A)));
   try {
