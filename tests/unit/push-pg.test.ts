@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { chaveHojeBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_push_${process.pid}`;
@@ -307,6 +308,8 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     process.env.CRON_SECRET = "segredo-teste";
     expect((await rota("api/cron/push", "GET")).status).toBe(401);
     expect((await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer errado" })).status).toBe(401);
+    // Meio-dia de hoje em Brasília: a repetição da esquecida só sai depois das 7 h, e o teste não depende da hora em que roda
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${chaveHojeBR()}T15:00:00Z`) });
     const r = await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer segredo-teste" });
     expect(r).toMatchObject({ status: 200, json: { ok: true, ligado: true, empresas: 2 } });
     // a da outra empresa saiu (para o técnico e o dono dela); a da e1 já tinha saído no teste anterior, mas HOJE é outro
@@ -316,6 +319,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer segredo-teste" });
     expect(recebidos()).toEqual([]);
     delete process.env.CRON_SECRET;
+    vi.useRealTimers();
   });
 
   /* ───────── Aceite ───────── */

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
-import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
+import { OS_DE_PE, marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
 import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO } from "@/lib/utils";
@@ -37,7 +37,7 @@ export default async function EtapasComPrazoPage({
   await marcarPrazosVencidos(empresaId);
 
   // auditoria 05/12, O1: o mesmo escopo "Ver só os próprios" da lista de OS (COM-1)
-  const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session.user)) };
+  const where: any = { ordemServico: comEscopo({ empresaId, ...OS_DE_PE }, filtroOrdens(session.user)) };
   // DSH-02: "Vence hoje" (o número do Painel) é o prazo ativo com a etapa vencendo hoje; os demais são o status gravado
   if (status === STATUS_VENCE_HOJE) Object.assign(where, { status: "ATIVO", etapas: { some: whereEtapaVenceHoje(new Date()) } });
   // Situação que não existe (endereço antigo ou digitado): a lista abre sem ela, em vez da página de erro

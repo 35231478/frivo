@@ -39,6 +39,23 @@ export const estaLida = (l: { corpo: string | null; lidoEm: Date | string | null
 /** Só caminho do próprio sistema vira link ("//outro.site" e endereço completo não) */
 export const caminhoInterno = (url: string | null | undefined) => (url && /^\/(?!\/)/.test(url) ? url : null);
 
+/** As telas em que o registro vem no endereço depois do "?" (a pendência técnica, a conversa, a conta) */
+const REGISTRO_NA_BUSCA: Record<string, string> = { "/ocorrencias": "id", "/atendimento": "c", "/financeiro/contas-receber": "conta" };
+
+/**
+ * O registro que está aberto na tela, no formato do endereço dos avisos: "/ordens/abc", "/ocorrencias?id=abc". Lista e
+ * página sem registro = null (abrir a lista de OS não dá baixa em nada).
+ */
+export function registroAberto(caminho: string, busca = ""): string | null {
+  const naBusca = REGISTRO_NA_BUSCA[caminho];
+  if (naBusca) {
+    const id = new URLSearchParams(busca).get(naBusca);
+    return id && /^[\w-]{1,60}$/.test(id) ? `${caminho}?${naBusca}=${id}` : null;
+  }
+  const m = /^\/(ordens|orcamentos|financeiro\/faturas)\/([\w-]{1,60})$/.exec(caminho);
+  return m && !["nova", "novo", "etapas"].includes(m[2]) ? caminho : null;
+}
+
 const SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 

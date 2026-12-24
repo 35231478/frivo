@@ -145,7 +145,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       foi = true;
       if (video) {
         setAndamento(0);
-        const falhou = await enviarVideo(data.id, novoEnvio(video), setAndamento).catch(() => MSG_VIDEO_DESLIGADO);
+        const falhou = await enviarVideo(data.id, novoEnvio(video), setAndamento, undefined, true).catch(() => MSG_VIDEO_DESLIGADO);
         if (falhou) { router.push(`/portal/chamados/${data.id}?video=faltou`); router.refresh(); return; }
       }
       router.push(`/portal/chamados/${data.id}`);

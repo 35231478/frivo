@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { quemSao } from "@/lib/push/servidor";
 import { tiposDaEmpresa } from "@/lib/push/tipos-server";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { POR_VEZ, caminhoInterno, estaLida, paginaVazia, type AbaNotificacoes, type PaginaNotificacoes } from "@/lib/notificacoes/regras";
 
 export interface DonoDoSino { empresaId: string; usuarioId: string }
@@ -79,6 +80,54 @@ export async function marcarNotificacao(dono: DonoDoSino, m: { id?: string; lida
     select: { id: true },
   });
   return 1;
+}
+
+/**
+ * A pessoa abriu o registro por qualquer caminho (a lista, a Agenda, a busca): os avisos dela sobre ele contam como lidos.
+ * Antes o número do sino só baixava tocando no próprio aviso. Vale o endereço exato e as abas dele ("/ordens/abc?aba=…").
+ */
+export async function lerAvisosDoRegistro(dono: DonoDoSino, registro: string, agora: Date = new Date()): Promise<number> {
+  const r = await prisma.pushEnvio.updateMany({
+    where: {
+      empresaId: dono.empresaId, usuarioId: dono.usuarioId, ...NAO_LIDA,
+      OR: [{ url: registro }, { url: { startsWith: `${registro}${registro.includes("?") ? "&" : "?"}` } }],
+    },
+    data: { lidoEm: agora },
+  });
+  return r.count;
+}
+
+/** Até quando olhar para trás à procura de aviso já resolvido */
+const DIAS_RESOLVIDOS = 30;
+/** Uma rodada por vez: num sino com meses de atraso, o resto baixa na conferência seguinte */
+const MAX_POR_RODADA = 500;
+const idDaChave = (chave: string) => chave.split(":")[1] ?? "";
+
+/**
+ * O que outra pessoa já resolveu sai do número de todos: o impedimento retomado, a solicitação triada e a atividade que
+ * não está mais esquecida. Lê a situação de agora (não depende de quem resolveu nem por qual tela) e só marca como lido:
+ * o aviso continua na lista. Roda junto da conferência das esquecidas (lib/push/eventos), no máximo a cada 5 minutos.
+ */
+export async function baixarAvisosResolvidos(empresaId: string, esquecidas: ReadonlySet<string>, agora: Date = new Date()): Promise<number> {
+  try {
+    const abertos = await prisma.pushEnvio.findMany({
+      where: {
+        empresaId, ...NAO_LIDA, criadoEm: { gte: new Date(agora.getTime() - DIAS_RESOLVIDOS * 86_400_000) },
+        OR: [{ chave: { startsWith: "impedimento:" } }, { chave: { startsWith: "portal:" } }, { chave: { startsWith: "esquecida:" } }],
+      },
+      distinct: ["chave"], select: { chave: true }, orderBy: { criadoEm: "asc" }, take: MAX_POR_RODADA,
+    });
+    if (!abertos.length) return 0;
+    const ids = (prefixo: string) => [...new Set(abertos.filter((a) => a.chave.startsWith(prefixo)).map((a) => idDaChave(a.chave)))];
+    const [pausas, solicitacoes] = await Promise.all([
+      prisma.atividadePausa.findMany({ where: { empresaId, id: { in: ids("impedimento:") }, fim: null }, select: { id: true } }),
+      prisma.ordemServico.findMany({ where: { empresaId, id: { in: ids("portal:") }, ...SOLICITACAO_PENDENTE }, select: { id: true } }),
+    ]);
+    const dePe = new Set([...pausas, ...solicitacoes].map((x) => x.id));
+    const chaves = abertos.map((a) => a.chave).filter((c) => !(c.startsWith("esquecida:") ? esquecidas : dePe).has(idDaChave(c)));
+    if (!chaves.length) return 0;
+    return (await prisma.pushEnvio.updateMany({ where: { empresaId, ...NAO_LIDA, chave: { in: chaves } }, data: { lidoEm: agora } })).count;
+  } catch (e) { if (!semColuna(e)) console.error("[sino] avisos resolvidos", (e as Error)?.name); return 0; }
 }
 
 /** A mensagem do chat foi apagada: o aviso dela, no sino de quem recebeu, deixa de mostrar o texto (e deixa de contar). */

@@ -18,13 +18,13 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const MSG_VIDEO_PAROU = "O vídeo parou no meio. Confira a internet e toque em Tentar de novo.";
 
 /** Envia (ou continua). Devolve null quando terminou, ou a mensagem do que deu errado */
-export async function enviarVideo(osId: string, e: EnvioDeVideo, andamento: (porcento: number) => void, pausaMs = 1500): Promise<string | null> {
+export async function enviarVideo(osId: string, e: EnvioDeVideo, andamento: (porcento: number) => void, pausaMs = 1500, naAbertura = false): Promise<string | null> {
   const partes = Math.max(1, Math.ceil(e.arquivo.size / VIDEO_PARTE_BYTES));
   let recomecou = false;
   while (e.proxima < partes) {
     const n = e.proxima;
     andamento(Math.round((n / partes) * 100));
-    const q = new URLSearchParams({ envio: e.envio, parte: String(n), partes: String(partes), nome: e.arquivo.name });
+    const q = new URLSearchParams({ envio: e.envio, parte: String(n), partes: String(partes), nome: e.arquivo.name, ...(naAbertura && { abertura: "1" }) });
     let r: Response | null = null;
     for (let t = 1; t <= TENTATIVAS && !r; t++) {
       r = await fetch(`/api/portal/chamados/${encodeURIComponent(osId)}/video?${q}`, {

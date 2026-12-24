@@ -31,7 +31,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 const SELECT_AVISO = {
-  id: true, empresaId: true, tipo: true, descricao: true, responsaveis: true,
+  id: true, empresaId: true, tipo: true, descricao: true, responsaveis: true, criadoPorId: true,
   cliente: { select: { nome: true, nomeFantasia: true } },
   equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } },
 } as const;
@@ -42,10 +42,10 @@ function tituloDe(o: { descricao: string; equipamento: Parameters<typeof rotuloD
 }
 
 /** Um push às pessoas da ocorrência (a chave não repete para a mesma pessoa) */
-async function pushDa(id: string, motivo: string, chave: string, usuarios?: string[]) {
+async function pushDa(id: string, motivo: string, chave: string, usuarios?: string[], menosQuemRegistrou = false) {
   const o = await prisma.pmocOcorrencia.findUnique({ where: { id }, select: SELECT_AVISO });
   if (!o?.tipo) return;
-  const para = usuarios ?? o.responsaveis;
+  const para = (usuarios ?? o.responsaveis).filter((u) => !menosQuemRegistrou || u !== o.criadoPorId);
   if (!para.length) return;
   await enviarPush({
     empresaId: o.empresaId, tipo: "OCORRENCIA", alcance: "pessoal", usuarios: para, chave,
@@ -53,9 +53,9 @@ async function pushDa(id: string, motivo: string, chave: string, usuarios?: stri
   });
 }
 
-/** O push da abertura (depois da resposta; nunca lança) */
+/** O push da abertura (depois da resposta; nunca lança). Quem registrou já sabe: não recebe o próprio aviso */
 export function avisarAbertura(id: string): void {
-  agendarPush(() => pushDa(id, "Nova pendência", `ocorrencia-aberta:${id}`));
+  agendarPush(() => pushDa(id, "Nova pendência", `ocorrencia-aberta:${id}`, undefined, true));
 }
 
 /* ───────── a rotina diária ───────── */

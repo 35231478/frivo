@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { atualizarSino } from "@/lib/ui/sino";
+import { EVENTO_NAO_LIDAS, atualizarSino } from "@/lib/ui/sino";
 import { paginaVazia, type AbaNotificacoes, type PaginaNotificacoes } from "@/lib/notificacoes/regras";
 
 const gravar = (corpo: unknown) => fetch("/api/notificacoes", {
@@ -40,6 +40,30 @@ export function useNotificacoes(aba: AbaNotificacoes, inicial?: PaginaNotificaco
     setPagina(null);
     void recarregar();
   }, [recarregar]);
+
+  // Chegou aviso (ou outra pessoa resolveu um) com a lista aberta: relê o começo e mantém o que já foi carregado abaixo
+  const porLer = useRef<number | null>(null);
+  porLer.current = pagina?.naoLidas ?? null;
+  useEffect(() => {
+    const aoContar = async (e: Event) => {
+      if (porLer.current === null || (e as CustomEvent<number>).detail === porLer.current) return;
+      const minha = vez.current;
+      try {
+        const d = await ler();
+        if (minha !== vez.current) return;
+        setPagina((p) => {
+          if (!p) return d;
+          const corte = d.itens.at(-1);
+          // Do que estava carregado fica só o que vem depois do começo relido
+          const resto = corte ? p.itens.slice(p.itens.findIndex((i) => i.id === corte.id) + 1).filter((i) => !d.itens.some((x) => x.id === i.id)) : [];
+          const temResto = !!corte && p.itens.some((i) => i.id === corte.id) && resto.length > 0;
+          return temResto ? { ...d, itens: [...d.itens, ...resto], temMais: p.temMais } : d;
+        });
+      } catch { /* sem rede: a próxima leitura do sino tenta de novo */ }
+    };
+    window.addEventListener(EVENTO_NAO_LIDAS, aoContar);
+    return () => window.removeEventListener(EVENTO_NAO_LIDAS, aoContar);
+  }, [ler]);
 
   const carregarMais = async () => {
     const ultima = pagina?.itens.at(-1);

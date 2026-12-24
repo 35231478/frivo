@@ -32,6 +32,9 @@ export async function marcarPrazosVencidos(empresaId: string) {
   });
 }
 
+/** A OS cancelada não tem mais etapa a cumprir: não conta nem aparece na lista de etapas */
+export const OS_DE_PE = { status: { not: "CANCELADA" } } as const satisfies Prisma.OrdemServicoWhereInput;
+
 /** Etapa vencida e ainda não marcada: o mesmo critério de `marcarPrazosVencidos`, sem gravar */
 const etapaVencida = (agora: Date): Prisma.OsPrazoEtapaWhereInput => ({
   OR: [{ status: "ATRASADA" }, { status: "EM_ANDAMENTO", prazoLimite: { lt: agora } }],
@@ -48,7 +51,7 @@ export const whereEtapaVenceHoje = (agora: Date): Prisma.OsPrazoEtapaWhereInput 
  * de marcar: o prazo com etapa vencida conta como atrasado, mesmo antes de alguém abrir a lista de etapas.
  */
 export async function contarPrazosDoPainel(empresaId: string, escopoOs: Prisma.OrdemServicoWhereInput, comCompras: boolean, agora = new Date()) {
-  const daOs = { ordemServico: comEscopo({ empresaId } as Prisma.OrdemServicoWhereInput, escopoOs) };
+  const daOs = { ordemServico: comEscopo({ empresaId, ...OS_DE_PE } as Prisma.OrdemServicoWhereInput, escopoOs) };
   const [prazosVencidos, etapasVencendoHoje, pedidosPendentes] = await Promise.all([
     prisma.osPrazo.count({ where: { ...daOs, OR: [{ status: "ATRASADO" }, { status: "ATIVO", etapas: { some: etapaVencida(agora) } }] } }),
     prisma.osPrazoEtapa.count({ where: { ...whereEtapaVenceHoje(agora), osPrazo: { ...daOs, status: "ATIVO", etapas: { none: etapaVencida(agora) } } } }),
@@ -66,12 +69,12 @@ export async function contarAlertasPrazos(empresaId: string, escopoOs: Prisma.Or
   const fimHoje = new Date(inicioHojeBR(agora, 1).getTime() - 1); // fim do dia em Brasília
 
   const [prazosVencidos, etapasVencendoHoje, pedidosPendentes, atendimentosAtraso, chamadosPortal, atendimento] = await Promise.all([
-    prisma.osPrazo.count({ where: { ordemServico: comEscopo({ empresaId } as Prisma.OrdemServicoWhereInput, escopoOs), status: "ATRASADO" } }),
+    prisma.osPrazo.count({ where: { ordemServico: comEscopo({ empresaId, ...OS_DE_PE } as Prisma.OrdemServicoWhereInput, escopoOs), status: "ATRASADO" } }),
     prisma.osPrazoEtapa.count({
       where: {
         status: "EM_ANDAMENTO",
         prazoLimite: { gte: agora, lte: fimHoje },
-        osPrazo: { ordemServico: comEscopo({ empresaId } as Prisma.OrdemServicoWhereInput, escopoOs), status: "ATIVO" },
+        osPrazo: { ordemServico: comEscopo({ empresaId, ...OS_DE_PE } as Prisma.OrdemServicoWhereInput, escopoOs), status: "ATIVO" },
       },
     }),
     prisma.pedidoCompraInterno.count({

@@ -111,7 +111,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ id: outro.id, repetido: true });
   }
   await apagarPartes(empresaId, clientId, partes);
-  agendarPush(() => notificarRespostaPortal(empresaId, os.id, `video-${anexoId}`, "Enviou um vídeo"));
+  // O vídeo que veio junto da abertura não avisa de novo: o "Chamado novo" acabou de sair
+  if (q.get("abertura") !== "1") agendarPush(() => notificarRespostaPortal(empresaId, os.id, `video-${anexoId}`, "Enviou um vídeo"));
   return NextResponse.json({ id: anexoId }, { status: 201 });
 }
 
