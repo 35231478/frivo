@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Percent, X } from "lucide-react";
+import { X } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
@@ -85,7 +85,7 @@ export function MargemView(p: MargemViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-margem>
-      <CabecalhoRelatorio id="margem" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
+      <CabecalhoRelatorio id="margem" titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-margem>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Período" dica="A receita pela competência das contas, como a DRE; os custos pela data do consumo, da atividade ou da despesa." />

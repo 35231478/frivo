@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Download, FileUp, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AcoesDaPagina } from "@/components/ui/acoes-da-pagina";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
@@ -64,7 +65,11 @@ const textoUso = (u?: UsoCategoria) => (u && partesDoUso(u).join(" · ")) || "Se
  * embaixo, coladas na tabela, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
  * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
-export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean } = {}) {
+export function PlanoCategorias({ abrirPadrao = false, noTopo }: {
+  abrirPadrao?: boolean;
+  /** Os botões na linha do título da página (components/ui/acoes-da-pagina); em Configurações, na barra da lista */
+  noTopo?: boolean;
+} = {}) {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
   // As categorias já usadas: o Excluir pede a nova categoria
@@ -169,7 +174,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
           <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
         </CaixaPesquisa>
         </div>
-        <div className="flex gap-2 sm:ml-auto shrink-0">
+        <AcoesDaPagina noTopo={noTopo}>
           {/* No celular, só o Cadastrar fica à vista: planilha e categorias padrão vão para o ⋮ */}
           <BaixarPlanilha entidade="categorias-financeiras" className="hidden sm:inline-flex" />
           {podeCriar && <span className="hidden sm:contents"><ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} /></span>}
@@ -199,8 +204,8 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               )}
             </MenuAcoes>
           </span>
-          <GavetaImportacao entidade="categorias-financeiras" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => void carregar()} />
-        </div>
+        </AcoesDaPagina>
+        <GavetaImportacao entidade="categorias-financeiras" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => void carregar()} />
       </div>
 
       {/* Receita / Despesa / A classificar: em blocos da mesma largura, colados na tabela */}

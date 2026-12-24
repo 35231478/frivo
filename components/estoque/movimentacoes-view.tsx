@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO, type OrigemExtrato, type TipoExtrato } from "@/lib/estoque/regras";
@@ -42,7 +41,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-movimentacoes>
-      <CabecalhoRelatorio id="movimentacoes-estoque" icone={<ArrowLeftRight className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
+      <CabecalhoRelatorio id="movimentacoes-estoque" titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-movimentacoes>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />

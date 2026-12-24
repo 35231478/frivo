@@ -9,7 +9,7 @@ import {
 } from "@/lib/utils";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
+import { CalendarCheck, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
@@ -97,7 +97,6 @@ export default async function MedicoesPage({
       {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
       <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><FileBarChart className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Faturas</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 relative">

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
+import { BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
@@ -173,7 +173,6 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     <div className="space-y-3" data-lista-competencia>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><CalendarRange className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Competência</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">

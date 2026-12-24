@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { BASE_ANALISE } from "@/lib/financeiro/analise-categorias";
@@ -73,7 +72,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-categorias-mes>
-      <CabecalhoRelatorio id="categorias-mensal" icone={<BarChart3 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
+      <CabecalhoRelatorio id="categorias-mensal" titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />

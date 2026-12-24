@@ -45,7 +45,8 @@ export function MaisDoRelatorio({ aberto, alternar }: { aberto: boolean; alterna
 export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
   id: string;
-  icone: ReactNode; titulo: string;
+  /** Só nos relatórios do operacional; no financeiro o título vem sozinho, como no Conta Azul */
+  icone?: ReactNode; titulo: string;
   /** Uma linha curta embaixo do título (menos de 110 caracteres) */
   sub?: ReactNode;
   /** O texto da ⓘ do título */
@@ -71,7 +72,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
     <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap max-md:gap-2" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
       <div className={cn("flex items-start gap-3 max-md:gap-2 max-md:items-center min-w-0 max-md:w-full", !mais && TITULO_RECOLHIDO)}>
         {!semVolta && <VoltaDoRelatorio />}
-        <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>
+        {icone && <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>}
         <div className="min-w-0 max-md:flex-1">
           <TituloComEstrela id={id} nome={titulo} salvar={!semSalvar}>
             <h1 className="page-title flex items-center gap-2">{titulo}{ajuda && <Dica texto={ajuda} />}</h1>
