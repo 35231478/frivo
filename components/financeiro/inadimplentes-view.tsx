@@ -308,6 +308,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                             <span className="text-ink-muted mr-2">{p.numero}</span>{p.descricao}
                           </Link>
                           {p.semNota && <span className="block text-xs text-atencao-texto" data-sem-nota>{SEM_NOTA}</span>}
+                          {p.emailDevolvido && <span className="block text-xs text-atencao-texto" data-email-devolvido>{EMAIL_DEVOLVIDO}</span>}
                           {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span></td>
@@ -373,6 +374,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                             </Link>
                             <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span></span>
                             {p.semNota && <span className="block text-xs text-atencao-texto">{SEM_NOTA}</span>}
+                            {p.emailDevolvido && <span className="block text-xs text-atencao-texto">{EMAIL_DEVOLVIDO}</span>}
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
                             <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>
                           </div>
@@ -429,6 +431,7 @@ type RemetenteLembrete = { empresa: string; pix: string | null; emailAtivo?: boo
 
 /** A fatura que venceu antes de a nota sair */
 const SEM_NOTA = "Fatura sem NFS-e";
+const EMAIL_DEVOLVIDO = "E-mail devolvido";
 
 type Acao =
   | { tipo: "lembrete" | "renegociar"; cliente: ClienteInadimplente; /** Só estas contas (sem isso, todas as do cliente) */ contas?: string[] }

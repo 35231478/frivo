@@ -11,6 +11,7 @@
  */
 import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
+import { JA_SAIU } from "@/lib/email-devolvido";
 import { soEmUso } from "@/lib/rotinas/servidor";
 import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
 import { partesBR } from "@/lib/fuso";
@@ -231,7 +232,7 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
 /** O e-mail deste boleto já saiu? (o registro de envio da conta depois da emissão) */
 async function emailDoBoletoSaiu(c: { id: string; empresaId: string; boletoEmitidoEm: Date | null }) {
   return !!(await prisma.emailLog.findFirst({
-    where: { empresaId: c.empresaId, referenciaId: c.id, referenciaTipo: "ContaReceber", status: "ENVIADO", ...(c.boletoEmitidoEm ? { enviadoEm: { gte: c.boletoEmitidoEm } } : {}) },
+    where: { empresaId: c.empresaId, referenciaId: c.id, referenciaTipo: "ContaReceber", ...JA_SAIU, ...(c.boletoEmitidoEm ? { enviadoEm: { gte: c.boletoEmitidoEm } } : {}) },
     select: { id: true },
   }));
 }

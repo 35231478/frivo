@@ -40,20 +40,48 @@ const SEM_RESPOSTA = new Set(["application_error", "internal_server_error", "con
 type ErroProvedor = { name?: string; message?: string };
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function mandarPeloProvedor(chaveApi: string, mensagem: Record<string, unknown>, chaveUnica: string = randomUUID()): Promise<{ ok: true } | { ok: false; erro: string }> {
+export async function mandarPeloProvedor(chaveApi: string, mensagem: Record<string, unknown>, chaveUnica: string = randomUUID()): Promise<{ ok: true; id?: string } | { ok: false; erro: string }> {
   const prazo = Array.isArray(mensagem.attachments) && mensagem.attachments.length ? PRAZO_COM_ANEXO_MS : PRAZO_MS;
+  /** O código do envio no provedor: com ele dá para perguntar depois se o e-mail voltou */
+  let id: string | undefined;
   const mandar = async (): Promise<ErroProvedor | null> => {
     // A biblioteca repassa as opções ao fetch: o `signal` encerra a tentativa
     const opcoes = { idempotencyKey: chaveUnica, signal: AbortSignal.timeout(prazo) };
     const r = await new Resend(chaveApi).emails.send(mensagem as never, opcoes as never);
+    id = (r as { data?: { id?: string } | null } | null)?.data?.id;
     return ((r as { error?: ErroProvedor | null } | null)?.error ?? null);
   };
   try {
     let erro = await mandar();
     for (let i = 1; erro?.name === "rate_limit_exceeded" && i < VEZES_NO_LIMITE; i++) { await esperar(ESPERA_LIMITE_MS); erro = await mandar(); }
     if (erro && SEM_RESPOSTA.has(erro.name ?? "")) erro = await mandar();
-    return erro ? { ok: false, erro: FRASES[erro.name ?? ""] ?? erro.message ?? MSG_NAO_ENVIADO } : { ok: true };
+    return erro ? { ok: false, erro: FRASES[erro.name ?? ""] ?? erro.message ?? MSG_NAO_ENVIADO } : { ok: true, id };
   } catch (e) {
     return { ok: false, erro: (e as Error)?.message || MSG_NAO_ENVIADO };
+  }
+}
+
+/**
+ * O que aconteceu com um envio (o `last_event` do Resend). A resposta dele traz o e-mail inteiro: só o evento sai daqui.
+ * `semAcesso`: a chave é só de envio. `naoExiste`: a conta do Resend não tem este envio.
+ */
+export async function consultarNoProvedor(chaveApi: string, id: string): Promise<{ ok: true; evento: string | null } | { ok: false; erro: string; semAcesso?: boolean; naoExiste?: boolean }> {
+  const falha = (erro: string) => ({ ok: false as const, erro });
+  const consultar = async () => {
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    // A consulta da biblioteca não aceita prazo: quem espera é que desiste
+    const prazo = new Promise<{ data: null; error: ErroProvedor }>((r) => { relogio = setTimeout(() => r({ data: null, error: { name: "application_error" } }), PRAZO_MS); });
+    try { return await Promise.race([new Resend(chaveApi).emails.get(id), prazo]); } finally { clearTimeout(relogio); }
+  };
+  try {
+    let r = await consultar();
+    for (let i = 1; r.error?.name === "rate_limit_exceeded" && i < VEZES_NO_LIMITE; i++) { await esperar(ESPERA_LIMITE_MS); r = await consultar(); }
+    const nome = r.error?.name;
+    if (!r.error) return { ok: true, evento: r.data?.last_event ?? null };
+    if (nome === "restricted_api_key") return { ...falha(FRASES.restricted_api_key), semAcesso: true };
+    if (nome === "not_found") return { ...falha("Envio não encontrado no Resend."), naoExiste: true };
+    return falha(FRASES[nome ?? ""] ?? r.error.message ?? MSG_CORREIO_SEM_RESPOSTA);
+  } catch {
+    return falha(MSG_CORREIO_SEM_RESPOSTA);
   }
 }

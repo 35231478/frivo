@@ -1426,9 +1426,14 @@ model EmailLog {
   status         StatusEmailLog @default(ENVIADO)
   erro           String?        @db.Text
   enviadoEm      DateTime       @default(now()) @map("enviado_em")
+  /// O código do envio no Resend: a rotina pergunta por ele se o e-mail voltou (lib/email-devolvido)
+  provedorId     String?        @map("provedor_id") @db.VarChar(100)
+  /// Quando o Frivo soube que o e-mail voltou. Vazio = não voltou (ou é de antes desta coluna)
+  devolvidoEm    DateTime?      @map("devolvido_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
+  @@index([provedorId])
   @@map("email_logs")
 }
 

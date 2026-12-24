@@ -37,6 +37,16 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
   return analisarInadimplentes(await lerVencidas(empresaId, agora, db), agora);
 }
 
+/** As contas cujo último e-mail voltou (o envio seguinte, que não voltou, tira o aviso) */
+async function contasComEmailDevolvido(empresaId: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const ultimos = await prisma.emailLog.findMany({
+    where: { empresaId, referenciaTipo: "ContaReceber", referenciaId: { in: ids } }, orderBy: { enviadoEm: "desc" }, distinct: ["referenciaId"],
+    select: { referenciaId: true, devolvidoEm: true },
+  });
+  return new Set(ultimos.flatMap((e) => (e.devolvidoEm ? [e.referenciaId!] : [])));
+}
+
 async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.ContaReceberWhereInput = {}): Promise<ContaInadimplencia[]> {
   const contas = await db.contaReceber.findMany({
     where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
@@ -48,6 +58,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
       ...SELECT_SERIE_RECEBER,
     },
   });
+  const devolvidas = await contasComEmailDevolvido(empresaId, contas.map((c) => c.id));
   const ultimas = contas.length
     ? await db.contaReceberEvento.groupBy({
       // Caçada da cobrança K-7: só a cobrança feita por alguém (usuarioId) põe a parcela "Em andamento". O lembrete
@@ -60,6 +71,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
   return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
+    ...(devolvidas.has(c.id) && { emailDevolvido: true }),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, faturada: contaDeFatura(c),
   }));

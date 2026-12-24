@@ -32,6 +32,7 @@ const FEZ: Partial<Record<IdRotina, Record<string, Nome>>> = {
   "conferir-boletos": { total: ["boleto conferido", "boletos conferidos"], pagos: ["pago", "pagos"], cancelados: ["cancelado", "cancelados"], erros: ["consulta com erro", "consultas com erro"], semTempo: ["empresa sem tempo", "empresas sem tempo"] },
   "boletos-pendentes": { vistos: ["pedido visto", "pedidos vistos"], emitidos: ["emitido", "emitidos"], esperando: ["em espera", "em espera"], recusados: ["recusado", "recusados"], erros: FALHA },
   "regua-cobranca": { enviados: ["mensagem enviada", "mensagens enviadas"], semDestinatario: ["sem destinatário", "sem destinatário"], falhas: FALHA },
+  "emails-devolvidos": { conferidos: ["e-mail conferido", "e-mails conferidos"], devolvidos: ["devolvido", "devolvidos"], semAcesso: ["empresa com chave só de envio", "empresas com chave só de envio"] },
   push: { esquecidas: ["atividade esquecida", "atividades esquecidas"] },
   "compras-recorrentes": { geradas: ["pedido gerado", "pedidos gerados"], erros: FALHA },
   "resumo-financeiro": { enviados: EMAIL, noCelular: ["aviso no celular", "avisos no celular"] },

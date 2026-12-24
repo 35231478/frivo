@@ -45,6 +45,9 @@ async function carregarConfig(empresaId: string) {
   return { ...cfg, replyTo: cfg.replyTo?.trim() || null, apiKeyDecrypted: apiKey, completo: !!(cfg.ativo && apiKey && cfg.remetente) };
 }
 
+/** A chave do Resend da empresa, só para consultar o que já foi enviado (null: sem chave) */
+export const chaveDoCorreio = async (empresaId: string): Promise<string | null> => (await carregarConfig(empresaId))?.apiKeyDecrypted || null;
+
 export async function emailConfigAtiva(empresaId: string): Promise<boolean> {
   const c = await carregarConfig(empresaId);
   return !!c?.completo;
@@ -171,7 +174,7 @@ export async function enviarEmail(empresaId: string, p: {
 
   const { assunto, html, logo } = await montarMensagem({ ...visual, pararUrl: parar && paginaDeAvisos(baseUrl(), parar) }, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
-  let ok = true, erro: string | undefined;
+  let ok = true, erro: string | undefined, provedorId: string | null = null;
   try {
     const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
@@ -186,12 +189,12 @@ export async function enviarEmail(empresaId: string, p: {
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
     await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
     const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, mensagem, p.chaveUnica);
-    if (!res.ok) { ok = false; erro = res.erro; }
+    if (!res.ok) { ok = false; erro = res.erro; } else provedorId = res.id ?? null;
   } catch (e: any) { ok = false; erro = e?.message ?? "E-mail não enviado. Tente de novo."; }
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
   await prisma.emailLog.create({
-    data: { empresaId, para: [...destinos, ...(p.cc ?? [])].join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
+    data: { empresaId, para: [...destinos, ...(p.cc ?? [])].join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null, provedorId },
   }).catch((e) => console.error("[email] registro", (e as Error)?.message));
 
   return { ok, erro, para: destinos.join(", "), cc: p.cc };

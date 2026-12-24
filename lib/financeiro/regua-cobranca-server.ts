@@ -7,6 +7,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { JA_SAIU } from "@/lib/email-devolvido";
 import { ficouParaDepois, filaDoDia, temTempo } from "@/lib/rotinas/tempo";
 import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -283,7 +284,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       // no dia seguinte. Do vencimento em diante, só o de hoje segura (o de ontem não era a cobrança do atraso)
       const passados = etapa < 0 ? Math.max(0, -(diasAteDiaCivil(conta.dataVencimento, agora) ?? 0) - etapa) : 0;
       const desde = new Date(inicioDoDia.getTime() - (passados + (etapa < 0 ? diasAntes : 0)) * 86_400_000);
-      const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: desde } } });
+      const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, ...JA_SAIU, enviadoEm: { gte: desde } } });
       if (outro) { resumo.outroEmailHoje++; return; }
       if (!(await reservar(empresaId, conta.id, "EMAIL", etapa, venc(conta)))) return;
       const r = await enviarLembreteRegua(conta.id, etapa, {

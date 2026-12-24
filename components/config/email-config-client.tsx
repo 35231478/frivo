@@ -33,7 +33,7 @@ const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
   { key: "lembreteOrcAprovadoSemOs", label: "Aprovado sem OS gerada", desc: "Enviado a cada prazo configurado sem OS vinculada ao orçamento aprovado." },
 ];
 
-const COMO_CONFIGURAR = "Em resend.com, gere uma API Key e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste.";
+const COMO_CONFIGURAR = "Em resend.com, gere uma API Key com acesso total (Full access) e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste. A chave só de envio também envia, mas não mostra o e-mail de cobrança devolvido.";
 
 /** O que a tela grava: sem as colunas do sistema */
 function paraGravar({ temApiKey: _tem, id: _id, empresaId: _emp, criadoEm: _criado, atualizadoEm: _atual, apiKey: _chave, ...c }: Record<string, any>): Record<string, unknown> { return c; }
