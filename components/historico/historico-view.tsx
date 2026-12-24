@@ -145,7 +145,7 @@ export function HistoricoView(p: HistoricoViewProps) {
       <div className="flex items-center gap-3">
         <div className="p-2 bg-surface-alt rounded-lg"><History className="w-5 h-5 text-ink-muted" aria-hidden /></div>
         <h1 className="page-title">Histórico</h1>
-        {p.acoes && <div className="ml-auto">{p.acoes}</div>}
+        {p.acoes && <div className="ml-auto" data-topo-botoes>{p.acoes}</div>}
       </div>
 
       <BarraFiltros
