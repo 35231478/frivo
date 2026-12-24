@@ -18,6 +18,8 @@ import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { enviarPush, usuariosDaEmpresa } from "@/lib/push/servidor";
 import { categoriaFinanceiraDe, descricaoReembolso, descricaoReembolsoGrupo, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { configPadrao, lerConfig, type Vencimento } from "@/lib/folha/financeiro";
+import { temModulo } from "@/lib/modulos/servidor";
 import { agrupaReembolsos, diaDoReembolso, lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
@@ -60,6 +62,14 @@ export const CATEGORIA_GRUPO = "Reembolsos de despesas de campo";
 export async function configDaEmpresa(empresaId: string, db: Db = prisma): Promise<ReembolsoConfig> {
   const c = await db.configuracao.findUnique({ where: { empresaId }, select: { reembolsoConfig: true } });
   return lerReembolsoConfig(c?.reembolsoConfig);
+}
+
+/** O dia do salário da Folha no financeiro; null = módulo desligado, folha sem configurar ou salário fora das contas a pagar */
+export async function vencimentoDoSalario(empresaId: string, db: Db = prisma): Promise<Vencimento | null> {
+  const c = await db.configuracao.findUnique({ where: { empresaId }, select: { folhaFinanceiro: true } });
+  if (!c?.folhaFinanceiro || !(await temModulo(empresaId, "folha"))) return null;
+  const { conta, vencimento } = lerConfig(c.folhaFinanceiro, configPadrao([])).itens.SALARIO;
+  return conta ? vencimento : null;
 }
 
 export async function salvarConfigReembolso(empresaId: string, cfg: ReembolsoConfig): Promise<Resultado<{ config: ReembolsoConfig }>> {
@@ -280,7 +290,7 @@ export async function ligarAoReembolso(tx: Prisma.TransactionClient, p: {
     conta = await novaConta(tx, p.empresaId, t, { tipo, dia, categoriaId: await categoriaDaDespesa(tx, p.empresaId, p.categoria, p.categoriaEscolhida), cfg });
   } else {
     tipo = "AGRUPADO";
-    dia = diaDoReembolso(cfg, hoje);
+    dia = diaDoReembolso(cfg, hoje, await vencimentoDoSalario(p.empresaId, tx));
     const ja = await grupoAberto(tx, p.empresaId, p.tecnicoId, dia);
     conta = ja ? await tx.contaPagar.findUniqueOrThrow({ where: { id: ja.id }, select: { id: true, numero: true } })
       : await novaConta(tx, p.empresaId, t, { tipo, dia, categoriaId: await categoriaDaDespesa(tx, p.empresaId, p.categoria), cfg });
@@ -356,7 +366,7 @@ export async function previaDoReembolso(empresaId: string, tecnicoId: string, ho
   const [cfg, t] = await Promise.all([configDaEmpresa(empresaId), dadosDoColaborador(empresaId, tecnicoId)]);
   if (!t) return null;
   const agrupa = agrupaReembolsos(cfg);
-  const dia = diaDoReembolso(cfg, hoje);
+  const dia = diaDoReembolso(cfg, hoje, await vencimentoDoSalario(empresaId));
   const grupo = agrupa ? await grupoAberto(prisma, empresaId, tecnicoId, dia) : null;
   const destino = destinoDoColaborador(t, cfg.formaPagamento);
   return {
