@@ -41,7 +41,7 @@ interface Quem { permissoes: Permissoes | null | undefined; role?: string; empre
  * (só leitura) não gera mais OS: o aviso pede o plano.
  */
 export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; status?: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
-  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null; publicar: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null } | null> {
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null; locaisIds: string[]; publicar: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null } | null> {
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
@@ -65,5 +65,7 @@ export async function planosDoContrato(u: Quem, c: { id: string; clienteId: stri
     contratoFim: dataISO(c.dataFim ?? null),
     // D4: suspenso pausa os planos; cancelado/encerrado os encerra
     contratoStatus: c.status ?? null,
+    // O plano do local que saiu do contrato continua gerando OS até alguém inativar: ganha o aviso
+    locaisIds: c.unidades.map((x) => x.unidadeId),
   };
 }

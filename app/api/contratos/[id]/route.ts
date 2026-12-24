@@ -2,6 +2,7 @@ import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { DADOS_ALTERADOS, quemEditouContrato } from "@/lib/ao-mesmo-tempo/quem-server";
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
+import { textoDosLocais } from "@/lib/contratos/locais";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -60,7 +61,7 @@ async function editar(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.contrato.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { unidades: { select: { unidadeId: true } } } });
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
@@ -210,6 +211,13 @@ async function editar(req: NextRequest, { params }: Params) {
     if (existente.clienteId !== c.clienteId) {
       const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
       alteracoes.push(`Cliente: ${nomes.get(existente.clienteId) ?? "—"} → ${nomes.get(c.clienteId) ?? "—"}`);
+    }
+    // O local que saiu e o que entrou, pelo nome: é a pergunta de quem abre o contrato meses depois
+    const antesLocais = existente.unidades.map((x) => x.unidadeId);
+    const saiu = antesLocais.filter((x) => !unidadeIds.includes(x)), entrou = unidadeIds.filter((x) => !antesLocais.includes(x));
+    if (saiu.length || entrou.length) {
+      const nomes = new Map((await tx.unidade.findMany({ where: { empresaId, id: { in: [...saiu, ...entrou] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
+      alteracoes.push(textoDosLocais(saiu.map((x) => nomes.get(x) ?? "—"), entrou.map((x) => nomes.get(x) ?? "—")));
     }
     if (alteracoes.length) {
       await tx.contratoHistoricoStatus.create({

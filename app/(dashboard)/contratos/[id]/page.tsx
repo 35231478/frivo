@@ -19,6 +19,7 @@ import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
+import { visitasParadas } from "@/lib/contratos/locais";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
@@ -157,6 +158,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
+      visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
+        { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );

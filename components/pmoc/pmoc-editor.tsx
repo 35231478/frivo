@@ -465,8 +465,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
                 ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => {
-                  setPmoc((p) => (p ? { ...p, ativo } : p)); setAcaoMenu(null); router.refresh();
-                  if (!ativo) setFuturas({ contexto: "inativado" }); // B2: as OS futuras que sobraram
+                  setPmoc((p) => (p ? { ...p, ativo } : p)); setAcaoMenu(null);
+                  // B2: as OS futuras que sobraram. A página só relê depois dessa pergunta: reler troca o editor inteiro
+                  // (a `key` leva o ativo) e a pergunta sumia antes de aparecer
+                  if (ativo) router.refresh(); else setFuturas({ contexto: "inativado" });
                 }} />
             )}
           </div>
@@ -730,7 +732,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {pmoc && futuras && (
         <PmocCancelarFuturas pmocId={pmoc.id} nomePlano={pmoc.nome} contexto={futuras.contexto} apos={futuras.apos}
-          onFechar={(n) => { setFuturas(null); if (n) { setHistoricoVersao((v) => v + 1); router.refresh(); } }} />
+          onFechar={(n) => { const inativou = futuras.contexto === "inativado"; setFuturas(null); if (n) setHistoricoVersao((v) => v + 1); if (n || inativou) router.refresh(); }} />
       )}
     </div>
     </ErrosDoFormulario>

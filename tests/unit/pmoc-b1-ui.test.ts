@@ -208,6 +208,19 @@ describe("as OS futuras: o impacto e o cancelamento em lote", () => {
     expect($("[data-sem-permissao-cancelar]")).toBeTruthy();
     expect($("[data-cancelar-futuras]")).toBeNull();
   });
+
+  it("inativar: a pergunta das OS futuras aparece antes de a página reler (reler troca o editor e apagava a pergunta)", async () => {
+    respostas[`GET ${URL_P}/futuras`] = { status: 200, corpo: FUTURAS };
+    respostas[`POST ${URL_P}/futuras`] = { status: 200, corpo: { canceladas: ["OS-30", "OS-31"], travadas: [] } };
+    respostas[`DELETE ${URL_P}`] = { status: 200, corpo: { ok: true } };
+    await abrirEditor();
+    await itensDoMais(); await clicar($("[data-item='inativar']"));
+    await clicar($$("button").find((b) => texto(b) === "Sim, inativar"));
+    expect($("[data-modal-futuras='inativado']")).toBeTruthy();
+    expect(navegacao.refresh).not.toHaveBeenCalled();
+    await clicar($$("[data-modal-futuras] button").find((b) => texto(b) === "Manter na agenda"));
+    expect(navegacao.refresh).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("pequenas", () => {
