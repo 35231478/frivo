@@ -338,10 +338,10 @@ export async function pendenciasDoCliente(
     // Acessos por local (#607): o Usuário de local confirma só as do local dele (o escopo traz `unidade`)
     where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", ...escopo } },
     orderBy: { ordemServico: { dataConclusao: "desc" } },
-    select: { token: true, ordemServico: { select: { id: true, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
+    select: { token: true, ordemServico: { select: { id: true, unidade: { select: { nome: true } }, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
   });
   return linhas.map(({ token, ordemServico: os }) => ({
-    osId: os.id, numero: os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao),
+    osId: os.id, numero: os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao), local: os.unidade?.nome ?? null,
   }));
 }
 
