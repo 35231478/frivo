@@ -80,6 +80,11 @@ describe("Alertas dispensados: a regra", () => {
     expect(outrosAlertas(d, []).map((a) => [a.id, a.valor, a.href])).toEqual([
       ["aceitesConfirmados", 1, "/ordens/os9"], ["nfseAutorizadas", 5, "/financeiro/notas-fiscais?situacao=emitidas&periodo=todos"]]);
     expect(outrosAlertas(d, ["nfseAutorizadas"]).map((a) => a.id)).toEqual(["aceitesConfirmados"]);
+    // Mais de uma OS: a lista com as mesmas OS do número, o endereço que o sino abre, e não só a mais nova delas
+    const varias = { avaliacoesBaixas: 2, avaliacaoBaixaOsId: "a", aceitesRessalva: 3, aceiteRessalvaOsId: "b", aceitesConfirmados: 53, aceiteConfirmadoOsId: "c", pedidosAtrasados: 4, pedidoAtrasadoOsId: "d" };
+    expect(outrosAlertas(varias, []).map((a) => [a.id, a.href])).toEqual([
+      ["avaliacoesBaixas", "/ordens?aviso=nota-baixa&periodo=todos"], ["aceitesRessalva", "/ordens?aviso=ressalva&periodo=todos"],
+      ["aceitesConfirmados", "/ordens?aviso=confirmado&periodo=todos"], ["pedidosAtrasados", "/ordens?aviso=pedido-parado&periodo=todos&sort=criadoEm&dir=asc"]]);
     expect(rotuloDoAlerta("osAtrasadas")).toBe("OS atrasadas");
     expect(rotuloDoAlerta("nfseAutorizadas")).toBe("NFS-e emitidas");
   });
