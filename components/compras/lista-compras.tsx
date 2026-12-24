@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag } from "lucide-react";
+import { Copy, Download, ExternalLink, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag, Undo2 } from "lucide-react";
 import { BarraFiltros, FiltroCanceladosUrl, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
@@ -13,6 +13,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { EnviarNaLinha } from "@/components/compras/enviar-pedido";
@@ -38,12 +39,15 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 const AJUDA = "Cotações, pedidos e compras, os da OS e do orçamento também. A Compra entra no estoque e gera as contas a pagar.";
 const TOM: Record<MovimentoTela, TomStatus> = { COTACAO: "atencao", PEDIDO: "acento", COMPRA: "ok", CANCELADA: "previsto" };
 const COR_FAIXA: Record<FaixaCompra, string> = {
-  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-ink",
+  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-acento",
 };
 const STATUS = CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }));
 const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }];
 const TIPOS = [{ value: "PRODUTO", label: "Produto" }, { value: "SERVICO", label: "Serviço" }];
 const NOVO = "/compras/pedidos/novo?movimento=";
+const NOTA = "/estoque/notas/";
+/** A nota sem pedido abre em Notas de compras */
+const hrefDa = (l: LinhaCompra) => (l.avulsa ? `${NOTA}${l.id}` : `/compras/pedidos/${l.id}`);
 const semMoeda = (v: number) => formatarMoeda(v).replace("R$", "").trim();
 const encerrada = (r: RecorrenciaTela) => !!r.fimEm && r.proximaEm > r.fimEm;
 
@@ -105,7 +109,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   return (
     <BarraFiltros
       periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
-      busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
+      busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
       filtros={[
         seletor("tipo", "Tipo", "Produto e serviço", TIPOS),
@@ -175,7 +179,20 @@ function Corpo(props: ListaComprasProps) {
   const recorrente = useRecorrente(hoje);
   const comSelecao = ativa && podeCriar;
 
-  const acoes = (l: LinhaCompra) => (
+  /** A nota sem pedido: as ações da nota (o que ela não tem de pedido, como Editar e Clonar, não aparece) */
+  const acoesDaNota = (l: LinhaCompra) => (
+    <MenuAcoes rotulo={`Ações da ${etiquetaNota(l.notas[0])}`} largura="min-w-48">
+      {(fechar) => (
+        <>
+          <ItemMenu id="abrir" icone={ExternalLink} href={hrefDa(l)}>Abrir a nota</ItemMenu>
+          {l.podeDevolver && <ItemMenu id="devolver" icone={Undo2} href={`${hrefDa(l)}?devolver=1`}>Devolver ao fornecedor</ItemMenu>}
+          <ItemMenu id="pdf" icone={Download} href={`/api/compras/notas/${l.id}/danfe`} novaAba onClick={fechar}>Baixar PDF</ItemMenu>
+          <ItemMenu id="xml" icone={Download} href={`/api/compras/notas/${l.id}/xml`} download onClick={fechar}>Baixar XML</ItemMenu>
+        </>
+      )}
+    </MenuAcoes>
+  );
+  const acoes = (l: LinhaCompra) => (l.avulsa ? acoesDaNota(l) :
     <MenuAcoes rotulo={`Ações de ${l.numero}`} largura="min-w-48">
       {(fechar) => (
         <>
@@ -187,7 +204,7 @@ function Corpo(props: ListaComprasProps) {
       )}
     </MenuAcoes>
   );
-  const temAcoes = (l: LinhaCompra) => l.podeAlterar || l.podeReceber || l.podeDuplicar || l.podeExcluir;
+  const temAcoes = (l: LinhaCompra) => l.avulsa || l.podeAlterar || l.podeReceber || l.podeDuplicar || l.podeExcluir;
   const enviar = (l: LinhaCompra) => l.podeEnviar && <EnviarNaLinha compra={l} aoEnviar={() => router.refresh()} />;
   const barra = (celular = false) => (
     <BarraSelecao n={lote.n} onLimpar={lote.limpar} celular={celular}>
@@ -215,13 +232,13 @@ function Corpo(props: ListaComprasProps) {
       },
     })),
     ...linhas.map((l): LinhaPro => ({
-      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
+      id: l.id, atributos: { "data-linha": l.id }, href: hrefDa(l), titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
         sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
-        numero: <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
+        numero: l.avulsa ? <span className={PLANILHA.apagado}>—</span> : <Link prefetch={false} href={hrefDa(l)} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
-        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
+        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.avulsa ? <Link prefetch={false} href={hrefDa(l)} className="text-primary-600 hover:underline">{etiquetaNota(l.notas[0])}</Link> : l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
         fornecedor: <span className="text-ink-muted">{l.fornecedor?.nome ?? "—"}</span>,
         tipo: <span className="text-ink-muted">{l.tipoCompra === "SERVICO" ? "Serviço" : "Produto"}</span>,
         valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{l.valor == null ? "—" : semMoeda(l.valor)}</span>,
@@ -245,6 +262,7 @@ function Corpo(props: ListaComprasProps) {
   return (
     <div className="space-y-3" data-lista-compras>
       <Topo total={total} podeCriar={podeCriar} podeImportar={props.podeImportar} verRecebidas={props.verRecebidas} />
+      <PainelDaLista>
       <Filtros periodo={periodo} compradores={props.compradores} />
       <FaixaQuantidade rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
         onEscolher={(id) => navegar({ mov: id === "TODOS" || id === faixa ? null : id.toLowerCase() })}
@@ -252,7 +270,7 @@ function Corpo(props: ListaComprasProps) {
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="compras" quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
+            tela="compras" colunasNoCabecalho quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
@@ -290,14 +308,14 @@ function Corpo(props: ListaComprasProps) {
             {linhas.map((l) => (
               <li key={l.id} className="px-4 py-3 flex items-start gap-2" data-cartao={l.id}>
                 {comSelecao && l.podeExcluir && <CheckboxSelecao id={l.id} rotulo={l.numero} className="mt-0.5" />}
-                <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className="min-w-0 flex-1 space-y-1">
+                <Link prefetch={false} href={hrefDa(l)} className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.numero}</span>
+                    <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.avulsa ? etiquetaNota(l.notas[0]) : l.numero}</span>
                     <span className="text-sm font-semibold text-ink tabular-nums">{l.valor == null ? "—" : formatarMoeda(l.valor)}</span>
                   </span>
                   <span className="block text-sm text-ink truncate">{l.fornecedor?.nome ?? "Sem fornecedor"}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
+                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{!l.avulsa && l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
                   </span>
                 </Link>
                 {temAcoes(l) && acoes(l)}
@@ -309,6 +327,7 @@ function Corpo(props: ListaComprasProps) {
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="compras" />
         </div>
       </div>
+      </PainelDaLista>
       {recorrente.janela}
     </div>
   );

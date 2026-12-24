@@ -34,7 +34,7 @@ export interface FiltroCumprimento {
   contratoId?: string | null;
   /** Só os chamados: fora as OS do cronograma do PMOC (o relatório mensal do contrato conta as preventivas à parte) */
   semPmoc?: boolean;
-  /** Os demais filtros da tela (a aba Prazos dos Relatórios: colaborador e tipo de OS) */
+  /** Os demais filtros da tela (a aba Prazos dos Relatórios: localização, colaboradores e tipos de OS) */
   extra?: Prisma.OrdemServicoWhereInput;
 }
 

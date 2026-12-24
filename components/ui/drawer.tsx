@@ -10,7 +10,7 @@ import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } 
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 import { confirmar } from "@/components/ui/avisos";
 import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
-import { CLASSE_CORPO_TELA_CHEIA, CLASSE_GAVETA, CLASSE_TELA_CHEIA, tamanhoDaLargura, type TamanhoJanela } from "@/lib/ui/janela";
+import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, CLASSE_GAVETA, CLASSE_TELA_CHEIA, tamanhoDaLargura, type TamanhoJanela } from "@/lib/ui/janela";
 import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -171,7 +171,7 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, t
         )}
       >
         {/* Header: superfície branca com divisória (sistema de design) */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-surface-border shrink-0">
+        <div className={cn("flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-surface-border shrink-0", telaCheia && BORDAS_TELA_CHEIA)}>
           {setaVoltar && (
             <button type="button" onClick={() => void fecharPerguntando()} title="Voltar" aria-label="Voltar" data-gaveta-voltar
               className="alvo-44 p-1.5 -ml-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0">
@@ -221,7 +221,7 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, t
 
         {/* Rodapé de ações (data-rodape-acoes: o botão "Anotar" sobe acima dele, sem cobrir Salvar/Inativar) */}
         {rodape && (
-          <div ref={rodapeRef} className="flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0" data-rodape-acoes>
+          <div ref={rodapeRef} className={cn("flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0", telaCheia && BORDAS_TELA_CHEIA)} data-rodape-acoes>
             {rodape}
           </div>
         )}

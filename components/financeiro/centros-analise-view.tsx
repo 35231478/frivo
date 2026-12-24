@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -56,7 +55,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros>
-      <CabecalhoRelatorio id="analise-centros" icone={<Target className="w-5 h-5 text-ink-muted" />} titulo={TITULO_CENTROS} sub={SUB_CENTROS} />
+      <CabecalhoRelatorio id="analise-centros" titulo={TITULO_CENTROS} sub={SUB_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="resumo" navegar={navegar} />

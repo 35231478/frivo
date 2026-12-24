@@ -91,7 +91,7 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
           )}
         </p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
           <FormField label="CST">
             <Select value={cst} placeholder="Escolha…" name="ibscbsCst" disabled={travado}
               onChange={(e) => {
@@ -158,7 +158,7 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: 
     <div className="space-y-5" data-secao-fiscal>
       <Bloco titulo="Classificação do serviço">
         <CampoCadastroForm {...props("codigoLc116")} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
           <CampoCadastroForm {...props("codigoMunicipal")} campo={municipal} />
           <div className="flex flex-col gap-1.5" data-campo="cnae">
             <span className="text-sm font-medium text-ink flex items-center gap-1">
@@ -190,7 +190,7 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: 
       </Bloco>
 
       <Bloco titulo="Tributação">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
           <CampoCadastroForm {...props("nfseTributacao")} />
           <CampoCadastroForm {...props("aliquotaISS")} campo={aliquota} />
         </div>

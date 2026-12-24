@@ -23,6 +23,7 @@ import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { finalidadeDaNatureza, formatarNcm, tributacaoDoItem, type NaturezaDaRegra } from "@/lib/nfe/fiscal-produto";
 import { garantirNaturezas, regrasDaEmpresa } from "@/lib/nfe/fiscal-produto-server";
+import { unitarioDaNota } from "@/lib/nfe/linha-da-venda";
 import { naturezaSugerida } from "@/lib/nfe/natureza-sugerida";
 import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
@@ -47,29 +48,29 @@ export const SELECT_CLIENTE = {
 const SELECT_PRODUTO = {
   id: true, codigo: true, sku: true, nome: true, unidade: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true,
 } as const;
-const SELECT_LINHA_ORCAMENTO = { id: true, produtoId: true, descricao: true, quantidade: true, valorUnitario: true, ordem: true } as const;
+const SELECT_LINHA_ORCAMENTO = { id: true, produtoId: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true } as const;
 
 export type ClienteCarga = { id: string; nome: string; cpfCnpj: string | null; inscricaoEstadual: string | null; indicadorInscricaoEstadual: string | null;
   orgaoPublico: boolean; email: string | null; emailsFaturamento: string[]; endereco: string | null; numero: string | null;
   complemento: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null; codigoIbge: string | null };
-type LinhaOrcamento = { id: string; produtoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown; ordem: number };
+type LinhaOrcamento = { id: string; produtoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem: number };
 
 /* ───────── Carregar a origem ───────── */
 
-/** O frete digitado na venda: a nota já vem com ele */
+/** O frete digitado na venda: a nota já vem com ele. O desconto dos produtos também (a nota soma o que a venda cobra) */
 const freteDe = (despesas: { valorTotal: unknown }[]) => despesas.reduce((s, d) => s + Number(d.valorTotal), 0);
 
 async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   if (origem.tipo === "ORCAMENTO") {
     const o = await prisma.orcamento.findFirst({
       where: { id: origem.id, empresaId },
-      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
+      select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
     });
     if (!o) throw new ErroNfe("Orçamento não encontrado. Atualize a página.", 404);
     if (o.status !== "APROVADO" && o.status !== "CONVERTIDA") throw new ErroNfe("A NF-e sai do orçamento aprovado. Aprove o orçamento antes.", 422);
     return {
       rotulo: `Orçamento ${o.codigo}`, cliente: o.cliente as ClienteCarga, linhas: o.produtos as LinhaOrcamento[], linhasDaOrigem: true,
-      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
+      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, frete: freteDe(o.despesas), desconto: Number(o.descontoProdutos), observacaoNota: o.observacaoNota, naturezaId: o.naturezaId,
       link: `/orcamentos/${o.id}`,
     };
   }
@@ -78,7 +79,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorBruto: true, formaPagamento: true, lancamentoId: true,
       cliente: { select: SELECT_CLIENTE },
-      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
+      orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, descontoProdutos: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
     },
   });
   if (!c) throw new ErroNfe("Receita não encontrada. Atualize a página.", 404);
@@ -88,7 +89,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   return {
     rotulo: `Receita ${c.numero}`, cliente: c.cliente as ClienteCarga, linhas: (doOrcamento ? c.orcamento!.produtos : []) as LinhaOrcamento[],
     linhasDaOrigem: doOrcamento, formaPagamento: c.formaPagamento as string | null, valorReceita: Number(c.valorBruto ?? c.valor),
-    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
+    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, frete: doOrcamento ? freteDe(c.orcamento!.despesas) : 0, desconto: doOrcamento ? Number(c.orcamento!.descontoProdutos) : 0, observacaoNota: c.orcamento?.observacaoNota ?? null, naturezaId: c.orcamento?.naturezaId ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
   };
 }
 
@@ -260,13 +261,13 @@ export async function montar(empresaId: string, e: EntradaNfe) {
 
   // Linhas: do orçamento (fixas) ou as informadas na receita sem orçamento
   const linhas = carga.linhasDaOrigem
-    ? carga.linhas.map((l) => ({ produtoId: l.produtoId, descricao: l.descricao, quantidade: Number(l.quantidade), valorUnitario: Number(l.valorUnitario) }))
+    ? carga.linhas.map((l) => ({ produtoId: l.produtoId, descricao: l.descricao, quantidade: Number(l.quantidade), valorUnitario: unitarioDaNota(Number(l.quantidade), Number(l.valorUnitario), Number(l.valorTotal)) }))
     : await linhasInformadas(empresaId, e.linhas ?? []);
   const { itens, proposta, observacoes } = natureza
     ? await itensDaNota(empresaId, linhas, natureza, dentroDoEstado, emitente.ibscbsClassTribPadrao)
     : { itens: [] as ItemNfe[], proposta: [] as ItemProposta[], observacoes: [] as string[] };
   const informacoes = juntarInformacoes(e.informacoesComplementares?.trim() || natureza?.informacoesComplementares, [...observacoes, ...(carga.observacaoNota?.trim() ? [carga.observacaoNota.trim()] : [])]);
-  const valores = valoresDaNota(proposta.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario })), e.valorFrete ?? carga.frete, e.valorDesconto ?? 0);
+  const valores = valoresDaNota(proposta.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario })), e.valorFrete ?? carga.frete, e.valorDesconto ?? (e.linhas ? 0 : carga.desconto));
   const transporte: TransporteNfe = e.transporte ?? { modalidadeFrete: valores.valorFrete > 0 ? 0 : 9 };
 
   const pendencias: Pendencia[] = [

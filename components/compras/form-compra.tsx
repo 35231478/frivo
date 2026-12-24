@@ -47,9 +47,11 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCompra, totaisDaCompra, totalDaLinha, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/lib/compras/recorrencia";
+import { descontoEmReais } from "@/lib/compras/recebimento";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ItemForm {
   _k: string; id: string | null; produtoId: string; descricao: string; quantidade: string; unidade: string; valor: number | null;
@@ -68,6 +70,24 @@ type Escolha = MovimentoTela | "RECORRENTE";
 const CUSTOS: { id: keyof CustosCompra; rotulo: string }[] = [
   { id: "desconto", rotulo: "Desconto" }, { id: "frete", rotulo: "Frete" }, { id: "seguro", rotulo: "Seguro" }, { id: "impostos", rotulo: "Impostos" }, { id: "outrasDespesas", rotulo: "Outros custos" },
 ];
+
+/** O desconto em R$ ou %, com o seletor de dois lados antes do campo, como no Conta Azul */
+function CampoDesconto({ valor, percentual, onValor, onTipo, ...campo }: { valor: number; percentual: boolean; onValor: (v: number) => void; onTipo: (percentual: boolean) => void; id?: string }) {
+  return (
+    <div className="flex" data-desconto-compra>
+      <div className="flex shrink-0 overflow-hidden rounded-l-lg border border-r-0 border-surface-border bg-white" role="group" aria-label="Desconto em">
+        {[false, true].map((pct) => (
+          <button key={String(pct)} type="button" aria-pressed={percentual === pct} onClick={() => { if (pct !== percentual) onTipo(pct); }} data-desconto-tipo={pct ? "%" : "R$"}
+            className={cn("w-11 text-xs font-semibold transition-colors", pct && "border-l border-surface-border", percentual === pct ? "bg-acento text-white" : "text-ink-muted hover:bg-surface-alt")}>
+            {pct ? "%" : "R$"}
+          </button>
+        ))}
+      </div>
+      <div className="min-w-0 flex-1"><InputDinheiro {...campo} valor={valor || null} onChange={(v) => onValor(v ?? 0)} semPrefixo className="rounded-l-none" data-custo="desconto" /></div>
+    </div>
+  );
+}
+(CampoDesconto as unknown as { campoDeFormulario: boolean }).campoDeFormulario = true;
 
 const DICA_MOVIMENTO = "Cotação: sem efeito no estoque nem no financeiro. Pedido: previsão no fluxo de caixa. Compra: entra no estoque e gera as contas a pagar ao salvar.";
 const DICA_DATA = "A data da compra é a competência das contas a pagar.";
@@ -118,7 +138,9 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
   const [centro, setCentro] = useState(c?.centroCusto?.id ?? "");
   const [categoria, setCategoria] = useState(c?.categoria?.id ?? "");
   const [itens, setItens] = useState<ItemForm[]>(() => (de?.itens.length ? de.itens.map((i) => doPedido(i, !editando)) : [novoItem()]));
-  const [custos, setCustos] = useState<CustosCompra>(c?.custos ?? SEM_CUSTOS);
+  const [digitados, setCustos] = useState<CustosCompra>(c?.custos ?? SEM_CUSTOS);
+  // O desconto em % (null = em R$): vale sobre os itens e acompanha a quantidade e o valor; grava em reais, como no Receber
+  const [descontoPct, setDescontoPct] = useState<number | null>(null);
   const [repetir, setRepetir] = useState(false);
   const [frequencia, setFrequencia] = useState<Frequencia>("MENSAL");
   const [intervalo, setIntervalo] = useState("1");
@@ -129,13 +151,15 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
   const [observacao, setObservacao] = useState(de?.observacao ?? "");
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
   const [arquivos, setArquivos] = useState<File[]>([]);
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [notas, setNotas] = useState(pedido?.notas ?? []);
   /** Compra nova: a nota já lançada que ela atende. Liga ao salvar; a entrada e as contas são as da nota */
   const [nota, setNota] = useState<NotaDisponivel | null>(null);
 
   const linhas = useMemo(() => itens.filter((i, k) => i.descricao.trim() || i.produtoId || k === 0)
     .map((i) => ({ _k: i._k, id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade) ?? 0, unidade: i.unidade.trim() || "un", valorEstimado: i.valor })), [itens]);
+  const custos = useMemo<CustosCompra>(() => (descontoPct == null ? digitados
+    : { ...digitados, desconto: descontoEmReais(totaisDaCompra(linhas, SEM_CUSTOS).itens, { percentual: descontoPct }) }), [digitados, descontoPct, linhas]);
   const totais = useMemo(() => totaisDaCompra(linhas, custos), [linhas, custos]);
   const pagamento = usePagamentoCompra({
     formaPagamento: c?.formaPagamento, contaBancariaId: c?.conta?.id, gerarFinanceiro: c?.gerarFinanceiro,
@@ -232,10 +256,11 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
 
   async function salvar() {
     const d = dados();
-    if (!erros.validar(faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro))) return;
+    const falta = faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro);
+    if (!erros.validar((descontoPct ?? 0) > 100 ? { ...falta, desconto: "O desconto em % vai de 0 a 100." } : falta)) return;
+    if (!comecar()) return;
     // Compra nova com comprador: o aviso dele abre no WhatsApp (a aba nasce no clique, senão o navegador bloqueia)
     const aba = !editando && !cancelada && compradorId ? abaPendente() : null;
-    setSalvando(true);
     try {
       const res = editando ? await gravarConferindoMudanca(`/api/pedidos-compra/${pedido.id}`, { ...d, versao: pedido.versao })
         : await enviarConferindoRepetida("/api/pedidos-compra", {
@@ -248,9 +273,9 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
       toast(soMotivo ? "Compra cancelada." : "Compra salva.");
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
-      marcarFormularioSalvo();
-      if (telaCheia) telaCheia.voltar({ salvo: true }); else router.push("/compras/pedidos");
-    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+      vaiSair();
+      if (telaCheia) telaCheia.voltar({ salvo: true }); else { router.push("/compras/pedidos"); router.refresh(); }
+    } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const opcoesComprador = compradores && de?.comprador && !compradores.some((x) => x.id === de.comprador!.id)
@@ -430,7 +455,12 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
             <section className={CARD} aria-labelledby="titulo-total-compra" data-bloco="total">
               <h2 id="titulo-total-compra" className={TITULO}>Total da compra</h2>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                {CUSTOS.map((x) => (
+                <FormField label="Desconto" name="desconto" valor={custos.desconto} className="col-span-2 lg:col-span-1">
+                  <CampoDesconto valor={descontoPct ?? digitados.desconto} percentual={descontoPct != null}
+                    onValor={(v) => (descontoPct == null ? setCustos((s) => ({ ...s, desconto: v })) : setDescontoPct(v))}
+                    onTipo={(pct) => { const v = descontoPct ?? digitados.desconto; setDescontoPct(pct ? v : null); if (!pct) setCustos((s) => ({ ...s, desconto: v })); erros.limpar("desconto"); }} />
+                </FormField>
+                {CUSTOS.filter((x) => x.id !== "desconto").map((x) => (
                   <FormField key={x.id} label={x.rotulo} name={x.id} valor={custos[x.id]} dica={x.id === "frete" ? DICA_CUSTOS : undefined}>
                     <InputDinheiro valor={custos[x.id] || null} onChange={(v) => setCustos((s) => ({ ...s, [x.id]: v ?? 0 }))} data-custo={x.id} />
                   </FormField>
@@ -439,7 +469,7 @@ export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO
               <dl className="text-sm space-y-1 lg:max-w-sm lg:ml-auto" data-resumo-compra>
                 <div className="flex justify-between"><dt className="text-ink-muted">Itens</dt><dd className="tabular-nums text-ink" data-total-itens>{formatarMoeda(totais.itens)}</dd></div>
                 {CUSTOS.filter((x) => custos[x.id] > 0).map((x) => (
-                  <div key={x.id} className="flex justify-between"><dt className="text-ink-muted">{x.rotulo}</dt><dd className="tabular-nums text-ink">{x.id === "desconto" ? "− " : "+ "}{formatarMoeda(custos[x.id])}</dd></div>
+                  <div key={x.id} className="flex justify-between"><dt className="text-ink-muted">{x.rotulo}{x.id === "desconto" && descontoPct != null && ` (${numeroParaCampo(descontoPct)}%)`}</dt><dd className="tabular-nums text-ink">{x.id === "desconto" ? "− " : "+ "}{formatarMoeda(custos[x.id])}</dd></div>
                 ))}
                 <div className="flex justify-between font-semibold text-ink border-t border-surface-border pt-1.5 text-base"><dt>Total da compra</dt><dd className="tabular-nums" data-total-compra={totais.total}>{formatarMoeda(totais.total)}</dd></div>
               </dl>

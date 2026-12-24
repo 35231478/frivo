@@ -331,11 +331,13 @@ export const GRUPOS_SITUACAO = {
   MEDIDOS: ["CONCLUIDO", "VIOLADO", "CONCLUIDO_VIOLADO"],
   VIOLADOS: ["VIOLADO", "CONCLUIDO_VIOLADO", "CAUSA_CLIENTE"],
 } as const satisfies Record<string, readonly SituacaoPrazoRelatado[]>;
-export type RecorteSituacao = SituacaoPrazoRelatado | keyof typeof GRUPOS_SITUACAO;
+/** A OS do período sem prazo nenhum: a lista do contador "sem prazo definido" */
+export const SEM_PRAZO_DEFINIDO = "SEM_PRAZO" as const;
+export type RecorteSituacao = SituacaoPrazoRelatado | keyof typeof GRUPOS_SITUACAO | typeof SEM_PRAZO_DEFINIDO;
 export const lerSituacaoPrazo = (v: string | null | undefined): RecorteSituacao | null =>
-  [...SITUACOES_PRAZO, "MEDIDOS" as const, "VIOLADOS" as const].find((s) => s === v) ?? null;
+  [...SITUACOES_PRAZO, "MEDIDOS" as const, "VIOLADOS" as const, SEM_PRAZO_DEFINIDO].find((s) => s === v) ?? null;
 export const lerPrazo = (v: string | null | undefined): PrazoRelatado | null => PRAZOS.find((p) => p === v) ?? null;
-export const ROTULO_RECORTE_SITUACAO: Record<RecorteSituacao, string> = { ...ROTULO_SITUACAO_PRAZO, MEDIDOS: "Medidos", VIOLADOS: "Com violação" };
+export const ROTULO_RECORTE_SITUACAO: Record<RecorteSituacao, string> = { ...ROTULO_SITUACAO_PRAZO, MEDIDOS: "Medidos", VIOLADOS: "Com violação", SEM_PRAZO: "Sem prazo definido" };
 
 /** Os cinco cartões da aba, na ordem do Field, e os dois que ficam à parte, fora do percentual */
 export const SITUACOES_CARTAO = ["NO_PRAZO", "EM_RISCO", "VIOLADO", "CONCLUIDO", "CONCLUIDO_VIOLADO"] as const satisfies readonly SituacaoPrazoRelatado[];
@@ -348,6 +350,7 @@ export const SEM_MOTIVO = "SEM";
 
 /** A linha está na lista do número? Sem o prazo, vale qualquer um dos três */
 export function linhaNoRecorte(l: LinhaCumprimento, r: { prazo: PrazoRelatado | null; situacao: RecorteSituacao | null; motivo: string | null }): boolean {
+  if (r.situacao === SEM_PRAZO_DEFINIDO) return !linhaComPrazo(l);
   if (r.motivo && (l.justificativa ?? SEM_MOTIVO) !== r.motivo) return false;
   if (!r.situacao) return r.prazo ? l.situacoes[r.prazo] !== null : linhaComPrazo(l);
   const valem: readonly SituacaoPrazoRelatado[] = r.situacao === "MEDIDOS" || r.situacao === "VIOLADOS" ? GRUPOS_SITUACAO[r.situacao] : [r.situacao];

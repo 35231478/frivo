@@ -81,6 +81,9 @@ export const whereColaborador = (tecnicoId: string): Prisma.AtividadeOsWhereInpu
   ],
 });
 
+/** As de qualquer um dos colaboradores do filtro; sem nenhum, todas */
+export const whereColaboradores = (ids: readonly string[]): Prisma.AtividadeOsWhereInput => (ids.length ? { OR: ids.map(whereColaborador) } : {});
+
 /** O ponto do gráfico ("AAAA-MM-DD" ou "AAAA-MM") como faixa de instantes no relógio de Brasília */
 export function faixaDoPonto(em: string): { gte: Date; lt: Date } {
   const [a, m, d] = em.split("-").map(Number);

@@ -107,6 +107,7 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
         <p className="font-medium text-ink">{nome}</p>
         <p className="text-xs text-ink-muted">{l.descricao}{partes.length > 0 && ` · ${partes.join(" · ")}`}</p>
         {l.colaboradorId && l.demitidos > 0 && <p className="mt-1 text-xs text-atencao-texto" data-demitido-no-mes><span className="first-letter:uppercase inline-block">{DEMITIDO_NO_MES}</span>. O acerto é pago na rescisão.</p>}
+        {l.admissao && podeLancar(l) && <p className="mt-1 text-xs text-atencao-texto" data-admitido-no-mes>Admissão em {formatarData(l.admissao.em)}: o salário proporcional é {formatarMoeda(l.admissao.valor)} ({l.admissao.dias} de 30 dias). Ajuste o valor antes de lançar.</p>}
         <p className="md:hidden text-xs text-ink-muted">{categoria} · vence {formatarData(l.vencimento)}</p>
         {l.lancada && (
           <p className="mt-1 text-xs" data-ja-lancada>
@@ -115,6 +116,13 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
           </p>
         )}
         {l.valorAntes !== null && <p className="mt-1 text-xs text-atencao-texto" data-folha-mudou>A folha mudou de {formatarMoeda(l.valorAntes)} para {formatarMoeda(l.valorFolha)}. Confira a conta.</p>}
+        {!!l.ferias?.length && (
+          <p className="mt-1 text-xs text-atencao-texto" data-ferias-no-mes>
+            Férias lançadas neste mês: {l.ferias.map((m, i) => (
+              <span key={m.id}>{i > 0 && ", "}<Link prefetch={false} href={`/financeiro/contas-pagar/${m.id}`} className="underline">{m.numero}</Link> ({formatarMoeda(m.valor)})</span>
+            ))}. A folha traz o mês inteiro: ajuste o valor antes de lançar.
+          </p>
+        )}
         {l.manuais.length > 0 && (
           <p className="mt-1 text-xs text-atencao-texto" data-lancada-a-mao>
             Lançado à mão neste mês: {l.manuais.map((m, i) => (

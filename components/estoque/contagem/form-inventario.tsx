@@ -22,7 +22,7 @@ import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Textarea } from "@/components/ui/textarea";
 import { DIAS_INVENTARIO, lerDataInventario, PASSOS_INVENTARIO, PASSOS_PLANILHA, type LocalContagem } from "@/lib/estoque/contagem";
 import { chaveHojeBR } from "@/lib/fuso";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface Opcao { id: string; nome: string }
 export interface LocalInventario { id: string; tipo: LocalContagem; nome: string }
@@ -44,7 +44,7 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
   const [categoriaId, setCategoria] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaPlanilha | null>(null);
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const local = locais.find((l) => chaveLocal(l) === localChave) ?? locais[0];
   const souEu = responsavelId === usuarioId;
 
@@ -69,7 +69,7 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
       erros.definirGeral(!planilha ? "Adicione ao menos um produto." : previa?.erros.length ? "Corrija as linhas com erro e envie a planilha de novo." : "Envie a planilha com as quantidades.");
       return;
     }
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const comum = { descricao: descricao.trim(), dataInventario: data, observacao: observacao.trim() };
       let r: Response;
@@ -87,12 +87,12 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
       }
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { recusar(d, "Não foi possível criar o inventário. Tente de novo."); return; }
-      marcarFormularioSalvo();
+      vaiSair();
       if (planilha) { router.replace(`${LISTA}/${d.id}`); return; }
       if (souEu) { router.replace(`${LISTA}/${d.id}/contar`); return; }
       toast(`Inventário criado para ${pessoas.find((p) => p.id === responsavelId)?.nome ?? "quem conta"}.`);
       if (tela) tela.voltar({ salvo: true }); else { router.push(LISTA); router.refresh(); }
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   const dados = (

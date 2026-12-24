@@ -125,6 +125,22 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       expect(os.map((o: any) => o.prazoExecucao.toISOString().slice(0, 10))).toContain("2026-12-05");
       expect(await prisma.projeto.findUnique({ where: { id: obra }, select: { incluiSabado: true, incluiDomingo: true } })).toEqual({ incluiSabado: true, incluiDomingo: false });
     });
+    it("feriado nacional e feriado da empresa não ganham OS; a prévia mostra os dois; o de outra empresa não conta", async () => {
+      await prisma.feriado.createMany({ data: [
+        { empresaId: "e1", data: new Date("2026-12-29T00:00:00Z"), nome: "Aniversário da cidade (fictício)", todoAno: true },
+        { empresaId: "e2", data: new Date("2026-12-28T00:00:00Z"), nome: "De outra empresa (fictício)", todoAno: false },
+      ] });
+      try {
+        const e = await etapaDe({ dataInicio: "2026-12-24", dataFim: "2026-12-30" });
+        const previa = await gerar([{ id: e }]);
+        expect(previa.json).toMatchObject({ total: 3, feriados: ["2026-12-25", "2026-12-29"], previa: [{ novas: 3, primeira: "2026-12-24", ultima: "2026-12-30" }] });
+        await gerar([{ id: e }], { confirmar: true });
+        const os = await prisma.ordemServico.findMany({ orderBy: { previsaoConclusao: "asc" }, select: { prazoExecucao: true } });
+        expect(os.map((o: any) => o.prazoExecucao.toISOString().slice(0, 10))).toEqual(["2026-12-24", "2026-12-28", "2026-12-30"]);
+        const re = await chamar("reagendar", "POST", { id: obra, corpo: { confirmar: false } });
+        expect(re.json).toMatchObject({ criar: 0, mover: [], cancelar: [] });
+      } finally { await prisma.feriado.deleteMany({}); }
+    });
     it("gerar de novo não duplica; mudar a frequência na tela fica na etapa; dois cliques juntos não duplicam", async () => {
       const e = await etapaDe({ dataFim: "2026-12-04" });
       await gerar([{ id: e }], { confirmar: true });

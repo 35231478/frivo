@@ -154,7 +154,11 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
 
   it("fluxo de caixa diário, dia a dia: recebimentos, pagamentos, transferências e saldo", async () => {
     const arq = await csv("financeiro/fluxo-caixa/exportar", "mes=2027-03");
-    const corpo = arq.slice(arq.findIndex((l) => l[0] === "Data") + 1);
+    const tudo = arq.slice(arq.findIndex((l) => l[0] === "Data") + 1);
+    // As contas começam em março: o saldo inicial delas tem linha própria (#1794), com o valor do fluxo mensal; o resto não muda
+    const iniciais = tudo.filter((l) => l[0] === "Saldo inicial");
+    expect(iniciais.map((l) => num(l.at(-1)!))).toEqual([daLinha("Fluxo mensal", "Saldo inicial", "Realizado")]);
+    const corpo = tudo.filter((l) => l[0] !== "Saldo inicial");
     const plan = linhas("Fluxo diário");
     expect(corpo.map((l) => l[0])).toEqual(plan.map((l) => l.Data));
     for (const [i, l] of plan.entries()) {
