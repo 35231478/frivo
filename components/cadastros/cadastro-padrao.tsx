@@ -115,7 +115,7 @@ export interface CadastroPadraoProps {
   /** Itens próprios no menu Mais opções do topo (ex.: Reajustes de preço) */
   maisOpcoes?: AcaoLista[];
   /** O nome do que esta tela lista, quando é um recorte do cadastro (ex.: Kits de produtos) */
-  nomes?: { singular: string; plural: string };
+  chamar?: { singular: string; plural: string };
   /** Outros jeitos de criar, na setinha do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
   outrosNovos?: { id: string; rotulo: string; icone: AcaoLista["icone"]; valores: Record<string, string> }[];
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
@@ -197,10 +197,10 @@ function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ati
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<string, number> }
 const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, nomes, outrosNovos, valoresDoNovo, esconder, filtroFixo, recarregarQuando, padraoCa }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const base = CADASTROS[entidade];
-  const def = useMemo(() => (nomes ? { ...base, ...nomes } : base), [base, nomes]);
+  const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
   const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);

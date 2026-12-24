@@ -28,7 +28,7 @@ const GRUPOS = { [SECAO_PRODUTO]: InformacoesDoProdutoSecao, [SECAO_ESTOQUE]: Es
   [GRUPO_CONVERSAO]: ConversaoNaCompraSecao, [GRUPO_MEDIDAS]: GrupoDuasColunas, [GRUPO_NFE]: DadosFiscaisDoProdutoSecao, [GRUPO_FOTOS]: FotosDoProdutoSecao };
 const NOVO_KIT = [{ id: "kit", rotulo: "Novo kit de produtos", icone: Boxes, valores: { formato: "KIT" } }];
 const SO_KITS = { formato: "KIT" };
-const NOMES_KIT = { singular: "kit de produtos", plural: "kits de produtos" };
+const NOME_DO_KIT = { singular: "kit de produtos", plural: "kits de produtos" };
 
 /** O que cada formato não tem: o kit não tem estoque, uso nem variação próprios; só o kit tem itens */
 function esconder(parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Record<string, unknown> | null) {
@@ -57,7 +57,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
       <CadastroPadrao
         entidade="produtos" titulo={soKits ? "Kits de produtos" : "Produtos"}
         ajuda={soKits ? "Produtos vendidos juntos. O material padrão dos serviços também usa estes kits." : "Peças, materiais e kits usados nos serviços e nas vendas."}
-        nomes={soKits ? NOMES_KIT : undefined}
+        chamar={soKits ? NOME_DO_KIT : undefined}
         maisOpcoes={pode("configuracoes", "gerenciar") ? [
           { id: "etiquetas", rotulo: "Etiquetas guardadas", icone: Tag, href: ROTA_ETIQUETAS, separar: true, dados: { "data-abrir-etiquetas": "" } },
           { id: "reajustes", rotulo: "Reajustes de preço", icone: History, onClick: () => setReajustesAbertos(true), dados: { "data-abrir-reajustes": "" } },
