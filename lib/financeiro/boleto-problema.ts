@@ -4,6 +4,8 @@
  *  - SEM_CODIGO: emitido há mais de 1 h e o banco ainda não devolveu a linha digitável (o cliente não tem o que pagar);
  *  - PAGO_SEM_BAIXA: pago no banco e a conta continua em aberto (a baixa não entrou);
  *  - PAGO_EM_DOBRO: pago no banco e a conta já tinha sido baixada à mão (o cliente pode ter pago duas vezes);
+ *  - PAGO_ENCERRADA: pago no banco e a conta não cobra mais nada (cancelada, renegociada ou em perda): o dinheiro entrou
+ *    e nenhuma conta mostra. O banco não mexe nessa conta: a pessoa reabre ou devolve;
  *  - VENCIDO: o banco deu o boleto por vencido e a conta continua em aberto (falta a segunda via).
  *  - o pedido que o banco não confirmou, recusou ou tem em dobro (lib/financeiro/boleto-pedido; na linha, o selo).
  * A falha da rotina dos contratos vira pendência no contrato, e o erro de conversa com o banco aparece no cartão do
@@ -27,15 +29,22 @@ export function hrefBoletosPagosHoje(agora = new Date()): string {
 /** Depois disso sem linha digitável, o boleto é problema (antes, o banco ainda pode estar registrando) */
 export const HORAS_SEM_CODIGO = 1;
 
-export type ProblemaBoleto = "SEM_CODIGO" | "PAGO_SEM_BAIXA" | "PAGO_EM_DOBRO" | "VENCIDO";
+export type ProblemaBoleto = "SEM_CODIGO" | "PAGO_SEM_BAIXA" | "PAGO_EM_DOBRO" | "PAGO_ENCERRADA" | "VENCIDO";
 export const TEXTO_PROBLEMA: Record<ProblemaBoleto, string> = {
   SEM_CODIGO: "O banco ainda não devolveu a linha digitável: confira o boleto no banco.",
   PAGO_SEM_BAIXA: "Pago no banco e a conta não baixou: confira o boleto no banco.",
   PAGO_EM_DOBRO: "Pago no banco e já baixado à mão: veja se o cliente pagou duas vezes.",
+  PAGO_ENCERRADA: "Pago no banco com a conta já encerrada: reabra a conta ou devolva o valor.",
   VENCIDO: "Boleto vencido no banco: emita a segunda via.",
 };
 
 const EM_ABERTO = ["A_RECEBER", "ATRASADO"] as const;
+/** As contas que o boleto pago não baixa: não cobram mais nada */
+export const ENCERRADAS = ["CANCELADO", "RENEGOCIADO", "PERDA"] as const;
+export const contaEncerrada = (status: string) => (ENCERRADAS as readonly string[]).includes(status);
+const condPagoEncerrada = () => ({ boletoStatus: "PAGO" as const, status: { in: [...ENCERRADAS] } });
+/** A lista esconde as canceladas; a do filtro "Com problema" mostra a que teve o boleto pago */
+export const condForaCanceladasSemPagamento = () => ({ OR: [{ status: { not: "CANCELADO" as const } }, condPagoEncerrada()] });
 
 export interface ContaComBoleto {
   status: string;
@@ -56,6 +65,7 @@ export function problemaDoBoleto(c: ContaComBoleto, agora = new Date()): Problem
   }
   if (c.boletoStatus === "PAGO") {
     if (aberta) return "PAGO_SEM_BAIXA";
+    if (contaEncerrada(c.status)) return "PAGO_ENCERRADA";
     const rec = c.recebimentos ?? [];
     if (c.status === "RECEBIDO" && rec.length > 0 && !rec.some((r) => r.origem === "BOLETO")) return "PAGO_EM_DOBRO";
     return null;
@@ -75,6 +85,7 @@ export function condBoletoComProblema(agora = new Date()) {
         boletoStatus: "PAGO" as const, status: "RECEBIDO" as const,
         AND: [{ recebimentos: { some: { estornadoEm: null } } }, { recebimentos: { none: { estornadoEm: null, origem: "BOLETO" } } }],
       },
+      condPagoEncerrada(),
       { boletoStatus: "VENCIDO" as const, status: { in: [...EM_ABERTO] } },
       ...condPedidoComAtencao(agora).OR,
     ],

@@ -8,6 +8,7 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, BoletoEmEspera, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
+import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { digitos } from "@/lib/documento";
 import { MSG_BOLETO_SEM_DOCUMENTO } from "@/lib/clientes/perfis";
 import { fixarCompetenciaFechada } from "@/lib/financeiro/mes-fechado-server";
@@ -71,6 +72,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
+const MSG_PAGO_ENCERRADA = "O banco informa que este boleto já foi pago. A conta não estava mais em aberto: reabra a conta ou devolva o valor.";
+
 export async function DELETE(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
@@ -88,7 +91,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   } catch (e: any) {
     // O banco recusou: talvez já esteja pago, cancelado ou vencido lá. Confere e aplica o que o banco diz.
     const r = await conferirBoletoDaConta(empresaId, id);
-    if (r.conferencia === "PAGO") return NextResponse.json({ erro: "O banco informa que este boleto já foi pago. A conta foi baixada." }, { status: 409 });
+    if (r.conferencia === "PAGO") return NextResponse.json({ erro: contaEncerrada(conta.status) ? MSG_PAGO_ENCERRADA : "O banco informa que este boleto já foi pago. A conta foi baixada." }, { status: 409 });
     if (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO") return NextResponse.json({ ok: true, boletoStatus: r.conferencia });
     return NextResponse.json({ erro: e?.message ?? "Não foi possível cancelar o boleto. Tente de novo." }, { status: 502 });
   }

@@ -31,8 +31,11 @@ export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
   }));
 }
 
-/** Reabre a conta a receber lançada à mão e cancelada: volta a "A receber" (vencida, a situação sai da data) */
-export async function reabrirContaReceber({ empresaId, id, usuarioId }: Quem) {
+/**
+ * Reabre a conta a receber lançada à mão e cancelada: volta a "A receber" (vencida, a situação sai da data). Com o boleto
+ * já pago no banco, quem chama confere em seguida e a baixa entra sozinha (`boletoPago`).
+ */
+export async function reabrirContaReceber({ empresaId, id, usuarioId }: Quem): Promise<{ boletoPago: boolean }> {
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
     const c = await tx.contaReceber.findFirst({ where: { id, empresaId } });
     if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
@@ -44,5 +47,6 @@ export async function reabrirContaReceber({ empresaId, id, usuarioId }: Quem) {
     });
     if (!count) throw new ErroConta(409, MSG_MUDOU);
     await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "DESCANCELADA", detalhe: c.motivoCancelamento && `Motivo do cancelamento: ${c.motivoCancelamento}`, usuarioId }, tx);
+    return { boletoPago: !!c.boletoId && c.boletoStatus === "PAGO" };
   }));
 }
