@@ -46,7 +46,8 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
 
 - **Teste grátis:** só no plano com dias de teste (o Completo), sem pedir cartão. A faixa do topo avisa nos últimos
   7 dias. O e-mail aos administradores sai faltando 7, 3 e 1 dia, um de cada, pelo cron diário
-  (`/api/cron/assinaturas`).
+  (`/api/cron/assinaturas`). Se o cron não rodar no dia, o aviso sai na rodada seguinte, com os dias que faltam de verdade; dois
+  atrasados saem num e-mail só, e depois do fim do teste nada sai.
 - **Fim do teste sem assinar:** somente leitura e exportação no dia seguinte ao último dia. Nada é apagado.
 - **Atraso de fatura:** 7 dias de carência com aviso, depois somente leitura até pagar. Pagou, destrava em segundos.
 - **Somente leitura:**
