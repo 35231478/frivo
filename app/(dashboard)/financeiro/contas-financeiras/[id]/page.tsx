@@ -155,6 +155,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           hoje={hoje}
           contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
           sugestoes={tela?.sugestoes ?? {}}
+          comJuros={tela?.comJuros}
         />
       ) : (
       <ExtratoView

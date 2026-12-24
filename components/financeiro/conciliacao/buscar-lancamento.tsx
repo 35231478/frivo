@@ -37,7 +37,7 @@ const TODOS_PODERES = { entrada: true, saida: true };
  * lançamento bancário, Valor selecionado e Diferença. Conciliar acende com a diferença zerada; Revisar valores abre os
  * escolhidos com juros, multa, desconto, tarifa e baixa parcial. O que está em outra conta vem para esta ao conciliar.
  */
-export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = null, podeLancar = TODOS_PODERES, onFechar, onConciliado }: {
+export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = null, revisar, podeLancar = TODOS_PODERES, onFechar, onConciliado }: {
   linha: LinhaBanco | null;
   conta: { id: string; nome: string };
   /** As contas da empresa (o filtro Conta) */
@@ -45,6 +45,8 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   hoje: string;
   /** Já vem com este lançamento escolhido (o que a pessoa acabou de criar) */
   escolher?: string | null;
+  /** Abre já no Revisar valores com esta conta, a diferença em juros (a sugestão do débito com juros) */
+  revisar?: CandidatoFrivo;
   podeLancar?: { entrada: boolean; saida: boolean };
   onFechar: () => void;
   onConciliado: () => void;
@@ -74,7 +76,8 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
     if (!linha) return;
     setParams(daLinha(linha)); setQ(""); setContaId(""); setSituacao(""); setMaisFiltros(false); setOrdem(null); setLista(null); setFora([]); setErro("");
     setSel(new Map()); setRevisoes({}); setRevisando(false); setNovo(null); setAMarcar(escolher);
-  }, [linha, escolher, daLinha]);
+    if (revisar) { setSel(new Map([[revisar.chave, revisar]])); setRevisoes(revisaoInicial(linha, [revisar])); setRevisando(true); }
+  }, [linha, escolher, revisar, daLinha]);
 
   const periodo = useMemo(() => lerPeriodo(params, new Date(), { permitirTodos: true }), [params]);
   const dias = periodo.dias;

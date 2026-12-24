@@ -210,4 +210,30 @@ describe.skipIf(!URL_PG)("Conciliação como no Conta Azul, lote 2 (PostgreSQL r
     // Antes, a "Pacote" (mais específica, só preenche) segurava a linha; agora a "Tarifas" cria e concilia
     expect((await importar("c4", [["F1", "2026-12-14", -31, "TARIFA PACOTE ESPECIAL"]])).json).toMatchObject({ conciliados: 1 });
   });
+
+  it("o débito com juros: a tela sugere a conta, a regra não lança a despesa de novo, e só o Revisar valores concilia", async () => {
+    await prisma.contaBancaria.create({ data: { id: "c9", empresaId: "e1", nome: "c9", tipo: "CORRENTE", saldoInicial: 0, saldoInicialEm: dia("2026-11-30") } });
+    await pagar("J1", 500, "2026-12-01"); // Peças SA, venceu e foi paga no banco com R$ 12,40 a mais
+    expect((await chamar(`${BASE}/automacoes`, "POST", { tipo: "DESPESA", nome: "Peças", condicoes: cond("pecas"), conciliar: true, categoriaId: "catD" })).status).toBe(201);
+    const antes = await prisma.contaPagar.count();
+    const r = await importar("c9", [["J9", "2026-12-10", -512.4, "BOLETO PECAS SA"], ["J8", "2026-12-10", -900, "BOLETO PECAS SA"]]);
+    expect(r).toMatchObject({ status: 201, json: { novos: 2, conciliados: 1 } }); // a de 900 não parece conta nenhuma: a regra lança
+    expect([await situacao("J9"), await situacao("J8")]).toEqual(["PENDENTE", "CONCILIADO"]);
+    expect(await prisma.contaPagar.count()).toBe(antes + 1);
+
+    const { conciliacaoDaConta } = await import("@/lib/financeiro/conciliacao-server");
+    const tela = await conciliacaoDaConta("e1", "c9", { de: "2026-12-01", ate: "2026-12-31" });
+    expect(tela.pares).toMatchObject([{ par: null }]);
+    const id = tela.pares[0].linha.id;
+    expect(tela.comJuros[id]).toMatchObject({ juros: 12.4, conta: { chave: "cp:J1", valor: 500, nome: "Peças SA", dia: "2026-12-01" } });
+    expect((await conciliacaoDaConta("e2", "c9", { de: "2026-12-01", ate: "2026-12-31" })).comJuros).toEqual({});
+
+    // o Conciliar comum recusa (o valor não bate); com os juros revisados, a conta sai paga e a linha, conciliada
+    expect((await chamar(`${BASE}/[itemId]/conciliar`, "POST", { chave: "cp:J1" }, { itemId: id })).status).toBe(409);
+    const revisoes = [{ chave: "cp:J1", juros: 12.4, multa: null, desconto: null, tarifa: null, parcial: null }];
+    expect((await chamar(`${BASE}/[itemId]/conciliar`, "POST", { chaves: ["cp:J1"], revisoes }, { itemId: id })).status).toBe(200);
+    expect(await prisma.contaPagar.findUnique({ where: { id: "J1" }, include: { pagamentos: true } })).toMatchObject({ status: "PAGO_TOTAL", pagamentos: [{ dataPagamento: dia("2026-12-10") }] });
+    expect(Number((await prisma.pagamentoContaPagar.findFirst({ where: { contaPagarId: "J1" } })).jurosMulta)).toBe(12.4);
+    expect(await situacao("J9")).toBe("CONCILIADO");
+  });
 });

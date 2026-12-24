@@ -14,6 +14,7 @@ import {
 } from "@/lib/financeiro/conciliacao-server";
 import { desfazerComModo } from "@/lib/financeiro/conciliacao-desfazer-server";
 import type { ModoDesfazer } from "@/lib/financeiro/conciliacao-desfazer";
+import { debitosComJuros } from "@/lib/financeiro/conciliacao-juros-server";
 import { automacaoDaLinha, DIAS_APROXIMADA, linhaDaTela, somarDias } from "@/lib/financeiro/conciliacao";
 import { MSG_AUTOMATICA, paresAutomaticos, semParecido } from "@/lib/financeiro/conciliacao-automatica";
 
@@ -60,7 +61,10 @@ export async function conciliarSozinho(p: QuemImporta & { importacaoId: string }
   }
   if (!regras) return feitos;
   const folha = new Map<string, boolean>();
-  for (const linha of semParecido(linhas, candidatos)) {
+  // O débito que parece uma conta vencida paga com juros também espera a pessoa: a regra lançaria a despesa de novo
+  const livres = semParecido(linhas, candidatos);
+  const comJuros = await debitosComJuros(p.empresaId, conta, livres, new Set(), db);
+  for (const linha of livres.filter((l) => !comJuros.has(l.id))) {
     if (Date.now() > ate) return feitos;
     // A primeira que casa manda: se ela só preenche, a linha fica pendente com a sugestão dela
     const a = automacaoDaLinha(automacoes, linha);
