@@ -52,6 +52,19 @@ em produção. O que já estava corrigido (DT-01 a DT-13) está em `cacada-datas
 - **Reproduzir:** a suíte com o relógio em 31/12 às 21h05. O produto estava certo; os testes usavam o dia do horário universal.
 - **`faixas-acompanham-pesquisa-pg`:** caía toda noite. **`app-ficha-equipamento-ui`:** só em 31/12. Os dois corrigidos no #2174. **`assinatura-cupons-ui`:** toda noite, a partir do #2015 (corrigido nele).
 
+## Suíte de testes nos instantes da virada
+
+PostgreSQL local, com o relógio do sistema e do banco no mesmo instante.
+
+| Relógio | O que rodou | Resultado |
+|---|---|---|
+| 31/12/2026, a partir das 20h50 | 2.714 arquivos (29.262 testes) | Três arquivos caíram, só depois das 21h. Erro do teste, não do produto |
+| 31/12/2026, 21h05 | 2.714 arquivos | Caíram o FX-08 (VR-09) e os três do VR-10, por erro do teste. Outros dez, atingidos pelo banco ainda subindo, passaram na repetição |
+| 31/12 às 23h59, 01/01 às 00h01 e 03h05 | 1.154 arquivos que dependem de data | Em andamento |
+
+Os que caíram às 20h50: `app-ficha-equipamento-ui` (#2174) e `assinatura-cupons-ui` (#2015), já descritos no VR-10, e
+`nfse-rascunho`, que usava o ano universal e já está corrigido no #1948.
+
 ## Conferido e certo
 
 - **Telas nos cinco instantes:** as 213 telas do painel sem parâmetro e sete filtros de período (Este ano, Este mês, Esta semana, Hoje). Entre 20h50, 21h05 e 23h59 de 31/12 nenhuma muda de dia. Às 00h01 de 01/01, 69 passam para janeiro ou 2027, e às 03h05 nada mais muda. Faturar o mês continua em dezembro por causa do dia de corte.
