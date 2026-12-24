@@ -25,6 +25,7 @@ export async function motivosDaEmpresa(empresaId: string, o: { inativos?: boolea
     where: { empresaId, ...(o.inativos ? {} : { ativo: true }) }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
     select: { id: true, nome: true, tipo: true, pedeTexto: true, ativo: true, ordem: true },
   });
+  // A lista que a empresa já tem é dela: motivo pronto novo (24/12: "Retirado para a oficina") só entra pelo toque em Configurações
   if (!(await prisma.motivoPausa.count({ where: { empresaId } }))) {
     await prisma.motivoPausa.createMany({ data: MOTIVOS_PADRAO.map((m) => ({ empresaId, ...m })), skipDuplicates: true });
   }

@@ -18,6 +18,7 @@ Leva "App pronto pra janeiro 2", PR A. Decisão D1: aprovada pelo Zé, para ante
    | Aguardando aprovação do cliente | Impedimento | |
    | Chuva/condição do local | Impedimento | |
    | Almoço/intervalo | Intervalo | |
+   | Retirado para a oficina | Impedimento | desde 24/12, na empresa nova; na que já tem a lista, sugestão em Configurações › Motivos de pausa |
    | Outro | Impedimento | o técnico escreve o motivo |
 
 3. **Pausada.** No topo da OS **e** do equipamento aparece a faixa **"Pausada — Falta de peça/material — há 2 h 5 min"**, com:

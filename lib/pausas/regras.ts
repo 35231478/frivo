@@ -21,8 +21,22 @@ export const MOTIVOS_PADRAO: readonly { nome: string; tipo: TipoMotivo; pedeText
   { nome: "Aguardando aprovação do cliente", tipo: "IMPEDIMENTO", pedeTexto: false, ordem: 4 },
   { nome: "Chuva/condição do local", tipo: "IMPEDIMENTO", pedeTexto: false, ordem: 5 },
   { nome: "Almoço/intervalo", tipo: "INTERVALO", pedeTexto: false, ordem: 6 },
-  { nome: "Outro", tipo: "IMPEDIMENTO", pedeTexto: true, ordem: 7 },
+  { nome: "Retirado para a oficina", tipo: "IMPEDIMENTO", pedeTexto: false, ordem: 7 },
+  { nome: "Outro", tipo: "IMPEDIMENTO", pedeTexto: true, ordem: 8 },
 ];
+
+/** 24/12: pronto depois dos outros. A empresa nova nasce com ele; na que já tem a lista, é a sugestão de Configurações › Motivos de pausa */
+export const MOTIVO_OFICINA = MOTIVOS_PADRAO.find((m) => m.nome === "Retirado para a oficina")!;
+
+/**
+ * O lugar do motivo novo na lista que a empresa já tem: antes do "Outro" (o que pede texto, no fim); sem ele, no fim.
+ * null = a empresa já tem um motivo de oficina, com o nome dela.
+ */
+export function ordemDoMotivoOficina(lista: readonly { nome: string; pedeTexto: boolean; ordem: number }[]): number | null {
+  if (lista.some((m) => /\boficina\b/i.test(m.nome))) return null;
+  const outro = lista.filter((m) => m.pedeTexto).sort((a, b) => b.ordem - a.ordem)[0];
+  return outro ? Math.max(0, outro.ordem - 1) : Math.max(0, ...lista.map((m) => m.ordem)) + 1;
+}
 
 export const ROTULO_TIPO_MOTIVO: Record<TipoMotivo, string> = { IMPEDIMENTO: "Impedimento", INTERVALO: "Intervalo" };
 export const OBSERVACAO_MAX = 500;

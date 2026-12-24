@@ -22,7 +22,7 @@ import { opsDoRecado } from "@/lib/tecnico/continuidade";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
+import { MOTIVO_OFICINA, MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { useAgora } from "@/lib/tecnico/use-agora-certa";
 
@@ -42,7 +42,8 @@ export const legendaFotoPausa = (motivo: string) => `Pausa: ${motivo}`.slice(0, 
 /** Os motivos que o técnico vê: os da empresa (retrato); retrato antigo = os padrões (o servidor confere pelo nome) */
 export function motivosDoRetrato(r: Pick<RetratoAtividade, "motivosPausa">): MotivoPausaTela[] {
   if (r.motivosPausa?.length) return r.motivosPausa;
-  return MOTIVOS_PADRAO.map((m) => ({ id: `padrao:${m.nome}`, nome: m.nome, tipo: m.tipo, pedeTexto: m.pedeTexto }));
+  // Sem a lista, não se sabe se a empresa aceitou o motivo da oficina: fica de fora
+  return MOTIVOS_PADRAO.filter((m) => m !== MOTIVO_OFICINA).map((m) => ({ id: `padrao:${m.nome}`, nome: m.nome, tipo: m.tipo, pedeTexto: m.pedeTexto }));
 }
 
 /** Retomar a atividade pausada (a faixa do equipamento e o botão principal da OS usam o mesmo). */
