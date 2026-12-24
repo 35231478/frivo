@@ -42,7 +42,7 @@ export function useExcluirRegistro({ tipo, id, nome, voltarPara, aoExcluir }: Al
         return;
       }
       if (!(await confirmar({
-        titulo: `Excluir ${o} ${singular}?`, mensagem: p.leva || p.fica ? `${nome} sai de vez${p.leva ? `, com ${p.leva}` : ""}. ${p.fica ? `${p.fica} ` : ""}Não dá para desfazer.` : `${nome}: sem uso, sai de vez. Não dá para desfazer.`,
+        titulo: `Excluir ${o} ${singular}?`, mensagem: p.leva ? `${nome} sai de vez, com ${p.leva}. Não dá para desfazer.` : `${nome}: sem uso, sai de vez. Não dá para desfazer.`,
         confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
       }))) return;
       const r = await fetch(url, { method: "DELETE" });

@@ -398,28 +398,4 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect((await pedido("pcF")).status).toBe("CANCELADO");
     expect(await valores("pcF")).toEqual([["Filtro secador", 20]]);
   });
-
-  it("excluir a compra com NF: a compra sai, a NF continua lançada com o estoque e a conta, e livre para outra compra", async () => {
-    await prisma.pedidoCompraInterno.create({ data: { id: "pcG", empresaId: "e1", numero: "PCI-2026-0031", solicitanteId: "uSol", fornecedorId: "fFrig", status: "COTANDO", criadoEm: D("2026-10-07"),
-      itens: { create: [{ id: "gFil", produtoId: "pFil", descricao: "Filtro secador", quantidade: 3, unidade: "un", valorReal: 20 }] } } });
-    const n = await nota([{ produtoId: "pFil", descricao: "FILTRO", quantidade: 3, valorUnitario: 27 }]);
-    expect((await lancar(n, { pedidoCompraId: "pcG" })).json.vinculoPedido).toMatchObject({ status: "CONCLUIDO" });
-    await prisma.contaPagar.create({ data: { id: "cpG", empresaId: "e1", numero: "CP-G", fornecedor: "Frigelar", descricao: "NF", valorTotal: 81, saldoRestante: 81, notaCompraId: n, pedidoCompraId: "pcG" } });
-    const estoque = async () => Number((await prisma.movimentacaoEstoque.aggregate({ where: { produtoId: "pFil" }, _sum: { quantidade: true } }))._sum.quantidade);
-    const antes = await estoque();
-    const { excluirRegistro, previaExclusao } = await import("@/lib/exclusao/servidor");
-    const ator = (permissoes: Permissoes) => ({ id: "uSol", empresaId: "e1", permissoes });
-    const adm = ator(montarPermissoes({ compras: ["visualizar", "gerenciar"] }));
-    expect(await excluirRegistro("pedido-compra", "pcG", ator(COMPRAS_VER))).toMatchObject({ ok: false });
-    // A conta lançada à mão para a compra continua segurando a exclusão
-    await prisma.contaPagar.create({ data: { id: "cpMao", empresaId: "e1", numero: "CP-M", fornecedor: "Frigelar", descricao: "Sinal", valorTotal: 10, saldoRestante: 10, pedidoCompraId: "pcG" } });
-    expect((await previaExclusao("pedido-compra", "pcG", adm) as any).previa.motivo).toMatch(/^Em uso:/);
-    await prisma.contaPagar.delete({ where: { id: "cpMao" } });
-    expect((await previaExclusao("pedido-compra", "pcG", adm) as any).previa).toMatchObject({ podeExcluir: true, fica: expect.stringMatching(/^A NF \d+ continua em Notas de compra/) });
-    expect(await excluirRegistro("pedido-compra", "pcG", adm)).toEqual({ ok: true });
-    expect(await prisma.pedidoCompraInterno.count({ where: { id: "pcG" } })).toBe(0);
-    expect(await prisma.notaCompra.findUnique({ where: { id: n }, select: { status: true, pedidoCompraId: true } })).toEqual({ status: "LANCADA", pedidoCompraId: null });
-    expect(await prisma.contaPagar.findUnique({ where: { id: "cpG" }, select: { pedidoCompraId: true, notaCompraId: true, status: true } })).toMatchObject({ pedidoCompraId: null, notaCompraId: n });
-    expect(await estoque()).toEqual(antes);
-  });
 });
