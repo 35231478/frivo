@@ -11,6 +11,11 @@ vi.mock("@/components/ui/avisos", () => avisos);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/" }));
 import { FrivoIA } from "@/components/ia/frivo-ia";
 import { PedirRelatorio } from "@/components/ia/pedir-relatorio";
+import { CampoPerguntaIA } from "@/components/dashboard/campo-pergunta-ia";
+import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { PRESETS } from "@/lib/permissoes";
+import { decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 const alerta = (o: Partial<AlertaIA> = {}): AlertaIA => ({
   id: "receberVencidas", titulo: "Recebimentos em atraso", texto: "2 contas a receber vencidas.", tom: "atrasado",
@@ -107,5 +112,35 @@ describe("relatório pedido por escrito", () => {
     respostaRelatorio = { status: 429, corpo: { erro: "Limite de 60 perguntas por hora atingido." } };
     await pedir("qualquer coisa");
     expect(q("[role=alert]")!.textContent).toContain("Limite de 60");
+  });
+});
+
+// Cada perfil no seu dia (24/12): o contador via o campo de pergunta e o servidor recusava toda pergunta
+describe("somente leitura (o contador): só aparece o que o servidor aceita", () => {
+  const comPerfil = async (somenteLeitura: boolean, filho: any) => {
+    await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: PRESETS.CONTADOR, usuarioId: "u1", empresaId: "e1", somenteLeitura, children: filho } as any)); });
+    await espera();
+  };
+  const recusa = (rota: string) => decisaoSomenteLeitura(rota, "POST", { somenteLeitura: true });
+
+  it("a pergunta: recusada no servidor, sem o campo no Início, na página e no painel, que fica nos Alertas", async () => {
+    expect(recusa("/api/ia/chat")).toEqual({ tipo: "grava", api: true });
+    for (const leitura of [false, true]) {
+      await comPerfil(leitura, createElement(CampoPerguntaIA, { podeAnexar: true }));
+      expect(!!q("[data-campo-ia]"), `Início, leitura ${leitura}`).toBe(!leitura);
+      await comPerfil(leitura, createElement(ConversaFrivoIA, { pagina: true, estado: { disponivel: true, ferramentas: [] }, sugestoes: [], introducao: createElement("i", { "data-intro": "" }) }));
+      expect(!!q('[aria-label="Pergunta para o Frivo IA"]'), `página, leitura ${leitura}`).toBe(!leitura);
+      expect(q("[data-intro]")).toBeTruthy();
+    }
+    alertas = [alerta({ dispensado: true })];
+    await comPerfil(true, createElement(FrivoIA));
+    await clicar('[data-acao="abrir-frivo-ia"]');
+    expect(q("[data-abas-ia]")!.textContent).not.toContain("Perguntar");
+    expect(q('[role="tabpanel"][aria-label="Alertas"]')).toBeTruthy();
+  });
+
+  it("o relatório por escrito só procura no catálogo: o servidor aceita", () => {
+    expect(recusa("/api/ia/relatorio")).toBeNull();
+    expect(recusa("/api/ia/acoes")).toEqual({ tipo: "grava", api: true });
   });
 });
