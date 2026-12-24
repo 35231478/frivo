@@ -6,12 +6,16 @@
  *
  * A CHAVE da OS gerada diz qual dia (ou semana) da etapa ela cobre: "D:AAAA-MM-DD" (uma por dia), "S:AAAA-MM-DD" (uma por
  * semana: a segunda-feira) e "U" (uma para o período). Gerar de novo só cria a chave que ainda não existe.
- * Nunca gera no passado. Feriados não entram (o sistema não tem cadastro de feriados).
+ * Nunca gera no passado, nem em feriado (os nacionais e os de Configurações › Feriados, quando quem chama informa).
  */
 import { z } from "zod";
 import { FREQUENCIAS, somarDias, type Frequencia } from "@/lib/projetos/regras";
 
-export interface DiasDaObra { incluiSabado: boolean; incluiDomingo: boolean }
+export interface DiasDaObra {
+  incluiSabado: boolean; incluiDomingo: boolean;
+  /** O dia é feriado para a empresa (sem informar, só o dia da semana conta) */
+  ehFeriado?: (dia: string) => boolean;
+}
 export interface EtapaParaGerar {
   id: string; nome: string; dataInicio: string | null; dataFim: string | null; frequenciaOs: Frequencia | string; tipoOsId: string | null;
 }
@@ -22,12 +26,13 @@ export const MAX_OS_POR_GERACAO = 600;
 export const MSG_SEM_PERIODO = "Sem período";
 export const MSG_SEM_TIPO = "Sem tipo de OS";
 export const MSG_PERIODO_PASSADO = "Período já passou";
+export const MSG_SEM_DIA_TRABALHO = "Sem dia de trabalho no período";
 
 /** 0 = domingo … 6 = sábado (o dia civil, sem fuso) */
 export const diaDaSemana = (dia: string) => new Date(`${dia}T00:00:00Z`).getUTCDay();
 export const diaPermitido = (dia: string, obra: DiasDaObra) => {
   const d = diaDaSemana(dia);
-  return (d !== 6 || obra.incluiSabado) && (d !== 0 || obra.incluiDomingo);
+  return (d !== 6 || obra.incluiSabado) && (d !== 0 || obra.incluiDomingo) && !obra.ehFeriado?.(dia);
 };
 /** A segunda-feira da semana do dia */
 export const segundaDaSemana = (dia: string) => somarDias(dia, -((diaDaSemana(dia) + 6) % 7));
@@ -47,7 +52,7 @@ export function planejarEtapa(e: EtapaParaGerar, obra: DiasDaObra, hoje: string)
   if (!e.tipoOsId) return { os: [], problema: MSG_SEM_TIPO };
   const dias = diasDoPeriodo(e.dataInicio, e.dataFim).filter((d) => diaPermitido(d, obra));
   const futuros = dias.filter((d) => d >= hoje);
-  if (!futuros.length) return { os: [], problema: MSG_PERIODO_PASSADO };
+  if (!futuros.length) return { os: [], problema: e.dataFim < hoje ? MSG_PERIODO_PASSADO : MSG_SEM_DIA_TRABALHO };
   const freq = (FREQUENCIAS as readonly string[]).includes(e.frequenciaOs) ? e.frequenciaOs : "UNICA";
   if (freq === "DIARIA") return { os: futuros.map((d) => ({ etapaId: e.id, chave: `D:${d}`, dia: d, prazo: d })), problema: null };
   if (freq === "SEMANAL") {
@@ -62,6 +67,14 @@ export function planejarEtapa(e: EtapaParaGerar, obra: DiasDaObra, hoje: string)
     return { os, problema: null };
   }
   return { os: [{ etapaId: e.id, chave: "U", dia: futuros[0], prazo: dias[dias.length - 1] }], problema: null };
+}
+
+/** Os feriados que tiraram dia de trabalho das etapas, de hoje em diante (a prévia mostra) */
+export function feriadosNasEtapas(etapas: readonly Pick<EtapaParaGerar, "dataInicio" | "dataFim">[], obra: DiasDaObra, hoje: string): string[] {
+  if (!obra.ehFeriado) return [];
+  const semFeriado = { ...obra, ehFeriado: undefined };
+  const dias = etapas.flatMap((e) => (e.dataInicio && e.dataFim ? diasDoPeriodo(e.dataInicio, e.dataFim) : []));
+  return [...new Set(dias)].filter((d) => d >= hoje && diaPermitido(d, semFeriado) && obra.ehFeriado!(d)).sort();
 }
 
 export interface PreviaEtapa { etapaId: string; nome: string; novas: number; jaGeradas: number; primeira: string | null; ultima: string | null; problema: string | null }
