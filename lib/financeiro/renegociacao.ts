@@ -12,6 +12,7 @@
 import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { comCentroUnico, distribuirRateio, motivoRateioInvalido, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
+import { contaDeFatura } from "@/lib/financeiro-status";
 
 const cent = (v: number) => Math.round(v * 100);
 const reais = (c: number) => Math.round(c) / 100;
@@ -26,6 +27,9 @@ export interface ContaRenegociavel {
   valorRecebido?: unknown;
   boletoStatus?: string | null;
   excluidaEm?: Date | string | null;
+  /** A fatura de onde a conta vem (contaDeFatura) */
+  medicaoId?: string | null;
+  lancamento?: { medicaoId?: string | null } | null;
 }
 
 /** `cancelaBoleto`: a tela cancela o boleto emitido antes de renegociar (depois da confirmação da pessoa) */
@@ -37,7 +41,7 @@ export function motivoNaoRenegociar(c: ContaRenegociavel, o: OpcoesRenegociavel 
   if (c.status === "RENEGOCIADO") return "Esta conta já foi renegociada.";
   if (c.status === "PERDA") return "Conta em perda: reverta a perda antes.";
   if (c.status === "PARCELADO") return "Conta parcelada: renegocie as parcelas.";
-  if (c.status === "PREVISTO") return "Ainda é previsão: não é cobrança.";
+  if (c.status === "PREVISTO") return contaDeFatura(c) ? "Fatura sem NFS-e: emita a nota antes de renegociar." : "Ainda é previsão: não é cobrança.";
   if (c.status === "RECEBIDO") return "Conta recebida não se renegocia.";
   if (c.status === "CANCELADO") return "Conta cancelada não se renegocia.";
   if (c.boletoStatus === "EMITIDO" && !o.cancelaBoleto) return "Cancele o boleto antes: o cliente ainda consegue pagá-lo.";

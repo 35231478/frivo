@@ -27,6 +27,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { inicioAoVivo, type AtividadeAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { aoVivoLigado } from "@/lib/os/andamento-ao-vivo-server";
+import { condStatusVisualReceber } from "@/lib/listas/filtros";
 
 /** COM-1: "Ver só os próprios" — o escopo das OS / orçamentos de quem vê o painel (vazio = sem limite) */
 type EscopoOs = Prisma.OrdemServicoWhereInput;
@@ -186,7 +187,7 @@ export async function dadosComercial(empresaId: string, ver: { contratos: boolea
 
 /**
  * Financeiro (contas a receber). "Previsto" de contrato fica de fora dos números de
- * cobrança: é projeção, não título emitido (ver auditoria C6).
+ * cobrança: é projeção, não título emitido (ver auditoria C6). A fatura vencida entra, com ou sem a nota.
  */
 export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
   // Vencimento/recebimento são DIAS civis (meia-noite UTC): "hoje" e o mês pelo calendário de
@@ -196,6 +197,8 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
   const mesIni = inicioMesDiaCivil(agora);
   const mesFim = inicioMesDiaCivil(agora, 1);
   const EM_ABERTO = ["A_RECEBER", "ATRASADO"] as const;
+  // Os vencidos do card "Vencidos" de Contas a receber: a fatura que passou do vencimento conta mesmo sem a nota
+  const VENCIDAS = { empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO", agora) as object] };
   const [faturado, recebido, aReceber, vencidos, inadimplentes, prox7] = await Promise.all([
     // Faturado: as vendas do mês pela competência, a conta do Gráfico de vendas da Visão geral (antes, pelo mês do
     // vencimento). A perda conta (é despesa à parte) e a renegociada também; a renegociação não (o mesmo dinheiro)
@@ -203,9 +206,9 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
     // Recebido pela data de cada recebimento (parcial ou total) + as recebidas antigas
     recebidoNoPeriodo(empresaId, { gte: mesIni, lt: mesFim }),
     // Em aberto pelo SALDO (a baixa parcial já entrou)
-    prisma.contaReceber.aggregate({ where: { empresaId, status: { in: [...EM_ABERTO] } }, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
-    prisma.contaReceber.aggregate({ where: { empresaId, status: { in: [...EM_ABERTO] }, dataVencimento: { lt: hoje } }, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
-    prisma.contaReceber.groupBy({ by: ["clienteId"], where: { empresaId, status: { in: [...EM_ABERTO] }, dataVencimento: { lt: hoje } } }),
+    prisma.contaReceber.aggregate({ where: { empresaId, excluidaEm: null, OR: [{ status: { in: [...EM_ABERTO] } }, { AND: VENCIDAS.AND }] }, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
+    prisma.contaReceber.aggregate({ where: VENCIDAS, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
+    prisma.contaReceber.groupBy({ by: ["clienteId"], where: VENCIDAS }),
     prisma.contaReceber.aggregate({ where: { empresaId, status: { in: [...EM_ABERTO] }, dataVencimento: { gte: hoje, lt: em7 } }, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
   ]);
   return {

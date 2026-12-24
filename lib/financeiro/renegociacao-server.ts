@@ -261,7 +261,7 @@ export async function renegociaveisDoCliente(empresaId: string, clienteId: strin
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, boletoStatus: true,
       dataVencimento: true, parcelaNumero: true, parcelaTotal: true, clienteId: true, lancamentoId: true,
-      formaPagamento: true, contaBancariaId: true, boletoVencimento: true,
+      formaPagamento: true, contaBancariaId: true, boletoVencimento: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
   });
