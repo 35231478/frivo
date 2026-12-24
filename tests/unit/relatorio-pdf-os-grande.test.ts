@@ -47,6 +47,22 @@ describe("PDF da OS grande", () => {
     expect(Math.max(...porFolha)).toBe(9);
   });
 
+  it("faixas curtas dividem a linha, cada título em cima das suas fotos, na mesma ordem", async () => {
+    const f = [["Filtros", 1], ["Serpentina condensadora e evaporadora", 1], ["Dreno", 1], ["Turbina", 2], ["Gabinete", 3], ["Bandeja", 1]].flatMap(([item, n]) => Array.from({ length: n as number }, () => ({ url: FOTO, legenda: "", item: item as string })));
+    const paginas = await pecasPorPagina((await gerarRelatorioOsPdf([parte([bloco("1", f)])], fecho())).bytes), pecas = paginas.flat();
+    // As linhas de fotos (por folha e altura) e em que coluna cada uma está
+    const linhas = new Map<string, number[]>();
+    paginas.forEach((p, i) => p.forEach((x) => { if ("imagem" in x) { const k = `${i}:${Math.round(x.y)}`; linhas.set(k, [...(linhas.get(k) ?? []), Math.round(x.x)]); } }));
+    expect([...linhas.values()].map((l) => l.length)).toEqual([3, 2, 3, 1]);
+    const [primeira, segunda, , ultima] = [...linhas.values()];
+    expect([...primeira].sort((a, b) => a - b)).toEqual(primeira);
+    expect([segunda[0], ultima[0]]).toEqual([primeira[0], primeira[0]]);
+    // Cada título vem logo antes das suas fotos, e o comprido quebra em vez de cortar
+    const ordem = pecas.flatMap((x) => ("imagem" in x ? ["foto"] : /^(Filtros|Serpentina|Dreno|Turbina|Gabinete|Bandeja)/.test(x.texto) ? [x.texto.split(" ")[0]] : []));
+    expect(ordem).toEqual(["Filtros", "foto", "Serpentina", "foto", "Dreno", "foto", "Turbina", "foto", "foto", "Gabinete", "foto", "foto", "foto", "Bandeja", "foto"]);
+    expect(texto(pecas)).toMatch(/Serpentina condensadora e.*evaporadora/);
+  });
+
   it("na tabela do resumo, cada sala leva à folha do equipamento", async () => {
     const { bytes } = await gerarRelatorioOsPdf([parte([bloco("1", fotos()), bloco("2", fotos())])], fecho());
     const paginas = await pecasPorPagina(bytes), l = await internos(bytes);

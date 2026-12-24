@@ -18,7 +18,7 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
-import { AparelhoRecolhivel } from "@/components/relatorio/aparelho-recolhivel";
+import { AparelhoRecolhivel, FotosRecolhiveis } from "@/components/relatorio/aparelho-recolhivel";
 import { ancoraDoBloco, conteudoDoBloco, modoDoBloco, type ModoDoBloco } from "@/lib/relatorio-os/bloco-na-tela";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
@@ -44,7 +44,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   idioma?: IdiomaRelatorio;
   /**
    * Na tela (link, aceite, portal e empresa): com mais de um equipamento, o sem problema vem recolhido, com a contagem,
-   * e o com problema, aberto; com um só, o formulário mostra o começo e o resto no "Ver mais". No papel sai tudo
+   * e o com problema, com o formulário aberto e as fotos no botão; com um só, o formulário mostra o começo e o resto no "Ver mais". No papel sai tudo
    */
   recolher?: boolean;
 }) {
@@ -501,7 +501,7 @@ const ITENS_COM_CABECALHO = 3;
  */
 export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt", modo = "aberto", ancora = `equipamento-${b.id}` }: {
   b: BlocoEquipamento; checklist: boolean; fotos: boolean; contagem?: boolean; idioma?: IdiomaRelatorio;
-  /** Na tela: "recolhido" (só o cabeçalho e a contagem), "verMais" (o começo do formulário) ou "aberto" */
+  /** Na tela: "recolhido" (só o cabeçalho e a contagem), "fotosRecolhidas" (só as fotos no botão), "verMais" (o começo do formulário) ou "aberto" */
   modo?: ModoDoBloco;
   /** O id do bloco na página: o mesmo equipamento em duas visitas tem um para cada */
   ancora?: string;
@@ -563,7 +563,10 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
       )}
     </>
   );
-  const fotosDepois = comFotos && inicio ? <FotosRelatorio fotos={b.fotos} /> : null;
+  // Em Atenção ou Parado, numa OS com vários: só as fotos ficam atrás do botão, e o formulário e as observações, à vista
+  const contagemFotos = modo === "fotosRecolhidas" && comFotos ? conteudoDoBloco(b, { checklist: false, fotos }, idioma) : null;
+  const guardadas = contagemFotos && <FotosRecolhiveis abrir={contagemFotos} fechar={t.recolher} nome={tituloDoEquipamento(b)}><FotosRelatorio fotos={b.fotos} /></FotosRecolhiveis>;
+  const fotosDepois = guardadas || (comFotos && inicio ? <FotosRelatorio fotos={b.fotos} /> : null);
   const classe = "pt-4 pb-2 border-t-2 border-surface-border first:border-t-0 first:pt-1 space-y-2 scroll-mt-4";
   const conteudo = conteudoDoBloco(b, { checklist, fotos }, idioma);
   if (recolhido && conteudo) return (
@@ -577,7 +580,7 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
   return (
     // Separação entre um equipamento e o outro: espaço e uma linha, sem caixa (R4)
     <div id={ancora} className={classe} data-equipamento={b.id}>
-      {inicio || !comFotos
+      {inicio || !comFotos || guardadas
         ? <div style={SEM_QUEBRA} data-inicio-equipamento>{cabecalho}{inicio}</div>
         : <FotosRelatorio fotos={b.fotos} cabeca={cabecalho} />}
       {modo === "verMais" && temRestoFormulario ? <VerMaisRelatorio verMais={t.verMais} verMenos={t.verMenos}>{restoFormulario}</VerMaisRelatorio> : restoFormulario}

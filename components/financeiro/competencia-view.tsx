@@ -154,7 +154,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   // apagados sem nada que se possa editar ou excluir. No celular a barra flutua embaixo, só com algo marcado
   const excluirMarcadas = () => setExclusao(marcadas.flatMap(itensExclusao));
   // O Editar em lote das listas, com as receitas e as despesas marcadas. As linhas da mesma conta (rateio, perda,
-  // renegociação) valem uma; com uma conta só, abre o Editar dela, como nas listas
+  // renegociação) valem uma, e a linha "3x" vale todas as parcelas; com uma conta só, abre o Editar dela, como nas listas
   const semLote = !marcadas.some((l) => itensExclusao(l).length);
   const editarMarcadas = () => {
     const contas = new Map(marcadas.flatMap((l) => itensExclusao(l).map((i) => [`${i.lista}:${i.id}`, { ...i, linha: l }] as const)));
