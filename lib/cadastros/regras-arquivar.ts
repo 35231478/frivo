@@ -157,6 +157,15 @@ export interface UsoCliente {
   orcamentosAbertos: number;
   contasAbertas: number;
   pmocsAtivos: number;
+  /** Das contas em aberto, quantas já venceram */
+  contasVencidas?: number;
+  contratosSuspensos?: string[];
+  /** As obras em andamento (número) */
+  obras?: string[];
+  /** Contas a pagar em aberto do fornecedor ligado ao mesmo cadastro */
+  contasAPagar?: number;
+  /** Contatos que entram no Portal do Cliente */
+  acessosPortal?: number;
 }
 
 const pl = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
@@ -174,13 +183,20 @@ export function avisosInativarCliente(u: UsoCliente): string[] {
     const segue = ct.length === 1 ? "continua" : "continuam";
     a.push(`Tem ${qtd} (${ate3(ct)}): ${segue} gerando OS e cobrança até o encerramento.`);
   }
+  const suspensos = u.contratosSuspensos ?? [], obras = u.obras ?? [];
+  if (suspensos.length) a.push(`Tem ${pl(suspensos.length, "contrato suspenso", "contratos suspensos")} (${ate3(suspensos)}).`);
   if (os.length) {
     const segue = os.length === 1 ? "segue" : "seguem";
     a.push(`Tem ${pl(os.length, "OS em aberto", "OS em aberto")} (${ate3(os)}): ${segue} normalmente.`);
   }
+  if (obras.length) a.push(`Tem ${pl(obras.length, "obra em andamento", "obras em andamento")} (${ate3(obras)}).`);
   if (u.orcamentosAbertos) a.push(`Tem ${pl(u.orcamentosAbertos, "orçamento em aberto", "orçamentos em aberto")}.`);
-  if (u.contasAbertas) a.push(`Tem ${pl(u.contasAbertas, "conta a receber em aberto", "contas a receber em aberto")}: a cobrança continua.`);
+  const vencidas = u.contasVencidas ? `, ${pl(u.contasVencidas, "vencida", "vencidas")}` : "";
+  const aReceber = pl(u.contasAbertas, "conta a receber em aberto", "contas a receber em aberto") + vencidas;
+  if (u.contasAbertas) a.push(`Tem ${aReceber}: a cobrança continua.`);
+  if (u.contasAPagar) a.push(`Tem ${pl(u.contasAPagar, "conta a pagar em aberto", "contas a pagar em aberto")} como fornecedor.`);
   if (u.pmocsAtivos) a.push(`Tem ${pl(u.pmocsAtivos, "PMOC ativo", "PMOCs ativos")}.`);
+  if (u.acessosPortal) a.push(`${pl(u.acessosPortal, "contato entra", "contatos entram")} no Portal do Cliente.`);
   return a;
 }
 

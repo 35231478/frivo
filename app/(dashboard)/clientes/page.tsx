@@ -1,7 +1,7 @@
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
-import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
+import { BarraMassaClientes } from "@/components/clientes/barra-massa-clientes";
 import { temAcaoMassa, type AcaoItem } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
@@ -51,7 +51,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", marcadorId = "", perfil = "", relatorio = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", marcadorId = "", perfil = "", relatorio = "", pendencia = "" } = sp;
   const { cidade = "", uf = "", pais = "", pessoa = "", ie = "", im = "", codigo = "", cadastroDe = "", cadastroAte = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
@@ -72,7 +72,7 @@ export default async function ClientesPage({
   // para calcular um por um. A situação (?inativos=) é a parte da faixa: Ativo (o padrão), Inativo ou Todos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
-  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, marcadorId, perfil, cidade, uf, pais, pessoa, ie, im, codigo, cadastroDe, cadastroAte, relatorio };
+  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, marcadorId, perfil, cidade, uf, pais, pessoa, ie, im, codigo, cadastroDe, cadastroAte, relatorio, pendencia };
   const comFiltro = Object.entries(filtroSp).some(([k, v]) => k !== "perfil" && v);
   const { where } = whereClientes(empresaId, filtroSp, semAcento, ve, filtroOrdens(session.user));
   // A mesma busca e situação, sem a aba: a contagem de cada aba
@@ -259,7 +259,7 @@ export default async function ClientesPage({
         <TabelaProUrl
           vazia={vazia}
           tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
-          barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
+          barra={massa ? <BarraMassaClientes lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 230, reserva: 250 }, // cabem a logo, o nome, o aviso de inadimplente e o ícone do contrato, com qualquer coluna ligada
@@ -334,7 +334,7 @@ export default async function ClientesPage({
       </div>
     </div>
     </ListaUrl>
-    <BarraAcoesMassa lugar="celular" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} />
+    <BarraMassaClientes lugar="celular" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} />
     </SelecaoMassaProvider>
   );
 }

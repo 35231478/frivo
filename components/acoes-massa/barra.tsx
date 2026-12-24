@@ -355,6 +355,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   const qrIds = useMemo(() => itens.map((i) => i.qrcodeId).filter(Boolean) as string[], [itens]);
   const pct = total ? Math.round((feitos / total) * 100) : 0;
   const podeConfirmar = (!reforcada || digitado.replace(/\D/g, "") === String(total)) && (!def.motivoObrigatorio || motivo.trim().length > 0) && (!def.formulario || (def.formulario === "categoria-produto" ? formCategoria.categoriaProdutoId !== undefined : totalCampos(form) > 0));
+  const quadroPrevia = previa?.(acao, ids);
   const [um, varios] = def.resultado ?? ["feita", "feitas"];
 
   return (
@@ -375,7 +376,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
           {etapa === "confirmar" && (
             <>
               <p className="text-sm text-ink">{def.impacto}</p>
-              {previa && <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink" data-previa-massa>{previa(acao, ids)}</div>}
+              {quadroPrevia && <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink" data-previa-massa>{quadroPrevia}</div>}
               {def.formulario === "fiscal-servico" && <FormAplicarFiscalMassa valor={form} onChange={setForm} />}
               {def.formulario === "categoria-produto" && <FormDefinirCategoriaMassa valor={formCategoria} onChange={setFormCategoria} />}
               {sel.todosDoFiltro && !avulso && <p className="text-xs text-ink-muted">Inclui registros de outras páginas (todos os que batem no filtro atual).</p>}

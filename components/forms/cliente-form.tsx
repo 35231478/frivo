@@ -14,6 +14,7 @@ import { ehPessoaFisica, nomesAoTrocarTipo, nomesNoFormulario, nomesParaGravar }
 import { SecaoCadastro } from "@/components/clientes/secao-cadastro";
 import { InputData } from "@/components/ui/input-data";
 import { Button } from "@/components/ui/button";
+import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -96,6 +97,8 @@ interface ClienteFormProps {
     _count?: { contratos: number };
     /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
     obrasEntregues?: ObraEntregueFicha[];
+    /** Cadastro inativo: o que ainda segue em andamento (contrato, OS, conta) */
+    pendencias?: string[];
     /** Frente F, item 5: o fornecedor ligado (etiqueta Fornecedor do cadastro único) */
     fornecedor?: { id: string; nome: string; perfilFornecedor?: boolean } | null;
     marcadores?: { marcador: Marcador }[] | null;
@@ -651,6 +654,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           </div>
         )}
 
+        {consulta && !ativoVal && <AvisosImpacto avisos={initialData?.pendencias} titulo="Cadastro inativo com pendência:" />}
         {isEditing && <AlertaPerdasCliente clienteId={initialData!.id} perdas={perdas12m} />}
 
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}

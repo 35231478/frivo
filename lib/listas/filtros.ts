@@ -10,6 +10,7 @@ import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { LABELS_PERIODICIDADE, LABELS_SEGMENTO } from "@/lib/utils";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
+import { comPendencia } from "@/lib/clientes/pendencias";
 import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
@@ -242,6 +243,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
   // O item das Pendências "Cliente sem contato para receber relatório" (`escopoOs`: o "Ver só os próprios" de quem vê)
   if (sp.relatorio === FILTRO_SEM_CONTATO_RELATORIO) where.AND = [...(where.AND ?? []), { ordensServico: { some: whereOsSemContatoRelatorio(empresaId, new Date(), escopoOs) } }];
+  // Com pendência: contrato em vigor, OS em aberto ou conta vencida (o inativo que ainda tem o que encerrar)
+  if (sp.pendencia === "1") where.AND = [...(where.AND ?? []), comPendencia(escopoOs)];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
@@ -294,7 +297,7 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio, sp.pendencia].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();

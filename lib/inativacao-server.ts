@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
+import { A_PAGAR_EM_ABERTO, comPendencia, contaVencida, OBRA_EM_ANDAMENTO, OS_EM_ABERTO, type PendenciasDoLote } from "@/lib/clientes/pendencias";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
@@ -286,26 +288,47 @@ export async function impactoCliente(id: string, empresaId: string): Promise<Imp
   const c = await prisma.cliente.findFirst({
     where: { id, empresaId },
     select: {
-      contratos: { where: { status: "ATIVO" }, select: { numero: true }, orderBy: { numero: "asc" } },
-      ordensServico: { where: { status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, select: { numero: true, chamadoNumero: true }, orderBy: { criadoEm: "desc" } },
+      contratos: { where: { status: { in: ["ATIVO", "SUSPENSO"] } }, select: { numero: true, status: true }, orderBy: { numero: "asc" } },
+      ordensServico: { where: OS_EM_ABERTO, select: { numero: true, chamadoNumero: true }, orderBy: { criadoEm: "desc" } },
+      projetos: { where: OBRA_EM_ANDAMENTO, select: { numero: true }, orderBy: { numero: "asc" } },
+      fornecedor: { select: { _count: { select: { contasPagar: { where: A_PAGAR_EM_ABERTO } } } } },
+      portalAtivo: true,
       _count: { select: {
         orcamentos: { where: { status: { in: ["RASCUNHO", "ENVIADO", "APROVADO"] } } },
         contasReceber: { where: { status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } } },
         pmocs: { where: { ativo: true } },
+        contatosCliente: { where: { ativo: true, senha: { not: null }, acessoBloqueadoEm: null } },
       } },
     },
   });
   if (!c) return null;
+  const contasVencidas = c._count.contasReceber ? await prisma.contaReceber.count({ where: { empresaId, clienteId: id, ...contaVencida() } }) : 0;
   return {
     bloqueio: null,
     avisos: avisosInativarCliente({
-      contratosAtivos: c.contratos.map((x) => x.numero),
+      contratosAtivos: c.contratos.filter((x) => x.status === "ATIVO").map((x) => x.numero),
+      contratosSuspensos: c.contratos.filter((x) => x.status === "SUSPENSO").map((x) => x.numero),
       osAbertas: c.ordensServico.map((o) => o.chamadoNumero ?? o.numero),
+      obras: c.projetos.map((p) => p.numero),
       orcamentosAbertos: c._count.orcamentos,
-      contasAbertas: c._count.contasReceber,
+      contasAbertas: c._count.contasReceber, contasVencidas,
+      contasAPagar: c.fornecedor?._count.contasPagar ?? 0,
       pmocsAtivos: c._count.pmocs,
+      acessosPortal: c.portalAtivo ? c._count.contatosCliente : 0,
     }),
   };
+}
+
+/** Inativar em lote: quantos dos escolhidos têm contrato em vigor, OS em aberto ou conta vencida, com alguns nomes */
+export async function pendenciasDoLote(empresaId: string, ids: readonly string[]): Promise<PendenciasDoLote> {
+  const dos = { empresaId, clienteId: { in: [...ids] } };
+  const [com, contratos, os, vencidas] = await Promise.all([
+    prisma.cliente.findMany({ where: { AND: [{ empresaId, id: { in: [...ids] } }, comPendencia()] }, select: { nome: true, nomeFantasia: true } }),
+    prisma.contrato.count({ where: { ...dos, status: { in: ["ATIVO", "SUSPENSO"] } } }),
+    prisma.ordemServico.count({ where: { ...dos, ...OS_EM_ABERTO } }),
+    prisma.contaReceber.count({ where: { ...dos, ...contaVencida() } }),
+  ]);
+  return { total: ids.length, comPendencia: com.length, contratos, os, vencidas, nomes: com.map(nomeExibido).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 5) };
 }
 
 /* ───────── Endereço do cliente (unidade): bloqueia principal e equipamentos; avisa o resto ───────── */

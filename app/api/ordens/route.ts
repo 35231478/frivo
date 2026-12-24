@@ -14,6 +14,7 @@ import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { erroClienteInativo } from "@/lib/clientes/cliente-inativo-server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
@@ -152,6 +153,9 @@ export async function POST(req: NextRequest) {
   // Cliente/endereço/contrato da mesma empresa
   if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
+  // Do contrato em vigor ou do retorno já marcado, a OS sai mesmo com o cliente inativo: o que existe segue até o fim
+  const inativo = parsed.data.contratoId || parsed.data.retornoId ? null : await erroClienteInativo(empresaId, parsed.data.clienteId);
+  if (inativo) return erroNoCampo("clienteId", inativo);
   // SEG-07: o local é do cliente da OS (e da empresa)
   const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
   if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
