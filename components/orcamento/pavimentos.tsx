@@ -249,7 +249,8 @@ export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
 
   const comecar = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
-    const tabela = e.currentTarget.closest<HTMLElement>("[data-itens-tabela]") ?? document.body;
+    // O pavimento ainda sem item tem o título embaixo da tabela: também recebe a linha
+    const tabela = e.currentTarget.closest<HTMLElement>("[data-itens-tabela]")?.parentElement ?? document.body;
     const inicio = { x: e.clientX, y: e.clientY }, ponto = { ...inicio };
     let moveu = false, quadro = 0;
     let alvo: { marca: HTMLElement; onde: Alvo } | null = null;
