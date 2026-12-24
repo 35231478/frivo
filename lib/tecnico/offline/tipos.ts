@@ -119,6 +119,8 @@ export interface EquipamentoInfo {
    * escritório — o cadastro não mudou. Vazio (null) = sugeriu apagar. Ausente = nenhuma sugestão (ou retrato antigo)
    */
   externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
+  /** A etiqueta dada como ilegível NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = não */
+  etiquetaIlegivel?: boolean;
 }
 /** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
 export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }

@@ -412,7 +412,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
               const com = comissoes.get(e.equipamento.id);
               const garantia = !!e.equipamento.garantiaAte;
               // A ficha que o escritório abriu só com o tipo: a visita completa a marca e o modelo
-              const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento);
+              const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento, e.equipamento.etiquetaIlegivel || !!r?.fichas?.[e.equipamento.id]?.etiquetaIlegivel);
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
               // Direção A: o próximo equipamento (o mesmo do botão do rodapé) fica destacado na lista
