@@ -656,6 +656,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     </FormField>
   );
 
+  const campoObservacoes = (
+    <FormField label="Observações" hint="Descreva observações relevantes sobre esse lançamento financeiro">
+      <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} />
+    </FormField>
+  );
+
   const botoesDoRodape = (
     <>
             <Button type="button" variant="secondary" onClick={() => (voltarNoPainel ? voltarNoPainel() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!voltarNoPainel} data-voltar>Voltar</Button>
@@ -799,14 +805,19 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
-          {cfg.temRepeticao && !edicao && !umaConta && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
+          {cfg.temRepeticao && !edicao && !umaConta && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-x-5 gap-y-3" data-linha-repetir>
+              <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />
+              {repetir && (
+                <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="w-full sm:max-w-md">
+                  <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
+                </FormField>
+              )}
+            </div>
+          )}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
-            {edicao || umaConta ? null : repetir ? (
-              <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
-                <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
-              </FormField>
-            ) : (
+          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+            {edicao || umaConta || repetir ? null : (
               <FormField label="Parcelamento" required>
                 <Select value={String(f.parcelamento)} data-parcelamento
                   onChange={(e) => upd("parcelamento", e.target.value === "AVISTA" ? "AVISTA" : Number(e.target.value))}>
@@ -898,37 +909,25 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               </div>
             </details>
           )}
+          {/* Observações e Anexo no pé do mesmo cartão, em duas abas, como no Conta Azul */}
+          {cfg.temAnexo ? (
+            <div className="pt-1" data-bloco="observacoes">
+              <AbasObservacoesAnexo qtdAnexos={edicao ? qtdAnexosConta : anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
+                observacoes={campoObservacoes}
+                anexo={edicao
+                  ? <div data-aba-anexo><AnexosDaConta contaId={edicao.id} rota={cfg.rota} onQuantidade={setQtdAnexosConta} /></div>
+                  : (
+                  <div className="space-y-3" data-aba-anexo>
+                    <FormField label="Anexo" name="anexos" rotuloOculto>
+                      <EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} />
+                    </FormField>
+                    <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
+                      onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
+                  </div>
+                )} />
+            </div>
+          ) : <div className="pt-1" data-bloco="observacoes">{campoObservacoes}</div>}
         </section>
-
-        {cfg.temAnexo ? (
-          // Observações e Anexo: duas abas, como no Conta Azul
-          <section className={CARD} aria-label="Observações e anexo" data-bloco="observacoes">
-            <AbasObservacoesAnexo qtdAnexos={edicao ? qtdAnexosConta : anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
-              observacoes={
-                <FormField label="Observações" rotuloOculto>
-                  <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
-                </FormField>
-              }
-              anexo={edicao
-                ? <div data-aba-anexo><AnexosDaConta contaId={edicao.id} rota={cfg.rota} onQuantidade={setQtdAnexosConta} /></div>
-                : (
-                <div className="space-y-3" data-aba-anexo>
-                  <FormField label="Anexo" name="anexos" rotuloOculto>
-                    <EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} />
-                  </FormField>
-                  <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
-                    onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
-                </div>
-              )} />
-          </section>
-        ) : (
-          <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
-            <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
-            <FormField label="Observações" rotuloOculto>
-              <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
-            </FormField>
-          </section>
-        )}
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
         {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}

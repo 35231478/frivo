@@ -27,10 +27,10 @@ import {
 export const AJUDA_REPETIR = "Cria uma conta para cada ocorrência, todas de uma vez, cada uma com vencimento e competência próprios. Cobrança com OS, PMOC, medição ou nota fiscal é contrato.";
 const AJUDA_PREVIA = "As contas que vão nascer ao salvar, com o número de cada uma no conjunto. A competência anda junto com o vencimento.";
 
-/** "Repetir lançamento?": a chave acima do título "Condição de pagamento" (a posição do Conta Azul, nos dois tipos) */
+/** "Repetir lançamento?": a chave acima do título "Condição de pagamento" (a posição do Conta Azul, nos dois tipos); ligada, as configurações ficam ao lado dela */
 export function ChaveRepetir({ ligada, onChange }: { ligada: boolean; onChange: (ligada: boolean) => void }) {
   return (
-    <div className="w-fit -mt-2" data-chave-repetir>
+    <div className="w-fit" data-chave-repetir>
       <ToggleSwitch checked={ligada} onChange={onChange} label="Repetir lançamento?" dica={AJUDA_REPETIR} />
     </div>
   );
@@ -61,7 +61,7 @@ export function ConfiguracaoRepeticao({ valor, ultimas, onChange }: {
         <optgroup label="Mais usadas">{grupo("atalhos")}</optgroup>
         <option value={PERSONALIZAR} data-personalizar>Personalizar…</option>
       </Select>
-      <Modal aberto={personalizar} onFechar={() => setPersonalizar(false)} titulo="Repetição personalizada" tamanho="sm">
+      <Modal aberto={personalizar} onFechar={() => setPersonalizar(false)} titulo="Recorrência" tamanho="sm">
         <PersonalizarRepeticao valor={valor} onCancelar={() => setPersonalizar(false)} onConfirmar={(c) => { onChange(c); setPersonalizar(false); }} />
       </Modal>
     </>
@@ -84,13 +84,13 @@ function PersonalizarRepeticao({ valor, onConfirmar, onCancelar }: { valor: Conf
     <div className="space-y-5" data-personalizar-repeticao>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-personalizar>{erro}</div>}
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Frequência</p>
+        <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Frequência da recorrência</p>
         <div className="flex items-end gap-3">
           <FormField label="Repetir a cada" required className="w-28">
             <Input type="number" inputMode="numeric" min={1} max={PASSO_MAX_UNIDADE[unidade]} value={passo} onChange={(e) => setPasso(e.target.value)}
               className={PLANILHA.numero} data-passo-repeticao />
           </FormField>
-          <FormField label="Unidade" rotuloOculto className="w-40">
+          <FormField label="Frequência" required className="w-40">
             <Select value={unidade} onChange={(e) => setUnidade(e.target.value as Unidade)} data-unidade-repeticao>
               {UNIDADES.map((u) => <option key={u} value={u}>{Number(passo) === 1 ? ROTULO_UNIDADE[u].um : ROTULO_UNIDADE[u].varios}</option>)}
             </Select>
@@ -98,7 +98,7 @@ function PersonalizarRepeticao({ valor, onConfirmar, onCancelar }: { valor: Conf
         </div>
       </div>
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Término</p>
+        <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Término da recorrência</p>
         <label className="flex items-center gap-2 text-sm text-ink" data-termino-repeticao>
           <input type="radio" checked readOnly name="termino-repeticao" />
           Após
@@ -107,7 +107,7 @@ function PersonalizarRepeticao({ valor, onConfirmar, onCancelar }: { valor: Conf
           ocorrências
         </label>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-between gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
         <Button onClick={confirmar} data-confirmar-personalizar>Confirmar</Button>
       </div>

@@ -171,7 +171,7 @@ function Documento({ d }: { d: DetalhePagar }) {
   );
 }
 
-/* ───────── O rodapé: Voltar | Outras ações ▾ | Informar pagamento ───────── */
+/* ───────── O rodapé: Voltar | Outras ações ▾ | Editar | Informar pagamento (a parcela se edita nas Outras ações, como no Conta Azul) ───────── */
 
 function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Acoes; onFechar: () => void; abrirSecao: (s: Secao, editar?: boolean) => void }) {
   const aberta = ABERTAS.has(d.status);
@@ -191,6 +191,10 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
             </>
           )}
         </MenuAcoes>
+        {/* No celular o Editar fica no Mais: os quatro não cabem numa linha */}
+        {aberta && acoes.podeMexer && !d.naoEditar && !d.lancamentoId && (
+          <Button variant="secondary" onClick={() => acoes.abrir("editar")} className="hidden sm:inline-flex" data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
+        )}
         {aberta && acoes.podeMexer && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>
             <DollarSign className="w-4 h-4" /> <span className="sm:hidden">Pagar</span><span className="hidden sm:inline">{ROT.informar}</span>
