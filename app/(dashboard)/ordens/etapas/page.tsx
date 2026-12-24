@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { acento } from "@/lib/ui/tokens";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -11,11 +10,12 @@ import { prisma } from "@/lib/prisma";
 import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
 import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
-import {
-  cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_PRAZO_ETAPA,
-} from "@/lib/utils";
+import { cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO } from "@/lib/utils";
 import { AlertTriangle, Clock } from "lucide-react";
 import { TopoListaPrazos } from "@/components/os/topo-lista-prazos";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 
 export const metadata: Metadata = { title: "Etapas com prazo" };
 
@@ -40,7 +40,8 @@ export default async function EtapasComPrazoPage({
   const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session.user)) };
   // DSH-02: "Vence hoje" (o número do Painel) é o prazo ativo com a etapa vencendo hoje; os demais são o status gravado
   if (status === STATUS_VENCE_HOJE) Object.assign(where, { status: "ATIVO", etapas: { some: whereEtapaVenceHoje(new Date()) } });
-  else if (status) where.status = status;
+  // Situação que não existe (endereço antigo ou digitado): a lista abre sem ela, em vez da página de erro
+  else if (daLista(status, LABELS_STATUS_OS_PRAZO)) where.status = status;
   if (templateId) where.templateId = templateId;
 
   // A ordem é por URGÊNCIA (calculada): lê só as chaves da ordem de todas as do filtro, ordena e busca a página pelos ids
@@ -89,7 +90,7 @@ export default async function EtapasComPrazoPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {paginaDePrazos.length === 0 ? (
-          <ListaVazia mensagem="Nenhuma etapa com prazo. As etapas entram pela OS, em Adicionar etapas." />
+          temFiltro(sp) ? <SemResultado /> : <PrimeiraVez frase="Nenhuma etapa com prazo." texto="As etapas entram pela OS, em Adicionar etapas." acao={<Link href="/ordens" className="btn-secondary">Ver ordens de serviço</Link>} />
         ) : (
           <div className="divide-y divide-surface-border">
             {paginaDePrazos.map(({ p, atual }) => {

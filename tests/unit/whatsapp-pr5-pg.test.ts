@@ -39,7 +39,7 @@ const push = vi.hoisted(() => ({ envios: [] as any[], aparelhos: [] as string[] 
 vi.mock("@/lib/push/servidor", async (original) => ({
   ...(await original<typeof import("@/lib/push/servidor")>()),
   enviarPush: vi.fn(async (p: any) => { push.envios.push(p); return { enviados: p.usuarios.length }; }),
-  usuariosComAparelho: vi.fn(async () => push.aparelhos),
+  usuariosDaEmpresa: vi.fn(async () => push.aparelhos),
 }));
 
 const NOMES: Record<string, string> = { uDona: "Gabi Dona", uAna: "Ana Lima", uBia: "Bia Souza", uSup: "Sara Vê", uB: "Beto Dono" };
@@ -259,7 +259,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       await prisma.whatsappConta.update({ where: { id: conta.e1 }, data: { ativo: true } });
     });
 
-    it("o aviso no celular: o dono da conversa; sem dono, quem tem aparelho (a fila); a chave não deixa repetir", async () => {
+    it("o aviso no celular: o dono da conversa; sem dono, a fila (o sino de todos; o aparelho, de quem tem); a chave não deixa repetir", async () => {
       push.aparelhos = ["uAna", "uBia", "uDona"];
       expect(await eventos.verificarAlarmesWhatsapp("e1", AGORA)).toBe(4);
       const por = Object.fromEntries(push.envios.map((p) => [p.chave, p.usuarios]));
@@ -273,8 +273,10 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       const msg = push.envios.find((p) => p.chave.startsWith("whatsapp-sem-resposta")).mensagem;
       expect(msg.url).toBe("/atendimento?c=cvFila");
       // o sino puxa a conferência no máximo uma vez a cada 5 minutos por empresa
-      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", 1_000_000)).toBe(true);
-      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", 1_000_000 + 60_000)).toBe(false);
+      // (a rota do sino, chamada nos testes acima, já conferiu no relógio simulado: parte de um instante bem à frente)
+      const bemDepois = Date.UTC(2100, 0, 1);
+      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", bemDepois)).toBe(true);
+      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", bemDepois + 60_000)).toBe(false);
       depois.fila.splice(0);
     });
   });

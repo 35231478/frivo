@@ -66,14 +66,17 @@ describe("DRE: montar o ano", () => {
 
   it("a ordem do CA: seções e resultados, e investimentos por último", () => {
     expect(d.linhas.map((l) => (l.tipo === "secao" ? l.secao.secao : l.resultado))).toEqual([
-      "RECEITA_BRUTA", "DEDUCOES", "RECEITA_LIQUIDA", "CUSTOS", "LUCRO_BRUTO", "DESPESAS_OPERACIONAIS", "RESULTADO_OPERACIONAL",
-      "RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO", "FORA",
+      "RECEITA_BRUTA", "RECEITA_BRUTA_TOTAL", "DEDUCOES", "RECEITA_LIQUIDA", "CUSTOS", "LUCRO_BRUTO", "DESPESAS_OPERACIONAIS", "RESULTADO_OPERACIONAL",
+      "RECEITAS_FINANCEIRAS", "RESULTADO_COM_RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "RESULTADO_FINANCEIRO",
+      "OUTRAS_RECEITAS", "RESULTADO_COM_OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO", "FORA",
     ]);
     expect(d.quantidade).toBe(11);
   });
 
   it("janeiro: receita 10.000 − 600 = 9.400; − 3.000 = 6.400; − 2.400 = 4.000; + 50 − 30 + 200 − 100 = 4.120", () => {
     const jan = (k: string) => v.get(k)![0];
+    expect([jan("RECEITA_BRUTA_TOTAL"), jan("RESULTADO_FINANCEIRO")]).toEqual([10000, 4020]);
+    expect([jan("RESULTADO_COM_RECEITAS_FINANCEIRAS"), jan("RESULTADO_COM_OUTRAS_RECEITAS")]).toEqual([4050, 4220]);
     expect([jan("RECEITA_BRUTA"), jan("DEDUCOES"), jan("RECEITA_LIQUIDA")]).toEqual([10000, -600, 9400]);
     expect([jan("CUSTOS"), jan("LUCRO_BRUTO")]).toEqual([-3000, 6400]);
     expect([jan("DESPESAS_OPERACIONAIS"), jan("RESULTADO_OPERACIONAL")]).toEqual([-2400, 4000]);
@@ -101,11 +104,10 @@ describe("DRE: montar o ano", () => {
 
   it("numeração da DRE gerencial do Conta Azul: seções 01 a 08, grupos 02.1…, totais com T", () => {
     expect(d.linhas.map((l) => (l.tipo === "secao" ? l.secao.rotulo : l.rotulo))).toEqual([
-      "01 (+) Receita bruta", "02 (−) Deduções da receita bruta", "02T (=) Receita líquida",
-      "03 (−) Custos dos serviços e das vendas", "03T (=) Lucro bruto",
-      "04 (−) Despesas operacionais", "04T (=) Resultado operacional",
-      "05 (+) Receitas financeiras", "06 (−) Despesas financeiras", "07 (+) Outras receitas", "08 (−) Outras despesas",
-      "08T (=) Resultado líquido", "Investimentos e financiamentos (fora do resultado)",
+      "01 Receitas operacionais", "01T Receita bruta", "02 Deduções da receita bruta", "02T Receita líquida",
+      "03 Custos dos serviços e das vendas", "03T Lucro bruto", "04 Despesas operacionais", "04T Resultado operacional",
+      "05 Receitas financeiras", "05T Resultado com receitas financeiras", "06 Despesas financeiras", "06T Resultado antes das não operacionais",
+      "07 Outras receitas não operacionais", "07T Resultado com outras receitas", "08 Outras despesas não operacionais", "08T Resultado líquido", "Investimentos e financiamentos (fora do resultado)",
     ]);
     // fora do resultado: sem número, com o código do plano; sem grupo: sem número
     expect(rotuloGrupoDre("FORA", 0, { id: "g", nome: "Investimentos", codigo: "5.01" })).toBe("5.01 Investimentos");

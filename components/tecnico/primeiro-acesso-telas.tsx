@@ -2,7 +2,8 @@
 
 /** A13: as telas do primeiro acesso (o guia, cada passo e Perfil › Primeiro acesso). As regras de uso estão em primeiro-acesso. */
 import { useEffect, useRef, useState } from "react";
-import { Bell, Camera, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, RefreshCw, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Camera, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { registrarVoltar } from "@/components/ui/camadas";
@@ -183,12 +184,7 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
     <div className={PILHA} data-passo-conferir={item}>
       {item === "DADOS" ? (
         erro ? (
-          <section className={cn(CARTAO, "p-4 space-y-1")} data-conferir-erro>
-            <p className="text-sm text-ink-muted">Sem sinal: os dados não carregaram.</p>
-            <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
-              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-            </button>
-          </section>
+          <section className={CARTAO}><ErroAoCarregar compacto onde="app" oque="os dados" motivo="Sem sinal." onTentar={() => setTentativa((n) => n + 1)} data-conferir-erro /></section>
         ) : !linhas ? (
           <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>
         ) : (
@@ -374,6 +370,8 @@ function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
     <div className={PILHA} data-passo-instalar>
       <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"} />
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
+      {/* 23/12: sem o botão do navegador, a tela não dizia o que fazer (o caminho estava só no (i)) */}
+      {situacao !== "feito" && !pa.instalar && <p className="px-1 text-base text-ink" data-como-instalar>{comoInstalar()}</p>}
     </div>
   );
 }
@@ -389,16 +387,15 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     if (entrada.current) entrada.current.value = "";
     if (!arquivo) return;
     setMsg(null);
-    // As mesmas regras de Meus dados (tipo e tamanho), antes de recortar
+    // 23/12: sem limite de tamanho aqui. A foto da câmera passa de 2 MB, e o recorte já manda uma imagem pequena
     if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) { setMsg("Use uma imagem JPG ou PNG."); return; }
-    if (arquivo.size > 2 * 1024 * 1024) { setMsg("Imagem muito grande. Máximo 2 MB."); return; }
     const imagem = await redimensionar(arquivo).catch(() => null);
-    if (!imagem) { setMsg("Não foi possível processar a imagem."); return; }
+    if (!imagem) { setMsg("Não foi possível processar a imagem. Tente de novo."); return; }
     setEnviando(true);
     try {
       const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto."); return; }
+      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto. Tente de novo."); return; }
       definirAvatar(d.avatar);
       toast("Foto salva.");
     } catch {

@@ -42,7 +42,7 @@ beforeEach(() => {
       if (metodo === "PUT") servidor[chave] = JSON.parse(String(init.body));
       return new Response(JSON.stringify({ chave, valor: servidor[chave] ?? null }), { status: 200 });
     }
-    const r = respostas[url] ?? { status: 404, corpo: { erro: "Nota não encontrada" } };
+    const r = respostas[url] ?? { status: 404, corpo: { erro: "Nota não encontrada. Atualize a página." } };
     return new Response(JSON.stringify(r.corpo), { status: r.status });
   }));
 });
@@ -190,7 +190,8 @@ const TODOS = { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o p
 async function lista(props: Record<string, unknown> = {}) {
   const [{ ListaUrl }, { NotasLista }] = await Promise.all([import("@/components/listagem/lista-url"), import("@/components/compras/notas-lista")]);
   await montar(createElement(ListaUrl, { chave: "notas-compra", paramBusca: "q", qAtual: "", children:
-    createElement(NotasLista, { notas: [NOTA, SEM_XML], periodo: TODOS, doFinanceiro: false, vazio: null, paginacao: null, ...props } as any) } as any));
+    createElement(NotasLista, { linhas: [NOTA, SEM_XML].map((nota) => ({ origem: "compra", id: nota.id, nota, recebida: null })), tipo: "NFE", porTipo: { NFE: 2, NFSE: 0 }, comRecebidas: false,
+      poderes: { lancar: true, manifestar: true, gerarCompra: true }, periodo: TODOS, doFinanceiro: false, vazio: null, paginacao: null, ...props } as any) } as any));
 }
 
 describe("lista de notas: a visualização rápida", () => {
@@ -264,7 +265,7 @@ describe("lista de notas: a visualização rápida", () => {
     await lista({ doFinanceiro: true });
     await clicar($('tr[data-linha="n1"] td[data-celula="fornecedor"]'));
     await esperar();
-    expect(txt($("[data-gaveta-nota] [role='alert']"))).toBe("Nota não encontrada");
+    expect(txt($("[data-gaveta-nota] [role='alert']"))).toBe("Não foi possível carregar a nota.Nota não encontrada. Tentar de novo");
     expect($("[data-abrir-nota]")!.getAttribute("href")).toBe("/estoque/notas/n1?de=contas-pagar");
   });
 

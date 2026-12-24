@@ -91,9 +91,9 @@ describe("código do produto, rótulo e busca", () => {
     expect(whereCadastro(CADASTROS.servicos, "e1", { ativo: "todos", q: "LIMP" }).OR).toContainEqual({ codigo: { contains: "LIMP", mode: "insensitive" } });
     expect(whereCadastro(CADASTROS.cargos, "e1", { ativo: "todos", q: "15" }).OR).not.toContainEqual({ codigo: 15 });
   });
-  it("código na lista (1ª coluna, ordenável) e no formulário só do serviço", () => {
-    expect(CADASTROS.produtos.colunas[0]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
-    expect(CADASTROS.servicos.colunas[0]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
+  it("código na lista (depois do nome, ordenável) e no formulário só do serviço", () => {
+    expect(CADASTROS.produtos.colunas[1]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
+    expect(CADASTROS.servicos.colunas[1]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
     expect(CADASTROS.servicos.campos.some((c) => c.key === "codigo")).toBe(true);
     expect(CADASTROS.produtos.campos.some((c) => c.key === "codigo")).toBe(false);
     // O produto não aceita código pelo corpo (o sistema gera)
@@ -177,7 +177,7 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       { id: ID_P, codigo: 1, nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: "1250.5", estoqueMinimo: 2, uso: "MATERIAL", ativo: true },
       { id: ID_Q, codigo: 2, nome: "Filtro", descricao: null, unidade: "un", valorPadrao: null, estoqueMinimo: null, uso: "PECA", ativo: false },
     ],
-    servicos: [{ id: "cmservicoaaaaaaaaaa1", codigo: "LIMP01", nome: "Limpeza", descricao: "", unidade: "hora", valorPadrao: 80, codigoMunicipal: "1401", codigoLc116: "14.01", aliquotaISS: 2.5, ativo: true }],
+    servicos: [{ id: "cmservicoaaaaaaaaaa1", codigo: "LIMP01", nome: "Limpeza", descricao: "", unidade: "hora", valorPadrao: 80, tipo: "PRESTADO", valorCusto: 45, codigoMunicipal: "1401", codigoLc116: "14.01", aliquotaISS: 2.5, ativo: true }],
     fornecedores: [
       { id: "cmfornaaaaaaaaaaaaa1", nome: "Frigelar", documento: "11444777000161", telefone: "1133334444", email: "v@f.com", observacoes: null },
       { id: "cmfornbbbbbbbbbbbbb2", nome: "Posto sem CNPJ", documento: null, telefone: null, email: null, observacoes: "x" },
@@ -212,13 +212,13 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
     const [cab, gas, filtro] = linhasExportacao(IMPORTACOES.produtos, REG.produtos as any);
     const v = Object.fromEntries(cab.map((c, i) => [c, gas[i]]));
     // local_estoque e codigo_origem (Anotações 02/12) e os dados fiscais da NF-e (PR6): vazios neste cadastro
-    expect(v).toEqual({ codigo: "1", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", estoque_maximo: "", uso: "Material", local_estoque: "", codigo_origem: "",
+    expect(v).toEqual({ codigo: "1", sku: "", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", estoque_maximo: "", uso: "Material", local_estoque: "", codigo_origem: "",
       ncm: "", cest: "", origem: "", unidade_tributavel: "", ean: "", id_sistema: ID_P });
-    expect(filtro).toEqual(["2", "Filtro", "", "Unidade (un)", "", "", "", "Peça", "", "", "", "", "", "", "", ID_Q]);
+    expect(filtro).toEqual(["2", "", "Filtro", "", "Unidade (un)", "", "", "", "Peça", "", "", "", "", "", "", "", ID_Q]);
     const a = analisar([cab, gas], IMPORTACOES.produtos, ctx({ [`id:${ID_P}`]: ID_P, "cod:1": ID_P }));
     expect(a.linhas[0].dados).toMatchObject({ nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: 1250.5, estoqueMinimo: 2, uso: "MATERIAL" });
     const [, s] = linhasExportacao(IMPORTACOES.servicos, REG.servicos as any);
-    expect(s).toEqual(["LIMP01", "Limpeza", "", "Hora (h)", "80,00", "1401", "14.01", "2,5", "cmservicoaaaaaaaaaa1"]);
+    expect(s).toEqual(["LIMP01", "Limpeza", "", "Hora (h)", "80,00", "Prestado", "45,00", "1401", "14.01", "2,5", "cmservicoaaaaaaaaaa1"]);
     const [cc, c] = linhasExportacao(IMPORTACOES.clientes, REG.clientes as any, refs);
     const vc = Object.fromEntries(cc.map((k, i) => [k, c[i]]));
     expect(vc).toMatchObject({ tipo_pessoa: "Jurídica", segmento: "Saúde", origem: "Indicação", tabela_preco: "Tabela VIP", id_sistema: "cmclienteaaaaaaaaaa1", cnpj_cpf: "11.222.333/0001-81" });
@@ -230,8 +230,8 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
   it("cada valor vai na coluna do seu título (a ordem é a das colunas, não a do exportar; faltou = vazio)", () => {
     const def = { ...IMPORTACOES.produtos, exportar: () => ({ id_sistema: "X1", nome: "Gás", codigo: "7" }) };
     const [cab, l] = linhasExportacao(def, [{}]);
-    expect(cab).toEqual(["codigo", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "estoque_maximo", "uso", "local_estoque", "codigo_origem", "ncm", "cest", "origem", "unidade_tributavel", "ean", "id_sistema"]);
-    expect(l).toEqual(["7", "Gás", "", "", "", "", "", "", "", "", "", "", "", "", "", "X1"]);
+    expect(cab).toEqual(["codigo", "sku", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "estoque_maximo", "uso", "local_estoque", "codigo_origem", "ncm", "cest", "origem", "unidade_tributavel", "ean", "id_sistema"]);
+    expect(l).toEqual(["7", "", "Gás", "", "", "", "", "", "", "", "", "", "", "", "", "", "X1"]);
   });
 
   it("instruções: a planilha exportada explica o id_sistema; o modelo, a linha de exemplo; nada é apagado", () => {

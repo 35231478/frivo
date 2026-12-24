@@ -4,19 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Building2, ChevronLeft, ChevronRight, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw, Route } from "lucide-react";
+import { cn, iniciais } from "@/lib/utils";
+import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
+import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
-import type { AtividadeNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
+import type { AtividadeNoMapa, EmpresaNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { frescor, iniciais, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
+import { frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * De quanto em quanto tempo a tela busca as posições de novo. Hoje as posições chegam em momentos-chave
@@ -45,8 +48,6 @@ const LEGENDA: { idade: Frescor; texto: string }[] = [
   { idade: "antiga", texto: "Mais antiga" },
 ];
 
-interface Filtros { tecnico: string; equipe: string; tipo: string; situacao: string }
-const SEM_FILTRO: Filtros = { tecnico: "", equipe: "", tipo: "", situacao: "" };
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 /** "15 de dezembro de 2026" */
@@ -70,7 +71,7 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null }: {
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null }: {
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -81,6 +82,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   equipes?: EquipeDaOperacao[];
   tiposOs?: { id: string; nome: string }[];
   /** Lote 7 (auditoria Field): aberto pelo "Técnicos mais perto" da OS — a lista vai do mais perto ao mais longe */
+  /** O endereço da empresa no mapa (sem coordenadas no cadastro, não aparece) */ empresa?: EmpresaNoMapa | null;
   perto?: PontoDaOs | { osId: string; rotulo: string; semPosicao: true } | null;
 }) {
   const router = useRouter();
@@ -91,8 +93,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const [falhou, setFalhou] = useState(false);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [enquadrar, setEnquadrar] = useState(0);
-  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
-  const [verFiltros, setVerFiltros] = useState(false);
+  const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
+  const [otimizador, setOtimizador] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
   const [tamanho, setTamanho] = useState(0);
   const areaMapa = useRef<HTMLDivElement>(null);
@@ -158,7 +160,6 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const semPosicao = useMemo(() => lista.filter((t) => !t.posicao), [lista]);
   const fotos = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.foto])), [tecnicos]);
   const nomes = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.nome])), [tecnicos]);
-  const filtrosAtivos = Object.values(filtros).filter(Boolean).length;
   const novaAtividade = () => {
     const [a, m, d] = diaAtual.split("-").map(Number);
     return `/ordens/nova?${new URLSearchParams({ agendarPara: instanteBR(a, m - 1, d, 8, 0).toISOString() })}`;
@@ -169,13 +170,12 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight">Mapa</h1>
-          <p className="text-sm text-ink-muted mt-1">Última posição conhecida de cada técnico. Não é tempo real.</p>
+          <p className="text-sm text-ink-muted mt-1">Última posição conhecida de cada colaborador. Não é tempo real.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-ink-muted w-full sm:w-auto" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
-          <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
-            <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
-          </Button>
+          {dia && <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} title="Otimizador de rotas" data-otimizador><Route className="w-4 h-4" aria-hidden /> Otimizador</Button>}
+          <FiltrarAtividades tela="mapa" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} />
           {(noMapa.length > 0 || pinos.length > 0) && <Button variant="outline" size="sm" onClick={() => { setSelecionado(null); setEnquadrar((n) => n + 1); }} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
           <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
           {podeCriar && (
@@ -186,6 +186,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         </div>
       </header>
 
+      {dia && <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />}
+
       {!dados.rastreio && (
         <div className="rounded-card bg-white border border-surface-border p-4 flex items-start gap-3" data-rastreio-desligado>
           <MapPinOff className="w-5 h-5 text-ink-subtle shrink-0 mt-0.5" aria-hidden />
@@ -195,7 +197,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             {/* MAP-02: o aviso de dado pessoal é para quem pode ligar o rastreamento */}
             {podeConfigurar && (
               <>
-                <p className="text-ink-muted mt-0.5" data-aviso-lgpd-mapa>Localização é dado pessoal: ligue só com o consentimento dos técnicos.</p>
+                <p className="text-ink-muted mt-0.5" data-aviso-lgpd-mapa>Localização é dado pessoal: ligue só com o consentimento dos colaboradores.</p>
                 <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Configurações › Equipe de campo › App do colaborador</Link>
               </>
             )}
@@ -217,31 +219,23 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               </span>
             </div>
           )}
-          {verFiltros && (
-            <div className="px-3 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-filtros>
-              <FiltroSelect rotulo="Técnico" valor={filtros.tecnico} onChange={(v) => setFiltros((f) => ({ ...f, tecnico: v }))} opcoes={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} />
-              <FiltroSelect rotulo="Equipe" valor={filtros.equipe} onChange={(v) => setFiltros((f) => ({ ...f, equipe: v }))} opcoes={equipes.map((e) => ({ value: e.id, label: e.nome }))} />
-              <FiltroSelect rotulo="Tipo de OS" valor={filtros.tipo} onChange={(v) => setFiltros((f) => ({ ...f, tipo: v }))} opcoes={tiposOs.map((t) => ({ value: t.id, label: t.nome }))} />
-              <FiltroSelect rotulo="Situação" valor={filtros.situacao} onChange={(v) => setFiltros((f) => ({ ...f, situacao: v }))} opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))} />
-              {filtrosAtivos > 0 && <button type="button" className="text-sm font-semibold text-acento-hover hover:underline" onClick={() => setFiltros(SEM_FILTRO)} data-limpar-filtros>Limpar filtros</button>}
-            </div>
-          )}
           {/* `isolate`: as camadas do Leaflet (z-index alto) não passam por cima do menu e dos avisos do sistema */}
           <div ref={areaMapa} className={cn("relative isolate min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
-            <MapaLeaflet tecnicos={noMapa} atividades={pinos} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
+            <MapaLeaflet tecnicos={noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
             <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
               {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
             </button>
           </div>
           {/* A legenda das situações: as mesmas cores da Linha do tempo */}
           <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 border-t border-surface-border text-xs text-ink-muted" data-legenda-situacoes>
+            {empresa && <span className="inline-flex items-center gap-1.5" data-legenda-empresa><Building2 className="w-3.5 h-3.5 text-ink" aria-hidden />Empresa</span>}
             {SITUACOES.map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={estiloSituacao(s)} aria-hidden />{ROTULO_SITUACAO[s]}</span>
             ))}
           </p>
         </section>
 
-        <aside className="min-w-0 space-y-4 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto" aria-label="Técnicos" data-lista-tecnicos>
+        <aside className="min-w-0 space-y-4 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto" aria-label="Colaboradores" data-lista-tecnicos>
           <section className="bg-white rounded-card border border-surface-border">
             <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">No mapa <span className="font-medium text-ink-muted" data-total-no-mapa>· {noMapa.length}</span></h2>
             {perto && (
@@ -252,7 +246,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               </p>
             )}
             {dados.rastreio && noMapa.length === 0 && (
-              <p className="px-4 pb-4 text-sm text-ink-muted" data-sem-posicoes>Nenhuma posição recebida ainda. Ela chega quando o técnico abre o app.</p>
+              <PrimeiraVez compacto frase="Nenhuma posição recebida." texto="Ela chega quando o colaborador abre o app." data-sem-posicoes />
             )}
             <ul className="divide-y divide-surface-border">
               {noMapa.map((t) => {
@@ -311,7 +305,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 Atividades do dia <span className="font-medium text-ink-muted" data-total-atividades>· {atividadesFiltradas.length}</span>
                 {pinos.length !== atividadesFiltradas.length && <span className="font-medium text-ink-muted"> ({pinos.length} no mapa)</span>}
               </h2>
-              {atividadesFiltradas.length === 0 && <p className="px-4 pb-3 text-sm text-ink-muted" data-sem-atividades>Nenhuma atividade neste dia.</p>}
+              {atividadesFiltradas.length === 0 && <SemResultado compacto periodo frase="Nenhuma atividade neste dia." texto="Escolha outro dia." data-sem-atividades />}
               {semEndereco.length > 0 && (
                 <>
                   <h3 className="px-4 pb-1 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-center gap-1">Sem endereço no mapa · {semEndereco.length} <Dica texto={AJUDA_SEM_ENDERECO} rotulo="Sem endereço no mapa" lado="esquerda" /></h3>
@@ -336,12 +330,3 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   );
 }
 
-function FiltroSelect({ rotulo, valor, onChange, opcoes }: { rotulo: string; valor: string; onChange: (v: string) => void; opcoes: { value: string; label: string }[] }) {
-  return (
-    <select aria-label={rotulo} value={valor} onChange={(e) => onChange(e.target.value)} data-filtro={rotulo}
-      className={cn("h-8 rounded-lg border border-surface-border bg-white px-2 text-sm max-w-[13rem]", valor ? "text-ink font-medium" : "text-ink-muted")}>
-      <option value="">{rotulo}</option>
-      {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  );
-}

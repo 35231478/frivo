@@ -4,6 +4,7 @@ import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
 import type { OrcamentoInput } from "@/lib/validations";
 import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { chaveCatalogo, textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { precoComparavelDoServico, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 
@@ -30,10 +31,10 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
     where: { id: orcamentoId, empresaId },
     include: { servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } }, produtos: { orderBy: { ordem: "asc" } }, despesas: true },
   });
-  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   const servico = o.servicos.find((s) => s.id === linhaId);
   const produto = servico ? undefined : o.produtos.find((p) => p.id === linhaId);
-  if (!servico && !produto) return { ok: false, status: 404, erro: "Item não encontrado" };
+  if (!servico && !produto) return { ok: false, status: 404, erro: "Item não encontrado. Atualize a página." };
 
   const motivo = motivoDaLinhaDoOrcamento({ materialId: produto?.materialId }, { status: o.status, faturado: !!(await orcamentoJaFaturado(orcamentoId)) });
   if (motivo) return { ok: false, status: 400, erro: motivo };
@@ -95,6 +96,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
   if (!trava.veredito.ok) return { ok: false, status: trava.veredito.status, erro: trava.veredito.erro };
 
   await prisma.$transaction(async (tx) => {
+    const antesDaLinha = await retratoDoOrcamento(tx, orcamentoId);
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
       await registrarEvento({ empresaId, orcamentoId, tipo: "PRECO_TABELA", usuarioId: quem?.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
@@ -109,6 +111,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
     }
     await tx.orcamento.update({ where: { id: orcamentoId }, data: valores.campos });
     await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId: quem?.id, antes: o.totalGeral, depois: valores.totais.totalGeral }, tx);
+    await registrarCampos(tx, { empresaId, orcamentoId, usuarioId: quem?.id, antes: antesDaLinha });
   });
   return {
     ok: true, totalGeral: valores.totais.totalGeral,

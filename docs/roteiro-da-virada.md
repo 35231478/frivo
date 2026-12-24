@@ -1,6 +1,133 @@
 # Roteiro da virada: Conta Azul e Field Control para o Frivo
 
+Quem vai fazer a virada pela primeira vez começa pelo "Passo a passo simples". O resto é o roteiro da Termofrio, hora a hora.
+
 Termofrio, fevereiro de 2027. **Último dia nos sistemas antigos: domingo, 31/01. Primeiro dia no Frivo: segunda, 01/02.**
+
+## Passo a passo simples: empresa nova, do zero
+
+Para quem nunca importou uma planilha. Serve para a Termofrio e para qualquer empresa que saia do Conta Azul e do Field. Cada passo diz onde clicar, o que olhar e quando parar.
+
+**Quanto tempo leva:** uma manhã. No 4º ensaio (24/12/2026), as 12 planilhas de uma empresa fictícia pequena, com 62 clientes, 32 fornecedores, 60 produtos, 18 contratos, 140 equipamentos e 96 contas em aberto, gastaram cerca de 5 segundos de sistema. O resto é tempo de pessoa: baixar, conferir e corrigir.
+
+**Três regras**
+
+1. **A prévia não grava nada.** Pode ser aberta quantas vezes for preciso.
+2. **Amarelo é aviso, vermelho é erro.** Com aviso, a linha entra. Com erro, não entra: corrige-se a planilha e envia-se de novo.
+3. **Só passa ao próximo passo quando o total bate** com o sistema antigo.
+
+### 1. Baixar as planilhas (45 min)
+
+| Do Conta Azul | Do Field |
+|---|---|
+| clientes e fornecedores (um arquivo só) | locais de atendimento |
+| produtos, com custo e estoque | equipamentos |
+| serviços | colaboradores |
+| contas a receber e contas a pagar | contratos |
+| categorias, centros de custo e contas bancárias | |
+
+Guardar tudo numa pasta e **não mexer nos arquivos originais**: trabalhar numa cópia.
+
+### 2. Preparar quatro coisas na cópia (40 min)
+
+| Planilha | O que preencher | Se não preencher |
+|---|---|---|
+| Contas bancárias | O saldo do extrato no fim do último dia no sistema antigo, com a data do **primeiro dia no Frivo** | O saldo do Frivo não bate com o banco |
+| Contas a receber | A coluna **Contrato**, em cada mensalidade de contrato | O cliente é cobrado duas vezes |
+| Contratos | As colunas **dia_geracao** (dia em que a cobrança sai), **dia_vencimento**, **servico** e **forma_pagamento** | É preciso abrir contrato por contrato: 2 min cada um |
+| Colaboradores | A coluna **tipos_os**: `Todos`, ou os nomes separados por ponto e vírgula | O colaborador não pode ser escalado em nenhuma OS |
+
+Nas categorias, vale preencher também a coluna **grupo**. Sem ela, a receita ou a despesa aparece na DRE em "Outras não operacionais":
+
+| Categoria comum | Grupo no Frivo |
+|---|---|
+| Contratos de manutenção, Serviços prestados, Venda de peças | Receitas de Vendas e de Serviços |
+| Impostos (DAS) | Impostos sobre Vendas e sobre Serviços |
+| Fornecedores de peças | Despesas com Vendas e Serviços |
+| Salários | Despesas com Salários e Encargos |
+| Energia elétrica, Aluguel | Despesas com Imóvel |
+| Combustível | Despesas com Veículos |
+| Internet e telefone, Honorários contábeis | Despesas Administrativas |
+| Financiamento de veículos | Empréstimos e Financiamentos |
+
+### 3. Importar, nesta ordem (1 h)
+
+Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo, ler a prévia, corrigir o que estiver em vermelho e gravar.
+
+1. Contas bancárias, categorias e centros de custo.
+2. Clientes e depois Fornecedores. É **o mesmo arquivo** nas duas vezes: o Frivo separa. Quem é os dois entra nos dois.
+3. Locais.
+4. Serviços e depois Produtos. O estoque usa o mesmo arquivo de produtos.
+5. Colaboradores.
+6. Equipamentos.
+7. Contratos. Entram **suspensos**: nada é cobrado ainda.
+8. Contas a receber e depois Contas a pagar.
+
+### 4. O que a planilha real traz de errado
+
+| Na planilha | O que o Frivo faz | O que fazer |
+|---|---|---|
+| Letras trocadas (`JoÃ£o`) | Conserta e avisa | conferir o nome |
+| Linha em branco, linha repetida igual | Ignora | nada |
+| Valor `1.234,56`, `1,234.56` ou `R$ 1.234,56` | Entende | conferir o total |
+| Data escrita como texto, inclusive `05/02/27` | Entende | nada |
+| Mesmo CNPJ em duas linhas **diferentes** | Erro: é um cliente só | passar a segunda para a planilha de locais, como filial |
+| Cliente sem CPF ou CNPJ | Entra pelo nome | pedir o documento antes da primeira nota ou do primeiro boleto |
+| Equipamento sem marca | Erro | escrever "Não informada" |
+| Código de barras inválido | O produto entra sem o código | nada |
+| Cliente inativo no sistema antigo | Entra **ativo**, com aviso | inativar na tela |
+| Parcela 3 de 12 | Entra com esse número | nada |
+| Conta que se repete todo mês | Entra só o que já está lançado | recriar a repetição no Frivo |
+
+### 5. Conferir os totais (30 min)
+
+Comparar cada linha com o sistema antigo. Uma diferença de centavos também conta.
+
+| O quê | 4º ensaio: planilha | 4º ensaio: Frivo |
+|---|---|---|
+| Clientes · fornecedores | 62 · 32 | 62 · 32 |
+| Estoque | 570 unidades | 570 unidades |
+| Contratos ativos | 17 · R$ 25.414,20 | 17 · R$ 25.414,20 |
+| A receber em aberto | 48 · R$ 72.056,19 | 48 · R$ 72.056,19 |
+| A pagar em aberto | 48 · R$ 109.044,34 | 48 · R$ 109.044,34 |
+| Saldo das contas | R$ 41.440,25 | R$ 41.440,25 |
+
+Toda empresa nova já nasce com uma conta chamada **Caixa**, com saldo zero. Se não for usada, inativar.
+
+**Não bateu?** Parar aqui. Em **Implantação › Importações**, desfazer aquela planilha, corrigir e importar de novo.
+
+### 6. Antes de ligar a cobrança (30 min)
+
+1. **Dados fiscais:** certificado, próximo número de RPS, emissor em Produção e aviso automático ligado.
+2. **Serviços:** conferir o **código LC 116** e a alíquota de ISS. A planilha do Conta Azul traz só o código municipal, e sem o LC 116 a nota não sai.
+3. **Contratos:** abrir dois ou três e conferir valor, dia da geração, vencimento e forma de pagamento.
+
+### 7. Ativar os contratos
+
+Ativar e conferir a próxima cobrança no painel de contratos. A primeira sai na manhã seguinte, às 08:23.
+
+### 8. O primeiro mês
+
+| Quando | O quê |
+|---|---|
+| toda manhã | Ver no painel de contratos se alguma cobrança ficou pendente |
+| toda semana | Importar o extrato (OFX) e conciliar. "Selecionar lançamentos › Encontramos" concilia de uma vez os que o Frivo achou |
+| conta antiga paga com atraso | **Pesquisar lançamento**, e não "Novo lançamento": a conta já existe, vencida há mais dias. Lançar de novo dobra a receita |
+| fim do mês | Custo de pessoal: fechar o mês e lançar no financeiro |
+| início do mês seguinte | Fechamento: resolver os avisos, conferir a DRE e enviar ao contador |
+
+**4º ensaio, fevereiro inteiro na base local**, com notas, boletos e banco simulados:
+
+| O quê | Resultado | Bateu com |
+|---|---|---|
+| Cobranças de contratos | 15 · R$ 21.013,70, em 4,5 s | a planilha de contratos |
+| Uma venda, um orçamento e uma OS | R$ 3.040,00 | as três notas |
+| Boletos pagos | 14 · R$ 18.683,70, baixados sozinhos | o banco |
+| Extrato conciliado | 66 linhas, nenhuma pendente. 38 de uma vez, 26 com conta escolhida à mão, 2 lançamentos novos (tarifa e rendimento) | o arquivo OFX |
+| Saldo em 27/02 | R$ 55.287,74 | o banco, sem diferença |
+| Folha | custo R$ 36.326,16; contas a pagar R$ 25.272,00 | INSS e provisões ficam só no custo |
+| Receita de fevereiro na DRE | R$ 24.053,70 de contratos, venda, orçamento e OS | as 18 notas |
+| Fechamento do mês, em 05/03 | fechado. Restaram dois avisos: despesas sem comprovante e uma despesa sem categoria | a tela de Fechamento |
 
 ## Já feito em novembro
 
@@ -141,7 +268,7 @@ Ensaiado em 23/12/2026 com um Inter falso no lugar do sandbox: mTLS, token, emis
 | Situação provocada | O que o Frivo fez |
 |---|---|
 | Banco normal | 37 boletos com linha digitável e Pix, 37 e-mails com o PDF, em 50 s. Rotina respondeu em 14 s; os boletos saem no aviso de cada nota. |
-| Sem o aviso do PlugNotas | Igual, no mesmo dia. |
+| Aviso do PlugNotas desligado | **Nenhum boleto sai** enquanto ninguém usa o Frivo: as 37 notas ficam em "Processando". Com alguém usando, o Frivo consulta as notas aos poucos: 10 boletos em 1 minuto, 18 em 2 minutos e meio. |
 | Pix chega depois de 12 s | Boletos e e-mails saem **sem o Pix**. A conferência das 09:13 completa o Pix na conta, mas o e-mail já foi. |
 | Banco recusa (CEP), erro 500, limite de chamadas (429) | A cobrança fica "Pendente no boleto" e **só tenta de novo na manhã seguinte**, às 08:23. |
 | Banco cria o boleto e não responde em 20 s | O Frivo registra "O banco não respondeu" e, no dia seguinte, **emite outro**: o cliente fica com dois boletos. Pago o que o Frivo não conhece, a conta continua em aberto. |
@@ -154,6 +281,7 @@ Ensaiado em 23/12/2026 com um Inter falso no lugar do sandbox: mTLS, token, emis
 | Hora | O quê |
 |---|---|
 | 08:30 | Painel de contratos: cobrança "Pendente no boleto" com **"O banco não respondeu"**: procurar no Internet Banking do Inter um boleto com os dígitos do número da conta (CT-105/202702 vai ao banco como 105202702). Se existir, cancelar lá e só então "Tentar de novo". |
+| 08:30 | Notas fiscais: se estiverem todas em "Processando", o aviso do emissor não está chegando. Conferir em Dados fiscais e deixar o Frivo aberto, que ele consulta as notas sozinho. |
 | 08:30 | Os outros "Pendente no boleto": "Tentar de novo" na hora. Sem isso, só saem amanhã. |
 | 08:30 | "Boleto emitido, mas o e-mail não saiu": mandar pela conta a receber. |
 | 09:15 | Depois da conferência: abrir 3 contas e ver o Pix preenchido. |
@@ -190,7 +318,7 @@ A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só
 | 08:55 Conferência | Um total diferente | Não seguir. Achar a linha antes da ativação. Conta Azul e Field continuam ligados, só para consulta. Se a virada for adiada, o dia seguinte recomeça das 07:00. |
 | 09:40 Numeração | RPS repetido: a prefeitura rejeita a nota | Corrigir o próximo RPS. A nota rejeitada sai com "Excluir nota com falha" (Fiscal › Notas) e é emitida de novo. |
 | 09:55 Emissor | Nota parada em "Processando"; nota em homologação | Ligar o aviso e consultar a nota de novo (Fiscal › Notas). Emissor em homologação: trocar para Produção antes da ativação. |
-| 10:15 Ativar | Dia da geração ou vencimento errado; contrato que não devia | Até 08:23 de 02/02: suspender o contrato (as previsões somem) ou corrigir. Depois disso: suspender; cancelar o boleto na conta a receber; a NFS-e autorizada **só se cancela no painel da PlugNotas ou da prefeitura** (o Frivo ainda não cancela nota); avisar o cliente, que já recebeu o e-mail. |
+| 10:15 Ativar | Dia da geração ou vencimento errado; contrato que não devia | Até 08:23 de 02/02: suspender o contrato (as previsões somem) ou corrigir. Depois disso: suspender; cancelar o boleto na conta a receber; a NFS-e autorizada: Notas fiscais, "Cancelar nota" (precisa da permissão Cancelar NFS-e; com o PR do cancelamento publicado). Fora do prazo da prefeitura, ou se ela não aceita pelo emissor, cancelar no portal dela e registrar no Frivo; avisar o cliente, que já recebeu o e-mail. |
 | 02/02, 08:23 | Primeira cobrança real | Conferir as primeiras notas, boletos e e-mails no painel de contratos antes das 09:00. Se algo saiu errado, voltar pela linha acima. |
 
 ## O que ainda pode dar errado no dia 1º
@@ -198,7 +326,7 @@ A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só
 O que os ensaios não cobriram, ou cobriram só em parte:
 
 - **Boleto do Inter.** Ensaiado só com um Inter falso (seção "A manhã de 02/02"). O que só o boleto real prova está no fim dela; a primeira emissão real é em 02/02, às 08:23.
-- **NFS-e em Produção.** Certificado, município e alíquotas só foram ensaiados em homologação, e nota autorizada não se cancela pelo Frivo.
+- **NFS-e em Produção.** Certificado, município, alíquotas e cancelamento só foram ensaiados com um PlugNotas simulado. Antes de 01/02: preencher o prazo de cancelamento da prefeitura em Dados fiscais e dar a permissão Cancelar NFS-e a quem vai usar (ninguém recebe sozinho).
 - **E-mail ao cliente.** Sai sozinho, com o boleto, na mesma rotina. Um e-mail errado no cadastro deixa o cliente sem o boleto.
 - **Planilhas reais.** O ensaio usou planilhas fictícias no formato do Conta Azul e do Field. Uma coluna diferente na exportação da Termofrio aparece na prévia de mesa da semana de 25/01, e é para isso que ela existe.
 - **Conciliação dos primeiros dias.** Até o #1426 ser publicado, o histórico importado (de antes de 01/02) aparece como par na conciliação. Conciliar pelo par sugerido e com período curto.
@@ -238,3 +366,12 @@ O que os ensaios não cobriram, ou cobriram só em parte:
 3. **NFS-e parada em "Processando"** enquanto o aviso automático do emissor estava desligado. O passo das 09:55 resolve.
 4. **Conciliação ligando o boleto de fevereiro a um recebimento de dezembro de 2025 com o mesmo valor (#1426).** O que já está no saldo inicial deixa de ser oferecido como par.
 5. **Reembolso em "Outras despesas · Sem grupo".** É configuração: a categoria padrão "Despesa de campo", antes do dia.
+
+**4º ensaio, empresa nova com os defeitos de planilha real:**
+
+1. **Cadastros:** acento quebrado, linha repetida, UF por extenso, código de barras inválido e tipo de equipamento do Field barravam a linha. Agora entram, com aviso.
+2. **Contas a receber e a pagar:** a parcela paga em parte entra pelo que falta, e a mensalidade sem contrato tem aviso.
+3. **Contratos:** a tela perdia o dia do vencimento da planilha. Agora mostra, e a planilha traz o dia da geração, o serviço e a forma de pagamento.
+4. **Colaboradores:** entravam sem tipo de OS e não podiam ser escalados. Agora a planilha tem a coluna tipos_os.
+5. **Categorias sem grupo:** a prévia avisa que ficam em Outras não operacionais na DRE.
+6. **Conciliação:** a busca mostra só 3 dias antes e depois. Agora avisa quando existe uma conta em aberto com o mesmo valor fora do período.

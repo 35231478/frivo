@@ -40,7 +40,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   return (
     // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista.
     // O Ler documento (Preencher com a ajuda da IA) vai para a barra do título: o NovaReceita monta o botão
-    <TelaCheia titulo="Nova receita" dica={AJUDA} lista="/financeiro/contas-receber">
+    <TelaCheia titulo="Nova receita" dica={AJUDA} nomeDaDica="Ajuda rápida" lista="/financeiro/contas-receber">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaReceita cabecalho={{ titulo: "Nova receita", dica: AJUDA, voltar: "/financeiro/contas-receber" }}
         contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"} importacaoId={importacao ?? null}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>

@@ -280,6 +280,46 @@ describe("Meu dia", () => {
   });
 });
 
+describe("Um dia inteiro (23/12)", () => {
+  it("servidor lento: a lista de hoje guardada aparece sem esperar por ele, sem aviso de falha; a nova entra quando chega", async () => {
+    const { chaveDiaBR } = await import("@/lib/fuso");
+    const { MeuDia } = await import("@/components/tecnico/meu-dia");
+    const original = { dia: meuDia.dia, atividades: meuDia.atividades };
+    let soltar = () => {};
+    try {
+      meuDia.dia = chaveDiaBR(new Date())!;
+      await motor.baixarLista("meuDia", "/api/tecnico/meu-dia");
+      meuDia.atividades = original.atividades.slice(0, 2); // o escritório tirou uma enquanto isso
+      segurarMeuDia = new Promise<void>((r) => { soltar = r; });
+      await montar(createElement(MeuDia));
+      await esperarAte(() => $$("[data-cartao]").length === 3, "a lista guardada");
+      expect($("[data-aviso-conexao]")).toBeNull();
+      soltar();
+      await esperarAte(() => $$("[data-cartao]").length === 2, "a lista nova");
+    } finally { soltar(); Object.assign(meuDia, original); }
+  });
+
+  it("dois técnicos na mesma OS: o Concluir busca a cópia nova; o que o colega já fez some do que falta", async () => {
+    // Só a Sala 1, atendida: falta o checklist; depois, o colega o respondeu
+    const incompleta = (feita: boolean) => (r: RetratoAtividade) => {
+      const x = r.execucao as any;
+      const resposta = { status: "OK", observacao: null, valor: null, unidade: null };
+      x.equipamentos = x.equipamentos.slice(0, 1).map((e: any) => ({ ...e, feito: true, completo: feita, itens: ITENS.slice(1, 2), respostas: feita ? { i2: resposta } : {} }));
+      x.conclusao = { ...x.conclusao, ok: feita, semEquipamento: false, atendidos: 1, naoAtendidos: 0 };
+      return r;
+    };
+    ajustarRetrato = incompleta(false);
+    await abrirOs();
+    const pedidos = () => fetchFalso.mock.calls.filter(([u]) => String(u).endsWith("/api/tecnico/atividades/aA")).length;
+    const antes = pedidos();
+    ajustarRetrato = incompleta(true); // o colega terminou, e este celular ainda não sabe
+    await concluirAtividade();
+    await esperarAte(() => pedidos() > antes, "a cópia nova pedida");
+    await esperarAte(() => !(document.body.textContent ?? "").includes("Antes de concluir"), "sem nada faltando");
+    expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Concluir atividade");
+  });
+});
+
 describe("Meu dia — lapidado (Etapa 2a)", () => {
   beforeEach(() => { jaChegou = false; });
   /** Os botões e links das ações de uma linha, na ordem (a ação de ícone vale pelo nome acessível) */
@@ -374,7 +414,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     try {
       await abrirMeuDia(undefined, 0);
       await esperarAte(() => !!$("[data-dia-vazio]"), "estado vazio");
-      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje");
+      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje.");
       expect($("[data-resumo-dia]")).toBeNull();
       expect($("[data-destaque]")).toBeNull();
       const atalho = $("[data-dia-vazio] button")!;
@@ -434,7 +474,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     agenda = { tecnico: meuDia.tecnico, dias: [], anteriores: [] };
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-agenda-vazia]"), "agenda vazia");
-    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada.");
     expect($("[data-agenda-anteriores]")).toBeNull();
   });
 
@@ -479,6 +519,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
       await abrirMeuDia(undefined, 4); // as 3 de hoje e a parada
       expect($("[data-resumo-dia]")!.textContent).toBe("3 serviços");
       expect([...$("[data-secao-parado]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aV"]);
+      expect($("[data-secao-parado] [data-os-linha]")?.textContent).toMatch(/^OS-/); // 23/12: o parado também diz qual OS é
     } finally { meuDia.anteriores = original; }
   });
 
@@ -881,18 +922,18 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect((await fila()).map((o) => [o.tipo, (o as any).dados?.status ?? null])).toEqual([["iniciar", null], ["tudoOk", null], ["resposta", "NAO_SE_APLICA"], ["resposta", "OK"]]);
   });
 
-  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Sair sem salvar?' antes de perder o texto", async () => {
+  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Descartar edições?' antes de perder o texto", async () => {
     await offline("eqA");
     await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
     await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
     const xDaFolha = () => $("[data-modal-atencao]")!.closest("[role=dialog]")!.querySelector<HTMLElement>("button[aria-label='Fechar']");
-    // sem host de avisos, cai no confirm do navegador: "Continuar editando" fica com o texto
+    // sem host de avisos, cai no confirm do navegador: "Voltar à edição" fica com o texto
     const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await clicar(xDaFolha());
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($<HTMLTextAreaElement>("[data-modal-atencao] textarea")!.value).toBe("Bandeja com lodo");
-    // "Sair sem salvar": fecha e o item não muda
+    // "Descartar edições": fecha e o item não muda
     await clicar(xDaFolha());
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
     expect(pergunta).toHaveBeenCalledTimes(2);
@@ -1478,7 +1519,7 @@ describe("escritório: adicional na OS e no relatório", () => {
     let ok = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       chamadas.push({ url, corpo: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação" }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
     }));
     try {
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }));
@@ -1504,7 +1545,7 @@ describe("escritório: adicional na OS e no relatório", () => {
       await clicar($("[data-cobranca=NAO_COBRAR]"));
       await esperar();
       expect($("[data-cobranca=COBRAR]")!.getAttribute("aria-pressed")).toBe("true"); // desfeito
-      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação");
+      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação. Fale com o administrador.");
       act(() => root.unmount()); caixa.remove();
       // técnico (mesmo com "editar OS"): só a situação, sem botões
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }), "TECNICO", PRESETS.TECNICO);

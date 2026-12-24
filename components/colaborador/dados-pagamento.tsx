@@ -14,6 +14,7 @@ import {
   normalizarChavePix, MSG_CHAVE, ROTULO_TIPO_CHAVE, ROTULO_TIPO_CONTA, TIPOS_CHAVE_PIX, TIPOS_CONTA, type TipoChavePix,
 } from "@/lib/reembolso/pagamento";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Dados {
   pixTipo: string | null; pixChave: string | null; banco: string | null; agencia: string | null; conta: string | null; contaTipo: string | null;
@@ -76,19 +77,19 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
       const corpo = { ...form, pixTipo: form.pixTipo || null, contaTipo: form.contaTipo || null };
       const r = await fetch(`/api/tecnicos/${colaboradorId}/pagamento`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os dados de pagamento."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os dados de pagamento. Tente de novo."); return; }
       toast(d?.pixTrocado ? "Dados de pagamento salvos. A troca da chave PIX foi registrada e avisada." : d?.mudou === false ? "Nada mudou." : "Dados de pagamento salvos.");
       await carregar();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   return (
-    <section ref={secao} id="pagamento" className="card-padded mt-6 scroll-mt-20" data-dados-pagamento>
+    <section ref={secao} id="pagamento" className="scroll-mt-20" data-dados-pagamento>
       <h2 className="card-title mb-4 flex items-center gap-2">
         <Landmark className="w-4 h-4 text-primary-600" aria-hidden /> Dados de pagamento
         <Dica rotulo="Dados de pagamento" texto="Para onde vai o reembolso. Só o financeiro e o RH veem; o colaborador vê os dele no app." />
       </h2>
-      {falhou && <p className="text-sm text-atrasado-texto" role="alert" data-dados-pagamento-erro>Não foi possível carregar os dados de pagamento.</p>}
+      {falhou && <ErroAoCarregar compacto oque="os dados de pagamento" onTentar={() => void carregar()} data-dados-pagamento-erro />}
       {!form && !falhou && <Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" />}
       {form && (
         <ErrosDoFormulario valor={erros}>
@@ -131,7 +132,7 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
               </FormField>
             </div>
             <div className="flex justify-end">
-              <Button onClick={salvar} loading={salvando} disabled={!mudou} className="min-h-[44px]" data-salvar-pagamento>Salvar dados de pagamento</Button>
+              <Button type="button" onClick={salvar} loading={salvando} disabled={!mudou} className="min-h-[44px]" data-salvar-pagamento>Salvar dados de pagamento</Button>
             </div>
           </div>
         </ErrosDoFormulario>

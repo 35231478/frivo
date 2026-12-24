@@ -39,6 +39,16 @@ export async function registrarMudancaDeTotal(o: { empresaId: string; orcamentoI
   await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.orcamentoId, tipo: "VALOR", usuarioId: o.usuarioId, detalhe: `Total: ${formatarMoeda(a / 100)} → ${formatarMoeda(d / 100)}` }, db);
 }
 
+/** Editado sem mudar o total: quem e quando, uma linha por pessoa e por hora (salvar várias vezes não enche a linha do tempo) */
+export async function registrarEdicao(o: { empresaId: string; orcamentoId: string; usuarioId?: string | null }, db: Cliente = prisma) {
+  const ultimo = await db.orcamentoEvento.findFirst({ where: { orcamentoId: o.orcamentoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, usuarioId: true, criadoEm: true } });
+  if (ultimo?.tipo === "EDITADO" && ultimo.usuarioId === (o.usuarioId ?? null) && ultimo.criadoEm > new Date(Date.now() - 3_600_000)) {
+    await db.orcamentoEvento.update({ where: { id: ultimo.id }, data: { criadoEm: new Date() } });
+    return;
+  }
+  await registrarEvento({ ...o, tipo: "EDITADO" }, db);
+}
+
 /**
  * O cliente abriu o link: conta a visualização e, na primeira, grava "Visualizado" (data + evento).
  * Só conta orçamento ENVIADO (rascunho/aprovado/recusado não mudam de etapa) e nunca quem é da
@@ -105,16 +115,16 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     if (resposta === "AJUSTE") {
       const quemPediu = ajuste?.quem;
       const corpoAjuste = `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> pediu ajuste no orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quemPediu ? `, por ${esc(quemPediu)}` : ""}.</p>${ajuste?.comentario ? `<p>Comentário: “${esc(ajuste.comentario)}”</p>` : ""}<p>O orçamento voltou para rascunho: ajuste e envie de novo.</p>`;
-      return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Ajuste pedido no orçamento Nº ${numero} — ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
+      return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Ajuste pedido no orçamento Nº ${numero} · ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
     }
     const quem = aprovou ? o.assinadoPor : o.recusadoPor;
     const corpo = aprovou
       ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(Number(o.totalGeral))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
       : `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> recusou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quem ? `, por ${esc(quem)}` : ""}.</p>${o.recusaMotivo ? `<p>Motivo: “${esc(o.recusaMotivo)}”</p>` : ""}`;
     const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
-    return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} — ${cliente}`, html);
+    return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} · ${cliente}`, html);
   } catch {
-    return { ok: false, erro: "Falha ao avisar o responsável." };
+    return { ok: false, erro: "Não foi possível avisar o responsável. Tente de novo." };
   }
 }
 

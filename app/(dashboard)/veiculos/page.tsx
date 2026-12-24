@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import {
   TIPOS_VEICULO, datasAviso, lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos, whereAviso,
 } from "@/lib/veiculo-listagem";
-import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 import { chaveDiaBR } from "@/lib/fuso";
 import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client";
@@ -15,9 +15,9 @@ import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client"
 export const metadata: Metadata = { title: "Veículos" };
 
 const selectLinha = {
-  id: true, placa: true, marca: true, modelo: true, ano: true, anoModelo: true, combustivel: true, cor: true,
+  id: true, placa: true, marca: true, modelo: true, ano: true, anoModelo: true, combustivel: true, cor: true, renavam: true, criadoEm: true,
   tipo: true, status: true, quilometragemAtual: true, proximaRevisaoKm: true, proximaRevisaoData: true,
-  seguroVencimento: true, atualizadoEm: true, criadoEm: true,
+  seguroVencimento: true, atualizadoEm: true,
   responsavel: { select: { nome: true } },
   equipe: { select: { nome: true, cor: true } },
 } as const;
@@ -28,10 +28,10 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const empresaId = session.user.empresaId;
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
-  const dias = await diasAvisoVeiculoDaEmpresa(empresaId);
-  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : []);
+  const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
+  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [], quitados);
   const { inicioHoje, limite } = datasAviso(new Date(), dias);
-  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias);
+  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias, quitados);
 
   // ── Página atual (paginação no servidor; fotos NÃO vêm aqui — só se existem) ──
   const [linhas, total] = await Promise.all([
@@ -50,7 +50,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       : Promise.resolve([]),
     ids.length
       ? prisma.veiculoDocumento.findMany({
-          where: { veiculoId: { in: ids }, dataVencimento: { not: null } },
+          where: { veiculoId: { in: ids }, dataVencimento: { not: null }, id: { notIn: quitados } },
           select: { veiculoId: true, nome: true, dataVencimento: true },
           orderBy: { dataVencimento: "asc" },
         })
@@ -74,8 +74,9 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const escopo = montarWhereVeiculos(empresaId, { ...f, q: "" }, { status: true, aviso: true }, dias);
   const emUso = { AND: [escopo, { status: { not: "INATIVO" as const } }] };
   const contar = (extra: object | null) => prisma.veiculo.count({ where: { AND: [emUso, extra ?? {}] } });
-  const [ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([
+  const [ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([
     prisma.veiculo.count({ where: emUso }),
+    contar({ status: "ATIVO" }),
     contar({ status: "MANUTENCAO" }),
     prisma.veiculo.count({ where: { AND: [escopo, { status: "INATIVO" }] } }),
     contar(avisoComDias("doc_vencido")),
@@ -105,8 +106,9 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       anoModelo: v.anoModelo,
       combustivel: v.combustivel,
       cor: v.cor,
-      tipo: v.tipo,
+      renavam: v.renavam,
       criadoEm: v.criadoEm.toISOString(),
+      tipo: v.tipo,
       tipoLabel: TIPOS_VEICULO[v.tipo] ?? v.tipo,
       status: v.status,
       km: v.quilometragemAtual,
@@ -130,7 +132,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       total={total}
       filtros={f}
       tipos={Object.entries(TIPOS_VEICULO).map(([value, label]) => ({ value, label }))}
-      resumo={{ ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist, diasAviso: dias }}
+      resumo={{ ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist, diasAviso: dias }}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

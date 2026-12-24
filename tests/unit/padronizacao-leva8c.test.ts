@@ -112,7 +112,7 @@ describe("a lista do custo de pessoal é a tabela da casa", () => {
   it("os números seguem os tokens de planilha, e a lista vazia é a da casa", () => {
     expect(src).toContain('from "@/lib/planilha"');
     expect(src).toContain("PLANILHA.numero");
-    expect(src).toContain("<ListaVazia");
+    expect(src).toMatch(/<(PrimeiraVez|SemResultado)\b/);
   });
 
   it("as colunas de dinheiro são escolhíveis e as duas essenciais são obrigatórias", () => {
@@ -151,7 +151,7 @@ describe("o ⓘ e o vocabulário", () => {
   it("o custo de pessoal explica no ⓘ do título", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/^const AJUDA = /m);
-    expect(src).toContain("<Dica texto={AJUDA}");
+    expect(src).toContain('titulo="Custo de pessoal" ajuda={AJUDA}'); // o ⓘ do topo dos relatórios (CabecalhoRelatorio)
     // FIN-100: o aviso de gestão (antes uma faixa solta na página) entra no fim do ⓘ: `"…" + `${AVISO_GESTAO} …``
     const ajuda = src.match(/^const AJUDA = "((?:[^"\\]|\\.)*)"/m)![1];
     expect(src).toMatch(/^const AJUDA = "(?:[^"\\]|\\.)*"\s*\+\s*`\$\{AVISO_GESTAO\}/m);
@@ -196,10 +196,16 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       const src = ler(arq);
       // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
       expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
-      // Na central, o único DELETE é o da nota com falha (a rota recusa a emitida; ver o teste abaixo)
-      const semExcluirComFalha = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "") : src;
-      expect(semExcluirComFalha, arq).not.toMatch(/method: "DELETE"/);
+      // Na central, o único DELETE é o do rascunho da fatura em aberto (texto e e-mails guardados, sem nota emitida)
+      const semDescartar = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" })', "") : src;
+      expect(semDescartar, arq).not.toMatch(/method: "DELETE"/);
     }
+  });
+
+  it("na tela da nota, o único DELETE é o da nota com falha (a rota recusa a emitida)", () => {
+    const src = ler("components/fiscal/visualizar-nota.tsx");
+    expect(src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "")).not.toMatch(/method: "DELETE"/);
+    expect(src).toContain("MSG_EXCLUIR_NOTA.titulo");
   });
 
   it("as rotas de folha e da nota não expõem DELETE (refazer o mês substitui a foto)", () => {
@@ -273,7 +279,7 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // Linguagem (6, #1354): em lib/folha/importacao.ts só as instruções da planilha modelo mudaram (sem "você").
     // Auditoria (#1417): app/api/folha/colaboradores/[id]/route.ts passou a registrar quem mudou, com o antes e o depois; o
     // que é gravado na folha e o cálculo continuam iguais.
-    const mudouDeProposito = ["app/api/folha/colaboradores/[id]/route.ts", "lib/folha/calculo.ts", "app/api/folha/fechar-mes/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "app/api/folha/fechar-mes/route.ts", "lib/folha/importacao.ts"];
+    const mudouDeProposito = ["app/api/folha/colaboradores/[id]/route.ts", "lib/folha/calculo.ts", "app/api/folha/fechar-mes/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "lib/folha/importacao.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 
@@ -282,12 +288,13 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     for (const arq of arquivosIntocados) expect(ler(arq).length, arq).toBeGreaterThan(0);
   });
 
-  it("em lib/folha/server.ts só o retorno do fechamento mudou: o que é GRAVADO continua igual", () => {
+  it("em lib/folha/server.ts a foto continua montada e gravada do mesmo jeito", () => {
     const src = ler("lib/folha/server.ts");
     // a foto é montada e gravada do mesmo jeito (o teste de PostgreSQL confere o conteúdo)
-    expect(src).toContain("const { linhas } = await folhaAtual(empresaId, competencia);");
+    // Caçada (folha): os dados são lidos depois da trava do mês, na mesma transação que grava a foto
+    expect(src).toContain("const { linhas } = await lerFolha(tx, empresaId, competencia);");
     expect(src).toContain("deleteMany({ where: { empresaId, competencia } })");
-    expect(src).toContain("prisma.folhaSnapshot.createMany({ data })");
+    expect(src).toContain("tx.folhaSnapshot.createMany({ data })");
     // o acréscimo é só contagem devolvida para o aviso da tela
     expect(src).toContain("comDados: linhas.filter((l) => !l.semDados).length,");
   });

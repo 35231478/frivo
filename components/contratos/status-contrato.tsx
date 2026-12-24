@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
-import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { Dica } from "@/components/ui/dica";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
@@ -25,7 +24,7 @@ const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: R
   { valor: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura", descricao: "Sem cobranças até ser assinado e ativado", icone: PenLine, cor: "text-acento" },
   { valor: "SUSPENSO", label: "Suspenso", descricao: "Suspenso temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
   { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
-  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
+  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado na data de término", icone: FileCheck, cor: "text-ink-muted" },
   { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
 ];
 
@@ -45,7 +44,7 @@ export function PilulaStatusContrato({ status }: { status: string }) {
  * Quem não pode editar vê só a pílula. O PATCH /api/contratos/[id]/status confere as mesmas permissões. Mudou: a
  * página recarrega do servidor (o histórico de status e o que a troca cancelou).
  */
-export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false, abrirConfirmacaoDe = null }: {
+export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false }: {
   contratoId: string;
   status: string;
   /** Contratos › editar */
@@ -54,19 +53,10 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   podeCancelar: boolean;
   /** Item 5 (como no Field): o atalho Pausar no ativo e Retomar no suspenso (a mesma confirmação, com o motivo) */
   atalhoPausar?: boolean;
-  /** Frente F, item 4: o "Encerrar" da linha da lista abre a ficha já na confirmação deste status (`?acao=encerrar`) */
-  abrirConfirmacaoDe?: string | null;
 }) {
   const [status, setStatus] = useState(statusInicial);
   const [menuAberto, setMenuAberto] = useState(false);
   const [alvo, setAlvo] = useState<string | null>(null);
-  // Aberta pela lista: a mesma confirmação do menu (com o impacto e o motivo); o status atual não se confirma de novo
-  useEffect(() => {
-    if (!abrirConfirmacaoDe) return;
-    limparAcaoDaUrl();
-    if (podeMudar && abrirConfirmacaoDe !== statusInicial) abrirConfirmacao(abrirConfirmacaoDe);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abrirConfirmacaoDe]);
   // Esc fecha o menu, como nos outros menus
   useEffect(() => {
     if (!menuAberto) return;

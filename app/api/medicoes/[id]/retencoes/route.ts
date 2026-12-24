@@ -10,6 +10,8 @@ const MSG_RETENCAO_COM_RECEBIMENTO = "A conta já tem recebimento: as retençõe
 import { formatarMoeda } from "@/lib/utils";
 import { reajustarParcelas } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 type Params = { params: Promise<{ id: string }> };
 class ConflitoConta extends Error {}
@@ -36,7 +38,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const novas: Retencoes = Object.fromEntries(RETENCOES.map((d) => [d.chave, parsed.data[d.chave] ?? null]));
 
   const medicao = await prisma.medicao.findFirst({
@@ -47,7 +49,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       notasFiscais: { select: { status: true } },
     },
   });
-  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
   if (medicao.status === "PAGO" || medicao.status === "CANCELADA") {
     return NextResponse.json({ erro: medicao.status === "PAGO" ? "Medição paga: as retenções não mudam mais." : "Medição cancelada." }, { status: 409 });
   }
@@ -73,7 +75,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const valorNovo = valorACobrarDaMedicao({ valorLiquido: medicao.valorLiquido, valorRetencoes: detalhe.total });
 
   try {
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { OR: [{ medicaoId: id }, { lancamento: { medicaoId: id } }] } }, async () => {
       // Só grava se ninguém emitiu boleto/recebeu no meio (mesma regra de cima, agora atômica)
       if (conta?.status === "PARCELADO") {
         // Conta parcelada: o total novo se reparte nas parcelas (na mesma proporção), enquanto nenhuma
@@ -103,8 +105,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
         });
       }
       await tx.medicao.update({ where: { id }, data: { ...camposDaMedicao(novas), valorRetencoes: detalhe.total } });
-    });
+    }));
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (!(e instanceof ConflitoConta)) throw e;
     return NextResponse.json({ erro: e.message || "A conta foi alterada por outra ação (boleto ou recebimento). Atualize a tela." }, { status: 409 });
   }

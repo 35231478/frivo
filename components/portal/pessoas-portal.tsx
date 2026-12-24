@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, MapPin, Send, UserPlus, Users } from "lucide-react";
+import { Copy, MapPin, Send, UserPlus } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { Input } from "@/components/ui/input";
 import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { PortalSecao, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalSecao } from "@/components/portal/portal-ui";
 import { mensagemDoConvite } from "@/lib/portal/pessoas";
 import { whatsappLink } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Situacao = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export interface PessoaTela {
@@ -74,7 +75,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
     try {
       const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir." }); return; }
+      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir. Tente de novo." }); return; }
       aoTerminar(d);
     } catch { setErroLinha({ id, erro: MSG_SEM_CONEXAO }); } finally { setOcupado(null); }
   }
@@ -121,7 +122,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
 
       <PortalSecao titulo="Usuários de local" apoio={pessoas.length || undefined} corpo="lista" data-pessoas-lista>
         {!pessoas.length ? (
-          <PortalVazio icone={Users} titulo="Nenhum usuário de local" texto="Convide quem cuida de cada local: a pessoa entra e vê só o que é do local dela." compacto />
+          <PrimeiraVez compacto frase="Nenhum usuário de local." texto="Convide quem cuida de cada local: a pessoa entra e vê só o que é do local dela." />
         ) : pessoas.map((p) => (
           <div key={p.id} className="border-b border-surface-linha last:border-0 px-5 py-3 space-y-2" data-pessoa={p.id}>
             <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -140,13 +141,13 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
             ) : (
             <div className="flex items-center gap-3 flex-wrap text-sm">
               {p.situacao !== "ATIVO" && (
-                <button type="button" className="text-acento font-medium hover:underline disabled:opacity-50" disabled={ocupado === p.id || (p.situacao === "INATIVO" && cheio)} onClick={() => reenviar(p)} data-reenviar>
+                <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-acento font-medium hover:underline disabled:opacity-50" disabled={ocupado === p.id || (p.situacao === "INATIVO" && cheio)} onClick={() => reenviar(p)} data-reenviar>
                   {p.situacao === "INATIVO" ? "Reativar com convite" : "Reenviar convite"}
                 </button>
               )}
-              <button type="button" className="text-acento font-medium hover:underline disabled:opacity-50" onClick={() => setEditando(editando === p.id ? null : p.id)} data-trocar-locais>Trocar locais</button>
+              <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-acento font-medium hover:underline disabled:opacity-50" onClick={() => setEditando(editando === p.id ? null : p.id)} data-trocar-locais>Trocar locais</button>
               {p.situacao !== "INATIVO" && (
-                <button type="button" className="text-ink-muted hover:text-atrasado-texto" onClick={() => setInativando(p.id)} data-inativar>Inativar</button>
+                <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-ink-muted hover:text-atrasado-texto" onClick={() => setInativando(p.id)} data-inativar>Inativar</button>
               )}
             </div>
             )}
@@ -291,7 +292,7 @@ function EditarLocais({ pessoa, locais, onCancelar, onSalvo }: { pessoa: PessoaT
         body: JSON.stringify({ locais: marcados, localPadrao: padrao || null }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d.pessoa);
     } catch { setErro(MSG_SEM_CONEXAO); } finally { setSalvando(false); }
   }
@@ -318,7 +319,7 @@ function AvisoDoConvite({ convite, quemConvida, clienteNome, onFechar }: { convi
   const { pessoa, link } = convite;
   const mensagem = link ? mensagemDoConvite({ nome: pessoa.nome, quemConvidou: quemConvida, clienteNome, link, validadeHoras: convite.validadeConviteHoras }) : null;
   const validade = `vale ${convite.validadeConviteHoras} h`;
-  const apoio = convite.conviteEnviado ? `O link ${validade}. Também pode ir pelo WhatsApp.` : `${convite.conviteErro ?? "Erro no envio."} Mande o link pelo WhatsApp (${validade}).`;
+  const apoio = convite.conviteEnviado ? `O link ${validade}. Também pode ir pelo WhatsApp.` : `${convite.conviteErro ?? "E-mail não enviado. Tente de novo."} Mande o link pelo WhatsApp (${validade}).`;
   const zap = mensagem ? (pessoa.whatsapp ? whatsappLink(pessoa.whatsapp, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`) : null;
   return (
     <div className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-3" role="status" data-aviso-convite={convite.conviteEnviado ? "enviado" : "nao-enviado"}>

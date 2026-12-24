@@ -2,19 +2,24 @@
  * FRIVO IA › MANUAIS DA EMPRESA: o servidor. Tudo filtrado pela empresa da sessão (empresa_id em cada tabela e em cada
  * consulta; o id de outra empresa responde como inexistente).
  *
- *  - enviarManual: o PDF (até 4 MB e 300 páginas) ou o CSV de códigos (até 512 KB). O PDF é lido uma vez: as páginas
+ *  - enviarManual: o PDF (até 50 MB e 1000 páginas) ou o CSV de códigos (até 512 KB). O PDF é lido uma vez: as páginas
  *    saem do arquivo e os códigos saem da leitura pela IA conferida contra a página (lib/manuais/leitura-server). O
- *    custo de cada leitura é gravado no manual e em `ia_uso` (origem "manual"). O CSV não passa pela IA: custo zero.
+ *    custo de cada leitura é gravado no manual e em `ia_uso` (origem "manual"), só para o painel do dono do Frivo: a
+ *    empresa não vê custo. O CSV não passa pela IA: custo zero. O mesmo PDF, na mesma marca e modelo, não entra de novo.
+ *  - receberParte e concluirEnvio: o PDF grande sobe em partes ao armazenamento e é montado no fim.
  *  - perguntar: o equipamento (desta empresa) dá a marca e o modelo; a resposta é a linha da tabela ou o trecho literal
  *    da página, com o documento e a página. Nada é gerado: sem manual ou sem o assunto no manual, diz que não tem.
  */
 import { prisma } from "@/lib/prisma";
+import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
+import { sha256Hex } from "@/lib/arquivos/chave";
+import { apagarPartes, guardarParte, juntarPartes } from "@/lib/arquivos/partes";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { identificarTipo, nomeSeguro } from "@/lib/anexos";
 import { LIMITE_POR_HORA, perguntasNaUltimaHora } from "@/lib/ia/assistente";
 import { ErroManual, lerManualPdf, type ClienteLeitura } from "@/lib/manuais/leitura-server";
 import {
-  MAX_BYTES_PDF, MAX_BYTES_TABELA, MAX_PERGUNTA, MSG, assuntoPerigoso, codigosDaPergunta, cortarTrecho, forcaDoModelo,
+  BYTES_PARTE, ENVIO_VALIDO, MAX_BYTES_NO_BANCO, MAX_BYTES_PDF, MAX_BYTES_TABELA, MAX_PARTES, MAX_PERGUNTA, MSG, assuntoPerigoso, codigosDaPergunta, cortarTrecho, forcaDoModelo,
   hrefDaFonte, lerTabelaCsv, marcaCombina, normalizarCodigo, pontosDaPagina, posicaoDoCodigo, termosDaPergunta,
   textoDaTabela, trechoDaPagina, type Fonte, type RespostaCodigo, type RespostaManual, type RespostaTrecho,
 } from "@/lib/manuais/regras";
@@ -25,6 +30,8 @@ export { ErroManual };
 const MAX_GRUPOS_TABELA = 40;
 const MAX_CODIGOS = 6;
 const MAX_TRECHOS = 3;
+/** O manual de VRF tem centenas de páginas: gravadas em blocos */
+const PAGINAS_POR_GRAVACAO = 200;
 
 export interface EnvioManual {
   marca: string;
@@ -35,7 +42,7 @@ export interface EnvioManual {
 
 export interface ManualNaLista {
   id: string; marca: string; modelo: string | null; tipo: "PDF" | "TABELA"; nome: string; arquivoNome: string;
-  arquivoTamanho: number; paginas: number; codigos: number; situacao: string; custoUsd: number; criadoEm: string;
+  arquivoTamanho: number; paginas: number; codigos: number; situacao: string; criadoEm: string;
   criadoPor: string | null;
 }
 
@@ -52,16 +59,22 @@ function tipoDoEnvio(bytes: Uint8Array, nome: string): "PDF" | "TABELA" {
 
 const dataUrl = (tipo: string, bytes: Uint8Array) => `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
 
+export interface ManualEnviado {
+  manuais: ManualNaLista[]; descartados: number; avisoLeitura: "sem_ia" | "falhou" | null;
+  /** O mesmo arquivo já estava na lista, na mesma marca e modelo: nada foi lido nem gravado de novo */
+  repetido?: boolean;
+}
+
 /** Envia um manual (PDF) ou uma tabela de códigos (CSV). Devolve os manuais criados (a tabela pode virar vários). */
 export async function enviarManual(
   empresaId: string, usuarioId: string, envio: EnvioManual, op: { cliente?: ClienteLeitura } = {},
-): Promise<{ manuais: ManualNaLista[]; descartados: number; avisoLeitura: "sem_ia" | "falhou" | null }> {
+): Promise<ManualEnviado> {
   const marca = limpar(envio.marca, 80);
   if (!marca) throw new ErroManual(MSG.marca, 400);
   const modelo = limpar(envio.modelo, 120) || null;
   const nomeArquivo = nomeSeguro(envio.arquivo.nome);
   const bytes = envio.arquivo.bytes;
-  if (!bytes.length) throw new ErroManual("Arquivo vazio.", 400);
+  if (!bytes.length) throw new ErroManual("Arquivo vazio. Envie outro.", 400);
   const tipo = tipoDoEnvio(bytes, nomeArquivo);
   if (tipo === "PDF" && bytes.length > MAX_BYTES_PDF) throw new ErroManual(MSG.pdfGrande, 413);
   if (tipo === "TABELA" && bytes.length > MAX_BYTES_TABELA) throw new ErroManual(MSG.tabelaGrande, 413);
@@ -106,24 +119,35 @@ export async function enviarManual(
     return { manuais: await listarManuais(empresaId, { ids }), descartados: 0, avisoLeitura: null };
   }
 
+  // a resposta perdida ou o envio em dobro: o mesmo arquivo, na mesma marca e modelo, já lido. Nada de ler e pagar de novo
+  const jaTem = await prisma.manualEquipamento.findFirst({
+    where: { empresaId, sha256: sha256Hex(bytes), marca, modelo, situacao: { not: "SO_TEXTO" } }, select: { id: true },
+  });
+  if (jaTem) return { manuais: await listarManuais(empresaId, { ids: [jaTem.id] }), descartados: 0, avisoLeitura: null, repetido: true };
+
   // PDF: a leitura (páginas sempre; códigos pela IA, conferidos) e o custo medido
   // o mesmo limite por hora das outras leituras com IA; a tabela CSV não passa por aqui (não usa a IA)
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
   const inicio = Date.now();
   const leitura = await lerManualPdf(bytes, op);
   const g = await guardar(empresaId, "manual-equipamento", bytes, mime);
+  if (!g.ok && bytes.length > MAX_BYTES_NO_BANCO) throw new ErroManual(MSG.semArmazenamento, 503);
   const situacao = leitura.semIa || leitura.falha ? "SO_TEXTO" : leitura.codigos.length ? "PRONTO" : "SEM_CODIGOS";
   const id = await criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
     const m = await tx.manualEquipamento.create({
       data: {
         empresaId, marca, modelo, tipo, nome, arquivoNome: nomeArquivo, arquivoTipo: mime, arquivoTamanho: bytes.length,
-        ...camposDoArquivo(g, dataUrl(mime, bytes)), paginas: leitura.paginas.length, codigos: leitura.codigos.length, situacao,
+        ...camposDoArquivo(g, g.ok ? "" : dataUrl(mime, bytes)), paginas: leitura.paginas.length, codigos: leitura.codigos.length, situacao,
         modeloIa: leitura.modelo, tokensEntrada: leitura.uso.entrada + leitura.uso.cacheLeitura + leitura.uso.cacheEscrita,
         tokensSaida: leitura.uso.saida, custoUsd: leitura.custoUsd, criadoPorId: usuarioId,
       },
       select: { id: true },
     });
-    await tx.manualPagina.createMany({ data: leitura.paginas.map((p) => ({ manualId: m.id, empresaId, pagina: p.pagina, texto: p.texto })) });
+    for (let i = 0; i < leitura.paginas.length; i += PAGINAS_POR_GRAVACAO) {
+      await tx.manualPagina.createMany({
+        data: leitura.paginas.slice(i, i + PAGINAS_POR_GRAVACAO).map((p) => ({ manualId: m.id, empresaId, pagina: p.pagina, texto: p.texto })),
+      });
+    }
     if (leitura.codigos.length) {
       await tx.manualCodigo.createMany({
         data: leitura.codigos.map((c) => ({
@@ -144,7 +168,7 @@ export async function enviarManual(
       });
     }
     return m.id;
-  }));
+  }, { timeout: 60_000, maxWait: 10_000 }));
   return {
     manuais: await listarManuais(empresaId, { ids: [id] }),
     descartados: leitura.descartados,
@@ -152,23 +176,69 @@ export async function enviarManual(
   };
 }
 
-/** Os manuais da empresa (mais novos primeiro), com o custo de cada leitura */
+/* ───────── O PDF grande, em partes ───────── */
+
+/** O dono do envio entra na chave: a parte de uma pessoa ou empresa nunca se junta à de outra */
+const idDoEnvio = (empresaId: string, usuarioId: string, envio: string) => `manual:${empresaId}:${usuarioId}:${envio}`;
+
+function conferirEnvio(envio: string, partes: number) {
+  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(partes) || partes < 1) throw new ErroManual("Dados inválidos. Confira os campos e tente de novo.", 400);
+  if (partes > MAX_PARTES) throw new ErroManual(MSG.pdfGrande, 413);
+}
+
+/**
+ * Uma parte do PDF (até 3 MB) direto para o armazenamento. A primeira confere o que faria o envio inteiro ser perdido:
+ * o armazenamento ligado, o arquivo ser PDF e o limite de leituras por hora.
+ */
+export async function receberParte(empresaId: string, usuarioId: string, p: { envio: string; parte: number; partes: number; bytes: Uint8Array }): Promise<void> {
+  conferirEnvio(p.envio, p.partes);
+  if (!Number.isInteger(p.parte) || p.parte < 0 || p.parte >= p.partes) throw new ErroManual("Dados inválidos. Confira os campos e tente de novo.", 400);
+  if (!p.bytes.length) throw new ErroManual("Arquivo vazio. Envie outro.", 400);
+  if (p.bytes.length > BYTES_PARTE) throw new ErroManual(MSG.pdfGrande, 413);
+  if (!(await armazenamentoLigado())) throw new ErroManual(MSG.semArmazenamento, 503);
+  if (p.parte === 0) {
+    if (identificarTipo(p.bytes) !== "application/pdf") throw new ErroManual(MSG.tipo, 415);
+    if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
+  }
+  if (!(await guardarParte(empresaId, idDoEnvio(empresaId, usuarioId, p.envio), p.parte, p.bytes))) throw new ErroManual(MSG.semArmazenamento, 503);
+}
+
+/** Com todas as partes no armazenamento: monta o PDF, lê e grava. null: falta parte (o aparelho recomeça o envio) */
+export async function concluirEnvio(
+  empresaId: string, usuarioId: string, p: { envio: string; partes: number } & Omit<EnvioManual, "arquivo"> & { nomeArquivo: string }, op: { cliente?: ClienteLeitura } = {},
+): Promise<ManualEnviado | null> {
+  conferirEnvio(p.envio, p.partes);
+  const dono = idDoEnvio(empresaId, usuarioId, p.envio);
+  const bytes = await juntarPartes(empresaId, dono, p.partes);
+  if (!bytes) return null;
+  try {
+    const r = await enviarManual(empresaId, usuarioId, { marca: p.marca, modelo: p.modelo, nome: p.nome, arquivo: { nome: p.nomeArquivo, bytes } }, op);
+    await apagarPartes(empresaId, dono, p.partes);
+    return r;
+  } catch (e) {
+    // recusa definitiva: as partes saem. Falha passageira: ficam, e "Tentar de novo" só repete esta conclusão
+    if (e instanceof ErroManual && e.status < 500 && e.status !== 429) await apagarPartes(empresaId, dono, p.partes);
+    throw e;
+  }
+}
+
+/** Os manuais da empresa (por marca, os mais novos primeiro). O custo da leitura não sai daqui: é do painel do dono */
 export async function listarManuais(empresaId: string, op: { ids?: string[] } = {}): Promise<ManualNaLista[]> {
   const linhas = await prisma.manualEquipamento.findMany({
     where: { empresaId, ...(op.ids ? { id: { in: op.ids } } : {}) },
     orderBy: [{ marca: "asc" }, { criadoEm: "desc" }],
     select: {
       id: true, marca: true, modelo: true, tipo: true, nome: true, arquivoNome: true, arquivoTamanho: true, paginas: true,
-      codigos: true, situacao: true, custoUsd: true, criadoEm: true, criadoPorId: true,
+      codigos: true, situacao: true, criadoEm: true, criadoPorId: true,
     },
   });
   const pessoas = new Map((await prisma.usuario.findMany({
     where: { empresaId, id: { in: [...new Set(linhas.map((l) => l.criadoPorId).filter((x): x is string => !!x))] } },
     select: { id: true, nome: true },
   })).map((u) => [u.id, u.nome]));
-  return linhas.map((l) => ({
-    ...l, tipo: l.tipo === "TABELA" ? "TABELA" : "PDF", custoUsd: Number(l.custoUsd), criadoEm: l.criadoEm.toISOString(),
-    criadoPor: l.criadoPorId ? pessoas.get(l.criadoPorId) ?? null : null,
+  return linhas.map(({ criadoPorId, ...l }) => ({
+    ...l, tipo: l.tipo === "TABELA" ? "TABELA" : "PDF", criadoEm: l.criadoEm.toISOString(),
+    criadoPor: criadoPorId ? pessoas.get(criadoPorId) ?? null : null,
   }));
 }
 

@@ -115,7 +115,7 @@ describe("Conversas no escritório", () => {
     expect(txt($("[data-erro-lista]"))).toContain("Sem conexão: a lista não foi atualizada.");
     expect(document.body.textContent).not.toContain("Carregando…");
     respostas["GET /api/conversas/pessoas"] = { status: 200, corpo: LISTA };
-    await clicar($("[data-tentar-lista]"));
+    await clicar($("[data-erro-lista] [data-tentar-de-novo]"));
     expect($("[data-erro-lista]")).toBeNull();
     expect($$("[data-pessoa-item]").map((e) => e.getAttribute("data-pessoa-item"))).toEqual(["uI"]);
   });

@@ -99,7 +99,7 @@ Nada é apagado, em nenhum caminho:
 | **Encerrar** (é o que "excluir" faz) | regra `ENCERRADA` com data e motivo; cancela as futuras em aberto; o histórico fica inteiro |
 | **Editar a regra** | as futuras em aberto acompanham; se o término encolheu, as que ficaram fora são canceladas; se cresceu, as que passaram a caber nascem |
 | **Conta paga ou parcialmente paga** | **nunca** muda por edição de regra, por pausa ou por encerramento. Tentar devolve 409 "Conta já paga não muda: lance um estorno ou um ajuste." |
-| **Tornar avulsa em recorrente** | a conta **não** é recriada: continua com o número, os pagamentos e o histórico dela, e passa a ser a primeira ocorrência |
+| **Tornar avulsa em recorrente** | a conta **não** é recriada: continua com o número, os pagamentos e o histórico dela, e passa a ser a primeira ocorrência (1/N), mesmo que seja de um mês que já passou |
 
 Cada conta gerada é independente: pagar, ajustar o valor ou cancelar uma não mexe na regra nem nas
 outras.
@@ -113,6 +113,14 @@ Ao editar uma conta que veio de uma regra, o alcance é explícito:
 - **"Esta e as próximas em aberto"** — muda a regra **daqui para a frente** (valor e dia do
   vencimento) e repassa às contas futuras que ainda não foram pagas. As já pagas não mudam. O início
   da regra só anda para a frente: competência anterior não é reescrita.
+
+Com a regra **pausada**, "Esta e as próximas" muda também as contas que a pausa cancelou: elas continuam
+canceladas e, ao retomar, voltam com o valor e a data novos. Só voltam as que cabem no término, e a de um mês
+fechado é recusada.
+
+**Cancelar com "Esta e as próximas em aberto"** cancela a conta escolhida e as que vêm depois dela, com o mesmo
+motivo, e encerra a regra. As de antes continuam em aberto, mesmo vencidas. É um pedido só (`ENCERRAR` com
+`contaId` e `motivoCancelamento`): ou tudo, ou nada.
 
 ## Geração e a trava
 

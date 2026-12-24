@@ -271,10 +271,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("o servidor recusou sem campo: a mensagem dele fica na faixa", async () => {
-    respostas["POST /api/pmocs"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/pmocs"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await preencherNovo();
     await clicar(botao("Criar PMOC"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(comErro()).toEqual([]);
   });
 
@@ -336,7 +336,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     await clicar(botao("Publicar"));
     expect(pedidos.find((p) => p.metodo === "PUT")!.corpo).toMatchObject({ status: "PUBLICADO", rtNome: "Eng. Paula", rtCrea: "SP-1", artNumero: "123" });
     expect($("[data-status-pmoc]")!.getAttribute("data-status-pmoc")).toBe("VIGENTE");
-    expect(texto($("[data-toast='sucesso']"))).toBe("PMOC publicado.");
+    expect(texto($("[data-toast='sucesso'] [data-toast-texto]"))).toBe("PMOC publicado.");
     expect(botao("Publicar")).toBeUndefined();
     // Publicado: a ação principal vira "Enviar ao cliente"; "Voltar para rascunho" fica no menu "Mais"
     expect($("[data-acao-principal]")).toBeNull();

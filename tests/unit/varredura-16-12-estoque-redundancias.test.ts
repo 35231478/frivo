@@ -1,7 +1,7 @@
 /**
  * Varredura 16/12 (operacional 2), decisões do Edione no Estoque: um caminho só para o mesmo lugar.
  *  - ES-10: em Saldos, a linha e o nome abrem o extrato; o botão "Extrato" da linha saiu (a coluna de ações fica só
- *    com o "Lançar", e só para quem lança);
+ *    com o menu Ações, que tem Ver histórico de movimentações);
  *  - ES-12: em A separar e A devolver, o nº da OS é o link; o "Separar"/"Devolver" ao lado saiu.
  * (ES-11, o olho da lista de notas, está em notas-compra-2-ui; ES-08 em compras-pedido-ui; ES-09 em
  * estoque-contagem-acoes-ui e estoque-contagem-pg.)
@@ -14,16 +14,15 @@ const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 describe("ES-10: Saldos sem o botão Extrato", () => {
-  const src = fonte("app/(dashboard)/estoque/page.tsx");
+  const src = fonte("components/estoque/lista-estoque.tsx");
   it("a linha e o nome continuam abrindo o extrato", () => {
-    expect(src).toContain('href: `/estoque/${p.id}`');
+    expect(src).toContain('href: edicao.ativa ? undefined : `/estoque/${p.id}`');
     expect(src).toMatch(/nome: <Link (prefetch=\{false\} )?href=\{`\/estoque\/\$\{p\.id\}`\}/);
   });
-  it("não há mais o link 'Extrato' na linha; a coluna de ações só existe para quem lança", () => {
+  it("não há mais o link 'Extrato' na linha; a coluna de ações é o menu do produto (23/12)", () => {
     expect(src).not.toMatch(/>\s*Extrato\s*</);
     expect(src).not.toContain("ScrollText");
-    expect(src).toMatch(/\.\.\.\(podeLancar \? \[\{ id: "acoes"/);
-    expect(src).toMatch(/\.\.\.\(podeLancar && \{\s*acoes:/);
+    expect(src).toMatch(/acoes: edicao\.ativa \? null : <AcoesProdutoEstoque comBotao/);
   });
 });
 

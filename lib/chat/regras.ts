@@ -6,6 +6,7 @@
  * acrescenta o que o chat precisa por cima: o resumo de cada conversa (a lista), o estado de cada mensagem (✓/✓✓), a
  * busca, quem escreve em OS cancelada, os limites da foto e o ritmo do tempo real.
  */
+import { unidadeGenerica } from "@/lib/tecnico/inicio-dia";
 import { partesBR } from "@/lib/fuso";
 import type { CitacaoTela, ComentarioTela, RefCitacao } from "@/lib/tecnico/comentarios";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
@@ -31,7 +32,7 @@ export interface ConversaResumo {
 }
 
 export const MSG_OS_CANCELADA = "OS cancelada: a conversa fica só para leitura.";
-export const MSG_SEM_CONVERSA = "Conversa não encontrada.";
+export const MSG_SEM_CONVERSA = "Conversa não encontrada. Atualize a página.";
 /** A conversa de OS CANCELADA fica só para leitura; a CONCLUÍDA segue aberta (vira histórico e pode continuar). */
 export const somenteLeitura = (status: string | null | undefined) => status === "CANCELADA";
 
@@ -125,14 +126,19 @@ export function ordenarOsDoSeletor<T extends Pick<OsDoDia, "estadoOs" | "emAndam
   return lista.map((o, i) => ({ o, i })).sort((a, b) => peso(a.o) - peso(b.o) || a.i - b.i).map((x) => x.o);
 }
 
+/** Onde é a OS: o local; sem ele, ou com nome que não diz o lugar ("Principal", "Matriz"), o cliente */
+export function ondeDaOs(o: { local?: string | null; cliente?: string | null }): string {
+  const local = (o.local ?? "").trim(), cliente = (o.cliente ?? "").trim();
+  return (unidadeGenerica(local) && cliente) || local;
+}
+
 /**
  * A29: o chip em duas linhas — "OS-4477 · Colégio Militar" (o número e o local) e, pequena, "Higienização · Conselho…"
  * (o tipo e o cliente; o cliente só quando não é o próprio local). Sem dado do cliente (config do app), só o tipo.
  */
 export function linhasDoChipOs(o: Pick<OsDoDia, "numero" | "cliente" | "local" | "tipo">): { linha1: string; linha2: string } {
-  const local = (o.local ?? "").trim();
   const cliente = (o.cliente ?? "").trim();
-  const onde = local || cliente;
+  const onde = ondeDaOs(o);
   return {
     linha1: [o.numero, onde].filter(Boolean).join(" · "),
     linha2: [(o.tipo ?? "").trim(), cliente && cliente !== onde ? cliente : ""].filter(Boolean).join(" · "),
@@ -417,14 +423,14 @@ export function trechosDaConversa<M extends Pick<ComentarioTela, "os" | "criadoE
 export function tituloDoTrecho(t: Pick<TrechoDaConversa<unknown>, "dia" | "os" | "comOs">): string {
   if (!t.comOs) return t.dia;
   if (!t.os) return `${t.dia} · ${ROTULO_SEM_OS}`;
-  const onde = (t.os.local ?? "").trim() || (t.os.cliente ?? "").trim();
+  const onde = ondeDaOs(t.os);
   return [t.dia, t.os.numero, onde].filter(Boolean).join(" · ");
 }
 
 /** A28: o rótulo da OS na faixa do filtro — "OS-4475 · Henrique Santillo" (o local; sem ele, o cliente); null = "Sem OS" */
 export function rotuloDoFiltroOs(os: { numero: string; cliente?: string | null; local?: string | null } | null): string {
   if (!os) return ROTULO_SEM_OS;
-  const onde = (os.local ?? "").trim() || (os.cliente ?? "").trim();
+  const onde = ondeDaOs(os);
   return [os.numero, onde].filter(Boolean).join(" · ");
 }
 

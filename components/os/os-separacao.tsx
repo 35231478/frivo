@@ -14,6 +14,8 @@ import {
   type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Estoque E4.1/E4.2 — o material da OS dentro da central (aba Materiais & Compras): o que foi separado (parcial/total)
@@ -62,7 +64,7 @@ const AJUDA_SEM_ESTOQUE = "O material usado no serviço, informado por quem exec
 const RODAPE_COM_ESTOQUE = "Em branco, assume o separado. Menos: sobra pendente de devolução. Mais: a diferença sai do estoque.";
 const RODAPE_SEM_ESTOQUE = "Quanto foi usado de verdade no serviço. Vem preenchido com o previsto do item — corrija o que for diferente.";
 
-const paraNumero = (v: string) => { const t = v.trim().replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
+const paraNumero = (v: string) => numeroDigitado(v) ?? NaN;
 /** Material que ainda aceita consumo: tem produto e não está consumido/devolvido */
 const aceitaConsumo = (m: MaterialDaOs) => !!m.produtoId && m.estadoSeparacao !== "CONSUMIDO" && m.estadoSeparacao !== "DEVOLVIDO";
 
@@ -104,7 +106,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
     try {
       const res = await fetch(`/api/ordens/${osId}/consumo`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar. Tente de novo."); return false; }
       setMateriais(d.separacao.materiais); setResumo(d.separacao.resumo);
       toast(d.avisos?.length ? `${rotulo}. ${d.avisos.join(" ")}` : rotulo, d.avisos?.length ? "info" : "sucesso");
       onMudou?.();
@@ -194,7 +196,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
       {temEstoque && <ProdutosForaSeparacao produtos={produtosFora} onIrComercial={onIrComercial} />}
 
       {materiais.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-materiais>Esta OS não tem material nos itens: nada a separar.</p>
+        <PrimeiraVez compacto frase="Nenhum material nos itens desta OS." texto="Nada a separar." data-sem-materiais />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-separacao>
           {materiais.map((m) => {

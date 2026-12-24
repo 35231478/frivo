@@ -24,4 +24,4 @@ export const REPETIDA: CorpoRepetida = { repetida: true };
 
 /** "Recebimento de R$ 300,00 já registrado por Ana Souza às 14:32." */
 export const msgRepetida = (oque: string, quem: string | null | undefined, em: Date, agora?: Date) =>
-  `${oque} já registrad${/^(Transferência|Entrada|Saída|Fatura)/.test(oque) ? "a" : "o"} ${quemEQuando(quem, em, agora)}.`;
+  `${oque} já registrad${/^(Transferência|Entrada|Saída|Fatura|Compra|Cotação)/.test(oque) ? "a" : "o"} ${quemEQuando(quem, em, agora)}.`;

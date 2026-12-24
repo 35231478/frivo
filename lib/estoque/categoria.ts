@@ -41,8 +41,9 @@ export const ehUso = (v: unknown): v is Uso => (USOS as readonly string[]).inclu
 /** Uso → comportamento no orçamento/OS (o snapshot do material guarda o comportamento) */
 export const comportamentoDoUso = (u: Uso): Comportamento => (u === "PECA" ? "VENDA_A_PARTE" : "INCLUSO_NO_SERVICO");
 export const usoDoComportamento = (c: Comportamento): Uso => (c === "VENDA_A_PARTE" ? "PECA" : "MATERIAL");
-/** Opções do select do cadastro: rótulo + o que significa */
-export const OPCOES_USO = USOS.map((value) => ({ value, label: `${LABEL_USO[value]} — ${DESCRICAO_COMPORTAMENTO[comportamentoDoUso(value)]}` }));
+/** Opções do select do cadastro: só o nome; o que cada uma significa fica na ⓘ do campo (AJUDA_USO) */
+export const OPCOES_USO = USOS.map((value) => ({ value, label: LABEL_USO[value] }));
+export const AJUDA_USO = "Material: consumo do serviço (tubo, suporte, cabo, fita, isolamento). Entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça: vendida à parte, em linha própria (compressor, placa, motor, capacitor). A troca feita num orçamento vale só para ele.";
 
 export interface ProdutoComCategoria { uso?: string | null; categoriaProduto?: { comportamento: string } | null }
 

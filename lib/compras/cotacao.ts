@@ -6,6 +6,7 @@
  * preços (o menor de cada item e o menor total) e o comprador escolhe uma: o pedido fica com aquele fornecedor e os
  * preços dele, e as outras cotações ficam descartadas.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { z } from "zod";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -59,14 +60,13 @@ export interface ItemCotado { id: string; descricao: string; quantidade: number;
 export interface PrecoCotado { pedidoItemId: string; valorUnitario: number | null; disponivel: boolean }
 export interface CotacaoComparavel { id: string; situacao: SituacaoCotacao; frete: number | null; precos: PrecoCotado[] }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** O total de uma cotação: soma de preço × quantidade dos itens com preço, mais o frete; e quantos itens ela cobre */
 export function totalDaCotacao(itens: readonly ItemCotado[], c: Pick<CotacaoComparavel, "frete" | "precos">) {
   let total = 0; let cobertos = 0;
   for (const i of itens) {
     const p = c.precos.find((x) => x.pedidoItemId === i.id);
-    if (p && p.disponivel && p.valorUnitario != null) { total += p.valorUnitario * i.quantidade; cobertos++; }
+    if (p && p.disponivel && p.valorUnitario != null) { total += r2(p.valorUnitario * i.quantidade); cobertos++; }
   }
   return { total: r2(total + (c.frete ?? 0)), cobertos, completa: cobertos === itens.length };
 }
@@ -98,6 +98,10 @@ export function compararCotacoes(itens: readonly ItemCotado[], cotacoes: readonl
 /** A cotação pode ser respondida (link ou digitada)? Só aguardando ou já respondida, e com o pedido em aberto */
 export const cotacaoAberta = (situacao: string, pedidoEncerrado: boolean) =>
   !pedidoEncerrado && (situacao === "AGUARDANDO" || situacao === "RESPONDIDA");
+
+/** Dá para escolher a respondida, e também a que ficou de fora na escolha anterior (o fornecedor escolhido desistiu) */
+export const podeEscolherCotacao = (c: { situacao: string; respondidaEm: unknown }) =>
+  c.situacao === "RESPONDIDA" || (c.situacao === "DESCARTADA" && !!c.respondidaEm);
 
 /** A mensagem para o fornecedor (WhatsApp ou e-mail), com o link da resposta */
 export function mensagemCotacao(p: { numero: string; empresa: string; link: string; prazo?: string | null; contato?: string | null }): string {

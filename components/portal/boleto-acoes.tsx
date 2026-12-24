@@ -1,48 +1,81 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, Check } from "lucide-react";
-import { formatarTelefone } from "@/lib/utils";
+import { Copy, Download, Check, Mail, Phone, QrCode } from "lucide-react";
+import { cn, formatarTelefone } from "@/lib/utils";
 
 /** Sem boleto, o caminho para pagar: a chave PIX da empresa ou, sem ela, o contato */
 export interface SemBoleto { pix: string | null; telefone: string | null; email: string | null }
 
-export function BoletoAcoes({ boletoUrl, codigoBarras, pix, semBoleto }: { boletoUrl?: string | null; codigoBarras?: string | null; pix?: string | null; semBoleto?: SemBoleto }) {
+/** Alvo de 44 px no celular (docs/padrao-celular.md, item 6); no computador, a altura da linha */
+const ACAO = "inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] rounded-lg border border-surface-border bg-white px-3 text-sm font-medium text-ink hover:bg-surface-page transition-colors";
+const PRINCIPAL = "btn-primary min-h-[44px] md:min-h-[36px] md:py-1.5";
+const CONTATO = "inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-sm font-medium text-acento hover:underline [overflow-wrap:anywhere]";
+
+/**
+ * As ações de uma cobrança em aberto no portal. `pagarUrl` é a página do boleto (o mesmo link do e-mail: QR do Pix,
+ * linha digitável e PDF) e vira a ação principal, "Pagar". Cópia que falha (navegador sem permissão) mostra o código
+ * na tela para copiar à mão.
+ */
+export function BoletoAcoes({ pagarUrl, boletoUrl, codigoBarras, pix, semBoleto }: {
+  pagarUrl?: string | null; boletoUrl?: string | null; codigoBarras?: string | null; pix?: string | null; semBoleto?: SemBoleto;
+}) {
   const [copiado, setCopiado] = useState<string | null>(null);
+  const [aMao, setAMao] = useState<string | null>(null);
 
   async function copiar(texto: string) {
-    try { await navigator.clipboard.writeText(texto); setCopiado(texto); setTimeout(() => setCopiado(null), 2000); } catch {}
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAMao(null); setCopiado(texto); setTimeout(() => setCopiado(null), 2000);
+    } catch { setAMao(texto); }
   }
 
   const botaoCopiar = (texto: string, rotulo: string) => (
-    <button type="button" onClick={() => copiar(texto)} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-acento">
-      {copiado === texto ? <Check className="w-3.5 h-3.5 text-ok-texto" /> : <Copy className="w-3.5 h-3.5" />} {copiado === texto ? "Copiado" : rotulo}
+    <button type="button" onClick={() => copiar(texto)} className={ACAO} aria-live="polite">
+      {copiado === texto ? <Check className="w-4 h-4 text-ok-texto" aria-hidden /> : <Copy className="w-4 h-4 text-ink-muted" aria-hidden />} {copiado === texto ? "Copiado" : rotulo}
     </button>
+  );
+  const codigoAMao = aMao && (
+    <p className="basis-full text-xs text-ink-muted" role="alert" data-copiar-a-mao>
+      Cópia automática indisponível. Código: <span className="select-all font-mono text-ink break-all">{aMao}</span>
+    </p>
   );
 
   if (!boletoUrl && !codigoBarras) {
     if (semBoleto?.pix) {
       return (
-        <div className="flex items-center gap-2 flex-wrap" data-sem-boleto="pix">
-          <span className="text-xs text-ink-muted">Sem boleto · PIX <span className="text-ink [overflow-wrap:anywhere]">{semBoleto.pix}</span></span>
+        <div className="flex items-center gap-2 flex-wrap pt-1" data-sem-boleto="pix">
+          <span className="text-sm text-ink-muted">Sem boleto. Chave Pix: <span className="text-ink [overflow-wrap:anywhere]">{semBoleto.pix}</span></span>
           {botaoCopiar(semBoleto.pix, "Copiar chave")}
+          {codigoAMao}
         </div>
       );
     }
-    const contato = [semBoleto?.telefone ? formatarTelefone(semBoleto.telefone) : null, semBoleto?.email].filter(Boolean).join(" · ");
-    return <span className="text-xs text-ink-subtle" data-sem-boleto="contato">Boleto indisponível{contato ? ` · fale com a empresa: ${contato}` : ""}</span>;
+    return (
+      <div className="flex items-center gap-x-4 flex-wrap" data-sem-boleto="contato">
+        <span className="text-sm text-ink-muted">Boleto indisponível.{semBoleto?.telefone || semBoleto?.email ? " Contato da empresa:" : ""}</span>
+        {semBoleto?.telefone && <a href={`tel:${semBoleto.telefone.replace(/[^\d+]/g, "")}`} className={CONTATO}><Phone className="w-4 h-4" aria-hidden /> {formatarTelefone(semBoleto.telefone)}</a>}
+        {semBoleto?.email && <a href={`mailto:${semBoleto.email}`} className={CONTATO}><Mail className="w-4 h-4" aria-hidden /> {semBoleto.email}</a>}
+      </div>
+    );
   }
 
   return (
-    <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-      {boletoUrl && (
-        <a href={boletoUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:underline">
-          <Download className="w-3.5 h-3.5" /> Baixar boleto
+    <div className="flex items-center gap-2 flex-wrap pt-1">
+      {pagarUrl && (
+        <a href={pagarUrl} target="_blank" rel="noopener" className={cn(PRINCIPAL, "w-full sm:w-auto")} data-pagar-boleto>
+          <QrCode className="w-4 h-4" aria-hidden /> {pix ? "Pagar com Pix ou boleto" : "Ver boleto"}
         </a>
       )}
-      {codigoBarras && botaoCopiar(codigoBarras, "Copiar código")}
       {/* O Pix do próprio boleto (o banco baixa o boleto pelo Pix também) */}
       {pix && <span className="inline-flex" data-pix-boleto>{botaoCopiar(pix, "Copiar código Pix")}</span>}
+      {codigoBarras && botaoCopiar(codigoBarras, "Copiar código do boleto")}
+      {boletoUrl && (
+        <a href={boletoUrl} target="_blank" rel="noopener" className={ACAO}>
+          <Download className="w-4 h-4 text-ink-muted" aria-hidden /> Baixar boleto
+        </a>
+      )}
+      {codigoAMao}
     </div>
   );
 }

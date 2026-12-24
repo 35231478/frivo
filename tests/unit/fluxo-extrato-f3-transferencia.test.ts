@@ -192,7 +192,7 @@ describe("F3: a tela, a rota e o SQL", () => {
     expect(tela).toContain('id="excluir-transferencia"');
     // Os campos do Conta Azul, na ordem dele
     const rotulos = [...gaveta.matchAll(/<FormField label="([^"]+)"/g)].map((m) => m[1]);
-    expect(rotulos).toEqual(["Conta de origem", "Conta de destino", "Descrição", "Data da transferência", "Valor (R$)"]);
+    expect(rotulos).toEqual(["Conta de origem", "Conta de destino", "Descrição", "Data da transferência", "Valor (R$)", "Anexo"]);
   });
 
   it("as rotas pedem Fluxo de caixa; o servidor só mexe na transferência e nas contas da empresa", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conferirHorarios, textoContador } from "@/lib/os/ficha/editar-atividade";
+import { conferirHorarios, horariosForaDoPrevisto, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { filtrarPorSituacao } from "@/lib/os/ficha/geral-field";
 
 const agora = new Date("2026-12-10T18:00:00Z");
@@ -20,9 +20,21 @@ describe("Editar atividade igual ao Field (parte 2): início e conclusão (Ajust
     expect(conferirHorarios({ ...base, status: "EM_ANDAMENTO", concluidaEm: "2026-12-10T16:00:00Z" }, agora).ok).toBe(false);
     expect(conferirHorarios({ ...base, status: "EM_ANDAMENTO", iniciadaEm: "2026-12-10T19:00:00Z", concluidaAntes: null }, agora))
       .toEqual({ ok: false, erro: "O início e a conclusão não podem ficar no futuro." });
-    expect(conferirHorarios({ ...base, status: "CONCLUIDA", iniciadaEm: "ontem" }, agora)).toEqual({ ok: false, erro: "Data de início inválida." });
+    expect(conferirHorarios({ ...base, status: "CONCLUIDA", iniciadaEm: "ontem" }, agora)).toEqual({ ok: false, erro: "Data de início inválida. Confira o campo." });
     // limpar (null) é aceito
     expect(conferirHorarios({ ...base, status: "AGENDADA", iniciadaEm: null }, agora)).toEqual({ ok: true, iniciadaEm: null });
+  });
+  it("linha 71: só o horário que foge do previsto pede ajuste", () => {
+    const d = (h: string) => `2026-12-10T${h}:00Z`;
+    // começou 20 min depois e durou o estimado: nada
+    expect(horariosForaDoPrevisto({ dataAgendada: d("11:00"), duracaoMin: "60", iniciadaEm: d("11:20"), concluidaEm: d("12:30") })).toEqual({ inicio: false, conclusao: false });
+    // começou 3 horas depois: só o início
+    expect(horariosForaDoPrevisto({ dataAgendada: d("11:00"), duracaoMin: 60, iniciadaEm: d("14:00"), concluidaEm: d("15:00") })).toEqual({ inicio: true, conclusao: false });
+    // ficou 5 horas num serviço de 1: só a conclusão
+    expect(horariosForaDoPrevisto({ dataAgendada: d("11:00"), duracaoMin: 60, iniciadaEm: d("11:00"), concluidaEm: d("16:00") })).toEqual({ inicio: false, conclusao: true });
+    // sem duração, só quando passou de um dia; sem horário, nada
+    expect(horariosForaDoPrevisto({ dataAgendada: d("11:00"), duracaoMin: "", iniciadaEm: d("11:00"), concluidaEm: "2026-12-11T12:00:00Z" }).conclusao).toBe(true);
+    expect(horariosForaDoPrevisto({ dataAgendada: null, iniciadaEm: "", concluidaEm: null })).toEqual({ inicio: false, conclusao: false });
   });
   it("o contador do Field", () => {
     expect(textoContador("abc", 10000)).toBe("3 / 10000");

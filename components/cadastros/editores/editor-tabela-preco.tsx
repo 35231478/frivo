@@ -1,19 +1,19 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileText, Percent, Plus, Search, Trash2 } from "lucide-react";
+import { Check, FileText, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select } from "@/components/ui/select";
-import { FormField, FormGrid } from "@/components/ui/form-field";
+import { FormField } from "@/components/ui/form-field";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
-import { cn, formatarMoeda } from "@/lib/utils";
-import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { alternarTodos, escolhidos, estadoDeTodos, filtrarCatalogo, type FiltroTipo } from "@/lib/tabela-preco-selecao";
+import { carregarCatalogo, itensParaEdicao, ItensTabelaPreco, type CatalogoItem, type ItemEdit } from "@/components/cadastros/editores/itens-tabela-preco";
+import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { regraDaTabela } from "@/lib/precos/tabela-vigente";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Dica } from "@/components/ui/dica";
 import { CADASTROS } from "@/lib/cadastros/registro";
@@ -23,41 +23,27 @@ import { assinaturaClientes, type ClienteDaTabela } from "@/lib/precos/clientes-
 import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-tabela";
 import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
-interface CatalogoItem { id: string; nome: string; valorPadrao: number; kind: "SERVICO" | "PRODUTO"; codigo?: string | number | null }
-interface ItemEdit {
-  /** `dbId`: a linha gravada (o reajuste em massa escolhe por ela); item recém-adicionado não tem */
-  _id: string; dbId?: string; catalogoId: string; kind: "SERVICO" | "PRODUTO"; nome: string; valorPadrao: number; inativo: boolean;
-  tipoPreco: "VALOR_FIXO" | "DESCONTO_PERCENTUAL"; valorFixo: string; descontoPercent: string;
-}
+const semPonto = (t: string) => t.replace(/\.$/, "");
 
-function uid() { return Math.random().toString(36).slice(2); }
-
+/** O item como a rota recebe */
+const paraGravar = (i: ItemEdit) => ({
+  servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
+  produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
+  tipoPreco: i.tipoPreco,
+  valorFixo: i.tipoPreco === "VALOR_FIXO" ? i.valorFixo : null,
+  descontoPercent: i.tipoPreco === "DESCONTO_PERCENTUAL" ? i.descontoPercent : null,
+  bloqueado: false,
+});
 /** Os preços dos itens, para saber se a lista mudou desde que carregou (o reajuste exige a tabela salva) */
-const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.catalogoId, i.tipoPreco, i.valorFixo, i.descontoPercent]));
-
-/** Itens gravados → edição (o serviço/produto vem junto, mesmo inativo no catálogo). */
-function paraEdicao(itens: unknown): ItemEdit[] {
-  return (Array.isArray(itens) ? itens : []).map((it: any) => {
-    const cat = it.servico ?? it.produto;
-    return {
-      _id: uid(),
-      dbId: it.id,
-      catalogoId: it.servicoId ?? it.produtoId ?? "",
-      kind: it.servicoId ? "SERVICO" : "PRODUTO",
-      nome: cat?.nome ?? "(item removido)",
-      valorPadrao: cat?.valorPadrao ? Number(cat.valorPadrao) : 0,
-      inativo: cat?.ativo === false,
-      tipoPreco: it.tipoPreco,
-      valorFixo: it.valorFixo != null ? String(Number(it.valorFixo)) : "",
-      descontoPercent: it.descontoPercent != null ? String(Number(it.descontoPercent)) : "",
-    };
-  });
-}
+const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.catalogoId, i.tipoPreco, numeroDigitado(i.valorFixo) ?? i.valorFixo, numeroDigitado(i.descontoPercent) ?? i.descontoPercent]));
 
 /**
  * Editor de tabela de preços (CadastroPadrao › tabelas-preco): nome, descrição e os itens (adicionados em massa).
  * D4 (05/12): sem o campo Tipo (não mandado: a tabela nova grava o padrão da coluna; a edição não mexe no gravado).
+ * Em tela cheia, como no Conta Azul: os itens ficam numa tabela só (itens-tabela-preco). `copiaDe` = clonar: a tabela
+ * nova vem com a descrição, a regra e os preços da outra; o nome, a vigência, os clientes e os contratos, não.
  * Grava pela rota genérica; o valor final de cada item é recalculado no servidor. Não há mais "bloquear preço"
  * aqui: o preço que vem da tabela fica SEMPRE travado no orçamento e na OS, e quem pode mudar é decidido pela
  * permissão "Alterar preço de tabela" do perfil (lib/precos/trava-tabela).
@@ -65,12 +51,14 @@ function paraEdicao(itens: unknown): ItemEdit[] {
  * Frente F (item 1): regra automática (% sobre o catálogo para os itens sem linha), vigência, rascunho (a tabela nova
  * pode ser guardada sem valer: "Salvar rascunho" / "Salvar e ativar") e os contratos da tabela (lib/precos/tabela-vigente).
  */
-export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = null }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
+  const [tentativaCatalogo, setTentativaCatalogo] = useState(0);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
+  const [abertos, setAbertos] = useState<ItemEdit[]>([]);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -80,6 +68,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
 
   // Reajuste em massa (lib/precos/reajuste-tabela): só na tabela já criada, para quem edita tabela de preço
   const { pode } = usePermissoes();
+  const veCusto = podeVerCustoDeCompra(pode);
   const reqEditar = CADASTROS["tabelas-preco"].permissoes.editar;
   const podeReajustar = !!item && (!reqEditar || reqEditar.some(([m, a]) => pode(m, a)));
   const [carregados, setCarregados] = useState("");
@@ -112,10 +101,13 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
   const [contratosOk, setContratosOk] = useState(false);
   const [carregandoContratos, setCarregandoContratos] = useState(false);
   const mudouContratos = contratosOk && assinaturaClientes(contratos) !== contratosCarregados;
-  const mudouRegra = assinaturaRegra(regra) !== assinaturaRegra(regraVigenciaDoItem(item));
+  const regraInicial = useMemo(() => (item || !copiaDe ? regraVigenciaDoItem(item) : { ...regraVigenciaDoItem(copiaDe), inicio: "", fim: "" }), [item, copiaDe]);
+  const mudouRegra = assinaturaRegra(regra) !== assinaturaRegra(regraInicial);
+  const camposRegra = camposRegraVigencia(regra);
+  const regraAtual = regraDaTabela(camposRegra);
 
   // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição, os preços ou os clientes) pergunta antes
-  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "") || mudouRegra;
+  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== (((item ?? copiaDe)?.descricao as string | null) ?? "") || mudouRegra;
   const mudouAlgo = sujo || mudouCabecalho || mudouClientes || mudouContratos;
   const fechar = useFecharComPergunta(aberto && mudouAlgo, onFechar);
 
@@ -150,21 +142,20 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    const base = item ?? copiaDe ?? null;
-    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(base));
-    setItens([]); setItensOk(!base); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
-  }, [aberto, item, copiaDe]);
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao(((item ?? copiaDe)?.descricao as string | null) ?? ""); setRegra(regraInicial);
+    setItens([]); setItensOk(!item && !copiaDe); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
+  }, [aberto, item, copiaDe, regraInicial]);
 
   // Os itens (a lista não os traz: busca o registro completo) e o último reajuste. `recarga`: depois de reajustar ou
   // desfazer, vêm de novo do servidor (nome e descrição digitados ficam)
   useEffect(() => {
-    const base = item ?? copiaDe;
-    if (!aberto || !base) return;
+    const id = item?.id ?? copiaDe?.id;
+    if (!aberto || !id) return;
     let cancelado = false;
     setCarregando(true);
-    fetch(`/api/cadastros/tabelas-preco/${base.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
+    fetch(`/api/cadastros/tabelas-preco/${id}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setAbertos(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     if (item && podeReajustar) {
       fetch(`/api/cadastros/tabelas-preco/${item.id}/reajustes`, { cache: "no-store" })
@@ -180,30 +171,11 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
 
   useEffect(() => {
     if (!aberto || catalogo.length) return;
-    // Catálogo para ADICIONAR itens: só ativos (itens já na tabela trazem os próprios dados, mesmo inativos)
-    // Falhou carregar (sessão, servidor, conexão): o seletor diz isso, em vez de "nada para adicionar"
-    const lista = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => { setErroCatalogo(true); return []; });
-    setErroCatalogo(false);
-    Promise.all([
-      lista("/api/cadastros/servicos?ativo=sim"),
-      lista("/api/cadastros/produtos?ativo=sim"),
-    ]).then(([s, p]) => setCatalogo([
-      ...(Array.isArray(s) ? s : []).map((x: any) => ({ id: x.id, nome: x.nome, codigo: x.codigo ?? null, valorPadrao: x.valorPadrao ? Number(x.valorPadrao) : 0, kind: "SERVICO" as const })),
-      ...(Array.isArray(p) ? p : []).map((x: any) => ({ id: x.id, nome: x.nome, codigo: x.codigo ?? null, valorPadrao: x.valorPadrao ? Number(x.valorPadrao) : 0, kind: "PRODUTO" as const })),
-    ]));
-  }, [aberto, catalogo.length]);
-
-  /** Adiciona de uma vez os escolhidos (cada um com o preço padrão como valor fixo inicial) */
-  function adicionarDoCatalogo(cs: CatalogoItem[]) {
-    setItens((p) => {
-      const ja = new Set(p.map((i) => i.catalogoId));
-      return [...p, ...cs.filter((c) => !ja.has(c.id)).map((c) => ({
-        _id: uid(), catalogoId: c.id, kind: c.kind, nome: c.nome, valorPadrao: c.valorPadrao, inativo: false,
-        tipoPreco: "VALOR_FIXO" as const, valorFixo: String(c.valorPadrao || ""), descontoPercent: "",
-      }))];
-    });
-  }
-  const patch = (id: string, p: Partial<ItemEdit>) => setItens((arr) => arr.map((i) => (i._id === id ? { ...i, ...p } : i)));
+    // Só os ativos (itens já na tabela trazem os próprios dados, mesmo inativos). Falhou carregar: a tela diz isso
+    let vivo = true;
+    void carregarCatalogo(veCusto).then((c) => { if (!vivo) return; setCatalogo(c.itens); setErroCatalogo(c.erro); });
+    return () => { vivo = false; };
+  }, [aberto, catalogo.length, veCusto, tentativaCatalogo]);
 
   /** `rascunho`: true = guarda sem valer; false = publica; undefined = não mexe (tabela já publicada) */
   async function salvar(rascunho?: boolean) {
@@ -216,15 +188,10 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
     const r = await salvarCadastro("tabelas-preco", item?.id ?? criada, {
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
       nome: nome.trim(), descricao: descricao.trim() || null, precosBloqueados: false,
-      ...camposRegraVigencia(regra), ...(rascunho !== undefined && { rascunho }),
-      itens: itens.map((i) => ({
-        servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
-        produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
-        tipoPreco: i.tipoPreco,
-        valorFixo: i.tipoPreco === "VALOR_FIXO" ? i.valorFixo : null,
-        descontoPercent: i.tipoPreco === "DESCONTO_PERCENTUAL" ? i.descontoPercent : null,
-        bloqueado: false,
-      })),
+      ...camposRegra, ...(rascunho !== undefined && { rascunho }),
+      itens: itens.map(paraGravar),
+      // Como a lista estava ao abrir: o preço que outra pessoa mudou enquanto isso continua (lib/precos/juntar-itens)
+      ...(item && { itensAntes: abertos.map(paraGravar) }),
     });
     if (!r.ok) { setSalvando(false); setErro(r.erro); return; }
     // Os clientes depois da tabela (a tabela nova só tem id agora). Falhou: a tabela ficou salva e o editor
@@ -235,7 +202,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/clientes`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     if (podeEditarContratos && contratosOk && (mudouContratos || (!item && contratos.length))) {
       const tabelaId = (r.item as { id: string }).id;
@@ -243,7 +210,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/contratos`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     setSalvando(false);
     onSalvo(r.item);
@@ -252,11 +219,11 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
   return (
     <Drawer
       aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={mudouAlgo}
-      titulo={item ? `Editar ${item.nome}` : "Nova tabela de preços"}
-      largura="w-full sm:w-[62vw] sm:min-w-[560px] sm:max-w-[940px]"
+      titulo={item ? `Editar ${item.nome}` : copiaDe ? `Clonar ${copiaDe.nome}` : "Nova tabela de preços"}
+      telaCheia
       rodape={<>
         {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}
-        <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
+        <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex mr-auto" : "mr-auto"} data-cancelar-gaveta>Cancelar</Button>
         {emRascunho ? (<>
           <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar como rascunho</Button>
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} className="whitespace-nowrap" data-publicar-tabela><Check className="w-4 h-4 hidden sm:block" /> Salvar e ativar</Button>
@@ -287,8 +254,10 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
         )}
 
         <SecaoRecolhivel titulo="Itens da tabela">
-          <div className="flex items-center justify-end gap-2 flex-wrap mb-2 empty:hidden">
-            {podeReajustar && itensOk && itens.some((i) => i.dbId) && (
+          <ItensTabelaPreco
+            catalogo={catalogo} erroCatalogo={erroCatalogo} onTentarCatalogo={() => setTentativaCatalogo((n) => n + 1)} itens={itens} onMudar={setItens} regra={regraAtual} veCusto={veCusto} carregando={carregando}
+            selecao={podeReajustar && itens.some((i) => i.dbId) ? { marcados: selReajuste, alternar: alternarReajuste } : undefined}
+            acoes={podeReajustar && itensOk && itens.some((i) => i.dbId) && (
               <div className="flex items-center gap-2" data-acoes-reajuste>
                 {sujo && <Dica texto={dicaSujo} rotulo="Reajuste" />}
                 {ultimoLote && <DesfazerReajuste tabelaId={item!.id} lote={ultimoLote} disabled={sujo} onDesfeito={aposReajuste} />}
@@ -297,121 +266,12 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
                 </Button>
               </div>
             )}
-          </div>
-          <SeletorCatalogo catalogo={catalogo} erroCatalogo={erroCatalogo} jaAdicionados={itens.map((i) => i.catalogoId)} onAdicionar={adicionarDoCatalogo} />
-
-          <div className="space-y-2 mt-3">
-            {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{(camposRegraVigencia(regra).regraPercentual ?? camposRegraVigencia(regra).regraValor) != null ? "Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
-            {itens.map((it) => {
-              const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
-              return (
-                <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                      {podeReajustar && it.dbId && (
-                        <input type="checkbox" className="w-4 h-4" checked={selReajuste.has(it.dbId)} onChange={() => alternarReajuste(it.dbId!)}
-                          aria-label={`Selecionar ${it.nome} para o reajuste`} data-sel-reajuste={it.dbId} />
-                      )}
-                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", it.kind === "SERVICO" ? "bg-primary-50 text-primary-700" : "bg-acento-claro text-acento-hover")}>{it.kind === "SERVICO" ? "Serviço" : "Produto"}</span>
-                      <span className="text-sm font-medium text-ink truncate">{it.nome}</span>
-                      {it.inativo && <span className="text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded" title="Inativo no catálogo: o preço continua valendo nesta tabela">inativo</span>}
-                      <span className="text-xs text-ink-subtle">(padrão {formatarMoeda(it.valorPadrao)})</span>
-                    </div>
-                    <button type="button" onClick={() => setItens((a) => a.filter((x) => x._id !== it._id))} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label={`Tirar ${it.nome} da tabela`}><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
-                  <FormGrid cols={3}>
-                    <FormField label="Tipo de preço">
-                      <Select value={it.tipoPreco} onChange={(e) => patch(it._id, { tipoPreco: e.target.value as ItemEdit["tipoPreco"] })}>
-                        <option value="VALOR_FIXO">Valor fixo</option>
-                        <option value="DESCONTO_PERCENTUAL">Desconto percentual</option>
-                      </Select>
-                    </FormField>
-                    {it.tipoPreco === "VALOR_FIXO" ? (
-                      <FormField label="Valor (R$)"><Input type="number" min="0" step="0.01" value={it.valorFixo} onChange={(e) => patch(it._id, { valorFixo: e.target.value })} /></FormField>
-                    ) : (
-                      <FormField label="Desconto (%)"><Input type="number" min="0" max="100" step="0.01" value={it.descontoPercent} onChange={(e) => patch(it._id, { descontoPercent: e.target.value })} /></FormField>
-                    )}
-                    <FormField label="Valor final">
-                      <div className="input-base bg-surface-alt font-semibold text-success-700 flex items-center">{formatarMoeda(valorFinal)}</div>
-                    </FormField>
-                  </FormGrid>
-                </div>
-              );
-            })}
-          </div>
+          />
         </SecaoRecolhivel>
       </div>
       {podeReajustar && item && (
         <ModalReajuste aberto={reajustando} tabelaId={item.id} itemIds={idsReajuste} onFechar={() => setReajustando(false)} onAplicado={() => { setSelReajuste(new Set()); aposReajuste(); }} />
       )}
     </Drawer>
-  );
-}
-
-/**
- * Escolher serviços e produtos para a tabela: busca + tipo, uma caixa por linha e "Selecionar todos" do filtro
- * atual; "Adicionar selecionados" põe todos de uma vez (lib/tabela-preco-selecao).
- */
-function SeletorCatalogo({ catalogo, erroCatalogo = false, jaAdicionados, onAdicionar }: { catalogo: CatalogoItem[]; erroCatalogo?: boolean; jaAdicionados: string[]; onAdicionar: (cs: CatalogoItem[]) => void }) {
-  const [q, setQ] = useState("");
-  const [tipo, setTipo] = useState<FiltroTipo>("TODOS");
-  const [sel, setSel] = useState<Set<string>>(new Set());
-  const jaNaTabela = useMemo(() => new Set(jaAdicionados), [jaAdicionados]);
-  const visiveis = useMemo(() => filtrarCatalogo(catalogo, { q, tipo, jaNaTabela }), [catalogo, q, tipo, jaNaTabela]);
-  const todos = estadoDeTodos(sel, visiveis);
-  const marcados = escolhidos(catalogo, sel, jaNaTabela);
-  const alternar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  function adicionar() {
-    if (!marcados.length) return;
-    onAdicionar(marcados);
-    setSel(new Set());
-  }
-  return (
-    <div className="border border-surface-border rounded-lg" data-seletor-catalogo>
-      <div className="flex flex-col sm:flex-row gap-2 p-2 border-b border-surface-border bg-surface-alt/40">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
-          <input
-            value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por nome ou código" aria-label="Filtrar serviços e produtos"
-            className="w-full bg-white border border-surface-border rounded-lg pl-9 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10"
-          />
-        </div>
-        <Select value={tipo} onChange={(e) => setTipo(e.target.value as FiltroTipo)} aria-label="Tipo" className="sm:w-40" data-filtro-tipo>
-          <option value="TODOS">Serviços e produtos</option>
-          <option value="SERVICO">Só serviços</option>
-          <option value="PRODUTO">Só produtos</option>
-        </Select>
-      </div>
-      <label className="flex items-center gap-2 px-3 min-h-[44px] border-b border-surface-border text-sm font-medium text-ink cursor-pointer">
-        <input
-          type="checkbox" className="w-4 h-4" data-selecionar-todos disabled={!visiveis.length}
-          checked={todos === "todos"} ref={(el) => { if (el) el.indeterminate = todos === "alguns"; }}
-          onChange={() => setSel((s) => alternarTodos(s, visiveis))}
-        />
-        Selecionar todos{q || tipo !== "TODOS" ? " do filtro" : ""} ({visiveis.length})
-      </label>
-      <ul className="max-h-64 overflow-y-auto divide-y divide-surface-border" data-lista-catalogo>
-        {!visiveis.length && (erroCatalogo
-          ? <li className="px-3 py-4 text-sm text-atrasado-texto text-center" role="alert" data-erro-catalogo>Não foi possível carregar o catálogo. Feche e abra a tabela de novo.</li>
-          : <li className="px-3 py-4 text-sm text-ink-subtle text-center italic">Nada para adicionar com este filtro.</li>)}
-        {visiveis.map((c) => (
-          <li key={c.id}>
-            <label className="flex items-center gap-2 px-3 min-h-[44px] cursor-pointer hover:bg-primary-50" data-opcao-catalogo={c.id}>
-              <input type="checkbox" className="w-4 h-4" checked={sel.has(c.id)} onChange={() => alternar(c.id)} />
-              <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", c.kind === "SERVICO" ? "bg-primary-50 text-primary-700" : "bg-acento-claro text-acento-hover")}>{c.kind === "SERVICO" ? "Serviço" : "Produto"}</span>
-              <span className="text-sm text-ink truncate flex-1">{c.nome}</span>
-              <span className="text-xs font-mono text-ink-muted shrink-0">{formatarMoeda(c.valorPadrao)}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-surface-border">
-        <span className="text-xs text-ink-muted" data-contagem-selecionados>{marcados.length ? `${marcados.length} selecionado${marcados.length > 1 ? "s" : ""}` : "Nenhum selecionado"}</span>
-        <Button type="button" size="sm" disabled={!marcados.length} onClick={adicionar} data-adicionar-selecionados>
-          <Plus className="w-4 h-4" /> Adicionar selecionados
-        </Button>
-      </div>
-    </div>
   );
 }

@@ -37,7 +37,7 @@ export function AssinaturaColaborador({ colaboradorId, inicial, inicialEm = null
         method: metodo, headers: { "Content-Type": "application/json" }, ...(assinatura ? { body: JSON.stringify({ assinatura }) } : {}),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar a assinatura."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar a assinatura. Tente de novo."); return; }
       setAtual({ url: d?.assinatura ?? null, em: d?.assinaturaEm ?? null });
       setDesenhando(false);
       toast(metodo === "PUT" ? "Assinatura salva. Vale para os próximos relatórios." : "Assinatura excluída. Os próximos relatórios saem com o nome.");
@@ -59,7 +59,7 @@ export function AssinaturaColaborador({ colaboradorId, inicial, inicialEm = null
   }
 
   return (
-    <section className="card-padded mt-6" data-assinatura-colaborador>
+    <section data-assinatura-colaborador>
       <h2 className="card-title mb-4 flex items-center gap-2">
         <PenLine className="w-4 h-4 text-primary-600" aria-hidden /> Assinatura
         <Dica rotulo="Assinatura" texto="Sai no fim dos relatórios deste colaborador, em “Executado por”. Trocar não muda relatório já concluído." />

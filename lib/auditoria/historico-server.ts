@@ -106,7 +106,7 @@ export async function historicoDePreco(empresaId: string, entidade: "produtos" |
     const i = itensDoReajuste(r.itens).find((x) => x.produtoId === id);
     if (!i) continue;
     const mudancas = [
-      mudou("Valor padrão", i.antes, i.depois, "moeda"), textoDoReajuste(r.tipo as TipoReajuste, Number(r.valor)),
+      mudou("Valor de venda", i.antes, i.depois, "moeda"), textoDoReajuste(r.tipo as TipoReajuste, Number(r.valor)),
       r.motivo ? `Motivo: ${r.motivo}` : null, r.desfeitoEm ? `Reajuste desfeito em ${formatarData(r.desfeitoEm)}` : null,
     ].filter((m): m is string => !!m);
     linhas.push({

@@ -21,16 +21,17 @@ interface Props {
   templates: Modelo[];
   colaboradores: { id: string; nome: string }[];
   veiculoInicial?: string;
+  colaboradorInicial?: string;
   /** Chamado depois de enviar (a tela usa para oferecer "Ver preenchidos") */
   onVerPreenchidos?: () => void;
 }
 
 /** Preencher o checklist de um veículo. Os itens são o mesmo bloco do detalhe e da edição. */
-export function ChecklistPreenchimento({ veiculos, templates, colaboradores, veiculoInicial, onVerPreenchidos }: Props) {
+export function ChecklistPreenchimento({ veiculos, templates, colaboradores, veiculoInicial, colaboradorInicial, onVerPreenchidos }: Props) {
   const router = useRouter();
   const [veiculoId, setVeiculoId] = useState(veiculoInicial && veiculos.some((v) => v.id === veiculoInicial) ? veiculoInicial : "");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [colaboradorId, setColaboradorId] = useState("");
+  const [colaboradorId, setColaboradorId] = useState(colaboradorInicial && colaboradores.some((c) => c.id === colaboradorInicial) ? colaboradorInicial : "");
   const [respostas, setRespostas] = useState<Record<string, RespostaDoItem>>({});
   const [observacaoGeral, setObservacaoGeral] = useState("");
   const [erro, setErro] = useState("");
@@ -59,7 +60,7 @@ export function ChecklistPreenchimento({ veiculos, templates, colaboradores, vei
         body: JSON.stringify({ veiculoId, templateId, colaboradorId, observacaoGeral, itens }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) { setErro((data && typeof data.erro === "string" && data.erro) || "Não foi possível enviar o checklist."); return; }
+      if (!res.ok) { setErro((data && typeof data.erro === "string" && data.erro) || "Não foi possível enviar o checklist. Tente de novo."); return; }
       toast("Checklist enviado.");
       setConcluido(data?.temAlerta ? "COM_ALERTAS" : "CONCLUIDO");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

@@ -245,6 +245,23 @@ describe.skipIf(!URL_PG)("DRE por centro de custo (PostgreSQL real)", () => {
     await prisma.contaPagar.deleteMany({ where: { id: { in: [a.id, b.id] } } });
   });
 
+  it("a Visão de caixa por centro fecha com a Visão de caixa do mês; as pílulas valem nas duas", async () => {
+    const cr = await prisma.contaReceber.findFirst({ where: { empresaId: "e1", valor: 6000 } });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: cr.id, origem: "MANUAL", valor: 2500, data: new Date("2026-05-05T00:00:00Z") } });
+    const cp = await prisma.contaPagar.findFirst({ where: { empresaId: "e1", categoriaId: "catMO", valorTotal: 1000 } });
+    await prisma.pagamentoContaPagar.create({ data: { contaPagarId: cp.id, valor: 400, dataPagamento: new Date("2026-05-06T00:00:00Z") } });
+    const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    const c = await dreCentrosDaEmpresa("e1", { mes: "2026-05", regime: "caixa" } as any, AGORA);
+    const v = await dreDaEmpresa("e1", "caixa", { ano: "2026" }, AGORA);
+    expect(c.colunas.map((x: any) => x.nome)).toEqual(["Obra Beta"]);
+    const ultimo = (l: any, i: number) => (l.tipo === "resultado" ? l.valores[i] : l.secao.valores[i]);
+    expect(ultimo(c.linhas.at(-1), 1)).toBe(2100);
+    expect(ultimo(v.linhas.at(-1), 4)).toBe(2100);
+    // A competência de março não muda com a baixa
+    expect(linha(await dreCentrosDaEmpresa("e1", MARCO, AGORA), "RESULTADO_LIQUIDO").at(-1)).toBe(12366.66);
+  });
+
   it("período personalizado soma os meses", async () => {
     const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
     const d = await dreCentrosDaEmpresa("e1", { de: "2026-02-01", ate: "2026-04-30" }, AGORA);

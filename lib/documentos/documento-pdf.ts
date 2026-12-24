@@ -14,8 +14,10 @@
  * assinatura é pior do que nenhum documento.
  */
 
-import { PDFDocument, StandardFonts } from "pdf-lib";
-import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
+import { PDFDocument } from "pdf-lib";
+import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
+import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 import { camposPreenchidos, type CampoPreenchido, type ItemDocumento } from "@/lib/documentos/modelos";
@@ -24,7 +26,7 @@ const VAZIO = "—";
 const ou = (v: string | null | undefined) => (v ?? "").trim() || VAZIO;
 
 export interface DadosDocumentoPdf {
-  empresa: { nome: string; cnpj?: string | null };
+  empresa: Omit<EmpresaDoTimbre, "cnpj"> & { cnpj?: string | null };
   colaborador: { nome: string; cpf: string };
   /** O título do papel: o nome do modelo ("Ficha de entrega de EPI") */
   titulo: string;
@@ -59,10 +61,10 @@ export interface DadosDocumentoPdf {
  * direita, como número; a entrega é uma data, de largura conhecida.
  */
 export const colunasItens = (util: number) => [
-  { titulo: "Item", largura: util - 260, negrito: true },
-  { titulo: "Nº do CA", largura: 90 },
-  { titulo: "Qtd.", largura: 56, direita: true },
-  { titulo: "Entrega", largura: 114 },
+  { titulo: "Item", largura: util - 218 },
+  { titulo: "Nº do CA", largura: 72 },
+  { titulo: "Quantidade", largura: 70, direita: true },
+  { titulo: "Entrega", largura: 76 },
 ];
 
 /** A tabela dos itens entregues. O CA é coluna própria: é por ele que a fiscalização começa. */
@@ -90,9 +92,9 @@ function quadroDoTipo(d: Desenho, numero: number, campos: CampoPreenchido[]) {
   if (curtos.length) d.campos(curtos.map((c) => ({ rotulo: c.rotulo, valor: c.valor })));
   for (const campo of longos) {
     d.garantir(40);
-    d.escrever(campo.rotulo.toUpperCase(), MARGEM, d.y, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
-    d.y += 13;
-    d.paragrafo(campo.valor, { tamanho: 9.5, entrelinha: 14, depois: 8 });
+    d.escrever(campo.rotulo, MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
+    d.y += 12;
+    d.paragrafo(campo.valor, { tamanho: 9, depois: 8 });
   }
 }
 
@@ -102,9 +104,9 @@ function formatarDia(dia: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<ArquivoGerado & { paginas: number }> {
+async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolhas) {
   const assinado = !!dados.assinatura?.em;
-  const titulo = `${dados.titulo} — ${dados.colaborador.nome}`;
+  const titulo = `${dados.titulo} · ${dados.colaborador.nome}`;
 
   const doc = await PDFDocument.create();
   doc.setTitle(titulo);
@@ -112,51 +114,52 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   doc.setSubject(dados.titulo);
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const d = new Desenho(
-    doc,
-    await doc.embedFont(StandardFonts.Helvetica),
-    await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: dados.empresa.nome, titulo, geradoEm: dados.geradoEm },
-  );
+  const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm, ajustes);
+  const { d } = padrao;
 
   d.novaPagina();
-  d.tituloGrande(dados.titulo, 18, 26);
-  d.escrever(`${d.caber(dados.colaborador.nome, d.util - 110, 10)} · CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
-  d.y += 24;
+  timbre(padrao, dados.titulo);
+  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+  d.espaco(4);
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
   if (dados.exigeAssinatura && !assinado) {
-    d.escrever("PRÉVIA — AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
+    d.escrever("PRÉVIA, AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
     d.y += 20;
   }
 
   // O texto da empresa, parágrafo a parágrafo, preservando as linhas em branco
   for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
-    d.paragrafo(paragrafo, { tamanho: 10, entrelinha: 15, depois: 10 });
+    // Uma linha curta sem ponto no fim é um título ("CLÁUSULA 3"): vai com o começo do texto dela
+    if (paragrafo.length < 90 && !/[\n.;,!?]\s*$/.test(paragrafo)) d.garantir(56);
+    d.paragrafo(paragrafo, { tamanho: 9.5, entrelinha: 14, depois: 8 });
   }
 
   let secao = 0;
   const campos = camposPreenchidos(dados.tipo, dados.valores);
   if (campos.length) {
-    d.y += 6;
+    d.espaco(6);
     quadroDoTipo(d, ++secao, campos);
   }
   if (dados.itens.length) {
-    d.y += 6;
+    d.espaco(6);
     // O termo de responsabilidade também lista o que está sob guarda — mas lá não é "entrega de EPI"
     tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
   }
 
   if (dados.exigeAssinatura) {
-    d.y += 6;
+    const prova = assinado ? [
+      { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
+      { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },
+      { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
+      { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
+    ] : [];
+    d.espaco(6);
+    // A prova inteira na mesma folha, com o título
+    d.manterJunto(d.alturaCampos(prova) + 40);
     d.secao(++secao, assinado ? "Prova da assinatura" : "Assinatura");
     if (assinado) {
-      d.campos([
-        { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
-        { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },
-        { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
-        { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
-      ]);
+      d.campos(prova);
 
       const foto = await embutirFoto(doc, dados.selfie);
       if (foto) {
@@ -165,10 +168,10 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
         const largura = Math.min(190, d.util, foto.width);
         const altura = (foto.height / foto.width) * largura;
         d.garantir(altura + 26);
-        d.escrever("FOTO TIRADA NA ASSINATURA", MARGEM, d.y, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
+        d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
         d.y += 14;
         d.pagina.drawImage(foto, { x: MARGEM, y: d.altura - d.y - altura, width: largura, height: altura });
-        d.y += altura + 12;
+        d.y += altura; d.espaco(12);
       }
 
       d.paragrafo(
@@ -185,9 +188,13 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   }
 
   d.rodapes(d.paginas.length);
-  return {
+  return { d, salvar: async () => ({
     bytes: await doc.save(),
     paginas: doc.getPageCount(),
     nomeArquivo: `${dados.titulo} - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  };
+  }) };
+}
+
+export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<ArquivoGerado & { paginas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoDocumento(dados, ajustes));
 }

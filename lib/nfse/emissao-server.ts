@@ -113,7 +113,7 @@ async function carregar(empresaId: string, medicaoId: string) {
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true, fiscal: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
-  if (!medicao) throw new ErroEmissao("Medição não encontrada.", 404);
+  if (!medicao) throw new ErroEmissao("Medição não encontrada. Atualize a página.", 404);
   // ISS por município (anotações 01/12, B): a regra da cidade de cada item (null = o serviço).
   // Teste de campo 05/12 (R3): o local de cada item também vai para a tela, com ou sem a cidade na tabela.
   // 17/12, item 2: o ISS segue o município de INCIDÊNCIA (padrão o do prestador, dos Dados fiscais; exceção marcada na
@@ -262,7 +262,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
  */
 export async function vincularServicoItem(empresaId: string, medicaoId: string, itemId: string, servicoId: string) {
   const servico = await prisma.servico.findFirst({ where: { id: servicoId, empresaId }, select: { id: true } });
-  if (!servico) throw new ErroEmissao("Serviço não encontrado.", 400);
+  if (!servico) throw new ErroEmissao("Serviço não encontrado. Atualize a página.", 400);
   const emNota = await prisma.notaFiscalItem.count({ where: { medicaoItemId: itemId, nota: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } } });
   if (emNota) throw new ErroEmissao("Este item já está numa nota.", 409);
   const { count } = await prisma.medicaoItem.updateMany({ where: { id: itemId, medicaoId, medicao: { empresaId }, tipo: "SERVICO", servicoId: null }, data: { servicoId } });
@@ -396,6 +396,8 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
     plugnotasId: nota.plugnotasId ?? r.id,
     status: novo,
     numero: r.numero ?? nota.numero,
+    rpsNumero: r.rpsNumero ?? nota.rpsNumero,
+    rpsSerie: r.rpsSerie ?? nota.rpsSerie,
     codigoVerificacao: r.codigoVerificacao ?? nota.codigoVerificacao,
     pdfUrl: r.pdf ?? nota.pdfUrl,
     xmlUrl: r.xml ?? nota.xmlUrl,
@@ -496,7 +498,7 @@ export async function consultarNota(
   opcoes: { intervaloMs?: number } = {},
 ) {
   const nota = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId: ator.empresaId } });
-  if (!nota) throw new ErroEmissao("Nota não encontrada.", 404);
+  if (!nota) throw new ErroEmissao("Nota não encontrada. Atualize a página.", 404);
   if (!aguardandoResposta(nota.status)) return nota;
   const intervalo = opcoes.intervaloMs ?? INTERVALO_CONSULTA_MS;
   if (nota.ultimaConsultaEm && agora.getTime() - nota.ultimaConsultaEm.getTime() < intervalo) return nota;
@@ -552,7 +554,7 @@ export async function listarNotas(empresaId: string, filtro: { medicaoId?: strin
 /** O PDF (DANFSE) ou o XML da nota autorizada, buscado no PlugNotas com o token (que nunca vai para a tela) */
 export async function arquivoNota(empresaId: string, notaId: string, tipo: "pdf" | "xml") {
   const nota = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId }, select: { status: true, plugnotasId: true, ambiente: true, numero: true } });
-  if (!nota) throw new ErroEmissao("Nota não encontrada.", 404);
+  if (!nota) throw new ErroEmissao("Nota não encontrada. Atualize a página.", 404);
   if ((nota.status !== "CONCLUIDO" && nota.status !== "CANCELADO") || !nota.plugnotasId) {
     throw new ErroEmissao("O PDF e o XML só existem depois que a nota é autorizada.", 409);
   }

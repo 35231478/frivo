@@ -9,7 +9,9 @@ import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO, valorNaLista } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
-import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
+import { linhaLonga, quebraDaLinha } from "@/components/documento/texto-corrido";
+import { FolhaImpressao, SELECT_EMPRESA_FOLHA } from "@/components/financeiro/folha-impressao";
+import { CorpoTabela, DOC, QuadroResumo, ValorTotal } from "@/components/documento/estilo-documento";
 
 export const metadata: Metadata = { title: { absolute: "Extrato" } };
 
@@ -24,7 +26,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const [e, empresa, categorias] = await Promise.all([
     // `travada`: a aba Movimentações da conta, que mostra também a conta inativa
     extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u), contaTravada: sp.travada }),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_FOLHA }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
   const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
@@ -36,46 +38,36 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
     ["Receitas em aberto", t.receitasEmAberto.v], ["Receitas realizadas", t.receitasRealizadas.v],
     ["Despesas em aberto", t.despesasEmAberto.v], ["Despesas realizadas", t.despesasRealizadas.v], ["Total do período", t.total.v],
   ] as const;
-  const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border";
-  const td = "px-2 py-1 align-top border-b border-surface-border";
+
+  const total = <div className="ml-auto w-full sm:w-80 mt-4 print:mt-3"><ValorTotal rotulo="Total do período" valor={formatarMoeda(t.total.v)} /></div>;
 
   return (
     <FolhaImpressao titulo="Extrato" empresa={empresa} dados={[["Período", e.periodo.rotulo], ["Conta", nomesContas]]} data-imprimir-extrato>
-      <div className="grid grid-cols-5 gap-2 mb-4">
-        {totais.map(([r, v]) => (
-          <div key={r} className="border border-surface-border rounded px-2 py-1.5">
-            <p className="text-[10px] text-ink-muted">{r}</p>
-            <p className="font-bold tabular-nums">{formatarMoeda(v)}</p>
-          </div>
-        ))}
-      </div>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={th}>Data</th><th className={th}>Resumo do lançamento</th><th className={th}>Situação</th>
-            <th className={cn(th, "text-right")}>Valor (R$)</th><th className={cn(th, "text-right")}>Saldo (R$)</th>
+      <QuadroResumo itens={totais.map(([r, v]) => [r, formatarMoeda(v)] as const)} />
+      <div className="overflow-x-auto print:overflow-visible">
+      <table className={DOC.tabela}>
+        <thead className="[display:table-header-group]">
+          <tr className={DOC.cabecalho}>
+            <th scope="col" className={cn(DOC.th, "text-left w-px")}>Data</th><th scope="col" className={cn(DOC.th, "text-left")}>Resumo do lançamento</th><th scope="col" className={cn(DOC.th, "text-left w-px")}>Situação</th>
+            <th scope="col" className={cn(DOC.th, "text-right w-px whitespace-nowrap")}>Valor (R$)</th><th scope="col" className={cn(DOC.th, "text-right w-px whitespace-nowrap")}>Saldo (R$)</th>
           </tr>
         </thead>
-        <tbody>
-          {e.visiveis.map((l) => (
-            <tr key={l.id} className="break-inside-avoid">
-              <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
-              <td className={td}>
-                <p>{l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao}</p>
-                <p className="text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriasDaLinha(l, categorias), l.nome].filter(Boolean).join(" · ")}</p>
-              </td>
-              <td className={cn(td, "whitespace-nowrap")}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
-              <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l))}</td>
-              <td className={cn(td, "text-right tabular-nums", !l.realizada && "text-ink-subtle")}>{valorSemMoeda(l.saldo)}</td>
-            </tr>
-          ))}
-        </tbody>
+        <CorpoTabela colunas={5} fecho={e.visiveis.length > 0 && total} partir={linhaLonga(e.visiveis.at(-1)?.descricao)} linhas={e.visiveis.map((l, i) => (
+          <tr key={l.id} className={cn(DOC.linha, DOC.zebra(i), quebraDaLinha(l.descricao))}>
+            <td className={cn(DOC.td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
+            <td className={cn(DOC.td, "[overflow-wrap:anywhere]")}>
+              <p>{l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao}</p>
+              <p className="text-xs print:text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriasDaLinha(l, categorias), l.nome].filter(Boolean).join(" · ")}</p>
+            </td>
+            <td className={cn(DOC.td, "whitespace-nowrap")}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
+            <td className={cn(DOC.td, DOC.numero, l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l))}</td>
+            <td className={cn(DOC.td, DOC.numero, !l.realizada && "text-ink-subtle")}>{valorSemMoeda(l.saldo)}</td>
+          </tr>
+        ))} />
       </table>
-      {e.visiveis.length === 0 && <p className="py-6 text-center text-ink-muted">Nenhum lançamento no período</p>}
-      <div className="mt-3 flex items-end justify-between">
-        <p className="font-semibold">Totais do período</p>
-        <p className="text-right"><span className="block text-[10px] text-ink-muted">Valor total do período (R$)</span><strong>{formatarMoeda(t.total.v)}</strong></p>
       </div>
+      {e.visiveis.length === 0 && <p className="py-6 text-center text-ink-muted">Nenhum lançamento no período</p>}
+      {e.visiveis.length === 0 && total}
     </FolhaImpressao>
   );
 }

@@ -89,7 +89,7 @@ describe("POR-14: sem artigo antes do nome da empresa", () => {
 describe("EML-06: a nova senha do portal tem modelo próprio", () => {
   it("o contato do cliente lê \"portal do cliente\", e a validade na mesma unidade da tela", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "PORTAL_RECUPERACAO_SENHA")!;
-    expect(t.assunto).toBe("Nova senha do portal do cliente — {{empresa_nome}}");
+    expect(t.assunto).toBe("Nova senha do portal do cliente · {{empresa_nome}}");
     expect(t.corpo).toContain("portal do cliente");
     expect(t.corpo).not.toContain("sistema");
     const s = ler("lib/portal/recuperacao.ts");
@@ -106,8 +106,9 @@ describe("EML-08: menos repetição", () => {
     expect(mensagemParaHtml(`Acesse: ${url}`, url)).toContain(`<a href="${url}">`);
   });
 
-  it("os assuntos usam \"—\", nunca \"·\"", () => {
-    for (const t of TEMPLATES_PADRAO) expect(t.assunto, t.tipo).not.toContain(" · ");
+  // Passada 13 (23/12): pedido de não usar travessão no que sai do sistema; o separador único dos assuntos passou de "—" para "·"
+  it("os assuntos usam \"·\", nunca \"—\"", () => {
+    for (const t of TEMPLATES_PADRAO) expect(t.assunto, t.tipo).not.toContain("—");
   });
 });
 
@@ -184,7 +185,7 @@ describe("EML-12 e 13: botão certo, valores escapados e a lista de variáveis",
     expect(substituirVariaveisHtml("<p>{{cliente_nome}}</p>{{lista_pendencias}}", vars)).toBe("<p>Clima &amp; &lt;Cia&gt; &quot;SA&quot;</p><ul><li>OS-1</li></ul>");
     expect(substituirVariaveis("{{cliente_nome}}", vars)).toBe('Clima & <Cia> "SA"');
     expect(montarEmailHtml({ empresa: EMPRESA, corpoHtml: "" })).toContain("Clima &amp; Cia");
-    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);");
+    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeDados(p.dados) + quadroDeValores(p.valores);");
   });
 
   it("toda variável usada num modelo de fábrica está na lista do editor", () => {
@@ -199,13 +200,13 @@ describe("ROBO-03: o assunto do PMOC não repete \"PMOC\"", () => {
   const vars = { pmoc_nome: "PMOC 2026/2027 — Clínica Vitta", empresa_nome: "Polar Climatização", mes_referencia: "maio de 2026" };
 
   it("o plano que já se chama \"PMOC …\" não ganha outro do modelo", () => {
-    expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
-    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
+    expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta · Polar Climatização");
+    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 · PMOC 2026/2027 — Clínica Vitta · Polar Climatização");
     expect(substituirVariaveisHtml("<p>Segue o PMOC <strong>{{pmoc_nome}}</strong>.</p>", vars)).not.toMatch(/PMOC\s+<strong>PMOC/);
     expect(substituirVariaveisHtml("<p>Segue o PMOC {{pmoc_nome}}.</p>", vars)).toBe("<p>Segue o PMOC 2026/2027 — Clínica Vitta.</p>");
   });
 
   it("o plano com outro nome continua com o \"PMOC\" do modelo", () => {
-    expect(substituirVariaveis(modelo.assunto, { ...vars, pmoc_nome: "Matriz 2026" })).toBe("PMOC Matriz 2026 — Polar Climatização");
+    expect(substituirVariaveis(modelo.assunto, { ...vars, pmoc_nome: "Matriz 2026" })).toBe("PMOC Matriz 2026 · Polar Climatização");
   });
 });

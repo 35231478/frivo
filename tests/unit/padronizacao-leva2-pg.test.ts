@@ -133,18 +133,18 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
 
   /* ═════════ REFERÊNCIA ═════════ */
   describe("referência: edição parcial do cadastro-mãe", () => {
-    it("cliente: só telefone, celular e e-mail; o que não veio não muda; vazio grava nulo; fora da lista = 400", async () => {
+    it("cliente: só os campos da edição direta; o que não veio não muda; vazio grava nulo; fora da lista = 400", async () => {
       const antes = await prisma.cliente.findUnique({ where: { id: "c1" } });
       const r = await chamar("clientes/[id]", "PATCH", { telefone: "(11) 4444-1111" }, { id: "c1" });
       expect(r.status).toBe(200);
-      expect(r.json).toEqual({ id: "c1", nome: antes.nome, nomeFantasia: antes.nomeFantasia, telefone: "(11) 4444-1111", celular: null, email: "contato@hospital.com.br" });
+      expect(r.json).toEqual({ id: "c1", nome: antes.nome, nomeFantasia: antes.nomeFantasia, telefone: "(11) 4444-1111", celular: null, email: "contato@hospital.com.br", cpfCnpj: antes.cpfCnpj, observacoes: antes.observacoes });
       expect(await prisma.cliente.findUnique({ where: { id: "c1" } })).toMatchObject({ ...antes, telefone: "(11) 4444-1111", atualizadoEm: expect.anything() });
       // e-mail: minúsculo, e apagar é uma mudança (vira nulo)
       expect((await chamar("clientes/[id]", "PATCH", { email: "  Financeiro@Hospital.com.br ", celular: "(11) 97777-0000" }, { id: "c1" })).json).toMatchObject({ email: "financeiro@hospital.com.br", celular: "(11) 97777-0000", telefone: "(11) 4444-1111" });
       expect((await chamar("clientes/[id]", "PATCH", { celular: "" }, { id: "c1" })).json.celular).toBeNull();
-      // estrito: nada além dos três campos entra por aqui
+      // estrito: só os campos da edição direta entram por aqui (o nome entra desde 23/12, e não pode ficar vazio)
       const cadastro = await prisma.cliente.findUnique({ where: { id: "c1" } });
-      for (const corpo of [{ nome: "Outro nome" }, { cpfCnpj: "00000000000000" }, { telefone: "1", empresaId: "e2" }, { email: "não é e-mail" }, { tabelaPrecoId: "x" }, { statusFinanceiro: "INADIMPLENTE" }, {}]) {
+      for (const corpo of [{ nome: "" }, { inscricaoEstadual: "123" }, { cpfCnpj: "00000000000000" }, { telefone: "1", empresaId: "e2" }, { email: "não é e-mail" }, { tabelaPrecoId: "x" }, { statusFinanceiro: "INADIMPLENTE" }, {}]) {
         expect((await chamar("clientes/[id]", "PATCH", corpo, { id: "c1" })).status, JSON.stringify(corpo)).toBe(400);
       }
       expect(await prisma.cliente.findUnique({ where: { id: "c1" } })).toEqual(cadastro);
@@ -216,18 +216,18 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       const foto = async () => JSON.stringify([await prisma.cliente.findUnique({ where: { id: "c1" } }), await prisma.unidade.findUnique({ where: { id: "un1" } }), await prisma.equipamento.findUnique({ where: { id: "eq1" } }), await prisma.contatoCliente.findUnique({ where: { id: "ct1" } })]);
       const antes = await foto();
       const tentar = async () => [
-        (await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status, (await chamar("clientes/[id]/contatos/[contatoId]", "PATCH", { nome: "Sem permissão" }, { id: "c1", contatoId: "ct1" })).status,
-        (await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão" }, { id: "un1" })).status, (await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão" }, { id: "eq1" })).status,
+        (await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status, (await chamar("clientes/[id]/contatos/[contatoId]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "c1", contatoId: "ct1" })).status,
+        (await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "un1" })).status, (await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão para esta ação. Fale com o administrador." }, { id: "eq1" })).status,
       ];
       // quem opera OS e só VÊ clientes e equipamentos
       logar(montarPermissoes({ ordens: ["visualizar", "criar", "editar"], orcamentos: ["visualizar", "criar", "editar"], clientes: ["visualizar"], equipamentos: ["visualizar"] }));
       expect(await tentar()).toEqual([403, 403, 403, 403]);
       // cada cadastro com a permissão dele
       logar(montarPermissoes({ clientes: ["visualizar", "editar"] }));
-      expect((await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão" }, { id: "eq1" })).status).toBe(403);
+      expect((await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão para esta ação. Fale com o administrador." }, { id: "eq1" })).status).toBe(403);
       logar(montarPermissoes({ equipamentos: ["visualizar", "editar"] }));
       expect((await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status).toBe(403);
-      expect((await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão" }, { id: "un1" })).status).toBe(403);
+      expect((await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "un1" })).status).toBe(403);
       sessao.atual = null;
       expect(await tentar()).toEqual([401, 401, 401, 401]);
       expect(await foto()).toBe(antes);

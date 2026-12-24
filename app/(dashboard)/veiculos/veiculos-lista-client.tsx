@@ -1,11 +1,11 @@
 "use client";
 
-import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
+import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis, useIdsMarcados } from "@/components/acoes-massa/selecao";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil,
+  CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil, QrCode,
   Sheet, Truck, UserCog, Users, Wrench, Ban,
 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
@@ -14,7 +14,7 @@ import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -25,18 +25,19 @@ import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type VeiculoLinha = {
   id: string;
   placa: string; marca: string | null; modelo: string;
   ano: string | null; anoModelo: string | null; combustivel: string | null; cor: string | null;
+  renavam: string | null; criadoEm: string;
   tipo: string; tipoLabel: string; status: string; km: number | null;
   foto: string | null;
   responsavel: string | null; equipe: { nome: string; cor: string } | null;
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
   revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } | null;
   checklistHoje: string | null;
-  criadoEm?: string | null;
 };
 
 interface Props {
@@ -45,7 +46,7 @@ interface Props {
   filtros: FiltrosVeiculos;
   tipos: Opcao[];
   resumo: {
-    ativos: number; manutencao: number; inativos: number;
+    ativos: number; disponiveis: number; manutencao: number; inativos: number;
     docVencido: number; docVencendo: number; revisaoVencida: number; revisaoProxima: number;
     /** null = a empresa não usa checklist (sem modelo ativo): o indicador não aparece */
     semChecklist: number | null;
@@ -82,9 +83,15 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   const alternarAviso = (a: FiltrosVeiculos["aviso"]) => navegar({ aviso: f.aviso === a ? null : a, ...(f.status === "inativo" ? { status: null } : {}) });
   const filtros = filtrosVeiculos({ f, tipos, navegar, diasAviso: resumo.diasAviso, usaChecklist: resumo.semChecklist != null });
 
-  // Os indicadores da frota (só os que têm contagem; Em uso sempre). Em uso volta ao padrão: em uso, sem atalho
+  // Como no Field, "Gerar QR Code" no topo: as etiquetas dos marcados ou, sem nenhum marcado, de todos os da lista filtrada
+  const selecionados = useIdsMarcados();
+  const sp = useSearchParams();
+  const hrefQr = `/veiculos/qrcode?${selecionados.size ? new URLSearchParams({ ids: [...selecionados].join(",") }) : sp?.toString() ?? ""}`;
+
+  // Os indicadores da frota (só os que têm contagem; Frota sempre). Frota volta ao padrão: sem os inativos, sem atalho
   const contadores: Contador[] = [
-    { id: "ativos", rotulo: "Em uso", valor: resumo.ativos, principal: true, icone: CheckCircle2, cor: "text-ok-texto", ativo: f.status === "ativo" && !f.aviso, onClick: () => navegar({ status: null, inativos: null, aviso: null }) },
+    { id: "ativos", rotulo: "Frota", valor: resumo.ativos, principal: true, icone: Truck, cor: "text-ink-muted", ativo: f.status === "ativo" && !f.aviso, onClick: () => navegar({ status: null, inativos: null, aviso: null }) },
+    { id: "disponiveis", rotulo: "Disponíveis", valor: resumo.disponiveis, icone: CheckCircle2, cor: "text-ok-texto", ativo: f.status === "disponivel", onClick: () => navegar({ status: f.status === "disponivel" ? null : "disponivel", inativos: null, aviso: null }) },
     { id: "manutencao", rotulo: "Em manutenção", valor: resumo.manutencao, icone: Wrench, cor: "text-atencao-texto", ativo: f.status === "manutencao", onClick: () => navegar({ status: f.status === "manutencao" ? null : "manutencao", inativos: null, aviso: null }) },
     { id: "inativos", rotulo: "Inativos", valor: resumo.inativos, icone: Ban, cor: "text-ink-muted", ativo: f.status === "inativo", onClick: () => navegar({ status: f.status === "inativo" ? null : "inativo", inativos: null, aviso: null }) },
     { id: "doc_vencido", rotulo: "Documento vencido", valor: resumo.docVencido, icone: FileX, cor: "text-atrasado", ativo: f.aviso === "doc_vencido" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencido") },
@@ -112,7 +119,14 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         titulo="Veículos" total={total} carregando={pendente}
         busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} rotulo="Pesquisar veículo" placeholder="Pesquisar veículos" />}
         filtros={<BotaoFiltros tela="veiculos" filtros={filtros} navegar={navegar} />}
-        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        maisAcoes={(
+          <>
+            <Link prefetch={false} href={hrefQr} className={BOTAO_SECUNDARIO} data-qr-veiculos title={selecionados.size ? "Gerar o QR Code dos veículos marcados" : "Gerar o QR Code dos veículos da lista"} aria-label="Gerar QR Code">
+              <QrCode className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">Gerar QR Code</span>
+            </Link>
+            <MaisAcoes acoes={maisAcoes} />
+          </>
+        )}
         novo={podeGerenciar ? <BotaoNovo rotulo="Novo veículo" href="/veiculos/novo" dados={{ "data-novo-veiculo": "" }} /> : null}
       />
       {podeGerenciar && <GavetaImportacao entidade="veiculos" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => roteador.refresh()} />}
@@ -124,13 +138,9 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-            <Truck className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : filtrosAtivos > 0 ? "Nenhum veículo encontrado" : "Nenhum veículo cadastrado"}</p>
-            <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro veículo da frota."}</p>
-            {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-            {filtrosAtivos === 0 && podeGerenciar && <div className="mt-3"><AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" /></div>}
-            </div>
+            {filtrosAtivos > 0
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum veículo cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />}
           </div>
         ) : (
           <>
@@ -171,7 +181,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
 }
 
 /* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
-const ROTULO_STATUS: Record<string, string> = { manutencao: "Em manutenção", inativo: "Inativos", todos: "Todos" };
+const ROTULO_STATUS: Record<string, string> = { disponivel: "Disponíveis", manutencao: "Em manutenção", inativo: "Inativos", todos: "Todos" };
 
 function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
   f: FiltrosVeiculos; tipos: Opcao[]; navegar: (m: Record<string, string | null>) => void; diasAviso?: number; usaChecklist: boolean;
@@ -188,8 +198,8 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
       id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
       render: () => (
-        <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Em uso" className={largo}
-          opcoes={[{ value: "manutencao", label: "Em manutenção" }, { value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
+        <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Disponíveis e em manutenção" className={largo}
+          opcoes={[{ value: "disponivel", label: "Disponíveis" }, { value: "manutencao", label: "Em manutenção" }, { value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
       ),
     },
     {
@@ -235,18 +245,20 @@ function Avisos({ v, vazio }: { v: VeiculoLinha; vazio?: React.ReactNode }) {
 /* ───────── Tabela (desktop) ───────── */
 // As larguras somam o que cabe num notebook (1440px com o menu aberto) sem rolar de lado
 const COLUNAS: ColunaPro[] = [
-  { id: "veiculo", titulo: "Veículo", ordenar: "placa", obrigatoria: true, minimo: 220 },
-  { id: "ano", titulo: "Ano", ordenar: "ano", largura: 96 },
-  { id: "combustivel", titulo: "Combustível e tipo", largura: 150, classe: "truncate" },
-  { id: "responsavel", titulo: "Responsável e equipe", largura: 190 },
-  { id: "avisos", titulo: "Avisos", largura: 190 },
-  { id: "status", titulo: "Status", largura: 124 },
-  // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
-  { id: "placa", titulo: "Placa", largura: 96, classe: "truncate", oculta: true },
-  { id: "marca", titulo: "Marca", largura: 120, classe: "truncate", oculta: true },
-  { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", oculta: true },
+  // Uma coluna para cada dado, como no Field; Combustível, Cor, RENAVAM e Criado em ficam sob pedido (Colunas)
+  { id: "veiculo", titulo: "Placa", ordenar: "placa", obrigatoria: true, largura: 138 },
+  { id: "modelo", titulo: "Modelo", ordenar: "modelo", minimo: 130, classe: "truncate" },
+  { id: "marca", titulo: "Marca", ordenar: "marca", largura: 116, classe: "truncate" },
+  { id: "tipo", titulo: "Tipo", ordenar: "tipo", largura: 90 },
+  { id: "ano", titulo: "Ano", ordenar: "ano", largura: 92 },
+  { id: "responsavel", titulo: "Responsável e equipe", ordenar: "responsavel", largura: 180 },
+  { id: "avisos", titulo: "Avisos", largura: 176 },
+  { id: "status", titulo: "Status", ordenar: "status", largura: 128 },
+  { id: "combustivel", titulo: "Combustível", largura: 120, classe: "truncate", oculta: true },
+  { id: "cor", titulo: "Cor", largura: 96, classe: "truncate", oculta: true },
+  { id: "renavam", titulo: "RENAVAM", ordenar: "renavam", largura: 130, oculta: true },
   { id: "km", titulo: "Quilometragem", largura: 120, alinhar: "direita", oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", largura: 112, oculta: true },
+  { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 124, oculta: true },
   // 3 ícones de 28px + respiro
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
@@ -266,25 +278,27 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
         ...COLUNAS,
       ]}
       linhas={itens.map((v) => {
-        const descricao = [marcaModelo(v), v.cor].filter(Boolean).join(" · ");
+        const vazio = <span className="text-ink-subtle">—</span>;
         return {
           id: v.id, atributos: { "data-veiculo-id": v.id }, classe: v.status === "INATIVO" ? "opacity-60" : undefined, href: `/veiculos/${v.id}/editar`,
-          titulos: { veiculo: [v.placa, descricao].filter(Boolean).join(" · "), combustivel: [v.combustivel, v.tipoLabel].filter(Boolean).join(" · ") },
+          titulos: { veiculo: v.placa, modelo: v.modelo, marca: v.marca ?? undefined },
           celulas: {
             sel: massa ? <CheckboxLinha id={v.id} rotulo={v.placa} /> : null,
             veiculo: (
               <Link prefetch={false} href={`/veiculos/${v.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
                 <Miniatura v={v} pequena />
-                <span className="min-w-0 truncate">
-                  <span data-placa className={PLANILHA.codigo}>{v.placa}</span>
-                  {descricao && <span data-marca-modelo className={cn(PLANILHA.apagado, "ml-2")}>{descricao}</span>}
-                </span>
+                <span data-placa className={cn(PLANILHA.codigo, "truncate")}>{v.placa}</span>
               </Link>
             ),
+            modelo: v.modelo ? <span data-modelo className="text-ink">{v.modelo}</span> : vazio,
+            marca: v.marca ? <span data-marca className="text-ink">{v.marca}</span> : vazio,
+            tipo: <span data-tipo className={PLANILHA.apagado}>{v.tipoLabel}</span>,
             ano: <span data-ano className={PLANILHA.apagado}>{anoTexto(v) ?? "—"}</span>,
-            combustivel: v.combustivel || v.tipoLabel
-              ? <span data-combustivel className="inline-flex items-center gap-1 text-ink min-w-0">{v.combustivel && <Fuel className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />}<span className="truncate">{[v.combustivel, v.tipoLabel].filter(Boolean).join(" · ")}</span></span>
-              : <span className="text-ink-subtle">—</span>,
+            combustivel: v.combustivel
+              ? <span data-combustivel className="inline-flex items-center gap-1 text-ink min-w-0"><Fuel className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden /><span className="truncate">{v.combustivel}</span></span>
+              : vazio,
+            cor: v.cor ? <span className={PLANILHA.apagado}>{v.cor}</span> : vazio,
+            renavam: v.renavam ? <span className="tabular-nums" data-renavam>{v.renavam}</span> : vazio,
             responsavel: v.responsavel || v.equipe ? (
               <span className="flex items-center gap-1.5 min-w-0">
                 {v.equipe && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: v.equipe.cor }} title={v.equipe.nome} />}
@@ -293,11 +307,8 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
             ) : <span className="text-ink-subtle">—</span>,
             avisos: <Avisos v={v} vazio={<span className="text-xs text-ink-subtle">—</span>} />,
             status: <VeiculoStatusSelo status={v.status} />,
-            placa: <span className={PLANILHA.codigo}>{v.placa}</span>,
-            marca: v.marca || <span className="text-ink-subtle">—</span>,
-            modelo: v.modelo || <span className="text-ink-subtle">—</span>,
             km: v.km != null ? <span className="tabular-nums">{v.km.toLocaleString("pt-BR")} km</span> : <span className="text-ink-subtle">—</span>,
-            criadoEm: v.criadoEm ? <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
+            criadoEm: <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-veiculo={v.id}>
                 {podeChecklist && v.status !== "INATIVO" && (

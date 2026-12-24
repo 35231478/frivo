@@ -28,7 +28,7 @@ async function contexto(id: string) {
     select: { id: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, responsavelTecnicoId: true,
       responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
   });
-  if (!plano) return { resposta: NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 }) } as const;
+  if (!plano) return { resposta: NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 }) } as const;
   const souRt = !!u.tecnicoId && u.tecnicoId === plano.responsavelTecnicoId;
   return { resposta: null, u, plano, souRt } as const;
 }

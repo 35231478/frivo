@@ -32,6 +32,13 @@ const MODELOS = Prisma.dmmf.datamodel.models;
 
 /** O registro de cada parâmetro: o segmento de antes (o mais específico primeiro, pelo começo do endereço). */
 const PARAMETROS = [
+  // rotas de 23/12: o par (rota, parâmetro) mais específico vem antes da regra geral de baixo
+  [/arts\/\[id\]\/itens/, "itemId", "ArtItem"], [/pmocs\/laudos\/\[laudoId\]\/historico/, "itemId", "LaudoQualidadeArHistorico"], [/atividades\/\[atividadeId\]\/equipamentos/, "vinculoId", "AtividadeEquipamento"],
+  [/fornecedores\/\[id\]\/anexos/, "anexoId", "FornecedorAnexo"], [/./, "recebimentoId", "PedidoCompraRecebimento"], [/./, "cotacaoId", "CotacaoCompra"], [/./, "ajusteId", "OrcamentoIaAjuste"], [/./, "versaoId", "OrcamentoVersao"], [/./, "regraId", "ServicoMunicipio"],
+  [/./, "veiculoId", "Veiculo"], [/./, "empresaId", "Empresa"], [/relatorio-foto/, "ref", "FotoAtendimento"],
+  [/compras\/recorrentes/, "id", "PedidoCompraRecorrencia"], [/exportar-dados/, "id", "ExportacaoDados"], [/whatsapp\/modelos/, "id", "WhatsappModelo"], [/email\/templates/, "id", "EmailTemplate"], [/estoque\/movimentacoes/, "id", "MovimentacaoEstoque"],
+  [/etiquetas-produto/, "id", "EtiquetaImpressao"], [/relatorios\/personalizados/, "id", "RelatorioPersonalizado"], [/fiscal\/nfe\//, "id", "NotaFiscalProduto"], [/folha\/colaboradores/, "id", "Tecnico"], [/^\/fornecedores/, "id", "Fornecedor"], [/^\/manuais/, "id", "ManualEquipamento"],
+  [/relatorios\/agendamentos/, "id", "AgendamentoRelatorio"],
   [/^\/financeiro\/conciliacao\/\[itemId\]/, "itemId", "ExtratoItem"],
   [/orcamentos\/\[id\]\/ia\/itens/, "itemId", "OrcamentoIaItem"], [/orcamentos\/\[id\]\/ia\/documentos/, "documentoId", "OrcamentoIaDocumento"],
   [/orcamentos\/\[id\]\/anexos/, "anexoId", "OrcamentoAnexo"], [/clientes\/\[id\]\/anexos/, "anexoId", "AnexoCliente"], [/contratos\/\[id\]\/anexos/, "anexoId", "AnexoContrato"],
@@ -57,13 +64,26 @@ const PARAMETROS = [
   [/termo-templates/, "id", "TermoReferenciaTemplate"], [/comissoes\/tetos/, "id", "ComissaoTeto"], [/tipos-equipamento/, "id", "TipoEquipamentoCustom"], [/tipos-os/, "id", "TipoOs"], [/tipos-problema/, "id", "TipoProblema"], [/transferencias/, "id", "TransferenciaConta"], [/^\/unidades/, "id", "Unidade"], [/^\/usuarios/, "id", "Usuario"], [/^\/veiculos/, "id", "Veiculo"], [/^\/ocorrencias/, "id", "PmocOcorrencia"],
   [/classificacoes/, "id", "ClassificacaoAtividade"], [/marcadores/, "id", "OsMarcador"],
 ];
-/** Cadastros genéricos (/api/cadastros/[entidade]/[id], /api/importacao/[entidade]): a entidade é um valor do endereço. */
+/**
+ * Cadastros genéricos (/api/cadastros/[entidade]/[id], /api/importacao/[entidade]): a entidade é um valor do endereço.
+ * Saem do registro (lib/cadastros/registro.ts): cadastro novo entra sozinho na varredura.
+ */
 const ENTIDADES = {
-  cargos: "Cargo", "categorias-financeiras": "CategoriaFinanceira", "centros-custo": "CentroCusto", "contas-bancarias": "ContaBancaria", fornecedores: "Fornecedor", produtos: "Produto", servicos: "Servico", "tabelas-preco": "TabelaPreco",
-  "tipos-os": "TipoOs", "tipos-problema": "TipoProblema", "tipos-equipamento": "TipoEquipamentoCustom", perfis: "PerfilAcesso", "perfis-acesso": "PerfilAcesso", usuarios: "Usuario", equipes: "Equipe", veiculos: "Veiculo", "categorias-produto": "CategoriaProduto",
-  "kits-material": "KitMaterial", "prazo-templates": "PrazoTemplate", "termo-templates": "TermoReferenciaTemplate", "motivos-pausa": "MotivoPausa", "motivos-urgencia": "MotivoUrgencia", "checklist-modelos": "ChecklistModelo", colaboradores: "Tecnico", clientes: "Cliente", unidades: "Unidade", equipamentos: "Equipamento",
+  ...Object.fromEntries([...fs.readFileSync(path.join(RAIZ, "lib/cadastros/registro.ts"), "utf8").matchAll(/entidade: "([a-z-]+)", modelo: "(\w+)"/g)].map(([, e, m]) => [e, m[0].toUpperCase() + m.slice(1)])),
+  colaboradores: "Tecnico", clientes: "Cliente", unidades: "Unidade", equipamentos: "Equipamento",
 };
-const OUTROS = { entidade: Object.keys(ENTIDADES), planilha: ["custo", "venda", "orcamento"], banco: ["inter", "itau"], chave: ["listas"] };
+/** /api/exclusao/[tipo]/[id]: o registro de cada tipo de lib/exclusao/tipos.ts */
+const EXCLUIVEIS = {
+  contrato: "Contrato", orcamento: "Orcamento", obra: "Projeto", pmoc: "Pmoc", equipamento: "Equipamento", equipe: "Equipe", colaborador: "Tecnico", veiculo: "Veiculo", formulario: "FormularioTemplate",
+  "checklist-veiculo": "ChecklistTemplate", "checklist-equipamento": "ChecklistModelo", "regra-comissao": "ComissaoRegra", "pedido-compra": "PedidoCompraInterno",
+};
+/** Parâmetros que não são id: [rota, parâmetro, valores] */
+const VALORES = [
+  [/./, "entidade", Object.keys(ENTIDADES)], [/./, "planilha", ["custo", "venda", "orcamento"]], [/./, "banco", ["inter", "itau"]], [/./, "chave", ["listas"]], [/^\/exclusao/, "tipo", Object.keys(EXCLUIVEIS)],
+  [/recorrentes/, "acao", ["gerar", "pausar", "retomar"]], [/cotacoes/, "acao", ["descartar", "enviada", "escolher", "resposta"]], [/^\/cnpj/, "cnpj", ["11444777000161"]],
+  [/relatorios\/tabela/, "id", ["faturamento-contratos", "posicao-estoque", "custo-pessoal", "manutencoes", "cumprimento-prazos"]],
+];
+const valoresDe = (rota, nome) => VALORES.find(([re, p]) => p === nome && re.test(rota))?.[2] ?? null;
 
 const nomeParam = (s) => /^\[\[?(\.\.\.)?(\w+)\]?\]$/.exec(s)?.[2] ?? null;
 const modeloDoParametro = (rota, param) => PARAMETROS.find(([re, p]) => p === param && re.test(rota))?.[2] ?? null;
@@ -73,15 +93,16 @@ export function enderecos(rota, quem) {
   const semApi = rota.replace(/^\/api/, "");
   const segs = rota.split("/");
   const nomes = segs.map(nomeParam);
-  const total = nomes.filter((n) => n && !(n in OUTROS)).length;
-  const variantes = nomes.includes("entidade") ? OUTROS.entidade : nomes.find((n) => n in OUTROS) ? OUTROS[nomes.find((n) => n in OUTROS)] : [null];
+  const fixo = (n) => (n ? valoresDe(semApi, n) : null);
+  const total = nomes.filter((n) => n && !fixo(n)).length;
+  const variantes = fixo(nomes.find((n) => fixo(n))) ?? [null];
   return variantes.map((v) => {
     let i = 0, sem = null;
     const url = segs.map((s, pos) => {
       const n = nomes[pos];
       if (!n) return s;
-      if (n in OUTROS) return v;
-      const modelo = nomes.includes("entidade") ? ENTIDADES[v] : modeloDoParametro(semApi, n);
+      if (fixo(n)) return v;
+      const modelo = nomes.includes("entidade") ? ENTIDADES[v] : nomes.includes("tipo") && EXCLUIVEIS[v] ? EXCLUIVEIS[v] : modeloDoParametro(semApi, n);
       if (!modelo) { sem = n; return "sem-modelo"; }
       return idCanario(quem(i++, total), modelo);
     }).join("/");

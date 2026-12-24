@@ -6,11 +6,12 @@ import { Headset } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, ListaVazia, SelectFiltro } from "@/components/listagem/listagem-ui";
+import { CampoBusca, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
+import { diaBR } from "@/components/portal/portal-ui";
 import { ConteudoLinhaOs, textoDaVisita } from "@/components/portal/linha-os-portal";
 import { STATUS_ENCERRADOS, type OsDoPortal } from "@/lib/portal/inicio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * Os chamados e as visitas do cliente (rodada 3, PR 1). O chamado (o que o cliente abriu e a corretiva) e a visita
@@ -115,7 +116,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
   if (!chamados.length) {
     return (
       <div className="bg-white rounded-card border border-surface-border shadow-card">
-        <PortalVazio icone={Headset} titulo="Nenhum chamado registrado"
+        <PrimeiraVez icone={Headset} frase="Nenhum chamado registrado."
           acao={podeAbrir ? <Link href="/portal/chamados/novo" className="btn-primary">Abrir chamado</Link> : undefined} />
       </div>
     );
@@ -128,7 +129,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Situação">
           {ABAS.map((a) => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)} data-aba-chamados={a.id}
-              className={cn("shrink-0 h-8 px-2.5 sm:px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
+              className={cn("shrink-0 h-11 sm:h-8 px-2.5 sm:px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
               <span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.rotulo}</span>{" "}
               <span className="tabular-nums text-xs opacity-80">{contagem[a.id]}</span>
             </button>
@@ -143,8 +144,8 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
       </div>
       {!lista.length ? (
         filtrando
-          ? <ListaVazia mensagem="Nenhum chamado encontrado" busca={busca.trim() || undefined} onLimpar={limpar} />
-          : <ListaVazia mensagem="Nenhum chamado nesta aba" />
+          ? <SemResultado busca={busca.trim()} onLimpar={limpar} />
+          : <SemResultado frase="Nenhum chamado nesta situação." rotulo="Ver todos" onLimpar={() => setAba(ABAS[0].id)} />
       ) : (
         <TabelaPro
           tela="portal-chamados" preferencia="navegador" colunas={COLUNAS} atributos={{ "data-tabela-chamados-portal": true }}

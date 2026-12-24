@@ -132,6 +132,25 @@ describe.skipIf(!URL_PG)("Resumo da manhã (PostgreSQL real)", () => {
     expect(e.variaveis[3]).toBe("sem acesso ao financeiro");
   });
 
+  it("técnico livre é a mesma conta da pergunta 'quem está livre?': sem ajudante, escritório, férias nem folga", async () => {
+    const pessoa = (id: string, nome: string, extra: object = {}) => prisma.tecnico.create({ data: { id, empresaId: "e1", nome, cpf: id, telefone: "1", email: `${id}@ficticio.test`, ...extra } });
+    await pessoa("tEsc", "Eva Escritório", { tipoEquipe: "ADMINISTRATIVO" });
+    await pessoa("tFer", "Fred Férias", { statusColaborador: "FERIAS" });
+    await pessoa("tFol", "Fábio Folga", { jornadaEntrada: "08:00", jornadaSaida: "17:00", jornadaDias: ["SEG"] }); // o dia é terça
+    const at = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "os2", titulo: "Visita", tecnicoId: "tC", dataAgendada: new Date("2026-12-22T13:00:00Z"), tecnicosEquipe: { create: { tecnicoId: "tJ" } } } });
+    const p = (await srv.pessoaDoResumo("uA", "e1", AGORA))!;
+    const d = await srv.dadosDoResumo(p, AGORA);
+    // O João vai junto: não está livre
+    expect(d.hoje).toEqual({ visitas: 1, tecnicos: 2, semVisita: 0 });
+    expect(montarResumo(d).linhas.join("\n")).not.toMatch(/livre|sem visita/);
+    const { FERRAMENTAS_OPERACAO } = await import("@/lib/ia/ferramentas-operacao");
+    const r: any = await FERRAMENTAS_OPERACAO.find((f) => f.nome === "tecnicos_livres")!.executar({}, p.ctx);
+    expect(r.total ?? 0).toBe(0);
+    await prisma.atividadeOs.delete({ where: { id: at.id } });
+    expect((await srv.dadosDoResumo(p, AGORA)).hoje).toEqual({ visitas: 0, tecnicos: 0, semVisita: 2 });
+    await prisma.tecnico.deleteMany({ where: { id: { in: ["tEsc", "tFer", "tFol"] } } });
+  });
+
   describe("cada número pede a permissão da tela dele", () => {
     const resumoDe = async (permissoes: Permissoes, extra: { desligados?: Set<string> } = {}) => {
       const p = (await srv.pessoaDoResumo("uG", "e1", AGORA))!;

@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
       await prisma.empresa.create({ data: { id: e, nome: `Clima Fictícia ${e}`, cnpj: i ? "98765432000110" : "12345678000190", email: `${e}@ficticio.test` } });
       await prisma.usuario.create({ data: { id: `u-${e}`, empresaId: e, nome: "Ana", email: `u@${e}.test`, senha: "x", role: "ADMIN" } });
       await prisma.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: "Cliente fictício", cpfCnpj: String(i + 1) } });
-      await prisma.configuracao.create({ data: { empresaId: e } });
+      await prisma.configuracao.create({ data: { empresaId: e, aprovarInventario: true } });
     }
   }, 180_000);
   afterAll(async () => {
@@ -425,11 +425,11 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     expect(await lista("doc_vencendo")).toEqual(["D30", "HOJE"]);
     expect(await lista("revisao_vencida")).toEqual(["KM", "PASSOU"]);
     expect(await lista("revisao_proxima")).toEqual(["DATA", "KMFALTA"]); // o KM já está vencido (o selo dele diz isso)
-    // O sino conta os mesmos da lista que ele abre (com os inativos)
+    // O sino conta os mesmos da lista que ele abre: o veículo inativo (vendido, devolvido) não avisa mais
     const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
-    const noSino = await lista("documentos", "todos");
-    expect(noSino).toEqual(["D30", "HOJE", "INAT", "ONTEM"]);
-    expect((await contarAlertasVeiculos("e2")).documentosVencendo).toBe(4);
+    const noSino = await lista("documentos");
+    expect(noSino).toEqual(["D30", "HOJE", "ONTEM"]);
+    expect((await contarAlertasVeiculos("e2")).documentosVencendo).toBe(3);
     expect((await contarAlertasVeiculos("e1")).documentosVencendo).toBe(0);
     // Painel, "Próximos vencimentos": de hoje a 30 dias, sem o inativo; cada linha abre a ficha (a página é /editar)
     const { dadosVencimentos } = await import("@/lib/dashboard/visao-geral-server");

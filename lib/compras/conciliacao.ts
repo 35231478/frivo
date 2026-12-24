@@ -19,7 +19,9 @@
  * pelo produto + quantidades iguais + nenhum item da NF sobrando + pedido ainda sem NF — e só se
  * houver UM pedido idêntico (dois = ambíguo, só sugere).
  */
+import { round2 as arredondar } from "@/lib/arredondar";
 import { LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
+import { statusDoMovimento } from "@/lib/compras/movimento";
 
 export const PEDIDO_ABERTO_PARA_NF = ["SOLICITADO", "COTANDO", "PARCIAL"] as const;
 export const LIMIAR_DESCRICAO = 0.5;
@@ -28,7 +30,7 @@ export const MAX_SUGESTOES = 3;
 const EPS = 1e-6;
 const DIA = 86_400_000;
 
-export const arred2 = (n: number) => Math.round(n * 100) / 100;
+export const arred2 = arredondar;
 export const arred4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 // ───────────────────────── Semelhança da descrição ─────────────────────────
@@ -202,8 +204,9 @@ export function sugerirPedidos(pedidos: PedidoConc[], nota: NotaConc): { sugesto
 // ───────────────────────── Status e valor real ─────────────────────────
 
 /** Sem nenhuma NF: "Em cotação" se o PC já foi enviado ao fornecedor; senão "Solicitado" (baixar o PDF não conta, CO-07) */
-export function statusSemNota(tiposEventos: readonly string[]): "SOLICITADO" | "COTANDO" {
-  return tiposEventos.some((t) => t.startsWith("ENVIADO_")) ? "COTANDO" : "SOLICITADO";
+export function statusSemNota(tiposEventos: readonly string[], movimento?: string | null): "SOLICITADO" | "COTANDO" {
+  // Movimento escolhido na tela da compra: ele manda (enviar o Pedido de compra não faz dele uma cotação)
+  return statusDoMovimento(movimento, tiposEventos.some((t) => t.startsWith("ENVIADO_")) ? "COTANDO" : "SOLICITADO");
 }
 
 /** Concluída (tudo recebido), Parcial (parte) ou volta ao status sem NF (nada) */

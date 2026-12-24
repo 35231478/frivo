@@ -1,5 +1,8 @@
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
+import type { Prisma } from "@prisma/client";
+import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouReceber } from "@/lib/ao-mesmo-tempo/quem-server";
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
@@ -25,6 +28,8 @@ import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeir
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, conferirRateio, gravarRateio, lerRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
 import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from "@/lib/financeiro/recorrencia-receber-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * O corpo da edição + o rateio (PR 3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -34,11 +39,29 @@ import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from 
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
 const MSG_VALOR_E_BAIXA = "Salve primeiro o novo valor da conta e depois informe o recebimento.";
-const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida.";
+const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida. Confira o dia, o mês e o ano.";
 const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
 type Params = { params: Promise<{ id: string }> };
+
+/** O que a edição grava, como está agora (lib/ao-mesmo-tempo/edicao) */
+const camposDaConta = (c: Prisma.ContaReceberGetPayload<{ include: { cliente: { select: { nome: true; nomeFantasia: true } }; categoriaFinanceira: { select: { nome: true } }; centroCusto: { select: { nome: true } }; contaBancaria: { select: { nome: true } } } }>, rateio: LinhaRateio[]): Record<string, CampoAtual> => ({
+  clienteId: { rotulo: "Cliente", valor: c.clienteId, texto: c.cliente ? nomeExibido(c.cliente) : null },
+  descricao: { rotulo: "Descrição", valor: c.descricao },
+  valor: { rotulo: "Valor", valor: c.valor, texto: formatarMoeda(Number(c.valor)), tipo: "numero" },
+  dataVencimento: { rotulo: "Vencimento", valor: c.dataVencimento, tipo: "dia" },
+  formaPagamento: { rotulo: "Forma de pagamento", valor: c.formaPagamento, texto: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null },
+  categoriaId: { rotulo: "Categoria", valor: c.categoriaId, texto: c.categoriaFinanceira?.nome ?? null },
+  centroCustoId: { rotulo: "Centro de custo", valor: c.centroCustoId, texto: c.centroCusto?.nome ?? null },
+  contaBancariaId: { rotulo: "Conta bancária", valor: c.contaBancariaId, texto: c.contaBancaria?.nome ?? null },
+  observacao: { rotulo: "Observação", valor: c.observacao },
+  dataCompetencia: { rotulo: "Competência", valor: c.dataCompetencia, tipo: "dia" },
+  codigoReferencia: { rotulo: "Código de referência", valor: c.codigoReferencia },
+  nsu: { rotulo: "NSU", valor: c.nsu },
+  previsaoRecebimento: { rotulo: "Previsão de recebimento", valor: c.previsaoRecebimento, tipo: "dia" },
+  rateio: { rotulo: "Rateio", valor: temRateio(rateio) ? rateio : null, texto: textoRateio(rateio), tipo: "rateio" },
+});
 
 /**
  * O painel "Detalhe do lançamento" (origem, itens, boleto, notas, histórico) e o `contexto` das ações (boleto do Inter,
@@ -50,8 +73,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const d = await detalhesDaConta(empresaId, id);
-  if (!d) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json({ ...d, contexto: await contextoDasAcoes(empresaId) });
+  if (!d) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  const [contexto, fechados] = await Promise.all([contextoDasAcoes(empresaId), mesFechadoDasContas(empresaId, "receber", [id])]);
+  return NextResponse.json({ ...d, contexto, mesFechado: fechados.get(id) ?? null });
 }
 
 /**
@@ -60,6 +84,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
  * fica travado) são as mesmas da tela: lib/financeiro/conta-receber-gestao.
  */
 export async function PUT(req: NextRequest, { params }: Params) {
+  return comRecusaDaConta(() => editar(req, { params }));
+}
+
+async function editar(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
@@ -74,15 +102,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
       categoriaFinanceira: { select: { nome: true } }, centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } },
     },
   });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // O lançamento parcelado não se edita: o dinheiro (e as ações) estão nas parcelas
   if (existente.status === "PARCELADO") return NextResponse.json({ erro: "Conta parcelada: edite as parcelas." }, { status: 409 });
 
-  const parsed = schemaEdicao.safeParse(await req.json());
+  const corpoLido = await req.json();
+  const parsed = schemaEdicao.safeParse(corpoLido);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  // Duas pessoas na mesma conta: o que esta tela não mexeu fica como a outra pessoa deixou; o que as duas mudaram, pergunta
+  const conferir = !!corpoLido?.antes && corpoLido.gravarPorCima !== true;
+  const comparada = compararEdicao(corpoLido?.antes, d, camposDaConta(existente, await lerRateio(prisma, id)));
+  if (conferir && comparada.conflitos.length) return NextResponse.json(corpoMudou(await quemEditouReceber(id), comparada.conflitos), { status: 409 });
+  for (const campo of comparada.intocados) delete (d as Record<string, unknown>)[campo];
   // D-14: a baixa não tem data futura (como no Informar recebimento)
   if (d.status === "RECEBIDO" && baixaFutura(d.dataRecebimento)) return erroNoCampo("dataRecebimento", msgBaixaFutura("Data do recebimento"));
   // Caçada do financeiro FI-5: "2026-02-30" virava 02/03 calado na baixa pela edição (o Informar recebimento já recusava)
@@ -220,20 +254,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
       throw e;
     }
   }
-  // Corrida (dois cliques ao mesmo tempo): só UM pedido cancela
-  if (mudaStatus && d.status === "CANCELADO") {
-    const virou = await prisma.contaReceber.updateMany({
-      where: { id, empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
-      data: { status: d.status },
-    });
-    if (!virou.count) return NextResponse.json({ erro: "Esta conta já está cancelada (ou mudou). Atualize a tela." }, { status: 409 });
-  }
-
   // Repetir lançamento (PR 4): a ocorrência com alcance "proximas" leva a mesma mudança às seguintes em aberto
   const origemRepeticao = d.alcance === "proximas" && existente.recorrenciaId && existente.recorrenciaNumero != null
     ? { numero: existente.numero, recorrenciaId: existente.recorrenciaId, recorrenciaNumero: existente.recorrenciaNumero }
     : null;
   let proximas = 0;
+  // Corrida (dois cliques ao mesmo tempo): só UM pedido cancela. Com alcance, as seguintes em aberto saem na mesma transação
+  if (mudaStatus && d.status === "CANCELADO") {
+    const virou = await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
+      const r = await tx.contaReceber.updateMany({
+        where: { id, empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
+        data: { status: d.status },
+      });
+      if (r.count && origemRepeticao) proximas = await cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! });
+      return r;
+    }));
+    if (!virou.count) return NextResponse.json({ erro: "Esta conta já está cancelada (ou mudou). Atualize a tela." }, { status: 409 });
+  }
+
   /** Só o que mudou nesta conta vai junto (nunca as datas, o cliente ou o NSU) */
   const mudancas: MudancasDaOcorrencia = {};
   if (origemRepeticao && !mudaStatus) {
@@ -257,7 +295,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   // A conta e as linhas do rateio na MESMA transação (e, com alcance, as próximas em aberto)
-  const atualizada = await prisma.$transaction(async (tx) => {
+  const evento = (tipo: string, detalhe: string | null, db?: Prisma.TransactionClient) => registrarEventoCR({ empresaId, contaReceberId: id, tipo, detalhe, usuarioId }, db);
+  const resumo = (c: Omit<typeof existente, "notasFiscais">) => ({
+    cliente: c.cliente ? nomeExibido(c.cliente) : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    formaPagamento: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null,
+    categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
+    contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,
+    dataCompetencia: c.dataCompetencia ? chaveDiaCivil(c.dataCompetencia) : null, codigoReferencia: c.codigoReferencia ?? null, nsu: c.nsu ?? null,
+    previsaoRecebimento: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
+  });
+  const gravar = () => prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
+    if (conferir && !mudaStatus) {
+      // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
+      await tx.$executeRaw`SELECT id FROM contas_receber WHERE id = ${id} FOR UPDATE`;
+      const agora = await tx.contaReceber.findUniqueOrThrow({ where: { id }, select: { atualizadoEm: true } });
+      if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
+    }
     const a = await tx.contaReceber.update({
       where: { id },
       data: {
@@ -291,36 +344,28 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     if (linhasNovas) await gravarRateio(tx, { empresaId, contaId: id, linhas: linhasNovas });
     if (origemRepeticao && !mudaStatus) proximas = (await aplicarNasProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, mudancas })).length;
+    // Linha do tempo: o que mudou na edição (a baixa grava o dela), na mesma transação
+    if (!mudaStatus || (d.status !== "RECEBIDO" && d.status !== "CANCELADO")) {
+      let texto = descreverAlteracoes(resumo(existente), resumo(a));
+      if (linhasNovas && d.rateio !== undefined) {
+        const [antes, depois] = [textoRateio(rateioAtual), textoRateio(linhasNovas)];
+        const rateio = antes !== depois ? `Rateio: ${antes} → ${depois}` : JSON.stringify(rateioAtual) !== JSON.stringify(linhasNovas) ? "Rateio alterado" : "";
+        texto = [texto, rateio].filter(Boolean).join("; ");
+      }
+      if (texto) await evento("EDITADA", texto, tx);
+    }
     return a;
-  }, { timeout: 60_000 });
+  }), { timeout: 60_000 });
+  let atualizada: Awaited<ReturnType<typeof gravar>>;
+  try { atualizada = await gravar(); } catch (e) {
+    if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouReceber(id, existente.atualizadoEm)), { status: 409 });
+    throw e;
+  }
 
-  // Linha do tempo: cancelamento e o que mudou na edição (a baixa grava o dela)
-  const evento = (tipo: string, detalhe: string | null) => registrarEventoCR({ empresaId, contaReceberId: id, tipo, detalhe, usuarioId });
+  // Linha do tempo: o cancelamento
   if (mudaStatus && d.status === "CANCELADO") {
     await evento("CANCELADA", d.motivoCancelamento!);
   }
-  // Esta e as próximas em aberto: cancelar cancela as seguintes da regra que ainda estão em aberto
-  if (origemRepeticao && mudaStatus && d.status === "CANCELADO") {
-    proximas = await prisma.$transaction((tx) => cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! }));
-  }
-  const resumo = (c: typeof existente | typeof atualizada) => ({
-    cliente: c.cliente ? nomeExibido(c.cliente) : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
-    formaPagamento: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null,
-    categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
-    contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,
-    dataCompetencia: c.dataCompetencia ? chaveDiaCivil(c.dataCompetencia) : null, codigoReferencia: c.codigoReferencia ?? null, nsu: c.nsu ?? null,
-    previsaoRecebimento: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
-  });
-  if (!mudaStatus || (d.status !== "RECEBIDO" && d.status !== "CANCELADO")) {
-    let mudancas = descreverAlteracoes(resumo(existente), resumo(atualizada));
-    if (linhasNovas && d.rateio !== undefined) {
-      const [antes, depois] = [textoRateio(rateioAtual), textoRateio(linhasNovas)];
-      const rateio = antes !== depois ? `Rateio: ${antes} → ${depois}` : JSON.stringify(rateioAtual) !== JSON.stringify(linhasNovas) ? "Rateio alterado" : "";
-      mudancas = [mudancas, rateio].filter(Boolean).join("; ");
-    }
-    if (mudancas) await evento("EDITADA", mudancas);
-  }
-
   // Confirmação de pagamento por e-mail (a função verifica toggle + preferência do cliente)
   if (recebendo) {
     const { enviarConfirmacaoPagamento } = await import("@/lib/email");
@@ -344,7 +389,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } } } });
-  if (!conta) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(prisma, conta) });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   const corpo = await req.json().catch(() => ({}));
@@ -352,7 +397,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Só exclui se ainda não foi excluída (dois cliques: o segundo não grava outro evento)
   try {
-    await excluirContaReceber(prisma, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id });
+    await prisma.$transaction((tx) => excluirContaReceber(tx, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id }));
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;

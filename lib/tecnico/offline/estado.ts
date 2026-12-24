@@ -10,7 +10,7 @@ import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { camposDoPreenchimento, capacidadeGravada, preenchimentoDaEtiqueta } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
-import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
+import { aplicarToque, avisosDepoisDe } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
@@ -153,7 +153,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return x.pausa?.clientId === op.dados.pausaClientId ? { ...x, pausa: null } : x;
     case "naoConcluida":
       return x.pausa?.clientId === op.dados.pausaClientId
-        ? { ...x, pausa: null, atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
+        ? { ...x, pausa: null, avisos: avisosDepoisDe(x.avisos, op.em ?? op.criadoEm), atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
         : x;
 
     // Leva campo (item 23): "Precisa de orçamento" vale já na tela (sem sinal também); recusada no servidor, não vale
@@ -164,11 +164,19 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // O cliente assinou no aparelho: vale já na tela (sem sinal também); a assinatura sobe pela fila
       return { ...x, aceiteLocal: { nome: op.dados.nome, em: op.em ?? op.criadoEm } };
 
+    case "aceiteRecusado":
+      // O cliente não assinou: o motivo aparece já (sem sinal também)
+      return { ...x, recusaLocal: { motivo: op.dados.motivo, em: op.em ?? op.criadoEm, por: null } };
+
     case "avisoCliente": {
       // O horário do toque vale já (sem sinal também). Um por evento, por dia: o que o servidor já
       // registrou hoje fica; o toque repetido não muda nada
       const avisos = aplicarToque(x.avisos, op.dados.evento, op.em ?? op.criadoEm);
-      return avisos === x.avisos ? x : { ...x, avisos };
+      // Primeira vez no app (23/12): chegar já começa a atividade, como no servidor. Sem sinal ela seguia "A fazer", e o
+      // menu não tinha o Pausar: com o cliente ausente, não havia o que fazer
+      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido;
+      const atividade = comeca ? { ...x.atividade, status: "EM_ANDAMENTO" } : x.atividade;
+      return avisos === x.avisos && !comeca ? x : { ...x, avisos, atividade };
     }
 
     case "resposta":
@@ -477,6 +485,16 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 }
 
 /**
+ * 23/12, dois técnicos na mesma OS: o colega que está nesta atividade e já lançou foto ou resposta no equipamento. Quem
+ * passou por ele e não está mais na equipe (OS trocada de técnico) não conta: o que ficou pela metade é de quem atende.
+ */
+function colegaNoEquipamento(r: RetratoAtividade, e: Pick<EquipamentoTela, "desvinculo">): string | null {
+  const primeiro = (nome: string) => nome.trim().split(/\s+/)[0];
+  const equipe = new Set((r.presentes?.pessoas ?? []).filter((p) => p.id !== r.presentes!.eu).map((p) => primeiro(p.nome)));
+  return e.desvinculo?.colegas.find((n) => equipe.has(n)) ?? null;
+}
+
+/**
  * O estado da tela: retrato + operações da fila DESTA atividade (pendentes, com erro ou já enviadas
  * mas ainda não refletidas num retrato novo), em ordem.
  */
@@ -490,7 +508,7 @@ export function estadoDaAtividade(r: RetratoAtividade, fila: OperacaoFila[]): Ex
     fotosServico: r.execucao.fotosServico ?? [],
     materiais: r.execucao.materiais ?? [],
     comentarios: r.execucao.comentarios ?? [],
-    equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { ...e.respostas } })),
+    equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { ...e.respostas }, comColega: colegaNoEquipamento(r, e) })),
   };
   // B7 (auditoria 05/12): a conclusão (e o "não concluída") que o servidor RECUSOU não vale na tela — antes a OS ficava
   // "concluída no aparelho", só leitura, e o técnico não conseguia corrigir o que faltou (ex.: o resumo)
@@ -545,7 +563,9 @@ export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): str
   const lista = ordemNoApp(x.equipamentos);
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
   const seguintes = lista.slice(i + 1);
-  const naoAtendidoAinda = seguintes.find((e) => aFazer(e) && !e.feito);
+  // 23/12, em dupla: o que o colega já começou fica por último (os dois iam para a mesma sala)
+  const naoAtendidos = seguintes.filter((e) => aFazer(e) && !e.feito);
+  const naoAtendidoAinda = naoAtendidos.find((e) => !e.comColega) ?? naoAtendidos[0];
   if (naoAtendidoAinda) return naoAtendidoAinda.equipamento.id;
   if (!atualId) return null;
   const depois = seguintes.find(aFazer);

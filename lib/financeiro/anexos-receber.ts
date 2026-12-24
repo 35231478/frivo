@@ -18,7 +18,7 @@ const EXTENSOES = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "gif"];
 
 /** O motivo de a tela não aceitar o arquivo (null = pode ir; o servidor confere de novo pelos bytes) */
 export function motivoAnexoRecusado(a: { name: string; type?: string | null; size: number }): string | null {
-  if (a.size === 0) return "Arquivo vazio.";
+  if (a.size === 0) return "Arquivo vazio. Envie outro.";
   const ext = a.name.includes(".") ? a.name.slice(a.name.lastIndexOf(".") + 1).toLowerCase() : "";
   const tipo = (a.type ?? "").toLowerCase();
   const tipoOk = tipo === "application/pdf" || (tipo.startsWith("image/") && TIPOS_ANEXO_RECEBER.includes(tipo === "image/jpg" ? "image/jpeg" : tipo));
@@ -58,8 +58,10 @@ export interface AnexoReceberView {
 }
 
 /** A rota das contas de cada lado: os anexos moram em `${rota}/[id]/anexos` (receita e despesa, P5 do pagar) */
-export type RotaContas = "/api/contas-receber" | "/api/contas-pagar";
+export type RotaContas = "/api/contas-receber" | "/api/contas-pagar" | "/api/pedidos-compra" | "/api/financeiro/transferencias";
 export const ROTA_RECEBER: RotaContas = "/api/contas-receber";
+/** O comprovante da transferência entre contas (o mesmo componente de anexos) */
+export const ROTA_TRANSFERENCIA: RotaContas = "/api/financeiro/transferencias";
 
 /** O endereço que baixa o anexo (a rota confere a empresa e a permissão) */
 export const hrefAnexo = (rota: RotaContas, contaId: string, anexoId: string) => `${rota}/${contaId}/anexos/${anexoId}`;

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { formatarMoeda } from "@/lib/utils";
 import { erroDaResposta, totalDaCotacao, type ItemCotado } from "@/lib/compras/cotacao";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export interface RespostaInicial {
   precos: { pedidoItemId: string; valorUnitario: number | null; disponivel: boolean; observacao: string | null }[];
@@ -20,11 +21,9 @@ export interface DadosResposta {
   condicaoPagamento: string | null; observacao: string | null; respondente?: string | null;
 }
 
-/** "12,50" ou "1.234,5" → número; vazio = null; inválido = NaN */
+/** "12,50", "1.234,5" ou "1.500" → número; vazio = null; inválido = NaN */
 function lerValor(v: string): number | null {
-  const t = v.trim();
-  if (!t) return null;
-  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  return v.trim() ? numeroDigitado(v) ?? NaN : null;
 }
 const paraCampo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 

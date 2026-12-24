@@ -66,7 +66,7 @@ beforeEach(() => {
     const corpo = init?.body ? JSON.parse(String(init.body)) : null;
     chamadas.push({ url: u, metodo, corpo });
     if (u.startsWith("/api/usuarios")) return json([{ id: "u9", nome: "Ana Souza" }]);
-    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava }) : json({ erro: "Não encontrado" }, servidor.getStatus);
+    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava }) : json({ erro: "Registro não encontrado. Atualize a página." }, servidor.getStatus);
     if (metodo === "PUT") return json({ ...OS_BASE, ...corpo });
     if (metodo === "PATCH") return servidor.patchOk ? json({ ok: true }) : json({ erro: "Não é possível reagendar OS concluída ou cancelada." }, 422);
     return json({}, 404);
@@ -139,7 +139,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
 
     const patch = chamadas.find((c) => c.metodo === "PATCH");
     expect(patch?.url).toBe("/api/ordens/a1");
-    expect(patch?.corpo).toEqual({ data: "2026-11-19", hora: "14:30", atividadeId: "at-1" });
+    expect(patch?.corpo).toEqual({ data: "2026-11-19", hora: "14:30", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
     expect(chamadas.find((c) => c.metodo === "PUT"), "nenhum campo da OS mudou: sem PUT").toBeUndefined();
     expect(gaveta(), "fechou ao salvar").toBeNull();
     expect(nav.refresh).toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     await digitar($("[data-descricao-os]"), "Preventiva do chiller — trocar o filtro");
     await clicar($("[data-salvar-os]"));
     const put = chamadas.find((c) => c.metodo === "PUT");
-    expect(put?.corpo).toEqual({ descricao: "Preventiva do chiller — trocar o filtro" });
+    expect(put?.corpo).toEqual({ descricao: "Preventiva do chiller — trocar o filtro", antes: expect.objectContaining({ descricao: expect.any(String) }) });
     expect(chamadas.find((c) => c.metodo === "PATCH")).toBeUndefined();
     expect(gaveta()).toBeNull();
     expect(nav.refresh).toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     await clicar($("[data-salvar-os]"));
     const metodos = chamadas.filter((c) => c.metodo === "PUT" || c.metodo === "PATCH").map((c) => c.metodo);
     expect(metodos).toEqual(["PUT", "PATCH"]);
-    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1" });
+    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
   });
 
   it("a visita mudou mas a hora ficou vazia: não salva e explica", async () => {
@@ -247,7 +247,7 @@ describe("Calendário — a gaveta em LEITURA (quem não edita vê, não muda)",
     servidor.getStatus = 404;
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));
-    expect(txt($("[data-erro-gaveta-os]"))).toBe("Não encontrado");
+    expect(txt($("[data-erro-gaveta-os]"))).toBe("Não foi possível carregar a OS.Registro não encontrado. Tentar de novo");
     expect(gaveta()).toBeNull();
     expect($("[data-abrir-os-completa]")).toBeTruthy();
   });

@@ -96,7 +96,7 @@ const POR_NOME: [Assunto, RegExp][] = [
   ["CHAT", /^(Whatsapp(Conversa|Mensagem|Vinculo|Leitura)|OsComentario.*|Conversa(Leitura|LeituraCanal|Transferencia))$/],
   ["NOTAS", /^(NotaFiscal.*|NotaCompra.*|NotaRecebida|MedicaoNf|NfseRascunho)$/],
   ["FOLHA", /^(Colaborador.*|Folha(Snapshot|Lancamento)|Admissao|DocumentoEmitido|TecnicoAssinatura|Comissao|Comissao(Lancamento|Revisao)|Desempenho.*)$/],
-  ["FINANCEIRO", /^(Conta(Receber|Pagar).*|PagamentoContaPagar|TransferenciaConta|Extrato(Importacao|Item)|Conciliacao|Medicao|MedicaoItem|DespesaCampo.*|FaturamentoContratoExecucao|PacoteContadorEnvio|CobrancaLembrete|CobrancaFrivo|PedidoCompra.*|CotacaoCompra.*)$/],
+  ["FINANCEIRO", /^(Conta(Receber|Pagar).*|PagamentoContaPagar|TransferenciaConta|Extrato(Importacao|Item)|Conciliacao|Medicao|MedicaoItem|DespesaCampo.*|FaturamentoContratoExecucao|PacoteContadorEnvio|CobrancaLembrete|CobrancaFrivo|NotaFrivo|PedidoCompra.*|CotacaoCompra.*)$/],
   ["ACESSOS", /^(EmpresaEvento|ExportacaoDados.*|EmpresaEncerramento|ConviteAcesso|EmailLog|Push(Subscription|Envio)|AppMetrica|AppPrimeiroAcessoRegistro|SyncOperacao|IaUso|TecnicoPosicao|RotinaExecucao|RelatorioLink)$/],
   ["TECNICA", /^(Pmoc.*|Art|ArtItem|ArtEnvio|ArtRenovacao|LaudoQualidadeAr.*|OcorrenciaEvento)$/],
   ["CONTRATOS", /^(Contrato.*|AnexoContrato|ReajusteContrato|Orcamento.*|OsAceite|PedidoCliente.*|Projeto.*|Licitacao.*)$/],

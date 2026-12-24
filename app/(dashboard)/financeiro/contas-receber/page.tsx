@@ -1,6 +1,8 @@
+import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
 import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
+import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
@@ -38,7 +40,7 @@ export default async function ContasReceberPage({
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // UX-4 (E4): o filtro roda no BANCO — nada some por corte de fatia. PR 8: o filtro e a ordem são os mesmos da planilha
   // e da Relação de contas a receber (lib/financeiro/lista-receber-server)
-  const { periodo, where, ordem, parte } = filtroListaReceber(empresaId, sp, agora);
+  const { periodo, where, ordem, parte } = await filtroListaReceber(empresaId, sp, agora);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (os outros filtros não mexem nos cards)
@@ -88,7 +90,7 @@ export default async function ContasReceberPage({
   const consulta = total ? await consultaNaOrdemReceber({ where, ordem, parte }, janela(pagina, porPagina), agora) : null;
   // O período sem nenhuma conta diz quantas há fora dele (a 1ª conta da empresa nova vence no mês seguinte)
   const noutroPeriodo = total || !noPeriodo ? 0
-    : await prisma.contaReceber.count({ where: filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora).where });
+    : await prisma.contaReceber.count({ where: (await filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora)).where });
   const doBanco = consulta
     ? await prisma.contaReceber.findMany({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
@@ -174,7 +176,7 @@ export default async function ContasReceberPage({
     whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
     email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
-    boletoStatus: c.boletoStatus,
+    boletoStatus: c.boletoStatus, pedidoBoleto: pedidoNaTela(c),
     descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),
     boletoEmitidoEm: c.boletoEmitidoEm ? c.boletoEmitidoEm.toISOString() : null,
     boletoVencimento: c.boletoVencimento ? c.boletoVencimento.toISOString() : null,
@@ -204,6 +206,7 @@ export default async function ContasReceberPage({
 
   return (
     <ContasReceberView
+      empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={view}
       clientes={clientes.map((c) => ({ id: c.id, nome: nomeExibido(c) }))}
       categorias={categorias}

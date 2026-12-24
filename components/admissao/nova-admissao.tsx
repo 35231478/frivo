@@ -15,6 +15,7 @@ import { cn, formatarData } from "@/lib/utils";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
 import { MSG_VALIDADE, VALIDADE_MAX, VALIDADE_MIN, caminhoPublicoAdmissao, validadeValida } from "@/lib/admissao/admissao";
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export interface OpcaoCargo { value: string; label: string }
 
@@ -77,13 +78,13 @@ export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "No
           ...(email.trim() && { email: email.trim() }),
           ...(telefone.trim() && { telefone: telefone.trim() }),
           cargoId: cargoId || null,
-          salario: salario.trim() ? Number(salario.replace(/\./g, "").replace(",", ".")) : null,
+          salario: salario.trim() ? numeroDigitado(salario) : null,
           dataAdmissao: dataAdmissao || null,
           validadeDias: dias,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(data?.erro ?? "Não foi possível criar a admissão."); return; }
+      if (!res.ok) { setErro(data?.erro ?? "Não foi possível criar a admissão. Tente de novo."); return; }
       const admissao = data as AdmissaoDoRh;
       router.refresh();
       if (!enviarLink) {

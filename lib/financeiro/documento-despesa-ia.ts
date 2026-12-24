@@ -122,7 +122,7 @@ const valorOk = (v: number | null) => (v != null && v > 0 && v < 100_000_000 ? c
  */
 export function sanearLeituraIa(bruto: unknown, hoje: Date = new Date()): LeituraDocumento {
   const p = RespostaDocumento.safeParse(bruto);
-  if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora.", 502);
+  if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora. Tente de novo.", 502);
   const r = p.data;
   if (!r.legivel) throw new ErroDocumento(`Não foi possível ler este documento${r.problema_imagem ? ` (${r.problema_imagem})` : ""}. Tente outra foto ou preencha à mão.`, 422);
 
@@ -192,7 +192,7 @@ export function sanearLeituraIa(bruto: unknown, hoje: Date = new Date()): Leitur
   };
   l.duvidosos = CAMPOS_DOCUMENTO.filter((c) => duvidosos.has(c) && tem[c]);
   if (!tem.valor && !tem.vencimento && !tem.fornecedor && !tem.linhaDigitavel) {
-    throw new ErroDocumento("Não encontrei os dados de uma conta neste documento (fornecedor, valor ou vencimento). Tente outra foto ou preencha à mão.", 422);
+    throw new ErroDocumento("O documento não tem os dados de uma conta (fornecedor, valor ou vencimento). Envie outra foto ou preencha à mão.", 422);
   }
   return l;
 }
@@ -202,7 +202,7 @@ export const TAMANHO_MAX_FOTO = 5 * 1024 * 1024;
 export const TAMANHO_MAX_PDF = 10 * 1024 * 1024;
 
 /** Os primeiros bytes → o tipo de imagem para a API (JPG, PNG ou WEBP) */
-function tipoImagem(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" {
+export function tipoImagem(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" {
   if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
   if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return "image/webp";
   return "image/jpeg";
@@ -216,7 +216,7 @@ export async function lerDocumentoComIa(
   opts: { cliente?: ClienteOcr; hoje?: Date } = {},
 ): Promise<LeituraComIa> {
   const { bytes, tipo } = entrada;
-  if (tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) throw new ErroDocumento("Foto maior que 5 MB.", 413);
+  if (tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) throw new ErroDocumento("Foto maior que 5 MB. Envie um arquivo menor.", 413);
   if (tipo === "pdf" && bytes.length > TAMANHO_MAX_PDF) throw new ErroDocumento("PDF maior que 10 MB.", 413);
   const base64 = Buffer.from(bytes).toString("base64");
   const arquivo: ArquivoOcr = tipo === "pdf" ? { tipo: "pdf", base64 } : { tipo: "imagem", mediaType: tipoImagem(bytes), base64 };

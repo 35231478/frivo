@@ -3,7 +3,7 @@
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CalendarDays, Loader2 } from "lucide-react";
+import { Camera, CalendarDays, Loader2, LockOpen } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { MESES_PT } from "@/lib/utils";
 import { competenciaAnterior, rotuloCompetencia } from "@/lib/folha/calculo";
 import { motivoNaoFecharMes } from "@/lib/folha/fechamento";
+import { avisoDoLancado, lerLancado, ReabrirFolha } from "@/components/folha/reabrir-folha";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /** A pergunta antes de fechar: o mês já fechado é refeito (a foto anterior é substituída) */
 const pergunta = (rotulo: string, jaFechado: boolean) => jaFechado
@@ -26,11 +28,12 @@ const pergunta = (rotulo: string, jaFechado: boolean) => jaFechado
  * mês" mostra o mês e o aviso de refazer; perguntar de novo era confirmar duas vezes).
  */
 async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: boolean, perguntar = true): Promise<{ erro: string | null; feito: boolean }> {
-  if (perguntar && !(await confirmar({ titulo: "Fechar o mês", mensagem: pergunta(rotulo, jaFechado), confirmarTexto: "Fechar o mês" }))) return { erro: null, feito: false };
+  // Refazer com a folha já lançada: a pergunta diz quantas contas existem e que elas não mudam
+  if (perguntar && !(await confirmar({ titulo: "Fechar o mês", mensagem: pergunta(rotulo, jaFechado) + (jaFechado ? avisoDoLancado(await lerLancado(competencia)) : ""), confirmarTexto: "Fechar o mês" }))) return { erro: null, feito: false };
   try {
     const r = await fetch("/api/folha/fechar-mes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) return { erro: d.erro ?? "Não foi possível fechar o mês.", feito: false };
+    if (!r.ok) return { erro: d.erro ?? "Não foi possível fechar o mês. Tente de novo.", feito: false };
     const n = Number(d.colaboradores ?? 0);
     const comDados = Number(d.comDados ?? n);
     const quantos = n === 1 ? "1 colaborador" : `${n} colaboradores`;
@@ -56,6 +59,8 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null); // só erro: o sucesso é toast
   const [outro, setOutro] = useState(false);
+  const [reabrindo, setReabrindo] = useState(false);
+  const { pode } = usePermissoes();
 
   async function fechar() {
     setEnviando(true); setMsg(null);
@@ -80,16 +85,22 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
       {semDados && <Dica rotulo="Fechar mês" texto={MOTIVO_SEM_DADOS} lado="esquerda" />}
       <MenuAcoes rotulo="Mais ações do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
         {(fecharMenu) => (
+          <>
+          {jaFechado && <ItemMenu id="reabrir-mes" icone={LockOpen} onClick={() => { fecharMenu(); setReabrindo(true); }}>Reabrir mês</ItemMenu>}
           <ItemMenu id="fechar-outro-mes" icone={CalendarDays} desabilitado={semDados} motivo={semDados ? MOTIVO_SEM_DADOS : null}
             onClick={() => { fecharMenu(); setOutro(true); }}>
             Fechar outro mês
           </ItemMenu>
+          </>
         )}
       </MenuAcoes>
+      {reabrindo && <ReabrirFolha competencia={competencia} rotulo={rotulo} podeCancelar={pode("financeiro", "fluxoCaixa")} aoFechar={() => setReabrindo(false)} aoFeito={() => { setReabrindo(false); router.refresh(); }} />}
       {outro && <FecharOutroMes atual={competencia} aoFechar={() => setOutro(false)} aoFeito={() => { setOutro(false); router.refresh(); }} />}
     </div>
   );
 }
+
+const ERRO_MESES = "Não foi possível conferir os meses já fechados.";
 
 /** Escolher o mês a fechar: o atual ou qualquer mês passado. Mês futuro fica recusado aqui e na rota. */
 function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar: () => void; aoFeito: () => void }) {
@@ -99,21 +110,33 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
   const [fechados, setFechados] = useState<string[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [semLista, setSemLista] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   // Os meses já fechados (para avisar o refazer), carregados ao abrir
   useEffect(() => {
     let vivo = true;
+    // Sem a lista, fechar poderia trocar uma foto antiga sem avisar: o botão espera a resposta
+    const falhou = () => { if (vivo) setSemLista(true); };
     fetch("/api/folha/meses-fechados")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (vivo) setFechados(Array.isArray(d?.fechados) ? d.fechados : []); })
-      .catch(() => { if (vivo) setFechados([]); });
+      .then((d) => { if (!Array.isArray(d?.fechados)) { falhou(); return; } if (vivo) setFechados(d.fechados); })
+      .catch(falhou);
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
 
   const competencia = `${ano.trim()}-${String(mes).padStart(2, "0")}`;
   const motivo = motivoNaoFecharMes(competencia, atual);
   const jaFechado = !motivo && !!fechados?.includes(competencia);
   const rotulo = motivo ? "" : rotuloCompetencia(competencia, true);
+  // O mês que já virou conta no financeiro: refazer a foto não muda as contas
+  useEffect(() => {
+    let vivo = true;
+    setAviso("");
+    if (jaFechado) lerLancado(competencia).then((l) => { if (vivo) setAviso(avisoDoLancado(l)); });
+    return () => { vivo = false; };
+  }, [competencia, jaFechado]);
 
   async function fechar() {
     if (motivo) return;
@@ -144,11 +167,16 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
         {motivo ? (
           <p className="text-sm text-atrasado" role="alert" data-motivo-outro-mes>{motivo}.</p>
         ) : jaFechado ? (
-          <p className="text-sm text-atencao-texto" data-ja-fechado>Este mês já foi fechado. Fechar de novo substitui a foto anterior.</p>
+          <p className="text-sm text-atencao-texto" data-ja-fechado>Este mês já foi fechado. Fechar de novo substitui a foto anterior.{aviso}</p>
         ) : (
           <p className="text-sm text-ink-muted">Grava a foto do custo e trava os lançamentos do mês.</p>
         )}
-        {erro && <p className="text-sm text-atrasado" role="alert" data-erro-outro-mes>{erro}</p>}
+        {(erro || semLista) && (
+          <p className="text-sm text-atrasado" role="alert" data-erro-outro-mes>
+            {erro ?? ERRO_MESES}
+            {semLista && <button type="button" className="ml-1 font-medium underline" onClick={() => { setSemLista(false); setTentativa((t) => t + 1); }} data-tentar-meses>Tentar de novo</button>}
+          </p>
+        )}
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
           <Button type="button" loading={enviando} disabled={!!motivo || fechados === null} onClick={fechar} data-confirmar-outro-mes>

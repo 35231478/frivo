@@ -21,6 +21,7 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { CONFIG_RELATORIO_EMPRESA_NOVA } from "@/lib/relatorio-os/config";
 import { criarModeloPadrao } from "@/lib/projetos/servidor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -91,7 +92,8 @@ export async function criarEmpresa(d: NovaEmpresa, o: { trocarSenha?: boolean } 
         data: { nome: d.razaoSocial, nomeFantasia: d.nomeFantasia || null, cnpj, email: d.email, telefone: d.telefone || null },
         select: { id: true },
       });
-      await tx.configuracao.create({ data: { empresaId: empresa.id } });
+      // O relatório da OS já nasce com os horários de cada visita (só na empresa nova; as que existem não mudam)
+      await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } } } });
       const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.
@@ -143,7 +145,7 @@ export async function alterarSituacaoEmpresa(p: { id: string; ativo: boolean; em
     if (p.ativo) await cancelarEmAndamento(tx, { empresaId: p.id, porId: null, porNome: "Frivo" });
     return true;
   });
-  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada." };
+  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada. Atualize a página." };
   return { ok: true, ativo: p.ativo };
 }
 
@@ -153,7 +155,7 @@ async function registrarEvento(db: Db, e: { empresaId: string; usuarioId?: strin
   await db.empresaEvento.create({ data: { empresaId: e.empresaId, usuarioId: e.usuarioId ?? null, tipo: e.tipo, detalhe: e.detalhe ?? null } });
 }
 
-const MSG_EMPRESA_NAO_ENCONTRADA = "Empresa não encontrada.";
+const MSG_EMPRESA_NAO_ENCONTRADA = "Empresa não encontrada. Atualize a página.";
 type Falha = { ok: false; status: number; erro: string };
 
 /* ───────────────────────── Nova senha provisória do 1º administrador ───────────────────────── */

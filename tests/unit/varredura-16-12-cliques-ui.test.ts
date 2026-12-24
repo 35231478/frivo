@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Varredura 16/12 — cliques que perdem o que foi digitado ou não respondem, num DOM de verdade (servidor simulado):
- *  - IN-01: o X e o Esc do painel sobre a lista passam pelo "Sair sem salvar?" quando a edição tem alteração;
+ *  - IN-01: o X e o Esc do painel sobre a lista passam pelo "Descartar edições?" quando a edição tem alteração;
  *  - IN-02: com o painel aberto, a lista por baixo não sai na impressão;
  *  - CF-04: Multa e juros do boleto: Salvar travado até a leitura chegar (e se ela falhar); campo vazio é recusado.
  */
@@ -84,18 +84,18 @@ describe("IN-01: o X e o Esc do painel não perdem o que foi digitado", () => {
     expect(nav.push).toHaveBeenCalledWith("/clientes", { scroll: false });
   });
 
-  it("com alteração, o X pergunta; Continuar editando fica; Sair sem salvar fecha", async () => {
+  it("com alteração, o X pergunta; Voltar à edição fica; Descartar edições fecha", async () => {
     await abrirEdicaoNoPainel();
     await digitar($<HTMLInputElement>("[data-campo-nome]"), "Clínica Nova");
     await clicar($("[data-fechar-cliente]"));
-    expect(txt($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
     expect(nav.push).not.toHaveBeenCalled();
-    await clicar(botaoDaPergunta("Continuar editando"));
+    await clicar(botaoDaPergunta("Voltar à edição"));
     expect(nav.push).not.toHaveBeenCalled();
     expect($<HTMLInputElement>("[data-campo-nome]")!.value).toBe("Clínica Nova");
 
     await clicar($("[data-fechar-cliente]"));
-    await clicar(botaoDaPergunta("Sair sem salvar"));
+    await clicar(botaoDaPergunta("Descartar edições"));
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(nav.push).toHaveBeenCalledWith("/clientes", { scroll: false });
   });
@@ -104,9 +104,9 @@ describe("IN-01: o X e o Esc do painel não perdem o que foi digitado", () => {
     await abrirEdicaoNoPainel();
     await digitar($<HTMLInputElement>("[data-campo-nome]"), "Clínica Nova");
     await esc();
-    expect(txt($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
     expect(nav.push).not.toHaveBeenCalled();
-    await clicar(botaoDaPergunta("Sair sem salvar"));
+    await clicar(botaoDaPergunta("Descartar edições"));
     expect(nav.push).toHaveBeenCalledWith("/clientes", { scroll: false });
   });
 });
@@ -139,7 +139,7 @@ describe("CF-04: Multa e juros (Configurar cobranças: boleto e Pix numa tela s�
     respostas[`GET ${URL_B}`] = { status: 500, corpo: { erro: "falhou" } };
     const { CobrancasConfig } = await import("@/components/config/cobrancas-config");
     await montar(createElement(CobrancasConfig));
-    expect(txt($("[data-encargos-falha-leitura]"))).toBe("Não foi possível ler a multa e os juros. Recarregue a página.");
+    expect(txt($("[data-encargos-falha-leitura]"))).toBe("Não foi possível carregar a multa e os juros. Tentar de novo");
     expect(salvar().disabled).toBe(true);
   });
 

@@ -70,7 +70,7 @@ async function abrir(props: Record<string, unknown> = {}, inicial = resposta([te
   });
 }
 async function escolher(rotulo: string, valor: string) {
-  const s = $(`[data-filtro="${rotulo}"]`) as HTMLSelectElement;
+  const s = document.querySelector<HTMLSelectElement>(`[data-corpo-filtro] select[aria-label="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
@@ -101,16 +101,16 @@ describe("Mapa no padrão do Field", () => {
     expect($('[data-atividade-sem-endereco="3"] a')!.getAttribute("href")).toBe("/ordens/os-3");
   });
 
-  it("o dia: por extenso, setas, Hoje; e a legenda das sete situações com as cores da Linha do tempo", async () => {
+  it("o dia: por extenso, setas, Hoje; e a legenda das oito situações com as cores da Linha do tempo", async () => {
     await abrir();
     expect(texto($("[data-dia-extenso]"))).toBe("15 de dezembro de 2026");
     expect($("[data-dia-anterior]")!.getAttribute("href")).toBe("?dia=2026-12-14");
     expect($("[data-dia-seguinte]")!.getAttribute("href")).toBe("?dia=2026-12-16");
     expect($("[data-hoje]")!.getAttribute("href")).toBe(`?dia=${DIA}`);
     const legenda = $("[data-legenda-situacoes]")!;
-    expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Impedida", "Concluída", "Cancelada"]);
+    expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Pausada", "Impedida", "Concluída", "Cancelada"]);
     const bolinhas = [...legenda.querySelectorAll("span[style]")].map((e) => e.getAttribute("style") ?? "");
-    expect(bolinhas).toHaveLength(7);
+    expect(bolinhas).toHaveLength(8);
     expect(bolinhas[4]).toContain("background");
     expect(bolinhas[0]).toContain("dashed"); // a pendente: contorno pontilhado, como na Linha do tempo
   });
@@ -118,6 +118,8 @@ describe("Mapa no padrão do Field", () => {
   it("filtro: técnico, equipe, tipo e situação valem para pinos, técnicos e listas; Limpar volta tudo", async () => {
     await abrir();
     await act(async () => { $("[data-abrir-filtros]")!.click(); });
+    expect($("[data-abrir-filtros]")!.textContent!.trim()).toBe("Filtrar");
+    expect([...document.querySelectorAll("[data-cartao-filtro] h3")].map((h) => h.textContent)).toEqual(["Colaborador", "Equipe", "Tipo de OS", "Situação"]);
     await escolher("Equipe", "eq1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
     expect(mapa().getAttribute("data-marcadores")).toBe("tAna");
@@ -128,7 +130,7 @@ describe("Mapa no padrão do Field", () => {
     await escolher("Situação", "");
     await escolher("Tipo de OS", "tp1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
-    await act(async () => { $("[data-limpar-filtros]")!.click(); });
+    await act(async () => { document.querySelector<HTMLElement>("[data-limpar-gaveta]")!.click(); });
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA,2:IMPEDIDA");
   });
 

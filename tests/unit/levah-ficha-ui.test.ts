@@ -70,10 +70,10 @@ const CLIENTE: any = {
 };
 
 describe("cabeçalho da ficha: só o que importa", () => {
-  it("nome (fantasia), razão social · CNPJ · cidade, e nenhum sinal quando está tudo em dia", async () => {
+  it("nome (fantasia), razão social · cidade (o CNPJ já está na aba Geral, #1644), e nenhum sinal quando está tudo em dia", async () => {
     await montar({ initialData: CLIENTE, consulta: true, valorEmAtraso: 0, totalProximos30Dias: 0 });
     expect(txt($("[data-titulo-cliente]"))).toBe("Santa Luzia");
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("Hospital Santa Luzia Ltda · 11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("Hospital Santa Luzia Ltda · São Paulo/SP");
     expect($("[data-sinais-cliente]")).toBeNull();
     // o antigo selo "Adimplente"/"Sem contratos"/"Ativo" não aparece
     expect(txt($("[data-cabecalho-cliente]"))).not.toMatch(/Adimplente|Sem contratos|\bAtivo\b|Sem histórico/);
@@ -83,10 +83,10 @@ describe("cabeçalho da ficha: só o que importa", () => {
   it("sem nome fantasia (ou igual à razão social), a razão social não se repete no subtítulo", async () => {
     await montar({ initialData: { ...CLIENTE, nomeFantasia: "Hospital Santa Luzia Ltda" }, consulta: true });
     expect(txt($("[data-titulo-cliente]"))).toBe("Hospital Santa Luzia Ltda");
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("São Paulo/SP");
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: { ...CLIENTE, nomeFantasia: null }, consulta: true });
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("São Paulo/SP");
   });
 
   it("inadimplente com o valor; contratos e a receber só com valor; link às vencidas só com o contas a receber", async () => {
@@ -118,29 +118,30 @@ describe("cabeçalho da ficha: só o que importa", () => {
     expect($("[data-inativar-registro]")).toBeNull();
   });
 
-  it("edição: Cancelar / Salvar e continuar / Salvar no topo; nada de barra repetida embaixo; voltar leva à ficha na mesma aba", async () => {
-    await montar({ initialData: CLIENTE, abaInicial: "enderecos" });
+  it("edição: Cancelar e um Salvar só; voltar leva à ficha na mesma aba", async () => {
+    await montar({ initialData: CLIENTE, abaInicial: "documentos" });
     const acoes = $("[data-acoes-cliente]")!;
     // pj4 (H11, mudança intencional): Cancelar virou link (o aviso de sair sem salvar pergunta antes)
-    expect([...acoes.querySelectorAll("a, button")].map(txt)).toEqual(["Cancelar", "Salvar e continuarContinuar", "Salvar"]);
+    expect([...acoes.querySelectorAll("a, button")].map(txt)).toEqual(["Cancelar", "Salvar"]);
     expect($$("button").filter((b) => txt(b) === "Salvar").length).toBe(1);
     expect($("[data-menu-novo]")).toBeNull();
-    expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1?aba=enderecos");
-    expect($("a[data-cancelar-cliente]", acoes)!.getAttribute("href")).toBe("/clientes/cl1?aba=enderecos");
+    expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1?aba=documentos");
+    expect($("a[data-cancelar-cliente]", acoes)!.getAttribute("href")).toBe("/clientes/cl1?aba=documentos");
   });
 
   it("cadastro novo: título \"Novo cadastro\" (tela única), sem Histórico/Atendimento/Portal/Comunicação (só existem depois de salvar)", async () => {
-    await montar({ abaInicial: "historico" }); // pedir uma aba que o novo não tem: abre em Dados
-    expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
+    await montar({ abaInicial: "historico" }); // pedir uma seção que o novo não tem: abre em Dados gerais
+    expect($('[data-aba="geral"]')!.getAttribute("aria-expanded")).toBe("true");
     expect(txt($("[data-titulo-cliente]"))).toBe("Novo cadastro");
     // IN-07: o Portal é por contato salvo; no novo a aba ficava vazia
-    expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Locais", "Anexos"]);
+    for (const id of ["portal", "historico", "comunicacao"]) expect($(`[data-aba="${id}"]`), id).toBeNull();
+    for (const id of ["enderecos", "documentos"]) expect($(`[data-aba="${id}"]`), id).toBeTruthy();
     expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes");
   });
 
   it("IN-07: o link ?aba=portal no cliente novo abre em Dados (a aba Portal não existe antes de salvar)", async () => {
     await montar({ abaInicial: "portal" });
-    expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="geral"]')!.getAttribute("aria-expanded")).toBe("true");
     expect($('[data-aba="portal"]')).toBeNull();
   });
 
@@ -235,7 +236,7 @@ describe("abas e histórico automático", () => {
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: [] } };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
     await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado das Atividades e do Cadastro
-    expect(txt($("[data-historico-vazio]"))).toBe("Nada registrado ainda para este cliente.");
+    expect(txt($("[data-historico-vazio]"))).toBe("Nada registrado para este cliente.");
     await act(async () => root.unmount()); caixa.remove();
     rotas["GET /api/clientes/cl1/historico"] = { status: 500, corpo: {} };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
@@ -257,7 +258,7 @@ describe("abas e histórico automático", () => {
     const ate = () => $("[data-periodo-ate] input[data-input-data]");
     await digitar(de(), "01/12/2026");
     expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-12-01");
-    expect(txt($("[data-historico-vazio-periodo]"))).toBe("Nada registrado neste período.");
+    expect(txt($("[data-historico-vazio-periodo]"))).toContain("Nada registrado neste período.");
     expect($("[data-historico-vazio]")).toBeNull();
     expect($("[data-periodo-historico]")).toBeTruthy();
 
@@ -347,7 +348,7 @@ describe("endereços (locais de atendimento)", () => {
     rotas["POST /api/clientes"] = { status: 201, corpo: { id: "novo" } };
     await montar({});
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-    await digitar($('input[name="nome"]'), "Clínica Nova");
+    await digitar($('input[name="nomeFantasia"]'), "Clínica Nova");
     await clicar($("[data-salvar-cliente]"));
     expect(txt($('[role="alert"]'))).toBe("Preencha o endereço principal ou adicione um local (configuração da empresa).");
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
@@ -356,19 +357,6 @@ describe("endereços (locais de atendimento)", () => {
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/clientes")!;
     expect(post.corpo).toMatchObject({ endereco: "Rua A", unidades: [] });
     expect(foiPara).toEqual(["/clientes/novo?criado=1"]);
-  });
-
-  it("Salvar e continuar no cliente novo segue na edição dele", async () => {
-    // Aberto fora da lista, a ficha do criado carrega de novo (abrirFichaCriada)
-    const foiPara: string[] = [];
-    const assign = vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
-    onTestFinished(() => assign.mockRestore());
-    rotas["POST /api/clientes"] = { status: 201, corpo: { id: "novo" } };
-    await montar({});
-    await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-    await digitar($('input[name="nome"]'), "Clínica Nova");
-    await clicar($("[data-salvar-continuar]"));
-    expect(foiPara).toEqual(["/clientes/novo/editar?criado=1"]);
   });
 });
 

@@ -92,7 +92,7 @@ describe("Exportar (relatório em tabela)", () => {
     expect(t.secoes.map((s) => s.titulo)).toEqual(["Resultado por centro de custo", "DRE por centro de custo"]);
     expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Descrição", "Obra Alfa", "Obra Beta", "Obra Zeta", "Sem centro de custo", "Total"]);
     expect(t.secoes[1].linhas.slice(0, 3).map((l) => [l.celulas[0], l.nivel ?? 0, l.estilo])).toEqual([
-      ["01 (+) Receita bruta", 0, "secao"], ["01.1 Receitas de serviços", 1, undefined], ["Manutenção", 2, undefined],
+      ["01 Receitas operacionais", 0, "secao"], ["01.1 Receitas de serviços", 1, undefined], ["Manutenção", 2, undefined],
     ]);
     expect(arquivoDreCentros({ de: "2026-01-01", ate: "2026-06-30" }, null)).toBe("dre-centro-de-custo-2026-01-01-a-2026-06-30");
   });
@@ -152,7 +152,7 @@ describe("a tela", () => {
     expect($$("[data-resultado-dre='LUCRO_BRUTO'] [data-valor-dre]").map(txt)).toEqual(["3.000,00", "6.000,00", "-300,00", "950,00", "9.650,00"]);
     await act(async () => { $("[data-abrir-secao='CUSTOS']")!.click(); });
     await act(async () => { $("[data-abrir-grupo-dre='03.1 Custos dos serviços']")!.click(); });
-    expect($$("[data-categoria-dre='Mão de obra'] [data-valor-dre]").map(txt)).toEqual(["–", "-4.000,00", "–", "–", "-4.000,00"]);
+    expect($$("[data-categoria-dre='Mão de obra'] [data-valor-dre]").map(txt)).toEqual(["0,00", "-4.000,00", "0,00", "0,00", "-4.000,00"]);
   });
 
   it("período sem grupo para abrir: o menu Expandir/Recolher não aparece (robô: clique sem efeito)", async () => {
@@ -175,6 +175,6 @@ describe("a tela", () => {
     expect($("[data-exportar='pdf']")!.getAttribute("target")).toBe("_blank");
     act(() => root.unmount()); caixa.remove();
     await montar({ quantidade: 0, colunas: [], resumo: [D.resumo[D.resumo.length - 1]] });
-    expect(txt($("[data-vazio]"))).toBe("Nenhum lançamento neste período.");
+    expect(txt($("[data-vazio]"))).toBe("Nenhum lançamento neste período.Escolha outro período.");
   });
 });

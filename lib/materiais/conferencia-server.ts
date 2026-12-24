@@ -15,6 +15,7 @@
  * com ALGO A COBRAR (itens, material do campo, adicional a cobrar) a partir de `conferencia_desde`, com ou sem destaque.
  * E, com "Faturar espera a conferência", Faturar e Gerar medição da OS a conferir são recusados (`respostaPortaoConferencia`).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
@@ -143,7 +144,7 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
-  const base: Prisma.OrdemServicoWhereInput = { ...baseDaFila(empresaId, quem, situacao, busca), ...(osId && { id: osId }) };
+  const base: Prisma.OrdemServicoWhereInput = { ...(await ignorarAcento("OrdemServico", empresaId, baseDaFila(empresaId, quem, situacao, busca))), ...(osId && { id: osId }) };
   const ids = await idsDosRamos(base, ramosDaFila(cfg), situacao === "pendentes" ? "asc" : "desc");
   if (!ids.length) return [];
   const candidatos = await prisma.ordemServico.findMany({
@@ -262,7 +263,7 @@ export class ErroConferencia extends Error { constructor(readonly status: number
  */
 export async function aprovarConferencia(empresaId: string, quem: QuemVe & { id: string }, osIds: readonly string[], agora = new Date()) {
   const cfg = await configConferencia(empresaId);
-  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Conferência e estoque do veículo).");
+  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Conferência e estoque).");
   const ids = [...new Set(osIds)];
   if (!ids.length) throw new ErroConferencia(400, "Escolha ao menos uma OS.");
   return prisma.$transaction(async (tx) => {

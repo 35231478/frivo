@@ -6,6 +6,7 @@ import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { atualizarRecorrencia, encerrarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { recusaRepeticaoDeFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /**
  * Uma despesa recorrente: ver, editar a regra e ENCERRAR.
@@ -34,7 +35,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       },
     },
   });
-  if (!regra) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!regra) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(regra);
 }
 
@@ -47,10 +48,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const atual = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
-  if (!atual) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = recorrenciaUpdateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const viraFolha = await recusaVirarFolha(guard.session.user!, d);
   if (viraFolha) return viraFolha;
@@ -93,6 +94,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const r = await atualizarRecorrencia(empresaId, id, { ...d, ...(favorecidoNome ? { favorecidoNome } : {}) }, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }
@@ -110,6 +112,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const r = await encerrarRecorrencia(guard.session.user.empresaId, id, motivo, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

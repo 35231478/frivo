@@ -33,7 +33,7 @@ async function carregar(db: Db, empresaId: string, notaId: string) {
       devolucoes: { where: { status: { in: OCUPAM } }, select: { itens: { select: { ordem: true, quantidade: true, valorTotal: true, valorFrete: true, valorDesconto: true } } } },
     },
   });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   const originais: ItemOriginal[] = n.itens.map((i) => ({
     ordem: i.ordem, descricao: i.descricao, cfop: i.cfop, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario),
     valorTotal: Number(i.valorTotal), valorFrete: Number(i.valorFrete), valorDesconto: Number(i.valorDesconto),
@@ -132,7 +132,7 @@ export async function reenviarDevolucao(empresaId: string, notaId: string, usuar
     where: { id: notaId, empresaId, origem: ORIGEM_DEVOLUCAO },
     select: { id: true, status: true, cliente: { select: SELECT_CLIENTE }, notaReferenciada: { select: { status: true, finalidade: true, entrada: true, chave: true, cancelamentoStatus: true } } },
   });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   if (n.status !== "REJEITADO") throw new ErroNfe("Só a nota com falha vai de novo.", 409);
   if (!n.notaReferenciada) throw new ErroNfe("A nota devolvida não existe mais.", 422);
   const pode = podeDevolverNfe(n.notaReferenciada);

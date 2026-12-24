@@ -21,6 +21,8 @@ interface AcoesEnvioProps {
   etapa?: EtapaCiclo;
   /** QA-18: já saiu por e-mail alguma vez (evento ENVIADO_EMAIL). Sem isso o botão diz "Enviar", não "Reenviar" */
   jaEnviadoPorEmail?: boolean;
+  /** Venda com data: aprovada, vai como pedido de venda */
+  venda?: boolean;
 }
 
 
@@ -30,7 +32,7 @@ interface AcoesEnvioProps {
  * cliente abre o link. Só compartilha (varredura 16/12, CO-07): Editar, PDF, Reabrir e a resposta do
  * cliente por fora ficam no topo do orçamento.
  */
-export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false }: AcoesEnvioProps) {
+export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false, venda = false }: AcoesEnvioProps) {
   const router = useRouter();
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
@@ -52,7 +54,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
     setLinkManual(null);
     try {
       const { ok, dados } = await pedirEnvio(orcamentoId, "LINK");
-      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link.", "erro"); return; }
+      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link. Tente de novo.", "erro"); return; }
       const final = dados.publicUrl || url;
       if ((await copia) && final === url) toast("Link copiado.");
       else {
@@ -95,7 +97,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
 
   // Enviar: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
   const { pode } = usePermissoes();
-  const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"));
+  const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"), venda);
 
   return (
     <div className="space-y-3" data-acoes-envio>

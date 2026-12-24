@@ -7,6 +7,7 @@
  *    do banco vão no orderBy; "A receber", "Situação" e "Forma" só a regra sabe calcular: ordena os ids do filtro inteiro
  *    (poucos campos) e a janela é buscada por eles (naOrdemDaConsulta devolve as linhas na ordem dos ids).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { whereListaReceber } from "@/lib/listas/filtros";
@@ -27,9 +28,9 @@ export interface FiltroListaReceber {
 }
 
 /** O filtro da tela a partir da URL: período pelo vencimento (com "todo o período"), where e ordem */
-export function filtroListaReceber(empresaId: string, sp: SP, agora = new Date()): FiltroListaReceber {
+export async function filtroListaReceber(empresaId: string, sp: SP, agora = new Date()): Promise<FiltroListaReceber> {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  return { periodo, where: whereListaReceber(empresaId, sp, periodo, agora) as Prisma.ContaReceberWhereInput, ordem: lerOrdemReceber(sp), parte: { categoria: sp.categoria, centro: sp.centro } };
+  return { periodo, where: await ignorarAcento("ContaReceber", empresaId, whereListaReceber(empresaId, sp, periodo, agora) as Prisma.ContaReceberWhereInput), ordem: lerOrdemReceber(sp), parte: { categoria: sp.categoria, centro: sp.centro } };
 }
 
 export interface ConsultaNaOrdem {

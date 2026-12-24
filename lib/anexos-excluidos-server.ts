@@ -1,6 +1,6 @@
 /**
  * ANEXOS EXCLUÍDOS: excluir guarda, recuperar devolve. Um caminho só para os anexos do cliente, do fornecedor, do
- * contrato, do orçamento, da OS e das contas.
+ * contrato, do orçamento, da OS, das contas e da compra.
  *
  *  - `excluirAnexo`: numa transação, a linha sai da tabela dela e entra em `anexos_excluidos` com o arquivo (ou a chave).
  *    Dois cliques ao mesmo tempo: só um exclui. Sem a tabela (SQL ainda não aplicado), exclui de vez, como antes;
@@ -17,11 +17,13 @@ import type { AnexoExcluidoTela, OrigemAnexo } from "@/lib/anexos-excluidos";
 const TABELAS: Record<OrigemAnexo, { modelo: string; dono: string }> = {
   CLIENTE: { modelo: "anexoCliente", dono: "clienteId" },
   FORNECEDOR: { modelo: "fornecedorAnexo", dono: "fornecedorId" },
+  UNIDADE: { modelo: "unidadeAnexo", dono: "unidadeId" },
   CONTRATO: { modelo: "anexoContrato", dono: "contratoId" },
   ORCAMENTO: { modelo: "orcamentoAnexo", dono: "orcamentoId" },
   OS: { modelo: "osAnexo", dono: "ordemServicoId" },
   CONTA_PAGAR: { modelo: "contaPagarAnexo", dono: "contaPagarId" },
   CONTA_RECEBER: { modelo: "contaReceberAnexo", dono: "contaReceberId" },
+  PEDIDO_COMPRA: { modelo: "pedidoCompraAnexo", dono: "pedidoId" },
 };
 const DATAS = ["criadoEm", "tiradaEm"];
 

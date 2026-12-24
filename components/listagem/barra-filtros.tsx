@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
-import { registrarVoltar } from "@/components/ui/camadas";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { BotaoMaisFiltros, CamposDosFiltros, FiltroUnico, useMenuFiltros } from "@/components/listagem/mais-filtros";
 
 type Navegar = (m: Record<string, string | null>) => void;
 
@@ -46,10 +46,12 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  *   Vencimento                 Pesquisar no período selecionado
  *   [‹ | Novembro de 2026 ⌄ | ›]   [Pesquisar…]   [Mais filtros ⌄] [extras]
  *   Limpar filtros
- *   [os filtros escolhidos, cada um com o rótulo em cima e um × para tirar]
- * "Mais filtros" abre a LISTA DOS NOMES dos filtros; escolher um faz o campo dele aparecer embaixo.
- * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
- * período fica (é navegação, não filtro). No celular tudo empilha.
+ *   Mais filtros selecionados  [Cliente: Hospital Central ×]
+ *   [o campo escolhido, com o rótulo em cima e um ×]
+ * "Mais filtros" abre a LISTA DOS NOMES dos filtros; escolher um faz o campo dele aparecer embaixo, a escolha vale na
+ * hora e, com valor, vira etiqueta: o × tira e o nome reabre o campo. O menu é o mesmo das outras listas
+ * (components/listagem/mais-filtros). Com um filtro só, ele fica à vista e o botão não existe. "Limpar filtros" zera
+ * todos e a busca; o período fica (é navegação, não filtro). No celular tudo empilha.
  */
 export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
   /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
@@ -74,44 +76,21 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   rapidos?: FiltroRapido[];
 }) {
   const sp = useSearchParams();
-  const [menu, setMenu] = useState(false);
-  const [escolhidos, setEscolhidos] = useState<string[]>([]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    // O voltar do Android fecha só a lista, como no menu de ações (antes saía da tela); no computador não está ligado
-    const soltarVoltar = registrarVoltar({ fechar: () => setMenu(false) });
-    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); soltarVoltar(); };
-  }, [menu]);
-
-  const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
+  const menu = useMenuFiltros(filtros, navegar);
+  const unico = filtros.length === 1 ? filtros[0] : null;
   const rapidoLigado = (f: FiltroRapido) => sp.get(f.param) === f.valor;
-  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
-  const temBusca = (sp.get(paramBusca) ?? "") !== "";
-  // Visíveis: os com valor na URL + os escolhidos no menu (na ordem do menu)
-  const visiveis = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
-  const escolher = (f: FiltroDef) => {
-    setMenu(false);
-    setEscolhidos((e) => [...e, f.id]); // repetido não duplica na tela: `visiveis` filtra pela lista dos filtros
-  };
-  const tirar = (f: FiltroDef) => {
-    setEscolhidos((e) => e.filter((id) => id !== f.id));
-    if (ativo(f)) navegar(Object.fromEntries(f.params.map((k) => [k, null])));
-  };
+  const ativos = menu.ligados.length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
+  const nada = !ativos && (sp.get(paramBusca) ?? "") === "" && !menu.abertos.length;
   const limpar = () => {
-    setEscolhidos([]);
+    menu.fecharTodos();
     navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), ...paramsGaveta, paramBusca].map((k) => [k, null])));
   };
 
   const botaoLimpar = (
     <button
-      type="button" onClick={limpar} disabled={!ativos && !temBusca && !escolhidos.length} data-limpar-filtros
+      type="button" onClick={limpar} disabled={nada} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
-      title={!ativos && !temBusca && !escolhidos.length ? "Nenhum filtro aplicado" : undefined}
+      title={nada ? "Nenhum filtro aplicado" : undefined}
       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
@@ -131,6 +110,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
           </label>
         ) : <div className="flex-1 min-w-0" />}
         {campos}
+        {unico && <FiltroUnico filtro={unico} comRotulo className="sm:w-52" />}
         <div className="flex items-center gap-2 flex-wrap">
           {rapidos.filter((f) => f.quantidade > 0 || rapidoLigado(f)).map((f) => {
             const ligado = rapidoLigado(f);
@@ -145,37 +125,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
               </button>
             );
           })}
-          {filtros.length > 0 && (
-            <div ref={ref} className="relative">
-              <button
-                type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-mais-filtros
-                className={cn("inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-semibold border transition-colors",
-                  menu || ativos ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-primary-700 hover:bg-primary-50")}
-              >
-                Mais filtros
-                {ativos > 0 && <span className="text-[10px] font-bold bg-primary-500 text-white rounded-full min-w-4 h-4 px-1 flex items-center justify-center" data-filtros-ativos>{ativos}</span>}
-                <ChevronDown className={cn("w-4 h-4 transition-transform", menu && "rotate-180")} aria-hidden />
-              </button>
-              {menu && (
-                // No celular a lista abre presa embaixo, logo acima da barra de baixo (Início, OS...): solta abaixo do botão ela
-                // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, igual.
-                <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
-                  {filtros.map((f) => {
-                    const v = visiveis.includes(f);
-                    return (
-                      <li key={f.id} role="none">
-                        <button type="button" role="menuitem" onClick={() => escolher(f)} data-filtro-opcao={f.id}
-                          className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
-                          {f.label}
-                          {v && <Check className="w-4 h-4 shrink-0" aria-hidden />}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
+          {filtros.length > 1 && <BotaoMaisFiltros filtros={filtros} menu={menu} ativos={ativos} />}
           {extras}
           {/* Compacto: "Limpar filtros" discreto na mesma linha (sem ocupar uma linha só) */}
           {compacto && botaoLimpar}
@@ -183,21 +133,25 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       </div>
       {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
       {!compacto && <div className="mt-2">{botaoLimpar}</div>}
-      {/* Os filtros escolhidos (e os que já têm valor), cada um com rótulo e × */}
-      {visiveis.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-painel-filtros>
-          {visiveis.map((f) => (
-            <div key={f.id} className={cn("flex flex-col gap-1 min-w-0", f.largo && "sm:col-span-2 lg:col-span-4")} data-filtro-caixa={f.id} data-filtro-ativo={ativo(f) || undefined}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-ink-muted">{f.label}</span>
-                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${f.label}`} title="Tirar este filtro" data-fechar-filtro={f.id}
-                  className="text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
-              </div>
-              {f.render()}
-            </div>
-          ))}
+      {/* Como no Conta Azul: uma etiqueta por filtro com valor; o × tira e o nome reabre o campo */}
+      {!unico && menu.ligados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-filtros-selecionados>
+          <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
+          {menu.ligados.map((f) => {
+            const texto = f.etiqueta?.() ?? f.label;
+            return (
+              <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
+                <button type="button" onClick={() => menu.alternar(f.id)} aria-expanded={menu.abertos.includes(f)} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
+                <button type="button" onClick={() => menu.tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                  <X className="w-3.5 h-3.5" aria-hidden />
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
+      {/* Os campos escolhidos no menu, cada um com rótulo e × */}
+      {!unico && <CamposDosFiltros menu={menu} className="mt-3 pt-3 border-t border-surface-border" />}
     </div>
   );
 }
@@ -213,6 +167,12 @@ export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", pa
     </label>
   );
 }
+
+/** O texto da etiqueta: "Cliente: Hospital Central"; sem o nome do valor, só o rótulo do filtro */
+export const textoEtiqueta = (rotulo: string, valor: string | null | undefined) => (valor ? `${rotulo}: ${valor}` : rotulo);
+/** A etiqueta de um intervalo (datas ou valores): "de X até Y", "a partir de X" ou "até Y" */
+export const textoIntervalo = (rotulo: string, de: string | null | undefined, ate: string | null | undefined, formatar: (v: string) => string) =>
+  textoEtiqueta(rotulo, de && ate ? `${formatar(de)} a ${formatar(ate)}` : de ? `a partir de ${formatar(de)}` : ate ? `até ${formatar(ate)}` : null);
 
 /** FiltroDef pronto de "Mostrar cancelados" para o menu "Mais filtros" (Receber, Pagar, Notas, Orçamentos…). */
 export const filtroCancelados = (navegar: Navegar, rotulo = "Mostrar cancelados", param = "cancelados"): FiltroDef => ({

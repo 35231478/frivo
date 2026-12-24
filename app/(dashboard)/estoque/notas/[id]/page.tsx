@@ -23,6 +23,7 @@ import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
 import { temModulo } from "@/lib/modulos/servidor";
+import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 
@@ -58,6 +59,8 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // Visualizar, a mesma barreira da lista); os outros veem o número em texto (varredura 16/12, ES-06)
   const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);
   const lancada = nota.status === "LANCADA";
+  const cancelada = nota.notasRecebidas.some((r) => r.situacaoFiscal === "CANCELADA");
+  const contaVinculada = nota.notasRecebidas.map((r) => r.contaPagar).find((c) => c && c.status !== "CANCELADO");
   // Conciliação com o pedido de compra: quem vê a nota vê a sugestão; confirmar/desvincular = Compras › gerenciar
   const compras = pode(u.permissoes, "compras", "gerenciar", u.role);
   const conc = await sugestoesDaNota(u.empresaId, nota.id);
@@ -94,18 +97,27 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
         <p className="text-[11px] text-ink-subtle">Importada em {dataHoraBr(nota.criadoEm)}{nota.usuario && ` por ${nota.usuario.nome}`}{nota.lancadaEm && ` · lançada em ${dataHoraBr(nota.lancadaEm)}`}</p>
       </div>
 
+      {(cancelada || contaVinculada) && (
+        <div className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-nota={cancelada ? "cancelada" : "vinculada"}>
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+          {cancelada ? <span>{lancada ? "O emitente cancelou esta NF depois do lançamento. Confira o estoque e as contas a pagar." : "O emitente cancelou esta NF. Ela não pode ser lançada: descarte a nota."}</span>
+            : <span>Esta NF já está ligada à conta {veContasPagar ? <Link href={`/financeiro/contas-pagar/${contaVinculada!.id}`} className="font-semibold underline">{contaVinculada!.numero}</Link> : contaVinculada!.numero}.{!lancada && " Com Gerar financeiro ligado, a conta se repete."}</span>}
+        </div>
+      )}
+
       {lancada ? (
         <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
-          notaId={nota.id}
+          notaId={nota.id} fornecedorId={nota.fornecedorId}
           itens={await itensParaConciliar(u.empresaId, nota)}
           pedidos={financeiro && compras ? await pedidosAbertos(u.empresaId) : []}
           sugestoes={paraTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
-          podeLancar={financeiro}
-          motivoSemLancar={financeiro ? null : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
+          podeLancar={financeiro && !cancelada}
+          cancelada={financeiro && cancelada}
+          motivoSemLancar={financeiro ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
         />
@@ -142,7 +154,7 @@ function financeiroDaNota(nota: Nota): FinanceiroNota {
   let pagamentosNf: FinanceiroNota["pagamentosNf"] = [];
   try { pagamentosNf = lerNfe(nota.xml).pagamentos; } catch { /* XML já foi lido na importação; sem pag = sem forma */ }
   return {
-    categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento,
+    categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, gerarFinanceiro: nota.gerarFinanceiro !== false,
     parcelas, parcelasNf, valorNota: Number(nota.valorTotal), pagamentosNf,
     padrao: { categoriaId: nota.fornecedor.categoriaPadraoId, centroCustoId: nota.fornecedor.centroCustoPadraoId },
     hoje: diaNoBrasil(new Date()),
@@ -162,6 +174,8 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const aprendido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
   // custo médio de cada produto (fora desta nota): base do aviso "o custo mudou"
   const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
+  const comConversao = await prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])))] } }, select: { id: true, conversoesCompra: SELECT_CONVERSOES } });
+  const conversoes = new Map(comConversao.map((p) => [p.id, conversoesDe(p)]));
   const custosNota = custosUnitariosDaNota(nota.xml);
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
@@ -175,7 +189,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
       fatorAprendido: dp && dp.produtoId === i.produtoId ? { unidade: dp.unidadeOrigem, fator: Number(dp.fatorConversao) } : null,
       produto: p ? {
         id: p.id, nome: p.nome, unidade: p.unidade, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
-        margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null,
+        margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null, conversoes: conversoes.get(p.id),
         fiscal: { ncm: p.ncm, cest: p.cest, gtin: p.gtin, origemMercadoria: p.origemMercadoria, unidadeTributavel: p.unidadeTributavel },
       } : null,
       aprendido: !!i.produtoId && dp?.produtoId === i.produtoId,
@@ -261,7 +275,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">
-        <CheckCircle2 className="w-4 h-4" /> Nota lançada: {movs.length === 1 ? "1 entrada" : `${movs.length} entradas`} no estoque{financeiroLigado && <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</>}.
+        <CheckCircle2 className="w-4 h-4" /> Nota lançada: {movs.length === 1 ? "1 entrada" : `${movs.length} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.
       </p>
       {convertidos.length > 0 && (
         <div className="text-xs text-primary-800 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2 space-y-0.5" data-conversoes>

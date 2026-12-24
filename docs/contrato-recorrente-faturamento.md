@@ -26,7 +26,7 @@ motor da medição/fatura e o módulo fiscal, com as mesmas travas, sem caminho 
 ## Regras do PR2
 
 - O serviço padrão é **opcional** no banco. Sem ele, tudo segue como antes: o item nasce sem serviço e a nota fica pendente até alguém escolher. O formulário avisa.
-- Com ele, o item da mensalidade (gerar-mes) nasce com `servicoId`. As **retenções** são herdadas pela mesma regra do "Faturar" (`retencoesHerdadas`): uma retenção só vale quando todos os serviços com valor da medição a marcam; item sem serviço (ex.: adicional consolidado de OS) não retém, então ela fica para o "Editar".
+- Com ele, o item da mensalidade (gerar-mes) nasce com `servicoId`. As **retenções** são herdadas pela mesma regra do "Faturar" (`retencoesHerdadas`): uma retenção só vale quando todos os serviços com valor da medição a marcam; item sem serviço (ex.: adicional da OS sem cadastro) não retém, então ela fica para o "Editar".
 - Escolha nova precisa ser um serviço **ativo** da empresa; manter o atual (mesmo inativo) vale. Apagar o serviço não apaga o contrato (`ON DELETE SET NULL`).
 - A previsão (conta PREVISTO) continua pelo valor mensal bruto. A conta da medição sai pelo líquido (valor − retenções) quando a medição é aprovada, como em toda medição com retenção.
 

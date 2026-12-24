@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { servicosVendidos } from "@/lib/servicos/tipo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -25,6 +26,7 @@ import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
 import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
 import { confirmar } from "@/components/ui/avisos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Tipo = "SERVICO" | "PRODUTO";
 interface ItemOs {
@@ -110,6 +112,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
     return !!(id && tabela?.[id]);
   };
   const doCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabela), [tabelaDoClienteId, tabela]);
+  const servicoDoCliente = useCallback((itens: ItemCadastro[], atual: string | null | undefined) => doCliente(servicosVendidos(itens), atual), [doCliente]);
 
   const total = itens.reduce((acc, i) => acc + num(i.valorTotal), 0);
   const totalExecutado = itens.filter((i) => i.executado).reduce((acc, i) => acc + num(i.valorTotal), 0);
@@ -208,7 +211,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const buscarAvulso = async (produtoId: string) => {
     const res = await fetch(`/api/ordens/${osId}/orcamento/catalogo?produtoId=${encodeURIComponent(produtoId)}`, { cache: "no-store" });
     const d = await res.json().catch(() => null);
-    return res.ok && d?.material ? { material: d.material } : { erro: d?.erro ?? "Não foi possível adicionar o material." };
+    return res.ok && d?.material ? { material: d.material } : { erro: d?.erro ?? "Não foi possível adicionar o material. Tente de novo." };
   };
 
   /** A edição da linha como USO, no painel da leva 1: só o que mudou vai para o servidor */
@@ -233,10 +236,10 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         const corpo: Record<string, unknown> = {};
         for (const k of alterados) corpo[k] = k === "descricao" ? valores[k] : k === "motivoPrecoTabela" ? valores[k] || null : numeroDoCampo(valores[k]);
         if ("quantidade" in corpo && !(Number(corpo.quantidade) > 0)) throw new Error("Quantidade deve ser maior que zero.");
-        if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido.");
+        if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido. Confira o campo.");
         const res = await fetch(`/api/ordens/${osId}/orcamento/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await res.json().catch(() => null);
-        if (!res.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o item.");
+        if (!res.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o item. Tente de novo.");
         setItens((prev) => prev.map((x) => (x.id === id ? { ...x, ...d } : x)));
       },
       // O serviço com (ou que pode ter) materiais: o editor completo continua nesta tela
@@ -283,15 +286,10 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
       {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-orcamento>{erro}</p>}
 
       {!soTipo && itens.length === 0 && !edicao && !modo && (
-        <p className="text-sm text-ink-muted text-center py-6">Nenhum item na OS.</p>
+        <PrimeiraVez compacto frase="Nenhum item na OS." />
       )}
       {soTipo && visiveis.length === 0 && !edicao && !modo && (
-        <div className="flex flex-col items-center text-center gap-2 py-8" data-itens-vazio>
-          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
-          <p className="text-sm font-medium text-ink">{servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."}</p>
-          <p className="text-xs text-ink-muted">{servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."}</p>
-          {podeAdicionar && <div className="mt-2">{botaoAdicionar}</div>}
-        </div>
+        <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."} acao={podeAdicionar && botaoAdicionar} data-itens-vazio />
       )}
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
@@ -354,7 +352,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-3" data-novo-item>
           {!edicao && modo === "servico" && (
             <FormField label="Serviço do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Serviço com composição entra com os materiais e peças.">
-              <SeletorCadastro entidade="servicos" filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="servicos" filtrar={servicoDoCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "produto" && (

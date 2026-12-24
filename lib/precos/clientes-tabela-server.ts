@@ -1,4 +1,6 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
+import { variantesDocumento } from "@/lib/listagem";
 import { LIMITE_BUSCA_CLIENTES, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
 
 export type { ClienteDaTabela };
@@ -33,19 +35,18 @@ export async function clientesDaTabela(empresaId: string, tabelaId: string): Pro
 /** Clientes ativos da empresa para adicionar, pelo nome, fantasia ou documento (dígitos) */
 export async function buscarClientesParaTabela(empresaId: string, q: string): Promise<ClienteDaTabela[]> {
   const termo = q.trim();
-  const digitos = termo.replace(/\D/g, "");
   const linhas = await prisma.cliente.findMany({
-    where: {
+    where: await ignorarAcento("Cliente", empresaId, {
       empresaId, ativo: true,
       ...(termo && {
         OR: [
           { nome: { contains: termo, mode: "insensitive" as const } },
           { nomeFantasia: { contains: termo, mode: "insensitive" as const } },
           // O documento pode estar gravado com ou sem pontuação
-          ...(digitos.length >= 3 ? [{ cpfCnpj: { contains: digitos } }, { cpfCnpj: { contains: termo } }] : []),
+          ...[termo, ...variantesDocumento(termo)].map((d) => ({ cpfCnpj: { contains: d } })),
         ],
       }),
-    },
+    }),
     select: SELECT, orderBy: { nome: "asc" }, take: LIMITE_BUSCA_CLIENTES,
   });
   return linhas.map(paraSaida);
@@ -61,10 +62,10 @@ export type ResultadoVinculo =
  * novo (a mesma regra do cadastro do cliente), mas pode perder os que tem.
  */
 export async function gravarClientesDaTabela(empresaId: string, tabelaId: string, clienteIds: unknown): Promise<ResultadoVinculo> {
-  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos." };
+  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(clienteIds as string[])];
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
-  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada." };
+  if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };
 
   return prisma.$transaction(async (tx) => {
     const atuais = await tx.cliente.findMany({ where: { empresaId, tabelaPrecoId: tabelaId }, select: { id: true } });
@@ -75,7 +76,7 @@ export async function gravarClientesDaTabela(empresaId: string, tabelaId: string
     if (novos.length) {
       if (!tabela.ativo) return { ok: false as const, status: 400, erro: "Tabela inativa: reative a tabela antes de ligar clientes novos." };
       const daEmpresa = await tx.cliente.count({ where: { empresaId, id: { in: novos } } });
-      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Cliente não encontrado." };
+      if (daEmpresa !== novos.length) return { ok: false as const, status: 400, erro: "Cliente não encontrado. Atualize a página." };
       await tx.cliente.updateMany({ where: { empresaId, id: { in: novos } }, data: { tabelaPrecoId: tabelaId } });
     }
     if (sair.length) await tx.cliente.updateMany({ where: { empresaId, tabelaPrecoId: tabelaId, id: { in: sair } }, data: { tabelaPrecoId: null } });

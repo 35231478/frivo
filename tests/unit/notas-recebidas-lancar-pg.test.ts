@@ -37,7 +37,7 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
     listarNfeDestinadas: vi.fn(async () => ({ notas: [], proxima: null })),
     baixarNfse: vi.fn(async (_amb: string, _tipo: string, id: string) => {
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
-      if (!n) throw new mod.ErroPlugNotas("Nota não encontrada", 404);
+      if (!n) throw new mod.ErroPlugNotas("Nota não encontrada. Atualize a página.", 404);
       return { bytes: new TextEncoder().encode(n.xml), contentType: "application/xml" };
     }),
   };

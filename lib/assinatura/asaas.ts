@@ -11,6 +11,7 @@
  */
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import type { CobrancaAsaas } from "@/lib/assinatura/regras";
+import { lerNota, type NotaLida } from "@/lib/assinatura/nota-regras";
 
 export type ModoAsaas = "real" | "simulado" | "desligado";
 
@@ -92,6 +93,22 @@ export interface GatewayAsaas {
   assinatura(id: string): Promise<{ id: string; deleted: boolean; status: string } | null>;
   /** Remove a assinatura no Asaas: para de gerar cobranças e remove as que estão em aberto (as pagas ficam). */
   cancelarAssinatura(id: string): Promise<void>;
+  /** Liga (ou atualiza) a emissão automática da nota nas cobranças da assinatura: /subscriptions/{id}/invoiceSettings. */
+  configurarNotas(assinaturaId: string, corpo: Record<string, unknown>): Promise<void>;
+  /** Desliga a emissão automática: o Asaas cancela as notas agendadas; as emitidas não mudam. */
+  removerNotas(assinaturaId: string): Promise<void>;
+  /** As notas das cobranças da assinatura, em qualquer situação. */
+  notasDaAssinatura(assinaturaId: string): Promise<NotaLida[]>;
+  /** A nota como está no Asaas agora (null = não existe). Confirma o aviso e o Tentar de novo. */
+  nota(id: string): Promise<NotaLida | null>;
+  /** As notas de uma cobrança: antes de pedir outra, para não emitir duas. */
+  notasDaCobranca(cobrancaId: string): Promise<NotaLida[]>;
+  /** Corrige a nota recusada (ou ainda agendada) com a configuração atual e pede a emissão agora. */
+  reemitirNota(id: string, corpo: Record<string, unknown>): Promise<void>;
+  /** Agenda e pede a emissão da nota de uma cobrança paga que ficou sem nota. */
+  criarNota(corpo: Record<string, unknown>): Promise<NotaLida | null>;
+  /** Os serviços que a prefeitura do Frivo aceita, na lista do Asaas (vazia quando a prefeitura não tem lista). */
+  servicosMunicipais(busca: string): Promise<{ id: string; descricao: string }[]>;
 }
 
 /* ───────────────────────── Real (API do Asaas) ───────────────────────── */
@@ -128,6 +145,21 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
   const lista = async (id: string) => {
     const r = await pedir<{ data?: CobrancaAsaas[] }>("GET", `/subscriptions/${encodeURIComponent(id)}/payments`);
     return r?.data ?? [];
+  };
+
+  const listarNotas = async (caminho: string): Promise<NotaLida[]> => {
+    const r = await pedir<{ data?: unknown[] }>("GET", caminho);
+    return (r?.data ?? []).flatMap((n) => { const l = lerNota(n); return l ? [l] : []; });
+  };
+  /** Pede a emissão agora. O Asaas que já está emitindo recusa o pedido: só é erro se a nota continuar recusada. */
+  const autorizarNota = async (id: string) => {
+    const caminho = `/invoices/${encodeURIComponent(id)}`;
+    try {
+      await pedir("POST", `${caminho}/authorize`);
+    } catch (e) {
+      const agora = lerNota(await pedir("GET", caminho).catch(() => null));
+      if (!agora || agora.status === "ERROR") throw e;
+    }
   };
 
   const corpoDoCliente = (d: DadosCliente) => ({
@@ -211,6 +243,49 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
         throw e;
       }
     },
+    async configurarNotas(assinaturaId, corpo) {
+      const caminho = `/subscriptions/${encodeURIComponent(assinaturaId)}/invoiceSettings`;
+      let existe = true;
+      try {
+        existe = !!(await pedir("GET", caminho));
+      } catch (e) {
+        if (!(e instanceof ErroAsaas && e.status === 404)) throw e;
+        existe = false;
+      }
+      await pedir(existe ? "PUT" : "POST", caminho, corpo);
+    },
+    async removerNotas(assinaturaId) {
+      try {
+        await pedir("DELETE", `/subscriptions/${encodeURIComponent(assinaturaId)}/invoiceSettings`);
+      } catch (e) {
+        if (!(e instanceof ErroAsaas && e.status === 404)) throw e; // sem configuração: o que se queria
+      }
+    },
+    notasDaAssinatura: (id) => listarNotas(`/subscriptions/${encodeURIComponent(id)}/invoices?limit=100`),
+    notasDaCobranca: (id) => listarNotas(`/invoices?payment=${encodeURIComponent(id)}`),
+    async nota(id) {
+      try {
+        return lerNota(await pedir("GET", `/invoices/${encodeURIComponent(id)}`));
+      } catch (e) {
+        if (e instanceof ErroAsaas && e.status === 404) return null;
+        throw e;
+      }
+    },
+    async reemitirNota(id, corpo) {
+      await pedir("PUT", `/invoices/${encodeURIComponent(id)}`, corpo);
+      await autorizarNota(id);
+    },
+    async criarNota(corpo) {
+      const criada = lerNota(await pedir("POST", "/invoices", corpo));
+      // Agendada: o Asaas emite na data (hoje). O pedido de emissão imediata que falhar não desfaz o agendamento
+      if (criada) await autorizarNota(criada.id).catch(() => undefined);
+      return criada;
+    },
+    async servicosMunicipais(busca) {
+      const r = await pedir<{ data?: { id?: unknown; description?: unknown; municipalServiceName?: unknown }[] }>(
+        "GET", `/fiscalInfo/services?limit=50&description=${encodeURIComponent(busca)}`);
+      return (r?.data ?? []).flatMap((x) => (x.id == null || x.id === "" ? [] : [{ id: String(x.id), descricao: String(x.description ?? x.municipalServiceName ?? x.id) }]));
+    },
   };
 }
 
@@ -249,6 +324,14 @@ function gatewaySimulado(): GatewayAsaas {
     async assinaturaAtivaDaEmpresa() { return null; },
     async assinatura() { return null; },
     async cancelarAssinatura() { /* nada sai para a rede */ },
+    async configurarNotas() { /* nada sai para a rede */ },
+    async removerNotas() { /* nada sai para a rede */ },
+    async notasDaAssinatura() { return []; },
+    async nota() { return null; },
+    async notasDaCobranca() { return []; },
+    async reemitirNota() { /* o servidor simula a emissão */ },
+    async criarNota() { return null; },
+    async servicosMunicipais() { return []; },
   };
 }
 

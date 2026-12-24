@@ -12,10 +12,13 @@
  */
 import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { prisma } from "@/lib/prisma";
+import { formatarCpfCnpj } from "@/lib/utils";
+import { validarRefEmpresa } from "@/lib/ref-empresa";
 import { ErroNota, importarNota } from "@/lib/compras/notas";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { sincronizarNfeDestinadas, ErroPlugNotas } from "@/lib/nfse/plugnotas";
 import { lerChaves, MAX_CHAVES_REPROCESSAR, motivoNaoGerarCompra } from "@/lib/notas-recebidas/nfe";
-import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
+import { ErroRecebidas, SEM_LIGACAO } from "@/lib/notas-recebidas/servidor";
 
 /**
  * Liga a nota recebida desta chave à nota de compra (a que ainda não tem compra nem conta). Usado pelo importador
@@ -23,8 +26,8 @@ import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
  */
 export async function ligarCompraPelaChave(empresaId: string, chave: string, notaCompraId: string) {
   await prisma.notaRecebida.updateMany({
-    where: { empresaId, chave, notaCompraId: null, contaPagarId: null },
-    data: { notaCompraId, situacao: "IMPORTADA" },
+    where: { empresaId, chave, ...SEM_LIGACAO },
+    data: { notaCompraId, contaPagarId: null, situacao: "IMPORTADA" },
   });
 }
 
@@ -33,19 +36,37 @@ export interface ResultadoCompra {
   /** false = a nota já tinha sido importada à mão: só ligou */
   nova: boolean;
   fornecedor: string | null;
+  /** Todos os itens já têm produto (o de-para aprendido): dá para lançar sem abrir a nota */
+  pronta: boolean;
 }
 
-export async function gerarCompra(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoCompra> {
+/** O que a pessoa escolhe no caminho da nota (Financeiro › fluxo de caixa): a categoria e se gera as contas a pagar */
+export interface EscolhaDaCompra { categoriaId?: string | null; gerarFinanceiro?: boolean }
+
+/** A categoria que a compra desta nota já traria: a última do fornecedor ou a padrão "Nota de compra" */
+export async function categoriaSugerida(empresaId: string, notaId: string): Promise<{ categoriaId: string | null }> {
+  const n = await prisma.notaRecebida.findFirst({ where: { id: notaId, empresaId }, select: { emitenteCnpj: true } });
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
+  const f = await prisma.fornecedor.findFirst({
+    where: { empresaId, documento: { in: [n.emitenteCnpj, formatarCpfCnpj(n.emitenteCnpj)] } }, select: { categoriaPadrao: { select: { id: true, ativo: true } } },
+  });
+  return { categoriaId: f?.categoriaPadrao?.ativo ? f.categoriaPadrao.id : await categoriaPadraoId(prisma, empresaId, "NOTA_COMPRA") };
+}
+
+export async function gerarCompra(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null, escolha: EscolhaDaCompra = {}): Promise<ResultadoCompra> {
   const n = await prisma.notaRecebida.findFirst({
     where: { id: notaId, empresaId },
-    select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagarId: true },
+    select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagar: { select: { status: true } } },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   if (n.tipo !== "NFE") throw new ErroRecebidas("Só a NF-e vira nota de compra. A NFS-e gera a conta a pagar.", 409);
   const motivo = motivoNaoGerarCompra({
-    cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagarId,
+    cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagar && n.contaPagar.status !== "CANCELADO",
   });
   if (motivo) throw new ErroRecebidas(motivo, 409);
+
+  // Conferida antes de importar: categoria de outra empresa ou inativa não deixa uma compra pela metade
+  if (escolha.categoriaId) await validarRefEmpresa("categoriaFinanceira", escolha.categoriaId, empresaId, "Categoria financeira", { novoAtivo: true });
 
   let notaCompraId: string;
   let nova = true;
@@ -64,15 +85,23 @@ export async function gerarCompra(empresaId: string, notaId: string, usuarioId: 
     } else throw e;
   }
   const pegou = await prisma.notaRecebida.updateMany({
-    where: { id: n.id, empresaId, notaCompraId: null, contaPagarId: null },
-    data: { notaCompraId, situacao: "IMPORTADA" },
+    where: { id: n.id, empresaId, ...SEM_LIGACAO },
+    data: { notaCompraId, contaPagarId: null, situacao: "IMPORTADA" },
   });
   // O importador já liga pela chave, e outra chamada pode ter ligado primeiro (à mesma compra, pela chave única)
   if (pegou.count !== 1) {
     const agora = await prisma.notaRecebida.findFirst({ where: { id: n.id, empresaId }, select: { notaCompraId: true } });
     if (agora?.notaCompraId !== notaCompraId) throw new ErroRecebidas("Esta nota já está ligada a uma conta a pagar.", 409);
   }
-  return { notaCompraId, nova, fornecedor };
+  // A nota que já existia fica como a pessoa a deixou: a escolha daqui vale só para a compra nova
+  if (nova && (escolha.categoriaId !== undefined || escolha.gerarFinanceiro !== undefined)) {
+    await prisma.notaCompra.updateMany({
+      where: { id: notaCompraId, empresaId, status: { not: "LANCADA" } },
+      data: { ...(escolha.categoriaId !== undefined && { categoriaId: escolha.categoriaId }), ...(escolha.gerarFinanceiro !== undefined && { gerarFinanceiro: escolha.gerarFinanceiro }) },
+    });
+  }
+  const compra = await prisma.notaCompra.findFirst({ where: { id: notaCompraId, empresaId }, select: { status: true } });
+  return { notaCompraId, nova, fornecedor, pronta: compra?.status === "CONCILIADA" };
 }
 
 /** Reprocessar pela chave: valida as chaves e pede ao PlugNotas a nova busca na SEFAZ */

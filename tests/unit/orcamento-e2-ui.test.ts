@@ -142,13 +142,13 @@ describe("Construtor do orçamento nos dois modos", () => {
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OrcamentoForm as any, { mode: "novo", ...BASE, ...props }) }));
   }
   async function adicionarServico() {
-    await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Insta");
+    await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Insta");
     await clicar($$("button").find((b) => b.textContent?.includes("Instalação split")));
     // Anotações 01/12: o painel de materiais nasce recolhido; abre como a pessoa faz
     for (const b of $$("[data-abrir-materiais][aria-expanded='false']")) await clicar(b);
   }
-  const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
-  const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
+  const linhasServico = () => $$("[data-item-linha][data-grupo=SERVICO]");
+  const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
   const totalServico = () => linhasServico()[0].querySelector<HTMLInputElement>("[data-campo='total']")!.value;
   const produtos = () => linhasProduto().map((l) => [
     l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value,

@@ -49,6 +49,7 @@ import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
 import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -295,7 +296,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/aviso`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência. Tente de novo."); return; }
       setCiente(d.tipo); setHistoricoVersao((v) => v + 1);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setDandoCiencia(false); }
@@ -359,11 +360,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
   // PMOC C4: os meses que já têm relatório mensal (do início do plano até o mês atual)
   const mesesRelatorio = pmoc ? mesesDoRelatorio(pmoc, hojeISO()) : [];
-  const principal: "publicar" | "enviar" | "renovar" | "reativar" | null = !pmoc ? null
+  // Enviar ao cliente pede "Editar"; quem só visualiza vê e baixa
+  const podeEnviar = pode("pmoc", "editar");
+  const principal: "publicar" | "enviar" | "ver" | "renovar" | "reativar" | null = !pmoc ? null
     : !pmoc.ativo ? (pode("pmoc", "editar") ? "reativar" : null)
     : pmoc.status === "RASCUNHO" ? (somenteLeitura ? null : "publicar")
     : situacaoPmoc(pmoc).status === "EXPIRADO" && pode("pmoc", "criar") ? "renovar"
-    : "enviar";
+    : podeEnviar ? "enviar" : "ver";
   const temArt = !removerArt && !!pmoc?.artArquivoNome;
   // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
   const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
@@ -400,6 +403,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               </button>
             )}
             {principal === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
+            {principal === "ver" && <PmocEnviar pmocId={pmoc.id} bloqueio={null} meses={mesesRelatorio} soVer aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
             {principal === "renovar" && <PmocRenovar pmocId={pmoc.id} principal />}
             {principal === "reativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
@@ -411,7 +415,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
-                  {principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
+                  {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
                     <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
                   )}
@@ -696,14 +700,16 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   // O cadastro de equipamento aberto daqui volta para este plano (?de=)
   const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [outrasUnidades, setOutrasUnidades] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     if (somenteLeitura) return;
-    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setDisponiveis([]));
-  }, [pmoc.clienteId, somenteLeitura]);
+    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
+  }, [pmoc.clienteId, somenteLeitura, tentativa]);
 
   const noPmoc = useMemo(() => new Set(pmoc.equipamentos.map((v) => v.equipamento.id)), [pmoc.equipamentos]);
   const candidatos = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
@@ -715,7 +721,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: ids }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); return; }
       onAtualizar(d); setSelecionados(new Set());
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -731,7 +737,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
       onAtualizar(d);
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -765,7 +771,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           </h2>
         </div>
         {pmoc.equipamentos.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4">Nenhum equipamento neste PMOC ainda.{!somenteLeitura && " Adicione abaixo os equipamentos do local."}</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento neste PMOC." texto={somenteLeitura ? undefined : "Adicione abaixo os equipamentos do local."} />
         ) : (
           <TabelaPro
             tela="pmoc-cobertos" atributos={{ "data-tabela-cobertos": true }}
@@ -825,7 +831,9 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
               Mostrar outros locais do cliente
             </label>
           </div>
-          {disponiveis === null ? (
+          {falhou && disponiveis === null ? (
+            <ErroAoCarregar oque="os equipamentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
+          ) : disponiveis === null ? (
             <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipamentos…</p>
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">

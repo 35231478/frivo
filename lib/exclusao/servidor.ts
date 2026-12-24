@@ -4,6 +4,8 @@ import { consultasPara, contarVinculos, type ConsultaVinculo } from "@/lib/cadas
 import { impactoColaborador } from "@/lib/inativacao-server";
 import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server";
 import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
+import { desfazerRecebimentos, ErroRecebimento, recebimentosValendo } from "@/lib/compras/recebimento-server";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { TIPOS_EXCLUIVEIS, type PreviaExclusao, type TipoExcluivel } from "@/lib/exclusao/tipos";
 
@@ -26,12 +28,18 @@ interface Def {
   extras?: readonly ConsultaVinculo[];
   nome: (r: Linha) => string;
   /** O que impede pela situação do próprio registro */
-  trava?: (r: Linha, tx: Tx) => Promise<string | null> | string | null;
+  trava?: (r: Linha, tx: Tx, ator: AtorExclusao) => Promise<string | null> | string | null;
   /** Partes que o banco não leva junto (Restrict) */
-  antes?: (id: string, tx: Tx) => Promise<unknown>;
+  antes?: (id: string, tx: Tx, ator: AtorExclusao) => Promise<unknown>;
+  /** O que a exclusão desfaz junto, para a pergunta (null = nada) */
+  leva?: (r: Linha, tx: Tx) => Promise<string | null>;
 }
 
 const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
+
+/** A compra tem recebimento sem NF valendo (nada disso muda se já foi devolvido) */
+const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
+  recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
 
 const DEFS: Record<TipoExcluivel, Def> = {
   contrato: {
@@ -96,9 +104,20 @@ const DEFS: Record<TipoExcluivel, Def> = {
   },
   "regra-comissao": { modelo: "ComissaoRegra", tabela: "comissao_regras", nome: () => "" },
   "pedido-compra": {
-    modelo: "PedidoCompraInterno", tabela: "pedidos_compra_interno", nome: texto("numero"), partes: ["PedidoCompraEvento", "PedidoCompraItem"],
+    modelo: "PedidoCompraInterno", tabela: "pedidos_compra_interno", nome: texto("numero"), partes: ["PedidoCompraEvento", "PedidoCompraItem", "PedidoCompraRecebimento", "PedidoCompraAnexo"],
     extras: [{ modelo: "PedidoCompraEvento", where: (id) => ({ pedidoId: id, tipo: { startsWith: "ENVIADO" } }) }],
-    trava: (r) => (["CONCLUIDO", "ENTREGUE", "PARCIAL"].includes(String(r.status)) ? "Pedido concluído ou recebido em parte não se exclui." : null),
+    // Como no Conta Azul, a compra recebida sai com a entrada no estoque e as contas a pagar. Pela NF, a nota manda: desvincule antes
+    trava: async (r, tx, ator) => {
+      if (!["CONCLUIDO", "ENTREGUE", "PARCIAL"].includes(String(r.status))) return null;
+      if (!(await recebidaSemNf(r.id, tx))) return "Compra sem recebimento lançado. Reabra antes de excluir.";
+      // Desfazer estoque e contas é de quem recebe a compra, e não de quem só pediu
+      return pode(ator.permissoes as Permissoes, "compras", "gerenciar", ator.role) ? null : "Compra já recebida: a exclusão pede a permissão Compras › Gerenciar.";
+    },
+    leva: async (r, tx) => ((await recebidaSemNf(r.id, tx)) ? "a entrada no estoque e as contas a pagar" : null),
+    antes: async (id, tx, ator) => {
+      const numero = (await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { numero: true } })).numero;
+      await desfazerRecebimentos(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída`, refaz: false });
+    },
   },
 };
 
@@ -116,11 +135,11 @@ export const consultasDoTipo = (tipo: TipoExcluivel): ConsultaVinculo[] => {
   return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.extras ?? [])];
 };
 
-async function motivoParaNao(tipo: TipoExcluivel, r: Linha, tx: Tx): Promise<string | null> {
+async function motivoParaNao(tipo: TipoExcluivel, r: Linha, tx: Tx, ator: AtorExclusao): Promise<string | null> {
   const meta = TIPOS_EXCLUIVEIS[tipo];
   const usos = await contarVinculos(consultasDoTipo(tipo), r.id, tx);
   if (usos.length) return `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar da rotina, ${meta.saida}.`;
-  return (await DEFS[tipo].trava?.(r, tx)) ?? null;
+  return (await DEFS[tipo].trava?.(r, tx, ator)) ?? null;
 }
 
 /** O registro da empresa, com a permissão conferida (o pedido de compra tem regra própria: quem pediu também mexe) */
@@ -129,10 +148,10 @@ async function obter(tipo: TipoExcluivel, id: string, ator: AtorExclusao, db: Tx
   const permitido = pode(ator.permissoes as Permissoes, meta.modulo, meta.acao, ator.role)
     // o modelo de checklist de veículo também é de quem gerencia Veículos (a mesma regra de criar e editar)
     || (tipo === "checklist-veiculo" && pode(ator.permissoes as Permissoes, "veiculos", "gerenciar", ator.role));
-  if (!permitido && tipo !== "pedido-compra") return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  if (!permitido && tipo !== "pedido-compra") return { ok: false, status: 403, erro: "Sem permissão para esta ação. Fale com o administrador." };
   const r = await delegate(DEFS[tipo].modelo, db).findFirst({ where: { id, empresaId: ator.empresaId } });
-  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
-  if (!permitido && !podeEditarPedido(ator as UsuarioPedido, r as never)) return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  if (!r) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
+  if (!permitido && !podeEditarPedido(ator as UsuarioPedido, r as never)) return { ok: false, status: 403, erro: "Sem permissão para esta ação. Fale com o administrador." };
   return r;
 }
 const ehFalha = (x: Linha | Falha): x is Falha => x.ok === false;
@@ -141,8 +160,9 @@ const ehFalha = (x: Linha | Falha): x is Falha => x.ok === false;
 export async function previaExclusao(tipo: TipoExcluivel, id: string, ator: AtorExclusao): Promise<{ ok: true; previa: PreviaExclusao } | Falha> {
   const r = await obter(tipo, id, ator, prisma);
   if (ehFalha(r)) return r;
-  const motivo = await motivoParaNao(tipo, r, prisma as unknown as Tx);
-  return { ok: true, previa: { podeExcluir: !motivo, motivo } };
+  const motivo = await motivoParaNao(tipo, r, prisma as unknown as Tx, ator);
+  const leva = motivo ? null : await DEFS[tipo].leva?.(r, prisma as unknown as Tx);
+  return { ok: true, previa: { podeExcluir: !motivo, motivo, ...(leva && { leva }) } };
 }
 
 export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: AtorExclusao): Promise<{ ok: true } | Falha> {
@@ -157,9 +177,9 @@ export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: Ato
       await tx.$queryRawUnsafe(`SELECT id FROM "${def.tabela}" WHERE id = $1 AND empresa_id = $2 FOR UPDATE`, id, ator.empresaId);
       const r = await obter(tipo, id, ator, tx);
       if (ehFalha(r)) return r;
-      const motivo = await motivoParaNao(tipo, r, tx);
+      const motivo = await motivoParaNao(tipo, r, tx, ator);
       if (motivo) return { ok: false as const, status: 409, erro: motivo };
-      await def.antes?.(id, tx);
+      await def.antes?.(id, tx, ator);
       await delegate(def.modelo, tx).delete({ where: { id } });
       await tx.empresaEvento.create({ data: {
         empresaId: ator.empresaId, usuarioId: ator.id, tipo: "REGISTRO_EXCLUIDO",
@@ -168,6 +188,8 @@ export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: Ato
       return { ok: true as const };
     }, { timeout: 20_000 });
   } catch (e) {
+    // A conta paga ou a devolução feita impedem desfazer: o motivo vem pronto
+    if (e instanceof ErroRecebimento || e instanceof ErroMesFechado) return { ok: false, status: e.status, erro: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(e.code))
       return { ok: false, status: 409, erro: `Em uso. Para tirar da rotina, ${TIPOS_EXCLUIVEIS[tipo].saida}.` };
     throw e;

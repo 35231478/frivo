@@ -56,7 +56,7 @@ export function ResumoDaOs({ os }: { os: any }) {
     try {
       const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "refazer" }) });
       const d: Resposta = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo. Tente de novo."); return; }
       aplicar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
@@ -66,20 +66,20 @@ export function ResumoDaOs({ os }: { os: any }) {
     try {
       const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: rascunho }) });
       const d: Resposta = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo. Tente de novo."); return; }
       aplicar(d); setEditando(false);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const texto = resumo?.trim() ? resumo : resumoProvisorio(os);
   if (!texto && !gerando && !editando) return null;
-  const longo = !!texto && (texto.length > 320 || texto.split("\n").length > 4);
+  const longo = !!texto && (texto.length > 240 || texto.split("\n").length > 3);
   // A IA ainda não respondeu e não há resumo gravado: o carregamento discreto
   const carregando = gerando && !resumo;
 
   return (
-    <section className="rounded-card bg-acento-claro p-5" aria-busy={carregando} data-resumo-os data-resumo-ia={resumo ? (editado ? "editado" : "ia") : "provisorio"}>
-      <div className="relative mb-3 flex items-center justify-center">
+    <section className="rounded-card bg-acento-claro px-5 py-4" aria-busy={carregando} data-resumo-os data-resumo-ia={resumo ? (editado ? "editado" : "ia") : "provisorio"}>
+      <div className="relative mb-2 flex items-center justify-center">
         <h2 className="flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
           Resumo da OS
         </h2>
@@ -125,11 +125,11 @@ export function ResumoDaOs({ os }: { os: any }) {
               <div className="h-3 w-2/3 rounded bg-white/80" aria-hidden />
             </div>
           )}
-          {texto && <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4", carregando && "opacity-60")}
+          {texto && <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-3", carregando && "opacity-60")}
             data-resumo-texto data-resumo-carregando={carregando || undefined}>{texto}</p>}
           {longo && (
             <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
-              className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
+              className="mt-2 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
               {aberto ? <>Mostrar menos <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Mostrar mais <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
             </button>
           )}

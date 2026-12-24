@@ -10,7 +10,7 @@ import { ErroDesempenho, type Ator } from "./erros";
 import { garantirDesempenho } from "./servidor";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
-export const MSG_PREMIACAO_NAO_ENCONTRADA = "Premiação não encontrada.";
+export const MSG_PREMIACAO_NAO_ENCONTRADA = "Premiação não encontrada. Atualize a página.";
 
 export interface PremiacaoNaLista { id: string; competencia: string; titulo: string; descricao: string | null; perfilId: string | null; perfil: string | null; temImagem: boolean }
 
@@ -31,7 +31,7 @@ export async function listarPremiacoes(empresaId: string, competencia?: string |
 
 async function perfilValido(empresaId: string, perfilId: string | null) {
   if (!perfilId) return;
-  if (!(await prisma.desempenhoPerfil.findFirst({ where: { id: perfilId, empresaId }, select: { id: true } }))) throw new ErroDesempenho("Grupo do ranking não encontrado.", 404);
+  if (!(await prisma.desempenhoPerfil.findFirst({ where: { id: perfilId, empresaId }, select: { id: true } }))) throw new ErroDesempenho("Grupo do ranking não encontrado. Atualize a página.", 404);
 }
 
 export async function criarPremiacao(ator: Ator, d: z.infer<typeof premiacaoSchema>) {
@@ -77,6 +77,6 @@ export const CABECALHOS_IMAGEM_PREMIACAO = { "X-Content-Type-Options": "nosniff"
 
 /** Data URL → bytes e tipo, para responder como imagem. */
 export function bytesDaImagem(dataUrl: string): { tipo: string; bytes: Buffer } | null {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl);
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
   return m ? { tipo: m[1], bytes: Buffer.from(m[2], "base64") } : null;
 }

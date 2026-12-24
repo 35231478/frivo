@@ -451,6 +451,26 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     expect(tela.json.linhas.find((l: any) => l.contratoId === d.id).execucao.nf).toEqual({ numero: "555", situacao: "MANUAL" });
   });
 
+  it("Itaú sem resposta (o boleto pode ter saído): vira pendência, nenhuma rodada emite outro sozinha; só o \"Tentar de novo\"", async () => {
+    em("2026-11-10T11:23:00.000Z");
+    const f = await criar({ emitirNfseAuto: false });
+    await rodar();
+    const { textoPodeTerSaido } = await import("@/lib/bancos/itau");
+    inter.falha = `O Itaú não respondeu em 20 s. ${textoPodeTerSaido("00000012")}`;
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: (await execucao(f.id)).medicaoId }, { acao: "REGISTRAR_NF", nfNumero: "602" })).status).toBe(200);
+    await rodar();
+    let ex = await execucao(f.id);
+    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", expect.stringMatching(/nosso número 00000012\.\) Depois, use "Tentar de novo"\.$/)]);
+    inter.falha = null; // o banco voltou, mas ninguém conferiu ainda
+    const n = inter.n;
+    em("2026-11-11T11:23:00.000Z"); await rodar();
+    em("2026-11-12T11:23:00.000Z"); await rodar();
+    expect([inter.n, (await execucao(f.id)).situacao]).toEqual([n, "PENDENCIA"]);
+    await chamar("faturamento-contratos/[id]/tentar", "POST", { id: ex.id });
+    ex = await execucao(f.id);
+    expect([inter.n, ex.situacao]).toEqual([n + 1, "CONCLUIDA"]);
+  });
+
   it("boleto: Inter desligado = pendência; Inter fora = 3 tentativas (1/dia) e FALHA; conta em perda fica de fora", async () => {
     em("2026-11-10T11:23:00.000Z");
     const f = await criar({ emitirNfseAuto: false });
@@ -491,7 +511,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     await rodar();
     let ex = await execucao(g.id);
     const [conta] = await contasDo(g.id);
-    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", `Boleto emitido, mas o e-mail não saiu (${conta.numero}: Destinatário sem e-mail.). Mande pela conta a receber ou use "Tentar de novo".`]);
+    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", `Boleto emitido, mas o e-mail não saiu (${conta.numero}: Destinatário sem e-mail.). Envie pela conta a receber ou use "Tentar de novo".`]);
     expect(inter.n - nInter).toBe(1);
     // A rodada seguinte não reenvia sozinha, e a pendência continua (não vira "Concluída" sem o e-mail)
     em("2026-11-11T11:23:00.000Z"); await rodar();

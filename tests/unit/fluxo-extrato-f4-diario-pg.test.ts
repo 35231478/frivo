@@ -123,15 +123,15 @@ describe.skipIf(!URL_PG)("F4: o fluxo de caixa diário (PostgreSQL real)", () =>
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("fluxo-de-caixa-2026-12.csv");
     const csv = await res.text();
-    expect(csv).toContain('"Data";"Recebimentos";"Pagamentos";"Transferências (entrada)";"Transferências (saída)";"Saldo final"');
-    expect(csv).toContain('"09/12/2026";"0,00";"0,00";"200,00";"-200,00";"1800,00"');
-    expect(csv).toContain('"Total";"1200,00";"-250,00";"200,00";"-200,00";"2450,00"');
+    expect(csv).toContain("Data;Recebimentos;Pagamentos;Transferências (entrada);Transferências (saída);Saldo final");
+    expect(csv).toContain("09/12/2026;0,00;0,00;200,00;-200,00;1800,00");
+    expect(csv).toContain("Total;1200,00;-250,00;200,00;-200,00;2450,00");
     expect(csv).not.toContain("7777");
 
     const { default: Imprimir } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/imprimir/page");
     const pdf = sp(renderToStaticMarkup(await Imprimir({ searchParams: Promise.resolve({ mes: "2026-12" }) })));
     expect(pdf).toContain("Clima Total");
-    expect(pdf).toContain("Conta: <strong class=\"text-ink\">Todas</strong>");
+    expect(pdf.replace(/<[^>]+>/g, "")).toContain("Conta Todas");
     expect(pdf).toContain("R$ 2.450,00");
   });
 

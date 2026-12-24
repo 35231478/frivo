@@ -16,8 +16,9 @@ import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } 
 import {
   DIAS_BUSCA, ehAberto, MSG_BOLETO_AO_CONCILIAR, situacaoDoCandidato, somarDias, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
-import { avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
+import { avisoForaDoPeriodo, avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
 import { contaDaRevisao, revisaoInicial, revisaoMexida, REVISAO_VAZIA, type CamposRevisao } from "@/lib/financeiro/conciliacao-revisar";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const br = (dia: string | null | undefined) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "—");
 const semMoeda = (v: number) => formatarMoeda(v).replace("R$", "").trim();
@@ -56,6 +57,8 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const [ordem, setOrdem] = useState<OrdemBusca | null>(null);
   const [lista, setLista] = useState<CandidatoFrivo[] | null>(null);
   const [total, setTotal] = useState(0);
+  // As contas em aberto com o mesmo valor que o período não mostra (a atrasada paga agora)
+  const [fora, setFora] = useState<CandidatoFrivo[]>([]);
   const [erro, setErro] = useState("");
   // Os escolhidos ficam guardados inteiros: mudar o filtro não tira o que já foi marcado
   const [sel, setSel] = useState<Map<string, CandidatoFrivo>>(new Map());
@@ -69,7 +72,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const daLinha = useCallback((l: LinhaBanco) => ({ de: somarDias(l.dia, -DIAS_BUSCA), ate: somarDias(l.dia, DIAS_BUSCA) }), []);
   useEffect(() => {
     if (!linha) return;
-    setParams(daLinha(linha)); setQ(""); setContaId(""); setSituacao(""); setMaisFiltros(false); setOrdem(null); setLista(null); setErro("");
+    setParams(daLinha(linha)); setQ(""); setContaId(""); setSituacao(""); setMaisFiltros(false); setOrdem(null); setLista(null); setFora([]); setErro("");
     setSel(new Map()); setRevisoes({}); setRevisando(false); setNovo(null); setAMarcar(escolher);
   }, [linha, escolher, daLinha]);
 
@@ -87,8 +90,8 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/buscar?${u}`, { cache: "no-store" });
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar."); return; }
-        setLista(d.candidatos); setTotal(d.total ?? d.candidatos.length);
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar. Tente de novo."); return; }
+        setLista(d.candidatos); setTotal(d.total ?? d.candidatos.length); setFora(d.fora ?? []);
       } catch { if (vivo) setErro("Sem conexão. Tente de novo."); }
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
@@ -103,6 +106,11 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const vistos = useMemo(() => ordenarBusca(lista ?? [], ordem), [lista, ordem]);
   if (!linha) return null;
 
+  /** Mostra as de fora do período: abre o período do vencimento mais distante até a data do banco */
+  const verFora = () => {
+    const datas = fora.map((c) => c.vencimento ?? c.dia).concat(linha.dia).sort();
+    setParams({ de: datas[0], ate: datas[datas.length - 1] });
+  };
   const entrada = linha.valor > 0;
   const lanca = entrada ? podeLancar.entrada : podeLancar.saida;
   const outra = (c: CandidatoFrivo) => deOutraConta(c, conta.id);
@@ -143,7 +151,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         body: JSON.stringify({ chaves: escolhidos.map((c) => c.chave), ...(mexidas.length && { revisoes: mexidas }), ...(deOutras && { trazerDeOutraConta: true }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       // Alguma conta escolhida ainda tem boleto valendo no banco: o lembrete vai junto
       const boleto = escolhidos.some(temBoletoEmitido);
       toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
@@ -163,7 +171,9 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const colunas: { id: ColunaBusca; rotulo: string }[] = [
     { id: "vencimento", rotulo: "Vencimento" }, { id: "baixadoEm", rotulo: baixado }, { id: "descricao", rotulo: "Descrição" }, { id: "conta", rotulo: "Conta" },
   ];
-  const vazio = lista === null ? "Carregando…" : "Nenhum lançamento do Frivo com esses filtros.";
+  const vazio = lista === null
+    ? !erro && <p className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</p>
+    : <SemResultado compacto periodo frase="Nenhum lançamento do Frivo com estes filtros." onLimpar={limpar} />;
   const nomeDaConta = (c: CandidatoFrivo) => (c.origem === "TRANSFERENCIA" ? conta.nome : c.contaNome ?? (c.contaBancariaId === conta.id ? conta.nome : "(Em branco)"));
   const seloOutra = (c: CandidatoFrivo) => outra(c) && !!c.contaBancariaId && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-medium text-atencao-texto" data-outra-conta>Outra conta</span>;
   const titulo = (id: ColunaBusca, rotulo: string, classe?: string) => {
@@ -225,18 +235,24 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
             <Button size="sm" className="h-9 sm:ml-auto" onClick={abrirNovo} disabled={!lanca} title={lanca ? undefined : entrada ? SEM_PERMISSAO_RECEITA_CONCILIACAO : SEM_PERMISSAO_DESPESA_CONCILIACAO} data-buscar-novo><Plus className="w-4 h-4" />{entrada ? "Nova receita" : "Nova despesa"}</Button>
           </div>
           {(maisFiltros || situacao) && (
-            <div className="flex flex-wrap gap-2 border-t border-surface-linha px-4 py-3" role="group" aria-label="Tipo de lançamento" data-buscar-situacao>
+            <div className="flex flex-wrap gap-2 border-t border-surface-linha px-4 py-3" role="group" aria-label="Tipo de movimentação" data-buscar-situacao>
               {rotulosSituacaoBusca(entrada).map((o) => (
                 <button key={o.v} type="button" aria-pressed={situacao === o.v} onClick={() => setSituacao(o.v)} data-situacao={o.v || "TODOS"}
                   className={cn("rounded-full border px-3 py-1 text-sm", situacao === o.v ? "border-primary-600 bg-primary-50 font-semibold text-primary-700" : "border-surface-border text-ink hover:bg-surface-alt")}>{o.l}</button>
               ))}
             </div>
           )}
-          {erro && <p className="px-4 pb-3 text-sm text-atrasado" role="alert">{erro}</p>}
+          {erro && <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => setVersao((n) => n + 1)} />}
+          {fora.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-atencao/40 bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" role="status" data-fora-do-periodo={fora.length}>
+              <span>{avisoForaDoPeriodo(fora.length)}</span>
+              <button type="button" onClick={verFora} className="font-semibold underline underline-offset-2 max-sm:min-h-11" data-ver-fora>Mostrar na lista</button>
+            </div>
+          )}
 
           {/* Celular: um cartão por lançamento, com a caixa, as datas, a situação e o valor à vista */}
           <ul className="sm:hidden border-t border-surface-border divide-y divide-surface-border" data-lista-buscar-celular>
-            {!vistos.length ? <li className="px-3 py-6 text-center text-sm text-ink-muted">{vazio}</li>
+            {!vistos.length ? <li>{vazio}</li>
               : vistos.map((c) => {
                 const s = situacaoDoCandidato(c, hoje);
                 const marcado = sel.has(c.chave), nao = motivo(c);
@@ -270,7 +286,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
               </thead>
               <tbody>
                 {!vistos.length ? (
-                  <tr><td colSpan={7} className="px-3 py-8 text-center text-ink-muted" data-buscar-vazio>{vazio}</td></tr>
+                  <tr><td colSpan={7} data-buscar-vazio>{vazio}</td></tr>
                 ) : vistos.map((c) => {
                   const s = situacaoDoCandidato(c, hoje);
                   const marcado = sel.has(c.chave), nao = motivo(c);

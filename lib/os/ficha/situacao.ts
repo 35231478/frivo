@@ -213,6 +213,8 @@ interface OsParaSituacao {
   medicoes?: { status: string; criadoEm?: Data | null }[];
   fatura?: { criadoEm?: Data | null } | null;
   nadaACobrar?: boolean;
+  /** Contrato com cobrança à parte: materiais de campo conferidos que ainda esperam o "Faturar materiais" */
+  materiaisAFaturar?: number;
   aoVivoDesde?: Data | null;
   aceite?: { situacao: string; ressalva?: string | null } | null;
   conferencia?: { situacao: "NAO_SE_APLICA" | "A_CONFERIR" | "CONFERIDA" } | null;
@@ -260,7 +262,7 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
     concluidaEm: conclusoes.length ? new Date(Math.max(...conclusoes)) : null,
     aceite: ctx.aceite,
     comRessalva: temRessalva(os.aceite),
-    faltaFaturar: ctx.estagio === "CONCLUIDA" && ctx.temFinanceiro && !os.fatura && !os.nadaACobrar,
+    faltaFaturar: ctx.estagio === "CONCLUIDA" && ctx.temFinanceiro && !os.fatura && (!os.nadaACobrar || !!os.materiaisAFaturar),
     conferencia: os.conferencia?.situacao,
     faturadaEm,
     pagamento: ctx.verFinanceiro && ctx.temFinanceiro ? ctx.pagamento : null,

@@ -2,6 +2,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
+import { registrarAlteracaoLocal } from "@/lib/localizacoes/alteracoes-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/validations";
@@ -26,7 +27,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { _count: { select: { equipamentos: true } } },
   });
-  if (!unidade) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!unidade) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(unidade);
 }
 
@@ -38,7 +39,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.unidade.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
 
@@ -52,6 +53,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       prisma.unidade.update({ where: { id }, data: { principal: true } }),
     ]);
     const atualizado = await prisma.unidade.findUnique({ where: { id } });
+    await registrarAlteracaoLocal(id, "ATUALIZADO", session.user!, existente, { principal: true });
     return NextResponse.json(atualizado);
   }
 
@@ -80,6 +82,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     return u;
   });
+  await registrarAlteracaoLocal(id, "ATUALIZADO", session.user!, existente, atualizado);
   return NextResponse.json(atualizado);
 }
 
@@ -94,21 +97,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
 
-  const existente = await prisma.unidade.findFirst({ where: { id, empresaId }, select: { id: true, cidade: true, estado: true } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  const existente = await prisma.unidade.findFirst({ where: { id, empresaId } });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   // Reativar (botão padrão dos cadastros): { ativo: true } — o endereço volta às listas e seletores
   if (body?.ativo === true) {
     const reativado = await prisma.unidade.update({ where: { id }, data: { ativo: true } });
+    if (!existente.ativo) await registrarAlteracaoLocal(id, "DESARQUIVADO", guard.session.user!, existente, { ativo: true });
     return NextResponse.json(reativado);
   }
   const parsed = unidadeContextoSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const dados = dadosParciais(parsed.data);
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
   // Mudou a cidade ou a UF: o código IBGE acompanha (o que não veio é o que está gravado)
   const atualizado = await prisma.unidade.update({ where: { id }, data: await comCodigoIbge(dados, existente) });
+  await registrarAlteracaoLocal(id, "ATUALIZADO", guard.session.user!, existente, atualizado);
   return NextResponse.json(atualizado);
 }
 
@@ -120,13 +125,14 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.unidade.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // A mesma regra do modal (GET …/impacto): principal e equipamentos ativos bloqueiam; o resto só avisa
   const impacto = await impactoEndereco(id, empresaId);
   if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
 
   await prisma.unidade.update({ where: { id }, data: { ativo: false } });
+  await registrarAlteracaoLocal(id, "ARQUIVADO", session.user!, existente, { ativo: false });
   await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "CLIENTE", acao: "Excluiu o endereço do cliente", nome: existente.nome });
   return NextResponse.json({ ok: true });
 }

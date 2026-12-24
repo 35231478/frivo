@@ -10,6 +10,8 @@ import { aplicarVencimentos, avisoSomaParcelas, igualANf, MAX_PARCELAS, redistri
 import type { FormaPagamentoConta, PagamentoNfe } from "@/lib/compras/nfe";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
+import { DICA_GERAR_FINANCEIRO } from "@/components/compras/pagamento-compra";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 
@@ -18,6 +20,8 @@ export interface FinanceiroNota {
   categoriaId: string | null;
   centroCustoId: string | null;
   formaPagamento: FormaPagamentoConta | null;
+  /** Lançar cria as contas a pagar (padrão); false = só a entrada no estoque */
+  gerarFinanceiro: boolean;
   /** as parcelas do rascunho (ou, sem rascunho, as da NF) */
   parcelas: ParcelaRascunho[];
   /** as que vieram na NF (duplicatas; sem duplicata, à vista) — "voltar ao que veio na NF" */
@@ -32,13 +36,13 @@ export interface FinanceiroNota {
 }
 
 export interface ParcelaUi { duplicata: string | null; vencimento: string; valorTxt: string; boleto: string }
-export interface FinanceiroUi { categoriaId: string; centroCustoId: string; forma: string; parcelas: ParcelaUi[] }
+export interface FinanceiroUi { categoriaId: string; centroCustoId: string; forma: string; gerar: boolean; parcelas: ParcelaUi[] }
 
 const valorBr = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const paraUi = (ps: ParcelaRascunho[]): ParcelaUi[] => ps.map((p) => ({ duplicata: p.duplicata, vencimento: p.vencimento, valorTxt: valorBr(p.valor), boleto: p.boleto ?? "" }));
 
 export function financeiroInicial(f: FinanceiroNota): FinanceiroUi {
-  return { categoriaId: f.categoriaId ?? "", centroCustoId: f.centroCustoId ?? "", forma: f.formaPagamento ?? "", parcelas: paraUi(f.parcelas) };
+  return { categoriaId: f.categoriaId ?? "", centroCustoId: f.centroCustoId ?? "", forma: f.formaPagamento ?? "", gerar: f.gerarFinanceiro !== false, parcelas: paraUi(f.parcelas) };
 }
 
 /** As parcelas da tela conferidas (valor, vencimento e boleto); o 1º problema vira a mensagem. */
@@ -61,12 +65,14 @@ export function parcelasDoUi(ps: ParcelaUi[]): { ok: true; parcelas: ParcelaRasc
 
 /** Corpo "financeiro" do salvar/lançar: parcelas iguais às da NF e sem boleto = null (seguem a NF). */
 export function corpoFinanceiro(v: FinanceiroUi, nota: FinanceiroNota): { ok: true; corpo: Record<string, unknown> } | { ok: false; erro: string } {
+  // Sem gerar as contas, as parcelas da tela não valem (nem são conferidas): fica só a escolha
+  if (!v.gerar) return { ok: true, corpo: { gerarFinanceiro: false } };
   const ps = parcelasDoUi(v.parcelas);
   if (!ps.ok) return ps;
   const comoNaNf = igualANf(ps.parcelas, nota.parcelasNf) && ps.parcelas.every((p) => !p.boleto);
   return {
     ok: true,
-    corpo: { categoriaId: v.categoriaId || null, centroCustoId: v.centroCustoId || null, formaPagamento: v.forma || null, parcelas: comoNaNf ? null : ps.parcelas },
+    corpo: { categoriaId: v.categoriaId || null, centroCustoId: v.centroCustoId || null, formaPagamento: v.forma || null, gerarFinanceiro: true, parcelas: comoNaNf ? null : ps.parcelas },
   };
 }
 
@@ -81,8 +87,10 @@ const INTERVALOS: { valor: string; rotulo: string }[] = [
  * (redistribui o valor da nota), vencimento de cada uma ou de todas de uma vez, valores e o boleto de
  * cada parcela. Soma diferente do valor da nota: só avisa.
  */
-export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
+export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar, cancelada = false }: {
   nota: FinanceiroNota; valor: FinanceiroUi; onChange: (v: FinanceiroUi) => void; podeEditar: boolean;
+  /** Cancelada pelo emitente: travado por isso, e não por falta de permissão */
+  cancelada?: boolean;
 }) {
   const [qtdTxt, setQtdTxt] = useState(String(valor.parcelas.length));
   const [primeiro, setPrimeiro] = useState(valor.parcelas[0]?.vencimento ?? nota.hoje);
@@ -124,8 +132,12 @@ export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
     <div className="card overflow-hidden" data-financeiro-nota>
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2">
         <Wallet className="w-4 h-4 text-primary-600" />
-        <p className="text-sm font-semibold text-ink">Lançamento financeiro <span className="font-normal text-ink-muted">· vira conta a pagar ao confirmar</span></p>
+        <p className="text-sm font-semibold text-ink">Lançamento financeiro</p>
+        <div className="ml-auto" data-gerar-financeiro={valor.gerar ? "sim" : "nao"}>
+          <ToggleSwitch checked={valor.gerar} onChange={(gerar) => set({ gerar })} label="Gerar financeiro" dica={DICA_GERAR_FINANCEIRO} disabled={!podeEditar} />
+        </div>
       </div>
+      {valor.gerar && (<>
       <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <label className="block text-sm">
           <span className="text-xs font-semibold text-ink">Categoria</span>
@@ -217,7 +229,8 @@ export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
           )}
         </div>
       </div>
-      {!podeEditar && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Financeiro › fluxo de caixa.</p>}
+      </>)}
+      {!podeEditar && !cancelada && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Financeiro › fluxo de caixa.</p>}
     </div>
   );
 }

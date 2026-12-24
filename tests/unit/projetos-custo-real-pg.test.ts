@@ -214,12 +214,12 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     // Obra de outra empresa
     const obraB = await prisma.projeto.create({ data: { empresaId: "e2", numero: "OBR-1", titulo: "B (fictícia)", clienteId: "c2" } });
     const r = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "X", valorTotal: 10, projetoId: obraB.id } });
-    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Obra não encontrada." }]);
+    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Obra não encontrada. Atualize a página." }]);
     // A conta da nota de compra não leva obra (a nota já conta)
     const daNota = await prisma.contaPagar.findFirst({ where: { numero: "CP-NF-1" } });
     await prisma.contaPagar.update({ where: { id: daNota.id }, data: { projetoId: null } });
     const n = await chamar("conta", "PUT", { id: daNota.id, corpo: { projetoId: obra } });
-    expect([n.status, n.json.campos]).toEqual([400, { projetoId: "Esta conta já entra no custo da obra pela nota de compra, pela despesa de campo ou pelas horas." }]);
+    expect([n.status, n.json.campos]).toEqual([400, { projetoId: "Esta conta já entra no custo da obra pela compra, pela despesa de campo ou pelas horas." }]);
     // Obra inativa: escolha nova recusada
     await prisma.projeto.update({ where: { id: obra }, data: { ativo: false } });
     const i = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "Y", valorTotal: 10, projetoId: obra } });
@@ -237,6 +237,61 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
       ["tubo", false, 50, 0], ["fita", true, 0, 2], ["texto:abraçadeira nylon", true, 0, 6],
     ]);
     expect(m.linhas[2].etapas.map((e: any) => e.nome)).toEqual(["Rede frigorígena"]);
+  });
+
+  it("a compra da obra recebida SEM NOTA: sai do a caminho, conta no custo (fora do estoque) com o frete, e a conta dela não conta de novo", async () => {
+    const pedido = await prisma.pedidoCompraInterno.create({ data: {
+      empresaId: "e1", numero: "PC-901", status: "COTANDO", projetoId: obra, fornecedorId: "f1", solicitanteId: "uA", dataCompra: new Date("2027-01-12T00:00:00Z"),
+      itens: { create: [
+        { descricao: "Gás R-410A (fictício)", quantidade: 10, unidade: "kg", produtoId: "gas", valorEstimado: 50 },
+        { descricao: "Tubo de cobre 1/4 (fictício)", quantidade: 20, unidade: "m", produtoId: "tubo", valorEstimado: 12 },
+      ] },
+    }, include: { itens: true } });
+    const item = (produtoId: string) => pedido.itens.find((i: any) => i.produtoId === produtoId).id as string;
+    const { receberPedido } = await import("@/lib/compras/recebimento-server");
+    // Chegam 4 kg de gás a R$ 50,00 (não controla estoque) e 20 m de tubo a R$ 10,00 (entra no estoque), com R$ 40,00 de frete:
+    // metade do frete para cada (200,00 e 200,00) → gás 220,00; tubo 220,00
+    const r = await receberPedido({ empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, corpo: {
+      itens: [{ pedidoItemId: item("gas"), quantidade: 4, valorUnitario: 50 }, { pedidoItemId: item("tubo"), quantidade: 20, valorUnitario: 10 }],
+      frete: 40, parcelas: 1, intervalo: 30, primeiroVencimento: "2027-02-10",
+    } as never });
+    expect(r.contas.map((c) => c.valor)).toEqual([440]);
+    let c = await custo();
+    expect(grupos(c)).toEqual({ MATERIAL: 220, MAO_DE_OBRA: 0, TERCEIROS: 0, INDIRETOS: 0, IMPOSTOS: 0 });
+    expect(c.material).toMatchObject({ estoque: 0, notas: 220 });
+
+    // A conta da compra não leva a obra (contaria de novo), nem a que já tinha a obra gravada conta
+    const conta = await prisma.contaPagar.findFirst({ where: { recebimentoCompraId: r.recebimentoId } });
+    const recusa = await chamar("conta", "PUT", { id: conta.id, corpo: { projetoId: obra } });
+    expect([recusa.status, Object.keys(recusa.json.campos)]).toEqual([400, ["projetoId"]]);
+    await prisma.contaPagar.update({ where: { id: conta.id }, data: { projetoId: obra } });
+    expect((await custo()).total).toBe(220);
+
+    // Materiais: o gás tem 6 kg a caminho e 4 recebidos; o tubo, nada a caminho e 20 recebidos
+    const { movimentosDaObra } = await import("@/lib/projetos/materiais-server");
+    const mov = Object.fromEntries((await movimentosDaObra(prisma, "e1", obra)).movimentos.map((m: any) => [m.produtoId, [m.comprado, m.recebido]]));
+    expect(mov).toEqual({ gas: [6, 4], tubo: [0, 20] });
+
+    // A Margem da obra leva o mesmo custo, no dia da compra
+    const { fontesDaMargem } = await import("@/lib/financeiro/margem-server");
+    const mes = async (de: string, ate: string) => (await fontesDaMargem("e1", { de, ate })).lancamentos.filter((l) => l.obra === obra).map((l) => [l.tipo, l.valor, l.dia]);
+    expect(await mes("2027-01-01", "2027-01-31")).toEqual([["material", 220, "2027-01-12"]]);
+    expect(await mes("2027-02-01", "2027-02-28")).toEqual([]);
+
+    // Com nota é igual: o gás da NF entra no razão (como em produção), ninguém dá baixa dele, e ele conta pela nota
+    const n = await nota("9", "LANCADA", [{ numeroItem: 1, codigoFornecedor: "G", descricaoFornecedor: "GAS", unidade: "kg", quantidade: 2, valorUnitario: 50, valorTotal: 100, produtoId: "gas", projetoId: obra }]);
+    await mover("gas", "ENTRADA", 2, { custoUnitario: 50, origem: "COMPRA", refId: n.id });
+    expect((await custo()).material.notas).toBe(320);
+    // Saiu gás para uma OS da obra: aí ele conta pela saída, e não pelas duas
+    await mover("gas", "SAIDA", 1, { origem: "OS", refId: os1 });
+    expect((await custo()).material).toMatchObject({ estoque: 50, notas: 0 });
+    await prisma.movimentacaoEstoque.deleteMany({ where: { origem: "OS" } });
+    await prisma.notaCompra.deleteMany({ where: { id: n.id } });
+
+    // Devolvido 1 kg: 3 kg × 55,00 = 165,00, e ele volta a faltar
+    await prisma.pedidoCompraRecebimentoItem.updateMany({ where: { pedidoItemId: item("gas") }, data: { quantidadeDevolvida: 1 } });
+    c = await custo();
+    expect(c.total).toBe(165);
   });
 
   it("multiempresa: o custo de uma obra não vê nada de outra empresa", async () => {

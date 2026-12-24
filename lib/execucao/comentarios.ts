@@ -14,6 +14,7 @@ import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { agendarPush, notificarMensagem } from "@/lib/push/eventos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
 import { horaBR } from "@/lib/fuso";
+import { apagarTextoDoAviso } from "@/lib/notificacoes/servidor";
 import { apagarNuncaReferenciado, CACHE_MINIATURA_SEGUNDOS, camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
@@ -277,7 +278,7 @@ async function gravar(a: {
   }
   if (osId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { status: true } });
-    if (!os) return { ok: false, status: 404, erro: "OS não encontrada" };
+    if (!os) return { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
     if (somenteLeitura(os.status)) return { ok: false, status: 409, erro: MSG_OS_CANCELADA };
   }
   const foto = validarFoto(d);
@@ -481,6 +482,7 @@ export async function apagarMensagem(a: { empresaId: string; usuarioId: string; 
       return true;
     });
     if (!apagou && !(await prisma.osComentario.count({ where: { id: m.id, apagadaEm: { not: null } } }))) return { ok: false, status: 409, erro: MSG_APAGAR_NO_RELATORIO };
+    if (apagou) await apagarTextoDoAviso(a.empresaId, m.id, MSG_APAGADA, agora);
     // O arquivo sai do armazenamento só se nada mais aponta para ele (uma falha aqui não desfaz o apagar)
     if (apagou) for (const chave of [m.foto?.chaveArquivo, m.foto?.chaveMiniatura]) if (chave) await apagarNuncaReferenciado(chave).catch(() => false);
   }

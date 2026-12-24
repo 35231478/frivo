@@ -9,6 +9,7 @@ import {
   ROTULO_COBRANCA, ROTULO_FORMA, dataBR, descontoDaFatura, emAberto, reais, rotuloDoCartao, type FormaPagamento, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
 import type { CobrancaTela } from "@/lib/assinatura/servidor";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_COBRANCA: Record<SituacaoCobranca, TomStatus> = { PENDENTE: "previsto", PAGA: "ok", VENCIDA: "atrasado", ESTORNADA: "atencao", CANCELADA: "previsto" };
 const SEGUNDA_VIA: Record<FormaPagamento, string> = { BOLETO: "2ª via do boleto", PIX: "2ª via do Pix", CARTAO: "Pagar com cartão" };
@@ -17,7 +18,8 @@ export const RECORRENCIA = "Mensal";
 export const periodoBR = (p: { de: string | null; ate: string } | null) => (!p ? "–" : p.de ? `${dataBR(p.de)} a ${dataBR(p.ate)}` : `Até ${dataBR(p.ate)}`);
 const formaDe = (c: CobrancaTela) => (c.cartao ? rotuloDoCartao(c.cartao) : c.forma ? ROTULO_FORMA[c.forma] : "–");
 
-type Notas = { estado: "consultando" | "pronto" | "falhou"; links: Record<string, string> };
+type Notas = { estado: "consultando" | "pronto" | "falhou"; links: Record<string, string>; numeros: Record<string, string>; emEmissao: string[] };
+const SEM_NOTAS = { links: {}, numeros: {}, emEmissao: [] };
 
 /** Por que "Baixar nota" está desabilitado (null = há nota). */
 function motivoSemNota(c: CobrancaTela, notas: Notas): string | null {
@@ -25,7 +27,24 @@ function motivoSemNota(c: CobrancaTela, notas: Notas): string | null {
   if (c.situacao !== "PAGA") return "A nota sai depois do pagamento.";
   if (notas.estado === "consultando") return "Consultando a nota.";
   if (notas.estado === "falhou") return "Não foi possível consultar a nota agora.";
+  if (notas.emEmissao.includes(c.id)) return "Nota em emissão.";
   return "Nota ainda não emitida.";
+}
+
+/** A nota na linha do pagamento: o número, com o link do PDF; em emissão; ou um traço. */
+function NotaDaFatura({ c, notas }: { c: CobrancaTela; notas: Notas }) {
+  const url = notas.links[c.id];
+  if (url) {
+    const numero = notas.numeros[c.id];
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline whitespace-nowrap" data-nota-fatura="emitida"
+        aria-label={`Baixar a nota fiscal${numero ? ` nº ${numero}` : ""} da fatura de ${dataBR(c.vencimento)}`}>
+        <FileDown className="w-4 h-4 shrink-0" aria-hidden />{numero ? `Nº ${numero}` : "Baixar nota"}
+      </a>
+    );
+  }
+  if (c.situacao === "PAGA" && notas.emEmissao.includes(c.id)) return <span className="text-ink-muted whitespace-nowrap" data-nota-fatura="em-emissao">Em emissão</span>;
+  return <span className="text-ink-muted" data-nota-fatura="sem">–</span>;
 }
 
 function Acoes({ c, notas, onVer }: { c: CobrancaTela; notas: Notas; onVer: () => void }) {
@@ -48,8 +67,9 @@ function Acoes({ c, notas, onVer }: { c: CobrancaTela; notas: Notas; onVer: () =
 /** Aba Histórico de pagamento: uma linha por fatura, com Ações (ver, baixar a nota, 2ª via). */
 export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] }) {
   const [vendo, setVendo] = useState<CobrancaTela | null>(null);
-  const temPaga = cobrancas.some((c) => c.situacao === "PAGA");
-  const [notas, setNotas] = useState<Notas>({ estado: temPaga ? "consultando" : "pronto", links: {} });
+  const pagas = cobrancas.filter((c) => c.situacao === "PAGA").length;
+  const temPaga = pagas > 0;
+  const [notas, setNotas] = useState<Notas>({ estado: temPaga ? "consultando" : "pronto", ...SEM_NOTAS });
 
   useEffect(() => {
     if (!temPaga) return;
@@ -59,19 +79,19 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
         const r = await fetch("/api/assinatura/notas");
         if (!r.ok) throw new Error();
         const d = await r.json();
-        if (vivo) setNotas({ estado: "pronto", links: d.notas ?? {} });
+        if (vivo) setNotas({ estado: "pronto", links: d.notas ?? {}, numeros: d.numeros ?? {}, emEmissao: d.emEmissao ?? [] });
       } catch {
-        if (vivo) setNotas({ estado: "falhou", links: {} });
+        if (vivo) setNotas({ estado: "falhou", ...SEM_NOTAS });
       }
     })();
     return () => { vivo = false; };
-  }, [temPaga]);
+  }, [temPaga, pagas]); // pagou mais uma com a tela aberta: as notas são lidas de novo
 
   return (
     <section className="bg-white border border-surface-border rounded-card shadow-card" data-faturas>
       <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 py-4 border-b border-surface-border">Histórico de pagamento</h2>
       {cobrancas.length === 0 ? (
-        <p className="px-4 sm:px-5 py-6 text-sm text-ink-muted" data-sem-faturas>Nenhum pagamento ainda.</p>
+        <PrimeiraVez compacto frase="Nenhum pagamento registrado." data-sem-faturas />
       ) : (
         <>
           <div className="hidden lg:block overflow-x-auto p-4 sm:p-5">
@@ -82,6 +102,7 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
                   <th className="px-3 py-2.5 font-medium text-right">Valor</th>
                   <th className="px-3 py-2.5 font-medium text-right">Total</th>
                   <th className="px-3 py-2.5 font-medium">Situação</th>
+                  <th className="px-3 py-2.5 font-medium whitespace-nowrap">Nota fiscal</th>
                   <th className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
@@ -96,6 +117,7 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
                     <td className="px-3 py-3 text-ink-muted tabular-nums text-right whitespace-nowrap">{reais(c.valorCheioCentavos ?? c.valorCentavos)}</td>
                     <td className="px-3 py-3 text-ink font-medium tabular-nums text-right whitespace-nowrap">{reais(c.valorCentavos)}</td>
                     <td className="px-3 py-3"><StatusPill tom={TOM_COBRANCA[c.situacao]} tamanho="sm">{ROTULO_COBRANCA[c.situacao]}</StatusPill></td>
+                    <td className="px-3 py-3"><NotaDaFatura c={c} notas={notas} /></td>
                     <td className="px-3 py-3 text-right"><AcoesComBotao><Acoes c={c} notas={notas} onVer={() => setVendo(c)} /></AcoesComBotao></td>
                   </tr>
                 ))}
@@ -115,6 +137,7 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="font-medium text-ink tabular-nums">{reais(c.valorCentavos)}</span>
                     {desconto && <span className="text-ink-muted tabular-nums"><s>{reais(c.valorCheioCentavos)}</s> · {desconto} de desconto</span>}
+                    {(notas.links[c.id] || notas.emEmissao.includes(c.id)) && <span className="ml-auto inline-flex items-center gap-1"><span className="text-ink-muted">Nota:</span> <NotaDaFatura c={c} notas={notas} /></span>}
                   </div>
                 </li>
               );

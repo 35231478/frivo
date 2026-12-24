@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
 import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { custosNaObra } from "@/lib/compras/custo-na-obra-server";
+import { comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
 import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
@@ -22,13 +22,13 @@ import { juntarFolha, PREFIXO_FOLHA, ROTULO_FOLHA } from "@/lib/financeiro/sigil
 type Db = Prisma.TransactionClient | typeof prisma;
 
 /**
- * A conta a pagar que não leva obra: a da nota de compra, a do reembolso de despesa, a do colaborador (salário) e a da
+ * A conta a pagar que não leva obra: a da nota de compra e a da compra sem nota de um pedido da obra, a do reembolso de despesa, a do colaborador (salário) e a da
  * despesa de campo paga pela empresa (cartão, caixa): essa já entra no custo da obra pela despesa (varredura 22/12: com a
  * obra gravada nela, a despesa contava duas vezes, em "Despesas de campo" e em "Terceiros").
  */
-export const MSG_CONTA_SEM_OBRA = "Esta conta já entra no custo da obra pela nota de compra, pela despesa de campo ou pelas horas.";
-export const contaAceitaObra = (c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }) =>
-  !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
+export const MSG_CONTA_SEM_OBRA = "Esta conta já entra no custo da obra pela compra, pela despesa de campo ou pelas horas.";
+export const contaAceitaObra = (c: { notaCompraId?: string | null; recebimentoCompra?: { pedido: { projetoId: string | null } } | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }) =>
+  !c.notaCompraId && !c.recebimentoCompra?.pedido.projetoId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
 
 /** O custo por hora de cada colaborador (o mesmo cálculo do Custo de pessoal); 0 = sem salário e sem dados de folha */
 export async function custosPorHora(db: Db, empresaId: string, ids: string[]): Promise<Map<string, { nome: string; custoHora: number }>> {
@@ -91,15 +91,13 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
   const osIds = [...obraDaOs.keys()];
   const empurrar = <K extends keyof FontesCustoReal>(obra: string | undefined, k: K, v: FontesCustoReal[K][number]) => { if (obra) (out.get(obra)![k] as FontesCustoReal[K][number][]).push(v); };
 
-  const [saidas, notas, atividades, despesas, contas] = await Promise.all([
+  const [saidas, notas, atividades, despesas, contas, semNota] = await Promise.all([
     // O consumo que saiu do estoque para as OS da obra, cada saída (e estorno) com o custo dela (a mesma regra da Margem)
     movimentosDasOs(db, empresaId, { osIds }),
-    // Os itens das notas lançadas ligados às obras; "passou pelo estoque" = a nota deu entrada deste produto no razão
+    // Os itens das notas lançadas ligados às obras; "passou pelo estoque" = passouPeloEstoque
     db.$queryRaw<{ id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; nota: string; nota_id: string; numero_item: number; passou: boolean }[]>`
       SELECT i.id, i.projeto_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.numero || '/' || n.serie AS nota, n.id AS nota_id, i.numero_item,
-        (i.produto_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
-        )) AS passou
+        ${passouPeloEstoque(empresaId, { ref: Prisma.sql`n.id`, produto: Prisma.sql`i.produto_id`, obra: Prisma.sql`i.projeto_id` })} AS passou
       FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IN (${Prisma.join([...ids])})`,
     osIds.length ? db.atividadeOs.findMany({
@@ -109,9 +107,10 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     osIds.length ? db.despesaCampo.findMany({ where: { empresaId, ordemServicoId: { in: osIds }, status: "APROVADA" }, select: { ordemServicoId: true, valor: true, categoria: true } }) : Promise.resolve([]),
     db.contaPagar.findMany({
       where: { empresaId, projetoId: { in: [...ids] }, status: { not: "CANCELADO" } },
-      select: { id: true, numero: true, descricao: true, valorTotal: true, projetoId: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } } },
+      select: { id: true, numero: true, descricao: true, valorTotal: true, projetoId: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } }, recebimentoCompra: { select: { pedido: { select: { projetoId: true } } } } },
       orderBy: { criadoEm: "asc" },
     }),
+    comprasSemNotaNaObra(db, empresaId, { projetoIds: ids }),
   ]);
 
   // Por OS e produto: a saída líquida e a soma do custo de cada movimento
@@ -133,6 +132,7 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
   }
   const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   for (const [k, n] of notas.entries()) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: custoDosItens[k], passouPeloEstoque: n.passou, nota: n.nota });
+  for (const c of semNota) empurrar(c.projetoId, "notas", { id: c.id, produtoId: c.produtoId, descricao: c.descricao, valor: c.valor, passouPeloEstoque: false, nota: c.compra });
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividades)) {
     for (const h of horas) empurrar(obraDaOs.get(atividade.ordemServicoId), "horas", h);
   }

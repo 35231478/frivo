@@ -7,6 +7,7 @@
  * A cobertura é a mesma do plano (lib/pmoc › situacaoNoPlano): equipamento ativo e do MESMO cliente do plano; o plano
  * publicado, ativo, já começado e ainda não expirado.
  */
+import { chaveDiaCivil } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoNoPlano } from "@/lib/pmoc";
 import { registroCompletoRt } from "@/lib/rt/registro";
@@ -55,7 +56,7 @@ export async function pmocDoEquipamento(
     vigenteAte: dataISO(plano.dataExpiracao)!,
     rtNome: plano.rtNome,
     rtRegistro: registroCompletoRt({ crea: plano.rtCrea, registroUf: plano.responsavelTecnico?.registroUf, rnp: plano.responsavelTecnico?.rnp }),
-    ultima: feita ? dataISO(feita.ordemServico?.dataConclusao ?? feita.dataPrevista) : null,
+    ultima: feita ? (feita.ordemServico?.dataConclusao ? chaveDiaCivil(feita.ordemServico.dataConclusao) : dataISO(feita.dataPrevista)) : null,
     proxima: prevista ? dataISO(prevista.dataPrevista) : null,
   };
 }

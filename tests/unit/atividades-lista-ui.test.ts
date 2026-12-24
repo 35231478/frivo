@@ -68,8 +68,8 @@ describe("o alto da lista de Atividades", () => {
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Atividades");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
-    expect(topo.querySelector('[data-busca-lista] input[aria-label="Pesquisar pelo número da OS"]')).not.toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(topo.querySelector('[data-busca-lista] input[aria-label="Pesquisar atividades"]')).not.toBeNull();
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector("[data-nova-os-atividades]")!.getAttribute("href")).toBe("/ordens/nova");
     expect(topo.querySelector("[data-ver-hoje]")).toBeNull();
     expect(topo.querySelector("[data-colunas-menu]")).toBeNull();
@@ -95,12 +95,49 @@ describe("o alto da lista de Atividades", () => {
     expect(ultimaUrl()).toBe("/atividades?hoje=1");
     await montar("hoje=1&situacao=EM_ANDAMENTO&numero=12&arquivadas=1");
     expect($("[data-tabela-pro] [data-ver-hoje]")!.getAttribute("aria-pressed")).toBe("true");
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Em andamento", "Com as arquivadas", "Agendadas hoje"]);
-    expect($<HTMLInputElement>("[data-busca-lista] input")!.value).toBe("12");
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Identificador: 12", "Situação: Em andamento", "Com as arquivadas", "Agendadas hoje"]);
+    expect($<HTMLInputElement>("[data-busca-lista] input")!.value).toBe(""); // F3: o número é um filtro da gaveta
     await clicar($('[data-tirar-etiqueta="hoje"]'));
     expect(ultimaUrl()).toBe("/atividades?situacao=EM_ANDAMENTO&numero=12&arquivadas=1");
     await clicar($("[data-limpar-filtros]"));
-    expect(ultimaUrl()).toBe("/atividades?numero=12");
+    expect(ultimaUrl()).toBe("/atividades");
+  });
+
+  it("F3: num dia só, o dia fica à vista com o anterior e o próximo; a hora mostra o fim pela duração", async () => {
+    await montar("de=2026-12-20&ate=2026-12-20", { atividades: [{ ...ATV, agendada: "2026-12-20T11:00:00.000Z", semHorario: false, duracaoMin: 90 }] });
+    expect($("[data-dia-da-lista]")!.getAttribute("data-dia-da-lista")).toBe("2026-12-20");
+    expect(txt($("[data-tabela-pro] [data-agendamento]"))).toBe("20/12/2026 08:00 até 09:30");
+    await clicar($("[data-tabela-pro] [data-dia-seguinte]"));
+    expect(ultimaUrl()).toBe("/atividades?de=2026-12-21&ate=2026-12-21");
+    await clicar($("[data-tabela-pro] [data-dia-anterior]"));
+    expect(ultimaUrl()).toBe("/atividades?de=2026-12-19&ate=2026-12-19");
+    await montar("de=2026-12-01&ate=2026-12-31");
+    expect($("[data-dia-da-lista]")).toBeNull();
+  });
+
+  it("num dia só, o endereço aparece junto do local, na tabela e no cartão; na lista geral, não", async () => {
+    await montar("de=2026-12-20&ate=2026-12-20");
+    expect($$("[data-endereco-dia]").map(txt)).toEqual(["Rua A, 10 — Goiânia/GO", "Rua A, 10 — Goiânia/GO"]);
+    await montar("");
+    expect($("[data-endereco-dia]")).toBeNull();
+  });
+
+  it("F3: o marcador guarda os filtros ligados com um nome; a aba Salvos aplica e exclui", async () => {
+    await montar("situacao=CONCLUIDA&tecnicoId=t1");
+    await clicar($("[data-abrir-filtros]"));
+    await clicar(document.querySelector("[data-salvar-filtros]")!);
+    const campo = document.querySelector<HTMLInputElement>("[data-campo-nome-filtros]")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "Concluídas do João"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar(document.querySelector("[data-confirmar-salvar-filtros]")!);
+    const gravado = (fetch as any).mock.calls.filter((c: any[]) => c[1]?.method === "PUT").at(-1);
+    expect(gravado[0]).toBe("/api/preferencias/filtros:atividades");
+    expect(JSON.parse(gravado[1].body)).toEqual({ favoritos: [], salvos: [{ nome: "Concluídas do João", params: { tecnicoId: "t1", situacao: "CONCLUIDA" } }] });
+    await clicar(document.querySelector("[data-aplicar-salvo]")!);
+    expect(new URLSearchParams(ultimaUrl().split("?")[1]).get("situacao")).toBe("CONCLUIDA");
+    await clicar($("[data-abrir-filtros]")); // aplicar fecha a gaveta
+    await clicar(document.querySelector("[data-remover-salvo]")!);
+    expect(document.querySelector("[data-sem-salvos]")).not.toBeNull();
+    localStorage.clear();
   });
 
   it("o período vira etiqueta legível; sem permissão de criar OS, sem Nova OS; lista vazia mantém Ver hoje", async () => {

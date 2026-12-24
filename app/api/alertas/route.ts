@@ -7,15 +7,15 @@ import { registrarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { conferirAlarmesWhatsappPeloSino, conferirEsquecidasPeloSino } from "@/lib/push/eventos";
-import { pushLigado } from "@/lib/push/config";
 import { prisma } from "@/lib/prisma";
 import { mudarLidos } from "@/lib/alertas/lidos-server";
 import { CHAVE_SINO_LIDOS, acompanharQueda, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
 import { chaveHojeBR } from "@/lib/fuso";
+import { contarNaoLidas } from "@/lib/notificacoes/servidor";
 
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const empresaId = session.user!.empresaId;
   const { permissoes, role } = session.user!;
 
@@ -37,20 +37,20 @@ export async function GET() {
   });
 
   // PUSH: atividade esquecida em andamento com o app fechado — o sino (2 em 2 min) puxa a conferência da
-  // empresa, no máximo 1 a cada 5 min e só com o push ligado; push_envios não deixa repetir o aviso
+  // empresa, no máximo 1 a cada 5 min; push_envios não deixa repetir o aviso
   // O mesmo para os alarmes do WhatsApp (PR 5): conversa sem resposta ou sem OS além do tempo da empresa
-  if (pushLigado()) {
-    conferirEsquecidasPeloSino(empresaId);
-    conferirAlarmesWhatsappPeloSino(empresaId);
-  }
+  conferirEsquecidasPeloSino(empresaId);
+  conferirAlarmesWhatsappPeloSino(empresaId);
 
   // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel;
   // as vencidas vão na lista do sino (foraDoNumero), sem entrar no número
   // O que a pessoa já leu hoje (lib/alertas/lidos) vem junto, em paralelo: o número do sino é só o não lido
   const usuarioId = session.user!.id;
-  const [{ foraDoNumero: soNoPainel, ...sino }, guardado] = await Promise.all([
+  const [{ foraDoNumero: soNoPainel, ...sino }, guardado, notificacoes] = await Promise.all([
     contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico: filtroEscopo(escopoTecnico), quem: session.user }),
     prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId, chave: CHAVE_SINO_LIDOS } }, select: { valor: true } }),
+    // As notificações por ler (o número do sino); uma falha aqui não tira as pendências da tela
+    contarNaoLidas({ empresaId, usuarioId }).catch((erro) => { console.error("[sino] notificações", (erro as Error)?.name); return 0; }),
   ]);
   const hoje = chaveHojeBR();
   const lidos = lerLidos(guardado?.valor, hoje);
@@ -60,5 +60,5 @@ export async function GET() {
   }
   // As contas vencidas (lacunas do Conta Azul) aparecem na lista do sino, mas não entram no número vermelho
   const foraDoNumero = { contasPagarVencidas: soNoPainel.contasPagarVencidas ?? 0, contasReceberVencidas: soNoPainel.contasReceberVencidas ?? 0 };
-  return NextResponse.json({ ...sino, foraDoNumero, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
+  return NextResponse.json({ ...sino, foraDoNumero, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje), notificacoes });
 }

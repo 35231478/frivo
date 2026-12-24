@@ -1,124 +1,122 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { DollarSign, History, Tag, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { History, Tag, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useSelecaoMassa } from "@/components/acoes-massa/selecao";
-import { usePainelGaveta } from "@/components/ui/drawer";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
-import type { TipoReajuste } from "@/lib/produtos/reajuste";
+import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { arred2, margemSobreVenda, precoPorMargem } from "@/lib/estoque/preco";
+import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO, ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
+import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Frente F (item 4): as ações próprias da lista de produtos.
  *  - Etiqueta: na linha (um produto) e no lote; abre a impressão em outra aba.
- *  - Atualizar preço de venda (lote): percentual, valor em R$ ou um preço só, com prévia e "Desfazer".
+ *  - Atualizar preço de venda (lote), em tela cheia: percentual, margem, valor em R$ ou um preço só, com arredondamento e
+ *    ajuste da margem ou do preço linha a linha; tem "Desfazer".
  *  - Reajustes de preço: os últimos lotes, com quem fez e o "Desfazer".
  */
 
-const BOTAO_BARRA = "shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium whitespace-nowrap";
-const abrirEtiquetas = (ids: string[]) => window.open(hrefEtiquetasProduto(ids), "_blank", "noopener");
-
-/** Na linha: a etiqueta deste produto */
-export function EtiquetaDaLinha({ id, nome }: { id: string; nome: string }) {
-  return (
-    <button type="button" onClick={() => abrirEtiquetas([id])} data-etiqueta-linha={id}
-      className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Gerar etiqueta" aria-label={`Gerar etiqueta de ${nome}`}>
-      <Tag className="w-4 h-4" />
-    </button>
-  );
+/** A impressão das etiquetas dos produtos, em outra aba */
+export function abrirEtiquetas(ids: string[]) {
+  if (ids.length > MAX_ETIQUETAS_PRODUTO) toast(`A etiqueta sai para os primeiros ${MAX_ETIQUETAS_PRODUTO} produtos (o máximo por impressão).`, "info");
+  window.open(hrefEtiquetasProduto(ids), "_blank", "noopener");
 }
 
-/** No lote: a etiqueta dos selecionados */
-export function EtiquetaDoLote() {
-  const sel = useSelecaoMassa();
-  const ids = [...sel.selecionados];
-  return (
-    <button type="button" className={BOTAO_BARRA} data-acao-massa="etiqueta"
-      onClick={() => {
-        if (ids.length > MAX_ETIQUETAS_PRODUTO) toast(`A etiqueta sai para os primeiros ${MAX_ETIQUETAS_PRODUTO} produtos (o máximo por impressão).`, "info");
-        abrirEtiquetas(ids);
-      }}>
-      <Tag className="w-4 h-4" /> Etiqueta
-    </button>
-  );
-}
-
-interface Linha { produtoId: string; nome: string; codigo: number | null; antes: number | null; depois: number | null; motivo?: string }
+interface Linha { produtoId: string; nome: string; codigo: string | number | null; antes: number | null; depois: number | null; custo?: number | null; motivo?: string }
 interface Calculo { mudam: Linha[]; ficam: Linha[]; naoEncontrados: number; reajusteId?: string }
 
-type Como = "MAIS_PCT" | "MENOS_PCT" | "MAIS_RS" | "MENOS_RS" | "DEFINIR";
+type Como = "MAIS_PCT" | "MENOS_PCT" | "MAIS_RS" | "MENOS_RS" | "MARGEM" | "DEFINIR";
 const COMO: { id: Como; rotulo: string; campo: string }[] = [
   { id: "MAIS_PCT", rotulo: "Aumentar em %", campo: "Percentual (%)" },
   { id: "MENOS_PCT", rotulo: "Diminuir em %", campo: "Percentual (%)" },
+  { id: "MARGEM", rotulo: "Margem sobre a venda", campo: "Margem (%)" },
   { id: "MAIS_RS", rotulo: "Somar valor em R$", campo: "Valor (R$)" },
   { id: "MENOS_RS", rotulo: "Subtrair valor em R$", campo: "Valor (R$)" },
   { id: "DEFINIR", rotulo: "Definir o mesmo preço para todos", campo: "Preço de venda (R$)" },
 ];
+/** O número digitado em português ("1.234,50"); vazio ou inválido = null */
+const lerNumero = (t: string) => { const n = numeroDigitado(t); return n != null && n >= 0 ? n : null; };
 /** A escolha da tela → tipo e valor da API (diminuir/subtrair vão negativos) */
 export function tipoEValor(como: Como, digitado: string): { tipo: TipoReajuste; valor: number } | null {
-  const n = Number(digitado.replace(/\./g, "").replace(",", "."));
-  if (!digitado.trim() || !Number.isFinite(n) || n < 0) return null;
-  if (como === "DEFINIR") return { tipo: "DEFINIR", valor: n };
+  const n = lerNumero(digitado);
+  if (n == null) return null;
+  if (como === "DEFINIR" || como === "MARGEM") return { tipo: como, valor: n };
   if (n === 0) return null;
   const sinal = como === "MENOS_PCT" || como === "MENOS_RS" ? -1 : 1;
   return { tipo: como.endsWith("PCT") ? "PERCENTUAL" : "VALOR", valor: sinal * n };
 }
 
 const preco = (v: number | null) => (v == null ? "—" : formatarMoeda(v));
-const MSG_SEM_MUDANCA = "Nenhum preço muda com esse reajuste.";
+const numeroBR = (v: number, casas = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: false });
+const porcento = (v: number | null) => (v == null ? "—" : `${numeroBR(v, 1)}%`);
+const LINHAS_POR_VEZ = 100;
+/** O digitado numa linha: o texto do campo e o preço que ele dá (vazio ou inválido = vale a conta para todos) */
+interface Ajuste { preco: number | undefined; campo: "margem" | "preco"; texto: string }
 
-/** No lote: "Atualizar preço de venda" */
-export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) {
-  const sel = useSelecaoMassa();
+/** "Atualizar preço de venda" dos produtos escolhidos: tela cheia com a conta para todos e o ajuste linha a linha */
+export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids: string[]; onFechar: () => void; limpar: () => void; recarregar: () => void }) {
   const { pode } = usePermissoes();
-  // A janela sai da barra (que é fixa e deslocada): vai para o painel da gaveta, como a confirmação das outras ações
-  const painel = usePainelGaveta();
-  const [aberto, setAberto] = useState(false);
+  const veCusto = podeVerCustoDeCompra(pode);
   const [como, setComo] = useState<Como>("MAIS_PCT");
   const [valor, setValor] = useState("");
+  const [arredondar, setArredondar] = useState<Arredondamento>("NENHUM");
   const [motivo, setMotivo] = useState("");
   const [previa, setPrevia] = useState<Calculo | null>(null);
+  const [ajustes, setAjustes] = useState<Record<string, Ajuste>>({});
+  const [mostrar, setMostrar] = useState(LINHAS_POR_VEZ);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [feito, setFeito] = useState<{ id: string; n: number } | null>(null);
-  const ids = [...sel.selecionados];
-  const tv = tipoEValor(como, valor);
+  // Sem conta para todos, a tabela abre com os preços de agora, para digitar linha a linha
+  const conta = { ...(tipoEValor(como, valor) ?? { tipo: "INDIVIDUAL" as const, valor: 0 }), ...(arredondar !== "NENHUM" && { arredondar }) };
 
-  // Prévia ao vivo (o servidor calcula com os preços de agora; só os produtos da empresa)
+  // O servidor calcula com os preços e o custo de agora (só os produtos da empresa)
   useEffect(() => {
-    if (!aberto || feito) return;
-    setPrevia(null); setErro("");
-    if (!tv) return;
+    if (feito) return;
+    let vivo = true;
+    setErro("");
     const t = setTimeout(async () => {
-      const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...tv, previa: true }) }).catch(() => null);
+      const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...conta, previa: true }) }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular a prévia."); return; }
+      if (!vivo) return;
+      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular os preços. Tente de novo."); return; }
       setPrevia(d);
-    }, 350);
-    return () => clearTimeout(t);
+    }, previa ? 350 : 0);
+    return () => { vivo = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, como, valor, feito, ids.join(",")]);
+  }, [como, valor, arredondar, feito, ids.join(",")]);
 
-  if (!pode("configuracoes", "gerenciar")) return null;
+  const linhas = useMemo(() => (previa ? [...previa.mudam, ...previa.ficam].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")) : []), [previa]);
+  const precoFinal = (l: Linha) => ajustes[l.produtoId]?.preco ?? l.depois;
+  const mudam = linhas.filter((l) => { const p = precoFinal(l); return p != null && p !== l.antes; }).length;
+  const ajustar = (l: Linha, campo: Ajuste["campo"], texto: string) => {
+    const n = lerNumero(texto);
+    setAjustes((a) => ({ ...a, [l.produtoId]: { campo, texto, preco: n == null ? undefined : campo === "preco" ? arred2(n) : precoPorMargem(l.custo, n) ?? undefined } }));
+  };
+  /** Ao sair do campo vazio ou inválido, a linha volta para a conta de todos */
+  const conferirAjuste = (id: string) => setAjustes((a) => { if (!a[id] || a[id].preco !== undefined) return a; const { [id]: _sai, ...resto } = a; return resto; });
 
-  function abrir() { setComo("MAIS_PCT"); setValor(""); setMotivo(""); setPrevia(null); setErro(""); setFeito(null); setAberto(true); }
-  function fechar() { setAberto(false); if (feito) { sel.limpar(); recarregar(); } }
+  function fechar() { onFechar(); if (feito) { limpar(); recarregar(); } }
 
   async function aplicar() {
-    if (!tv || !previa?.mudam.length) return;
+    if (!mudam) return;
     setOcupado(true); setErro("");
+    const precos = Object.fromEntries(Object.entries(ajustes).flatMap(([id, a]) => (a.preco != null ? [[id, a.preco]] : [])));
     try {
-      const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...tv, motivo }) });
+      const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...conta, ...(Object.keys(precos).length && { precos }), motivo }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços. Tente de novo."); return; }
       setFeito({ id: d.reajusteId, n: d.mudam.length });
       recarregar();
     } catch { setErro("Sem conexão: nada foi alterado. Tente de novo."); } finally { setOcupado(false); }
@@ -129,73 +127,105 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
     setOcupado(true);
     const msg = await desfazerReajuste(feito.id);
     setOcupado(false);
-    if (msg) { toast(msg); setFeito(null); setAberto(false); sel.limpar(); recarregar(); }
+    if (msg) { toast(msg); limpar(); recarregar(); onFechar(); }
   }
 
   const campo = COMO.find((c) => c.id === como)!;
+  const cel = "px-3 py-2 align-middle";
   return (
-    <>
-      <button type="button" onClick={abrir} className={BOTAO_BARRA} data-acao-massa="atualizar-preco">
-        <DollarSign className="w-4 h-4" /> Atualizar preço de venda
-      </button>
-      {aberto && createPortal(<Modal aberto={aberto} onFechar={fechar} titulo="Atualizar preço de venda" tamanho="lg">
-        {feito ? (
-          <div className="space-y-4" data-reajuste-feito>
-            <p className="text-sm">Preço de venda atualizado em <strong>{feito.n}</strong> {feito.n === 1 ? "produto" : "produtos"}. Fica no histórico em “Reajustes de preço”.</p>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => void desfazer()} loading={ocupado} data-desfazer-reajuste><Undo2 className="w-4 h-4" /> Desfazer</Button>
-              <Button type="button" onClick={fechar}>Concluir</Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4" data-form-reajuste>
-            <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Muda o “Valor padrão” (preço de venda) do cadastro; orçamentos e OS já feitos ficam como estão.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label="Como mudar" required>
-                <Select value={como} onChange={(e) => setComo(e.target.value as Como)} data-reajuste-como>
-                  {COMO.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
-                </Select>
-              </FormField>
-              <FormField label={campo.campo} required>
-                <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={como.endsWith("PCT") ? "Ex.: 10" : "Ex.: 49,90"} data-reajuste-valor />
-              </FormField>
-            </div>
-            <FormField label="Motivo (opcional)">
-              <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} placeholder="Ex.: reajuste do fornecedor de janeiro" data-reajuste-motivo />
+    <Drawer
+      aberto onFechar={fechar} telaCheia titulo="Atualizar preço de venda"
+      alteracoesNaoSalvas={!feito && (Object.keys(ajustes).length > 0 || !!valor.trim())}
+      rodape={feito ? (
+        <>
+          <Button type="button" variant="secondary" onClick={() => void desfazer()} loading={ocupado} className="mr-auto" data-desfazer-reajuste><Undo2 className="w-4 h-4" /> Desfazer</Button>
+          <Button type="button" onClick={fechar}>Concluir</Button>
+        </>
+      ) : (
+        <>
+          <Button type="button" variant="secondary" onClick={fechar} className="mr-auto">Cancelar</Button>
+          <Button type="button" onClick={() => void aplicar()} loading={ocupado} disabled={!mudam} data-aplicar-reajuste>
+            {mudam ? `Atualizar ${mudam} ${mudam === 1 ? "preço" : "preços"}` : "Atualizar preços"}
+          </Button>
+        </>
+      )}
+    >
+      {feito ? (
+        <p className="text-sm" data-reajuste-feito>Preço de venda atualizado em <strong>{feito.n}</strong> {feito.n === 1 ? "produto" : "produtos"}. Fica no histórico em “Reajustes de preço”.</p>
+      ) : (
+        <div className="space-y-5" data-form-reajuste>
+          <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}, com as variações. Orçamentos e OS já feitos ficam como estão.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FormField label="Reajuste para todos">
+              <Select value={como} onChange={(e) => setComo(e.target.value as Como)} data-reajuste-como>
+                {COMO.filter((c) => c.id !== "MARGEM" || veCusto).map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+              </Select>
             </FormField>
-            {previa && (
-              <div className="border border-surface-border rounded-lg overflow-hidden" data-previa-reajuste>
-                <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider px-3 py-2 bg-surface-page border-b border-surface-border">
-                  Prévia: {previa.mudam.length} {previa.mudam.length === 1 ? "muda" : "mudam"}{previa.ficam.length ? ` · ${previa.ficam.length} ${previa.ficam.length === 1 ? "fica" : "ficam"} como está` : ""}
-                </p>
-                <ul className="max-h-56 overflow-y-auto divide-y divide-surface-linha text-sm">
-                  {previa.mudam.slice(0, 50).map((l) => (
-                    <li key={l.produtoId} className="flex items-center justify-between gap-3 px-3 py-1.5" data-previa-linha={l.produtoId}>
-                      <span className="truncate">{l.nome}</span>
-                      <span className="tabular-nums whitespace-nowrap text-ink-muted">{preco(l.antes)} → <strong className="text-ink">{preco(l.depois)}</strong></span>
-                    </li>
-                  ))}
-                  {previa.ficam.slice(0, 20).map((l) => (
-                    <li key={l.produtoId} className="flex items-center justify-between gap-3 px-3 py-1.5 text-ink-muted" data-previa-fica={l.produtoId}>
-                      <span className="truncate">{l.nome}</span><span className="text-xs text-right">{l.motivo}</span>
-                    </li>
-                  ))}
-                </ul>
-                {previa.mudam.length > 50 && <p className="text-xs text-ink-muted px-3 py-1.5 border-t border-surface-border">E mais {previa.mudam.length - 50}.</p>}
-              </div>
-            )}
-            {previa && !previa.mudam.length && <p className="text-sm text-atencao-texto">{MSG_SEM_MUDANCA}</p>}
-            {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={fechar}>Cancelar</Button>
-              <Button type="button" onClick={() => void aplicar()} loading={ocupado} disabled={!previa?.mudam.length} data-aplicar-reajuste>
-                {previa?.mudam.length ? `Atualizar ${previa.mudam.length} ${previa.mudam.length === 1 ? "preço" : "preços"}` : "Atualizar preços"}
-              </Button>
-            </div>
+            <FormField label={campo.campo} dica={como === "MARGEM" ? "Preço = custo médio ÷ (1 − margem). Produto sem custo fica como está." : undefined}>
+              <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={campo.campo.endsWith("(%)") ? "Ex.: 10" : "Ex.: 49,90"} data-reajuste-valor />
+            </FormField>
+            <FormField label="Arredondamento" dica="O preço calculado sobe até o final escolhido. O preço digitado na linha não muda.">
+              <Select value={arredondar} onChange={(e) => setArredondar(e.target.value as Arredondamento)} data-reajuste-arredondar>
+                {ARREDONDAMENTOS.map((a) => <option key={a} value={a}>{LABEL_ARREDONDAMENTO[a]}</option>)}
+              </Select>
+            </FormField>
+            <FormField label="Motivo (opcional)">
+              <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} placeholder="Ex.: reajuste do fornecedor" data-reajuste-motivo />
+            </FormField>
           </div>
-        )}
-      </Modal>, painel ?? document.body)}
-    </>
+          {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
+          {!previa ? !erro && <p className="text-sm text-ink-muted">Carregando…</p> : (
+            <div className="border border-surface-border rounded-lg overflow-x-auto" data-previa-reajuste>
+              <table className="w-full text-sm">
+                <thead className="bg-surface-page text-xs text-ink-muted border-b border-surface-border">
+                  <tr>
+                    <th className={`${cel} text-left font-semibold sticky left-0 z-10 bg-surface-page`}>Produto</th>
+                    {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Custo médio</th>}
+                    {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Margem atual</th>}
+                    <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Preço atual</th>
+                    {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Nova margem (%)</th>}
+                    <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Novo preço (R$)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-linha">
+                  {linhas.slice(0, mostrar).map((l) => {
+                    const a = ajustes[l.produtoId];
+                    const novo = precoFinal(l);
+                    const margem = margemSobreVenda(novo, l.custo);
+                    return (
+                      <tr key={l.produtoId} data-previa-linha={l.produtoId} data-muda={novo != null && novo !== l.antes ? "" : undefined}>
+                        <td className={cn(cel, "min-w-[120px] sm:min-w-[180px] sticky left-0 z-10 bg-white")}>
+                          <span className="block text-ink">{l.nome}</span>
+                          <span className="block text-xs text-ink-muted">{l.codigo ?? ""}{!a && l.depois == null && l.motivo ? `${l.codigo != null ? " · " : ""}${l.motivo}` : ""}</span>
+                        </td>
+                        {veCusto && <td className={`${cel} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{preco(l.custo ?? null)}</td>}
+                        {veCusto && <td className={`${cel} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{porcento(margemSobreVenda(l.antes, l.custo))}</td>}
+                        <td className={`${cel} text-right tabular-nums whitespace-nowrap`} data-preco-atual>{preco(l.antes)}</td>
+                        {veCusto && (
+                          <td className={cel}>
+                            <Input inputMode="decimal" className="w-24 ml-auto text-right" aria-label={`Nova margem de ${l.nome}`} disabled={!(l.custo && l.custo > 0)} data-nova-margem={l.produtoId}
+                              value={a?.campo === "margem" ? a.texto : margem == null ? "" : numeroBR(margem, 1)} onChange={(e) => ajustar(l, "margem", e.target.value)} onBlur={() => conferirAjuste(l.produtoId)} />
+                          </td>
+                        )}
+                        <td className={cel}>
+                          <Input inputMode="decimal" className={cn("w-28 ml-auto text-right", novo != null && novo !== l.antes && "font-semibold")} aria-label={`Novo preço de ${l.nome}`} data-novo-preco={l.produtoId}
+                            value={a?.campo === "preco" ? a.texto : novo == null ? "" : numeroBR(novo)} onChange={(e) => ajustar(l, "preco", e.target.value)} onBlur={() => conferirAjuste(l.produtoId)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {linhas.length > mostrar && (
+                <div className="p-2 text-center border-t border-surface-border">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setMostrar((n) => n + LINHAS_POR_VEZ)} data-mostrar-mais>Mostrar mais {Math.min(LINHAS_POR_VEZ, linhas.length - mostrar)}</Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Drawer>
   );
 }
 
@@ -203,7 +233,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
 async function desfazerReajuste(id: string): Promise<string | null> {
   const r = await fetch(`/api/produtos/reajustes-preco/${id}/desfazer`, { method: "POST" }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer.", "erro"); return null; }
+  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer. Tente de novo.", "erro"); return null; }
   const base = `Reajuste desfeito: ${d.voltaram} ${d.voltaram === 1 ? "preço voltou" : "preços voltaram"}.`;
   return d.mantidos ? `${base} ${d.mantidos} ${d.mantidos === 1 ? "ficou" : "ficaram"} como está (mudou depois do reajuste).` : base;
 }
@@ -221,7 +251,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
     setErro("");
     const r = await fetch("/api/produtos/reajustes-preco", { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes."); return; }
+    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes. Tente de novo."); return; }
     setLista(d);
   }
   useEffect(() => { if (aberto) void carregar(); }, [aberto]);
@@ -238,15 +268,16 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
 
   const data = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
-    <div className="flex justify-end -mt-1 mb-2">
+    <div className="flex justify-end gap-4 -mt-1 mb-2">
+      <Link href={ROTA_ETIQUETAS} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-etiquetas><Tag className="w-4 h-4" aria-hidden /> Etiquetas guardadas</Link>
       <button type="button" onClick={() => setAberto(true)} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-reajustes>
         <History className="w-4 h-4" aria-hidden /> Reajustes de preço
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Reajustes de preço" tamanho="lg">
         <div data-lista-reajustes>
-          {erro && <p className="text-sm text-atrasado">{erro}</p>}
+          {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p> : <ErroAoCarregar compacto oque="os reajustes" motivo={erro} onTentar={() => void carregar()} />)}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
-          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Selecione produtos na lista e use “Atualizar preço de venda”.</p>}
+          {lista && !lista.length && <PrimeiraVez compacto frase="Nenhum reajuste feito." texto="Atualizar preço de venda fica em Ações em lote, na lista." />}
           {lista && lista.length > 0 && (
             <ul className="divide-y divide-surface-linha">
               {lista.map((r) => (

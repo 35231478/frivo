@@ -6,6 +6,7 @@ import { CheckCircle2, CircleDashed, Clock, ExternalLink, XCircle } from "lucide
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia, ROTULO_SITUACAO, type AtividadeDoCliente, type SituacaoAtendimento } from "@/lib/clientes/atendimentos";
+import { PrimeiraVez, SemPermissao, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const COR: Record<SituacaoAtendimento, string> = {
   CONCLUIDA: "text-ok-texto", AGENDADA: "text-acento", EM_ANDAMENTO: "text-atencao-texto", CANCELADA: "text-atrasado-texto",
@@ -19,7 +20,7 @@ const ICONE: Record<SituacaoAtendimento, typeof CheckCircle2> = {
  * atendimento e a OS (que abre por cima da lista de OS). IN-20: no Frivo ela é a vista "Atividades" da aba Histórico
  * (components/clientes/historico-cadastro.tsx). Só leitura (vem dos registros).
  */
-export function AtividadesDoCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
+export function AtividadesDoCliente({ clienteId, unidadeId, ativo }: { clienteId: string; /** Só as deste local */ unidadeId?: string; ativo: boolean }) {
   const [dados, setDados] = useState<{ atividades: AtividadeDoCliente[]; cortada?: boolean; semPermissao?: boolean } | null>(null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -27,22 +28,20 @@ export function AtividadesDoCliente({ clienteId, ativo }: { clienteId: string; a
     if (!ativo || dados) return;
     let vivo = true;
     setErro(false);
-    fetch(`/api/clientes/${clienteId}/atendimentos`, { cache: "no-store" })
+    fetch(`/api/clientes/${clienteId}/atendimentos${unidadeId ? `?unidade=${encodeURIComponent(unidadeId)}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((j) => { if (vivo) setDados(j); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [ativo, dados, clienteId, tentativa]);
+  }, [ativo, dados, clienteId, unidadeId, tentativa]);
 
   if (erro) return (
-    <p className="text-sm text-perigo-texto" data-atendimento-erro>
-      Não foi possível carregar o atendimento. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button>
-    </p>
+    <ErroAoCarregar compacto oque="o atendimento" onTentar={() => setTentativa((t) => t + 1)} data-atendimento-erro />
   );
   if (!dados) return <p className="text-sm text-ink-muted">Carregando o atendimento…</p>;
-  if (dados.semPermissao) return <p className="text-sm text-ink-muted">Sem permissão para ver as ordens de serviço.</p>;
+  if (dados.semPermissao) return <SemPermissao compacto oque="as ordens de serviço" />;
   const atividades = dados.atividades ?? [];
-  if (!atividades.length) return <p className="text-sm text-ink-muted" data-atendimento-vazio>Nenhuma atividade para este cliente.</p>;
+  if (!atividades.length) return <PrimeiraVez compacto frase={`Nenhuma atividade para este ${unidadeId ? "local" : "cliente"}.`} data-atendimento-vazio />;
 
   const dias = porDia(atividades, (iso) => formatarData(iso));
   return (

@@ -10,6 +10,7 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import type { RotaColaborador } from "@/lib/atividades/otimizador";
 import { htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é na Agenda ou na OS.";
 
@@ -20,8 +21,12 @@ const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 
  * de hoje (pelo horário), a ordem sugerida (a que anda menos, em linha reta) e quanto ela economiza — e abre a rota
  * sugerida no Google Maps. Só sugere: os horários das visitas não mudam por aqui (reagendar é no Calendário ou na OS).
  */
-export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaboradores: OpcaoBusca[]; aberto: boolean; onFechar: () => void }) {
-  const [dia, setDia] = useState(() => chaveHojeBR());
+export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }: {
+  colaboradores: OpcaoBusca[]; aberto: boolean; onFechar: () => void;
+  /** O dia que a tela mostra (Linha do tempo, Mapa, lista de um dia); sem ele, hoje */ diaInicial?: string;
+}) {
+  const [dia, setDia] = useState(() => diaInicial ?? chaveHojeBR());
+  useEffect(() => { if (diaInicial) setDia(diaInicial); }, [diaInicial]);
   const [tecnicoId, setTecnicoId] = useState("");
   const [rotas, setRotas] = useState<RotaColaborador[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -33,7 +38,7 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaborad
       const q = new URLSearchParams({ dia, ...(tecnicoId && { tecnicoId }) });
       const r = await fetch(`/api/atividades/otimizador?${q.toString()}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível montar as rotas."); setRotas(null); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível montar as rotas. Tente de novo."); setRotas(null); return; }
       setRotas(j.rotas as RotaColaborador[]);
     } catch {
       setErro("Sem conexão. Tente de novo.");
@@ -74,9 +79,9 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaborad
           </div>
 
           {carregando && <p className="text-sm text-ink-muted" aria-live="polite">Montando as rotas…</p>}
-          {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
+          {erro && <ErroAoCarregar compacto oque="as rotas" motivo={erro} onTentar={() => void carregar()} />}
           {!carregando && !erro && rotas?.length === 0 && (
-            <p className="text-sm text-ink-muted" data-otimizador-vazio>Nenhuma visita por fazer neste dia.</p>
+            <PrimeiraVez compacto frase="Nenhuma visita por fazer neste dia." texto="Escolha outro dia." data-otimizador-vazio />
           )}
 
           {!carregando && rotas?.map((r) => {

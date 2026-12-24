@@ -17,21 +17,26 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
-import { hojeDiaCivil, partesBR } from "@/lib/fuso";
+import { chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { acompanharValorNoRateioPagar, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
-import { ocorrenciasDaRegra, passoEmMeses, porMes, type RegraComFim } from "@/lib/financeiro/recorrencia";
+import { ocorrenciasDaRegra, passoEmMeses, porMes, vencimentoDaOcorrenciaN, type RegraComFim } from "@/lib/financeiro/recorrencia";
 import {
   MSG_CONTA_PAGA, MSG_ENCERRADA, MSG_JA_RECORRENTE, MSG_TERMINO_INVALIDO,
   competenciaAntes, numerosDasOcorrencias, ocorrenciasValidas, regraSemFim, competenciasDaRegra, descricaoDaOcorrencia, limiteDaGeracao, ocorrenciaEditavel,
   ocorrenciasDoEscopo, regraDoEscopo, vencimentoDaOcorrencia,
   type Competencia, type EscopoEdicao, type RegraRecorrencia,
 } from "./conta-pagar-recorrencia";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, mudou } from "@/lib/auditoria/trilha";
 import { ehRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
+import { diaDaDespesa } from "@/lib/financeiro/competencia";
 
 /** Meses à frente que uma regra sem término mantém gerados */
 export const HORIZONTE_MESES = 12;
@@ -178,7 +183,7 @@ export function contasDaRecorrencia(recorrenciaId: string, db: Db = prisma) {
   return db.contaPagar.findMany({
     where: { recorrenciaId },
     orderBy: [{ recorrenciaNumero: "asc" }, { refAno: "asc" }, { refMes: "asc" }],
-    select: { id: true, refAno: true, refMes: true, recorrenciaNumero: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, vencimentoOriginal: true },
+    select: { id: true, refAno: true, refMes: true, recorrenciaNumero: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, vencimentoOriginal: true, observacao: true },
   });
 }
 
@@ -220,9 +225,10 @@ export const observacaoAoCancelar = (atual: string | null | undefined, motivo: s
  * Cancela as ocorrências em aberto. O porquê do sistema vai para a observação, DEPOIS do que a pessoa escreveu (antes
  * o texto fixo apagava a observação, VF-31). `motivoCancelamento` só leva o motivo que a pessoa digitou (D12).
  */
-async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
+async function cancelarContas(empresaId: string, ids: string[], motivo: string, o: { usuarioId?: string | null; motivoCancelamento?: string } = {}) {
+  const { usuarioId, motivoCancelamento } = o;
   if (ids.length === 0) return 0;
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: { in: ids } } }, async () => {
     const abertas = await tx.contaPagar.findMany({
       where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
       select: { id: true, observacao: true },
@@ -235,20 +241,21 @@ async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?
         data: { status: "CANCELADO", observacao: observacaoAoCancelar(c.observacao, motivo), ...(motivoCancelamento && { motivoCancelamento }) },
       });
       canceladas += count;
+      if (count) await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: motivoCancelamento || motivo, usuarioId }, tx);
     }
     return canceladas;
-  });
+  }));
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
-export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string) {
+export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string, usuarioId?: string | null) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
   }
-  await cancelarContas([conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", motivoCancelamento);
+  await cancelarContas(empresaId, [conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", { motivoCancelamento, usuarioId });
   return { ok: true };
 }
 
@@ -286,7 +293,10 @@ export function criarRecorrencia(empresaId: string, d: DadosRecorrencia, usuario
   return prisma.$transaction((tx) => criarRecorrenciaNa(tx, empresaId, d, usuarioId), { timeout: 60_000, maxWait: 10_000 });
 }
 
-async function criarRecorrenciaNa(db: Prisma.TransactionClient, empresaId: string, d: DadosRecorrencia, usuarioId?: string | null) {
+/** `antesDeGerar`: a conta que já existe entra na regra antes de as outras nascerem (tornarContaRecorrente) */
+async function criarRecorrenciaNa(
+  db: Prisma.TransactionClient, empresaId: string, d: DadosRecorrencia, usuarioId?: string | null, antesDeGerar?: (regraId: string) => Promise<unknown>,
+) {
   const regra = await db.contaPagarRecorrencia.create({
     data: {
       empresaId,
@@ -314,6 +324,7 @@ async function criarRecorrenciaNa(db: Prisma.TransactionClient, empresaId: strin
       criadoPorId: usuarioId ?? null,
     },
   });
+  await antesDeGerar?.(regra.id);
   const contas = await gerarContasDaRecorrencia(regra.id, { db });
   return { regra, contas };
 }
@@ -359,6 +370,8 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
   const [ia, im] = regra.competenciaInicial.slice(0, 7).split("-").map(Number);
   const mensal = porMes(regra.unidade);
+  const ocorrencias = ocorrenciasDaRegra(regra);
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
   const recorrencia = await tx.contaPagarRecorrencia.create({
     data: {
       empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,
@@ -374,7 +387,6 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
       criadoPorId: p.usuarioId,
     },
   });
-  const ocorrencias = ocorrenciasDaRegra(regra);
   const contas: { id: string; numero: string; recorrenciaNumero: number | null }[] = [];
   for (const o of ocorrencias) {
     const [ca, cm] = o.competencia.slice(0, 7).split("-").map(Number);
@@ -408,8 +420,9 @@ export async function pausarRecorrencia(empresaId: string, id: string, usuarioId
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   const canceladas = await cancelarContas(
+    empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
-    MSG_PAUSADA,
+    MSG_PAUSADA, { usuarioId },
   );
   await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "PAUSADA", pausadaEm: new Date() } });
   await naTrilha(regra, usuarioId, "Pausou a despesa recorrente", [`Contas futuras canceladas: ${canceladas}`]);
@@ -419,28 +432,32 @@ export async function pausarRecorrencia(empresaId: string, id: string, usuarioId
 /**
  * Retomar: volta a valer do mês corrente em diante. As contas que a PAUSA cancelou voltam a ficar em aberto (CE-19:
  * sem isso os meses pausados nunca mais seriam cobrados, porque a geração pula a competência que já tem conta). A
- * cancelada à mão ou pulada continua cancelada.
+ * cancelada à mão ou pulada continua cancelada, e a que ficou depois do término (mudado na pausa) também.
  */
 export async function retomarRecorrencia(empresaId: string, id: string, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   const reabertas = await prisma.$transaction(async (tx) => {
     const { count } = await tx.contaPagarRecorrencia.updateMany({ where: { id, empresaId, situacao: "PAUSADA" }, data: { situacao: "ATIVA", pausadaEm: null } });
-    return count ? reabrirDaPausa(tx, empresaId, id) : 0;
-  });
+    // Conta de mês fechado não volta sozinha: a pessoa reabre o mês antes, como no Reabrir da conta
+    return count ? comMesAberto(tx, empresaId, { pagar: { recorrenciaId: id } }, () => reabrirDaPausa(tx, regra, usuarioId)) : 0;
+  }, { timeout: 60_000, maxWait: 10_000 });
   await naTrilha(regra, usuarioId, "Retomou a despesa recorrente", reabertas ? [`Contas da pausa reabertas: ${reabertas}`] : undefined);
   return { reabertas, contas: await gerarContasDaRecorrencia(id) };
 }
 
-async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, recorrenciaId: string) {
+async function reabrirDaPausa(tx: Prisma.TransactionClient, regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId?: string | null) {
+  const { empresaId } = regra;
   const { ano, mes } = competenciaCorrente();
-  const canceladas = await tx.contaPagar.findMany({
-    where: { empresaId, recorrenciaId, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
-    select: { id: true, observacao: true },
-  });
+  const dentro = dentroDoPeriodo(regra, { ano, mes });
+  const canceladas = (await tx.contaPagar.findMany({
+    where: { empresaId, recorrenciaId: regra.id, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
+    select: { id: true, observacao: true, refAno: true, refMes: true },
+  })).filter(dentro);
   for (const c of canceladas) {
     await tx.contaPagar.update({ where: { id: c.id }, data: { status: "PENDENTE", observacao: c.observacao!.slice(0, -MSG_PAUSADA.length).trimEnd() || null } });
     await recalcularContaPagar(c.id, tx);
+    await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "DESCANCELADA", detalhe: "Despesa recorrente retomada.", usuarioId }, tx);
   }
   return canceladas.length;
 }
@@ -449,14 +466,28 @@ async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, r
  * Encerrar (é o que "excluir" faz): a regra para de vez e as contas FUTURAS em aberto são
  * canceladas — sem conta fantasma no fluxo de caixa. O histórico fica inteiro: nada é apagado, e as
  * contas pagas (ou do mês corrente) continuam como estão.
+ *
+ * `aPartirDe`: o "Cancelar lançamento" com "Esta e as próximas em aberto". Saem a conta escolhida e as seguintes a ela
+ * na repetição, com o motivo digitado; as anteriores continuam em aberto.
  */
-export async function encerrarRecorrencia(empresaId: string, id: string, motivo?: string | null, usuarioId?: string | null) {
+export async function encerrarRecorrencia(
+  empresaId: string, id: string, motivo?: string | null, usuarioId?: string | null, aPartirDe?: { contaId: string; motivoCancelamento?: string },
+) {
   const regra = await buscarRegra(empresaId, id);
-  if (regra.situacao === "ENCERRADA") return { canceladas: 0, jaEncerrada: true };
+  const contas = await contasDaRecorrencia(id);
+  let ids = futurasEmAberto(contas, competenciaCorrente()).map((c) => c.id);
+  if (aPartirDe) {
+    const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
+    const alvo = lista.find((c) => c.id === aPartirDe.contaId);
+    if (!alvo) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
+    if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
+    ids = ocorrenciasDoEscopo(lista, alvo, "ESTA_E_PROXIMAS").map((c) => c.id);
+  } else if (regra.situacao === "ENCERRADA") return { canceladas: 0, jaEncerrada: true };
   const canceladas = await cancelarContas(
-    futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
-    "Despesa recorrente encerrada: esta ocorrência não será cobrada.",
+    empresaId, ids, "Despesa recorrente encerrada: esta ocorrência não será cobrada.", { usuarioId, motivoCancelamento: aPartirDe?.motivoCancelamento },
   );
+  // Já encerrada e com contas em aberto: só as contas saem, o encerramento de antes não é reescrito
+  if (regra.situacao === "ENCERRADA") return { canceladas, jaEncerrada: true };
   await prisma.contaPagarRecorrencia.update({
     where: { id },
     data: { situacao: "ENCERRADA", encerradaEm: new Date(), encerramentoMotivo: motivo?.trim() || null },
@@ -479,7 +510,7 @@ const termino = (r: { fimAno: number | null; fimMes: number | null; ocorrencias:
 
 async function buscarRegra(empresaId: string, id: string) {
   const regra = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
-  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada.", 404);
+  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada. Atualize a página.", 404);
   return regra;
 }
 
@@ -529,36 +560,50 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
   const contas = await contasDaRecorrencia(id);
   const alvo = competenciaCorrente();
   const futuras = futurasEmAberto(contas, alvo);
-  for (const c of futuras) {
-    await aplicarRegraNaConta(atualizada, c.id, c.refAno!, c.refMes!);
-  }
+  for (const c of futuras) await aplicarRegraNaConta(atualizada, c);
   // término pode ter andado para a frente: gera o que passou a caber
   const geradas = await gerarContasDaRecorrencia(id);
   // término pode ter encolhido: o que ficou fora da regra sai do caminho
   const fora = await ocorrenciasForaDaRegra(atualizada, alvo);
-  const canceladas = await cancelarContas(fora, "Fora do período da despesa recorrente: ocorrência cancelada.");
+  const canceladas = await cancelarContas(empresaId, fora, "Fora do período da despesa recorrente: ocorrência cancelada.", { usuarioId });
   return { atualizadas: futuras.length, geradas, canceladas };
 }
 
-/** As contas em aberto cuja competência a regra não gera mais (término encurtado, passo mudado) */
-async function ocorrenciasForaDaRegra(regra: { id: string; fimAno: number | null; fimMes: number | null; ocorrencias: number | null }, hoje: Competencia) {
-  const limite = limiteDaGeracao(regra as unknown as RegraRecorrencia, hoje, HORIZONTE_MESES);
-  const validas = new Set(competenciasDaRegra(regra as unknown as RegraRecorrencia, limite).map((c) => `${c.ano}-${c.mes}`));
-  const contas = await contasDaRecorrencia(regra.id);
-  return futurasEmAberto(contas, hoje).filter((c) => !validas.has(`${c.refAno}-${c.refMes}`)).map((c) => c.id);
+/**
+ * A competência ainda cabe na regra (o término pode ter encurtado, ou o passo mudado)? A de antes do início cabe: o
+ * início anda com o "esta e as próximas", e o que ficou para trás segue como estava. Por dia ou semana não há
+ * competência na conta, e a regra nasce inteira: cabe sempre.
+ */
+function dentroDoPeriodo(regra: Awaited<ReturnType<typeof buscarRegra>>, hoje: Competencia) {
+  const r = { ...regra, situacao: "ATIVA" } as unknown as RegraRecorrencia;
+  const validas = new Set(competenciasDaRegra(r, limiteDaGeracao(r, hoje, HORIZONTE_MESES)).map((c) => `${c.ano}-${c.mes}`));
+  const inicio = { ano: regra.inicioAno, mes: regra.inicioMes };
+  return (c: { refAno: number | null; refMes: number | null }) =>
+    !c.refAno || !c.refMes || competenciaAntes({ ano: c.refAno, mes: c.refMes }, inicio) || validas.has(`${c.refAno}-${c.refMes}`);
+}
+
+/** As contas em aberto cuja competência a regra não gera mais */
+async function ocorrenciasForaDaRegra(regra: Awaited<ReturnType<typeof buscarRegra>>, hoje: Competencia) {
+  const dentro = dentroDoPeriodo(regra, hoje);
+  return futurasEmAberto(await contasDaRecorrencia(regra.id), hoje).filter((c) => !dentro(c)).map((c) => c.id);
 }
 
 /** Copia para a conta o que a regra manda (valor, vencimento, descrição e os herdados). */
-async function aplicarRegraNaConta(regra: Awaited<ReturnType<typeof buscarRegra>>, contaId: string, ano: number, mes: number) {
+async function aplicarRegraNaConta(
+  regra: Awaited<ReturnType<typeof buscarRegra>>, c: { id: string; refAno: number | null; refMes: number | null; recorrenciaNumero: number | null },
+) {
+  const contaId = c.id;
   const valor = Number(regra.valor);
+  const venc = vencimentoNaSerie(regra, c, regra.diaVencimento);
   await prisma.contaPagar.update({
     where: { id: contaId },
     data: {
-      descricao: descricaoDaOcorrencia(regra.descricao, ano, mes),
+      // A repetição do módulo comum tem a descrição como foi digitada, sem o mês
+      descricao: regra.frequencia || !c.refAno || !c.refMes ? regra.descricao : descricaoDaOcorrencia(regra.descricao, c.refAno, c.refMes),
       valorTotal: valor,
       saldoRestante: valor,
       valorEstimado: regra.valorEstimado,
-      dataVencimento: vencimentoDaOcorrencia(regra as unknown as RegraRecorrencia, ano, mes),
+      ...(venc && { dataVencimento: venc }),
       ...dadosHerdados(regra),
     },
   });
@@ -576,78 +621,111 @@ export interface MudancaDaOcorrencia {
 }
 
 /**
+ * O vencimento de uma ocorrência da regra com outro dia: o mês em que ELA vence não muda. A competência pode ser de outro
+ * mês (a energia de janeiro que vence em fevereiro), então na repetição do módulo comum o mês vem do 1º vencimento e do
+ * número da ocorrência; nas regras de antes, a competência é o mês do vencimento. Por dia ou semana, não há dia fixo.
+ */
+function vencimentoNaSerie(
+  regra: Awaited<ReturnType<typeof buscarRegra>>, c: { refAno: number | null; refMes: number | null; recorrenciaNumero: number | null }, diaVencimento: number,
+): Date | undefined {
+  if (!c.refAno || !c.refMes) return undefined;
+  const ajusteDiaNaoUtil = (regra.ajusteDiaNaoUtil ?? "MANTER") as RegraComFim["ajusteDiaNaoUtil"];
+  if (regra.frequencia && regra.primeiroVencimento && c.recorrenciaNumero) {
+    return new Date(vencimentoDaOcorrenciaN({
+      unidade: regra.frequencia as RegraComFim["unidade"], passo: regra.passo ?? 1, diaVencimento, ajusteDiaNaoUtil, primeiroVencimento: chaveDiaCivil(regra.primeiroVencimento),
+    }, c.recorrenciaNumero));
+  }
+  return vencimentoDaOcorrencia({ diaVencimento, ajusteDiaNaoUtil: regra.ajusteDiaNaoUtil ?? "MANTER" }, c.refAno, c.refMes);
+}
+
+/**
  * Edita a conta gerada com o alcance escolhido:
  *  - "ESTA": só aquela conta (ajuste pontual do mês);
  *  - "ESTA_E_PROXIMAS": muda a REGRA daqui para a frente (valor e dia do vencimento) e repassa às
  *    contas futuras que ainda estão em aberto.
- * Em nenhum dos dois uma conta paga, parcialmente paga ou cancelada é tocada.
+ * Em nenhum dos dois uma conta paga, parcialmente paga ou cancelada é tocada (só a cancelada pela pausa acompanha).
  */
 export async function editarOcorrenciaComEscopo(
-  empresaId: string, contaId: string, escopo: EscopoEdicao, mudanca: MudancaDaOcorrencia,
+  empresaId: string, contaId: string, escopo: EscopoEdicao, pedido: MudancaDaOcorrencia, usuarioId?: string | null,
 ) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   const alvo = { id: conta.id, refAno: conta.refAno, refMes: conta.refMes, recorrenciaNumero: conta.recorrenciaNumero, status: conta.status, valorPago: Number(conta.valorPago) };
   if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
+  // A tela manda o vencimento mesmo quando só o valor mudou: a data igual não é mudança, e as próximas ficam com a delas
+  const mesmaData = !!pedido.dataVencimento && !!conta.dataVencimento && chaveDiaCivil(pedido.dataVencimento) === chaveDiaCivil(conta.dataVencimento);
+  const mudanca = mesmaData ? { ...pedido, dataVencimento: undefined } : pedido;
 
+  const regra = await buscarRegra(empresaId, conta.recorrenciaId);
   const contas = await contasDaRecorrencia(conta.recorrenciaId);
-  const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
+  // Regra pausada: as próximas que a pausa cancelou mudam junto (continuam canceladas) e voltam certas ao retomar
+  const daPausa = (c: (typeof contas)[number]) => regra.situacao === "PAUSADA" && c.status === "CANCELADO" && !!c.observacao?.endsWith(MSG_PAUSADA);
+  const lista = contas.map((c) => ({
+    id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: daPausa(c) ? "PENDENTE" : c.status, valorPago: Number(c.valorPago),
+  }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
+  // Conferido antes de mexer na regra: a ocorrência de um mês fechado não muda
+  const fechadas = await mesFechadoDasContas(empresaId, "pagar", alcance.map((c) => c.id));
+  if (fechadas.size) throw new ErroMesFechado([...fechadas.values()]);
   let terminoNovo = false;
-  /** O que a série faz com o vencimento que cai no fim de semana: vale também para as próximas que ganham o dia novo */
-  let ajusteDiaNaoUtil = "MANTER";
 
-  if (escopo === "ESTA_E_PROXIMAS" && conta.refAno && conta.refMes) {
-    const regra = await buscarRegra(empresaId, conta.recorrenciaId);
-    ajusteDiaNaoUtil = regra.ajusteDiaNaoUtil ?? "MANTER";
-    if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
-    // Sempre com fim (P4): a regra antiga sem fim, mexida daqui para a frente, ganha o término
-    const semFim = regraSemFim(regra);
-    if (semFim && !ocorrenciasValidas(mudanca.ocorrencias)) throw new ErroRecorrencia(MSG_TERMINO_INVALIDO, 400);
-    // O dia civil gravado (meia-noite UTC), sem depender do fuso do servidor
-    const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getUTCDate() : regra.diaVencimento;
-    const mudancas = regraDoEscopo(regra as unknown as RegraRecorrencia, { ano: conta.refAno, mes: conta.refMes }, {
-      ...(mudanca.valorTotal !== undefined && { valor: mudanca.valorTotal }),
-      diaVencimento: dia,
-    });
-    await prisma.contaPagarRecorrencia.update({
-      where: { id: regra.id },
-      data: {
-        ...(mudancas.valor !== undefined && { valor: mudancas.valor }),
-        ...(mudancas.diaVencimento !== undefined && { diaVencimento: mudancas.diaVencimento }),
-        inicioAno: mudancas.inicioAno,
-        inicioMes: mudancas.inicioMes,
-        ...(mudancas.ocorrencias !== undefined && { ocorrencias: mudancas.ocorrencias }),
-        // contado a partir desta conta, que passa a ser o início da regra
-        ...(semFim && { ocorrencias: mudanca.ocorrencias }),
-      },
-    });
-    terminoNovo = semFim;
-  }
+  // A regra e as contas mudam juntas: ou tudo, ou nada
+  await prisma.$transaction(async (tx) => {
+    if (escopo === "ESTA_E_PROXIMAS" && conta.refAno && conta.refMes) {
+      if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
+      // Sempre com fim (P4): a regra antiga sem fim, mexida daqui para a frente, ganha o término
+      const semFim = regraSemFim(regra);
+      if (semFim && !ocorrenciasValidas(mudanca.ocorrencias)) throw new ErroRecorrencia(MSG_TERMINO_INVALIDO, 400);
+      // O dia civil gravado (meia-noite UTC), sem depender do fuso do servidor
+      const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getUTCDate() : regra.diaVencimento;
+      const mudancas = regraDoEscopo(regra as unknown as RegraRecorrencia, { ano: conta.refAno, mes: conta.refMes }, {
+        ...(mudanca.valorTotal !== undefined && { valor: mudanca.valorTotal }),
+        diaVencimento: dia,
+      });
+      await tx.contaPagarRecorrencia.update({
+        where: { id: regra.id },
+        data: {
+          ...(mudancas.valor !== undefined && { valor: mudancas.valor }),
+          ...(mudancas.diaVencimento !== undefined && { diaVencimento: mudancas.diaVencimento }),
+          inicioAno: mudancas.inicioAno,
+          inicioMes: mudancas.inicioMes,
+          ...(mudancas.ocorrencias !== undefined && { ocorrencias: mudancas.ocorrencias }),
+          // contado a partir desta conta, que passa a ser o início da regra
+          ...(semFim && { ocorrencias: mudanca.ocorrencias }),
+        },
+      });
+      terminoNovo = semFim;
+    }
 
-  for (const c of alcance) {
-    const venc = mudanca.dataVencimento === undefined ? undefined
-      : c.id === conta.id ? mudanca.dataVencimento
-      : c.refAno && c.refMes
-        ? vencimentoDaOcorrencia({ diaVencimento: mudanca.dataVencimento?.getUTCDate() ?? 1, ajusteDiaNaoUtil }, c.refAno, c.refMes)
-        : undefined;
-    const atual = contas.find((x) => x.id === c.id)!;
-    const valor = mudanca.valorTotal ?? Number(atual.valorTotal);
-    await prisma.contaPagar.update({
-      where: { id: c.id },
-      data: {
-        ...(mudanca.valorTotal !== undefined && { valorTotal: valor, saldoRestante: valor }),
-        ...(venc !== undefined && { dataVencimento: venc, ...vencimentoOriginalAoTrocar(atual, venc) }),
-      },
-    });
-    if (mudanca.valorTotal !== undefined) await acompanharValorNoRateioPagar(prisma, { empresaId, contaId: c.id, novoTotal: valor });
-  }
+    for (const c of alcance) {
+      const atual = contas.find((x) => x.id === c.id)!;
+      const venc = c.id === conta.id ? mudanca.dataVencimento
+        : mudanca.dataVencimento ? vencimentoNaSerie(regra, atual, mudanca.dataVencimento.getUTCDate()) : undefined;
+      const valor = mudanca.valorTotal ?? Number(atual.valorTotal);
+      await tx.contaPagar.update({
+        where: { id: c.id },
+        data: {
+          ...(mudanca.valorTotal !== undefined && { valorTotal: valor, saldoRestante: valor }),
+          ...(venc !== undefined && { dataVencimento: venc, ...vencimentoOriginalAoTrocar(atual, venc) }),
+        },
+      });
+      if (mudanca.valorTotal !== undefined) await acompanharValorNoRateioPagar(tx, { empresaId, contaId: c.id, novoTotal: valor });
+      // VENCIDO ↔ PENDENTE acompanha a data nova
+      if (venc !== undefined) await recalcularContaPagar(c.id, tx);
+      if (c.id === conta.id) continue; // o evento da própria conta é o da edição (a rota)
+      const dia = (d: Date | null) => (d ? chaveDiaCivil(d) : null);
+      const texto = descreverAlteracoes(
+        { valor: Number(atual.valorTotal), dataVencimento: dia(atual.dataVencimento) }, { valor, ...(venc !== undefined && { dataVencimento: dia(venc) }) },
+      );
+      if (texto) await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "EDITADA", usuarioId, detalhe: `Alterada junto com a ${conta.numero} (esta e as próximas em aberto): ${texto}` }, tx);
+    }
+  }, { timeout: 60_000, maxWait: 10_000 });
   if (terminoNovo && conta.recorrenciaId) {
     // O término novo: nasce o que passou a caber e sai do caminho o que ficou depois do fim
     const atualizada = await buscarRegra(empresaId, conta.recorrenciaId);
     await gerarContasDaRecorrencia(atualizada.id);
-    await cancelarContas(await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.");
+    await cancelarContas(empresaId, await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.", { usuarioId });
   }
   return { alcancadas: alcance.length };
 }
@@ -671,13 +749,18 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
   return prisma.$transaction(async (tx) => {
     // A conta fica travada até o fim: dois pedidos juntos não criam duas regras (e as contas de cada uma)
     await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-    if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId }, include: { pagamentos: PAGAMENTOS_COM_ENCARGO } });
+    if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
+    const valor = d.valor ?? valorLancadoPagar(conta);
     if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
     if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 
     const base = conta.dataVencimento ?? hojeDiaCivil();
     const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
+    // O mês de referência da repetição pode mudar a competência da conta sem data própria
+    const ref = { refAno: inicio.ano, refMes: inicio.mes };
+    if (diaDaDespesa(conta).slice(0, 7) !== diaDaDespesa({ ...conta, ...ref }).slice(0, 7))
+      await exigirMesAberto(tx, empresaId, [diaDaDespesa(conta), diaDaDespesa({ ...conta, ...ref })]);
     const { regra } = await criarRecorrenciaNa(tx, empresaId, {
       ...d,
       descricao: d.descricao ?? conta.descricao,
@@ -690,23 +773,17 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
       contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
       codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
       // a conta com rateio repete o rateio (as linhas no valor da regra)
-      rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal), tx),
-      valor: d.valor ?? Number(conta.valorTotal),
+      rateio: d.rateio ?? await rateioParaRegra(conta.id, valor, tx),
+      valor,
       inicioAno: inicio.ano,
       inicioMes: inicio.mes,
-    }, usuarioId);
-
-    // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
-    const duplicada = await tx.contaPagar.findFirst({
-      where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
-      select: { id: true, recorrenciaNumero: true },
-    });
-    // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
-    if (duplicada) await tx.contaPagar.delete({ where: { id: duplicada.id } });
-    await tx.contaPagar.update({
-      where: { id: conta.id },
-      data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
-    });
+    }, usuarioId, (regraId) =>
+      // A conta que já existia entra primeiro: é a 1ª ocorrência ("1/12"), mesmo com o mês dela já passado, e a geração
+      // nem abre a mesma competência nem repete o número
+      tx.contaPagar.update({
+        where: { id: conta.id },
+        data: { recorrenciaId: regraId, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: 1 },
+      }));
     return { regra };
   }, { timeout: 60_000, maxWait: 10_000 });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JANELA_VISITAS_DIAS, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { HORAS_A_CAMINHO, JANELA_VISITAS_DIAS, caminhoValendo, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { osDoPortal, type OsLidaPortal } from "@/lib/portal/inicio-server";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -108,7 +109,7 @@ describe("Aguardando você", () => {
     expect(fat.valor).toMatch(/150,00$/);
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
     expect(ped).toMatchObject({ principal: "Pedido de compra", apoio: ["3 serviços sem pedido"], acao: "Enviar" });
-    expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Fim da vigência 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
+    expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Data de término: 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
   });
 
   it("VP-02: uma fatura em aberto mostra 'Vencimento'; com mais de uma, 'Próximo vencimento'", () => {
@@ -185,6 +186,38 @@ describe("Em andamento (painel, direção A, #607)", () => {
     expect(q({ visita: "2027-01-02" })).toBe("Técnico vem 02/01");
     expect(q({ status: "AGUARDANDO_ATENDIMENTO" })).toBe("Aguardando agendamento");
     expect(quandoOTecnicoVem(os("x", "chamado", { status: "EM_ANDAMENTO" }), hoje).tom).toBe("andamento");
+  });
+});
+
+describe("Varredura 23/12: o técnico a caminho no Início e nos Chamados", () => {
+  const agora = new Date("2026-12-23T15:00:00Z");
+  const lida = (o: { status?: string; toque?: string; iniciada?: string }) => ({
+    id: "o1", numero: "OS-1", chamadoNumero: null, descricao: "x", status: o.status ?? "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: null,
+    criadoEm: agora, previsaoConclusao: new Date("2026-12-20T00:00:00Z"), unidade: null, tipoProblema: null, equipamento: null, pmocExecucoes: [],
+    atividades: [{ tipoOsId: null, tipoOs: null, equipamentos: [], dataAgendada: null, semHorario: false, iniciadaEm: o.iniciada ? new Date(o.iniciada) : null,
+      avisosCliente: o.toque ? [{ registradoEm: new Date(o.toque) }] : [] }],
+  }) as unknown as OsLidaPortal;
+  const ver = (o: Parameters<typeof lida>[0]) => osDoPortal(lida(o), new Set(), agora);
+
+  it("com o toque do dia, a visita que passou diz Técnico a caminho e vem no topo, mesmo longe da janela", () => {
+    const o = ver({ toque: "2026-12-23T14:30:00Z" });
+    expect(o).toMatchObject({ aCaminho: true, visitaPassou: false, estado: { tom: "deslocamento", rotulo: "Técnico a caminho" } });
+    expect(quandoOTecnicoVem(o, "2026-12-23").rotulo).toBe("Técnico a caminho");
+    const atrasada = { ...ver({}), id: "o0" };
+    expect(emAndamento([atrasada, { ...o, visita: "2027-02-01" }], "2026-12-23", true).map((x) => x.id)).toEqual(["o1", "o0"]);
+  });
+  it("o toque antigo, a atividade iniciada e a OS em execução ou encerrada não ficam a caminho", () => {
+    expect(ver({ toque: "2026-12-22T14:30:00Z" }).estado.rotulo).toBe("A reagendar");
+    expect(ver({ toque: "2026-12-23T14:30:00Z", iniciada: "2026-12-23T14:50:00Z" }).aCaminho).toBe(false);
+    for (const status of ["EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"]) expect(ver({ status, toque: "2026-12-23T14:30:00Z" }).aCaminho, status).toBe(false);
+  });
+  it("o toque vale por horas, não pelo dia civil (a visita que atravessa a meia-noite)", () => {
+    expect(HORAS_A_CAMINHO).toBe(12);
+    expect(caminhoValendo(new Date("2026-12-23T03:01:00Z"), agora)).toBe(true);
+    expect(caminhoValendo(new Date("2026-12-23T02:59:00Z"), agora)).toBe(false);
+    expect(caminhoValendo(null, agora)).toBe(false);
+    expect(caminhoValendo(new Date("2026-12-23T15:20:00Z"), agora)).toBe(true);
+    expect(caminhoValendo(new Date("2026-12-25T15:00:00Z"), agora)).toBe(false);
   });
 });
 

@@ -113,7 +113,7 @@ describe("D1 — busca do topo: digitar, teclado e mensagens", () => {
     responder = (url) => (url.startsWith("/api/busca") ? json({ grupos: [] }) : json({}));
     await busca();
     await digitar("xyz");
-    expect(txt($("[data-busca-global-vazio]"))).toBe("Nada encontrado para “xyz”.");
+    expect(txt($("[data-busca-global-vazio]"))).toBe("Nenhum resultado para “xyz”.Limpar pesquisa");
     await tecla("Enter");
     expect(nav.push).not.toHaveBeenCalled();
   });
@@ -123,7 +123,7 @@ describe("D1 — busca do topo: digitar, teclado e mensagens", () => {
     responder = (url) => (url.startsWith("/api/busca") ? (falhar ? json({ erro: "x" }, 500) : json({ grupos: GRUPOS })) : json({}));
     await busca();
     await digitar("polar");
-    expect(txt($("[data-busca-global-erro] p"))).toBe("Não foi possível pesquisar agora.");
+    expect(txt($("[data-busca-global-erro] p"))).toBe("Não foi possível pesquisar.");
     expect(txt($("[data-busca-global-erro] button"))).toBe("Tentar de novo");
     falhar = false;
     await act(async () => { $$("[data-busca-global-erro] button")[0].click(); });

@@ -9,7 +9,7 @@ Aprovado pelo Edione em 16/12. Nenhuma tela foi apagada; só mudaram de lugar. O
 | Início | Painel, Pendências, Atendimento, Clientes |
 | Operações | Ordens de serviço, Atividades, Agenda, Linha do tempo, Mapa, Obras |
 | Equipamentos | Equipamentos, PMOC, ARTs, QR Codes |
-| Estoque | Saldos e extrato, Notas de compra, Separar e devolver, Contagens, Pedidos de compra |
+| Estoque | Situação de estoque, Notas de compra, Separar e devolver, Contagens, Pedidos de compra |
 | Comercial | Orçamentos, Contratos, Reajustes, Leads do site, Licitações |
 | Equipes | Colaboradores, Admissões, Documentação da equipe, Desempenho |
 | Frota | Veículos |
@@ -69,3 +69,17 @@ As junções:
 - a estrutura aprovada;
 - que cada item do menu abre uma página que existe;
 - que nenhuma tela do menu de antes ficou sem caminho.
+
+## 23/12: comparação com o Field
+
+O menu continua o de 16/12. Mudou só o que a comparação pediu (linhas 1 a 5, 7 e 107):
+
+| Grupo | O que mudou |
+|---|---|
+| Início | "Painel" virou "Início", o mesmo nome no menu, no título e na barra do celular |
+| Clientes | Entrou Localizações: a lista de todos os locais |
+| Operações | Entrou Atividades do dia |
+| Equipes | Entrou Equipes, com a lista; montar continua na gaveta |
+| Frota | Entrou Histórico de viagens |
+
+O campo Pesquisar abre com Ctrl + K.

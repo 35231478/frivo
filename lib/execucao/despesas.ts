@@ -8,6 +8,7 @@
  *    o mapa de categorias e as despesas de uma OS (o custo fica na OS);
  *  - sino: as pendentes.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -141,8 +142,8 @@ export async function lancarDespesa(
  * O ESCRITÓRIO lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field): na atividade desta OS, em
  * nome do colaborador que gastou. Entra "a aprovar", como a do app, e segue o mesmo caminho: a aprovação em Despesas de
  * campo gera o reembolso (do bolso) ou a conta já paga (paga pela empresa). Nada vai ao financeiro aqui, então
- * não há lançamento em dobro. A política "exige foto" da empresa vale também aqui; "Lançar despesas pelo app" não
- * (é do app). O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
+ * não há lançamento em dobro. O comprovante é opcional aqui (decisão de 23/12, como no Field): sem ele, a despesa leva a
+ * etiqueta "Sem comprovante". A política "exige foto" e "Lançar despesas pelo app" são do app. O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
  */
 export async function lancarDespesaEscritorio(
   empresaId: string, usuarioId: string, osId: string, d: DadosDespesaEscritorio, hoje: string = chaveHojeBR(),
@@ -151,16 +152,14 @@ export async function lancarDespesaEscritorio(
   if (invalida) return erro(422, invalida);
   // "Quem pagou: Empresa" com a conta ou o cartão: só uma conta ativa desta empresa (vira a sugerida na aprovação)
   const contaId = d.pagamento === "EMPRESA" ? d.contaBancariaId ?? null : null;
-  const [atividade, tecnico, politica, conta] = await Promise.all([
+  const [atividade, tecnico, conta] = await Promise.all([
     prisma.atividadeOs.findFirst({ where: { id: d.atividadeId, empresaId, ordemServicoId: osId }, select: { id: true } }),
     prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId, ativo: true }, select: { id: true } }),
-    configDaEmpresa(empresaId),
     contaId ? prisma.contaBancaria.findFirst({ where: { id: contaId, empresaId, ativo: true }, select: { id: true, tipo: true } }) : null,
   ]);
   if (!atividade) return erro(422, "Escolha uma atividade desta OS.");
   if (!tecnico) return erro(422, "Escolha um colaborador ativo da empresa.");
   if (contaId && !conta) return erro(422, MSG_CONTA_INVALIDA);
-  if (politica.exigeFoto && !d.foto) return erro(422, "A empresa pede o comprovante em toda despesa: anexe a foto do cupom.");
   if (d.foto) {
     const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
     if (!v.ok) return erro(400, v.erro);
@@ -180,7 +179,7 @@ export async function lancarDespesaEscritorio(
   // O mesmo aviso "Despesa para aprovar" da despesa do app (menos para quem lançou)
   agendarPush(() => notificarDespesa({
     empresaId, despesaId: criada.id, situacao: "ENVIADA", autorUsuarioId: usuarioId,
-    descricao: descricao || NOME_CATEGORIA[d.categoria], valor: d.valor, url: URL_DESPESAS_ESCRITORIO,
+    descricao: descricao?.slice(0, 200) || NOME_CATEGORIA[d.categoria], valor: d.valor, url: URL_DESPESAS_ESCRITORIO,
   }));
   return { ok: true, status: 201, dados: { id: criada.id } };
 }
@@ -212,7 +211,7 @@ async function despesaParaCorrigir(ator: Ator, clientId: string): Promise<{ ok: 
   const d = await prisma.despesaCampo.findUnique({ where: { empresaId_clientId: { empresaId: ator.empresaId, clientId } }, select: SELECT_COMPARAR });
   if (!d) {
     const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
-    return ex ? { ok: "excluida" } : { ok: false, r: erro(404, "Despesa não encontrada.") };
+    return ex ? { ok: "excluida" } : { ok: false, r: erro(404, "Despesa não encontrada. Atualize a página.") };
   }
   if (d.tecnicoId !== tecnicoId) return { ok: false, r: erro(403, MSG_DESPESA_DE_OUTRO) };
   if (lancadaPeloEscritorio(clientId)) return { ok: false, r: erro(403, MSG_DESPESA_DO_ESCRITORIO) };
@@ -278,7 +277,7 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
   });
   if (!atual) {
     const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId: d.clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
-    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada.");
+    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada. Atualize a página.");
   }
   if (atual.tecnicoId !== tecnicoId) return erro(403, MSG_DESPESA_DE_OUTRO);
   if (lancadaPeloEscritorio(d.clientId)) return erro(403, MSG_DESPESA_DO_ESCRITORIO);
@@ -390,6 +389,8 @@ export interface DespesaEscritorio {
   decididoPor: string | null; decididoEm: string | null; contaPagar: { id: string; numero: string; status: string } | null; criadoEm: string;
   /** Paga pela empresa: como o técnico disse que pagou (DINHEIRO | CARTAO) e a conta ou o cartão que pagou */
   meio: string | null; contaQuePagou: string | null;
+  /** Sem a foto do cupom, a lista mostra "Sem comprovante" */
+  temFoto?: boolean;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
   /** O valor e a categoria que o escritório corrigiu antes de pagar, com o motivo e quem corrigiu (a mais recente primeiro) */
@@ -479,7 +480,7 @@ export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagi
       situacoes: somarSituacoes(todas.map((d) => ({ status: d.status, pagamento: d.pagamento, q: 1, v: d.valor }))),
     };
   }
-  const w = whereDespesas(empresaId, f);
+  const w = await ignorarAcento("DespesaCampo", empresaId, whereDespesas(empresaId, f));
   const [despesas, total, grupos] = await Promise.all([
     listarDespesas(empresaId, { ...f, skip, take: por }),
     prisma.despesaCampo.count({ where: comStatus(w, f.status) }),
@@ -493,11 +494,11 @@ export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagi
 
 export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
   const l = await prisma.despesaCampo.findMany({
-    where: comStatus(whereDespesas(empresaId, f), f.status),
+    where: comStatus(await ignorarAcento("DespesaCampo", empresaId, whereDespesas(empresaId, f)), f.status),
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take === null ? undefined : f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
-      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } },
+      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } },
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
       reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true, valorPago: true } },
     },
@@ -518,7 +519,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
-      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null,
+      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null, temFoto: !!d.foto,
       correcoes: correcoes.get(d.id) ?? [], correcoesEscritorio: doEscritorio.get(d.id) ?? [],
       podeCorrigir: !bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagar, reembolso: r ? { status: r.status, pago: Number(r.valorPago) } : null }),
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
@@ -575,7 +576,7 @@ export async function aprovarDespesa(
     where: { id, empresaId },
     select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true, pagamentoMeio: true, contaBancariaId: true },
   });
-  if (!d) return erro(404, "Despesa não encontrada.");
+  if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
   if (d.status !== "PENDENTE") return erro(409, MSG_JA_DECIDIDA);
   if (op.antecipar && op.antecipar.dia < hoje) return erro(400, "Para antecipar, escolha hoje ou uma data adiante.");
   // Pela empresa: a conta que pagou é conferida ANTES de travar (sem ela, nada muda); o comprovante é lido fora da
@@ -626,7 +627,7 @@ export async function aprovarDespesa(
 
 export async function recusarDespesa(empresaId: string, id: string, usuarioId: string, motivo: string): Promise<Resultado<{ recusada: true }>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { status: true, usuarioId: true, categoria: true, descricao: true, valor: true } });
-  if (!d) return erro(404, "Despesa não encontrada.");
+  if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
   const { count } = await prisma.despesaCampo.updateMany({ where: { id, empresaId, status: "PENDENTE" }, data: { status: "RECUSADA", motivoRecusa: motivo.trim(), decididoPorId: usuarioId, decididoEm: new Date() } });
   if (!count) return erro(409, MSG_JA_DECIDIDA);
   // Push "Despesa recusada" (com o motivo) para quem lançou, depois da resposta

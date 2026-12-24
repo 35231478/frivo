@@ -3,6 +3,7 @@
  * percentual informados (um ou vários contratos), a carta ao cliente (PDF e e-mail) e o aceite de quem precisa aceitar.
  * Nada aqui muda o valor do contrato nem cobra: aplicar continua sendo a decisão de cada contrato (reajuste-server).
  */
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -45,7 +46,7 @@ async function porContrato(empresaId: string, ids: readonly string[], fazer: (id
   for (const id of new Set(ids)) {
     try { await fazer(id); r.feitos++; } catch (e) {
       if (!(e instanceof ErroReajuste)) console.error("[reajuste] preparo", id, e);
-      r.falhas.push({ numero: numeros.get(id) ?? "Contrato", erro: e instanceof ErroReajuste ? e.message : "Não foi possível concluir." });
+      r.falhas.push({ numero: numeros.get(id) ?? "Contrato", erro: e instanceof ErroReajuste ? e.message : "Não foi possível concluir. Tente de novo." });
     }
   }
   return r;
@@ -109,10 +110,7 @@ async function dadosDasCartas(empresaId: string, ids: string[], agora: Date): Pr
   return { linhas, cartas };
 }
 
-const empresaDaCarta = (id: string) => prisma.empresa.findUniqueOrThrow({
-  where: { id },
-  select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true },
-});
+const empresaDaCarta = (id: string) => prisma.empresa.findUniqueOrThrow({ where: { id }, select: SELECT_EMPRESA_TIMBRE });
 
 function registrarCarta(empresaId: string, l: LinhaReajuste, usuario: { nome: string | null }, email: string | null, agora: Date) {
   const dados = { cartaEm: agora, cartaPorNome: usuario.nome, cartaValorNovo: l.valorNovo, ...(email ? { cartaEmail: email } : l.carta?.email ? {} : { cartaEmail: null }) };

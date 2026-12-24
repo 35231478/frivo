@@ -10,6 +10,8 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { custosMedios } from "@/lib/estoque/custo";
+import { origemNoExtrato } from "@/lib/estoque/regras";
+import { condOrigem } from "@/lib/estoque/servidor";
 import {
   classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl, valorDoMovimento,
   type LinhaMovimentacao, type MovGiro, type ProdutoGiro,
@@ -34,11 +36,11 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, ...(periodo.lt && { data: { lt: periodo.lt } }) },
       orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-      select: { produtoId: true, data: true, tipo: true, quantidade: true, saldoApos: true },
+      select: { produtoId: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true },
     }),
   ]);
   const custos = await custosMedios(empresaId, produtos.map((p) => p.id));
-  const razao: MovGiro[] = movs.map((m) => ({ produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
+  const razao: MovGiro[] = movs.map((m) => ({ produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
   const cadastro: ProdutoGiro[] = produtos.map((p) => ({
     id: p.id, nome: p.nome, codigo: p.codigo, unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null,
   }));
@@ -49,10 +51,12 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
 export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { comCusto: boolean; exportar?: boolean }, agora: Date = new Date()) {
   const periodo = lerPeriodo(semPeriodo(sp) ? { ...sp, periodo: "mes" } : sp, agora, { permitirTodos: true });
   const tipo = tipoMovDaUrl(sp.tipo), origem = origemMovDaUrl(sp.origem);
-  const where: Prisma.MovimentacaoEstoqueWhereInput = { empresaId, ...condData(periodo), ...(tipo && { tipo }), ...(origem && { origem }) };
+  // Os cartões do resumo são o filtro do tipo: na tela eles continuam contando todos os tipos. No arquivo, só o que foi escolhido
+  const semTipo: Prisma.MovimentacaoEstoqueWhereInput = { empresaId, ...condData(periodo), ...(origem && condOrigem(origem)) };
+  const where: Prisma.MovimentacaoEstoqueWhereInput = { ...semTipo, ...(tipo && { tipo }) };
   const [total, todas] = await Promise.all([
     prisma.movimentacaoEstoque.count({ where }),
-    prisma.movimentacaoEstoque.findMany({ where, select: { tipo: true, quantidade: true, custoUnitario: true } }),
+    prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { tipo: true, quantidade: true, custoUnitario: true } }),
   ]);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, total);
@@ -60,7 +64,7 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
     ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)),
     select: {
-      id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, custoUnitario: true, observacao: true,
+      id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, custoUnitario: true, observacao: true, refId: true,
       produto: { select: { id: true, nome: true, codigo: true, unidade: true } }, usuario: { select: { nome: true } },
     },
   }) : [];
@@ -68,7 +72,7 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     const q = Number(m.quantidade), custo = o.comCusto && m.custoUnitario != null ? Number(m.custoUnitario) : null;
     return {
       id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto(m.produto), unidade: m.produto.unidade,
-      tipo: m.tipo, origem: m.origem, quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo, valor: valorDoMovimento(q, custo),
+      tipo: m.tipo, origem: origemNoExtrato(m), quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo, valor: valorDoMovimento(q, custo),
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
   });

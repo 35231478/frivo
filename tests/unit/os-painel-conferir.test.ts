@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  bloqueiamAprovacao, conferirEFaturar, faltaAntesDeAprovar, painelConferir, quemLancou, rotuloParaOlhar, urlConferirOs,
+  bloqueiamAprovacao, conferirEFaturar, faltaAntesDeAprovar, faturadaPorInteiro, painelConferir, quemLancou, rotuloParaOlhar, urlConferirOs,
   type EntradaPainel,
 } from "@/lib/os/painel-conferir";
 import { itemPendencia } from "@/lib/alertas/pendencias";
@@ -105,6 +105,36 @@ describe("painelConferir: o que segura a aprovação", () => {
     expect(rotuloParaOlhar(0)).toBe("Tudo como lançado");
     expect(rotuloParaOlhar(1)).toBe("1 para olhar");
     expect(rotuloParaOlhar(4)).toBe("4 para olhar");
+  });
+});
+
+describe("Pacote G: a OS que veio de orçamento com desconto", () => {
+  // ORC-1: 3 × 250,00 com 10% e 2 × 890,00 menos 35,00
+  const itens = [
+    { id: "s1", descricao: "Manutenção", tipo: "SERVICO", quantidade: 3, valorUnitario: 250, valorTotal: 750, executado: true },
+    { id: "p1", descricao: "Gás", tipo: "PRODUTO", quantidade: 2, valorUnitario: 890, valorTotal: 1780, executado: true },
+  ];
+  const precosAprovados = { s1: { valorUnitario: 225, valorTotal: 675 }, p1: { valorUnitario: 872.5, valorTotal: 1745 } };
+  it("o A cobrar é o da fatura (preço aprovado), não o de lista", () => {
+    const r = painelConferir(entrada({ itens, precosAprovados }));
+    expect(r.aCobrar).toBe(2420);
+    expect(r.linhas.map((l) => [l.valorUnitario, l.total])).toEqual([[225, 675], [872.5, 1745]]);
+  });
+  it("o que já está em fatura sai do A cobrar (inteira: zero; em parte: o saldo)", () => {
+    expect(painelConferir(entrada({ itens, precosAprovados, faturado: 2420 })).aCobrar).toBe(0);
+    expect(painelConferir(entrada({ itens, precosAprovados, faturado: 1000 })).aCobrar).toBe(1420);
+  });
+  it("faturada por inteiro não oferece faturar de novo; a faturada em parte ainda oferece", () => {
+    expect(faturadaPorInteiro({ fatura: { id: "m" }, faturamento: { saldo: 0 } })).toBe(true);
+    expect(faturadaPorInteiro({ fatura: { id: "m" }, faturamento: null })).toBe(true);
+    expect(faturadaPorInteiro({ fatura: { id: "m" }, faturamento: { saldo: 10 } })).toBe(false);
+    expect(faturadaPorInteiro({ fatura: null })).toBe(false);
+    const c = { conferir: true, faturar: true, concluir: true };
+    expect(conferirEFaturar(c, { contrato: false, nadaACobrar: false, jaFaturada: true })).toBe(false);
+  });
+  it("o material de campo a conferir segue pelo preço lançado, o que a linha corrige", () => {
+    const r = painelConferir(entrada({ itens: [{ ...itens[1], conferirCampo: true }], precosAprovados }));
+    expect(r.linhas[0].total).toBe(1780);
   });
 });
 

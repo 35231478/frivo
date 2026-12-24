@@ -16,12 +16,14 @@ import { MOTIVO_TROCA_MIN } from "@/lib/comissoes/regras";
  * Só quem tem Orçamentos › "Trocar vendedor" vê o "Trocar" (o servidor confere de novo), escolhe a pessoa e informa
  * o motivo, que vai para a trilha (`dica` diz onde). `url` é a rota PATCH da troca.
  */
-export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica }: {
+export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica, semRotulo = false }: {
   url: string;
   vendedor: { id: string; nome: string } | null;
   podeTrocar: boolean;
   opcoes: { id: string; nome: string }[];
   dica: string;
+  /** O campo já tem o rótulo dele ("Vendedor responsável", no contrato aberto) */
+  semRotulo?: boolean;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -38,7 +40,7 @@ export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica }: {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vendedorId: novo, motivo: motivo.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível trocar o vendedor."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível trocar o vendedor. Tente de novo."); return; }
       toast(`Vendedor trocado para ${d.vendedor?.nome ?? "a pessoa escolhida"}.`);
       setAberto(false); setNovo(""); setMotivo("");
       router.refresh();
@@ -47,8 +49,7 @@ export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica }: {
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-vendedor-orcamento>
-      <UserRound className="w-4 h-4 text-ink-muted shrink-0" />
-      <span className="text-ink-muted">Vendedor:</span>
+      {!semRotulo && <><UserRound className="w-4 h-4 text-ink-muted shrink-0" /><span className="text-ink-muted">Vendedor:</span></>}
       <span className="font-medium text-ink" data-vendedor-nome>{vendedor?.nome ?? "Sem vendedor"}</span>
       <Lock className="w-3.5 h-3.5 text-ink-muted" aria-label="Travado" />
       {podeTrocar && (

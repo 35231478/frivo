@@ -62,12 +62,13 @@ describe("tela da lista de clientes", () => {
     // Nada de ler todos os clientes para filtrar em memória: só id e nomes, e só para ordenar (pelo nome exibido, VO-04,
     // ou pelas colunas de visita); as linhas inteiras vêm só para a página
     // Tela única (22/12): com os cadastros só de fornecedor na aba, a junção também só lê id e nomes
-    expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
+    // 23/12: a ordem por documento, e-mail, telefone e situação lê também o valor da coluna (clientes e fornecedores juntos)
+    expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(2);
     expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
-    expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\) \|\| comAvulsos\)\) \{/);
+    expect(pagina).toMatch(/if \(total && \(porNome \|\| calculada \|\| comAvulsos\)\) \{/);
     // Abertura em duas ondas (docs/performance-abertura-telas.md): o que depende só da página sai numa leitura só
     // Tela única (22/12): o "Excluir" saiu da linha (vai em Mais ações do cadastro aberto): a lista não calcula mais
-    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao\] = await Promise\.all\(\[/);
+    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao, comLogo\] = await Promise\.all\(\[/);
     expect(pagina).not.toContain("clientesExcluiveis");
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {

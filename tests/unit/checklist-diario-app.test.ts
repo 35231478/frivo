@@ -95,7 +95,7 @@ async function abrirApp(porteiro: ResumoPorteiro | null, usuarioId = "uT") {
   });
   await ate(() => !!$("[data-porteiro]") || !!$("[data-nav='dia']"), "o app abrir");
 }
-const toasts = () => [...document.querySelectorAll("[data-toast]")].map((t) => (t.textContent ?? "").trim());
+const toasts = () => [...document.querySelectorAll("[data-toast] [data-toast-texto]")].map((t) => (t.textContent ?? "").trim());
 async function responderTudo(oleo = "Normal") { await clicar($("[data-item-checklist='i-pneu'] [data-opcao='OK']")); await clicar($(`[data-item-checklist='i-oleo'] [data-opcao='${oleo}']`)); }
 
 describe("o porteiro no app", () => {
@@ -121,7 +121,12 @@ describe("o porteiro no app", () => {
     // Varredura do app (22/12): o aviso do envio fica junto do botão (no topo, o técnico lá embaixo não via nada)
     expect($("[data-porteiro-enviar]")!.previousElementSibling?.hasAttribute("data-erro-porteiro")).toBe(true);
     expect(enviados).toHaveLength(0);
+    // 23/12: o item que falta fica marcado (a tela rola até ele); respondeu, a marca sai
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect($("[data-item-faltando]")!.textContent).toContain("Calibragem");
+    expect($("[data-item-faltando] [data-aviso-item]")!.textContent).toBe("Resposta obrigatória");
     await responderTudo("Baixo");
+    expect($("[data-item-faltando]")).toBeNull();
     await clicar($("[data-porteiro-enviar]"));
     await ate(() => !$("[data-porteiro]"), "liberar");
     expect(document.querySelectorAll("[data-nav]").length).toBeGreaterThan(0);
@@ -130,6 +135,38 @@ describe("o porteiro no app", () => {
     expect(enviados[0].clientId).toMatch(/^[0-9a-f-]{36}$/);
     // Varredura g1-39: um toast só, curto (o gestor vê os itens com problema no checklist dele)
     expect(toasts().at(-1)).toBe("Checklist registrado.");
+  });
+
+  it("a quilometragem do painel: obrigatória, avisa quando é menor que a anterior e vai no envio; 'Painel sem leitura' libera", async () => {
+    const texto = async (v: string) => act(async () => {
+      const el = $("[data-hodometro-km]") as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await abrirApp(RESUMO({ hodometro: { anterior: 45230 } }));
+    expect(($("[data-hodometro-km]") as HTMLInputElement).inputMode).toBe("numeric");
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    expect($("[data-erro-porteiro]")!.textContent).toContain("Informe a quilometragem do painel.");
+    await texto("45.000");
+    expect($("[data-hodometro-aviso]")!.textContent).toContain("Menor que a leitura anterior: 45.230 km.");
+    await texto("45.310");
+    expect($("[data-hodometro-aviso]")).toBeNull();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => enviados.length === 1, "subir");
+    expect(enviados[0].hodometro).toEqual({ km: 45310, foto: null });
+  });
+
+  it("painel sem leitura: envia sem a quilometragem; sem o hodômetro ligado, o campo não aparece", async () => {
+    await abrirApp(RESUMO({ hodometro: { anterior: null } }));
+    await responderTudo();
+    await clicar($("[data-hodometro-sem-leitura]"));
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => enviados.length === 1, "subir");
+    expect(enviados[0]).not.toHaveProperty("hodometro");
+    act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
+    (globalThis as any).indexedDB = new IDBFactory();
+    await abrirApp(RESUMO());
+    expect($("[data-hodometro]")).toBeNull();
   });
 
   it("SEM SINAL: libera na hora, guarda no aparelho e sobe quando o sinal volta (uma vez só); reabrir o app sem sinal não trava de novo", async () => {
@@ -178,7 +215,7 @@ describe("o porteiro no app", () => {
 
   // PR B: o checklist saiu do Perfil; o motivo da recusa fica em Perfil › Sincronização, com as outras que não subiram
   it("servidor recusa (ex.: veículo inválido): o técnico segue liberado e o aviso aparece em Perfil › Sincronização", async () => {
-    respostaChecklist = { status: 400, corpo: { ok: false, erro: "Veículo não encontrado." } };
+    respostaChecklist = { status: 400, corpo: { ok: false, erro: "Veículo não encontrado. Atualize a página." } };
     await abrirApp(RESUMO());
     await responderTudo();
     await clicar($("[data-porteiro-enviar]"));
@@ -189,7 +226,7 @@ describe("o porteiro no app", () => {
     expect($("[data-erro-envio-checklist]")).toBeNull(); // nada de checklist na lista do Perfil
     await clicar($("[data-linha-perfil='sincronizacao']")); // P-24: pela linha Sincronização (a faixa não abre mais)
     await ate(() => !!$("[data-erro-envio-checklist]"), "aviso em Sincronização");
-    expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado.");
+    expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado. Atualize a página.");
   });
 
   it("sem porteiro: já feito hoje (servidor), fora dos dias, ou sem resumo (não obrigado / opção / Frota desligada)", async () => {
@@ -241,7 +278,7 @@ describe("a fila do aparelho (pura)", () => {
   it("envia na ordem; para no primeiro 'tente depois'; descarte guarda o erro", async () => {
     const respostas = [500, 200, 400];
     const corpos: string[] = [];
-    const f = vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(String(init.body)).clientId); const s = respostas.shift() ?? 200; return new Response(JSON.stringify(s === 400 ? { erro: "Dia do checklist inválido." } : {}), { status: s }); });
+    const f = vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(String(init.body)).clientId); const s = respostas.shift() ?? 200; return new Response(JSON.stringify(s === 400 ? { erro: "Dia do checklist inválido. Confira o campo." } : {}), { status: s }); });
     const fila = new FilaDiario(armazemNaMemoria(), { fetch: f as unknown as typeof fetch });
     await fila.registrar(envio("FEITO", "2027-01-01", "a"));
     await fila.enviar(); // 500: fica
@@ -250,7 +287,7 @@ describe("a fila do aparelho (pura)", () => {
     await fila.enviar(); // a: 200, b: 400 (descarta com erro)
     const g = await fila.ler();
     expect(g.pendentes).toEqual([]);
-    expect(g.erro).toBe("Dia do checklist inválido.");
+    expect(g.erro).toBe("Dia do checklist inválido. Confira o campo.");
     expect(g.registros.map((r) => r.dia)).toEqual(["2027-01-02", "2027-01-01"]); // o registro local fica (libera o dia)
     expect(corpos.slice(-2)).toEqual(["a", "b"]);
   });

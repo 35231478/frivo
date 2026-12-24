@@ -26,8 +26,9 @@ describe("prioridade nº 1 — o que grava só aparece para quem pode", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/const podeCriar = pode\(session\.user\.permissoes, "orcamentos", "criar", session\.user\.role\)/);
     // o botão mora no topo da lista (parte 18a), que recebe a mesma regra
-    expect(src).toMatch(/<TopoListaOrcamentos\s+total=\{total\} podeCriar=\{podeCriar\}/);
-    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo"');
+    expect(src).toMatch(/const topo = \{ podeCriar,/);
+    expect(src).toMatch(/<TopoListaOrcamentos\s+\{\.\.\.topo\} total=\{total\}/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toMatch(/novo=\{podeCriar \? \(\s*<>\s*<BotaoNovo rotulo="Nova venda"[\s\S]*?novoOrcamento[\s\S]*?\) : null\}/);
     expect(ler("app/api/orcamentos/route.ts")).toContain('exigirPermissao("orcamentos", "criar")');
   });
 
@@ -75,8 +76,8 @@ describe("as telas no padrão da casa", () => {
 
   it("leads: lista vazia e paginação são as da casa", () => {
     const src = ler(LEADS);
-    expect(src).toContain('import { ListaVazia } from "@/components/listagem/listagem-ui";');
-    expect(src).toContain("<ListaVazia mensagem=");
+    expect(src).toContain('import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";');
+    expect(src).toContain("<PrimeiraVez frase=");
     expect(src).toContain("<PaginacaoUrl");
   });
 

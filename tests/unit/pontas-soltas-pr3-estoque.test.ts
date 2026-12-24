@@ -25,7 +25,8 @@ const est = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ auth: async () => est.sessao }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); }, notFound: () => { throw new Error("404"); },
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/estoque", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", async () => {
   const React = await import("react");
   return { default: ({ href, children, ...resto }: any) => React.createElement("a", { href, ...resto }, children) };
@@ -45,6 +46,7 @@ vi.mock("@/lib/prisma", () => {
       cliente: tabela("cliente", () => null),
       contrato: tabela("contrato", () => null),
       fornecedor: tabela("fornecedor", () => []),
+      categoriaProduto: tabela("categoriaProduto", () => []),
       empresa: { findUnique: async () => ({ nome: "Empresa", nomeFantasia: null }) },
       movimentacaoEstoque: tabela("movimentacaoEstoque", () => [{ id: "m1", quantidade: 2, custoUnitario: 10, saldoApos: 5, produto: { id: "p1", nome: "Filtro secador", unidade: "un" } }]),
       // Estoque › Veículos (Frente F, item 2): a tela do estoque lê se o estoque do veículo está ligado (aqui, não)
@@ -68,16 +70,16 @@ vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, Erro
 vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));
 vi.mock("@/lib/projetos/materiais-server", () => ({ obraDosItensDaNota: async () => [], obrasParaLigar: async () => [] }));
 vi.mock("@/lib/estoque/servidor", () => ({
-  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 } }),
+  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 }, abaPadrao: "disponivel", totais: { disponivel: 0, custo: null }, locais: [], local: null }),
   contarAlertas: async () => ({ zerado: 0, abaixo: 0, negativo: 0 }),
   FILTROS_SITUACAO: { zerado: "Sem estoque" },
-  ABAS_ESTOQUE: [{ id: "todos", label: "Todos" }],
+  SEM_CATEGORIA: "sem",
 }));
 vi.mock("@/lib/estoque/custo-acesso", () => ({ usuarioVeCustoDeCompra: () => false }));
 
 // Componentes de tela: marcadores (o teste lê as props que a página passa)
 vi.mock("@/components/ui/page-header", () => ({ PageHeader: Object.assign(() => null, { displayName: "PageHeader" }) }));
-vi.mock("@/components/ui/proteger-saida", () => ({ ProtegerSaida: ({ children }: any) => children }));
+vi.mock("@/components/ui/proteger-saida", () => ({ ProtegerSaida: ({ children }: any) => children, useAvisoSairSemSalvar: () => {} }));
 vi.mock("@/components/ui/inativar-registro", () => ({ InativarRegistro: () => null }));
 vi.mock("@/components/forms/equipe-form", () => ({ EquipeForm: Object.assign(() => null, { displayName: "EquipeForm" }) }));
 vi.mock("@/components/compras/pedido-painel", () => ({ PedidoPainel: () => null }));
@@ -87,14 +89,13 @@ vi.mock("@/components/compras/conciliacao-nota", () => ({ ConciliacaoNota: () =>
 vi.mock("@/components/compras/pedido-da-nota", () => ({ PedidoDaNota: () => null }));
 vi.mock("@/components/compras/descartar-nota", () => ({ DescartarNota: () => null }));
 vi.mock("@/components/projetos/obra-da-nota", () => ({ ObraDaNota: () => null }));
-vi.mock("@/components/estoque/lancar-estoque", () => ({ LancarEstoque: () => null }));
 vi.mock("@/components/estoque/estoque-barra", () => ({ TopoListaEstoque: () => null, ContadoresEstoque: () => null, AbasEstoque: () => null }));
 vi.mock("@/components/estoque/situacao", () => ({ SaldoQtd: () => null, SeloSituacao: () => null }));
 vi.mock("@/components/importacao/importar-planilha", () => ({ ImportarPlanilha: () => null }));
 vi.mock("@/components/listagem/lista-url", async () => {
   const React = await import("react");
   const filhos = ({ children }: any) => React.createElement(React.Fragment, null, children);
-  return { ConteudoUrl: filhos, ListaUrl: filhos, LimparBuscaUrl: () => null, PaginacaoUrl: () => null, TabelaProUrl: () => null };
+  return { useListaUrl: () => ({ navegar: () => {}, pendente: false }), ConteudoUrl: filhos, ListaUrl: filhos, LimparBuscaUrl: () => null, PaginacaoUrl: () => null, TabelaProUrl: () => null };
 });
 vi.mock("@/components/documentacao/novo-envio", () => ({ NovoEnvio: Object.assign(() => null, { displayName: "NovoEnvio" }) }));
 
@@ -147,7 +148,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
     id: "n1", numero: "4610", serie: "1", status: "LANCADA", fornecedor: { nome: "Frigelar" }, emitenteCnpj: "12345678000190",
     dataEmissao: new Date("2026-11-20T12:00:00Z"), valorTotal: 20, chaveAcesso: "3526".padEnd(44, "0"),
     criadoEm: new Date("2026-11-21T12:00:00Z"), usuario: { nome: "Ana Lima" }, lancadaEm: new Date("2026-11-21T13:00:00Z"),
-    itens: [], contasPagar: [], categoria: null, centroCusto: null, formaPagamento: null, pedidoCompra: { id: "pc1", numero: "PCI-2026-0001" },
+    itens: [], contasPagar: [], notasRecebidas: [], categoria: null, centroCusto: null, formaPagamento: null, pedidoCompra: { id: "pc1", numero: "PCI-2026-0001" },
   };
   const abrir = async () => {
     como(montarPermissoes({ estoque: ["visualizar", "gerenciar"] }));
@@ -167,7 +168,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
   it("ligado: a frase e o cartão de contas como antes", async () => {
     est.modulos = { financeiro: true };
     const html = await abrir();
-    expect(html).toContain("Nota lançada: 1 entrada no estoque e 0 contas a pagar.");
+    expect(html).toContain("Nota lançada: 1 entrada no estoque, sem conta a pagar.");
     expect(html).toMatch(/Contas a pagar · R\$\s0,00/);
     expect(html).toContain("data-contas-da-nota");
     expect(html.match(/data-pedido-da-conta/g)).toHaveLength(1);
@@ -201,12 +202,12 @@ describe("E12: a ficha da equipe volta para a origem", () => {
   });
   it("sem origem: Colaboradores com a gaveta de equipes, como antes", async () => {
     const { header, form } = await editar();
-    expect([header.backHref, form.voltarPara]).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
+    expect([header.backHref, form.voltarPara]).toEqual(["/equipes", "/equipes"]);
   });
   it("endereço de fora do sistema não é aceito", async () => {
     for (const de of ["https://golpe.example.com", "//golpe.example.com", "/\\golpe.example.com", "javascript:alert(1)"]) {
       const { header, form } = await editar(de);
-      expect([header.backHref, form.voltarPara], de).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
+      expect([header.backHref, form.voltarPara], de).toEqual(["/equipes", "/equipes"]);
     }
   });
   it("EQ-07: Nova equipe é só no montador; o endereço antigo abre a gaveta", async () => {
@@ -220,15 +221,15 @@ describe("E13: estoque vazio com o caminho do cadastro", () => {
     const { default: Pagina } = await import("@/app/(dashboard)/estoque/page");
     return renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }) as any);
   };
-  it("quem abre o cadastro de produtos: link para Configurações › Produtos", async () => {
+  it("quem abre o cadastro de produtos: link para Estoque › Produtos", async () => {
     como(montarPermissoes({ estoque: ["visualizar"], configuracoes: ["visualizar"] }));
     const html = await abrir();
-    expect(html).toMatch(/<a href="\/configuracoes\?aba=operacao&amp;secao=produtos"[^>]*data-link-cadastro-produtos[^>]*>Configurações › Produtos<\/a>/);
+    expect(html).toMatch(/<a href="\/estoque\/produtos"[^>]*data-link-cadastro-produtos[^>]*>Estoque › Produtos<\/a>/);
   });
   it("sem acesso ao cadastro: o mesmo texto, sem link", async () => {
     como(montarPermissoes({ estoque: ["visualizar"] }));
     const html = await abrir();
-    expect(html).toContain("Os produtos vêm do cadastro em Configurações › Produtos (os que controlam estoque).");
+    expect(html).toContain("Entram aqui os produtos que controlam estoque, do cadastro em Estoque › Produtos.");
     expect(html).not.toContain("data-link-cadastro-produtos");
   });
 });

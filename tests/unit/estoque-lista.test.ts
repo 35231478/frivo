@@ -59,8 +59,8 @@ describe("custo médio ponderado móvel", () => {
 describe("busca do estoque", () => {
   const ou = (q: string) => (whereEstoque("e1", { busca: q }).OR ?? []) as Record<string, unknown>[];
   it("nome, descrição, código de origem e local (sem maiúsculas); número = também o código do Frivo", () => {
-    expect(ou("FLD").map((c) => Object.keys(c)[0])).toEqual(["nome", "descricao", "codigoOrigem", "localEstoque"]);
-    expect(ou("FLD")[2]).toEqual({ codigoOrigem: { contains: "FLD", mode: "insensitive" } });
+    expect(ou("FLD").map((c) => Object.keys(c)[0])).toEqual(["nome", "descricao", "sku", "codigoOrigem", "localEstoque"]);
+    expect(ou("FLD")[3]).toEqual({ codigoOrigem: { contains: "FLD", mode: "insensitive" } });
     expect(ou(" 42 ")).toContainEqual({ codigo: 42 });
     expect(ou("4a")).not.toContainEqual(expect.objectContaining({ codigo: expect.anything() }));
     expect(ou("1234567890")).not.toContainEqual(expect.objectContaining({ codigo: expect.anything() })); // grande demais para o código
@@ -114,10 +114,11 @@ describe("cadastro do produto e tela", () => {
   });
 
   it("a tela usa a tabela da casa com a escolha de colunas (chave nova) e o custo só para quem vê custo", () => {
-    const src = fs.readFileSync(path.resolve(__dirname, "../../app/(dashboard)/estoque/page.tsx"), "utf8");
-    expect(src).toContain('tela="estoque-saldos"');
-    expect(src).toContain("const veCusto = usuarioVeCustoDeCompra(u);");
-    expect(src).toContain("listarEstoque(u.empresaId, sp, { comCusto: veCusto })");
+    const pagina = fs.readFileSync(path.resolve(__dirname, "../../app/(dashboard)/estoque/page.tsx"), "utf8");
+    const src = fs.readFileSync(path.resolve(__dirname, "../../components/estoque/lista-estoque.tsx"), "utf8");
+    expect(src).toContain('tela="situacao-estoque"');
+    expect(pagina).toContain("const veCusto = usuarioVeCustoDeCompra(u);");
+    expect(pagina).toContain('listarEstoque(u.empresaId, sp, { comCusto: veCusto, abaPadrao: "disponivel" })');
     expect(src).toMatch(/\.\.\.\(veCusto \? \[\s*\{ id: "custoMedio"/);
     expect(src).toMatch(/\{ id: "origem", titulo: "Cód\. origem",[^}]*oculta: true/);
   });

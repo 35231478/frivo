@@ -8,11 +8,12 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
 import { QrBotao } from "@/components/equipamentos/qr-botao";
-import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
+import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { VisaoGeralEquipamento } from "@/components/equipamentos/visao-geral-equipamento";
 import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento/visao-geral";
 import type { EventoHistorico } from "@/lib/equipamento-historico";
+import { separarAtendimentos, tituloRepetido } from "@/lib/equipamentos/atendimentos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
@@ -32,6 +33,7 @@ import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -80,6 +82,8 @@ export function resolverAba(aba?: string, temVisao = true): Aba {
   if (aba === "visao" && !temVisao) return "dados";
   return ABAS_VALIDAS.includes(aba as Aba) ? (aba as Aba) : "dados";
 }
+
+const ROTULO_GARANTIA: Record<string, string> = { vigente: "Em garantia", vencendo: "Vence em breve", vencida: "Vencida" };
 
 const COR_STATUS: Record<string, string> = {
   CONCLUIDA: "text-ok-texto bg-ok-claro",
@@ -175,89 +179,61 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
 
   return (
     <div className="space-y-4">
-      {/* ── HERO ── */}
-      <section className="bg-white rounded-card border border-surface-border overflow-hidden">
-        <div className="flex flex-col md:flex-row">
-          {/* Imagem principal */}
-          <div className="relative md:w-72 shrink-0 bg-surface-alt h-36 sm:h-48 md:h-auto md:min-h-[240px]">
-            {fotos.length > 0 ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={fotos[Math.min(fotoAtual, fotos.length - 1)]} alt={titulo} className="absolute inset-0 w-full h-full object-cover" />
-            ) : (
-              <div className="absolute inset-0 p-4 md:p-8"><TipoIcone tipo={e.tipo} tamanho="xl" /></div>
-            )}
-            {!painel && <Link href="/equipamentos" className="absolute top-3 left-3 inline-flex items-center gap-1 bg-white/90 backdrop-blur text-ink text-xs font-medium rounded-full pl-1.5 pr-2.5 py-1 shadow-sm hover:bg-white">
-              <ChevronLeft className="w-4 h-4" /> Equipamentos
-            </Link>}
-            {fotos.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {fotos.map((_, i) => (
-                  <button key={i} onClick={() => setFotoAtual(i)} aria-label={`Foto ${i + 1}`}
-                    className={cn("w-2 h-2 rounded-full transition-colors", i === fotoAtual ? "bg-white" : "bg-white/50")} />
-                ))}
+      {/* ── Topo: o nome, a situação e as ações. Cada dado aparece uma vez (como no Field): cliente, local, série, TAG
+          e garantia ficam em Geral; nas outras abas, onde Geral não está à vista, o local e a garantia vêm aqui ── */}
+      <section className="bg-white rounded-card border border-surface-border overflow-hidden" data-topo-equipamento>
+        <div className="p-4 sm:p-5 space-y-3">
+          {!painel && (
+            <Link href="/equipamentos" className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-primary-600">
+              <ChevronLeft className="w-4 h-4" aria-hidden /> Equipamentos
+            </Link>
+          )}
+          <div className="flex items-start gap-3">
+            <TipoIcone tipo={e.tipo} tamanho="md" className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight leading-tight break-words">{titulo}</h1>
+              <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                <StatusSelo ativo={e.ativo} />
+                {aba !== "dados" && <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />}
               </div>
-            )}
-          </div>
-
-          {/* Identificação */}
-          <div className="flex-1 min-w-0 p-4 sm:p-5 flex flex-col gap-3 relative">
+            </div>
             {/* No painel sobre a lista (como no Field): o X volta à lista, como o Esc */}
             {painel && (
               <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-equipamento
-                className="absolute top-3 right-3 inline-flex items-center justify-center w-10 h-10 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+                className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
                 <X className="w-5 h-5" aria-hidden />
               </button>
             )}
-            {/* Breadcrumb de local */}
+          </div>
+          {aba !== "dados" && (
             <nav className="flex items-center gap-1 text-xs text-ink-muted flex-wrap" aria-label="Local do equipamento">
-              <MapPin className="w-3.5 h-3.5 text-ink-subtle" />
+              <MapPin className="w-3.5 h-3.5 text-ink-subtle" aria-hidden />
               {clienteNome && <Link href={qsLocal("cliente")} className="hover:text-primary-600 font-medium">{clienteNome}</Link>}
-              {e.unidade?.nome && (<><ChevronRight className="w-3 h-3 text-ink-subtle" /><Link href={qsLocal("unidade")} className="hover:text-primary-600">{e.unidade.nome}</Link></>)}
-              {e.setor && (<><ChevronRight className="w-3 h-3 text-ink-subtle" /><Link href={qsLocal("setor")} className="hover:text-primary-600">{e.setor}</Link></>)}
-              {e.localizacao && (<><ChevronRight className="w-3 h-3 text-ink-subtle" /><span className="text-ink">{e.localizacao}</span></>)}
+              {e.unidade?.nome && (<><ChevronRight className="w-3 h-3 text-ink-subtle" aria-hidden /><Link href={qsLocal("unidade")} className="hover:text-primary-600">{e.unidade.nome}</Link></>)}
+              {e.setor && (<><ChevronRight className="w-3 h-3 text-ink-subtle" aria-hidden /><Link href={qsLocal("setor")} className="hover:text-primary-600">{e.setor}</Link></>)}
+              {e.localizacao && (<><ChevronRight className="w-3 h-3 text-ink-subtle" aria-hidden /><span className="text-ink">{e.localizacao}</span></>)}
             </nav>
-
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight leading-tight">{titulo}</h1>
-              <p className="text-sm text-ink-muted mt-0.5">
-                {e.nome ? `${e.modelo} · ${e.marca}` : null}
-                {e.numeroSerie && <span className="font-mono text-xs text-ink-subtle">{e.nome ? " · " : ""}S/N {e.numeroSerie}</span>}
-                {e.patrimonio && <span className="font-mono text-xs text-ink-subtle"> · TAG {e.patrimonio}</span>}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <TipoBadge tipo={e.tipo} label={tipoNome} />
-              <StatusSelo ativo={e.ativo} />
-              <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />
-              {e.qrcode && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-ink-muted bg-surface-linha font-mono">
-                  <QrCode className="w-3 h-3" /> {e.qrcode.codigo}
-                </span>
-              )}
-            </div>
-
-            {/* Ações */}
-            <div className="flex items-center gap-2 flex-wrap mt-auto pt-1">
-              {podeAbrirOs && e.ativo && (
-                <Link href={novaOsHref} className="inline-flex items-center gap-1.5 text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white rounded-lg px-3.5 py-2 shadow-sm">
-                  <ClipboardPlus className="w-4 h-4" /> Abrir OS
-                </Link>
-              )}
-              {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} abertoInicial={qrAberto} {...podeQr} />}
-              {podeEditar && (
-                <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
-                  <Pencil className="w-4 h-4" /> Editar
-                </Link>
-              )}
-              <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
-              <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
-            </div>
+          )}
+          {/* Ações */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {podeAbrirOs && e.ativo && (
+              <Link href={novaOsHref} className="inline-flex items-center gap-1.5 text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white rounded-lg px-3.5 py-2 shadow-sm">
+                <ClipboardPlus className="w-4 h-4" /> Abrir OS
+              </Link>
+            )}
+            {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} abertoInicial={qrAberto} {...podeQr} />}
+            {podeEditar && (
+              <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
+                <Pencil className="w-4 h-4" /> Editar
+              </Link>
+            )}
+            <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
+            <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
           </div>
         </div>
 
         {/* ── VISÃO RÁPIDA ── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-surface-border divide-x divide-y lg:divide-y-0 divide-surface-border">
+        <div className="grid grid-cols-3 border-t border-surface-border divide-x divide-surface-border" data-visao-rapida>
           <Indicador
             icone={CalendarCheck} rotulo="Último atendimento"
             valor={indicadores.ultimoAtendimento ? formatarData(indicadores.ultimoAtendimento) : "—"}
@@ -272,16 +248,6 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
           <Indicador
             icone={Wrench} rotulo="Atendimentos" valor={String(indicadores.totalAtendimentos)}
             detalhe="concluídos" onClick={() => setAba("atendimentos")}
-          />
-          <Indicador
-            icone={ShieldCheck} rotulo="Garantia"
-            valor={diasGarantia === null ? "—" : diasGarantia >= 0 ? `${diasGarantia} dias` : "Vencida"}
-            detalhe={
-              diasGarantia === null ? "Não informada"
-                : diasGarantia >= 0 ? `restantes · até ${formatarData(e.garantiaAte)}`
-                  : `há ${Math.abs(diasGarantia)} dias · ${formatarData(e.garantiaAte)}`
-            }
-            tom={situacao === "vencida" ? "text-atrasado" : situacao === "vencendo" ? "text-atencao-texto" : undefined}
           />
         </div>
       </section>
@@ -322,18 +288,26 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
               <Link href={qsLocal(e.setor ? "setor" : "unidade")} className="text-xs text-primary-600 hover:text-primary-700">Ver equipamentos deste local</Link>
             </div>
             <div className="flex flex-col sm:flex-row gap-4">
-              <div className="w-full sm:w-36 h-36 shrink-0 rounded-lg border border-surface-border bg-surface-alt overflow-hidden relative" data-campo-equipamento="imagem">
+              <div className={cn("w-full sm:w-36 sm:h-36 shrink-0 rounded-lg border border-surface-border bg-surface-alt overflow-hidden relative", fotos.length > 0 ? "h-36" : "h-14")} data-campo-equipamento="imagem">
                 {fotos.length > 0 ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={fotos[0]} alt={`Imagem de ${titulo}`} className="absolute inset-0 w-full h-full object-cover" />
+                  <img src={fotos[Math.min(fotoAtual, fotos.length - 1)]} alt={`Imagem de ${titulo}`} className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
-                  <div className="absolute inset-0 p-6"><TipoIcone tipo={e.tipo} tamanho="xl" /></div>
+                  <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-subtle">Sem foto</p>
+                )}
+                {fotos.length > 1 && (
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+                    {fotos.map((_, i) => (
+                      <button key={i} type="button" onClick={() => setFotoAtual(i)} aria-label={`Foto ${i + 1}`}
+                        className={cn("w-2 h-2 rounded-full transition-colors", i === fotoAtual ? "bg-white" : "bg-white/50")} />
+                    ))}
+                  </div>
                 )}
               </div>
               <dl className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 flex-1 min-w-0">
                 {([
-                  ["cliente", "Cliente", clienteNome, false],
-                  ["local", "Local", e.unidade?.nome, false],
+                  ["cliente", "Cliente", clienteNome && <Link href={qsLocal("cliente")} className="hover:text-primary-600" title="Ver equipamentos deste cliente">{clienteNome}</Link>, false],
+                  ["local", "Local", e.unidade?.nome && <Link href={qsLocal("unidade")} className="hover:text-primary-600" title="Ver equipamentos deste local">{e.unidade.nome}</Link>, false],
                   ["setor", "Setor", e.setor, false],
                   ["ambiente", "Ambiente", e.localizacao, false],
                   ["serie", "Nº de série", e.numeroSerie, true],
@@ -374,7 +348,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             podeEditar={podeEditar}
           />
           <CardFicha titulo="Garantia" icone={ShieldCheck} itens={[
-            { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} /> : null },
+            { label: "Situação", valor: situacao ? <span className={situacao === "vencida" ? "text-atrasado-texto" : situacao === "vencendo" ? "text-atencao-texto" : undefined}>{ROTULO_GARANTIA[situacao]}</span> : null },
             { label: "Início", valor: e.garantiaInicio ? formatarData(e.garantiaInicio) : null },
             { label: "Fim", valor: e.garantiaAte ? formatarData(e.garantiaAte) : null },
             { label: "Dias restantes", valor: diasGarantia !== null && diasGarantia >= 0 ? String(diasGarantia) : null },
@@ -412,7 +386,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
       {aba === "formularios" && (
         <div className="space-y-3">
           {historico.length === 0 ? (
-            <Vazio icone={ClipboardList} texto="Nenhum formulário respondido para este equipamento." />
+            <PrimeiraVez icone={ClipboardList} frase="Nenhum formulário respondido." />
           ) : (
             historico.map((h) => (
               <div key={h.chave} className="bg-white rounded-card border border-surface-border overflow-hidden">
@@ -454,14 +428,14 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
 }) {
   const conteudo = (
     <>
-      <p className="text-[11px] font-medium text-ink-muted uppercase tracking-wide flex items-center gap-1.5">
-        <Icone className="w-3.5 h-3.5" /> {rotulo}
+      <p className="text-[11px] font-medium text-ink-muted sm:uppercase sm:tracking-wide flex items-center gap-1.5 leading-tight">
+        <Icone className="hidden sm:block w-3.5 h-3.5 shrink-0" aria-hidden /> {rotulo}
       </p>
-      <p className={cn("text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
+      <p className={cn("text-[15px] sm:text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
       <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-2">{detalhe}</p>
     </>
   );
-  const classe = "block text-left p-3.5 sm:p-4 min-w-0";
+  const classe = "block text-left p-2.5 sm:p-4 min-w-0";
   if (href) return <Link href={href} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;
@@ -498,25 +472,39 @@ function CardFicha({ titulo, icone: Icone, itens, acao, vazio }: {
 
 /* ───────── Linha do tempo ───────── */
 function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[]; onVerRespostas: () => void }) {
-  if (eventos.length === 0) return <Vazio icone={History} texto="Nenhum atendimento registrado para este equipamento." />;
+  if (eventos.length === 0) return <PrimeiraVez icone={History} frase="Nenhum atendimento registrado." />;
+
+  // Como no Field: primeiro o que já foi feito, da última visita para trás; o que está agendado vem depois, do mais próximo
+  const { visitas, proximos, canceladas } = separarAtendimentos(eventos);
 
   // Agrupa por mês/ano para leitura rápida
-  const grupos: { chave: string; rotulo: string; itens: EventoHistorico[] }[] = [];
-  for (const ev of eventos) {
-    // Mês/ano do atendimento em Brasília
-    const chave = formatarData(ev.data, "yyyy-MM");
-    let g = grupos[grupos.length - 1];
-    if (!g || g.chave !== chave) {
-      const rotulo = formatarData(ev.data, "MMMM 'de' yyyy");
-      g = { chave, rotulo: rotulo.charAt(0).toUpperCase() + rotulo.slice(1), itens: [] };
-      grupos.push(g);
+  const agrupar = (lista: EventoHistorico[]) => {
+    const grupos: { chave: string; rotulo: string; itens: EventoHistorico[] }[] = [];
+    for (const ev of lista) {
+      // Mês/ano do atendimento em Brasília
+      const chave = formatarData(ev.data, "yyyy-MM");
+      let g = grupos[grupos.length - 1];
+      if (!g || g.chave !== chave) {
+        const rotulo = formatarData(ev.data, "MMMM 'de' yyyy");
+        g = { chave, rotulo: rotulo.charAt(0).toUpperCase() + rotulo.slice(1), itens: [] };
+        grupos.push(g);
+      }
+      g.itens.push(ev);
     }
-    g.itens.push(ev);
-  }
+    return grupos;
+  };
+  const secoes = [
+    ...(visitas.length ? [{ id: "visitas", titulo: "Visitas", grupos: agrupar(visitas) }] : []),
+    ...(proximos.length ? [{ id: "proximos", titulo: "Agendados", grupos: agrupar(proximos) }] : []),
+    ...(canceladas.length ? [{ id: "canceladas", titulo: "Cancelados", grupos: agrupar(canceladas) }] : []),
+  ];
 
   return (
-    <div className="space-y-5">
-      {grupos.map((g) => (
+    <div className="space-y-8">
+      {secoes.map((s) => (
+      <section key={s.id} className="space-y-5" data-atendimentos={s.id}>
+      <h3 className="text-sm font-semibold text-ink">{s.titulo}</h3>
+      {s.grupos.map((g) => (
         <div key={g.chave}>
           <p className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">{g.rotulo}</p>
           <ol className="relative ml-2 border-l-2 border-surface-border space-y-3">
@@ -540,7 +528,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                                 {ev.tipoServico.nome}
                               </span>
                             )}
-                            {ev.titulo}
+                            {!tituloRepetido(ev) && ev.titulo}
                           </p>
                           <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0", COR_STATUS[ev.status] ?? "text-ink-muted bg-surface-alt")}>
                             {LABELS_STATUS_OS[ev.status] ?? ev.status}
@@ -659,15 +647,8 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
           </ol>
         </div>
       ))}
-    </div>
-  );
-}
-
-function Vazio({ icone: Icone, texto }: { icone: typeof History; texto: string }) {
-  return (
-    <div className="bg-white rounded-card border border-surface-border text-center py-12">
-      <Icone className="w-7 h-7 text-ink-subtle mx-auto mb-2" />
-      <p className="text-sm text-ink-muted">{texto}</p>
+      </section>
+      ))}
     </div>
   );
 }

@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { adaptadorItau } from "@/lib/bancos/itau";
@@ -16,6 +17,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
@@ -23,6 +25,7 @@ import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -41,7 +44,17 @@ export async function registrarEventoCR(
  * chama confere antes a regra (motivoNaoExcluir). Usam o Excluir da linha e o desfazer do lote de receitas importadas.
  * Devolve se excluiu.
  */
-export async function excluirContaReceber(
+export function excluirContaReceber(
+  db: Prisma.TransactionClient,
+  p: {
+    empresaId: string; usuarioId?: string | null; justificativa?: string | null;
+    conta: { id: string; numero: string; valor: unknown; status: string; canceladaEm: Date | null; motivoCancelamento: string | null };
+  },
+): Promise<boolean> {
+  return comMesAberto(db, p.empresaId, { receber: { id: p.conta.id } }, () => excluirContaReceberSemTrava(db, p));
+}
+
+async function excluirContaReceberSemTrava(
   db: Cliente,
   p: {
     empresaId: string; usuarioId?: string | null; justificativa?: string | null;
@@ -191,6 +204,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
   // Repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
   const proximas = conta.recorrenciaId ? (await contarProximasEmAberto(prisma, empresaId, [conta])).get(conta.id) ?? 0 : 0;
 
+  const pedidoBoleto = pedidoNaTela(c);
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
     valorBruto: conta.valorBruto == null ? null : num(conta.valorBruto),
@@ -266,6 +280,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       status: c.boletoStatus, emitidoEm: c.boletoEmitidoEm, vencimento: c.boletoVencimento,
       linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId, banco: c.boletoBanco,
     } : null,
+    ...(pedidoBoleto ? { pedidoBoleto } : {}),
     notas: c.notasFiscais,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm,
     eventos: conta.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm, usuario: e.usuario?.nome ?? null })),
@@ -337,10 +352,13 @@ export async function cobrancasDoContrato(empresaId: string, contratoId: string,
     const p = parcelaDoContrato(contrato, c.refAno, c.refMes);
     return p ? { ...c, rotulo: textoParcela(p) } : c;
   });
+  // Caçada 29ª volta: o dinheiro da conta renegociada entra na conta nova, que não é do contrato
+  const renegociado = await recebidoPelaRenegociacao(prisma, empresaId, xs);
+  const porAno = cobrancasPorAno(xs.map((c) => ({ ...c, renegociado: renegociado.get(c.id) })));
   const vence = (c: ContaResumo) => c.dataVencimento?.getTime() ?? 0;
   const abertas = xs.filter((c) => ABERTAS.has(c.status)).sort((a, b) => vence(a) - vence(b));
   const outras = xs.filter((c) => !ABERTAS.has(c.status) && c.status !== "CANCELADO").sort((a, b) => vence(b) - vence(a));
-  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno: cobrancasPorAno(xs) };
+  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno };
 }
 export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno: ResumoAno[] };
 
@@ -356,6 +374,8 @@ export async function contasVinculadas(empresaId: string, de: { orcamentoId?: st
         ...base,
         OR: [
           { medicao: { itens: { some: { ordemServicoId: os } } } },
+          // O material de campo do contrato: a linha da fatura aponta para o item da OS
+          { medicao: { itens: { some: { osItem: { is: { ordemServicoId: os } } } } } },
           { medicao: { relatorios: { some: { ordemServicoId: os } } } },
           { orcamento: { ordensServico: { some: { ordemServicoId: os } } } },
           { orcamento: { osGerada: { id: os } } },

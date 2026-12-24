@@ -3,7 +3,7 @@
  *  F02/F21 todo CSV gerado pelo sistema protege a célula que começaria uma fórmula (lib/exportacao/formula): a folha
  *          e os modelos de planilha (lib/folha/planilha › gerarCsv, que também gera o CSV do bônus de desempenho) e a
  *          exportação das ações em massa (lib/acoes-massa/server) — números (inclusive negativos) não levam o apóstrofo;
- *  F05 a logo das Configurações grava sozinha: o campo não arma o "Sair sem salvar?";
+ *  F05 a logo das Configurações grava sozinha: o campo não arma o "Descartar edições?";
  *  F13 os textos do aviso do reajuste em massa.
  */
 import { describe, expect, it } from "vitest";

@@ -15,11 +15,14 @@ const db = vi.hoisted(() => ({ tabelas: {} as Record<string, any[]>, escritas: [
 vi.mock("@/lib/prisma", () => {
   const casa = (row: Linha, where: Linha = {}): boolean => Object.entries(where).every(([k, v]) => {
     if (k === "AND") return (v as Linha[]).every((w) => casa(row, w));
+    if (k === "OR") return (v as Linha[]).some((w) => casa(row, w));
+    if (v === null) return row[k] == null;
     if (v === undefined) return true;
     if (v && typeof v === "object" && !(v instanceof Date) && !Array.isArray(v)) {
       if ("in" in v) return v.in.includes(row[k]);
+      if ("lt" in v) return row[k] != null && row[k] < v.lt;
       if ("not" in v) return v.not === null ? row[k] != null : row[k] !== v.not;
-      if ("gte" in v || "lte" in v) return (v.gte == null || row[k] >= v.gte) && (v.lte == null || row[k] <= v.lte);
+      if ("gte" in v || "lte" in v) return row[k] != null && (v.gte == null || row[k] >= v.gte) && (v.lte == null || row[k] <= v.lte);
       if ("some" in v) return true;
       return true;
     }
@@ -84,6 +87,7 @@ vi.mock("@/lib/prisma", () => {
     get: (_t, nome: string) => {
       if (nome === "$transaction") return async (arg: any) => (typeof arg === "function" ? arg(prisma) : Promise.all(arg));
       if (nome === "$queryRaw") return async () => [];
+      if (nome === "$executeRaw") return async () => 0; // a trava do fechamento; a prova dela é a do PostgreSQL
       return (modelos[nome] ??= model(nome));
     },
   });

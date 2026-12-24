@@ -104,7 +104,7 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
     select: {
       quantidade: true, valorUnitario: true, automatico: true, criterio: true, criadoEm: true,
       pedido: { select: { id: true, numero: true, status: true } },
-      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, vinculos: { select: { quantidade: true } } } },
+      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
       notaItem: { select: { numeroItem: true, descricaoFornecedor: true } },
     },
   });
@@ -117,7 +117,8 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
     g.automatico = g.automatico && v.automatico;
     g.itens.push({
       descricao: v.pedidoItem.descricao, unidade: v.pedidoItem.unidade, quantidade: Number(v.quantidade), pedido: Number(v.pedidoItem.quantidade),
-      recebido: arred4(v.pedidoItem.vinculos.reduce((s, x) => s + Number(x.quantidade), 0)),
+      // O recebido sem NF também cobre o item (o mesmo número do pedido)
+      recebido: arred4(recebidoDoItem(v.pedidoItem)),
       valorUnitario: Number(v.valorUnitario), notaItem: v.notaItem.numeroItem, criterio: v.criterio,
     });
     porPedido.set(v.pedido.id, g);
@@ -129,9 +130,9 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
 /** Trava a NF e o pedido (nessa ordem) até o fim da transação: dois "vincular" ao mesmo tempo não dividem a mesma quantidade */
 async function travar(tx: Tx, empresaId: string, notaId: string, pedidoId: string) {
   const [n] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!n) throw new ErroConciliacao("Nota não encontrada.", 404);
+  if (!n) throw new ErroConciliacao("Nota não encontrada. Atualize a página.", 404);
   const [p] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM pedidos_compra_interno WHERE id = ${pedidoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!p) throw new ErroConciliacao("Pedido de compra não encontrado.", 404);
+  if (!p) throw new ErroConciliacao("Pedido de compra não encontrado. Atualize a página.", 404);
 }
 
 /** Recalcula o valor real dos itens tocados e o status do pedido pela cobertura; devolve o status */
@@ -144,7 +145,7 @@ export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: I
   const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({
     where: { id: pedidoId },
     select: {
-      status: true, eventos: { select: { tipo: true } },
+      status: true, movimento: true, eventos: { select: { tipo: true } },
       itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
     },
   });
@@ -153,7 +154,7 @@ export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: I
   const novo = statusPorCobertura(
     // Lacunas de Compras e Estoque: o recebido sem NF (menos o devolvido) também cobre o item
     pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: recebidoDoItem(i) })),
-    statusSemNota(pedido.eventos.map((e) => e.tipo)),
+    statusSemNota(pedido.eventos.map((e) => e.tipo), pedido.movimento),
   );
   if (novo !== pedido.status) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: novo as StatusPedido, statusEm: new Date() } });
   return novo;
@@ -288,9 +289,9 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       empresa: empresaDoEmail(p.empresa),
       corpoHtml: corpo, botaoLabel: "Abrir o pedido", botaoUrl: `${baseUrl()}/compras/pedidos/${p.id}`,
     });
-    return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);
+    return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} · ${status}`, html);
   } catch {
-    return { ok: false, erro: "Falha ao avisar o solicitante." };
+    return { ok: false, erro: "Não foi possível avisar o solicitante. Tente de novo." };
   }
 }
 

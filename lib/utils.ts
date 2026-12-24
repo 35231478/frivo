@@ -34,10 +34,13 @@ export function formatarDataHora(data: Date | string | null | undefined): string
   return formatarData(data, "dd/MM/yyyy 'às' HH:mm");
 }
 
+// Um formatador só: montar um a cada valor custava, no celular simples, ~170 ms numa lista de lançamentos
+const MOEDA = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 export function formatarMoeda(valor: number | null | undefined): string {
   if (valor == null) return "—";
   // Abaixo de meio centavo é zero: "-R$ 0,00" (total de saída zerado, resto de arredondamento) vira "R$ 0,00".
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Math.abs(valor) < 0.005 ? 0 : valor);
+  return MOEDA.format(Math.abs(valor) < 0.005 ? 0 : valor);
 }
 
 export function formatarCpfCnpj(valor: string | null | undefined): string {
@@ -536,7 +539,7 @@ export const LABELS_TIPO_RELATORIO: Record<string, string> = {
 };
 
 export const TITULO_RELATORIO: Record<string, string> = {
-  PMOC: "RELATÓRIO DE MANUTENÇÃO — PMOC",
+  PMOC: "RELATÓRIO DE MANUTENÇÃO DO PMOC",
   MANUTENCAO: "RELATÓRIO DE MANUTENÇÃO",
   MEDICAO: "RELATÓRIO DE MEDIÇÃO",
 };

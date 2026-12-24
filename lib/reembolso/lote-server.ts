@@ -22,7 +22,7 @@ export async function decidirEmMassa(
     if (!semSinalDeAtencao(ctx.get(id)?.sinais ?? [])) { puladas.push({ id, motivo: MSG_COM_SINAL }); continue; }
     // uma de cada vez: a aprovação trava o colaborador (o grupo dele nunca nasce duas vezes)
     const r = await decidir(id);
-    if (r.ok) feitas.push(id); else puladas.push({ id, motivo: (r as { erro?: string }).erro ?? "Não foi possível." });
+    if (r.ok) feitas.push(id); else puladas.push({ id, motivo: (r as { erro?: string }).erro ?? "Não foi possível concluir. Tente de novo." });
   }
   return { feitas, puladas };
 }

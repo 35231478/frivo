@@ -26,9 +26,13 @@ const DADOS = {
 let root: Root; let caixa: HTMLDivElement;
 let pedidos: { url: string; metodo: string; corpo: any }[];
 let semSinal = false;
+let largo = false;
 
 beforeEach(() => {
   localStorage.clear();
+  // Celular: um produto por vez (a tabela é do computador)
+  largo = false;
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: largo, media: q, addEventListener() {}, removeEventListener() {} }));
   avisos.toasts = []; avisos.confirmar.mockClear(); navegacao.push.mockClear();
   pedidos = []; semSinal = false;
   Object.defineProperty(navigator, "onLine", { configurable: true, get: () => !semSinal });
@@ -41,7 +45,7 @@ beforeEach(() => {
     if (url.startsWith("/api/estoque/contagens/c1?para=contar")) r = DADOS;
     else if (metodo === "POST" && url.endsWith("/itens")) r = { gravados: corpo.itens.map((i: any) => ({ produtoId: i.produtoId, quantidade: i.quantidade })) };
     else if (url.includes("/itens?q=")) r = { produtos: [{ id: "p9", nome: "Fita aluminizada", codigo: 9, gtin: null, unidade: "un" }] };
-    else if (url.endsWith("/concluir")) r = { ok: true };
+    else if (url.endsWith("/concluir")) r = { ok: true, situacao: "APROVADA" };
     return new Response(JSON.stringify(r), { status: 200, headers: { "content-type": "application/json" } });
   }));
 });
@@ -112,7 +116,7 @@ describe("Contar (celular)", () => {
     await enviar($("[data-item-atual]"));
     expect(pedidos.find((p) => p.metodo === "POST")?.corpo.itens[0]).toMatchObject({ produtoId: "p9", quantidade: 6 });
     await clicar($("[data-concluir]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "3 produtos não contados ficam fora do ajuste. Concluir?" }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "3 produtos não contados ficam fora do ajuste. Concluir e ajustar o saldo?" }));
     expect(pedidos.some((p) => p.url.endsWith("/concluir"))).toBe(true);
     expect(navegacao.push).toHaveBeenCalledWith("/estoque/contagens");
   });
@@ -129,7 +133,7 @@ describe("Contar (celular)", () => {
 describe("conferência do almoxarifado com o estoque do veículo ligado", () => {
   const base = {
     id: "c1", numero: "CNT-7", local: "Almoxarifado", categoria: null, responsavelId: "u1", responsavel: "Ana", situacao: "CONFERENCIA", observacao: null, criadoEm: "2026-12-22T12:00:00Z",
-    concluidaEm: null, aprovadaEm: null, canceladaEm: null, cancelamentoMotivo: null, abertaPor: null, aprovadaPor: null, canceladaPor: null, naoContados: [],
+    concluidaEm: null, aprovadaEm: null, canceladaEm: null, cancelamentoMotivo: null, abertaPor: null, aprovadaPor: null, canceladaPor: null, 
     resumo: { contados: 1, naoContados: 0, iguais: 0, sobras: 0, faltas: 1, semCusto: 0, valorSobra: 0, valorFalta: -18.75, valorLiquido: -18.75 },
   };
   const linha = { id: "i1", nome: "Gás R-410A", codigo: 3, unidade: "kg", quantidade: 70, saldoSistema: 71.5, diferenca: -1.5, valor: -18.75, situacao: "PENDENTE", incluido: false, recontagens: 0, aprovadoEm: null, aprovadoPor: null };
@@ -142,7 +146,7 @@ describe("conferência do almoxarifado com o estoque do veículo ligado", () => 
   it("mostra a conta empresa − veículos = almoxarifado, a placa de cada um e o aviso do veículo sem contagem", async () => {
     await abrir({
       descontaVeiculos: true, veiculosSemContagem: ["VAN2A11"],
-      diferencas: [{ ...linha, conta: { empresa: 81.75, veiculos: 10.25, porVeiculo: [{ placa: "VAN1A11", quantidade: 8.25 }, { placa: "VAN2A11", quantidade: 2 }] } }],
+      linhas: [{ ...linha, conta: { empresa: 81.75, veiculos: 10.25, porVeiculo: [{ placa: "VAN1A11", quantidade: 8.25 }, { placa: "VAN2A11", quantidade: 2 }] } }],
     });
     expect(texto($("[data-conta]"))).toBe("Empresa 81,75 − veículos 10,25 = almoxarifado 71,5");
     expect(texto($("[data-por-veiculo]"))).toBe("Nos veículos: VAN1A11 8,25 · VAN2A11 2");
@@ -151,8 +155,8 @@ describe("conferência do almoxarifado com o estoque do veículo ligado", () => 
   });
 
   it("sem a conta (desligado ou contagem de veículo): a linha de sempre", async () => {
-    await abrir({ diferencas: [linha] });
+    await abrir({ linhas: [linha] });
     expect($("[data-conta]") ?? $("[data-desconta-veiculos]") ?? $("[data-veiculos-sem-contagem]")).toBeNull();
-    expect(texto($("[data-diferenca]"))).toContain("Sistema 71,5 · contado 70 kg");
+    expect([$("[data-celula=inicial]"), $("[data-celula=inventariada]"), $("[data-celula=ajuste]")].map(texto)).toEqual(["Inicial 71,5 kg", "Inventariada 70 kg", "Ajuste −1,5"]);
   });
 });

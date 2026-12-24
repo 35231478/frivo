@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { recalcularReembolso, travarColaborador } from "@/lib/reembolso/servidor";
 import { agendarPush, notificarDespesaCorrigida } from "@/lib/push/eventos";
 import { ACAO_CORRIGIDA, bloqueioDaCorrecao, MSG_CORRIGIR_NADA, type CorrecaoDespesa } from "@/lib/execucao/corrigir-despesa";
@@ -12,7 +13,7 @@ const MSG_MUDOU = "A despesa mudou enquanto a tela estava aberta. Abra de novo."
 /** O escritório corrige valor e categoria antes de pagar. Tudo numa transação: a despesa, a conta do reembolso e o histórico. */
 export async function corrigirDespesaEscritorio(empresaId: string, id: string, usuarioId: string, c: CorrecaoDespesa): Promise<Resultado> {
   const dona = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true, usuarioId: true } });
-  if (!dona) return falha(404, "Despesa não encontrada.");
+  if (!dona) return falha(404, "Despesa não encontrada. Atualize a página.");
   let trilhaId = "";
   const r = await prisma.$transaction(async (tx): Promise<Resultado> => {
     // A mesma trava da aprovação e da antecipação: a conta do colaborador não muda no meio
@@ -24,7 +25,7 @@ export async function corrigirDespesaEscritorio(empresaId: string, id: string, u
         reembolsoConta: { select: { status: true, valorPago: true } },
       },
     });
-    if (!d) return falha(404, "Despesa não encontrada.");
+    if (!d) return falha(404, "Despesa não encontrada. Atualize a página.");
     const bloqueio = bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagarId, reembolso: d.reembolsoConta ? { status: d.reembolsoConta.status, pago: Number(d.reembolsoConta.valorPago) } : null });
     if (bloqueio) return falha(409, bloqueio);
     const antes = { categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento, meio: d.pagamentoMeio as MeioDespesa | null, descricao: d.descricao };
@@ -46,6 +47,8 @@ export async function corrigirDespesaEscritorio(empresaId: string, id: string, u
     return { ok: true, status: 200, dados: { id } };
   }, { timeout: 20_000 }).catch((e) => {
     if (e instanceof ErroPaga) return falha(409, MSG_MUDOU);
+    // A conta do reembolso é de um mês fechado: a correção inteira volta, com o motivo
+    if (e instanceof ErroMesFechado) return falha(409, e.message);
     throw e;
   });
   if (r.ok) agendarPush(() => notificarDespesaCorrigida(empresaId, id, trilhaId, c.motivo));

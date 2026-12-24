@@ -155,6 +155,24 @@ describe("tela Concluir", () => {
     expect(await concluir()).toEqual([{ resumo: "Pressão baixa no Split Sala 1: avisar o cliente sobre o vazamento." }]);
   });
 
+  it("botão apagado: diz o que falta e leva até lá (o horário de término fica no alto, fora da tela)", async () => {
+    vi.setSystemTime(MEIO_DIA + 20 * 3600_000); // aberta desde ontem: pede o horário de término
+    await abrir();
+    await clicar($("[data-concluir-atividade]"));
+    await clicar($$("[data-termino] [role=radio]").at(-1)); // Outro horário
+    if ($<HTMLInputElement>("[data-termino-outro] input")!.value) await digitar($<HTMLInputElement>("[data-termino-outro] input"), "");
+    expect($<HTMLButtonElement>("[data-confirmar-conclusao]")!.disabled).toBe(true);
+    const falta = $("[data-falta-na-folha]");
+    expect(texto(falta)).toBe("Falta: horário de término");
+    const idas: Element[] = [];
+    (Element.prototype as any).scrollIntoView = function () { idas.push(this); };
+    await clicar(falta);
+    expect(idas).toContain($("[data-termino]"));
+    await clicar($$("[data-termino] [role=radio]").at(-2));
+    expect($("[data-falta-na-folha]")).toBeNull();
+    expect($<HTMLButtonElement>("[data-confirmar-conclusao]")!.disabled).toBe(false);
+  });
+
   it("concluída: a próxima parada do Meu dia a um toque (a seguinte que não está encerrada)", async () => {
     await guardarDia(cartao("aZ", "08:00", "Cliente Já Feito"), { ...cartao("aA", "09:00", "Cliente Exemplo") }, cartao("aB", "14:00", "Cliente Seguinte"));
     // aZ foi concluída neste aparelho (a enviar): a situação do aparelho manda
@@ -177,6 +195,20 @@ describe("tela Concluir", () => {
     expect(p.querySelector("svg")).toBeNull();
     await clicar($("[data-ir-proxima-parada]"));
     expect(new URLSearchParams(window.location.search).get("a")).toBe("aB");
+  });
+
+  it("concluída com a lista rolada: a tela vai ao cartão da conclusão, com a assinatura logo abaixo; o resumo cortado sem o ponto final", async () => {
+    await abrir();
+    await clicar($("[data-concluir-atividade]"));
+    const idas: Element[] = [];
+    (Element.prototype as any).scrollIntoView = function () { idas.push(this); };
+    await clicar($("[data-confirmar-conclusao]"));
+    await esperarAte(() => idas.includes($("[data-atividade-concluida]")!), "a tela vai à conclusão");
+    const p = $("[data-resumo-concluida]")!;
+    expect(p.className).toContain("line-clamp-2");
+    expect(p.textContent!.split("\n")[0]).toBe("2 equipamentos atendidos no local Sala");
+    await clicar($("[data-ver-tudo-concluida]"));
+    expect(p.textContent).toBe(AUTOMATICO);
   });
 
   it("concluída e nada mais no dia: diz isso, com o atalho para o Meu dia", async () => {

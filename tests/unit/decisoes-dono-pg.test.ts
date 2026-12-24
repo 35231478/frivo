@@ -26,7 +26,7 @@ vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => estado
 // O aviso roda "depois da resposta": aqui fica guardado e o teste o executa
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (f: () => Promise<unknown>) => { estado.tarefas.push(f); } }));
 vi.mock("@/lib/push/servidor", async (orig) => ({
-  ...(await orig<object>()), usuariosComAparelho: vi.fn(async () => ["uA"]), enviarPush: vi.fn(async (a: any) => { estado.avisos.push(a); return { enviados: 1 }; }),
+  ...(await orig<object>()), usuariosComAparelho: vi.fn(async () => ["uA"]), usuariosDaEmpresa: vi.fn(async () => ["uA"]), enviarPush: vi.fn(async (a: any) => { estado.avisos.push(a); return { enviados: 1 }; }),
 }));
 const avisos = async () => { for (const f of estado.tarefas.splice(0)) await f(); return estado.avisos.map((a) => `${a.usuarios.join()}|${a.mensagem.titulo}`); };
 
@@ -198,9 +198,12 @@ describe.skipIf(!URL_PG)("decisões de 22/12 (PostgreSQL real)", () => {
     const msg = (extra: object = {}) => prisma.osComentario.create({ data: { empresaId: "e1", ordemServicoId: o.id, usuarioId: "uA", autorNome: "Ana", origem: "ESCRITORIO", texto: "O preço é 900", paraUsuarioId: "uT", criadoEm: haMin(14), ...extra } });
     const m = await msg({ foto: { create: { empresaId: "e1", tipo: "image/png", tamanho: 3, conteudo: "data:image/png;base64,AAAA", miniatura: "data:image/png;base64,AAAA" } } });
     const resposta = await msg({ usuarioId: "uT", origem: "APP", autorNome: "Técnico", texto: "Certo", paraUsuarioId: null, respostaAId: m.id, criadoEm: haMin(5) });
+    await prisma.pushEnvio.create({ data: { empresaId: "e1", usuarioId: "uT", tipo: "OS_COMENTARIO", chave: `comentario:${m.id}`, titulo: "Ana", corpo: "O preço é 900", url: "/x" } });
     const r = await chamar(R.chatEsc, "DELETE", { comentarioId: m.id });
     expect(r).toMatchObject({ status: 200, json: { mensagem: { texto: "Mensagem apagada", apagada: true } } });
     expect(await prisma.osComentario.findUnique({ where: { id: m.id }, include: { foto: true } })).toMatchObject({ texto: "Mensagem apagada", foto: null, apagadaEm: expect.any(Date) });
+    // O aviso dela no sino também deixa de mostrar o texto e de contar
+    expect(await prisma.pushEnvio.findFirst({ where: { chave: `comentario:${m.id}` } })).toMatchObject({ corpo: "Mensagem apagada", lidoEm: expect.any(Date) });
     expect((await historico(o.id)).join()).toMatch(/Mensagem do chat apagada/);
     expect(JSON.stringify(await historico(o.id))).not.toContain("O preço");
     // o técnico apaga a dele pelo app, e a citação da apagada não traz o texto

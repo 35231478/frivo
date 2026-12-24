@@ -102,6 +102,9 @@ describe("Produtos", () => {
   it("coluna Categoria: só o nome; sem categoria = 'Sem categoria'; Material × Peça na coluna Uso", async () => {
     const { TelaProdutos } = await import("@/components/config/telas/produtos");
     await montar(createElement(TelaProdutos));
+    // Escondidas por padrão, como no Conta Azul: ligadas no menu Colunas
+    await clicar($("[data-cadastro=produtos] [data-colunas-menu]"));
+    for (const c of ["categoriaProduto", "uso"]) await clicar($(`[data-coluna-opcao="${c}"]`));
     expect($$("[data-cadastro=produtos] thead th").map(txt)).toEqual(expect.arrayContaining(["Categoria", "Uso"]));
     const linhas = $$("[data-cadastro=produtos] tbody tr");
     expect(linhas).toHaveLength(2);
@@ -116,9 +119,10 @@ describe("Produtos", () => {
   it("filtro por categoria: Todas / Sem categoria / as cadastradas (a inativa não entra como escolha nova); escolher vai para a URL e para a consulta", async () => {
     const { TelaProdutos } = await import("@/components/config/telas/produtos");
     await montar(createElement(TelaProdutos));
-    // O filtro fica no painel Filtros (o topo da lista é uma linha só, como nas listas do operacional)
+    // O campo abre pelo menu Mais filtros, e a escolha vale na hora
     expect($("[data-cadastro=produtos] [data-filtro-vinculo]")).toBeNull();
-    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-filtro-opcao=categoria]"));
     const sel = $<HTMLSelectElement>("[data-filtro-vinculo=categoria]")!;
     expect(sel).not.toBeNull();
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem categoria"], ["cPecas", "Peças de reposição"], ["cMat", "Materiais de instalação/consumo"]]);
@@ -131,7 +135,7 @@ describe("Produtos", () => {
     await montar(createElement(TelaProdutos));
     expect(ultimaLista()).toContain("categoria=sem");
     expect($$("[data-cadastro=produtos] tbody tr").map((l) => txt(l.querySelector("[data-codigo]")))).toEqual(["2"]);
-    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-etiqueta-filtro=categoria] button"));
     expect($<HTMLSelectElement>("[data-filtro-vinculo=categoria]")!.value).toBe("sem");
     await escolher($("[data-filtro-vinculo=categoria]"), "");
     expect(nav.replace).toHaveBeenLastCalledWith("/configuracoes", { scroll: false });
@@ -169,7 +173,7 @@ describe("Categorias de produto", () => {
     expect($$("[data-cadastro=categorias-produto] thead th").map(txt).filter((t) => t !== "Selecionar a página").slice(0, 2)).toEqual(["Categoria", "Produtos"]);
     const linhas = $$("[data-cadastro=categorias-produto] tbody tr");
     // VO-23 (cobertura do operacional): o plural é escrito ("1 produto"), não "1 produto(s)"
-    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto$/);
+    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto(Editar|Excluir|$)/);
     expect(txt(linhas[1])).toMatch(/^Materiais de instalação\/consumo\s*—/);
     expect(linhas.some((l) => l.querySelector("[data-comportamento]"))).toBe(false);
     await clicar($("[data-acao=novo-cadastro]"));

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
-import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
 import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { chipsDaUrl, filtroPeriodoDaUrl, mesDaUrl, niveisDaUrl } from "@/lib/financeiro/relacao-contas";
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
   const permitidos = ladosPermitidos(u);
-  if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const sp = new URL(req.url).searchParams;
   const formato = (FORMATOS_EXPORTAR as readonly string[]).includes(sp.get("formato") ?? "") ? (sp.get("formato") as FormatoExportar) : "pdf";
@@ -45,8 +45,8 @@ export async function GET(req: NextRequest) {
 
   let corpo: Buffer;
   if (formato === "pdf") {
-    const empresa = await prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } });
-    const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, geradoEm: geradoEmBR(agora) });
+    const empresa = (await empresaDoTimbre(u.empresaId)) ?? { nome: "", cnpj: "" };
+    const { pdf } = await desenharRelacaoContas({ relacao, params, empresa, geradoEm: geradoEmBR(agora) });
     corpo = Buffer.from(pdf);
   } else {
     const titulos = titulosPlanilha(params);

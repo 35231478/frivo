@@ -91,17 +91,11 @@ describe("Inadimplentes: as abas", () => {
     expect(window.location.search).toBe("?faixa=ate30");
   });
 
-  it("abre na aba do endereço; Exportar da aba Resolvidas baixa a planilha dela", async () => {
-    const blobs: Blob[] = [];
-    const criar = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => { blobs.push(b as Blob); return "blob:x"; });
-    const soltar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  it("abre na aba do endereço; Exportar leva a aba Resolvidas", async () => {
     await montar({ abaInicial: "resolvidas" });
     expect($("[data-tabela-resolvidas]")).toBeTruthy();
-    await clicar($("[data-exportar-inadimplentes]"));
-    const csv = await blobs[0].text();
-    expect(csv).toContain("Resolvida em;Como");
-    expect(csv).toContain("Alfa Hospital;CR-9;Contrato;01/11/2026;21/11/2026;Recebida;20;700,00");
-    criar.mockRestore(); soltar.mockRestore();
+    await clicar($("[data-exportar-relatorio]"));
+    expect($("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/inadimplentes?aba=resolvidas&formato=xlsx");
   });
 
   it("sem nada em andamento nem resolvido: os avisos de cada aba", async () => {
@@ -110,7 +104,7 @@ describe("Inadimplentes: as abas", () => {
     expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma cobrança em andamento.");
     await clicar($("[data-aba=resolvidas]"));
     expect(txt($("[data-sem-resolvidas]"))).toBe("Nada resolvido nos últimos 90 dias.");
-    expect($<HTMLButtonElement>("[data-exportar-inadimplentes]")!.disabled).toBe(true);
+    expect($<HTMLButtonElement>("[data-exportar-relatorio]")!.disabled).toBe(true);
   });
 });
 
@@ -230,7 +224,7 @@ describe("Inadimplentes: as ações", () => {
     await menuCliente("a");
     await clicar($("[data-historico-cliente=a]"));
     await esperar();
-    expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível ler o histórico. Tente de novo.");
+    expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível carregar o histórico. Tentar de novo");
   });
 
   it("caçada K-8: a linha de total diz de qual aba é (o cartão 'Total vencido' soma as duas)", async () => {
@@ -247,9 +241,8 @@ describe("Inadimplentes: as ações", () => {
     await montar({ analise: analisarInadimplentes([conta("cr-5", { valorRecebido: 400 })], AGORA) });
     await menuParcela("a", "cr-5");
     await clicar($("[data-marcar-perda=cr-5]"));
-    const modal = txt($("[data-valor-perda-modal]")!.closest("dl") ?? document.body);
     expect(txt($("[data-valor-perda-modal]"))).toBe("R$ 600,00");
-    expect(modal).toContain("Já recebido (continua)R$ 400,00");
+    expect(txt($("[data-texto-perda]"))).toContain("O valor já recebido, R$ 400,00, continua recebido.");
   });
 
   it("Informar recebimento leva ao painel da conta; Marcar como perda abre o modal e grava; com boleto emitido, apagado", async () => {

@@ -4,6 +4,7 @@
  * da qualidade do ar do local (C3). Sempre filtrado pela empresa E pelo cliente da sessão; rascunho, plano inativo e
  * local inativo não aparecem. Nada de valor: o PMOC não tem preço, e a OS aparece só com número e data.
  */
+import { chaveDiaCivil } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoPmoc } from "@/lib/pmoc";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
@@ -159,7 +160,7 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       for (const e of doPlano) {
         const os = e.ordemServico;
         if (!daqui(os) || os!.status !== "CONCLUIDA" || vistas.has(os!.id)) continue;
-        vistas.set(os!.id, { id: os!.id, numero: os!.numero, data: dataISO(os!.dataConclusao) ?? dataISO(e.dataPrevista), relatorio: relatorioDe.get(os!.id) ?? null });
+        vistas.set(os!.id, { id: os!.id, numero: os!.numero, data: os!.dataConclusao ? chaveDiaCivil(os!.dataConclusao) : dataISO(e.dataPrevista), relatorio: relatorioDe.get(os!.id) ?? null });
       }
       feitas = [...vistas.values()].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")).slice(0, OS_FEITAS_PORTAL);
       // Próximas: o previsto de hoje em diante que não foi feito nem cancelado (uma data por OS, ou por dia sem OS)

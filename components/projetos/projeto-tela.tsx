@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { AvisosImpacto, InativarRegistro } from "@/components/ui/inativar-registro";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -22,7 +22,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
+  avisoContasDaObra, dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
   SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
 } from "@/lib/projetos/regras";
 import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
@@ -54,6 +54,7 @@ import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entr
 import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
 import { ProjetoAditivos } from "@/components/projetos/projeto-aditivos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "aditivos", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
@@ -337,7 +338,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted" data-sem-proximas>Nenhuma OS agendada</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma OS agendada." data-sem-proximas />}
       </section>
       <section className="card p-4 space-y-2" data-bloco-atrasadas>
         <h2 className="text-sm font-semibold text-ink">OS atrasadas</h2>
@@ -347,7 +348,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
             <ul className="text-sm space-y-0.5">{atrasadas.slice(0, 5).map((o) => <li key={o.vinculoId}><Link href={`/ordens/${o.osId}`} className="text-acento hover:underline tabular-nums">{o.numero}</Link> <span className="text-ink-muted">{dataBR(o.dia)}</span></li>)}</ul>
             {atrasadas.length > 5 && <button type="button" className="text-xs text-acento hover:underline" onClick={() => irPara("os")}>Ver todas</button>}
           </>
-        ) : <p className="text-sm text-ink-muted" data-sem-atrasadas>Nenhuma</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma atrasada." data-sem-atrasadas />}
       </section>
       <section className="card p-4 lg:col-span-3">
         {motivoVisivel && (
@@ -381,7 +382,7 @@ const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO",
 
 function Historico({ projeto }: { projeto: Projeto }) {
   const { visiveis, rodape } = useAosPoucos(projeto.historico);
-  if (!projeto.historico.length) return <p className="text-sm text-ink-muted py-8 text-center" data-historico-vazio>Nenhum registro.</p>;
+  if (!projeto.historico.length) return <PrimeiraVez compacto frase="Nenhum registro." data-historico-vazio />;
   return (
     <ol className="card divide-y divide-surface-border" data-historico>
       {visiveis.map((h) => (
@@ -408,6 +409,8 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
   const encerra = para === "CANCELADO" || para === "ENTREGUE";
   const nFuturas = useContagemFuturas(encerra ? urlFuturasDaObra(projeto.id) : null);
   const [cancelarOs, setCancelarOs] = useState(true);
+  // As contas da obra não saem com ela: quem cancela sabe antes
+  const nContas = useContagemFuturas(para === "CANCELADO" ? `/api/projetos/${projeto.id}/situacao` : null, "contas");
 
   async function confirmar() {
     if (pedeMotivo && !erros.validar(motivo.trim() ? {} : { motivo: MSG_MOTIVO_OBRIGATORIO })) return;
@@ -415,7 +418,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação. Tente de novo."); return; }
       if (encerra && nFuturas && cancelarOs) {
         const rotulo = para === "CANCELADO" ? "cancelada" : "entregue";
         const r = await cancelarFuturasDaObra(projeto.id, `Obra ${projeto.numero} ${rotulo}${motivo.trim() ? `: ${motivo.trim()}` : "."}`);
@@ -432,6 +435,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
         <div ref={erros.ref} className="space-y-4" data-mudar-situacao={para}>
           {erros.temErros && <ResumoDeErros />}
           <p className="text-sm text-ink">{LABEL_SITUACAO[projeto.situacao]} → <strong>{LABEL_SITUACAO[para]}</strong></p>
+          {!!nContas && <AvisosImpacto avisos={[avisoContasDaObra(nContas)]} />}
           <FormField label="Motivo" required={pedeMotivo} name="motivo">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} placeholder={pedeMotivo ? "" : "Opcional"} data-motivo-situacao-campo />
           </FormField>
@@ -463,7 +467,7 @@ function AjustarAvanco({ projeto, onFechar }: { projeto: Projeto; onFechar: () =
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/avanco`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avancoManual: n, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ajustar o avanço."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ajustar o avanço. Tente de novo."); return; }
       toast(n === null ? "Avanço calculado pelas etapas." : "Avanço ajustado.");
       onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

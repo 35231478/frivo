@@ -12,8 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
-const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor"]);
-const PARTES_DO_LOCAL = new Set(["ContatoClienteLocal"]);
+const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor", "ClienteMarcadorVinculo"]);
+const PARTES_DO_LOCAL = new Set(["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"]);
 /** Os anexos saem junto; as contas, compras, notas e regras aprendidas são histórico do fornecedor */
 const PARTES_DO_FORNECEDOR = new Set(["FornecedorAnexo"]);
 
@@ -102,7 +102,7 @@ export type ResultadoExclusao = { ok: true; nome: string } | { ok: false; status
 export async function excluirCliente(empresaId: string, id: string): Promise<ResultadoExclusao> {
   return prisma.$transaction(async (tx) => {
     const c = await tx.cliente.findFirst({ where: { id, empresaId }, select: { id: true, nome: true, nomeFantasia: true } });
-    if (!c) return { ok: false as const, status: 404 as const, erro: "Cliente não encontrado." };
+    if (!c) return { ok: false as const, status: 404 as const, erro: "Cliente não encontrado. Atualize a página." };
     const historico = (await historicoDosClientes(empresaId, [id], tx)).get(id);
     if (historico?.length) {
       return { ok: false as const, status: 409 as const, historico, erro: `Este cliente tem histórico (${historico.join(", ")}): use Inativar.` };

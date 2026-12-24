@@ -6,7 +6,7 @@ type Params = { params: Promise<{ cnpj: string }> };
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   const { cnpj } = await params;
   const r = await consultarCnpj(cnpj.replace(/\D/g, ""));

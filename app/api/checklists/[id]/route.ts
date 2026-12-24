@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
 import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
+import { gravarHodometro, hodometroDoChecklist, hodometroLigado } from "@/lib/veiculos/hodometro-server";
+import { KM_MAXIMO } from "@/lib/veiculos/hodometro";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { ERRO_CHECKLIST_INATIVO, itemGeraAlerta, primeiroObrigatorioFaltando, statusPelosAlertas, type RespostaDoItem } from "@/lib/veiculos/checklist";
@@ -26,8 +28,8 @@ async function carregar(id: string, empresaId: string) {
   });
   if (!c) return null;
   // Formulários, modelo único: as respostas do modelo novo quando a cópia foi feita; senão, as de hoje
-  const itens = (await itensDosChecklistsVeiculo(empresaId, [id])).get(id) ?? [];
-  return { ...c, itens };
+  const [itens, hodometro] = await Promise.all([itensDosChecklistsVeiculo(empresaId, [id]).then((m) => m.get(id) ?? []), hodometroDoChecklist(empresaId, id)]);
+  return { ...c, itens, hodometro };
 }
 
 /** Detalhe do checklist preenchido. Ver: Veículos › visualizar. */
@@ -36,13 +38,15 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const c = await carregar(id, guard.session.user!.empresaId);
-  if (!c) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(c);
 }
 
 const editarSchema = z.object({
   colaboradorId: z.string().nullable().optional(),
   observacaoGeral: z.string().max(5000).nullable().optional(),
+  // A leitura do hodômetro que o app mandou: o escritório corrige o número (a foto fica)
+  quilometragem: z.number().int("Quilometragem inválida.").min(0, "Quilometragem inválida.").max(KM_MAXIMO, "Quilometragem inválida.").optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),
     valor: z.string().max(5000).nullable().optional(),
@@ -64,7 +68,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const atual = await carregar(id, empresaId);
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   if (atual.inativadoEm) return NextResponse.json({ erro: ERRO_CHECKLIST_INATIVO }, { status: 409 });
 
   const parsed = editarSchema.safeParse(await req.json().catch(() => null));
@@ -77,7 +81,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const porItem = new Map(atual.itens.map((i) => [i.itemTemplateId, i]));
-  if (d.itens.some((i) => !porItem.has(i.itemTemplateId))) return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
+  if (d.itens.some((i) => !porItem.has(i.itemTemplateId))) return NextResponse.json({ erro: "Item de checklist inválido. Atualize a página e tente de novo." }, { status: 400 });
 
   // As respostas como ficam depois da edição (o que não veio continua como está)
   const depois = new Map<string, RespostaDoItem>(atual.itens.map((i) => [i.itemTemplateId, { valor: i.valor, foto: i.foto }]));
@@ -107,6 +111,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     }),
   ]);
+  if (d.quilometragem !== undefined && atual.hodometro && d.quilometragem !== atual.hodometro.quilometragem && (await hodometroLigado())) {
+    await gravarHodometro(prisma, { empresaId, veiculoId: atual.veiculo.id, checklistId: id, dia: atual.criadoEm, lidoEm: atual.criadoEm, km: d.quilometragem });
+  }
   await espelharVeiculoPreenchido(prisma, empresaId, id);
   return NextResponse.json(await carregar(id, empresaId));
 }
@@ -121,7 +128,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { session } = guard;
   const { id } = await params;
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: session.user!.empresaId }, select: { id: true, inativadoEm: true } });
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   if (!atual.inativadoEm) await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: new Date(), inativadoPorId: session.user!.id } });
   // o inativado sai do modelo novo (como na cópia); as linhas de hoje ficam
   await espelharVeiculoPreenchido(prisma, session.user!.empresaId, id);
@@ -133,9 +140,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("veiculos", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: null, inativadoPorId: null } });
   await espelharVeiculoPreenchido(prisma, guard.session.user!.empresaId, id);
   return NextResponse.json({ ok: true, ativo: true });

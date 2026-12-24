@@ -9,11 +9,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Acao } from "@/lib/permissoes";
 import {
-  CADASTROS_DO_LOTE, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
+  CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
 } from "@/lib/importacao/lotes-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { desfazerLoteFotos, previaDesfazerFotos } from "@/lib/importacao/fotos-equipamentos-server";
 import { motivosDaReceitaImportada, NOTA_DESFAZER_RECEITAS } from "@/lib/importacao/receitas";
+import { NOTA_DESFAZER_LANCAMENTOS } from "@/lib/importacao/lancamentos";
 import { excluirReceitaImportada, recebimentoDaImportacao } from "@/lib/importacao/receitas-server";
 import { motivosDaDespesaImportada, NOTA_DESFAZER_DESPESAS } from "@/lib/importacao/despesas";
 import { excluirDespesaImportada, pagamentoDaImportacao } from "@/lib/importacao/despesas-server";
@@ -46,6 +47,22 @@ export function relacoesDeUso(model: string) {
 const ENTIDADE_DO_MODEL: Record<string, string> = Object.fromEntries(Object.entries(CADASTROS_DO_LOTE).map(([k, v]) => [v.model, k]));
 
 /**
+ * As contas em atraso que ninguém mexeu depois da importação. Marcar a conta como vencida (abrir a lista ou o Painel já
+ * marca) muda o `atualizadoEm` sem ser alteração de ninguém: na conta vencida, o que diz se ela foi alterada é a linha
+ * do tempo, onde toda edição fica registrada. A cobrança que a régua mandou não é alteração da conta.
+ */
+async function soVenceram(db: Db, entidade: string, linhas: Record<string, unknown>[], empresaId: string, depoisDe: Date): Promise<Set<string>> {
+  const ids = linhas.filter((l) => l.status === "ATRASADO" || l.status === "VENCIDO").map((l) => String(l.id));
+  if (!ids.length) return new Set();
+  const onde = { empresaId, criadoEm: { gt: depoisDe }, tipo: { not: "COBRANCA_ENVIADA" } };
+  const mexidas = entidade === "receitas"
+    ? (await db.contaReceberEvento.findMany({ where: { ...onde, contaReceberId: { in: ids } }, select: { contaReceberId: true } })).map((e) => e.contaReceberId)
+    : (await db.contaPagarEvento.findMany({ where: { ...onde, contaPagarId: { in: ids } }, select: { contaPagarId: true } })).map((e) => e.contaPagarId);
+  const m = new Set(mexidas);
+  return new Set(ids.filter((id) => !m.has(id)));
+}
+
+/**
  * Motivos para NÃO apagar cada registro: vínculos fora de `apagando` (as chaves "entidade:id" que o desfazer vai
  * apagar junto) e alteração depois da importação.
  */
@@ -76,14 +93,25 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     } };
   for (const r of relacoes.filter((x) => !x.lista)) select[r.campo] = true;
   const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select });
+  // O local com anexo fica. A tabela é nova: sem o SQL dela no banco, não há o que contar (e a transação segue)
+  const anexosDoLocal = new Map<string, number>();
+  if (entidade === "unidades") {
+    const [tabela] = await db.$queryRaw<{ existe: boolean }[]>`SELECT to_regclass('unidade_anexos') IS NOT NULL AS existe`;
+    if (tabela?.existe)
+      for (const a of await db.unidadeAnexo.groupBy({ by: ["unidadeId"], where: { empresaId, unidadeId: { in: ids } }, _count: { _all: true } })) anexosDoLocal.set(a.unidadeId, a._count._all);
+  }
+  const depoisDoLote = loteEm && new Date(loteEm.getTime() + TOLERANCIA_ALTERADO_MS);
+  const vencidasSemEdicao = depoisDoLote && (receita || despesa) ? await soVenceram(db, entidade, linhas, empresaId, depoisDoLote) : new Set<string>();
   const saida = new Map<string, string[]>();
   for (const l of linhas) {
     const motivos: string[] = [];
     const cont = (l._count ?? {}) as Record<string, number>;
     for (const r of listas) if (cont[r.campo] > 0) motivos.push(motivoVinculo(r.campo, cont[r.campo]));
     for (const r of relacoes.filter((x) => !x.lista)) if (l[r.campo]) motivos.push(motivoVinculo(r.campo, null));
+    const anexos = anexosDoLocal.get(String(l.id));
+    if (anexos) motivos.push(motivoVinculo("anexos", anexos));
     const alterado = l.atualizadoEm as Date | undefined;
-    if (alterado && loteEm && alterado.getTime() > loteEm.getTime() + TOLERANCIA_ALTERADO_MS)
+    if (alterado && depoisDoLote && alterado > depoisDoLote && !vencidasSemEdicao.has(String(l.id)))
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");
     if (receita) motivos.push(...motivosDaReceitaImportada({ ...(l as { status: string }), recebimentosDeFora: cont.recebimentos ?? 0 }));
     if (despesa) motivos.push(...motivosDaDespesaImportada({ ...(l as { status: string }), pagamentosDeFora: cont.pagamentos ?? 0 }));
@@ -146,8 +174,8 @@ export const msgDesfazerConciliado = (numeros: string[]) => {
 };
 
 /** As contas (receitas ou despesas) do lote, ainda vivas, com baixa conciliada: os números, para a mensagem */
-async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: string, ids: string[]): Promise<string[]> {
-  if (!ids.length || (entidade !== "receitas" && entidade !== "despesas")) return [];
+async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: "receitas" | "despesas", ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
   const receber = entidade === "receitas";
   const conc = [...(await contasConciliadas(db, empresaId, receber ? "receber" : "pagar", ids))];
   if (!conc.length) return [];
@@ -206,7 +234,10 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
   for (const [k, ms] of emUso) ficam.push({ ...item(porChave.get(k)!), motivos: ms });
   const porLinha = (a: ItemDesfazer, b: ItemDesfazer) => (a.linha ?? 0) - (b.linha ?? 0);
   const vivos = criados.filter((i) => nomes.has(`${i.entidade}:${i.registroId}`));
-  const conciliadas = await contasConciliadasDoLote(db, ctx.empresaId, lote.entidade, vivos.filter((i) => i.entidade === lote.entidade).map((i) => i.registroId));
+  // Pelo item, e não pela planilha: a única traz receitas e despesas no mesmo lote
+  const conciliadas: string[] = [];
+  for (const e of ["receitas", "despesas"] as const)
+    conciliadas.push(...await contasConciliadasDoLote(db, ctx.empresaId, e, vivos.filter((i) => i.entidade === e).map((i) => i.registroId)));
   return {
     lote: {
       id: lote.id, entidade: lote.entidade, arquivo: lote.arquivo, criadoEm: lote.criadoEm.toISOString(), criados: lote.criados,
@@ -219,6 +250,7 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
     ...(lote.entidade === "estoque" && { nota: NOTA_ESTOQUE }),
     ...(lote.entidade === "receitas" && { nota: NOTA_DESFAZER_RECEITAS }),
     ...(lote.entidade === "despesas" && { nota: NOTA_DESFAZER_DESPESAS }),
+    ...(lote.entidade === LOTE_LANCAMENTOS && { nota: NOTA_DESFAZER_LANCAMENTOS }),
     ...(conciliadas.length && { bloqueio: msgDesfazerConciliado(conciliadas) }),
   };
 }
@@ -299,9 +331,9 @@ export interface LoteLista {
 }
 
 /** As importações da empresa, da mais nova para a mais antiga */
-export async function listarLotes(empresaId: string, limite = 30): Promise<LoteLista[]> {
+export async function listarLotes(empresaId: string, limite = 30, entidades?: string[]): Promise<LoteLista[]> {
   const ls = await prisma.importacaoLote.findMany({
-    where: { empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
+    where: { empresaId, ...(entidades && { entidade: { in: entidades } }) }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
     select: {
       id: true, entidade: true, arquivo: true, criadoEm: true, criados: true, atualizados: true, comErro: true, avisos: true,
       desfeitoEm: true, apagados: true, usuario: { select: { nome: true } }, desfeitoPor: { select: { nome: true } },

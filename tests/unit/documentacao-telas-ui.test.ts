@@ -96,7 +96,7 @@ const escolher = async (sel: string, valor: string) => {
   });
   await esperar();
 };
-const toasts = (tipo: string) => $$(`[data-toast='${tipo}']`).map(txt);
+const toasts = (tipo: string) => $$(`[data-toast='${tipo}'] [data-toast-texto]`).map(txt);
 const feitas = (trecho: string, metodo = "POST") => chamadas.filter((c) => c.url.includes(trecho) && c.metodo === metodo);
 
 /* ───────── fixtures ───────── */
@@ -358,7 +358,7 @@ describe("a linha do tempo do envio", () => {
   it("recusa do servidor vira a razão dele, não uma tela vazia", async () => {
     resposta = () => ({ status: 403, dados: { erro: "Sem permissão para enviar documentos ao cliente." } });
     await montar(createElement(DetalheEnvio, { envioId: "env1", aberto: true, onFechar: () => {} }));
-    expect(txt($("[data-erro-detalhe]"))).toBe("Sem permissão para enviar documentos ao cliente.");
+    expect(txt($("[data-erro-detalhe]"))).toBe("Sem permissão para enviar documentos ao cliente.O administrador da empresa libera o acesso em Configurações.");
     expect($("[data-linha-do-tempo]")).toBeNull();
   });
 });
@@ -432,7 +432,7 @@ describe("novo envio: cliente e colaboradores", () => {
     resposta = (url) => url === "/api/clientes" ? { status: 200, dados: CLIENTES } : url.startsWith("/api/escolha-cadastro") ? { status: 200, dados: escolha() } : { status: 403, dados: { erro: "Sem permissão para enviar documentos ao cliente." } };
     await novo();
     await escolherCliente("Shopping Ibirapuera");
-    expect(txt($("[data-erro-sugestao]"))).toBe("Sem permissão para enviar documentos ao cliente.");
+    expect(txt($("[data-erro-sugestao]"))).toBe("Sem permissão para enviar documentos ao cliente.O administrador da empresa libera o acesso em Configurações.");
     expect($<HTMLButtonElement>("[data-avancar]")!.disabled).toBe(true);
   });
 });
@@ -472,7 +472,7 @@ describe("o atalho \"Enviar documentação da equipe\" (ficha do cliente e do co
     expect(itensDoNovo("c1", true, so([]))).toEqual([]);
     const fonte = (arquivo: string) => readFileSync(path.resolve(__dirname, "../..", arquivo), "utf8");
     expect(fonte("components/forms/cliente-form.tsx")).not.toContain("<AtalhoDocumentacao");
-    expect(fonte("components/forms/contrato-form.tsx")).toContain('<AtalhoDocumentacao clienteId={initialData?.clienteId} contratoId={statusVal === "ATIVO" ? initialData?.id : null} compact={compact} />');
+    expect(fonte("components/forms/contrato-form.tsx")).toContain('<AtalhoDocumentacao clienteId={initialData?.clienteId} contratoId={statusVal === "ATIVO" ? initialData?.id : null} compact />');
   });
 });
 

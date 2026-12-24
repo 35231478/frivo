@@ -363,7 +363,8 @@ describe("detalhe da OS: equipamentos atendidos", () => {
 /* ───────── Nova OS ───────── */
 describe("nova OS: equipamentos atendidos (opcional)", () => {
   it("vincula pela gaveta (equipamentos do cliente); os escolhidos vão no corpo da criação (na 1ª atividade)", async () => {
-    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&descricao=Preventiva%20mensal");
+    const criada = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&tipoOsId=tp1&descricao=Preventiva%20mensal");
     respostas["/api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] };
     respostas["/api/unidades"] = { status: 200, corpo: [{ id: "un1", nome: "Matriz" }, { id: "un2", nome: "Anexo" }] };
     respostas["/api/equipamentos"] = { status: 200, corpo: [
@@ -371,7 +372,7 @@ describe("nova OS: equipamentos atendidos (opcional)", () => {
       { id: "eqB", nome: "Split Sala 2", marca: "Daikin", modelo: "FTXS", ativo: true, unidadeId: "un1", unidade: { id: "un1", nome: "Matriz" }, tipoEquipamento: TIPO },
     ] };
     respostas["/api/contratos"] = { status: 200, corpo: [] };
-    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }] };
+    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }] };
     respostas["/api/equipes"] = { status: 200, corpo: [{ id: "eq1", nome: "Alfa", liderId: "t1", membroIds: ["t1"] }] };
     respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova" } };
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
@@ -393,7 +394,7 @@ describe("nova OS: equipamentos atendidos (opcional)", () => {
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent?.includes("Abrir ordem de serviço"))!);
     const post = escritas().find((c) => c.url === "/api/ordens")!;
     expect(post.corpo).toMatchObject({ clienteId: "c1", unidadeId: "un1", equipamentoIds: ["eqB"], execucao: { equipeId: "eq1", tecnicoIds: ["t1"] } });
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(criada).toHaveBeenCalledWith("/ordens/osNova");
   });
 });
 

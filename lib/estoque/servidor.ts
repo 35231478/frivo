@@ -6,18 +6,27 @@
  * Fonte da verdade = razão (movimentacoes_estoque, quantidade COM SINAL). `produtos.saldo` é cache:
  * só muda aqui, junto com o lançamento — então saldo = soma do razão, sempre.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
+import { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque } from "@/lib/estoque/abas";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
+import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
+import { localPadrao, temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
+
+export { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque };
 
 /** Regra de negócio recusada (vira 400 na API). */
 export class ErroEstoque extends Error {}
+/** A mesma entrada ou saída já lançada há instantes (a tela pergunta se é para lançar outra) */
+export class ErroEstoqueRepetido extends ErroEstoque {}
 
 export interface Movimentar {
   empresaId: string;
@@ -32,13 +41,20 @@ export interface Movimentar {
   refId?: string | null;
   /** Sobrescreve a origem padrão da operação (ex.: ENTRADA vinda de inventário inicial) */
   origem?: OrigemMov;
-  /** De onde saiu/entrou (ex.: o veículo do técnico no uso em campo) — coluna local_id do razão */
+  /**
+   * Onde entrou ou saiu (local_id do razão): um local de estoque ou um veículo. Sem o campo, vale o local padrão da
+   * empresa; `null` é o principal (lib/estoque/locais). Quem chama confere se o local é da empresa.
+   */
   localId?: string | null;
   /**
    * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Preferências ›
    * "Bloquear saída sem estoque", lida por quem chama em lib/estoque/bloqueio). Sem isto, o negativo passa com aviso.
    */
   bloquearNegativo?: boolean;
+  /** Quando aconteceu (sem ela, agora). Data passada entra no lugar dela no razão, e os saldos dos lançamentos seguintes acompanham */
+  data?: Date | null;
+  /** Lançamento da tela: a mesma entrada ou saída chegando quase junto é recusada com quem lançou e a hora */
+  conferirRepetida?: boolean;
 }
 
 export interface Movimentado {
@@ -96,6 +112,16 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
   // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
   if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
+  if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {
+    const igual = await tx.movimentacaoEstoque.findFirst({
+      where: {
+        empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem, quantidade: delta, refId: null, localId: m.localId ?? null,
+        criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) },
+      },
+      orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
+    });
+    if (igual) throw new ErroEstoqueRepetido(msgRepetida(`${m.operacao === "ENTRADA" ? "Entrada" : "Saída"} de ${formatarQtd(Math.abs(delta))} ${atual.unidade}`, igual.usuario?.nome, igual.criadoEm));
+  }
   if (m.bloquearNegativo && delta < 0 && arred(saldoAtual + delta) < 0)
     throw new ErroEstoque(`Saldo insuficiente: há ${formatarQtd(saldoAtual)} ${atual.unidade} e a saída é de ${formatarQtd(-delta)} ${atual.unidade}. A empresa bloqueia saída sem estoque.`);
 
@@ -104,21 +130,42 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     data: { saldo: { increment: delta } },
     select: { saldo: true },
   });
-  const saldoApos = arred(Number(novo.saldo));
+  const localId = m.localId === undefined ? await localPadraoGravado(tx, m.empresaId) : m.localId;
+  const saldoApos = m.data ? await encaixarNaData(tx, m.empresaId, m.produtoId, m.data, delta, arred(Number(novo.saldo))) : arred(Number(novo.saldo));
   const mov = await tx.movimentacaoEstoque.create({
     data: {
       empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem,
       quantidade: delta, saldoApos,
       custoUnitario: m.custoUnitario ?? null, refId: m.refId ?? null,
-      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId: m.localId ?? null,
+      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId,
+      ...(m.data && { data: m.data }),
     },
     select: { id: true },
   });
   return {
     movimentacao: { id: mov.id, tipo, origem: m.origem ?? origem, quantidade: delta, saldoApos },
-    saldo: saldoApos,
-    aviso: avisoSaldo(saldoApos, atual.unidade),
+    saldo: arred(Number(novo.saldo)),
+    aviso: avisoSaldo(arred(Number(novo.saldo)), atual.unidade),
   };
+}
+
+/** O local padrão, como o razão grava: vazio quando ele é o principal (ou a empresa ainda não tem locais) */
+async function localPadraoGravado(tx: Prisma.TransactionClient, empresaId: string): Promise<string | null> {
+  const l = await tx.localEstoque.findFirst({ where: { empresaId, padrao: true, principal: false, ativo: true }, select: { id: true } });
+  return l?.id ?? null;
+}
+
+/**
+ * O lançamento com data passada: o saldo depois dele é o do último lançamento até aquela data mais o que ele trouxe, e o
+ * saldo depois de cada lançamento seguinte anda junto. Assim o extrato, a contagem e o custo médio, que leem pela data,
+ * continuam batendo com o saldo do produto (a linha do produto já está travada por quem chama).
+ */
+async function encaixarNaData(tx: Prisma.TransactionClient, empresaId: string, produtoId: string, data: Date, delta: number, saldoAtual: number): Promise<number> {
+  const depois = { empresaId, produtoId, data: { gt: data } };
+  const { _sum, _count } = await tx.movimentacaoEstoque.aggregate({ where: depois, _sum: { quantidade: true }, _count: { _all: true } });
+  if (!_count._all) return saldoAtual;
+  await tx.movimentacaoEstoque.updateMany({ where: depois, data: { saldoApos: { increment: delta } } });
+  return arred(saldoAtual - Number(_sum.quantidade ?? 0));
 }
 
 /* ───────── Lista ───────── */
@@ -132,28 +179,17 @@ export const ORDEM_ESTOQUE: MapaOrdem = {
   categoria: (d) => ({ categoriaProduto: { nome: d } }),
   local: (d) => ({ localEstoque: { sort: d, nulls: "last" } }),
   origem: (d) => ({ codigoOrigem: { sort: d, nulls: "last" } }),
+  sku: (d) => [{ sku: { sort: d, nulls: "last" } }, { codigo: { sort: d, nulls: "last" } }],
+  preco: (d) => ({ valorPadrao: { sort: d, nulls: "last" } }),
+  // Contas do razão, que o banco não tem prontas: a lista sai por nome e é ordenada em listarEstoque
+  reservado: () => ({ nome: "asc" }),
+  custoMedio: () => ({ nome: "asc" }),
+  custoTotal: () => ({ nome: "asc" }),
 };
 export const ORDEM_PADRAO_ESTOQUE = { nome: "asc" };
 /** Os filtros da lista: uma situação cada (a de "Em estoque" não filtra — é o resto da lista). */
 export const FILTROS_SITUACAO = { zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" } as const;
 export type FiltroSituacao = keyof typeof FILTROS_SITUACAO;
-
-/**
- * Lacunas de Compras e Estoque: as ABAS da lista, como no Conta Azul. Disponível = com saldo; Reservado = com material
- * separado para OS ainda não usado nem devolvido; Esgotado = saldo zero ou negativo; Todos (padrão).
- */
-export const ABAS_ESTOQUE = [
-  { id: "disponivel", label: "Disponível" }, { id: "reservado", label: "Reservado" }, { id: "esgotado", label: "Esgotado" }, { id: "todos", label: "Todos" },
-] as const;
-export type AbaEstoque = (typeof ABAS_ESTOQUE)[number]["id"];
-export const ehAbaEstoque = (v: string): v is AbaEstoque => ABAS_ESTOQUE.some((a) => a.id === v);
-/** Em qual aba (além de Todos) o produto entra, pelo disponível (saldo) e pelo reservado */
-export function abaDoProduto(aba: AbaEstoque, saldo: number, reservado: number): boolean {
-  if (aba === "disponivel") return saldo > 0;
-  if (aba === "reservado") return reservado > 0;
-  if (aba === "esgotado") return !(saldo > 0);
-  return true;
-}
 
 /**
  * RESERVADO de cada produto: o separado para OS que ainda não foi usado nem devolvido (o que está fora da prateleira,
@@ -185,6 +221,8 @@ export interface LinhaEstoque {
   uso: Uso;
   /** ANOTAÇÕES 02/12: o código do produto no Frivo (sequencial da empresa) */
   codigo: number | null;
+  /** O Código (SKU) digitado; sem ele a tela mostra o sequencial (lib/produtos/codigo) */
+  sku: string | null;
   /** O código no sistema anterior (ex.: Field), texto livre */
   codigoOrigem: string | null;
   /** Onde fica guardado (ex.: "Almoxarifado · prateleira B3"), texto livre */
@@ -197,15 +235,22 @@ export interface LinhaEstoque {
   custoMedio?: number | null;
   /** Lacunas de Compras e Estoque: separado para OS, ainda não usado nem devolvido (reservadosDe) */
   reservado: number;
+  /** Disponível + reservado, sem negativo, vezes o custo médio; null = sem custo ou sem permissão de ver custo */
+  custoTotal: number | null;
+  /** O saldo em cada local; só na empresa com mais de um local */
+  locais?: { id: string; nome: string; quantidade: number | null }[];
   /** Preço de venda do cadastro (valor padrão); null = sem preço */
   preco: number | null;
 }
+
+/** O filtro Categoria: os produtos sem categoria */
+export const SEM_CATEGORIA = "sem";
 
 /**
  * A tela Estoque é dos produtos que CONTROLAM estoque (ativos; inativos sob pedido). A busca acha pelo nome, pela
  * descrição, pelo código de origem (ex.: o código do Field), pelo local e, quando é só número, pelo código do Frivo.
  */
-export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: string; uso?: string }): Prisma.ProdutoWhereInput {
+export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: string; uso?: string; categoria?: string }): Prisma.ProdutoWhereInput {
   const q = (f.busca ?? "").trim().slice(0, 100);
   const codigo = /^\d{1,9}$/.test(q) ? Number(q) : null;
   return {
@@ -213,10 +258,11 @@ export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: 
     ...(f.inativos === "1" ? {} : { ativo: true }),
     // Filtro por Uso: só os dois valores do tipo (qualquer outra coisa na URL = sem filtro)
     ...(ehUso(f.uso) && { uso: f.uso }),
+    ...(f.categoria && { categoriaProdutoId: f.categoria === SEM_CATEGORIA ? null : f.categoria }),
     ...(q && {
       OR: [
         { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
-        { codigoOrigem: { contains: q, mode: "insensitive" } }, { localEstoque: { contains: q, mode: "insensitive" } },
+        { sku: { contains: q, mode: "insensitive" } }, { codigoOrigem: { contains: q, mode: "insensitive" } }, { localEstoque: { contains: q, mode: "insensitive" } },
         ...(codigo != null ? [{ codigo }] : []),
       ],
     }),
@@ -225,56 +271,100 @@ export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: 
 
 const linha = (p: {
   id: string; nome: string; descricao: string | null; unidade: string; ativo: boolean; controlaEstoque: boolean; saldo: unknown; estoqueMinimo: number | null; uso: string;
-  codigo?: number | null; codigoOrigem?: string | null; localEstoque?: string | null; categoriaProduto?: { nome: string } | null; valorPadrao?: unknown;
+  codigo?: number | null; sku?: string | null; codigoOrigem?: string | null; localEstoque?: string | null; categoriaProduto?: { nome: string } | null; valorPadrao?: unknown;
 }): LinhaEstoque => {
   const saldo = arred(Number(p.saldo));
   return {
     id: p.id, nome: p.nome, descricao: p.descricao, unidade: p.unidade, ativo: p.ativo, controlaEstoque: p.controlaEstoque, saldo, estoqueMinimo: p.estoqueMinimo,
     situacao: situacaoEstoque(saldo, p.estoqueMinimo), uso: ehUso(p.uso) ? p.uso : USO_PADRAO,
-    codigo: p.codigo ?? null, codigoOrigem: p.codigoOrigem ?? null, localEstoque: p.localEstoque ?? null, categoria: p.categoriaProduto?.nome ?? null,
-    reservado: 0, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
+    codigo: p.codigo ?? null, sku: p.sku ?? null, codigoOrigem: p.codigoOrigem ?? null, localEstoque: p.localEstoque ?? null, categoria: p.categoriaProduto?.nome ?? null,
+    reservado: 0, custoTotal: null, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
   };
 };
 const SELECT_LINHA = {
   id: true, nome: true, descricao: true, unidade: true, ativo: true, controlaEstoque: true, saldo: true, estoqueMinimo: true, uso: true,
-  codigo: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } }, valorPadrao: true,
+  codigo: true, sku: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } }, valorPadrao: true,
 } as const;
 
+/** Disponível + reservado (o que a empresa tem), sem negativo, vezes o custo médio */
+const valorEmEstoque = (disponivel: number, reservado: number, medio: number | null | undefined) =>
+  medio == null ? null : Math.round(Math.max(0, disponivel + reservado) * medio * 100) / 100;
+
 /**
- * A lista da tela Estoque (paginada). `comCusto` (quem pode ver custo — lib/estoque/custo-acesso ›
- * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
+ * Situação de estoque: os produtos com saldo, a contagem de cada aba, os totais dos filtrados e a página pedida. O filtro
+ * Local troca o Disponível pelo que há naquele local (com saldo diferente de zero); o reservado conta no local padrão, de
+ * onde a separação sai. O custo só é calculado para quem vê custo (`comCusto`). `abaPadrao`: a aba sem nada na URL; com o
+ * filtro de situação (sem estoque, negativo…) a padrão é Todos, senão o aviso de saldo negativo abriria uma lista vazia.
  */
-export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
-  const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba);
+export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean; abaPadrao?: AbaEstoque; /** Todos de uma vez (o Exportar) */ todos?: boolean } = {}) {
+  const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba), categoria = um(sp.categoria);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
-  const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : "todos";
-  const where = whereEstoque(empresaId, { busca, inativos, uso });
+  const abaPadrao: AbaEstoque = situacao ? "todos" : opcoes.abaPadrao ?? "todos";
+  const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : abaPadrao;
+  const where = await ignorarAcento("Produto", empresaId, whereEstoque(empresaId, { busca, inativos, uso, categoria }));
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
-  const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ESTOQUE), ORDEM_ESTOQUE, ORDEM_PADRAO_ESTOQUE) as Prisma.ProdutoOrderByWithRelationInput[];
+  const ordem = lerOrdem(sp, ORDEM_ESTOQUE);
+  const orderBy = ordemPrisma(ordem, ORDEM_ESTOQUE, ORDEM_PADRAO_ESTOQUE) as Prisma.ProdutoOrderByWithRelationInput[];
 
   // As abas e a situação dependem do saldo, do mínimo e do reservado (que o banco não compara de uma vez): filtra aqui
-  // e pagina os ids. A contagem de cada aba usa a busca, o uso, os inativos e a situação da tela.
-  const [candidatos, reservados] = await Promise.all([
+  // e pagina os ids. A contagem de cada aba usa a busca e os filtros da tela.
+  const [candidatos, reservados, locais] = await Promise.all([
     prisma.produto.findMany({ where, select: { id: true, saldo: true, estoqueMinimo: true }, orderBy }),
     reservadosDe(empresaId, null),
+    locaisDaEmpresa(empresaId),
   ]);
-  const naSituacao = situacao ? candidatos.filter((p) => situacaoEstoque(Number(p.saldo), p.estoqueMinimo) === situacao) : candidatos;
-  const contagemAbas = Object.fromEntries(ABAS_ESTOQUE.map((a) => [
-    a.id, naSituacao.filter((p) => abaDoProduto(a.id, arred(Number(p.saldo)), reservados.get(p.id) ?? 0)).length,
-  ])) as Record<AbaEstoque, number>;
-  const ids = naSituacao.filter((p) => abaDoProduto(aba, arred(Number(p.saldo)), reservados.get(p.id) ?? 0)).map((p) => p.id);
-  const total = ids.length;
+  const local = locais.find((l) => l.id === um(sp.local)) ?? null;
+  const noLocal = local ? await saldosPorLocal(empresaId, candidatos.map((c) => c.id)) : null;
+  const contaReserva = !local || local.id === localPadrao(locais)?.id;
+  let linhas = candidatos.map((p) => ({
+    id: p.id, minimo: p.estoqueMinimo, saldoEmpresa: Number(p.saldo),
+    saldo: noLocal ? noLocal.get(p.id)?.find((x) => x.localId === local!.id)?.quantidade ?? 0 : arred(Number(p.saldo)),
+    reservado: contaReserva ? reservados.get(p.id) ?? 0 : 0,
+  }));
+  if (local) linhas = linhas.filter((p) => p.saldo !== 0 || p.reservado > 0);
+  if (situacao) linhas = linhas.filter((p) => situacaoEstoque(p.saldoEmpresa, p.minimo) === situacao);
+  const contagemAbas = Object.fromEntries(ABAS_ESTOQUE.map((a) => [a.id, linhas.filter((p) => abaDoProduto(a.id, p.saldo, p.reservado)).length])) as Record<AbaEstoque, number>;
+  linhas = linhas.filter((p) => abaDoProduto(aba, p.saldo, p.reservado));
+
+  const medios = opcoes.comCusto && linhas.length ? await custosMedios(empresaId, linhas.map((l) => l.id)) : new Map<string, number>();
+  const contas = linhas.map((l) => ({ ...l, medio: medios.get(l.id) ?? null, custoTotal: valorEmEstoque(l.saldo, l.reservado, medios.get(l.id)) }));
+  ordenarPelaConta(contas, ordem, !!local);
+
+  const total = contas.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const { skip, take } = janela(pagina, porPagina);
-  const daPagina = ids.slice(skip, skip + take);
-  let itens = daPagina.length
-    ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map((p) => ({ ...linha(p), reservado: reservados.get(p.id) ?? 0 }))
-    : [];
-  if (opcoes.comCusto && itens.length) {
-    const medios = await custosMedios(empresaId, itens.map((i) => i.id));
-    itens = itens.map((i) => ({ ...i, custoMedio: medios.get(i.id) ?? null }));
-  }
-  return { itens, total, pagina, porPagina, busca, situacao, aba, contagemAbas, inativos: inativos === "1" };
+  const daPagina = opcoes.todos ? contas : contas.slice(skip, skip + take);
+  const ids = daPagina.map((l) => l.id);
+  const variosLocais = temMaisDeUmLocal(locais);
+  const [produtos, porLocal] = ids.length
+    ? await Promise.all([prisma.produto.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_LINHA }), variosLocais ? noLocal ?? saldosPorLocal(empresaId, ids) : null])
+    : [[], null];
+  const cadastro = new Map(produtos.map((p) => [p.id, linha(p)]));
+  const itens = daPagina.flatMap((l): LinhaEstoque[] => {
+    const p = cadastro.get(l.id);
+    return p ? [{
+      ...p, saldo: l.saldo, reservado: l.reservado, custoTotal: l.custoTotal, ...(opcoes.comCusto && { custoMedio: l.medio }),
+      ...(porLocal && { locais: comNome(porLocal.get(l.id) ?? [], locais) }),
+    }] : [];
+  });
+  return {
+    itens, total, pagina, porPagina, busca, situacao, aba, abaPadrao, contagemAbas, inativos: inativos === "1", locais, local,
+    /** A soma dos produtos filtrados (todas as páginas) */
+    totais: { disponivel: arred(contas.reduce((t, l) => t + l.saldo, 0)), custo: opcoes.comCusto ? Math.round(contas.reduce((t, l) => t + (l.custoTotal ?? 0), 0) * 100) / 100 : null },
+  };
+}
+
+/** Os locais em que o produto tem saldo (ou o veículo sem contagem), com o nome */
+const comNome = (saldos: readonly { localId: string; quantidade: number | null }[], locais: readonly LocalDaEmpresa[]) =>
+  saldos.flatMap((s) => { const l = locais.find((x) => x.id === s.localId); return l && s.quantidade !== 0 ? [{ id: l.id, nome: l.nome, quantidade: s.quantidade }] : []; });
+
+/** Ordena pelas colunas que são conta (reservado, custos e, no filtro por local, o disponível); sem valor fica por último */
+function ordenarPelaConta<T extends { saldo: number; reservado: number; medio: number | null; custoTotal: number | null }>(linhas: T[], ordem: { campo: string | null; dir: "asc" | "desc" }, porLocal: boolean) {
+  const valor: Record<string, (l: T) => number | null> = { reservado: (l) => l.reservado, custoMedio: (l) => l.medio, custoTotal: (l) => l.custoTotal, ...(porLocal && { saldo: (l: T) => l.saldo }) };
+  const de = ordem.campo ? valor[ordem.campo] : undefined;
+  if (!de) return;
+  const sinal = ordem.dir === "desc" ? -1 : 1;
+  linhas.sort((a, b) => { const x = de(a), y = de(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * sinal; });
 }
 
 /**
@@ -305,7 +395,7 @@ export interface LinhaExtrato {
 const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
 const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
 /** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
-const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
+export const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
   o === "VENDA" ? { refId: { startsWith: PREFIXO_VENDA } }
     : o === "OS" ? { origem: o, OR: [{ refId: null }, { NOT: { refId: { startsWith: PREFIXO_VENDA } } }] } : { origem: o };
 
@@ -324,10 +414,10 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   const tipo = TIPOS.includes(um(sp.tipo) as TipoMov) ? (um(sp.tipo) as TipoMov) : "";
   const origem = ORIGENS.includes(um(sp.origem) as OrigemExtrato) ? (um(sp.origem) as OrigemExtrato) : "";
   const busca = um(sp.busca).trim().slice(0, 100);
-  const where: Prisma.MovimentacaoEstoqueWhereInput = {
+  const where = await ignorarAcento<Prisma.MovimentacaoEstoqueWhereInput>("MovimentacaoEstoque", empresaId, {
     empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && condOrigem(origem)),
     ...(busca && { observacao: { contains: busca, mode: "insensitive" } }),
-  };
+  });
   const total = await prisma.movimentacaoEstoque.count({ where });
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, total);

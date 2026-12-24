@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { numeroDigitado } from "@/lib/forms/erros";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
@@ -24,11 +25,12 @@ export function refazerParcelas(atual: ParcelaRenegociada[], total: number, qtd:
 
 /** O percentual digitado vale ao sair do campo (a cada tecla, as outras parcelas mudariam no meio da digitação) */
 function CampoPercentual({ valor, onChange, rotulo }: { valor: number; onChange: (v: number) => void; rotulo: string }) {
-  const [texto, setTexto] = useState(String(valor));
-  useEffect(() => { setTexto(String(valor)); }, [valor]);
+  const textoDe = (n: number) => String(n).replace(".", ",");
+  const [texto, setTexto] = useState(textoDe(valor));
+  useEffect(() => { setTexto(textoDe(valor)); }, [valor]);
   return (
-    <Input type="number" step="0.01" min="0" max="100" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label={rotulo} className="text-right tabular-nums"
-      onBlur={() => { const n = Number(texto); if (n > 0 && n <= 100 && n !== valor) onChange(n); else setTexto(String(valor)); }} />
+    <Input type="text" inputMode="decimal" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label={rotulo} className="text-right tabular-nums"
+      onBlur={() => { const n = numeroDigitado(texto) ?? 0; if (n > 0 && n <= 100 && n !== valor) onChange(n); else setTexto(textoDe(valor)); }} />
   );
 }
 

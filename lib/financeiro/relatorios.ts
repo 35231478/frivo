@@ -4,18 +4,20 @@ import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
 import { TITULO_ITENS, TITULO_RELACAO_VENDAS, URL_ITENS_VENDIDOS, URL_RELACAO_VENDAS } from "@/lib/financeiro/vendas-detalhe";
-import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
+import { SUB_VISAO_CENTROS, TITULO_DRE_CENTROS, TITULO_VISAO_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { TITULO_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 import { TITULO_VISAO_COMPRAS } from "@/lib/financeiro/compras-detalhe";
-import { TITULO_GIRO, TITULO_MOVIMENTACOES, URL_GIRO, URL_MOVIMENTACOES } from "@/lib/estoque/relatorios-estoque";
-import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
+import { SUB_VISAO_GIRO, TITULO_MOVIMENTACOES, TITULO_VISAO_GIRO, URL_GIRO, URL_MOVIMENTACOES } from "@/lib/estoque/relatorios-estoque";
+import { TITULO_LADO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 import { TITULO_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
 import { TITULO_LANCAMENTOS_CENTROS } from "@/lib/financeiro/centros-lancamentos";
 import { TITULO_CATEGORIAS_MES, URL_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
+import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { hrefModelo, LIVRES, modeloPorId } from "@/lib/relatorios/modelos";
 import { TITULO_POSICAO, URL_POSICAO } from "@/lib/financeiro/posicao-contas";
 import { TITULO_SITUACAO_CONTRATOS, URL_SITUACAO_CONTRATOS } from "@/lib/financeiro/situacao-contratos";
 import { TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
@@ -53,6 +55,9 @@ export function hrefGraficoDespesas(params: { get(k: string): string | null } | 
   return `/financeiro/fluxo-caixa/categorias?${q.toString()}#despesas`;
 }
 
+/** A tela de trabalho aberta pela página Relatórios: ela troca o título pelo topo dos relatórios */
+export const DE_RELATORIOS = "voltar=relatorios";
+
 /**
  * Contratos › Relatório de manutenções (o do operacional, decisão 2). Aberto pela página Relatórios, leva
  * `voltar=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem. `voltar`, o mesmo nome
@@ -89,18 +94,35 @@ export interface GrupoRelatorios {
  * O que a pessoa precisa para abrir o relatório: o módulo ligado, a permissão da tela e, quando a tela fica num endereço
  * de outro módulo, a porta dele no middleware (`entrar`: `podeEntrarNoModulo`, como o Cumprimento de prazos em /ordens)
  */
-interface Exige { modulo: string; permissao: [string, Acao]; ou?: [string, Acao]; entrar?: string }
-interface Definicao extends Relatorio { exige: Exige }
+interface Exige {
+  modulo: string; permissao: [string, Acao]; ou?: [string, Acao]; entrar?: string;
+  /** Mostra o custo de compra: só para quem vê custo (lib/estoque/custo-acesso) */
+  custo?: true;
+}
+interface Definicao extends Relatorio {
+  exige: Exige;
+  /** Quem vê o relatório na lista, quando a tela abre para mais gente do que ele mostra */
+  lista?: Exige;
+}
 
 const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
 const RECEBER: Exige = { modulo: "financeiro", permissao: ["financeiro", "contasReceber"] };
+const PAGAR: Exige = { modulo: "financeiro", permissao: ["financeiro", "visualizar"] };
+/** Abre para quem vê o receber ou o pagar; a tela mostra só o lado de cada um */
+const CONTAS: Exige = { ...RECEBER, ou: PAGAR.permissao };
+
+/** Um relatório pronto do montador (lib/relatorios/modelos.ts) no catálogo */
+function doModelo(id: string, exige: Exige): Definicao {
+  const m = modeloPorId(id)!;
+  return { id, nome: m.nome, descricao: m.sub, href: hrefModelo(id), modo: "pagina", exige };
+}
 
 /** O catálogo, na ordem do Conta Azul. `ano` é o ano de hoje em Brasília (o Fluxo mensal abre nele). */
 export function catalogoRelatorios(ano: number): { id: string; nome: string; relatorios: Definicao[] }[] {
   return [
     {
       id: "dre", nome: "DRE", relatorios: [
-        { id: "dre", nome: "DRE", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
+        { id: "dre", nome: "DRE Gerencial", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
           descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
         // 21/12, item 1: o resultado de cada centro de custo (a empresa que usa um centro por obra vê cada obra)
         { id: "dre-centro-custo", nome: TITULO_DRE_CENTROS, href: URL_DRE_CENTROS, modo: "pagina", exige: FLUXO,
@@ -119,6 +141,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       id: "visao-caixa", nome: "Visão de caixa", relatorios: [
         { id: "visao-de-caixa", nome: "Visão de caixa", href: hrefDre("caixa", ano), modo: "pagina", exige: FLUXO,
           descricao: "O resultado do ano mês a mês pelo que entrou e saiu das contas, na mesma estrutura da DRE." },
+        { id: "visao-caixa-centro", nome: TITULO_VISAO_CENTROS, href: `${URL_DRE_CENTROS}?regime=caixa`, modo: "pagina", exige: FLUXO, descricao: SUB_VISAO_CENTROS },
       ],
     },
     {
@@ -126,11 +149,13 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "inadimplentes", nome: "Análise de inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
           descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
         // 21/12, Relatórios item 4: as baixas pela data, com a conta, os juros, a multa, o desconto e a tarifa
-        { id: "baixas", nome: TITULO_BAIXAS, href: URL_BAIXAS, modo: "pagina",
-          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
-          descricao: "Os recebimentos e os pagamentos do período pela data da baixa e pela conta, com juros, multa, desconto e tarifa." },
+        { id: "baixas", nome: TITULO_LADO_BAIXAS.receber, href: `${URL_BAIXAS}?lado=receber`, modo: "pagina", exige: CONTAS, lista: RECEBER,
+          descricao: "Cada recebimento do período com o cliente, a categoria, o centro de custo, a conta, juros, multa, desconto e tarifa." },
+        { id: "baixas-pagar", nome: TITULO_LADO_BAIXAS.pagar, href: `${URL_BAIXAS}?lado=pagar`, modo: "pagina", exige: PAGAR,
+          descricao: "Cada pagamento do período com o fornecedor, a categoria, o centro de custo, a conta, juros, multa e desconto." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
+        doModelo("categorias-situacao", CONTAS),
         // Frente E, item 13: cada categoria mês a mês, em barras
         { id: "categorias-mensal", nome: TITULO_CATEGORIAS_MES, href: URL_CATEGORIAS_MES, modo: "pagina", exige: FLUXO,
           descricao: "As receitas ou as despesas de cada categoria mês a mês, em gráfico e tabela, realizado ou previsto." },
@@ -139,6 +164,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "As receitas, as despesas e o saldo de cada centro de custo no período, com o gráfico do saldo mensal de cada um." },
         { id: "lancamentos-centros", nome: TITULO_LANCAMENTOS_CENTROS, href: `${URL_CENTROS}?visao=lancamentos`, modo: "pagina", exige: FLUXO,
           descricao: "Cada lançamento do período com a categoria e o centro de custo, já dividido pelo rateio da conta." },
+        doModelo("centros-situacao", CONTAS),
         // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar
         { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
@@ -147,17 +173,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "posicao-contas", nome: TITULO_POSICAO, href: URL_POSICAO, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
           descricao: "Quanto cada cliente ou fornecedor tem em aberto, vencido e a vencer, e o que já foi recebido ou pago, com o maior atraso." },
+        doModelo("vencimento-grafico", CONTAS),
+        doModelo("vendedores-situacao", RECEBER),
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
-        // Frente E, item 8: cada NFS-e autorizada com o ISS e as retenções federais que levou (as regras da emissão)
-        { id: "impostos-notas", nome: TITULO_IMPOSTOS_NOTAS, href: URL_IMPOSTOS_NOTAS, modo: "pagina", exige: { modulo: "fiscal", permissao: ["financeiro", "fiscal"] },
-          descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
-        // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
-        { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
-          descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
-        { id: "relacao-lancamentos", nome: "Relação de lançamentos no caixa", href: "/financeiro/extrato/imprimir", modo: "aba", exige: FLUXO,
-          descricao: "Os lançamentos do mês em todas as contas, com a situação, o valor e o saldo, pronto para imprimir." },
+        doModelo("relacao-lancamentos", FLUXO),
       ],
     },
     {
@@ -168,21 +189,61 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "vendas-vendedores", nome: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES, modo: "pagina", exige: RECEBER,
           descricao: "O que cada vendedor vendeu no período: o valor, as vendas, os clientes e o ticket médio." },
         { id: "vendas-relacao", nome: TITULO_RELACAO_VENDAS, href: URL_RELACAO_VENDAS, modo: "pagina", exige: RECEBER,
-          descricao: "Cada venda do período com o cliente, o vendedor e a situação (recebida, em aberto ou vencida), e o total por mês." },
+          descricao: "Cada venda do período com a nota fiscal, a negociação, o vendedor, os valores e a situação, e o total por mês." },
+        doModelo("vendas-mes", RECEBER),
         { id: "servicos-prestados", nome: TITULO_ITENS.servico, href: `${URL_ITENS_VENDIDOS}?tipo=servico`, modo: "pagina", exige: RECEBER,
           descricao: "Cada serviço vendido no período: a quantidade, o valor, os clientes e o que já foi recebido." },
+        doModelo("servicos-detalhe", RECEBER),
+        doModelo("cliente-servico", RECEBER),
         { id: "produtos-vendidos", nome: TITULO_ITENS.produto, href: `${URL_ITENS_VENDIDOS}?tipo=produto`, modo: "pagina", exige: RECEBER,
           descricao: "Cada produto vendido no período: a quantidade, o valor, os clientes e o que já foi recebido." },
+        doModelo("produtos-detalhe", RECEBER),
+        doModelo("produtos-vendedor", RECEBER),
+        doModelo("cmv", { ...RECEBER, custo: true }),
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
           descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
         // Frente E, item 9: as cobranças de cada contrato (em aberto, pago, vencido) e as etapas dos orçamentos
         { id: "situacao-contratos", nome: TITULO_SITUACAO_CONTRATOS, href: URL_SITUACAO_CONTRATOS, modo: "pagina", exige: RECEBER,
-          descricao: "As cobranças de cada contrato no período: a faturar, a vencer, vencido e recebido, e a situação do contrato." },
+          descricao: "Cada contrato com o vendedor, a vigência, as parcelas, o último pagamento, o em aberto, o vencido e o recebido do período." },
         // A tela fica em /financeiro (a porta do middleware é a do Financeiro); a permissão é a dos Orçamentos
         { id: "situacao-orcamentos", nome: TITULO_SITUACAO_ORCAMENTOS, href: URL_SITUACAO_ORCAMENTOS, modo: "pagina",
           exige: { modulo: "orcamentos", permissao: ["orcamentos", "visualizar"], entrar: "financeiro" },
           descricao: "Os orçamentos criados no período em cada etapa (rascunho, enviado, aprovado, recusado, vencido), com o valor e a taxa de aprovação." },
+        // Frente E, item 8: cada NFS-e autorizada com o ISS e as retenções federais que levou (as regras da emissão)
+        { id: "impostos-notas", nome: TITULO_IMPOSTOS_NOTAS, href: URL_IMPOSTOS_NOTAS, modo: "pagina", exige: { modulo: "fiscal", permissao: ["financeiro", "fiscal"] },
+          descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
+        // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
+        { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
+          descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
+      ],
+    },
+    {
+      // Frente E, item 11: a compra é a nota lançada (a NF-e que deu entrada e virou conta a pagar) ou a recebida sem nota
+      id: "compras", nome: "Compras", relatorios: [
+        { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: PAGAR,
+          descricao: "O que a empresa comprou em cada categoria mês a mês, com nota lançada ou recebida sem nota, em gráfico e tabela." },
+        { id: "compras-produtos", nome: TITULO_VISAO_COMPRAS.produtos, href: `${URL_COMPRAS}?visao=produtos`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada produto comprado no período: a quantidade, o valor, as compras, os fornecedores e o custo médio." },
+        { id: "compras-notas", nome: TITULO_VISAO_COMPRAS.notas, href: `${URL_COMPRAS}?visao=notas`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada compra do período, com nota lançada ou recebida sem nota: o fornecedor, a categoria e o valor." },
+        doModelo("compras-fornecedor", PAGAR),
+        { id: "compras-itens", nome: TITULO_VISAO_COMPRAS.itens, href: `${URL_COMPRAS}?visao=itens`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada item comprado no período, com o fornecedor, a quantidade, o valor unitário, o desconto e o valor líquido." },
+      ],
+    },
+    {
+      id: "estoque", nome: "Estoque", relatorios: [
+        { id: "posicao-estoque", nome: "Posição de estoque", href: `/estoque?${DE_RELATORIOS}`, modo: "pagina",
+          exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
+        // Frente E, item 12: o razão do estoque no período (o custo é o médio de hoje)
+        { id: "giro-abc", nome: TITULO_VISAO_GIRO.giro, href: URL_GIRO, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: SUB_VISAO_GIRO.giro },
+        { id: "curva-abc", nome: TITULO_VISAO_GIRO.abc, href: `${URL_GIRO}?visao=abc`, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: SUB_VISAO_GIRO.abc },
+        { id: "movimentacoes-estoque", nome: TITULO_MOVIMENTACOES, href: URL_MOVIMENTACOES, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: "Cada entrada, saída, separação, devolução e ajuste do período, de todos os produtos, com o saldo depois." },
       ],
     },
     {
@@ -194,32 +255,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
-      // Frente E, item 11: a compra é a nota de compra lançada (a NF-e do fornecedor que deu entrada e virou conta a pagar)
-      id: "compras", nome: "Compras", relatorios: [
-        { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "O que a empresa comprou em cada categoria mês a mês, pelas notas de compra lançadas, em gráfico e tabela." },
-        { id: "compras-produtos", nome: TITULO_VISAO_COMPRAS.produtos, href: `${URL_COMPRAS}?visao=produtos`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada produto comprado no período: a quantidade, o valor, as notas, os fornecedores e o custo médio." },
-        { id: "compras-notas", nome: TITULO_VISAO_COMPRAS.notas, href: `${URL_COMPRAS}?visao=notas`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada nota de compra lançada no período, com o fornecedor, a categoria e o valor." },
-        { id: "compras-itens", nome: TITULO_VISAO_COMPRAS.itens, href: `${URL_COMPRAS}?visao=itens`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada item das notas de compra lançadas no período, com o fornecedor, a quantidade e o valor." },
-      ],
-    },
-    {
-      id: "estoque", nome: "Estoque", relatorios: [
-        { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
-          exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
-          descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
-        // Frente E, item 12: o razão do estoque no período (o custo é o médio de hoje)
-        { id: "giro-abc", nome: TITULO_GIRO, href: URL_GIRO, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
-          descricao: "O consumo de cada produto no período, o giro, em quantos dias o saldo acaba e a classe na curva ABC." },
-        { id: "movimentacoes-estoque", nome: TITULO_MOVIMENTACOES, href: URL_MOVIMENTACOES, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
-          descricao: "Cada entrada, saída, separação, devolução e ajuste do período, de todos os produtos, com o saldo depois." },
-      ],
-    },
-    {
-      // Os do operacional (decisão 2): o CA não tem; vêm depois dos grupos dele
+      // Os do operacional (decisão 2): o CA não tem; vêm depois dos grupos dele, como o Pessoal
       id: "servicos", nome: "Serviços", relatorios: [
         { id: "manutencoes", nome: "Manutenções de contratos", href: hrefManutencoes({ deRelatorios: true }), modo: "pagina",
           exige: { modulo: "contratos", permissao: ["contratos", "visualizar"] },
@@ -230,6 +266,16 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
   ];
+}
+
+/** Os pontos de partida do relatório personalizado: valem para abrir, salvar e agendar, e não aparecem na lista */
+const PORTA_DO_LIVRE: Record<string, { grupo: string; exige: Exige }> = {
+  "livre-vendas": { grupo: "vendas", exige: RECEBER }, "livre-itens-venda": { grupo: "vendas", exige: RECEBER },
+  "livre-lancamentos": { grupo: "analise-financeira", exige: CONTAS }, "livre-caixa": { grupo: "fluxo-caixa", exige: FLUXO },
+  "livre-compras": { grupo: "compras", exige: PAGAR }, "livre-itens-compra": { grupo: "compras", exige: PAGAR },
+};
+export function catalogoComLivres(ano: number): ReturnType<typeof catalogoRelatorios> {
+  return catalogoRelatorios(ano).map((g) => ({ ...g, relatorios: [...g.relatorios, ...LIVRES.filter((m) => PORTA_DO_LIVRE[m.id].grupo === g.id).map((m) => doModelo(m.id, PORTA_DO_LIVRE[m.id].exige))] }));
 }
 
 /**
@@ -248,18 +294,21 @@ type QuemAbre = { permissoes: Permissoes | null | undefined; role?: string };
 function abre(exige: Exige, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
   return moduloLigado(exige.modulo)
     && (pode(u.permissoes, exige.permissao[0], exige.permissao[1], u.role) || (!!exige.ou && pode(u.permissoes, exige.ou[0], exige.ou[1], u.role)))
-    && (!exige.entrar || podeEntrarNoModulo(u.permissoes, exige.entrar, u.role));
+    && (!exige.entrar || podeEntrarNoModulo(u.permissoes, exige.entrar, u.role))
+    && (!exige.custo || podeVerCustoDeCompra((m, a) => pode(u.permissoes, m, a, u.role)));
 }
 
 export function relatoriosVisiveis(
   ano: number,
   u: QuemAbre,
   moduloLigado: (modulo: string) => boolean,
+  /** Também os pontos de partida do relatório personalizado */
+  { livres = false }: { livres?: boolean } = {},
 ): GrupoRelatorios[] {
-  return catalogoRelatorios(ano)
+  return (livres ? catalogoComLivres(ano) : catalogoRelatorios(ano))
     .map((g) => ({
       id: g.id, nome: g.nome,
-      relatorios: g.relatorios.filter((r) => abre(r.exige, u, moduloLigado)).map(({ exige: _exige, ...r }) => r),
+      relatorios: g.relatorios.filter((r) => abre(r.lista ?? r.exige, u, moduloLigado)).map(({ exige: _exige, lista: _lista, ...r }) => r),
     }))
     .filter((g) => g.relatorios.length > 0);
 }
@@ -277,7 +326,7 @@ export function modulosDoCatalogo(): string[] {
  * cada um pode agendar e o que o responsável ainda pode enviar). Id fora do catálogo: não.
  */
 export function podeAbrirRelatorio(id: string, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
-  const r = catalogoRelatorios(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  const r = catalogoComLivres(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
   return !!r && abre(r.exige, u, moduloLigado);
 }
 

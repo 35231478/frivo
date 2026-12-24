@@ -34,7 +34,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
   return (
     <>
       <MenuAcoes ocupado={ocupado} largura="min-w-56" dadosGatilho={{ "data-mais-acoes-cliente": id }}
-        classeGatilho="btn-secondary min-h-[44px] print:hidden" gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}>
+        classeGatilho="btn-secondary min-h-[44px] print:hidden" gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Mais ações</span></>}>
         {(fechar) => (
           <>
             {atalhos.map((a) => (
@@ -42,7 +42,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
                 {a.rotulo}
               </ItemMenu>
             ))}
-            <ItemMenu id="mais-imprimir" icone={Printer} onClick={() => { fechar(); setTimeout(() => window.print(), 0); }} dados={{ "data-exportar-cliente": "" }}>
+            <ItemMenu id="mais-imprimir" icone={Printer} href={`/clientes/${id}/ficha`} onClick={fechar} dados={{ "data-exportar-cliente": "" }}>
               Imprimir
             </ItemMenu>
             {podeInativar && (

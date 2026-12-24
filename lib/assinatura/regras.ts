@@ -14,6 +14,7 @@
  * "Em atraso" conta do dia seguinte ao vencimento da fatura em aberto mais antiga. O teste que acabou sem assinatura
  * conta igual, do dia seguinte ao último dia do teste. Pagou: volta ao normal no aviso do Asaas, sem esperar nada.
  */
+import { lerNota, type NotaLida } from "@/lib/assinatura/nota-regras";
 import { diasAteDiaCivil } from "@/lib/fuso";
 
 /** No máximo 2 planos (decisão do Edione, 22/12). Nome, valor e dias de teste ficam com o dono do Frivo. */
@@ -86,6 +87,8 @@ export interface EstadoDoAcesso {
   diasDeTeste: number | null;
   /** Dias de carência que restam antes do somente leitura (hoje conta), só na fase CARENCIA. */
   diasAteLeitura: number | null;
+  /** O vencimento da fatura vencida mais antiga; null = assinou depois do teste e a 1ª fatura ainda não venceu. Só na CARENCIA. */
+  faturaVencidaEm?: string | null;
   /** Somente leitura porque o teste acabou sem assinatura (e não por fatura em atraso). */
   testeAcabou?: boolean;
   /** Somente leitura porque a assinatura foi cancelada (e o mês pago acabou). */
@@ -122,17 +125,19 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
   }
   // O teste que acabou sem nenhum pagamento: o atraso conta do dia seguinte ao último dia do teste. Assinar sem pagar não
   // zera o atraso (a 1ª fatura vence no último dia do teste, ou no dia em que assinou, se o teste já tinha acabado)
+  const faturaVencidaEm = [...datas].sort()[0] ?? null;
   if (!a.pagou && a.testeAte && diasTeste !== null && diasTeste < 0) datas.push(chave(a.testeAte));
   datas.sort();
   const pendenteDesde = datas[0] ?? null;
   if (!pendenteDesde) {
-    // Pagou a 1ª fatura antes do fim do teste: já é pagante (o teste acabou para ela)
-    if (!a.pagou && diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
+    // Pagou a 1ª fatura antes do fim do teste: já é pagante (o teste acabou para ela). Quem já pagou um dia, cancelou e
+    // ganhou outro teste (situação TESTE, sem assinatura) está no teste de novo
+    if ((a.situacao === "TESTE" || !a.pagou) && diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
     return { fase: "EM_DIA", ...base };
   }
   const diasAtraso = -(diasAteDiaCivil(pendenteDesde, agora) ?? 0);
   if (diasAtraso <= CARENCIA_DIAS) {
-    return { ...base, fase: "CARENCIA", pendenteDesde, diasAtraso, diasAteLeitura: CARENCIA_DIAS - diasAtraso + 1 };
+    return { ...base, fase: "CARENCIA", pendenteDesde, diasAtraso, diasAteLeitura: CARENCIA_DIAS - diasAtraso + 1, faturaVencidaEm };
   }
   return { ...base, fase: "LEITURA", pendenteDesde, diasAtraso };
 }
@@ -216,8 +221,9 @@ export function lerPlano(corpo: unknown): { ok: true; dados: DadosPlano } | { ok
 export function situacaoDoStatus(status: unknown): SituacaoCobranca | null {
   switch (status) {
     case "PENDING": case "AWAITING_RISK_ANALYSIS": return "PENDENTE";
-    case "CONFIRMED": case "RECEIVED": case "RECEIVED_IN_CASH": return "PAGA";
-    case "OVERDUE": case "DUNNING_REQUESTED": case "DUNNING_RECEIVED": return "VENCIDA";
+    // DUNNING_RECEIVED = recuperada: o cliente pagou a cobrança negativada
+    case "CONFIRMED": case "RECEIVED": case "RECEIVED_IN_CASH": case "DUNNING_RECEIVED": return "PAGA";
+    case "OVERDUE": case "DUNNING_REQUESTED": return "VENCIDA";
     case "REFUNDED": case "REFUND_REQUESTED": case "REFUND_IN_PROGRESS":
     case "CHARGEBACK_REQUESTED": case "CHARGEBACK_DISPUTE": case "AWAITING_CHARGEBACK_REVERSAL": return "ESTORNADA";
     default: return null;
@@ -233,9 +239,11 @@ export function situacaoDoAviso(evento: string, statusDaCobranca: unknown, remov
 /**
  * Aviso fora de ordem: o Asaas pode entregar "atualizada" (ainda PENDING) depois de "recebida". Fatura PAGA só sai de
  * PAGA por estorno ou cancelamento; um status de "ainda não paga" que chega depois é antigo e não desfaz o pagamento.
+ *
+ * `desfeito`: o recebimento em dinheiro que o dono desfez no Asaas (PAYMENT_RECEIVED_IN_CASH_UNDONE) volta a ficar em aberto.
  */
-export function proximaSituacao(atual: string, nova: SituacaoCobranca): SituacaoCobranca {
-  if (atual === "PAGA" && (nova === "PENDENTE" || nova === "VENCIDA")) return "PAGA";
+export function proximaSituacao(atual: string, nova: SituacaoCobranca, desfeito = false): SituacaoCobranca {
+  if (!desfeito && atual === "PAGA" && (nova === "PENDENTE" || nova === "VENCIDA")) return "PAGA";
   return nova;
 }
 
@@ -245,7 +253,7 @@ export const EVENTOS_DE_COBRANCA = new Set([
   "PAYMENT_RESTORED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
   "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE",
   "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "PAYMENT_AWAITING_RISK_ANALYSIS", "PAYMENT_APPROVED_BY_RISK_ANALYSIS",
-  "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+  "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_DUNNING_REQUESTED", "PAYMENT_DUNNING_RECEIVED",
 ]);
 
 /** A cobrança como vem do Asaas (só os campos usados; o resto do corpo nem é lido). */
@@ -294,6 +302,8 @@ export interface AvisoAsaasLido {
   cobranca: CobrancaAsaas | null;
   /** Nos avisos da assinatura (SUBSCRIPTION_*): o id e o que o corpo diz dela (só um aviso: o Frivo relê no Asaas). */
   assinatura?: { id: string; deleted: boolean; status: string } | null;
+  /** Nos avisos da nota fiscal (INVOICE_*): a nota como o corpo diz (o Frivo relê no Asaas). */
+  nota?: NotaLida | null;
 }
 
 /** Os avisos da assinatura que encerram a cobrança: removida no painel do Asaas, ou inativada. */
@@ -331,7 +341,8 @@ export function lerAviso(corpo: unknown): AvisoAsaasLido | null {
   const assinatura = sa && typeof sa.id === "string" && sa.id
     ? { id: sa.id, deleted: sa.deleted === true, status: typeof sa.status === "string" ? sa.status : "" }
     : null;
-  return { id, evento, cobranca, assinatura };
+  const nota = evento.startsWith("INVOICE_") ? lerNota(c.invoice) : null;
+  return { id, evento, cobranca, assinatura, ...(nota ? { nota } : {}) };
 }
 
 /* ───────────────────────── Textos ───────────────────────── */
@@ -347,6 +358,9 @@ export const MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO = "Assinatura cancelada: o s
 export const MENSAGEM_ASSINATURA_CANCELADA = "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nada foi apagado.";
 export const MENSAGEM_TESTE_ACABOU = "O teste grátis acabou: o sistema está somente leitura até assinar. Nada foi apagado.";
 
+/** Assinou depois do teste e a 1ª fatura ainda não venceu: falta pagar, mas nada está em atraso. */
+export const primeiraFaturaEmAberto = (e: Pick<EstadoDoAcesso, "fase" | "faturaVencidaEm">) => e.fase === "CARENCIA" && e.faturaVencidaEm === null;
+
 /** O texto curto da faixa do topo (null = sem faixa). Curto de propósito: a faixa é uma linha. */
 export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string | null {
   if (e.fase === "TESTE" && e.diasDeTeste !== null && e.diasDeTeste <= AVISO_FIM_DO_TESTE_DIAS) {
@@ -355,12 +369,15 @@ export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string
   }
   if (e.fase === "CARENCIA") {
     const dias = e.diasAteLeitura ?? 0;
-    return `Fatura do Frivo em atraso. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
+    return `${primeiraFaturaEmAberto(e) ? "Primeira fatura do Frivo em aberto" : "Fatura do Frivo em atraso"}. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
   }
   if (e.fase === "LEITURA" && e.cancelada) return MENSAGEM_ASSINATURA_CANCELADA;
   if (e.fase === "LEITURA") return e.testeAcabou ? MENSAGEM_TESTE_ACABOU : "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
   return null;
 }
+
+/** A situação em uma etiqueta: a da fase, menos a 1ª fatura que ainda não venceu, que não é atraso. */
+export const rotuloDoEstado = (e: Pick<EstadoDoAcesso, "fase" | "faturaVencidaEm">) => (primeiraFaturaEmAberto(e) ? "Fatura em aberto" : rotuloDaFase(e.fase));
 
 /** O que a tela de assinatura diz da situação (título curto). */
 export function rotuloDaFase(f: FaseAcesso): string {
@@ -416,7 +433,7 @@ export function faseIaNoTeste(usados: number, limite: number): FaseIaNoTeste {
 
 /** O texto quando os pedidos do teste acabam: o que aconteceu e o que fazer */
 export function msgIaTesteAcabou(limite: number): string {
-  return `Os ${limite} pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.`;
+  return `Os ${limite} pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.`;
 }
 
 /** O aviso a partir de 80%: quantos pedidos ainda restam */

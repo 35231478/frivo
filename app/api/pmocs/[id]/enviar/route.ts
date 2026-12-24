@@ -18,17 +18,17 @@ import { whatsappLink } from "@/lib/utils";
  *  - EMAIL: pelo e-mail da empresa (Resend) ao contato principal; sem o Resend configurado, devolve o
  *    mailto para o programa de e-mail de quem está enviando;
  *  - LINK: só o link, para copiar.
- * Exige "PMOC › Visualizar" (quem vê o plano pode entregá-lo ao cliente) e o plano publicado e ativo.
+ * Exige "PMOC › Editar" (decisão do Edione, 23/12: quem só visualiza vê e baixa) e o plano publicado e ativo.
  * PMOC C4: com `mes` ("AAAA-MM"), o que vai é o RELATÓRIO MENSAL do plano (link próprio, mensagem e e-mail próprios).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await exigirPermissao("pmoc", "visualizar");
+  const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const corpo = envioSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { canal } = corpo.data;
   const mes = corpo.data.mes || null;
 
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       cliente: { select: { nome: true, nomeFantasia: true } },
     },
   });
-  if (!p) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   const bloqueio = bloqueioEnvio(p);
   if (bloqueio) return NextResponse.json({ erro: bloqueio }, { status: 409 });
   if (mes && !competenciaValida(mes, { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hojeISO()))
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     : mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm });
   const whatsappUrl = telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
   const plano = /pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`;
-  const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} — ${plano}` : `${plano} — ${empresaNome}`;
+  const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} · ${plano}` : `${plano} · ${empresaNome}`;
   const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
   const historico = (detalhes: string | null) => registrarHistorico(prisma, {
     pmocId: id, usuarioId: session.user!.id, acao: acaoEnvio(canal, mes),
@@ -76,10 +76,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const r = await enviarEmail(empresaId, {
       tipo: mes ? "PMOC_RELATORIO_MENSAL" : "PMOC_DOCUMENTO", para: email, referenciaId: id, referenciaTipo: "Pmoc",
       variaveis: { cliente_nome: nomeExibido(p.cliente), pmoc_nome: p.nome, vigencia, link_documento: publicUrl, ...(mes ? { mes_referencia: rotuloCompetencia(mes) } : {}) },
-    }).catch(() => ({ ok: false, erro: "Erro no envio." }));
+    }).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." }));
     emailEnviado = r.ok;
     if (r.ok) await historico(email);
-    else erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+    else erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
   } else {
     // Sem o e-mail da empresa configurado: abre o programa de e-mail de quem envia, com tudo preenchido
     await historico(email ? `pelo e-mail do usuário, para ${email}` : "pelo e-mail do usuário");

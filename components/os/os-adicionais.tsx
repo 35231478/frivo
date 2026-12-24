@@ -10,6 +10,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ROTULO_COBRANCA, type StatusCobranca } from "@/lib/execucao/adicional";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export interface AdicionalOs {
   id: string; descricao: string; statusCobranca: StatusCobranca; valor?: number | string | null; criadoEm: string | Date;
@@ -61,7 +62,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
 
   function confirmarCobranca() {
     if (!cobrando) return;
-    const valor = Number(preco.trim().replace(/\./g, "").replace(",", "."));
+    const valor = numeroDigitado(preco) ?? NaN;
     if (!Number.isFinite(valor) || valor <= 0) { setErroPreco("Informe um preço válido (maior que zero)."); return; }
     const a = cobrando;
     setCobrando(null);
@@ -77,7 +78,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
   async function chamar(a: AdicionalOs, method: "PATCH" | "DELETE", corpo?: object) {
     const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method, ...(corpo && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }) }).catch(() => null);
     if (r?.ok) return true;
-    toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar.", "erro");
+    toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
     return false;
   }
   async function salvarTexto() {
@@ -104,7 +105,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
     const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statusCobranca, ...(valor !== undefined ? { valor } : {}) }) }).catch(() => null);
     if (!r?.ok) {
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, ...antes } : x)));
-      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança.");
+      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança. Tente de novo.");
     }
   }
 

@@ -60,13 +60,13 @@ export async function POST(req: NextRequest) {
   const { session } = guard;
   const empresaId = session.user!.empresaId;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = veiculoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const placa = parsed.data.placa.toUpperCase().trim();
   const existente = await veiculoComPlaca(empresaId, placa);
-  if (existente) return NextResponse.json({ erro: "Placa já cadastrada" }, { status: 409 });
+  if (existente) return NextResponse.json({ erro: "Placa já cadastrada. Confira a placa." }, { status: 409 });
 
   const { documentos, responsavelId, equipeId, proximaRevisaoData, seguroVencimento, fotos: fotosBrutas, fotosRotulos: rotulosBrutos, ...rest } = parsed.data;
   // Responsável e equipe precisam ser da empresa (antes, um id de outra empresa era gravado)

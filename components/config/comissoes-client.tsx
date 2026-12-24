@@ -1,5 +1,6 @@
 "use client";
 
+import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
@@ -19,6 +20,7 @@ import {
   type Base, type Divisao, type Papel, type Quando, type QuandoExecutor, type Quem, type RegraComissao, type Sobre, type VencimentoFechamento, type VencimentoTipo,
 } from "@/lib/comissoes/regras";
 import { fraseDaRegra, resumoDoPagamento } from "@/lib/comissoes/frase";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface RegraNaTela extends RegraComissao { ativo: boolean; nomes: { pessoa: string | null; cargo: string | null; servico: string | null } }
 export interface TetoNaTela { id: string; quemTipo: "PESSOA" | "CARGO"; usuarioId: string | null; cargoId: string | null; valor: number; ativo: boolean; nome: string }
@@ -43,6 +45,7 @@ const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte p
 const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
 
 const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
+const DICA_EXECUTOR_GARANTIA = `${DICA_EXECUTOR} ${DICA_COMISSAO_GARANTIA}`;
 const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. É o mesmo prazo do Desempenho: mudar aqui muda lá.";
 const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
 const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
@@ -97,8 +100,8 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   const temExecutor = dados.regras.some((r) => r.papel === "EXECUTOR" && r.ativo);
 
   async function recarregar() {
-    const r = await fetch("/api/comissoes");
-    if (r.ok) setDados(await r.json());
+    const r = await fetch("/api/comissoes").catch(() => null);
+    if (r?.ok) setDados(await r.json());
   }
 
   async function salvarConfig() {
@@ -115,11 +118,11 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setConfig((c) => ({ ...c, vencimento }));
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
-    } finally { setSalvandoConfig(false); }
+    } catch { toast("Sem conexão: nada foi salvo.", "erro"); } finally { setSalvandoConfig(false); }
   }
 
   async function gravar(f: Form, extra: { ativo?: boolean } = {}) {
@@ -139,7 +142,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
     });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra.");
+    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra. Tente de novo.");
   }
 
   async function salvarRegra() {
@@ -151,13 +154,13 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       toast(form.id ? "Regra atualizada." : "Regra criada.");
       setForm(null);
       await recarregar();
-    } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: a regra não foi salva."); } finally { setSalvando(false); }
   }
 
   async function alternar(r: RegraNaTela) {
     // Como o Inativar dos cadastros: confirma antes (vale já na próxima venda)
     if (r.ativo && !(await confirmar({ titulo: "Inativar a regra?", mensagem: "Deixa de gerar comissão nova. As comissões já geradas ficam.", confirmarTexto: "Inativar", cancelarTexto: "Voltar", perigo: true }))) return;
-    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo });
+    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo }).catch(() => "Sem conexão: a regra continua como estava.");
     if (e) { toast(e, "erro"); return; }
     toast(r.ativo ? "Regra inativada." : "Regra reativada.");
     await recarregar();
@@ -184,11 +187,11 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto."); return; }
+      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto. Tente de novo."); return; }
       toast(teto.id ? "Teto atualizado." : "Teto criado.");
       setTeto(null);
       await recarregar().catch(() => {});
-    } catch { setErroTeto("Erro de conexão: nada foi salvo."); } finally { setSalvandoTeto(false); }
+    } catch { setErroTeto("Sem conexão: nada foi salvo. Tente de novo."); } finally { setSalvandoTeto(false); }
   }
   async function excluirTeto(t: TetoNaTela) {
     // auditoria 05/12, C8: confirma antes (grava na hora) e a falha de rede também avisa
@@ -200,11 +203,11 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     try {
       const r = await fetch(`/api/comissoes/tetos/${t.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto. Tente de novo.", "erro"); return; }
       toast("Teto excluído.");
       if (teto?.id === t.id) setTeto(null);
       await recarregar().catch(() => {});
-    } catch { toast("Erro de conexão: o teto não foi excluído.", "erro"); }
+    } catch { toast("Sem conexão: o teto não foi excluído. Tente de novo.", "erro"); }
   }
   const editarTeto = (t: TetoNaTela) => {
     setErroTeto(null);
@@ -254,7 +257,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         </div>
 
         {dados.regras.length === 0 ? (
-          <p className="text-sm text-ink-muted py-2" data-sem-regras>Nenhuma regra. Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema.</p>
+          <PrimeiraVez frase="Nenhuma regra cadastrada." texto="Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema." data-sem-regras />
         ) : (
           <ul className="divide-y divide-surface-border -mx-1" data-lista-regras>
             {dados.regras.map((r) => (
@@ -353,7 +356,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
           <div className="border-t border-surface-border pt-4 space-y-3" data-config-executor>
             <div className="flex items-center gap-1.5">
               <h3 className="text-sm font-semibold text-ink">Técnico</h3>
-              <Dica rotulo="Comissão do técnico" texto={DICA_EXECUTOR} />
+              <Dica rotulo="Comissão do técnico" texto={DICA_EXECUTOR_GARANTIA} />
             </div>
             {!temExecutor && <p className="text-xs text-ink-muted" data-sem-regra-executor>Vale quando houver uma regra para o técnico que executou.</p>}
             <div className="grid sm:grid-cols-2 gap-4">
@@ -371,7 +374,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
               <legend className="text-xs font-medium text-ink-muted flex items-center gap-1">Tipos de OS que contam como retorno
                 <Dica rotulo="Tipos de OS de retorno" texto="A mesma lista do Desempenho: mudar aqui muda lá." />
               </legend>
-              {dados.opcoes.tiposOs.length === 0 ? <p className="text-xs text-ink-muted">Nenhum tipo de OS cadastrado.</p> : (
+              {dados.opcoes.tiposOs.length === 0 ? <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." /> : (
                 <div className="flex flex-wrap gap-2">
                   {dados.opcoes.tiposOs.map((t) => {
                     const sel = config.tiposRetorno.includes(t.id);
@@ -415,7 +418,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 </Button>
               )}
             </div>
-            {dados.tetos.length === 0 ? <p className="text-sm text-ink-muted" data-sem-tetos>Sem teto: a comissão do mês é paga inteira.</p> : (
+            {dados.tetos.length === 0 ? <PrimeiraVez compacto frase="Nenhum teto cadastrado." texto="Sem teto, a comissão do mês é paga inteira." data-sem-tetos /> : (
               <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-tetos>
                 {dados.tetos.map((t) => (
                   <li key={t.id} className="px-3 py-1.5 flex items-center justify-between gap-2" data-teto={t.id}>

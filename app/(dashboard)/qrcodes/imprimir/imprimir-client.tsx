@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -8,7 +8,9 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Printer, ChevronLeft } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { neutro } from "@/lib/ui/tokens";
-import { folhaDeEtiquetas, fonteDaEtiqueta, MARGEM_ETIQUETAS_CM, VAO_ETIQUETAS_CM } from "@/lib/qrcode-folha";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { cn } from "@/lib/utils";
+import { folhaDeEtiquetas, fonteDaEtiqueta, linhasDoTexto, LOGO_ETIQUETA_CM, MARGEM_ETIQUETAS_CM, MAX_LINHAS_NOME, VAO_ETIQUETAS_CM } from "@/lib/qrcode-folha";
 
 type Etiqueta = {
   id: string;
@@ -19,11 +21,16 @@ type Etiqueta = {
 };
 type EmpresaInfo = { nome: string; telefone: string; email: string; site: string; logo: string | null };
 
+const ROTULOS_EQUIPAMENTO = { nome: "Nome do equipamento", local: "Local", codigo: "Código da etiqueta (texto)" };
+
 const TAMANHOS: Record<string, number> = { "3x3": 3, "5x5": 5, "8x8": 8, "10x10": 10 }; // cm
 const AJUDA = "Escolha o tamanho, o layout e os dados da etiqueta. A prévia mostra a folha em tamanho real; no celular, ela rola de lado.";
 const POR_PAGINA: Record<string, number> = { "1": 1, "4": 2, "9": 3, "24": 4 }; // colunas no grid
 
-export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotuloVoltar = "Voltar para QR Codes" }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo; voltar?: string; rotuloVoltar?: string }) {
+/** O nome longo termina em reticências: a etiqueta não cresce além do que a conta da folha reservou */
+const ATE_2_LINHAS: CSSProperties = { display: "-webkit-box", WebkitLineClamp: MAX_LINHAS_NOME, WebkitBoxOrient: "vertical", overflow: "hidden" };
+
+export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotuloVoltar = "Voltar para QR Codes", rotulos = ROTULOS_EQUIPAMENTO }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo; voltar?: string; rotuloVoltar?: string; /** O nome das linhas da etiqueta (equipamento ou veículo) */ rotulos?: typeof ROTULOS_EQUIPAMENTO }) {
   const [tamanho, setTamanho] = useState("5x5");
   const [layout, setLayout] = useState<"centro" | "lateral">("centro");
   const [porPagina, setPorPagina] = useState("9");
@@ -37,18 +44,21 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
   }
 
   const cm = TAMANHOS[tamanho];
-  // As linhas de dados ligadas e uma de folga, para o nome que quebra
-  const linhasDeTexto = Object.values(dados).filter(Boolean).length + 1;
-  const folha = folhaDeEtiquetas({ cm, layout, colunas: POR_PAGINA[porPagina], porPagina: Number(porPagina), linhasDeTexto });
+  // As linhas da etiqueta mais alta: só o que está ligado e preenchido, e uma de folga
+  const fonte = fonteDaEtiqueta(cm);
+  const linhas = (t: string | null, max?: number) => linhasDoTexto(t, layout === "centro" ? cm : 1.9, fonte, max);
+  const daEmpresa = (dados.nomeEmpresa ? linhas(empresa.nome) : 0) + (dados.telefone && empresa.telefone ? 1 : 0) + (dados.email ? linhas(empresa.email) : 0) + (dados.site ? linhas(empresa.site) : 0);
+  const linhasDeTexto = 1 + daEmpresa + Math.max(0, ...etiquetas.map((e) => (dados.equipamento ? linhas(e.equipamento) : 0) + (dados.local ? linhas(e.local) : 0) + (dados.codigo ? 1 : 0)));
+  const folha = folhaDeEtiquetas({ cm, layout, colunas: POR_PAGINA[porPagina], porPagina: Number(porPagina), linhasDeTexto, logo: dados.logo && !!empresa.logo });
   const folhas = Array.from({ length: Math.ceil(etiquetas.length / folha.porFolha) }, (_, i) => etiquetas.slice(i * folha.porFolha, (i + 1) * folha.porFolha));
 
   return (
-    <div className="space-y-5" data-imprimir-qrcodes>
+    <div className="space-y-5 print:space-y-0" data-imprimir-qrcodes>
       {/* Painel de opções (não imprime) */}
       <div className="print:hidden space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Link href={voltar} aria-label={rotuloVoltar} data-voltar-impressao className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0">
+            <Link href={voltar} aria-label={rotuloVoltar} data-voltar-impressao className={cn(ALVO_TOQUE, "p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0")}>
               <ChevronLeft className="w-5 h-5" aria-hidden />
             </Link>
             <div className="min-w-0">
@@ -101,9 +111,9 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
               </div>
               <div className="sm:pl-3 divide-y divide-surface-linha border-t border-surface-linha sm:border-t-0">
                 <ToggleSwitch label="Site" checked={dados.site} onChange={() => toggle("site")} />
-                <ToggleSwitch label="Nome do equipamento" checked={dados.equipamento} onChange={() => toggle("equipamento")} />
-                <ToggleSwitch label="Local" checked={dados.local} onChange={() => toggle("local")} />
-                <ToggleSwitch label="Código da etiqueta (texto)" checked={dados.codigo} onChange={() => toggle("codigo")} />
+                <ToggleSwitch label={rotulos.nome} checked={dados.equipamento} onChange={() => toggle("equipamento")} />
+                <ToggleSwitch label={rotulos.local} checked={dados.local} onChange={() => toggle("local")} />
+                <ToggleSwitch label={rotulos.codigo} checked={dados.codigo} onChange={() => toggle("codigo")} />
               </div>
             </div>
           </div>
@@ -137,17 +147,17 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
             }}
           >
             <img src={et.imagem} alt={`QR Code ${et.codigo}`} style={{ width: `${cm}cm`, height: `${cm}cm`, maxWidth: "none", flexShrink: 0 }} />
-            <div style={{ fontSize: fonteDaEtiqueta(cm), lineHeight: 1.3, minWidth: 0 }}>
+            <div style={{ fontSize: fonte, lineHeight: 1.3, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }}>
               {dados.logo && empresa.logo && (
-                <img src={empresa.logo} alt="logo" style={{ maxHeight: "0.6cm", margin: layout === "centro" ? "0 auto 2px" : "0 0 2px", objectFit: "contain" }} />
+                <img src={empresa.logo} alt="logo" style={{ maxHeight: `${LOGO_ETIQUETA_CM}cm`, maxWidth: "100%", margin: layout === "centro" ? "0 auto 2px" : "0 0 2px", objectFit: "contain" }} />
               )}
-              {dados.nomeEmpresa && empresa.nome && <div style={{ fontWeight: 700 }}>{empresa.nome}</div>}
+              {dados.nomeEmpresa && empresa.nome && <div style={{ fontWeight: 700, ...ATE_2_LINHAS }}>{empresa.nome}</div>}
               {dados.telefone && empresa.telefone && <div>{empresa.telefone}</div>}
-              {dados.email && empresa.email && <div>{empresa.email}</div>}
-              {dados.site && empresa.site && <div>{empresa.site}</div>}
-              {dados.equipamento && et.equipamento && <div style={{ fontWeight: 600 }}>{et.equipamento}</div>}
-              {dados.local && et.local && <div>{et.local}</div>}
-              {dados.codigo && <div style={{ fontFamily: "monospace", color: neutro.secundario }}>{et.codigo}</div>}
+              {dados.email && empresa.email && <div style={ATE_2_LINHAS}>{empresa.email}</div>}
+              {dados.site && empresa.site && <div style={ATE_2_LINHAS}>{empresa.site}</div>}
+              {dados.equipamento && et.equipamento && <div style={{ fontWeight: 600, ...ATE_2_LINHAS }}>{et.equipamento}</div>}
+              {dados.local && et.local && <div style={ATE_2_LINHAS}>{et.local}</div>}
+              {dados.codigo && <div style={{ fontVariantNumeric: "tabular-nums", color: neutro.secundario }}>{et.codigo}</div>}
             </div>
           </div>
         ))}
@@ -157,11 +167,12 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
 
       <style>{`
         @media screen {
-          .etiquetas-grid { min-width: max-content; }
+          /* A folha A4 como no papel, com a margem de 1 cm */
+          .etiquetas-grid { width: 21cm; padding: 1cm; background: ${neutro.superficie}; border: 1px solid ${neutro.borda}; }
           .etiquetas-grid + .etiquetas-grid { margin-top: 0.8cm; }
         }
         @media print {
-          @page { margin: 1cm; }
+          @page { size: A4 portrait; margin: 1cm; }
           body { background: ${neutro.superficie}; }
           /* QA-58: no papel só a folha de etiquetas. A largura do A4 é menor que "lg", então o menu de baixo do
              celular (fixo) e o botão "Mais" apareciam por cima das etiquetas */

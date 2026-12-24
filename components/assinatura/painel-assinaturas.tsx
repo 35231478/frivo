@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,8 @@ import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
 import { CustosDono } from "@/components/assinatura/custos-dono";
+import { NotaDono } from "@/components/assinatura/nota-dono";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -56,7 +58,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setErros({});
       aoSalvar(d.plano);
       toast("Plano salvo.");
@@ -126,19 +128,20 @@ type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "r
 /** O histórico da assinatura de uma empresa. */
 function Historico({ empresaId }: { empresaId: string }) {
   const [eventos, setEventos] = useState<EventoTela[] | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch(`/api/admin/assinaturas/${empresaId}/historico`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setEventos(d.eventos ?? []);
-    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setEventos(d.eventos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [empresaId]);
-  if (erro) return <p className="text-sm text-atrasado">{erro}</p>;
+  }, [empresaId, tentativa]);
+  if (erro) return <ErroAoCarregar compacto oque="o histórico" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} />;
   if (eventos === null) return <p className="text-sm text-ink-muted">Carregando...</p>;
-  if (eventos.length === 0) return <p className="text-sm text-ink-muted" data-sem-historico>Nada registrado ainda.</p>;
+  if (eventos.length === 0) return <PrimeiraVez compacto frase="Nenhum registro." data-sem-historico />;
   return (
     <ol className="divide-y divide-surface-border" data-historico>
       {eventos.map((e) => (
@@ -167,6 +170,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
   const [dataReajuste, setDataReajuste] = useState("");
   const [enviando, setEnviando] = useState(false);
 
+  const notasMudaram = useCallback((n: number) => setPainel((x) => (x.resumo.notasComProblema === n ? x : { ...x, resumo: { ...x.resumo, notasComProblema: n } })), []);
+
   async function pedir(l: LinhaPainel, corpo: Record<string, unknown>, sucesso: string) {
     setEnviando(true);
     try {
@@ -174,7 +179,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return false; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
       setPainel(d as Painel);
       toast(sucesso);
       return true;
@@ -200,8 +205,10 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         mensagem: `O valor continua ${reais(l.valorCentavos)} por mês. Com o aviso já enviado, o cancelamento vai por e-mail.`,
         confirmarTexto: "Cancelar reajuste", cancelarTexto: "Voltar", ok: "Reajuste cancelado.",
       },
-      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
-      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
+      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: l.assinou
+        ? "A cobrança para no Asaas e as faturas em aberto são canceladas. As pagas continuam no histórico."
+        : "A empresa usa o Frivo sem cobrança.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
+      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa escolhe o plano em Plano e faturamento. Nada é cobrado antes de assinar.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
       "iniciar-teste": { titulo: `Dar teste grátis a ${l.nome}?`, mensagem: `${planoDeTeste?.nome ?? ""}, ${planoDeTeste?.diasTeste ?? 0} dias a partir de hoje.`, confirmarTexto: "Dar teste", ok: "Teste grátis liberado." },
     }[acao];
     if (!(await confirmar(textos))) return;
@@ -213,7 +220,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     setPlanoNovo(contrataveis.find((p) => p.id !== l.planoId)?.id ?? "");
     setCupom("");
     setValorNovo("");
-    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, null));
+    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, l.descontoAte ?? null));
     setJanela({ tipo, linha: l });
   }
 
@@ -269,6 +276,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
             {resumo.estornos === 1 ? "1 empresa com estorno ou contestação" : `${resumo.estornos} empresas com estorno ou contestação`} nos últimos 90 dias. O acesso não trava.
           </p>
         )}
+        {resumo.notasComProblema > 0 && (
+          <p role="status" className="flex items-center gap-2 rounded-card border border-atrasado/30 bg-atrasado-claro px-4 py-2.5 text-sm text-atrasado-texto" data-aviso-notas>
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+            {resumo.notasComProblema === 1 ? "1 nota fiscal com problema" : `${resumo.notasComProblema} notas fiscais com problema`}. Confira o motivo na aba Nota fiscal.
+          </p>
+        )}
         <div className="bg-white border border-surface-border rounded-card shadow-card p-4" data-receita-meses>
           <h3 className="text-sm font-medium text-ink mb-2">Recebido por mês</h3>
           <ul className="grid grid-cols-3 sm:grid-cols-6 gap-3">
@@ -286,6 +299,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         { id: "empresas", label: "Empresas", badge: linhas.length },
         { id: "planos", label: "Planos" },
         { id: "cupons", label: "Cupons", badge: cupons.length },
+        { id: "nota", label: "Nota fiscal", badge: resumo.notasComProblema || undefined },
         { id: "custos", label: "Custos" },
       ]} defaultTab="empresas">
         {(aba) => (
@@ -300,6 +314,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
       )}
+
+      {aba === "nota" && <NotaDono aoMudar={notasMudaram} />}
 
       {aba === "custos" && <CustosDono />}
 
@@ -365,7 +381,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                   <MenuAcoes rotulo={`Ações de ${l.nome}`}>
                     {(fechar) => (
                       <>
-                        {l.fase === "TESTE" || (l.fase === "LEITURA" && !l.assinou && l.testeAte) ? (
+                        {l.fase === "TESTE" || (l.fase === "LEITURA" && !l.cancelada && !l.assinou && l.testeAte) ? (
                           <ItemMenu id="prorrogar" icone={CalendarPlus} desabilitado={l.assinou} motivo={l.assinou ? "Já escolheu a forma de pagamento." : null}
                             onClick={() => { fechar(); abrir("prorrogar", l); }}>Prorrogar teste</ItemMenu>
                         ) : null}
@@ -384,11 +400,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         {l.fase === "SEM_ASSINATURA" && (
                           <ItemMenu id="ligar-cobranca" icone={Power} onClick={() => { fechar(); acao(l, "ligar-cobranca"); }}>Ligar cobrança</ItemMenu>
                         )}
-                        {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
+                        {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome) || (l.cancelada && l.fase === "LEITURA")) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
                         )}
                         {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && !l.cancelada && (
-                          <ItemMenu id="cancelar-assinatura" icone={CircleX} onClick={() => { fechar(); acao(l, "cancelar"); }}>Cancelar assinatura</ItemMenu>
+                          <ItemMenu id="cancelar-assinatura" icone={CircleX} desabilitado={l.fase === "EM_DIA" && !l.assinou}
+                            motivo={l.fase === "EM_DIA" && !l.assinou ? "Ainda não assinou: não há o que cancelar." : null} onClick={() => { fechar(); acao(l, "cancelar"); }}>Cancelar assinatura</ItemMenu>
                         )}
                         {l.fase === "ISENTA"
                           ? <ItemMenu id="tirar-isencao" icone={RotateCcw} onClick={() => { fechar(); acao(l, "tirar-isencao"); }}>Tirar isenção</ItemMenu>
@@ -453,7 +470,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                 <FormField label="Valor novo por mês">
                   <Input inputMode="decimal" placeholder="0,00" value={valorNovo} onChange={(e) => setValorNovo(e.target.value)} data-reajuste-valor />
                 </FormField>
-                <FormField label="A partir da fatura de" hint={`De ${dataBR(dataMinimaDoReajuste(hoje, janela.linha.precoGarantidoAte, null))} em diante.`}>
+                <FormField label="A partir da fatura de" hint={`De ${dataBR(dataMinimaDoReajuste(hoje, janela.linha.precoGarantidoAte, janela.linha.descontoAte ?? null))} em diante.`}>
                   <div data-reajuste-data><InputData value={dataReajuste} onChange={setDataReajuste} aria-label="A partir da fatura de" /></div>
                 </FormField>
                 <p className="text-sm text-ink-muted">

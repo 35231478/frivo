@@ -120,7 +120,7 @@ describe("galeria por equipamento", () => {
     expect(txt(secao("eqA"))).toContain("Daikin FTXS · TAG AC-01");
     expect(fotosDa("eqA")).toEqual(["EXECUCAO:f1", "EXECUCAO:f2"]);
     expect(fotosDa("eqB")).toEqual([]);
-    expect(txt($("[data-secao-vazia]", secao("eqB")))).toBe("Nenhuma foto deste equipamento ainda.");
+    expect(txt($("[data-secao-vazia]", secao("eqB")))).toBe("Nenhuma foto deste equipamento.");
     expect(fotosDa("GERAL")).toEqual(["ANEXO:an0", "ANEXO:an1"]);
     expect(txt($("[data-resumo-fotos]"))).toBe("4 fotos em 1 equipamento · 1 documento");
   });
@@ -342,16 +342,16 @@ describe("adicionar foto", () => {
 
   it("documento: o servidor recusa → toast de erro; aceita → entra em Documentos", async () => {
     await montar();
-    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["x"], "virus.exe", { type: "application/octet-stream" }));
     expect(chamadas).toEqual([]); // recusado antes de enviar
     expect(txt($("[data-envio-falha]"))).toBe("“virus.exe”: Tipo de arquivo não permitido. Envie PDF, DOC, XLS ou imagem (JPG, PNG, WEBP).");
+    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["%PDF-1.7"], "laudo.pdf", { type: "application/pdf" }));
     expect($$("[data-envio-falha]").map(txt)).toEqual(["“laudo.pdf”: Tipo de arquivo não permitido."]);
     respostas["POST /api/ordens/os1/anexos"] = { status: 201, corpo: { tipo: "documento", documento: { id: "d2", nome: "orcamento.xlsx", tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tamanho: 4096, legenda: null, enviadoPor: "Ana Souza", enviadoEm: "2026-10-26T12:00:00.000Z", src: "/doc/d2?inline=1", baixar: "/doc/d2" } } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], "orcamento.xlsx"));
     expect($$("[data-documento]").map((d) => d.getAttribute("data-documento"))).toEqual(["d2", "d1"]);
-    expect(avisos.toast).toHaveBeenCalledWith("Documento “orcamento.xlsx” adicionado.");
+    expect(avisos.toast).toHaveBeenCalledWith("“orcamento.xlsx” adicionado.");
   });
 });
 
@@ -390,7 +390,7 @@ describe("editar a legenda (Leva F)", () => {
     expect(roteador.refresh).toHaveBeenCalledTimes(1);
   });
   it("anexo antigo sem legenda abre vazio; legenda inválida não chama o servidor; o erro do servidor aparece no modal", async () => {
-    respostas["PATCH /api/ordens/os1/fotos/an1?origem=ANEXO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS." } };
+    respostas["PATCH /api/ordens/os1/fotos/an1?origem=ANEXO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS. Fale com o administrador." } };
     await montar();
     await clicar(lapis("ANEXO:an0"));
     expect($<HTMLInputElement>("[data-legenda-nova]")!.value).toBe("");
@@ -401,7 +401,7 @@ describe("editar a legenda (Leva F)", () => {
     await clicar(lapis("ANEXO:an1"));
     await digitar($("[data-legenda-nova]"), "Fachada da loja");
     await clicar($("[data-salvar-legenda]"));
-    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS.");
+    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS. Fale com o administrador.");
     expect(txt($('[data-foto="ANEXO:an1"] [data-legenda]'))).toBe("Fachada do prédio");
   });
   it("a mesma legenda: fecha sem chamar o servidor", async () => {
@@ -445,11 +445,11 @@ describe("restaurar a legenda do sistema (Leva I.2)", () => {
     expect(roteador.refresh).toHaveBeenCalledTimes(1);
   });
   it("o servidor recusa: o motivo aparece no modal e a legenda fica", async () => {
-    respostas["PATCH /api/ordens/os1/fotos/f1?origem=EXECUCAO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS." } };
+    respostas["PATCH /api/ordens/os1/fotos/f1?origem=EXECUCAO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS. Fale com o administrador." } };
     await montar(galeria());
     await clicar(lapis("EXECUCAO:f1"));
     await clicar($("[data-restaurar-legenda]"));
-    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS.");
+    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS. Fale com o administrador.");
     expect(txt($('[data-foto="EXECUCAO:f1"] [data-legenda]'))).toBe("Evaporadora suja");
   });
 });

@@ -20,7 +20,7 @@ import {
 import { montarCumprimento, montarDocumento, type DadosDocumento, type EquipamentoDoDocumento } from "@/lib/pmoc-documento";
 import { gerarPdfDocumento } from "@/lib/pmoc-documento-pdf";
 import { itemPendencia, painelDePendencias, type DadosPendencias } from "@/lib/alertas/pendencias";
-import { lerFiltrosPmoc, mensagemListaVazia } from "@/lib/pmoc";
+import { lerFiltrosPmoc } from "@/lib/pmoc";
 
 const HOJE = "2027-03-15";
 const AGORA = new Date("2027-03-15T15:00:00.000Z"); // 15/03/2027, 12:00 em Brasília
@@ -192,15 +192,15 @@ describe("o documento: planejado × executado", () => {
     const texto = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados(EXECUCOES)))).bytes);
     for (const t of [
       "4. Planejado × executado", "Até 15/03/2027: 3 de 6 manutenções devidas realizadas (50%); 1 atrasada e 2 não realizadas.",
-      "CUMPRIDO", "Cumprido no mês", "NOV/26", "MAR/27", "66%", "33%", "OK", "ATR", "NÃO", "PREV",
+      "Cumprido", "Cumprido no mês", "nov/26", "mar/27", "66%", "33%", "OK", "ATR", "NÃO", "PREV",
       "Realizada", "Atrasada (OS aberta, data passou)", "Não realizada", "Cancelada antes da data",
-      "Pendências", "DATA PREVISTA", "OS-102", "Não realizada: OS cancelada", "Não realizada: OS excluída", "5. Planejamento das atividades",
-    ]) expect(texto, t).toContain(t);
+      "Pendências", "Data prevista", "OS-102", "Não realizada: OS cancelada", "Não realizada: OS excluída", "5. Planejamento das atividades",
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     expect(texto.indexOf("3. Cronograma de manutenção")).toBeLessThan(texto.indexOf("4. Planejado × executado"));
     expect(texto.indexOf("4. Planejado × executado")).toBeLessThan(texto.indexOf("5. Planejamento das atividades"));
     // abril é depois da emissão: está no cronograma (seção 3), mas não na tabela do executado (seção 4)
-    expect(texto.slice(texto.indexOf("4. Planejado × executado"), texto.indexOf("5. Planejamento das atividades"))).not.toContain("ABR/27");
-    expect(texto.slice(0, texto.indexOf("4. Planejado × executado"))).toContain("ABR/27");
+    expect(texto.slice(texto.indexOf("4. Planejado × executado"), texto.indexOf("5. Planejamento das atividades"))).not.toContain("abr/27");
+    expect(texto.slice(0, texto.indexOf("4. Planejado × executado"))).toContain("abr/27");
   });
 
   it("PDF: tudo em dia diz que não há pendência; sem OS geradas, o aviso no lugar da tabela", async () => {
@@ -236,8 +236,6 @@ describe("B5: o Painel de Pendências e a lista", () => {
     expect(lerFiltrosPmoc({ atrasadas: "1" }).atrasadas).toBe(true);
     expect(lerFiltrosPmoc({}).atrasadas).toBe(false);
     expect(lerFiltrosPmoc({ atrasadas: "0" }).atrasadas).toBe(false); // só "1" liga
-    expect(mensagemListaVazia({ busca: "", status: "", atrasadas: true }, true)).toBe("Nenhum plano com OS atrasada.");
-    expect(mensagemListaVazia({ busca: "x", status: "", atrasadas: true }, true)).toBe("Nada combina com “x”.");
   });
 
   it("a página da lista: as colunas Cumprido e OS atrasadas (também no cartão do celular), com a regra do servidor, e o filtro", () => {

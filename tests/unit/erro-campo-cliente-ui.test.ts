@@ -97,31 +97,33 @@ describe("o print do Zé: CNPJ incompleto", () => {
 });
 
 describe("salvar com erro", () => {
-  it("mais de um erro: \"2 campos para corrigir\", a aba Dados ganha o ponto e abre sozinha, o 1º campo recebe o foco", async () => {
-    await montar({ abaInicial: "enderecos" });
+  it("mais de um erro: \"2 campos para corrigir\", a seção recolhida ganha a contagem e abre sozinha, o 1º campo recebe o foco", async () => {
+    await montar();
     const dados = $('[data-aba-painel="geral"]')!;
+    await clicar($('[data-aba="geral"]'));
     expect(dados.className).toContain("hidden");
     // CPF/CNPJ não é obrigatório (22/12): vazio não é erro; incompleto continua sendo
     await clicar($("[data-salvar-cliente]"));
-    expect(txt($("[data-resumo-erros]"))).toBe("Nome deve ter pelo menos 2 caracteres");
+    expect(txt($("[data-resumo-erros]"))).toBe("Informe o nome fantasia.");
     expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBeNull();
     await digitar(campo("cpfCnpj"), "11.222.333/0001");
-    await clicar($('[data-aba="enderecos"]'));
+    await clicar($('[data-aba="geral"]'));
+    expect(dados.className).toContain("hidden");
     await clicar($("[data-salvar-cliente]"));
     const faixa = $("[data-resumo-erros]")!;
     expect(txt(faixa)).toContain("2 campos para corrigir");
-    expect([...faixa.querySelectorAll("[data-ir-campo]")].map((b) => b.getAttribute("data-ir-campo"))).toEqual(["cpfCnpj", "nome"]);
+    expect([...faixa.querySelectorAll("[data-ir-campo]")].map((b) => b.getAttribute("data-ir-campo"))).toEqual(["cpfCnpj", "nomeFantasia"]);
     expect(txt($('[data-aba="geral"] [data-erro-aba]'))).toBe("2 erros");
     expect(dados.className).not.toContain("hidden");
     expect(document.activeElement).toBe(campo("cpfCnpj"));
-    expect(campo("nome").getAttribute("aria-invalid")).toBe("true");
+    expect(campo("nomeFantasia").getAttribute("aria-invalid")).toBe("true");
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
   });
 
   it("o print do Zé no Salvar: CNPJ incompleto digitado (sem sair do campo) é acusado no CNPJ, com foco, e não envia", async () => {
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001");
-    await digitar(campo("nome"), "Polar Demo Refrigeração");
+    await digitar(campo("nomeFantasia"), "Polar Demo Refrigeração");
     await clicar($("[data-salvar-cliente]"));
     expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBe("true");
     expect(mensagemDe(campo("cpfCnpj"))).toBe("Informe os 14 dígitos do CNPJ.");
@@ -133,12 +135,12 @@ describe("salvar com erro", () => {
     expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("corrigiu a razão social: o erro dela some na hora (fica só o do CNPJ)", async () => {
+  it("corrigiu o nome fantasia: o erro dela some na hora (fica só o do CNPJ)", async () => {
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001");
     await clicar($("[data-salvar-cliente]"));
-    await digitar(campo("nome"), "Polar Demo Refrigeração");
-    expect(campo("nome").getAttribute("aria-invalid")).toBeNull();
+    await digitar(campo("nomeFantasia"), "Polar Demo Refrigeração");
+    expect(campo("nomeFantasia").getAttribute("aria-invalid")).toBeNull();
     expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBe("true");
   });
 
@@ -146,7 +148,7 @@ describe("salvar com erro", () => {
     rotas["POST /api/clientes"] = { status: 409, corpo: { erro: "CPF/CNPJ já cadastrado", campos: { cpfCnpj: "CPF/CNPJ já cadastrado" } } };
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
-    await digitar(campo("nome"), "Polar Demo Refrigeração");
+    await digitar(campo("nomeFantasia"), "Polar Demo Refrigeração");
     await clicar($("[data-salvar-cliente]"));
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/clientes")).toBe(true);
     const cnpj = campo("cpfCnpj");
@@ -158,12 +160,13 @@ describe("salvar com erro", () => {
   });
 
   it("a resposta antiga do zod (detalhes) também cai no campo", async () => {
-    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
+    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
-    await digitar(campo("nome"), "Polar");
+    await digitar(campo("nomeFantasia"), "Polar");
     await clicar($("[data-salvar-cliente]"));
     expect(campo("nome").getAttribute("aria-invalid")).toBe("true");
+    expect($('[data-aba="fiscais"]')!.getAttribute("aria-expanded")).toBe("true");
     expect(txt($("[data-resumo-erros]"))).toBe("Nome deve ter pelo menos 2 caracteres");
   });
 
@@ -171,9 +174,9 @@ describe("salvar com erro", () => {
     await montar();
     globalThis.fetch = vi.fn(async () => { throw new Error("rede"); }) as any;
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
-    await digitar(campo("nome"), "Polar Demo Refrigeração");
+    await digitar(campo("nomeFantasia"), "Polar Demo Refrigeração");
     await clicar($("[data-salvar-cliente]"));
-    expect(txt($("[data-resumo-erros]"))).toBe("Erro de conexão.");
+    expect(txt($("[data-resumo-erros]"))).toBe("Sem conexão. Tente de novo.");
     expect(caixa.querySelector('[aria-invalid="true"]')).toBeNull();
     expect(document.activeElement).toBe($("[data-resumo-erros]"));
   });

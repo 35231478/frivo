@@ -16,7 +16,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA, comGravacaoNaFila } from "@/lib/tecnico/saiu-do-dia";
-import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { FECHAM_ATIVIDADE, MAX_TENTATIVAS_SEGURANDO, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, falhaPassageira, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
 import { CHAVE_CONTATO, situacaoContato, type Contato, type SituacaoContato } from "@/lib/tecnico/offline/contato";
 import { CHAVE_ENVIADOS, comEnviados } from "@/lib/veiculos/pedido-fotos";
@@ -160,7 +160,8 @@ const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 4
  * motivo que o servidor deu (ex.: "Sem permissão para esta ação"). 408/429 e o que não é 4xx/5xx seguem como falha de rede.
  */
 export function motivoRecusaEnvio(status: number, erroServidor?: string | null): string | null {
-  const motivo = erroServidor?.trim().replace(/\.$/, "");
+  // Só o motivo: o que fazer vem da frase do app (senão "Tente de novo" brigaria com "o app tenta de novo")
+  const motivo = erroServidor?.trim().replace(/\. (Fale|Confira|Tente|Atualize|Entre) .*$/, "").replace(/\.$/, "");
   if (status === 403) return `${motivo || "Sem permissão"}: o acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
   if (status === 413) return "Envio grande demais: o app tenta de novo, uma gravação por vez. Nada foi perdido.";
   if (definitiva(status)) return `O servidor recusou o envio${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;
@@ -169,6 +170,8 @@ export function motivoRecusaEnvio(status: number, erroServidor?: string | null):
 }
 
 export interface OpcoesMotor {
+  /** O login dono deste banco: a lista que vier de outro (entraram com outra conta neste navegador) não é guardada nele */
+  usuarioId?: string;
   fetch?: typeof fetch;
   online?: () => boolean;
   agora?: () => number;
@@ -239,11 +242,14 @@ export class MotorSync {
   aoSincronizar: (() => void) | null = null;
   /** O acesso foi encerrado pela empresa e as cópias já saíram do aparelho: a tela fecha */
   aoEncerrar: (() => void) | null = null;
+  /** A sessão deste navegador já é de outro login: a tela sai da página guardada de antes */
+  aoTrocarDeDono: (() => void) | null = null;
   /** A tela diz se dá para fechar agora (há texto digitado e não gravado? espera a gravação) */
   podeTravar: (() => boolean) | null = null;
   private contato: Contato | null = null;
   /** 7 dias sem contato: nada sobe nem desce até a nova entrada (gravar continua valendo, e nada se apaga) */
   private travado = false;
+  private usuarioId: string | null;
   private prazoEnvioMs: number;
   private prazoLeituraMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -256,6 +262,7 @@ export class MotorSync {
     this.fetch = op.fetch ?? ((...a) => globalThis.fetch(...a));
     this.online = op.online ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
     this.agora = op.agora ?? Date.now;
+    this.usuarioId = op.usuarioId ?? null;
     this.prazoEnvioMs = op.prazoEnvioMs ?? PRAZO_ENVIO_MS;
     this.prazoLeituraMs = op.prazoLeituraMs ?? PRAZO_LEITURA_MS;
     // N5/N6/N11: já deixa lida a lembrança dos envios sem resposta certa (a 1ª rodada não espera por ela)
@@ -552,13 +559,28 @@ export class MotorSync {
     if (emCurso) await emCurso.catch(() => null);
     return this.baixarRetrato(atividadeId);
   }
+  /**
+   * 23/12: as OS que o servidor disse que passaram para outro técnico (403 com `foraDoEscopo`). Com a OS aberta, a tela
+   * seguia oferecendo "Cheguei"; o técnico pausava o que fazia e só depois via a recusa. Vale enquanto o app está aberto:
+   * o Meu dia (com sinal) já não traz a OS, e a cópia guardada fica até o que foi gravado nela subir.
+   */
+  readonly passaramParaOutro = new Set<string>();
+  private async conferirSePassou(atividadeId: string, r: Response) {
+    if (r.status !== 403 || this.passaramParaOutro.has(atividadeId)) return;
+    const c = await r.json().catch(() => null) as { foraDoEscopo?: boolean } | null;
+    if (!c?.foraDoEscopo) return;
+    this.passaramParaOutro.add(atividadeId);
+    await this.recontar(true);
+  }
+
   private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online() || this.travado) { this.publicar(); return null; }
     const pedidoEm = this.agora();
     try {
       const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}`, { cache: "no-store" }, this.prazoLeituraMs);
       if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return null; }
-      if (!r.ok) return null;
+      if (!r.ok) { await this.conferirSePassou(atividadeId, r); return null; }
+      this.passaramParaOutro.delete(atividadeId);
       const retrato: RetratoAtividade = await r.json();
       await this.banco.guardarRetrato(retrato, pedidoEm);
       this.semRede = false;
@@ -570,6 +592,24 @@ export class MotorSync {
       this.semRede = true; this.publicar();
       return null;
     }
+  }
+
+  /**
+   * 23/12, a OS aberta (em dupla ou alterada pelo escritório): pergunta só a marca do que já foi gravado (poucos bytes) e baixa a OS
+   * inteira quando ela mudou. Retrato antigo (sem marca): nada a comparar.
+   */
+  conferirRetrato(atividadeId: string): Promise<void> {
+    return this.umaSoVez(`marca ${atividadeId}`, async () => {
+      if (!this.online() || this.travado || this.rodando) return;
+      const guardada = (await this.banco.retrato(atividadeId).catch(() => null))?.retrato.marca;
+      if (!guardada) return;
+      try {
+        const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}?marca=1`, { cache: "no-store" }, this.prazoLeituraMs);
+        if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return; }
+        if (!r.ok) await this.conferirSePassou(atividadeId, r);
+        else if (((await r.json()) as { marca?: string }).marca !== guardada) await this.baixarRetrato(atividadeId);
+      } catch { this.semRede = true; this.publicar(); }
+    });
   }
 
   /** Baixa uma lista (Meu dia / Agenda / Chat), guarda no aparelho e devolve; sem sinal, devolve a guardada. */
@@ -612,6 +652,14 @@ export class MotorSync {
         if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); }
         else if (r.ok) {
           let dados: T = await r.json();
+          // Troca de técnico no mesmo aparelho: a sessão do navegador já é de outra pessoa e esta tela ainda é a de antes.
+          // O dia do outro não entra neste banco nem nesta tela: o app abre a página de quem está com a sessão
+          const dono = (dados as { usuarioId?: unknown } | null)?.usuarioId;
+          if (this.usuarioId && typeof dono === "string" && dono !== this.usuarioId) {
+            this.sessaoAcabouAgora();
+            this.aoTrocarDeDono?.();
+            return { dados: guardada?.dados ?? null, baixadoEm: guardada?.baixadoEm ?? null, doAparelho: true };
+          }
           // A OS de ontem com gravação que ainda não subiu continua no Meu dia (lib/tecnico/saiu-do-dia)
           if (chave === "meuDia") dados = comGravacaoNaFila(dados, guardada?.dados, await this.banco.fila().catch(() => []));
           const baixadoEm = this.agora();
@@ -676,17 +724,29 @@ export class MotorSync {
     // N9: a recusa por "atividade já concluída" trava à parte — a foto e a resposta gravadas depois dela ainda sobem
     const travada = new Map<string, number>();
     const travadaConcluida = new Map<string, number>();
+    const travadaTroca = new Map<string, number>(); // 23/12: a do técnico trocado, idem (o que é do equipamento sobe)
     const travar = (atividadeId: string, seq: number, status?: number | null) => {
-      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : travada;
+      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : status === STATUS_TECNICO_TROCADO ? travadaTroca : travada;
       if (!(m.get(atividadeId)! <= seq)) m.set(atividadeId, seq);
     };
     for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!, o.status);
     const passou = (m: Map<string, number>, o: OperacaoFila) => m.has(o.atividadeId) && o.seq! > m.get(o.atividadeId)!;
     const espera = (o: OperacaoFila) => (esperaRecusada(o.tipo) && passou(travada, o))
-      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o));
+      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o))
+      || (esperaRecusada(o.tipo, STATUS_TECNICO_TROCADO) && passou(travadaTroca, o));
     const fila = toda.filter((o) => o.estado === "pendente" && !espera(o));
+    // 23/12: a falha passageira de uma gravação que não entra depois de concluída segura o Concluir (e o que vem depois
+    // dele) nos próximos lotes desta rodada; dentro do mesmo envio, quem segura é o servidor
+    const seguraFechamento = new Set<string>();
+    const fechamentoEspera = (o: OperacaoFila) => {
+      if (!FECHAM_ATIVIDADE.has(o.tipo) || !seguraFechamento.has(o.atividadeId)) return false;
+      travar(o.atividadeId, o.seq!);
+      return true;
+    };
     const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
+    // 23/12: OS que o servidor disse estar com outro técnico; a tela dela muda na hora, sem esperar a próxima consulta
+    const trocadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
     /** Fotos do veículo pelo app: os pedidos cujas fotos o servidor confirmou nesta rodada */
@@ -716,7 +776,7 @@ export class MotorSync {
       // concluía por cima de uma resposta recusada no lote 1, e ela não entrava mais.
       // N5/N6/N11: o que o técnico retirou depois de a fila ser lida não sobe; o lote vira "em envio" já aqui, SEM espera
       // entre a conferência e a marca (retirarPendentes confere a mesma marca)
-      const lote = lote0.filter((l) => !espera(daFila.get(l.id)!) && !this.retiradas.has(l.id));
+      const lote = lote0.filter((l) => !espera(daFila.get(l.id)!) && !fechamentoEspera(daFila.get(l.id)!) && !this.retiradas.has(l.id));
       if (!lote.length) continue;
       for (const l of lote) { this.emEnvio.add(l.id); incertos.add(l.id); }
       this.marcaEnvio++;
@@ -758,6 +818,9 @@ export class MotorSync {
           if (!r?.ok && !NAO_TRAVAM.has(op.tipo) && !(r?.adiada && recusouNoLote.has(op.atividadeId))) travar(op.atividadeId, op.seq!, r?.status);
           if (r && !r.ok && !r.adiada && !NAO_TRAVAM.has(op.tipo)) recusouNoLote.add(op.atividadeId);
           if (!r || r.adiada) continue;
+          // Falha sem fim numa gravação que não trava: vira recusada (à vista, com "Tentar de novo") e o Concluir segue
+          const desistiu = !r.ok && NAO_TRAVAM.has(op.tipo) && falhaPassageira(r.status) && op.tentativas + 1 >= MAX_TENTATIVAS_SEGURANDO;
+          if (!r.ok && !desistiu && seguraOFechamento(op.tipo, r.status)) seguraFechamento.add(op.atividadeId);
           if (r.ok) {
             mudadas.push({ ...op, estado: "enviada", enviadaEm: this.agora(), erro: null, status: r.status }); enviadas.add(op.atividadeId);
             if (op.atividadeId === SEM_OS) semOs.add(op.tipo);
@@ -766,7 +829,13 @@ export class MotorSync {
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
           }
-          else if (definitiva(r.status)) {
+          // "A caminho" de uma OS que já é de outro técnico: não há o que resolver (nada foi avisado), sai da fila
+          else if (r.status === STATUS_TECNICO_TROCADO && op.tipo === "avisoCliente" && op.dados.evento === "A_CAMINHO") {
+            trocadas.add(op.atividadeId);
+            await this.banco.remover([op.seq!]);
+          }
+          else if (definitiva(r.status) || desistiu) {
+            if (r.status === STATUS_TECNICO_TROCADO || r.status === 403) trocadas.add(op.atividadeId);
             // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
             const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
             mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
@@ -820,6 +889,7 @@ export class MotorSync {
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }
+    for (const atividadeId of trocadas) if (atividadeId !== SEM_OS && !enviadas.has(atividadeId)) await this.baixarRetratoDepoisDoEnvio(atividadeId);
     await this.recontar(true);
     if (enviadas.size) { try { this.aoSincronizar?.(); } catch { /* idem */ } }
   }

@@ -9,9 +9,10 @@ import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast, confirmar } from "@/components/ui/avisos";
 import { cn, formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
-import { LABEL_SITUACAO_COTACAO, MAX_FORNECEDORES_COTACAO, mensagemCotacao, type ItemCotado, type SituacaoCotacao } from "@/lib/compras/cotacao";
+import { LABEL_SITUACAO_COTACAO, MAX_FORNECEDORES_COTACAO, cotacaoAberta, mensagemCotacao, podeEscolherCotacao, type ItemCotado, type SituacaoCotacao } from "@/lib/compras/cotacao";
 import type { CotacaoTela } from "@/lib/compras/cotacao-server";
 import { RespostaCotacaoForm, type DadosResposta } from "@/components/compras/resposta-cotacao-form";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface DadosCotacoes { itens: ItemCotado[]; cotacoes: CotacaoTela[]; menorPorItem: Record<string, string[]>; melhor: string | null }
 export interface FornecedorOpcao { id: string; nome: string; telefone: string | null; email: string | null }
@@ -43,7 +44,8 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
   const descartadas = dados.cotacoes.length - ativas.length;
   const lista = verDescartadas ? dados.cotacoes : ativas;
   const comparaveis = dados.cotacoes.filter((c) => c.situacao === "RESPONDIDA" || c.situacao === "ESCOLHIDA");
-  const jaCotados = new Set(dados.cotacoes.map((c) => c.fornecedor.id));
+  // O descartado pode ser chamado de novo
+  const jaCotados = new Set(ativas.map((c) => c.fornecedor.id));
   const opcoes = useMemo(() => fornecedores.filter((f) => !jaCotados.has(f.id) && (!busca.trim() || semAcento(f.nome).includes(semAcento(busca.trim())))), [fornecedores, busca, dados.cotacoes]);
 
   async function recarregar() {
@@ -68,7 +70,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/cotacoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fornecedorIds: escolhidos }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroPedir(j.erro ?? "Não foi possível pedir a cotação."); return; }
+      if (!r.ok) { setErroPedir(j.erro ?? "Não foi possível pedir a cotação. Tente de novo."); return; }
       toast(j.criadas === 1 ? "Cotação pedida a 1 fornecedor. Mande o link para ele responder." : `Cotação pedida a ${j.criadas} fornecedores. Mande o link para cada um.`);
       setPedindo(false); setEscolhidos([]); setBusca("");
       await recarregar();
@@ -86,7 +88,8 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     if (podeAgir) void acao(c, "enviada");
   }
   async function escolher(c: CotacaoTela) {
-    const mensagem = `O pedido fica com o fornecedor e os preços dele (${formatarMoeda(c.total)}). As outras são descartadas.`;
+    const leva = c.frete ? "os preços e o frete" : "os preços";
+    const mensagem = `O pedido fica com o fornecedor e ${leva} dele (${formatarMoeda(c.total)}). As outras são descartadas.`;
     const ok = await confirmar({ titulo: `Escolher ${c.fornecedor.nome}?`, mensagem, confirmarTexto: "Escolher" });
     if (!ok) return;
     const erro = await acao(c, "escolher");
@@ -107,7 +110,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/cotacoes/${digitando.id}/resposta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return j.erro ?? "Não foi possível salvar a resposta.";
+      if (!r.ok) return j.erro ?? "Não foi possível salvar a resposta. Tente de novo.";
       toast(`Resposta de ${digitando.fornecedor.nome} salva.`);
       setDigitando(null);
       await recarregar();
@@ -135,35 +138,33 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
       </div>
 
       {dados.cotacoes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-cotacao>
-          {podeAgir ? "Peça cotação a mais de um fornecedor para comparar os preços antes de comprar." : "Nenhuma cotação neste pedido."}
-        </p>
+        <PrimeiraVez compacto frase="Nenhuma cotação neste pedido." texto={podeAgir ? "Com mais de um fornecedor, os preços são comparados antes da compra." : undefined} data-sem-cotacao />
       ) : (
         <>
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-cotacoes>
             {lista.map((c) => (
-              <li key={c.id} className={cn("px-3 py-3 flex flex-col lg:flex-row lg:items-center gap-2", c.situacao === "DESCARTADA" && "opacity-60")} data-cotacao={c.id} data-situacao-cotacao={c.situacao}>
-                <div className="min-w-0 flex-1">
+              <li key={c.id} className="px-3 py-3 flex flex-col lg:flex-row lg:items-center gap-2" data-cotacao={c.id} data-situacao-cotacao={c.situacao}>
+                <div className={cn("min-w-0 flex-1", c.situacao === "DESCARTADA" && "opacity-60")}>
                   <p className="text-sm font-medium text-ink flex flex-wrap items-center gap-2">
                     {c.fornecedor.nome}
                     <StatusPill tom={TOM[c.situacao]} tamanho="sm">{LABEL_SITUACAO_COTACAO[c.situacao]}</StatusPill>
                     {dados.melhor === c.id && comparaveis.length > 1 && <StatusPill tom="ok" tamanho="sm" data-menor-total>Menor total</StatusPill>}
                   </p>
                   <p className="text-xs text-ink-muted">
-                    {c.situacao === "AGUARDANDO"
+                    {!c.respondidaEm
                       ? "Ainda sem resposta"
                       : <>{formatarMoeda(c.total)} · {c.cobertos} de {dados.itens.length} {dados.itens.length === 1 ? "item" : "itens"}{c.prazoEntregaDias != null ? ` · entrega em ${c.prazoEntregaDias} ${c.prazoEntregaDias === 1 ? "dia" : "dias"}` : ""}{c.condicaoPagamento ? ` · ${c.condicaoPagamento}` : ""}{c.digitada ? " · digitada" : ""}</>}
                   </p>
                 </div>
-                {podeAgir && c.situacao !== "DESCARTADA" && (
+                {podeAgir && (c.situacao !== "DESCARTADA" || podeEscolherCotacao(c)) && (
                   <div className="flex flex-wrap gap-1.5" data-acoes-cotacao>
-                    {c.situacao !== "ESCOLHIDA" && <>
+                    {cotacaoAberta(c.situacao, encerrado) && <>
                       <Button size="sm" variant="ghost" onClick={() => copiar(c)} title="Copiar o link da resposta" data-copiar-link-cotacao><Copy className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Link</span><span className="sr-only sm:hidden">Link</span></Button>
                       <Button size="sm" variant="ghost" onClick={() => whatsapp(c)} disabled={!c.fornecedor.telefone} title={c.fornecedor.telefone ? "Mandar o link pelo WhatsApp" : "O fornecedor não tem telefone no cadastro"} data-whatsapp-cotacao><MessageCircle className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">WhatsApp</span><span className="sr-only sm:hidden">WhatsApp</span></Button>
                       <Button size="sm" variant="ghost" onClick={() => setDigitando(c)} data-digitar-cotacao><PenLine className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Digitar</span><span className="sr-only sm:hidden">Digitar</span></Button>
                     </>}
-                    {c.situacao === "RESPONDIDA" && <Button size="sm" onClick={() => escolher(c)} loading={ocupado === `escolher-${c.id}`} data-escolher-cotacao><CheckCircle2 className="w-4 h-4" aria-hidden /> Escolher</Button>}
-                    {c.situacao !== "ESCOLHIDA" && <Button size="sm" variant="ghost" onClick={() => descartar(c)} loading={ocupado === `descartar-${c.id}`} title="Tirar da comparação" data-descartar-cotacao><Ban className="w-4 h-4" aria-hidden /><span className="sr-only">Descartar</span></Button>}
+                    {podeEscolherCotacao(c) && <Button size="sm" onClick={() => escolher(c)} loading={ocupado === `escolher-${c.id}`} data-escolher-cotacao><CheckCircle2 className="w-4 h-4" aria-hidden /> Escolher</Button>}
+                    {cotacaoAberta(c.situacao, encerrado) && <Button size="sm" variant="ghost" onClick={() => descartar(c)} loading={ocupado === `descartar-${c.id}`} title="Tirar da comparação" data-descartar-cotacao><Ban className="w-4 h-4" aria-hidden /><span className="sr-only">Descartar</span></Button>}
                   </div>
                 )}
               </li>
@@ -223,7 +224,9 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar fornecedor" className="pl-9" aria-label="Pesquisar fornecedor" data-busca-fornecedor-cotacao />
           </div>
           <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border border border-surface-border rounded-lg" data-opcoes-fornecedor-cotacao>
-            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{!fornecedores.length ? "Nenhum fornecedor ativo. Cadastre em Financeiro › Fornecedores." : busca.trim() ? "Nenhum fornecedor encontrado." : "Todos os fornecedores ativos já têm cotação neste pedido."}</li>}
+            {opcoes.length === 0 && <li>{fornecedores.length > 0 && busca.trim()
+              ? <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez compacto frase={fornecedores.length ? "Todos os fornecedores ativos já têm cotação neste pedido." : "Nenhum fornecedor ativo."} texto={fornecedores.length ? undefined : "O cadastro fica em Clientes e fornecedores."} />}</li>}
             {opcoes.map((f) => (
               <li key={f.id}>
                 <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-surface-alt">

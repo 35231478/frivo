@@ -12,12 +12,14 @@ import { equipamentoNoExtrato, type PapeisDaPessoa } from "./frase";
 import { medicoesDaOrigem } from "@/lib/faturamento-os";
 import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } from "./executor";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
   VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracoesEmitidas, fracoesDoPeriodo, valorNoPeriodo, type FracoesDoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
   movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra, ROTULO_DIVISAO, ROTULO_PAPEL, type Divisao, type Papel,
 } from "./regras";
+import { semPagarPorGarantia } from "./garantia-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 
@@ -233,16 +235,6 @@ export async function recebimentoDaOrigem(db: Db, empresaId: string, origem: { o
 export const baseRecebida = (totalVenda: number, rec: Pick<RecebimentoDaVenda, "todaFaturada" | "faturado">) =>
   baseDaFracao(totalVenda, { todaFaturada: !!rec.todaFaturada, faturado: rec.faturado ?? 0 });
 
-const SELECT_RENEGOCIAVEL = {
-  valor: true, status: true, renegociadaEmId: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
-} as const;
-const SELECT_CONTA_NOVA = {
-  id: true, ...SELECT_RENEGOCIAVEL, renegociadas: { select: SELECT_RENEGOCIAVEL },
-  parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: SELECT_RENEGOCIAVEL },
-} as const;
-type ContaRenegociavel = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_RENEGOCIAVEL }>;
-type ContaNova = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA_NOVA }>;
-
 /**
  * O que cada fatura (medição) cobra e o que já entrou dela: as contas a receber (e as parcelas), os recebimentos
  * não estornados e, na conta renegociada, a parte dela no que já entrou da renegociação. Conta RECEBIDA antiga (sem
@@ -258,31 +250,12 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
   const contas = await db.contaReceber.findMany({
     where: { empresaId, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ medicaoId: { in: ids } }, { lancamento: { medicaoId: { in: ids } } }] },
     select: {
-      id: true, medicaoId: true, valor: true, status: true, dataRecebimento: true, renegociadaEmId: true, lancamento: { select: { medicaoId: true } },
+      id: true, medicaoId: true, valor: true, status: true, dataRecebimento: true, lancamento: { select: { medicaoId: true } },
       recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
     },
   });
-  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada. Renegociada em parcelas, o
-  // dinheiro entra nas parcelas; renegociada de novo, na conta seguinte
-  const novas = new Map<string, ContaNova>();
-  let buscar = contas.flatMap((c) => (c.renegociadaEmId ? [c.renegociadaEmId] : []));
-  while (buscar.length) {
-    const lidas: ContaNova[] = await db.contaReceber.findMany({ where: { id: { in: [...new Set(buscar)] }, empresaId }, select: SELECT_CONTA_NOVA });
-    for (const l of lidas) novas.set(l.id, l);
-    buscar = lidas.flatMap((l) => [l, ...l.parcelas]).flatMap((c) => (c.renegociadaEmId && !novas.has(c.renegociadaEmId) ? [c.renegociadaEmId] : []));
-  }
-  const saldo = (c: { valor: unknown; recebimentos: { valor: unknown }[] }) => Math.max(0, num(c.valor) - c.recebimentos.reduce((s, r) => s + num(r.valor), 0));
-
-  /** A parte desta conta em cada entrada da renegociação dela (no máximo o saldo que ela tinha) */
-  const daRenegociacao = (c: ContaRenegociavel): { data: Date; valor: number }[] => {
-    const nova = c.status === "RENEGOCIADO" && c.renegociadaEmId ? novas.get(c.renegociadaEmId) : undefined;
-    if (!nova) return [];
-    const entradas = [nova, ...nova.parcelas].flatMap((x) => [...x.recebimentos.map((r) => ({ data: r.data, valor: num(r.valor) })), ...daRenegociacao(x)]);
-    const meu = saldo(c), todos = nova.renegociadas.reduce((s, r) => s + saldo(r), 0), entrou = entradas.reduce((s, r) => s + r.valor, 0);
-    if (todos <= 0 || entrou <= 0) return [];
-    const fator = Math.min(meu, entrou * meu / todos) / entrou;
-    return entradas.map((r) => ({ data: r.data, valor: r.valor * fator }));
-  };
+  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada (a mesma regra das outras telas)
+  const renegociado = await recebidoPelaRenegociacao(db, empresaId, contas);
 
   const marcar = (d: Date | null | undefined) => { if (d && (!ultimaData || d > ultimaData)) ultimaData = d; };
   const entrar = (med: string, data: Date | null | undefined, valor: number) => {
@@ -298,7 +271,7 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
     c.recebimentos.forEach((r) => { marcar(r.data); entrar(med, r.data, num(r.valor)); });
     if (c.status === "RECEBIDO" && !c.recebimentos.length) { recebido = num(c.valor); marcar(c.dataRecebimento); entrar(med, c.dataRecebimento, num(c.valor)); }
     // Cada entrada da conta nova vale para esta na proporção do saldo dela
-    for (const e of daRenegociacao(c)) { recebido += e.valor; marcar(e.data); entrar(med, e.data, e.valor); }
+    for (const e of renegociado.get(c.id)?.entradas ?? []) { recebido += e.valor; marcar(e.data); entrar(med, e.data, e.valor); }
     a.recebido += recebido;
     porMed.set(med, a);
   }
@@ -589,7 +562,7 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
     where: { empresaId, usuarioId },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: {
-      orcamentoId: true, ordemServicoId: true, contratoId: true, equipamentoId: true, descricao: true, regraDescricao: true, valor: true, papel: true,
+      id: true, usuarioId: true, tecnicoId: true, orcamentoId: true, ordemServicoId: true, contratoId: true, equipamentoId: true, descricao: true, regraDescricao: true, valor: true, papel: true,
       orcamento: { select: { codigo: true, nome: true, status: true, cliente: { select: { nome: true } }, osGerada: { select: { numero: true } } } },
       contrato: { select: { numero: true, tipo: true, status: true, cliente: { select: { nome: true } } } },
       ordemServico: { select: { numero: true, chamadoNumero: true, status: true, cliente: { select: { nome: true } } } },
@@ -602,11 +575,13 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   const todas = cs.length < LIMITE_EXTRATO ? cs : await prisma.comissao.findMany({
     where: { empresaId, usuarioId },
     select: {
-      valor: true, papel: true, orcamentoId: true, ordemServicoId: true,
+      id: true, usuarioId: true, tecnicoId: true, equipamentoId: true, valor: true, papel: true, orcamentoId: true, ordemServicoId: true,
       orcamento: { select: { status: true } }, contrato: { select: { status: true } }, ordemServico: { select: { status: true } },
       lancamentos: { select: { valor: true, fechamento: { select: { situacao: true } } } },
     },
   });
+  // D-34: na OS de garantia, a de quem fez o serviço original não tem mais nada previsto; sem nada pago, sai da lista
+  const garantia = await semPagarPorGarantia(prisma, empresaId, todas);
   // O nome do equipamento de cada comissão do técnico ("Limpeza — Split da recepção"): equipamentoNoExtrato
   const equipIds = [...new Set(cs.map((c) => c.equipamentoId).filter(Boolean) as string[])];
   const equips = equipIds.length ? await prisma.equipamento.findMany({
@@ -621,8 +596,8 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   for (const c of cs) {
     // COM-1.1: a do vendedor substituído não tem nada a receber; fica só o que já foi pago (o estorno da troca zera o resto)
     const substituida = ehSubstituida(c.papel);
-    const s = situacaoNoExtrato(c);
-    if (substituida && !s.prevista && !s.liberada && !s.paga) continue;
+    const s = situacaoNoExtrato(c, garantia.has(c.id));
+    if ((substituida || garantia.has(c.id)) && !s.prevista && !s.liberada && !s.paga) continue;
     // COM-2: a do vendedor agrupa pelo orçamento; a do técnico, pela OS; COM-1.2: a do contrato, pelo contrato
     const chave = c.contratoId ? `ct:${c.contratoId}` : c.orcamentoId ?? `os:${c.ordemServicoId}`;
     let v = vendas.get(chave);
@@ -648,7 +623,7 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   // COM-1.2: no contrato, as partes nascem juntas — o fechamento (ou a renovação) primeiro, depois as mensalidades em ordem
   const ordemDaParte = (d: string) => { const m = /(\d{2})\/(\d{4})$/.exec(d); return m ? `1${m[2]}${m[1]}` : `0${d}`; };
   for (const v of lista) if (v.tipo === "CONTRATO") v.itens.sort((a, b) => ordemDaParte(a.descricao).localeCompare(ordemDaParte(b.descricao)));
-  const tot = todas.map(situacaoNoExtrato);
+  const tot = todas.map((c) => situacaoNoExtrato(c, garantia.has(c.id)));
   return {
     vendas: lista,
     totais: {
@@ -669,11 +644,11 @@ function situacaoNoExtrato(c: {
   valor: unknown; papel: string; orcamentoId: string | null; ordemServicoId: string | null;
   orcamento: { status: string } | null; contrato: { status: string } | null; ordemServico: { status: string } | null;
   lancamentos: { valor: unknown; fechamento: { situacao: string } | null }[];
-}) {
+}, naoPaga = false) {
   const morta = (!!c.orcamento && !(VENDA_VIVA as readonly string[]).includes(c.orcamento.status))
     || (!c.orcamentoId && !!c.ordemServico && c.ordemServico.status === "CANCELADA")
     || (!!c.contrato && CONTRATO_ENCERRADO.includes(c.contrato.status));
-  const semPrevisto = ehSubstituida(c.papel) || morta;
+  const semPrevisto = ehSubstituida(c.papel) || morta || naoPaga;
   const movs = c.lancamentos.map((l) => ({ valor: num(l.valor), pago: l.fechamento?.situacao === "FECHADO" }));
   const s = situacaoDaComissao(num(c.valor), movs);
   return semPrevisto ? { ...s, prevista: 0 } : s;
@@ -706,7 +681,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
   const quando = ((cfg?.comissaoQuando as Quando | undefined) ?? "RECEBIMENTO");
   const v: Vista = vista ?? vistaPadrao(quando);
   const ini = inicioDaCompetencia(competencia), fim = fimDaCompetencia(competencia);
-  const cs = await prisma.comissao.findMany({
+  const nascidas = await prisma.comissao.findMany({
     where: {
       // COM-1.2: o contrato tem a conta própria (abaixo) — o gatilho dele é sempre o recebimento
       empresaId, ...valendo, contratoId: null,
@@ -722,12 +697,16 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
       ],
     },
     select: {
-      orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
+      id: true, equipamentoId: true, orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
+      lancamentos: { where: { fechamentoId: { not: null } }, select: { valor: true } },
       orcamento: { select: { codigo: true, nome: true, totalGeral: true, cliente: { select: { nome: true } } } },
       ordemServico: { select: { numero: true, chamadoNumero: true, cliente: { select: { nome: true } }, itensOrcamento: { select: { valorTotal: true } } } },
     },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
   });
+  // D-34: a que a OS de garantia não paga sai do relatório; a que já foi paga num fechamento continua
+  const garantia = await semPagarPorGarantia(prisma, empresaId, nascidas);
+  const cs = nascidas.filter((c) => !garantia.has(c.id) || c.lancamentos.reduce((s, l) => s + num(l.valor), 0) > 0);
   interface Origem { orcamentoId: string | null; osId: string | null; codigo: string; nome: string; cliente: string; total: number }
   const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valores: number[] }> }>();
   for (const c of cs) {
@@ -821,6 +800,63 @@ export const MSG_MESMO_VENDEDOR = "Este já é o vendedor do orçamento.";
 export const msgComissaoPaga = (competencia: string) =>
   `A comissão desta venda já foi paga no fechamento de ${competencia.slice(5, 7)}/${competencia.slice(0, 4)}: a troca de vendedor não pode mudar o que já foi pago. Fale com o financeiro.`;
 
+/** A competência do fechamento FECHADO que já pagou comissão desta venda (null = nada pago) */
+async function competenciaPaga(tx: Tx, empresaId: string, orcamentoId: string): Promise<string | null> {
+  const pago = await tx.comissaoLancamento.findFirst({
+    where: { empresaId, comissao: { orcamentoId, ...valendo }, fechamento: { situacao: "FECHADO" } },
+    select: { fechamento: { select: { competencia: true } } },
+  });
+  return pago?.fechamento?.competencia ?? null;
+}
+
+/**
+ * Refaz as comissões da venda (outro vendedor ou outro valor): o que nunca foi liberado some; o que já foi é ESTORNADO
+ * e fica no histórico; as novas nascem com o "quando" que a venda já tinha. Dentro da transação de quem chama, com a
+ * trava da empresa (travarEmpresa) e a conferência do que já foi pago feitas antes.
+ */
+async function refazerComissoes(tx: Tx, empresaId: string, orcamentoId: string, motivo: string): Promise<void> {
+  const antigas = await tx.comissao.findMany({
+    where: { empresaId, orcamentoId, ...valendo },
+    select: { id: true, usuarioId: true, quando: true, liquidaImpostos: true, lancamentos: { select: { valor: true } } },
+  });
+  const agora = new Date();
+  if (!antigas.length) return comissaoDeQuemNaoTinha(tx, empresaId, orcamentoId, agora);
+  const comMovimento = antigas.filter((c) => c.lancamentos.length);
+  await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
+  const estornos = comMovimento
+    .map((c) => ({ c, saldo: round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0)) }))
+    .filter((x) => Math.abs(x.saldo) >= 0.01)
+    .map((x) => ({ empresaId, comissaoId: x.c.id, usuarioId: x.c.usuarioId, tipo: x.saldo > 0 ? "ESTORNO" : "LIBERACAO", valor: -x.saldo, data: agora, motivo }));
+  if (estornos.length) await tx.comissaoLancamento.createMany({ data: estornos });
+  if (comMovimento.length) await tx.comissao.updateMany({ where: { id: { in: comMovimento.map((c) => c.id) } }, data: { papel: PAPEL_SUBSTITUIDO } });
+  await gerarComissoesDoOrcamento(empresaId, orcamentoId, agora, { tx, quando: antigas[0].quando as Quando, liquidaImpostos: antigas[0].liquidaImpostos });
+}
+
+/**
+ * A venda sem comissão nenhuma (o vendedor de antes não tinha regra, ou o item com regra só entrou agora): o novo
+ * vendedor, ou o item novo, ganha a dele. Só a venda aprovada quando a empresa já pagava comissão: a de antes da
+ * primeira regra continua sem (nada retroativo).
+ */
+async function comissaoDeQuemNaoTinha(tx: Tx, empresaId: string, orcamentoId: string, agora: Date): Promise<void> {
+  const [aprovacao, primeiraRegra] = await Promise.all([
+    tx.orcamentoEvento.findFirst({ where: { orcamentoId, tipo: "APROVADO" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
+    tx.comissaoRegra.findFirst({ where: { empresaId, papel: "VENDEDOR", sobreTipo: { not: "CONTRATOS" } }, orderBy: { criadoEm: "asc" }, select: { criadoEm: true } }),
+  ]);
+  if (aprovacao && primeiraRegra && primeiraRegra.criadoEm <= aprovacao.criadoEm) await gerarComissoesDoOrcamento(empresaId, orcamentoId, agora, { tx });
+}
+
+const MOTIVO_VENDA_EDITADA = "Venda editada";
+
+/** Antes de mudar o valor da venda aprovada (transação de quem chama): tranca o recálculo e recusa se já houve pagamento */
+export async function travarComissaoDaVenda(tx: Tx, empresaId: string, orcamentoId: string): Promise<string | null> {
+  await travarEmpresa(tx, empresaId);
+  const paga = await competenciaPaga(tx, empresaId, orcamentoId);
+  return paga ? `A comissão desta venda já foi paga no fechamento de ${paga.slice(5, 7)}/${paga.slice(0, 4)}: o valor não muda mais.` : null;
+}
+
+/** Depois de gravar os itens novos da venda aprovada: a comissão acompanha o valor */
+export const comissoesDaVendaEditada = (tx: Tx, empresaId: string, orcamentoId: string) => refazerComissoes(tx, empresaId, orcamentoId, MOTIVO_VENDA_EDITADA);
+
 /**
  * TROCA o vendedor do orçamento (só quem tem "Trocar vendedor": a rota confere): o novo segue para a OS gerada e
  * para as faturas da venda; a trilha registra quem, de quem para quem e o motivo.
@@ -832,18 +868,15 @@ export const msgComissaoPaga = (competencia: string) =>
 export async function trocarVendedor(o: { empresaId: string; orcamentoId: string; vendedorId: string; motivo: string; quem: { id: string; nome: string } }):
   Promise<{ ok: true; vendedor: { id: string; nome: string } } | { ok: false; status: number; erro: string }> {
   const orc = await prisma.orcamento.findFirst({ where: { id: o.orcamentoId, empresaId: o.empresaId }, select: { id: true, status: true, vendedorId: true, vendedor: { select: { nome: true } } } });
-  if (!orc) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!orc) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   const novo = await prisma.usuario.findFirst({ where: { id: o.vendedorId, empresaId: o.empresaId, ativo: true }, select: { id: true, nome: true } });
   if (!novo) return { ok: false, status: 400, erro: MSG_VENDEDOR_INVALIDO };
   if (orc.vendedorId === novo.id) return { ok: false, status: 400, erro: MSG_MESMO_VENDEDOR };
   const recusa = await prisma.$transaction(async (tx) => {
     // A mesma trava do recálculo e do fechamento: ninguém libera nem fecha no meio da troca
     await travarEmpresa(tx, o.empresaId);
-    const pago = await tx.comissaoLancamento.findFirst({
-      where: { empresaId: o.empresaId, comissao: { orcamentoId: orc.id, ...valendo }, fechamento: { situacao: "FECHADO" } },
-      select: { fechamento: { select: { competencia: true } } },
-    });
-    if (pago?.fechamento) return msgComissaoPaga(pago.fechamento.competencia);
+    const paga = await competenciaPaga(tx, o.empresaId, orc.id);
+    if (paga) return msgComissaoPaga(paga);
     await tx.orcamento.update({ where: { id: orc.id }, data: { vendedorId: novo.id } });
     await tx.ordemServico.updateMany({ where: { empresaId: o.empresaId, orcamentoOrigemId: orc.id }, data: { vendedorId: novo.id } });
     await tx.medicao.updateMany({ where: { empresaId: o.empresaId, itens: { some: { orcamentoId: orc.id } } }, data: { vendedorId: novo.id } });
@@ -853,23 +886,8 @@ export async function trocarVendedor(o: { empresaId: string; orcamentoId: string
         detalhe: `Vendedor: ${orc.vendedor?.nome ?? "sem vendedor"} → ${novo.nome}. Motivo: ${o.motivo.trim()}`.slice(0, 500),
       },
     });
-    const antigas = await tx.comissao.findMany({
-      where: { empresaId: o.empresaId, orcamentoId: orc.id, ...valendo },
-      select: { id: true, usuarioId: true, quando: true, liquidaImpostos: true, lancamentos: { select: { valor: true } } },
-    });
-    if (!antigas.length) return null;
-    // O que nunca foi liberado some (nasce de novo para o novo); o que já foi liberado é estornado e fica no histórico
-    const agora = new Date();
-    const comMovimento = antigas.filter((c) => c.lancamentos.length);
-    await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
-    const estornos = comMovimento
-      .map((c) => ({ c, saldo: round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0)) }))
-      .filter((x) => Math.abs(x.saldo) >= 0.01)
-      .map((x) => ({ empresaId: o.empresaId, comissaoId: x.c.id, usuarioId: x.c.usuarioId, tipo: x.saldo > 0 ? "ESTORNO" : "LIBERACAO", valor: -x.saldo, data: agora, motivo: MOTIVO_TROCA }));
-    if (estornos.length) await tx.comissaoLancamento.createMany({ data: estornos });
-    if (comMovimento.length) await tx.comissao.updateMany({ where: { id: { in: comMovimento.map((c) => c.id) } }, data: { papel: PAPEL_SUBSTITUIDO } });
     // A do novo vendedor nasce aqui mesmo, com o "quando" que a venda já tinha, e libera o que for devido
-    await gerarComissoesDoOrcamento(o.empresaId, orc.id, agora, { tx, quando: antigas[0].quando as Quando, liquidaImpostos: antigas[0].liquidaImpostos });
+    await refazerComissoes(tx, o.empresaId, orc.id, MOTIVO_TROCA);
     return null;
   }, { timeout: 60_000 });
   if (recusa) return { ok: false, status: 409, erro: recusa };
@@ -928,7 +946,7 @@ export async function telaDeComissoes(empresaId: string) {
 export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; usuarioId?: string | null; manterAtivo?: boolean } = {}):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
   const atual = o.id ? await prisma.comissaoRegra.findFirst({ where: { id: o.id, empresaId }, select: { id: true, ativo: true, base: true, meses: true } }) : null;
-  if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada" };
+  if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada. Atualize a página." };
   // PJ4: editar uma regra desativada sem mandar "ativo" não a reativa sozinha
   if (atual && o.manterAtivo) dados = { ...dados, ativo: atual.ativo };
   const [u, c, s] = await Promise.all([

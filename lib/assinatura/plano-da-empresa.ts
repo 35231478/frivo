@@ -12,6 +12,7 @@
 import { cobrancaLigada } from "@/lib/assinatura/ligada";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -19,6 +20,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export interface PlanoDaEmpresa {
   situacao: string;
   criadoEm: Date;
+  testeDesde: Date | null;
   testeAte: Date | null;
   primeiroPagamentoEm: Date | null;
   plano: {
@@ -37,7 +39,7 @@ export async function planoDaEmpresa(empresaId: string, db: Db = prisma): Promis
   const a = await db.assinaturaFrivo.findUnique({
     where: { empresaId },
     select: {
-      situacao: true, criadoEm: true, testeAte: true, primeiroPagamentoEm: true,
+      situacao: true, criadoEm: true, testeDesde: true, testeAte: true, primeiroPagamentoEm: true,
       plano: { select: { nome: true, limiteTecnicos: true, limiteUsuariosEscritorio: true, frivoIa: true, licitacoes: true, limiteIaTeste: true } },
     },
   });
@@ -113,6 +115,12 @@ export async function vagasDaEmpresa(empresaId: string) {
   };
 }
 
+/** As vagas de técnico para a lista de Colaboradores; null = plano sem limite (nada a mostrar). */
+export async function vagasDeTecnico(empresaId: string): Promise<{ usados: number; limite: number } | null> {
+  const limite = (await planoDaEmpresa(empresaId))?.plano.limiteTecnicos ?? null;
+  return limite === null ? null : { usados: await ocupadas(empresaId, "tecnicos"), limite };
+}
+
 /* ───────────────────────── A IA no teste ───────────────────────── */
 
 /**
@@ -123,10 +131,12 @@ export async function vagasDaEmpresa(empresaId: string) {
 export async function iaNoTeste(empresaId: string): Promise<{ usados: number; limite: number; fase: FaseIaNoTeste } | null> {
   const p = await planoDaEmpresa(empresaId);
   if (!p || p.primeiroPagamentoEm || p.plano.limiteIaTeste === null || !p.testeAte) return null;
-  // Vale do começo da assinatura (o teste) até o último dia do teste; pagou, acabou o limite
+  // Vale do primeiro ao último dia do teste; pagou, acabou o limite. O que a empresa pediu antes do teste (uso livre, ou
+  // um teste anterior) não gasta os pedidos deste
+  const desde = p.testeDesde ? new Date(`${chaveDiaCivil(p.testeDesde)}T00:00:00-03:00`) : p.criadoEm;
   const usados = await prisma.iaUso.count({
     where: {
-      empresaId, sucesso: true, criadoEm: { gte: p.criadoEm },
+      empresaId, sucesso: true, criadoEm: { gte: desde },
       NOT: { OR: [
         ...IA_AUTOMATICA_NO_TESTE.map((inicio) => ({ pergunta: { startsWith: inicio } })),
         { origem: { in: [...ORIGENS_AUTOMATICAS_NO_TESTE] } },

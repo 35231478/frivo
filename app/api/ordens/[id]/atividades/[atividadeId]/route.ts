@@ -1,3 +1,6 @@
+import type { AtividadeOs } from "@prisma/client";
+import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
 import { marcaDeConclusao } from "@/lib/os/conclusao-atividade";
 import { marcaDeInicio } from "@/lib/tecnico/andamento";
 import { NextRequest, NextResponse } from "next/server";
@@ -23,6 +26,32 @@ import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR, MSG_USE_REABRIR } from "@
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
+/** O que o "Editar atividade" grava, como está agora (lib/ao-mesmo-tempo/edicao) */
+async function camposDaAtividade(a: AtividadeOs, executores: string): Promise<Record<string, CampoAtual>> {
+  const [tipo, classe, veiculo, tecnicos] = await Promise.all([
+    a.tipoOsId ? prisma.tipoOs.findUnique({ where: { id: a.tipoOsId }, select: { nome: true } }) : null,
+    a.classificacaoId ? prisma.classificacaoAtividade.findUnique({ where: { id: a.classificacaoId }, select: { nome: true } }) : null,
+    a.veiculoId ? prisma.veiculo.findUnique({ where: { id: a.veiculoId }, select: { placa: true } }) : null,
+    executores ? prisma.tecnico.findMany({ where: { id: { in: executores.split(",") } }, select: { nome: true }, orderBy: { nome: "asc" } }) : [],
+  ]);
+  const quando = (d: Date | null) => (d ? formatarDataHora(d) : null);
+  return {
+    status: { rotulo: "Situação", valor: a.status, texto: ROTULO_ESTADO_ATIVIDADE[a.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? a.status },
+    titulo: { rotulo: "Título", valor: a.titulo },
+    tipoOsId: { rotulo: "Tipo de OS", valor: a.tipoOsId, texto: tipo?.nome ?? null },
+    classificacaoId: { rotulo: "Classificação", valor: a.classificacaoId, texto: classe?.nome ?? null },
+    executores: { rotulo: "Colaboradores", valor: executores, texto: tecnicos.map((t) => t.nome).join(", ") },
+    veiculoId: { rotulo: "Veículo", valor: a.veiculoId, texto: veiculo?.placa ?? null },
+    dataAgendada: { rotulo: "Data agendada", valor: a.dataAgendada, texto: quando(a.dataAgendada), tipo: "instante" },
+    prazo: { rotulo: "Prazo", valor: a.prazo, tipo: "dia" },
+    duracaoMin: { rotulo: "Duração (min)", valor: a.duracaoMin, tipo: "numero" },
+    observacao: { rotulo: "Observação", valor: a.observacao },
+    iniciadaEm: { rotulo: "Início", valor: a.iniciadaEm, texto: quando(a.iniciadaEm), tipo: "instante" },
+    concluidaEm: { rotulo: "Conclusão", valor: a.concluidaEm, texto: quando(a.concluidaEm), tipo: "instante" },
+    relatorioConclusao: { rotulo: "Descrição da conclusão", valor: a.relatorioConclusao },
+  };
+}
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
   if (guard.erro) return guard.resposta;
@@ -34,12 +63,27 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const body = await req.json();
 
   const existente = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // Modo técnico: só as atividades dele
   const escopo = escopoDaSessao(session);
   if (escopo.restrito && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(escopo) }, select: { id: true } })))
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
 
+  // Duas pessoas na mesma atividade: a tela manda só o que mudou; o campo que as duas mudaram, pergunta antes de gravar
+  const conferir = !!body?.antes && body.gravarPorCima !== true;
+  if (body?.antes) {
+    const outrosDaVisita = Array.isArray(body.tecnicoIds) ? await prisma.atividadeTecnico.findMany({ where: { atividadeId }, select: { tecnicoId: true } }) : [];
+    const executores = (ids: unknown[]) => [...new Set(ids.filter((x): x is string => typeof x === "string"))].sort().join();
+    const enviado = { ...body, ...(Array.isArray(body.tecnicoIds) && { executores: executores(body.tecnicoIds) }) };
+    const { conflitos, intocados } = compararEdicao(
+      { ...body.antes, ...(Array.isArray(body.antes.tecnicoIds) && { executores: executores(body.antes.tecnicoIds) }) },
+      enviado, await camposDaAtividade(existente, executores([existente.tecnicoId, ...outrosDaVisita.map((o) => o.tecnicoId)])),
+    );
+    if (conferir && conflitos.length) return NextResponse.json(corpoMudou(await quemEditouOs(id, { atividadeId }), conflitos), { status: 409 });
+    for (const campo of intocados) delete body[campo];
+    // Quem executa vai inteiro na tela: a troca que a outra pessoa fez fica inteira
+    if (intocados.includes("executores")) for (const campo of ["tecnicoIds", "responsavelId", "equipeId", "equipeIds"]) delete body[campo];
+  }
   const { status, titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, resumo, prazo } = body;
   // REABRIR OS (19/12): tirar a atividade de Concluída só pelo "Reabrir" (permissão própria, motivo no histórico,
   // descarte do que a conclusão gerou e trava do que já saiu da empresa; POST /api/ordens/[id]/reabrir)
@@ -52,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
   }
   if (prazo !== undefined && prazo !== null && prazo !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(prazo)))
-    return NextResponse.json({ erro: "Prazo inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Prazo inválido. Confira o campo." }, { status: 400 });
 
   // Editar os dados da atividade exige "editar"; quem só pode "concluir" (execução em campo)
   // continua podendo mudar o status e o resumo.
@@ -66,16 +110,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao, classificacaoId].some((v) => v !== undefined);
   if (editandoDados) {
     if (!pode(session.user!.permissoes, "ordens", "editar", session.user!.role))
-      return NextResponse.json({ erro: "Sem permissão para editar a atividade" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para editar a atividade. Fale com o administrador." }, { status: 403 });
     if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
       return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
       return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
-      return NextResponse.json({ erro: "Tipo de OS inválido." }, { status: 400 });
+      return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });
     if (classificacaoId && (typeof classificacaoId !== "string" || !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId }, select: { id: true } }))))
-      return NextResponse.json({ erro: "Classificação inválida." }, { status: 400 });
+      return NextResponse.json({ erro: "Classificação inválida. Atualize a página e tente de novo." }, { status: 400 });
   }
   // Quem executa (o responsável vira o tecnico_id; os demais, atividade_tecnicos). Ao salvar a
   // composição ela é OBRIGATÓRIA — mudar só o status (execução em campo) segue sem exigir nada,
@@ -113,9 +157,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const desligado = await exigirModuloNaApi(empresaId, "retornos");
     if (desligado) return desligado;
     if (!pode(session.user!.permissoes, "retornos", "gerenciar", session.user!.role))
-      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção." }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção. Fale com o administrador." }, { status: 403 });
     const lida = proximaManutencaoSchema.safeParse(body.proximaManutencao);
-    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida." }, { status: 400 });
+    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida. Confira o campo." }, { status: 400 });
     const conferida = await conferirAoConcluir(empresaId, id, lida.data);
     if (!conferida.ok) return NextResponse.json({ erro: conferida.erro }, { status: conferida.status });
     proxima = lida.data;
@@ -152,8 +196,18 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (horarios?.ok && horarios.iniciadaEm !== undefined) data.iniciadaEm = horarios.iniciadaEm;
   if (horarios?.ok && horarios.concluidaEm !== undefined) data.concluidaEm = horarios.concluidaEm;
 
-  const atualizado = await prisma.$transaction(async (tx) => {
-    if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
+  const gravar = () => prisma.$transaction(async (tx) => {
+    if (conferir) {
+      // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
+      await tx.$executeRaw`SELECT id FROM atividades_os WHERE id = ${atividadeId} FOR UPDATE`;
+      const agora = await tx.atividadeOs.findUniqueOrThrow({ where: { id: atividadeId }, select: { atualizadoEm: true } });
+      if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
+    }
+    if (status !== undefined && status !== existente.status) {
+      // A situação só muda a partir da que esta pessoa viu: se o app ou outra pessoa mudou antes, nada é gravado
+      const { count } = await tx.atividadeOs.updateMany({ where: { id: atividadeId, status: existente.status }, data });
+      if (!count) return null;
+    } else if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
     const novos = tecnicos ? await gravarTecnicos(tx, atividadeId, tecnicos) : [];
     // Data mudou: os técnicos da atividade recebem o push (depois da resposta; relê a data gravada)
     if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada, novos));
@@ -162,6 +216,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       include: { tipoOs: { select: { id: true, nome: true, cor: true } }, classificacao: { select: { id: true, nome: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
     });
   });
+  let gravada: Awaited<ReturnType<typeof gravar>>;
+  try { gravada = await gravar(); } catch (e) {
+    if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouOs(id, { atividadeId, desde: existente.atualizadoEm })), { status: 409 });
+    throw e;
+  }
+  if (!gravada) return NextResponse.json({ erro: await fraseSituacaoMudou(atividadeId) }, { status: 409 });
+  const atualizado = gravada;
   const mudouEquipe = !!tecnicos && (
     tecnicos.responsavel !== existente.tecnicoId || tecnicos.equipeId !== existente.equipeId
     || [...tecnicos.outros].sort().join() !== antes.map((a) => a.tecnicoId).sort().join()
@@ -250,8 +311,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
     .catch((e) => { console.error("[retornos] combinar ao concluir", e); return null; });
   const retornoProgramado = combinado?.ok
     ? { dataPrevista: combinado.dataPrevista }
-    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção."} A atividade foi concluída.` };
+    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção. Tente de novo."} A atividade foi concluída.` };
   return NextResponse.json({ ...resposta, retornoProgramado });
+}
+
+/** "A atividade já está Concluída, por outra pessoa. Recarregue a página para continuar." */
+async function fraseSituacaoMudou(atividadeId: string) {
+  const a = await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { status: true } });
+  if (!a) return "Atividade não encontrada. Atualize a página.";
+  const situacao = ROTULO_ESTADO_ATIVIDADE[a.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? a.status;
+  return `A atividade já está ${situacao}, alterada por outra pessoa. Recarregue a página para continuar.`;
 }
 
 /**
@@ -276,7 +345,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
       equipamentos: { where: { feito: true }, select: { id: true }, take: 1 },
     },
   });
-  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
 
   const c = atividade._count;
   if (atividade.status === "CONCLUIDA" || c.respostas || c.respostasEquipamento || c.relatorios || c.checklistRespostas || c.fotosAtendimento || atividade.equipamentos.length) {

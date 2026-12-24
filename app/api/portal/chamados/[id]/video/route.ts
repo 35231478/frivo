@@ -12,8 +12,9 @@ import { criarComArquivo, guardar, respostaDoArquivo } from "@/lib/arquivos/serv
 import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 import { agendarPush, notificarRespostaPortal } from "@/lib/push/eventos";
 import {
-  ENVIO_VALIDO, MARCA_VIDEO, MSG_VIDEO_DESLIGADO, MSG_VIDEO_GRANDE, MSG_VIDEO_TIPO, VIDEO_MAX_BYTES, VIDEO_MAX_PARTES, VIDEO_PARTE_BYTES, tipoDeVideo,
+  ENVIO_VALIDO, MARCA_VIDEO, MSG_VIDEO_DESLIGADO, MSG_VIDEO_GRANDE, MSG_VIDEO_INCOMPLETO, MSG_VIDEO_TIPO, VIDEO_MAX_BYTES, VIDEO_MAX_PARTES, VIDEO_PARTE_BYTES, tipoDeVideo,
 } from "@/lib/portal/video";
+import { abrirEnvio, envioAberto } from "@/lib/portal/limite-video-server";
 
 type Params = { params: Promise<{ id: string }> };
 /** Montar o vídeo (ler as partes, conferir e gravar) leva mais que uma rota comum */
@@ -24,7 +25,7 @@ const erro = (mensagem: string, status: number) => NextResponse.json({ erro: men
 /** O chamado do contato (a mesma regra da página): só OS do cliente da sessão e dentro dos locais dele */
 async function chamadoDoContato(params: Params["params"]) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return { resposta: erro("Não autorizado", 401) };
+  if (!sessao?.user) return { resposta: erro("Sessão encerrada. Entre de novo.", 401) };
   if (sessao.user.trocarSenha) return { resposta: erro(MSG_TROCA_PENDENTE_PORTAL, 403) };
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return { resposta: semModulo };
@@ -33,8 +34,8 @@ async function chamadoDoContato(params: Params["params"]) {
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
-  if (!os) return { resposta: erro("Chamado não encontrado.", 404) };
-  return { os, empresaId, contatoId: sessao.user.id, autor: sessao.user.name?.trim() || sessao.user.clienteNome || "Cliente" };
+  if (!os) return { resposta: erro("Chamado não encontrado. Atualize a página.", 404) };
+  return { os, empresaId, clienteId, contatoId: sessao.user.id, autor: sessao.user.name?.trim() || sessao.user.clienteNome || "Cliente" };
 }
 
 /**
@@ -45,7 +46,7 @@ async function chamadoDoContato(params: Params["params"]) {
 export async function POST(req: NextRequest, { params }: Params) {
   const c = await chamadoDoContato(params);
   if (c.resposta) return c.resposta;
-  const { os, empresaId, contatoId, autor } = c;
+  const { os, empresaId, clienteId, contatoId, autor } = c;
   if (os.status === "CANCELADA") return erro("Este chamado foi cancelado e não recebe vídeo.", 409);
   if (!(await armazenamentoLigado())) return erro(MSG_VIDEO_DESLIGADO, 409);
 
@@ -68,12 +69,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     const bloqueio = await conferirBloqueio("PORTAL_VIDEO", { usuarioId: contatoId });
     if (bloqueio.bloqueado) return erro(`Muitos vídeos em sequência. Tente de novo em ${bloqueio.minutos} min.`, 429);
     await registrarTentativa("PORTAL_VIDEO", { usuarioId: contatoId });
-  }
+    const vaga = await abrirEnvio({ empresaId, clienteId, contatoId, ordemServicoId: os.id, clientId, partes });
+    if (!vaga.ok) return erro(vaga.erro, 429);
+  } else if (!(await envioAberto(clientId, partes))) return NextResponse.json({ erro: MSG_VIDEO_INCOMPLETO, recomecar: true }, { status: 409 });
   if (!(await guardarParte(empresaId, clientId, parte, bytes))) return erro("O vídeo não foi enviado. Tente de novo.", 503);
   if (parte < partes - 1) return NextResponse.json({ recebida: parte });
 
   const video = await juntarPartes(empresaId, clientId, partes);
-  if (!video) return NextResponse.json({ erro: "O vídeo chegou incompleto. Envie de novo.", recomecar: true }, { status: 409 });
+  if (!video) return NextResponse.json({ erro: MSG_VIDEO_INCOMPLETO, recomecar: true }, { status: 409 });
   const tipo = tipoDeVideo(video);
   if (!tipo || video.length > VIDEO_MAX_BYTES) {
     await apagarPartes(empresaId, clientId, partes);
@@ -92,6 +95,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         data: { ordemServicoId: os.id, clientId, nome: nomeSeguro(q.get("nome") || "video.mp4"), tipo, tamanho: video.length, legenda: `Vídeo enviado por ${autor}`.slice(0, 120), conteudo: "", chaveArquivo: g.chave, sha256: g.sha256 },
         select: { id: true },
       });
+      await tx.portalVideoEnvio.updateMany({ where: { clientId }, data: { concluidoEm: new Date() } });
       // Na conversa do chamado: é por ela que o vídeo aparece no sino e na ficha da OS
       await tx.osComentarioExterno.create({
         data: { empresaId, ordemServicoId: os.id, usuarioId: null, autorNome: autor, texto: "Enviou um vídeo.", destinatarios: [], doCliente: true, contatoClienteId: contatoId },

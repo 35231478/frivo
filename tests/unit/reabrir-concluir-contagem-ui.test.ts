@@ -127,9 +127,9 @@ describe("item 4: regras puras da segunda confirmação", () => {
   it("contagem e texto", () => {
     expect(registradosNaVisita([{ feito: true }, { feito: false }, { feito: true }])).toBe(2);
     expect(registradosNaVisita(undefined)).toBe(0);
-    expect(textoRegistrados(1, 6)).toBe("Equipamentos registrados nesta visita: 1 de 6 previstos");
-    expect(textoRegistrados(2, null)).toBe("Equipamentos registrados nesta visita: 2");
-    expect(textoRegistrados(1, 1)).toBe("Equipamentos registrados nesta visita: 1 de 1 previsto");
+    expect(textoRegistrados(1, 6)).toBe("Equipamentos registrados: 1 de 6");
+    expect(textoRegistrados(2, null)).toBe("Equipamentos registrados: 2");
+    expect(textoRegistrados(1, 1)).toBe("Equipamentos registrados: 1 de 1");
   });
   it("quando pedir: previsto acima dos registrados; 'todos' abaixo da unidade (ou sem a lista)", () => {
     expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 6 })).toBe("A OS prevê 6 equipamentos e só 1 foi registrado nesta visita.");
@@ -149,7 +149,7 @@ const SEIS: Eq[] = Array.from({ length: 6 }, (_, i) => ({ id: `u${i}`, titulo: `
 describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
   it("sem previsto e sem 'todos': mostra a contagem e conclui no primeiro toque, como antes", async () => {
     await abrir();
-    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados nesta visita: 2");
+    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados: 2");
     expect(botao().textContent).toBe("Concluir atividade");
     await clicar(botao());
     expect(await concluidas()).toHaveLength(1);
@@ -157,8 +157,13 @@ describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
 
   it("previsto 6, 1 registrado (o caso da OS-4479): pergunta; 'Voltar e registrar' fecha sem concluir; o segundo toque conclui", async () => {
     await abrir(UM, { equipamentosPrevistos: 6 });
-    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados nesta visita: 1 de 6 previstos");
-    await clicar(botao());
+    expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados: 1 de 6");
+    // 23/12 (um dia inteiro): a pergunta empurrava o "Concluir mesmo assim" para fora da tela; o botão volta para a vista
+    const vistos: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { vistos.push(this); };
+    try { await clicar(botao()); } finally { Element.prototype.scrollIntoView = original; }
+    expect(vistos).toEqual([botao()]);
     expect(await concluidas()).toEqual([]);
     expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("A OS prevê 6 equipamentos e só 1 foi registrado nesta visita.");
     expect(botao().textContent).toBe("Concluir mesmo assim");
@@ -210,6 +215,9 @@ describe("app de campo, item 1: o resumo e o local sem registro", () => {
     expect(motivoSegundaConfirmacao({ registrados: 1, semRegistro: 1 })).toBe("1 equipamento deste local está sem registro nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 5 })).toBe("5 equipamentos deste local estão sem registro nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 0 })).toBeNull();
+    // 23/12 (um dia inteiro): o previsto da OS foi atendido: os outros do local não são dela
+    expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 1, semRegistro: 2 })).toBeNull();
+    expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 1, semRegistro: 2, textos: ["todos os aparelhos"], naUnidade: 3 })).toMatch(/pede todos os aparelhos/);
     expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 3, semRegistro: 5 })).toBe("A OS prevê 3 equipamentos e só 1 foi registrado nesta visita.");
   });
 

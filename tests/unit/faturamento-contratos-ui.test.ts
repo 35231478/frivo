@@ -49,7 +49,7 @@ const LINHAS: LinhaFaturamentoContrato[] = [
   linha({ contratoId: "e", previsto: "Sem cobrança neste mês" }),
 ];
 const RESUMO: ResumoFaturamentoContratos = { contratos: { q: 8, v: 7900 }, concluidas: { q: 1, v: 1000 }, andamento: { q: 1, v: 900 }, atencao: { q: 1, v: 1000 } };
-const PERIODO = { tipo: "mes" as const, mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" };
+const PERIODO = { tipo: "mes" as const, mes: "2026-11", de: null, ate: null, ref: null, dias: { de: "2026-11-01", ate: "2026-11-30" }, rotulo: "Novembro de 2026" };
 const sp = (t: string) => t.replace(/ /g, " ");
 const $ = <T extends Element = HTMLElement>(s: string) => caixa.querySelector(s) as T | null;
 const $$ = (s: string) => [...caixa.querySelectorAll(s)];
@@ -137,10 +137,10 @@ describe("Faturamento de contratos", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(avisos.lista[1]).toEqual(["banco fora do ar", "erro"]);
 
-    respostaTentar = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostaTentar = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await act(async () => { tr("c").querySelector<HTMLButtonElement>("[data-tentar]")!.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(avisos.lista[2]).toEqual(["Sem permissão para esta ação", "erro"]);
+    expect(avisos.lista[2]).toEqual(["Sem permissão para esta ação. Fale com o administrador.", "erro"]);
     expect(nav.refresh).toHaveBeenCalledTimes(2); // erro da API não recarrega
   });
 
@@ -160,10 +160,10 @@ describe("Faturamento de contratos", () => {
     act(() => root.unmount());
     root = createRoot(caixa);
     await montar(false, []);
-    // FIN-60: o caminho é um botão para os contratos; a instrução fica na (i)
+    // FIN-60: o caminho é um botão para os contratos, com a instrução numa linha
     expect($("[data-lista-vazia]")!.textContent).toContain("Nenhum contrato com faturamento automático");
     expect($("[data-lista-vazia] [data-abrir-contratos]")!.getAttribute("href")).toBe("/contratos");
-    expect([...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent).join(" ")).toContain("Ligue “Faturamento automático” no contrato");
+    expect($("[data-lista-vazia]")!.textContent).toContain("Ligue Faturamento automático no contrato, em Valores e faturamento.");
   });
 
   it("FIN-61: sem contrato automático, nada de cards zerados; 'Ver medições' é botão", async () => {

@@ -146,13 +146,15 @@ export async function adiarRetorno(
   if (!r) return falha(404, MSG_RETORNO_NAO_ENCONTRADO);
   if (!retornoEmAberto(r.situacao)) return falha(409, MSG_RETORNO_FECHADO);
   if (e.dataPrevista < hoje) return falha(400, MSG_DATA_PASSADA, "dataPrevista");
-  await prisma.retornoProgramado.update({
-    where: { id },
+  // Só o que continua em aberto: a OS criada (ou a desistência) no mesmo instante não volta a "Adiado"
+  const mudou = await prisma.retornoProgramado.updateMany({
+    where: { id, empresaId: autor.empresaId, situacao: abertos },
     data: {
       situacao: "ADIADO", dataPrevista: diaCivil(e.dataPrevista), dataOriginal: r.dataOriginal ?? r.dataPrevista,
       ...(e.observacao?.trim() ? { observacao: e.observacao.trim() } : {}),
     },
   });
+  if (!mudou.count) return falha(409, MSG_RETORNO_FECHADO);
   return { ok: true, dataPrevista: e.dataPrevista };
 }
 
@@ -169,10 +171,12 @@ export async function desistirRetorno(
   const prevista = dataISO(r.dataPrevista)!;
   const novaData = e.avisarDeNovoEmMeses ? dataDoRetorno(prevista < hoje ? hoje : prevista, e.avisarDeNovoEmMeses) : null;
   const novoId = await prisma.$transaction(async (tx) => {
-    await tx.retornoProgramado.update({
-      where: { id },
+    // Dois cliques: só o primeiro fecha, e só ele cria o próximo ciclo
+    const fechou = await tx.retornoProgramado.updateMany({
+      where: { id, empresaId: autor.empresaId, situacao: abertos },
       data: { situacao: "DESISTIU", motivo: e.motivo.trim(), fechadoPorNome: autor.nome, fechadoEm: new Date() },
     });
+    if (!fechou.count) return undefined;
     if (!novaData) return null;
     const novo = await tx.retornoProgramado.create({
       data: {
@@ -184,6 +188,7 @@ export async function desistirRetorno(
     });
     return novo.id;
   });
+  if (novoId === undefined) return falha(409, MSG_RETORNO_FECHADO);
   return { ok: true, novoId, novaData };
 }
 

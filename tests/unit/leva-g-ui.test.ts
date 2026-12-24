@@ -111,18 +111,15 @@ describe("Configurações › Produtos — o Editar pela linha (a gaveta estreit
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes(permissoes as any), children: createElement(TelaProdutos) } as any));
   }
 
-  // Anotações 02/12 (clique = ver, botão = editar): a linha abre a VISUALIZAÇÃO; o lápis (e o "Editar" dela) edita
-  it("quem pode editar: clicar na linha abre a visualização com Editar; o lápis fica na coluna presa à direita", async () => {
+  // Como no Conta Azul: em Produtos o clique na linha já abre para editar
+  it("quem pode editar: clicar na linha abre para editar; o lápis fica na coluna presa à direita", async () => {
     await abrir({ configuracoes: ["visualizar", "gerenciar"] });
     const linha = $('tr[data-linha="p1"]')!;
     expect(linha.hasAttribute("data-abrir")).toBe(true);
     expect(linha.querySelector('[aria-label="Editar Filtro secador"]')!.closest("td")!.hasAttribute("data-grudada")).toBe(true);
     expect($('[role="dialog"]')).toBeNull();
     await clicar(linha.querySelector('[data-celula="nome"]'));
-    expect($('[data-visualizacao-cadastro="p1"]')).toBeTruthy();
-    expect($('[role="dialog"]')!.textContent).not.toContain("Editar Filtro secador");
-    await clicar($("[data-editar-da-visualizacao]"));
-    // a gaveta de edição abre por cima (a da leitura sai com a animação)
+    expect($('[data-visualizacao-cadastro="p1"]')).toBeNull();
     expect($$('[role="dialog"]').at(-1)!.textContent).toContain("Editar Filtro secador");
   });
 
@@ -159,41 +156,43 @@ describe("editor da tabela de preço — sem bloqueio, adicionar em massa", () =
     };
   });
 
-  it("não há mais os botões de bloqueio; filtrar, selecionar todos do filtro, adicionar de uma vez e salvar sem bloqueio", async () => {
+  it("não há mais os botões de bloqueio; abas Todos e Itens adicionados, adicionar e remover, e salvar sem bloqueio", async () => {
     const { EditorTabelaPreco } = await import("@/components/cadastros/editores/editor-tabela-preco");
     const onSalvo = vi.fn();
     await montar(createElement(EditorTabelaPreco, { item: null, aberto: true, onFechar: () => {}, onSalvo } as any));
     const tela = () => document.body.textContent ?? "";
     expect(tela()).not.toMatch(/Preços bloqueados|Preço bloqueado/);
-    expect($$("[data-opcao-catalogo]")).toHaveLength(4);
-    expect(($("[data-adicionar-selecionados]") as HTMLButtonElement).disabled).toBe(true);
-    // Só produtos → selecionar todos (2) → adicionar
+    const linhas = () => $$("[data-item-tabela]").map((e) => e.getAttribute("data-item-tabela"));
+    const botaoTodos = () => $<HTMLButtonElement>("[data-adicionar-todos]")!;
+    expect(linhas()).toEqual(["s1", "s2", "p1", "p2"]);
+    expect($<HTMLButtonElement>("[data-remover-todos]")!.disabled).toBe(true);
+    // Só produtos → Adicionar todos (do filtro)
     const tipo = $<HTMLSelectElement>("[data-filtro-tipo]")!;
     await act(async () => { tipo.value = "PRODUTO"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
-    expect($$("[data-opcao-catalogo]").map((e) => e.getAttribute("data-opcao-catalogo"))).toEqual(["p1", "p2"]);
-    expect(tela()).toContain("Selecionar todos do filtro (2)");
-    await clicar($("[data-selecionar-todos]"));
-    expect($("[data-contagem-selecionados]")!.textContent).toBe("2 selecionados");
-    await clicar($("[data-adicionar-selecionados]"));
-    // Os dois entraram na tabela e saíram da lista de escolha
-    expect(tela()).toContain("Filtro secador");
-    expect(tela()).toContain("Gás R410A");
-    expect($$("[data-opcao-catalogo]")).toHaveLength(0);
-    expect($("[data-contagem-selecionados]")!.textContent).toBe("Nenhum selecionado");
-    // Um serviço pela busca + caixa da linha
+    expect(linhas()).toEqual(["p1", "p2"]);
+    expect(botaoTodos().textContent).toContain("Adicionar todos (2)");
+    await clicar(botaoTodos());
+    expect($$("[data-item-tabela][data-adicionado]")).toHaveLength(2);
+    expect(botaoTodos().disabled).toBe(true);
+    // Um serviço pela pesquisa e o Adicionar da linha
     await act(async () => { tipo.value = "TODOS"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
-    await digitar($('input[aria-label="Filtrar serviços e produtos"]'), "limp01");
-    expect($$("[data-opcao-catalogo]").map((e) => e.getAttribute("data-opcao-catalogo"))).toEqual(["s1"]);
-    await clicar($('[data-opcao-catalogo="s1"] input'));
-    await clicar($("[data-adicionar-selecionados]"));
+    await digitar($("[data-pesquisa-itens]"), "limp01");
+    expect(linhas()).toEqual(["s1"]);
+    await clicar($("[data-adicionar-item=s1]"));
+    // A aba Itens adicionados mostra só os três; Remover todos vale para o filtro e volta atrás com Adicionar
+    await digitar($("[data-pesquisa-itens]"), "");
+    await clicar($('[data-aba="adicionados"]') ?? [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Itens adicionados")));
+    expect(linhas()).toEqual(["p1", "p2", "s1"]);
+    await clicar($("[data-remover-item=p2]"));
+    expect(linhas()).toEqual(["p1", "s1"]);
     // Salvar: nome + itens; o bloqueio vai desligado
     await digitar($('input[placeholder="Ex.: Contrato, Varejo"]'), "Contrato fictício");
     await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Salvar e ativar"));
     const post = chamadas.find((c) => c.url.startsWith("/api/cadastros/tabelas-preco") && c.init?.method === "POST")!;
     const corpo = JSON.parse(String(post.init!.body));
     expect(corpo.precosBloqueados).toBe(false);
-    expect(corpo.itens.map((i: any) => [i.servicoId ?? i.produtoId, i.bloqueado, i.valorFixo])).toEqual([["p1", false, "35"], ["p2", false, "120"], ["s1", false, "200"]]);
+    expect(corpo.itens.map((i: any) => [i.servicoId ?? i.produtoId, i.bloqueado, i.valorFixo])).toEqual([["p1", false, "35,00"], ["s1", false, "200,00"]]);
   });
 });
 
@@ -303,7 +302,7 @@ describe("pronto-janeiro-3: editor da tabela de preço sem o catálogo", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify({ erro: "x" }), { status: String(url).startsWith("/api/cadastros/tabelas-preco") ? 200 : 500, headers: { "Content-Type": "application/json" } })));
     const { EditorTabelaPreco } = await import("@/components/cadastros/editores/editor-tabela-preco");
     await montar(createElement(EditorTabelaPreco, { item: null, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
-    expect($("[data-erro-catalogo]")!.textContent).toBe("Não foi possível carregar o catálogo. Feche e abra a tabela de novo.");
+    expect($("[data-erro-catalogo]")!.textContent).toBe("Não foi possível carregar o catálogo. Tentar de novo");
     expect(document.body.textContent).not.toContain("Nada para adicionar com este filtro");
   });
 });

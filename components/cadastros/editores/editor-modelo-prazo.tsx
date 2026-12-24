@@ -5,6 +5,7 @@ import { corDado } from "@/lib/ui/tokens";
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -138,7 +139,7 @@ export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: 
                 <FormGrid cols={3}>
                   <FormField label="Prazo">
                     <div className="flex gap-1">
-                      <Input type="number" min="0" step="0.5" value={e.valor} onChange={(ev) => patchEtapa(e._id, { valor: Number(ev.target.value) || 0 })} className="flex-1" />
+                      <InputNumero valor={e.valor} onChange={(v) => patchEtapa(e._id, { valor: v ?? 0 })} aria-label="Prazo da etapa" className="flex-1" />
                       <Select value={e.unidade} onChange={(ev) => patchEtapa(e._id, { unidade: ev.target.value as UnidadePrazo })} className="w-28">
                         <option value="minutos">minutos</option>
                         <option value="horas">horas</option>

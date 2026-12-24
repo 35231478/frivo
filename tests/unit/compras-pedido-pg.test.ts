@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     const em = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id });
     expect(em.json).toMatchObject({ ok: true, emailEnviado: true, status: "COTANDO" });
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} — Clima Total` });
+    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} · Clima Total` });
     expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/pedido-compra/${r.json.tokenPublico}`);
     expect(texto(resend.enviados[0].html)).toContain("para cotação (necessário até 05/11/2026)");
     // Já em cotação: não registra STATUS de novo
@@ -364,27 +364,26 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect((await chamar("compras/ultima-compra", "GET", undefined, {}, "?produtoIds=pFiltro")).status).toBe(403);
   });
 
-  it("lista central: status com a data, origem (orçamento dentro da OS mostra a OS), busca e filtro; só a empresa", async () => {
+  it("lista central: a linha da compra, busca e filtro de origem; só a empresa", async () => {
     const r = await chamar("pedidos-compra", "POST", { orcamentoId: "orcNaOs", fornecedorId: "fFrig", itens: [item("Capacitor 35uF")] });
     const { default: Lista } = await import("@/app/(dashboard)/compras/pedidos/page");
     const h = renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({}) }));
-    // Leva 7B: a lista virou a tabela da casa (TabelaPro) — `data-linha` fica no <tr>, e "Comprador"
-    // é coluna oculta por padrão (por isso um "—" só, o do prazo)
+    // A lista como no Conta Azul: número, data da compra, previsão, NF, fornecedor, tipo, valor e tipo de movimento.
+    // Itens, origem, comprador e situação são colunas ocultas por padrão (compras-lista-ui)
     const linha = h.split(`data-linha="${r.json.id}"`)[1].split("</tr>")[0].split(">").slice(1).join(">");
-    expect(texto(linha).replace(/ \)/g, ")")).toContain(`${r.json.numero} Capacitor 35uF (2 un) OS OS-2026-0012 (orçamento ORC-2026-0003) Frigelar — Solicitado desde`);
-    expect(linha).toContain('data-status-pedido="SOLICITADO"');
-    expect(linha).toMatch(/data-status-desde="true">desde \d{2}\/\d{2}\/\d{4}/);
-    expect(h).toContain('href="/compras/pedidos/novo"');
+    expect(texto(linha)).toMatch(new RegExp(`${r.json.numero} \\d{2}/\\d{2}/\\d{4} — — Frigelar Produto — Pedido de compra`));
+    expect(linha).toContain('data-movimento-linha="PEDIDO"');
+    expect(h).toContain('href="/compras/pedidos/novo?movimento=COMPRA"');
     expect(h).not.toContain(`PCI-${ANO}-0050`); // da outra empresa
 
     const busca = renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({ q: "capacitor 35" }) }));
     expect(busca.match(/data-linha="/g)).toHaveLength(1);
     const avulsos = renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({ origem: "AVULSO" }) }));
-    expect(texto(avulsos)).toContain("Avulso — Reposição de estoque");
-    expect(avulsos).not.toContain("OS-2026-0012");
+    expect(avulsos).toContain('data-linha="');
+    expect(avulsos).not.toContain(`data-linha="${r.json.id}"`); // o do orçamento da OS fica fora
 
-    logar(montarPermissoes({ compras: ["visualizar"] }), "uComp"); // sem gerenciar: sem "Novo pedido avulso"
-    expect(renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({}) }))).not.toContain("data-novo-avulso");
+    logar(montarPermissoes({ compras: ["visualizar"] }), "uComp"); // sem gerenciar: sem "Nova compra"
+    expect(renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({}) }))).not.toContain("data-nova-compra");
     logar(montarPermissoes({ compras: ["visualizar"] }), "uComp");
     const { default: Novo } = await import("@/app/(dashboard)/compras/pedidos/novo/page");
     await expect(Novo({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT /sem-permissao");

@@ -5,6 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PageHeader } from "@/components/ui/page-header";
 import { join } from "node:path";
 
 const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -27,11 +30,15 @@ describe("app do gestor: área segura do iPhone", () => {
 
 describe("app do gestor: nada passa da borda", () => {
   it("o cabeçalho das telas de formulário (PageHeader) quebra a linha das ações em vez de empurrá-las para fora", () => {
-    const c = ler("components/ui/page-header.tsx");
-    expect(c).toMatch(/className="flex flex-wrap items-start justify-between/);
+    const html = renderToStaticMarkup(createElement(PageHeader, { title: "Novo orçamento", backHref: "/orcamentos", actions: createElement("button", null, "Criar orçamento") }));
+    const raiz = /^<div class="([^"]*)"/.exec(html)![1].split(" ");
+    expect(raiz).toContain("flex-wrap");
+    expect(raiz).not.toContain("flex-nowrap");
     // as ações não podem ser shrink-0 no celular: era isso que empurrava "Criar orçamento" para fora da tela
-    expect(c).toMatch(/data-acoes-cabecalho className="[^"]*max-sm:w-full sm:shrink-0/);
-    expect(c).not.toMatch(/<div className="flex items-center gap-2 shrink-0">\{actions\}/);
+    const acoes = /data-acoes-cabecalho="[^"]*" class="([^"]*)"/.exec(html)![1].split(" ");
+    expect(acoes).toEqual(expect.arrayContaining(["max-sm:w-full", "sm:shrink-0"]));
+    expect(acoes).not.toContain("shrink-0");
+    expect(acoes).not.toContain("max-sm:shrink-0");
   });
 });
 
@@ -62,7 +69,7 @@ describe("app do gestor: toque de 44 px no topo do celular", () => {
   const CEL = "max-lg:min-w-11 max-lg:min-h-11";
   it("sino, Sair e conversas têm 44 px só abaixo do lg; a lupa (só no celular) usa o touch-target", () => {
     const h = ler("components/layout/header.tsx");
-    expect(h).toMatch(new RegExp(`transition-colors ${CEL}[^"]*"\\s*title="Alertas"`));
+    expect(h).toMatch(new RegExp(`transition-colors ${CEL}[^"]*"\\s*title="Notificações"`));
     expect(h).toMatch(new RegExp(`p-2 rounded-lg ${CEL}[^"]*"\\s*title="Sair" aria-label="Sair"`));
     expect(ler("components/chat/icone-conversas.tsx")).toContain(CEL);
     expect(ler("components/layout/busca-global.tsx")).toMatch(/className="md:hidden p-2 touch-target/);
@@ -71,7 +78,7 @@ describe("app do gestor: toque de 44 px no topo do celular", () => {
 
 describe("app do gestor: Mais filtros no celular", () => {
   it("a lista abre acima da barra de baixo e cabe na tela (antes: 70vh abaixo do botão, até 1074 px numa tela de 844)", () => {
-    const c = ler("components/listagem/barra-filtros.tsx");
+    const c = ler("components/listagem/mais-filtros.tsx");
     expect(c).toMatch(/data-menu-filtros/);
     expect(c).toMatch(/className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-\[70vh\][^"]*max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-\[calc\(4\.5rem\+var\(--area-segura-baixo\)\)\] max-sm:max-h-\[55dvh\]"/);
   });

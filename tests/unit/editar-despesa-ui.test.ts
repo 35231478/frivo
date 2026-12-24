@@ -183,6 +183,9 @@ describe("Nova despesa: Valor a confirmar", () => {
 describe("Editar despesa no formulário comum", () => {
   it("abre com a conta, sem parcelamento, sem Repetir e sem Salvar ▾; grava com PUT e avisa", async () => {
     await editar();
+    // Como no Conta Azul, a descrição e a categoria aparecem como texto; o lápis abre o campo
+    expect(txt($('[data-lapis-fechado="Descrição"]'))).toBe("Aluguel do galpão");
+    await clicar($('[data-lapis="Descrição"]'));
     expect(($('[data-campo-nome="descricao"] input') as HTMLInputElement).value).toBe("Aluguel do galpão");
     expect(txt(campoFornecedor())).toContain("Distribuidora Exemplo");
     expect(($('[data-campo-nome="codigoReferencia"] input') as HTMLInputElement).value).toBe("ALG-12");
@@ -293,6 +296,25 @@ describe("Editar despesa no formulário comum", () => {
     expect($("[data-campo-obra-conta]")).toBeNull();
     await clicar($("[data-salvar]"));
     expect(puts()[0].corpo).not.toHaveProperty("projetoId");
+  });
+
+  it("a conta de um mês fechado avisa ao abrir, com o caminho para reabrir (F5-4)", async () => {
+    await editar({ mesFechado: "2026-11" });
+    expect($("[data-aviso-mes-fechado]")?.textContent).toContain("Novembro de 2026 está fechado");
+    expect($("[data-aviso-mes-fechado] a")?.getAttribute("href")).toBe("/financeiro/fechamento?mes=2026-11");
+  });
+
+  it("F5-5: a conta da despesa de campo mostra o valor parado, com o motivo; o resto continua editável", async () => {
+    await editar({ valorTravado: "O valor vem da despesa de campo. Para mudar, desaprove a despesa na OS." });
+    expect($$("input:disabled").map((i) => i.getAttribute("name") ?? i.id).length).toBe(1);
+    expect(document.body.textContent).toContain("O valor vem da despesa de campo.");
+    await clicar($("[data-salvar]"));
+    expect(puts()).toHaveLength(1);
+  });
+
+  it("mês aberto: sem aviso", async () => {
+    await editar();
+    expect($("[data-aviso-mes-fechado]")).toBeNull();
   });
 });
 

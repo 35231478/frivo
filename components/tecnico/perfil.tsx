@@ -105,7 +105,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto da atividade", fotoOsRemover: "Foto da atividade retirada", fotoOsClassificar: "Classificação das fotos da atividade", fotoOsLegenda: "Legenda da foto da atividade", concluir: "Conclusão da atividade",
   material: "Material usado", materialRemover: "Material excluído", semMaterial: "Não usei material", comentario: "Mensagem do chat", despesa: "Despesa de campo",
-  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", despesaReenviar: "Despesa corrigida e reenviada", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
+  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", despesaReenviar: "Despesa corrigida e reenviada", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", aceiteRecusado: "Cliente não assinou", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Atividade não concluída",
   gravarSerie: "Nº de série gravado no cadastro",
   fotoCadastroEquipamento: "Foto do cadastro do equipamento",
@@ -330,7 +330,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
           {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
           <GrupoApp titulo="Meu trabalho" data-grupo-perfil="trabalho">
-            {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Contagem de estoque" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
+            {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Inventário" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
           </GrupoApp>
 
           <GrupoApp titulo="Conta" data-grupo-perfil="conta">
@@ -430,7 +430,8 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
           </span>
         </div>
         {/* g4-32: sincronizado = uma linha só ("Sincronizado às 17:52"); nos outros estados, o porquê. O plural certo */}
-        {doAparelho.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
+        {/* O motivo das não enviadas está logo abaixo, nesta tela */}
+        {doAparelho.situacao !== "sincronizado" && doAparelho.situacao !== "erro" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
         {totalAEnviar > 0 && <p className="text-sm text-ink" data-total-a-enviar>{totalAEnviar === 1 ? "1 gravação a enviar." : `${totalAEnviar} gravações a enviar.`}</p>}
         {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
         {(esperando.length > 0 || checklist.pendentes > 0) && (

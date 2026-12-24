@@ -41,11 +41,11 @@ vi.mock("@/lib/prisma", async () => {
           contratos: 0,
         },
         responsavelTecnico: null,
-        contatosCliente: [],
+        contatosCliente: [], marcadores: [],
       }),
       orcamento: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, contratante: null, marcadores: [], osGerada: null, ordensServico: [], _count: { produtos: 0 } }),
       ordemServico: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, unidade: null, responsavel: null, atividades: [], medicaoItens: [] }),
-      contrato: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, ordensServico: [], contasReceber: [] }),
+      contrato: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, ordensServico: [], contasReceber: [], reajustes: [] }),
       tabelaPreco: (r, T) => ({ _count: { itens: 0, clientes: T("cliente").filter((c) => c.tabelaPrecoId === r.id).length } }),
       equipe: (r, T) => ({ lider: null, membros: T("tecnico").filter((t) => t.equipeId === r.id), veiculos: [] }),
       tecnico: (r, T) => ({ cargo: T("cargo").find((c) => c.id === r.cargoId) ?? null, perfilAcesso: null }),
@@ -342,7 +342,7 @@ const linhasDe = (h: string, attr: string) => [...h.matchAll(new RegExp(`${attr}
 describe("listas renderizadas no servidor", () => {
   it("Clientes: página 2 de 25, total certo, ordenação, cartões no celular e busca ao vivo (sem formulário)", async () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "pagina=2&por=25");
-    expect(h).toContain("Mostrando <span class=\"font-medium text-ink\">26–50</span> de <span class=\"font-medium text-ink\">60</span> cadastros"); // tela única (22/12)
+    expect(h).toMatch(/data-faixa="true">26 - 50 de 60</); // o rodapé das listas do operacional (#1643)
     expect(linhasDe(h, "data-cartao")).toEqual(Array.from({ length: 25 }, (_, i) => `c${doisDig(i + 26)}`));
     expect(h).not.toContain("<form");
     expect(h).toContain("data-busca");
@@ -355,8 +355,7 @@ describe("listas renderizadas no servidor", () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=11222330");
     expect(linhasDe(h, "data-cartao")).toEqual(["c31"]);
     const v = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=zzz");
-    expect(v).toContain("Nenhum cadastro encontrado");
-    expect(v).toContain("Nada combina com “zzz”");
+    expect(v).toContain("Nenhum resultado para “zzz”.");
     logar(permissoesTotais(), "e2");
     expect(linhasDe(await html(() => import("@/app/(dashboard)/clientes/page"), ""), "data-cartao")).toEqual(["cB"]);
   });
@@ -390,8 +389,7 @@ describe("listas renderizadas no servidor", () => {
     expect(h).toMatch(/data-total-lista[^>]*>130</); // o total no cabeçalho
     expect(h).toContain("Últimos 12 meses");
     const v = await html(() => import("@/app/(dashboard)/ordens/page"), "de=2000-01-01&ate=2000-01-31");
-    expect(v).toContain("Nenhuma OS encontrada");
-    expect(v).toContain("01/01/2000 a 31/01/2000");
+    expect(v).toContain("Nenhuma OS no período (01/01/2000 a 31/01/2000).");
     expect(v).toContain("Pesquisar ordens de serviço");
   });
 
@@ -401,9 +399,8 @@ describe("listas renderizadas no servidor", () => {
     expect(linhasDe(h, "data-cartao")).toHaveLength(30);
   });
 
-  it("Equipes: a lista virou a gaveta de Colaboradores (decisão D19); /equipes redireciona levando a busca", async () => {
-    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "por=25&pagina=2")).rejects.toThrow("REDIRECT /colaboradores?equipes=1");
-    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "q=equipe 1")).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaEquipe=equipe+1");
+  it("Equipes: a lista tem página própria; as abas antigas de pessoas seguem para Colaboradores com a busca", async () => {
+    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "aba=campo&q=ana")).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaPessoa=ana");
     expect(naoGravou()).toBe(true);
   });
 });

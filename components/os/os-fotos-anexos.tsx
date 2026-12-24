@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Wrench, AlertTriangle, X,
+  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Video, Wrench, AlertTriangle, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -13,7 +13,7 @@ import { Lightbox } from "@/components/ui/lightbox";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarDataHora } from "@/lib/utils";
-import { DIAS_ANEXO_EXCLUIDO, MSG_VIDEO, podeVisualizarInline, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
+import { DIAS_ANEXO_EXCLUIDO, podeVisualizarInline } from "@/lib/anexos";
 import { ehVideo } from "@/lib/portal/video";
 import { ehFoto, enviarArquivo, MSG_SEM_CONEXAO_ENVIO } from "@/lib/anexos-enviar";
 import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
@@ -25,16 +25,21 @@ import {
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { Dica } from "@/components/ui/dica";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
-import { RecolhidoFrivo } from "@/components/os/ficha/geral-field";
-import { ANEXOS_MAX, cartoesDeAnexos, filtrarAnexos, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo } from "@/lib/os/ficha/anexos-field";
+import {
+  ANEXOS_MAX, cartoesDeAnexos, contarAnexos, filtrarAnexos, filtrarPorTipo, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo, type FiltroAnexos,
+} from "@/lib/os/ficha/anexos-field";
 import { TITULO_APP } from "@/lib/colaborador/app";
+import { conferirAnexoDaOs, MAX_IMAGEM_VIDEO, MSG_IMAGEM_GRANDE, MSG_VIDEO_NAO_E_FOTO, TEXTO_LIMITES } from "@/lib/os/anexo-tamanho";
+import { enviarAnexoDaOs, novoEnvioDeAnexo, type EnvioDeAnexo } from "@/lib/os/enviar-anexo";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
+const ACCEPT_VIDEO = "video/*,.mp4,.m4v,.mov,.3gp,.webm";
 
 function tamanhoLegivel(b: number) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
-  return `${(b / 1024 / 1024).toFixed(1)} MB`;
+  return `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -61,12 +66,16 @@ function travaExclusao(f: FotoGaleria): string | null {
  * organizadas por EQUIPAMENTO + "Geral da OS". Foto nova exige a referência e a legenda.
  * Documentos (PDF, planilhas...) ficam à parte, sem equipamento. Enviar/excluir: OS › editar.
  */
-export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, aceite }: {
+export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, aceite, relatorios, abrirRelatorios = 0 }: {
   osId: string; galeria: Galeria; onMudou?: (g: Galeria) => void;
-  /** OS igual ao Field (parte 3): a lista de anexos do Field em cima, o resto recolhido embaixo */
+  /** OS igual ao Field: uma lista só de anexos, com os filtros e o "Agrupar por equipamento" */
   field?: boolean;
   /** A assinatura do cliente vira um cartão da lista (field) */
   aceite?: AceiteComAssinatura | null;
+  /** Os relatórios do cliente, no filtro "Relatórios" da lista (field) */
+  relatorios?: React.ReactNode;
+  /** Cada vez que sobe, a lista abre em "Relatórios" (o link e o "Ver relatório" da OS) */
+  abrirRelatorios?: number;
 }) {
   const { pode } = usePermissoes();
   const router = useRouter();
@@ -77,6 +86,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const [lightbox, setLightbox] = useState<{ secao: string; indice: number } | null>(null);
   const [excluidos, setExcluidos] = useState(0);
   const inputDoc = useRef<HTMLInputElement>(null);
+  const inputVideo = useRef<HTMLInputElement>(null);
 
   // A contagem da aba acompanha o que foi enviado/excluído aqui
   const primeira = useRef(true);
@@ -99,7 +109,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!res?.ok) {
       const data = await res?.json().catch(() => null);
       setGaleria((g) => ({ ...g, fotos: g.fotos.map((x) => (x.chave === f.chave ? { ...x, noRelatorio: f.noRelatorio } : x)) }));
-      toast(data?.erro ?? "Não foi possível mudar a foto no relatório.", "erro");
+      toast(data?.erro ?? "Não foi possível mudar a foto no relatório. Tente de novo.", "erro");
     }
   }
 
@@ -113,7 +123,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     const url = f.origem === "ANEXO" ? `/api/ordens/${osId}/anexos/${f.id}` : `/api/ordens/${osId}/fotos/${f.id}?origem=${f.origem}`;
     const res = await fetch(url, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, fotos: g.fotos.filter((x) => x.chave !== f.chave) }));
     setLightbox(null);
     if (f.origem === "ANEXO") setExcluidos((n) => n + 1);
@@ -141,20 +151,36 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     router.refresh();
   }
 
-  const envioDoc = useEnvioAnexos<{ tipo: string; documento: DocumentoGaleria; foto: FotoGaleria }>({
+  // Documento e vídeo: o que parou no meio guarda até onde foi, e "Tentar de novo" continua dali
+  const pelaMetade = useRef(new WeakMap<File, EnvioDeAnexo>());
+  const envioDoc = useEnvioAnexos<{ tipo: string; documento: DocumentoGaleria }>({
     url: `/api/ordens/${osId}/anexos`,
+    conferir: conferirAnexoDaOs,
+    mandar: (arquivo, andamento) => {
+      const e = pelaMetade.current.get(arquivo) ?? novoEnvioDeAnexo(arquivo);
+      pelaMetade.current.set(arquivo, e);
+      return enviarAnexoDaOs(osId, e, andamento);
+    },
     aoEnviar: (d, arquivo) => {
       if (d.tipo !== "documento") return;
-      setGaleria((g) => ({ ...g, documentos: [d.documento, ...g.documentos] }));
-      toast(`Documento “${arquivo.name}” adicionado.`);
+      setGaleria((g) => ({ ...g, documentos: [d.documento, ...g.documentos.filter((x) => x.id !== d.documento.id)] }));
+      toast(`“${arquivo.name}” adicionado.`);
     },
     aoTerminar: (n) => { if (n) router.refresh(); },
   });
-  function enviarDocumento(e: React.ChangeEvent<HTMLInputElement>) {
+  function escolherAnexos(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = [...(e.target.files ?? [])];
     e.target.value = "";
     void envioDoc.enviar(arquivos);
   }
+  // Os campos de arquivo e o andamento, nos dois desenhos da aba
+  const envioDeAnexo = podeEditar ? (
+    <>
+      <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={escolherAnexos} className="hidden" aria-label="Arquivo do documento" />
+      <input ref={inputVideo} type="file" multiple accept={ACCEPT_VIDEO} onChange={escolherAnexos} className="hidden" aria-label="Arquivo do vídeo" />
+      <SituacaoDoEnvio envio={envioDoc} />
+    </>
+  ) : null;
 
   const cabecalho = (
     <>
@@ -176,11 +202,13 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
             <Button variant="secondary" onClick={() => inputDoc.current?.click()} loading={envioDoc.enviando} data-adicionar-documento>
               <Upload className="w-4 h-4" aria-hidden="true" /> Adicionar anexo
             </Button>
-            <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
+            <Button variant="secondary" onClick={() => inputVideo.current?.click()} disabled={envioDoc.enviando} data-adicionar-video>
+              <Video className="w-4 h-4" aria-hidden="true" /> Adicionar vídeo
+            </Button>
           </div>
         )}
       </div>
-
+      {envioDeAnexo}
     </>
   );
   const corpo = (
@@ -206,15 +234,12 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
           <span className="text-xs text-ink-muted">({galeria.documentos.length})</span>
         </div>
         {galeria.documentos.length === 0 ? (
-          <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-4 flex items-center gap-2" data-documentos-vazio>
-            <Paperclip className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-            Nenhum documento. Laudos, ART, notas e planilhas (PDF, DOC, XLS) entram aqui — sem precisar de equipamento.
-          </p>
+          <PrimeiraVez compacto frase="Nenhum documento nesta OS." texto="Laudos, ART, notas e planilhas (PDF, DOC, XLS) entram aqui, sem precisar de equipamento." data-documentos-vazio />
         ) : (
           <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
             {galeria.documentos.map((d) => (
               <li key={d.id} className="flex items-center gap-3 px-3 py-2.5" data-documento={d.id}>
-                <FileText className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" />
+                {ehVideo(d.tipo) ? <Video className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" /> : <FileText className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" />}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-ink truncate">{d.nome}</p>
                   <p className="text-xs text-ink-muted truncate">{[d.legenda, tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ")}</p>
@@ -277,20 +302,16 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     </>
   );
 
-  // OS igual ao Field (parte 3): a lista do Field em cima; as fotos por equipamento (legenda, relatório do cliente,
-  // excluir) e os documentos ficam embaixo, recolhidos
+  // OS igual ao Field: UMA lista só (decisão de 23/12). Cada foto aparece num lugar, com a legenda, "No relatório" e excluir
+  // no próprio cartão; "Agrupar por equipamento" mostra as mesmas fotos separadas
   if (field) return (
     <div className="space-y-4" data-fotos-anexos data-anexos-field>
-      <ListaDeAnexos galeria={galeria} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={envioDoc.enviando}
-        onFoto={() => setEnviarFoto({ referencia: "" })} onDocumento={() => inputDoc.current?.click()}
-        onAbrirFoto={(f) => { const s = secoes.find((x) => x.fotos.some((y) => y.chave === f.chave)); if (s) setLightbox({ secao: s.chave, indice: s.fotos.findIndex((y) => y.chave === f.chave) }); }} />
-      <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
-      {podeEditar && <SituacaoDoEnvio envio={envioDoc} />}
+      <ListaDeAnexos galeria={galeria} secoes={secoes} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={envioDoc.enviando} envio={envioDeAnexo}
+        relatorios={relatorios} abrirRelatorios={abrirRelatorios}
+        onFoto={(referencia) => setEnviarFoto({ referencia })} onDocumento={() => inputDoc.current?.click()} onVideo={() => inputVideo.current?.click()}
+        onAbrirFoto={(f) => { const s = secoes.find((x) => x.fotos.some((y) => y.chave === f.chave)); if (s) setLightbox({ secao: s.chave, indice: s.fotos.findIndex((y) => y.chave === f.chave) }); }}
+        onExcluirDocumento={excluirDocumento} onExcluir={excluirFoto} onEditarLegenda={setLegendaDe} onNoRelatorio={marcarNoRelatorio} />
       {podeEditar && <AnexosExcluidos origem="OS" donoId={osId} versao={excluidos} aoRecuperar={recuperado} />}
-      <RecolhidoFrivo titulo="Fotos por equipamento e documentos" dados="anexos-por-equipamento"
-        resumo={`${plural(total, "foto", "fotos")} · ${plural(galeria.documentos.length, "documento", "documentos")} · legenda e relatório do cliente`}>
-        {corpo}
-      </RecolhidoFrivo>
       {modais}
     </div>
   );
@@ -298,7 +319,6 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   return (
     <div className="space-y-6" data-fotos-anexos>
       {cabecalho}
-      {podeEditar && <SituacaoDoEnvio envio={envioDoc} />}
       {podeEditar && <AnexosExcluidos origem="OS" donoId={osId} versao={excluidos} aoRecuperar={recuperado} />}
       {corpo}
       {modais}
@@ -306,10 +326,13 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   );
 }
 
+interface AcoesDaFoto {
+  onExcluir: (f: FotoGaleria) => void; onEditarLegenda: (f: FotoGaleria) => void; onNoRelatorio: (f: FotoGaleria, noRelatorio: boolean) => void;
+}
+
 function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onEditarLegenda, onNoRelatorio }: {
-  secao: SecaoGaleria; podeEditar: boolean; onAbrir: (i: number) => void; onAdicionar: () => void; onExcluir: (f: FotoGaleria) => void;
-  onEditarLegenda: (f: FotoGaleria) => void; onNoRelatorio: (f: FotoGaleria, noRelatorio: boolean) => void;
-}) {
+  secao: SecaoGaleria; podeEditar: boolean; onAbrir: (i: number) => void; onAdicionar: () => void;
+} & AcoesDaFoto) {
   const Icone = s.geral ? LayoutGrid : Wrench;
   const idTitulo = `secao-fotos-${s.chave}`;
   return (
@@ -330,56 +353,69 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
         )}
       </div>
       {s.fotos.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-ink-subtle" data-secao-vazia>
-          {s.geral ? "Nenhuma foto geral (fachada, quadro elétrico, área de trabalho…)." : "Nenhuma foto deste equipamento ainda."}
-        </p>
+        <PrimeiraVez compacto frase={s.geral ? "Nenhuma foto geral." : "Nenhuma foto deste equipamento."} texto={s.geral ? "Fachada, quadro elétrico, área de trabalho." : undefined} data-secao-vazia />
       ) : (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 p-3 sm:p-4">
-          {s.fotos.map((f, i) => {
-            const origem = origemFoto(f);
-            const trava = travaExclusao(f);
-            return (
-              <li key={f.chave} className="relative flex flex-col rounded-lg border border-surface-border overflow-hidden bg-white" data-foto={f.chave}>
-                <button type="button" onClick={() => onAbrir(i)} className="relative block aspect-[4/3] bg-surface-page focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
-                  aria-label={`Ampliar foto: ${f.legenda}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
-                  {/* Embaixo à esquerda: em cima à direita fica o botão de excluir, e "App do colaborador" não cabe ao lado dele */}
-                  <span className={cn(origem.classe, "absolute left-1.5 bottom-1.5 max-w-[calc(100%-0.75rem)] truncate shadow-sm")} data-origem-foto>{origem.rotulo}</span>
-                </button>
-                <div className="p-2 space-y-0.5 min-w-0">
-                  <div className="flex items-start gap-1">
-                    <p className="flex-1 min-w-0 text-sm font-medium text-ink leading-snug line-clamp-2" title={f.legenda} data-legenda>{f.legenda}</p>
-                    {podeEditar && (
-                      // A legenda se corrige sempre (é o texto do relatório); fica no histórico da OS, com a de antes
-                      <button type="button" onClick={() => onEditarLegenda(f)} title="Editar legenda" aria-label={`Editar legenda: ${f.legenda}`} data-editar-legenda
-                        className="shrink-0 -mr-1 -mt-0.5 rounded-md p-1 text-ink-subtle hover:text-acento hover:bg-surface-alt">
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  {f.atividade && <p className="text-xs text-ink-muted truncate" title={f.atividade.titulo}>{f.atividade.titulo}</p>}
-                  <p className="text-[11px] text-ink-subtle truncate" title={quemQuando(f)}>{quemQuando(f)}</p>
-                  {/* T2 (20): a foto que o técnico escolheu da galeria do celular, com a data em que foi tirada (a linha
-                      quebra antes da data, sem cortar) */}
-                  {f.galeria && <LinhaDaGaleria tiradaEm={f.galeria.tiradaEm} className="text-[11px]" />}
-                  {f.noRelatorio !== undefined && <NoRelatorio foto={f} podeEditar={podeEditar} onMudar={(v) => onNoRelatorio(f, v)} />}
-                </div>
-                {podeEditar && (
-                  <button
-                    type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
-                    aria-label={trava ? `Exclusão de “${f.legenda}” não permitida: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
-                    className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
+          {s.fotos.map((f, i) => (
+            <li key={f.chave} className="flex">
+              <CartaoFoto foto={f} podeEditar={podeEditar} onAbrir={() => onAbrir(i)} onExcluir={onExcluir} onEditarLegenda={onEditarLegenda} onNoRelatorio={onNoRelatorio} />
+            </li>
+          ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * O cartão da foto, o mesmo na lista e no agrupado por equipamento: a imagem que amplia, a origem, a legenda (com o lápis),
+ * a atividade, quem e quando, "No relatório" e excluir.
+ */
+function CartaoFoto({ foto: f, equipamento, podeEditar, onAbrir, onExcluir, onEditarLegenda, onNoRelatorio }: {
+  foto: FotoGaleria; podeEditar: boolean; onAbrir: () => void;
+  /** De que equipamento é a foto, na lista única (no agrupado, o título da seção já diz) */
+  equipamento?: string | null;
+} & AcoesDaFoto) {
+  const origem = origemFoto(f);
+  const trava = travaExclusao(f);
+  return (
+    <div className="relative flex w-full min-w-0 flex-col rounded-lg border border-surface-border overflow-hidden bg-white" data-foto={f.chave} data-cartao-anexo="foto">
+      <button type="button" onClick={onAbrir} className="relative block aspect-[4/3] bg-surface-page focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
+        aria-label={`Ampliar foto: ${[f.legenda, equipamento].filter(Boolean).join(", ")}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
+        {/* Embaixo à esquerda: em cima à direita fica o botão de excluir, e "App do colaborador" não cabe ao lado dele */}
+        <span className={cn(origem.classe, "absolute left-1.5 bottom-1.5 max-w-[calc(100%-0.75rem)] truncate shadow-sm")} data-origem-foto>{origem.rotulo}</span>
+      </button>
+      <div className="p-2 space-y-0.5 min-w-0">
+        <div className="flex items-start gap-1">
+          <p className="flex-1 min-w-0 text-sm font-medium text-ink leading-snug line-clamp-2" title={f.legenda} data-legenda>{f.legenda || <span className="text-ink-subtle">Sem título</span>}</p>
+          {podeEditar && (
+            // A legenda se corrige sempre (é o texto do relatório); fica no histórico da OS, com a de antes
+            <button type="button" onClick={() => onEditarLegenda(f)} title="Editar legenda" aria-label={`Editar legenda: ${f.legenda}`} data-editar-legenda
+              className="shrink-0 -mr-1 -mt-0.5 rounded-md p-1 text-ink-subtle hover:text-acento hover:bg-surface-alt">
+              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {equipamento && <p className="text-xs text-ink truncate" title={equipamento} data-equipamento-anexo>{equipamento}</p>}
+        {f.atividade && <p className="text-xs text-ink-muted truncate" title={f.atividade.titulo}>{f.atividade.titulo}</p>}
+        <p className="text-[11px] text-ink-subtle truncate" title={quemQuando(f)}>{quemQuando(f)}</p>
+        {/* T2 (20): a foto que o técnico escolheu da galeria do celular, com a data em que foi tirada (a linha
+            quebra antes da data, sem cortar) */}
+        {f.galeria && <LinhaDaGaleria tiradaEm={f.galeria.tiradaEm} className="text-[11px]" />}
+        {f.noRelatorio !== undefined && <NoRelatorio foto={f} podeEditar={podeEditar} onMudar={(v) => onNoRelatorio(f, v)} />}
+      </div>
+      {podeEditar && (
+        <button
+          type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
+          aria-label={trava ? `Exclusão de “${f.legenda}” não permitida: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
+          className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
+        >
+          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -425,7 +461,8 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
     const novas: FotoEscolhida[] = [], recusadas: string[] = [];
     const { reduzirImagem, mensagemDaFoto, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
     for (const f of arquivos) {
-      if (!(await ehFoto(f))) { recusadas.push(`“${f.name}”: ${f.type.startsWith("video/") ? MSG_VIDEO : "não é imagem (JPG, PNG, WEBP ou HEIC)."}`); continue; }
+      if (!(await ehFoto(f))) { recusadas.push(`“${f.name}”: ${f.type.startsWith("video/") ? MSG_VIDEO_NAO_E_FOTO : "não é imagem (JPG, PNG, WEBP ou HEIC)."}`); continue; }
+      if (f.size > MAX_IMAGEM_VIDEO) { recusadas.push(`“${f.name}”: ${MSG_IMAGEM_GRANDE}`); continue; }
       try { novas.push({ nome: f.name, dataUrl: (await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl }); }
       catch (x) { recusadas.push(`“${f.name}”: ${mensagemDaFoto(x)}`); }
     }
@@ -448,7 +485,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
       if (motivo === MSG_SEM_CONEXAO_ENVIO) { restam.push(img); continue; }
       const r = await enviarArquivo(`/api/ordens/${osId}/anexos`, dataUrlParaArquivo(img.dataUrl, nomeArquivoFoto(legenda, `${Date.now().toString(36)}${i || ""}`)), { referencia, legenda: legenda.trim() });
       if (r.ok && r.dados.tipo === "foto") enviadas.push(r.dados.foto);
-      else { restam.push(img); motivo = r.ok ? "Não foi possível enviar a foto." : r.erro; }
+      else { restam.push(img); motivo = r.ok ? "Não foi possível enviar a foto. Tente de novo." : r.erro; }
     }
     setEnviando(0);
     if (enviadas.length) onEnviadas(enviadas, !restam.length);
@@ -553,7 +590,7 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
     }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setSalvando(null);
-    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda."); return; }
+    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda. Tente de novo."); return; }
     onSalva(data.legenda);
     toast(qual === "restaurar" ? "Legenda do sistema restaurada." : "Legenda atualizada.");
   }
@@ -599,28 +636,61 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
 
 
 /**
- * OS igual ao Field (parte 3): "Lista de anexos (n/20)", a busca e "Adicionar anexo" (foto do serviço, com o equipamento
- * e a legenda, ou documento); a faixa com o limite e os tamanhos; a grade de cartões com a imagem, o título ("Sem
- * título" quando não tem) e a data. O contador não trava.
+ * OS igual ao Field: "Lista de anexos (n/20)", a busca e "Adicionar anexo" (foto do serviço, com o equipamento e a legenda,
+ * documento ou vídeo); a faixa com o limite e os tamanhos; os filtros Todos, Fotos, Documentos e Relatórios, com quantos
+ * há; e a grade. "Agrupar por equipamento" troca a grade pelas seções. O contador não trava.
  */
-function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDocumento, onAbrirFoto }: {
-  galeria: Galeria; aceite: AceiteComAssinatura | null; podeEditar: boolean; enviandoDoc: boolean;
-  onFoto: () => void; onDocumento: () => void; onAbrirFoto: (f: FotoGaleria) => void;
-}) {
+function ListaDeAnexos({ galeria, secoes, aceite, podeEditar, enviandoDoc, onFoto, onDocumento, onVideo, onAbrirFoto, envio, relatorios, abrirRelatorios, onExcluirDocumento, ...acoes }: {
+  galeria: Galeria; secoes: SecaoGaleria[]; aceite: AceiteComAssinatura | null; podeEditar: boolean; enviandoDoc: boolean;
+  onFoto: (referencia: string) => void; onDocumento: () => void; onVideo: () => void; onAbrirFoto: (f: FotoGaleria) => void;
+  onExcluirDocumento: (d: DocumentoGaleria) => void;
+  /** O andamento e o erro do envio, no alto da lista */
+  envio: React.ReactNode;
+  relatorios?: React.ReactNode;
+  abrirRelatorios: number;
+} & AcoesDaFoto) {
   const [busca, setBusca] = useState("");
   const [menu, setMenu] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroAnexos>(abrirRelatorios > 0 ? "relatorios" : "todos");
+  const [agrupar, setAgrupar] = useState(false);
+  useEffect(() => { if (abrirRelatorios > 0) setFiltro("relatorios"); }, [abrirRelatorios]);
   const cartoes = useMemo(() => cartoesDeAnexos(galeria, aceite), [galeria, aceite]);
-  const visiveis = filtrarAnexos(cartoes, busca);
+  const conta = contarAnexos(cartoes);
+  const visiveis = filtrarAnexos(filtrarPorTipo(cartoes, filtro), busca);
   const n = totalDeAnexos(galeria, aceite);
-  const lotes = useLotes(visiveis.length, busca, { tamanho: LOTE_ANEXOS });
+  const lotes = useLotes(visiveis.length, `${filtro}|${busca}`, { tamanho: LOTE_ANEXOS });
+  const porEquipamento = agrupar && (filtro === "todos" || filtro === "fotos");
+  const chavesVisiveis = new Set(visiveis.map((c) => c.chave));
+  const semFoto = visiveis.filter((c) => !c.foto);
+  // OS grande: 25 equipamentos por vez (200 seções com fotos travavam a aba)
+  const grupos = porEquipamento ? secoes.map((s) => ({ ...s, fotos: s.fotos.filter((f) => chavesVisiveis.has(f.chave)) })).filter((s) => !busca.trim() || s.fotos.length) : [];
+  const lotesGrupos = useLotes(grupos.length, busca);
+  const filtros: { id: FiltroAnexos; rotulo: string }[] = [
+    { id: "todos", rotulo: `Todos (${conta.todos})` }, { id: "fotos", rotulo: `Fotos (${conta.fotos})` }, { id: "documentos", rotulo: `Documentos (${conta.documentos})` },
+    ...(relatorios ? [{ id: "relatorios" as const, rotulo: "Relatórios" }] : []),
+  ];
+  const itemMenu = "w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2";
+  const grade = (lista: CartaoAnexo[]) => (
+    <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4" data-grade-anexos>
+      {lista.map((c) => (
+        <li key={c.chave} className="flex">
+          {c.foto
+            ? <CartaoFoto foto={c.foto} equipamento={c.equipamento} podeEditar={podeEditar} onAbrir={() => onAbrirFoto(c.foto!)} {...acoes} />
+            : <CartaoDeAnexo c={c} podeEditar={podeEditar} onExcluir={onExcluirDocumento} />}
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <section className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-4" data-lista-anexos>
+    <section className="bg-white rounded-card border border-surface-border shadow-card p-4 sm:p-5 space-y-4" data-lista-anexos>
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <h2 className="text-lg font-semibold text-ink flex-1" data-titulo-anexos>{tituloAnexos(n)}</h2>
-        <div className="relative sm:w-64">
-          <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar anexo" className="pl-9" data-busca-anexos />
-        </div>
+        {filtro !== "relatorios" && (
+          <div className="relative sm:w-64">
+            <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
+            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar anexo" className="pl-9" data-busca-anexos />
+          </div>
+        )}
         {podeEditar && (
           <div className="relative">
             <Button onClick={() => setMenu((m) => !m)} loading={enviandoDoc} aria-expanded={menu} aria-haspopup="menu" data-adicionar-anexo className="w-full sm:w-auto">
@@ -628,28 +698,45 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
             </Button>
             {menu && (
               <div role="menu" className="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-surface-border bg-white shadow-card py-1" data-menu-adicionar-anexo>
-                <button type="button" role="menuitem" onClick={() => { setMenu(false); onFoto(); }} data-adicionar-foto
-                  className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2"><Camera className="w-4 h-4 text-ink-subtle" aria-hidden /> Foto do serviço</button>
-                <button type="button" role="menuitem" onClick={() => { setMenu(false); onDocumento(); }} data-adicionar-documento
-                  className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2"><Upload className="w-4 h-4 text-ink-subtle" aria-hidden /> Documento (PDF, DOC, XLS)</button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); onFoto(""); }} data-adicionar-foto className={itemMenu}><Camera className="w-4 h-4 text-ink-subtle" aria-hidden /> Foto do serviço</button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); onDocumento(); }} data-adicionar-documento className={itemMenu}><Upload className="w-4 h-4 text-ink-subtle" aria-hidden /> Documento (PDF, DOC, XLS)</button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); onVideo(); }} data-adicionar-video className={itemMenu}><Video className="w-4 h-4 text-ink-subtle" aria-hidden /> Vídeo</button>
               </div>
             )}
           </div>
         )}
       </div>
       <p className="rounded-lg bg-acento-claro text-acento text-sm px-4 py-3" data-limite-anexos>
-        Até {ANEXOS_MAX} anexos por OS. Fotos (JPG, PNG, WEBP ou HEIC) e documentos (PDF, DOC ou XLS) de até {ROTULO_LIMITE_ANEXO}.
+        Até {ANEXOS_MAX} anexos por OS. {TEXTO_LIMITES}
       </p>
-      {visiveis.length === 0 ? (
-        <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-anexos-vazio>
-          {cartoes.length ? "Nenhum anexo com essa busca." : "Nenhum anexo nesta OS. As fotos da execução entram aqui sozinhas."}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4" data-grade-anexos>
-          {visiveis.slice(0, lotes.mostrados).map((c) => <li key={c.chave}><CartaoDeAnexo c={c} onAbrirFoto={onAbrirFoto} /></li>)}
-        </ul>
-      )}
-      <VerMaisLote {...lotes} />
+      {envio}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div role="group" aria-label="Filtrar os anexos" className="flex flex-wrap gap-2" data-filtros-anexos>
+          {filtros.map((f) => (
+            <button key={f.id} type="button" onClick={() => setFiltro(f.id)} aria-pressed={filtro === f.id} data-filtro-anexo={f.id}
+              className={cn("h-9 rounded-full border px-3 text-sm", filtro === f.id ? "border-acento bg-acento-claro font-semibold text-acento" : "border-surface-border bg-white text-ink hover:bg-surface-page")}>{f.rotulo}</button>
+          ))}
+        </div>
+        {(filtro === "todos" || filtro === "fotos") && (
+          <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer sm:ml-auto">
+            <input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} className="w-4 h-4 accent-acento" data-agrupar-anexos /> Agrupar por equipamento
+          </label>
+        )}
+      </div>
+      {filtro === "relatorios" ? <section data-secao-relatorios>{relatorios}</section>
+        : porEquipamento ? (
+          <div className="space-y-4" data-anexos-por-equipamento>
+            {grupos.slice(0, lotesGrupos.mostrados).map((s) => (
+              <SecaoFotos key={s.chave} secao={s} podeEditar={podeEditar} onAbrir={(i) => onAbrirFoto(s.fotos[i])} onAdicionar={() => onFoto(s.chave)} {...acoes} />
+            ))}
+            <VerMaisLote {...lotesGrupos} />
+            {semFoto.length > 0 && <div className="space-y-3"><h4 className="text-sm font-semibold text-ink">Documentos</h4>{grade(semFoto)}</div>}
+          </div>
+        ) : visiveis.length === 0 ? (
+          cartoes.length
+            ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); setFiltro("todos"); }} data-anexos-vazio />
+            : <PrimeiraVez frase="Nenhum anexo nesta OS." texto="As fotos da execução entram aqui sozinhas." data-anexos-vazio />
+        ) : <>{grade(visiveis.slice(0, lotes.mostrados))}<VerMaisLote {...lotes} /></>}
     </section>
   );
 }
@@ -657,27 +744,36 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
 /** Múltiplo de 2, 3 e 4 colunas: a última linha da grade fica completa */
 const LOTE_ANEXOS = 24;
 
-function CartaoDeAnexo({ c, onAbrirFoto }: { c: CartaoAnexo; onAbrirFoto: (f: FotoGaleria) => void }) {
-  const miolo = (
-    <>
-      <div className={cn("aspect-[4/3] flex items-center justify-center overflow-hidden rounded-t-card", c.tipo === "assinatura" ? "bg-white" : "bg-surface-page")}>
-        {c.imagem
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={c.imagem} alt="" className={cn("w-full h-full", c.tipo === "assinatura" ? "object-contain p-3" : "object-cover")} loading="lazy" />
-          : <FileText className="w-10 h-10 text-ink-subtle" aria-hidden />}
-      </div>
-      <div className="px-3 py-2.5 border-t border-surface-border text-left">
-        <p className={cn("text-sm font-semibold truncate", c.titulo ? "text-ink" : "text-ink-subtle")} title={c.titulo || undefined}>{c.titulo || "Sem título"}</p>
-        {c.equipamento && <p className="text-xs text-ink truncate" title={c.equipamento} data-equipamento-anexo>{c.equipamento}</p>}
-        <p className="text-xs text-ink-muted">{c.em ? formatarDataHora(c.em) : "—"}</p>
-      </div>
-    </>
+/** O cartão do documento, do vídeo ou da assinatura: abrir pela imagem; baixar e excluir embaixo */
+function CartaoDeAnexo({ c, podeEditar, onExcluir }: { c: CartaoAnexo; podeEditar: boolean; onExcluir: (d: DocumentoGaleria) => void }) {
+  const d = c.documento;
+  const video = !!d && ehVideo(d.tipo);
+  const imagem = (
+    <div className={cn("aspect-[4/3] flex items-center justify-center overflow-hidden", c.tipo === "assinatura" ? "bg-white" : "bg-surface-page")}>
+      {c.imagem
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={c.imagem} alt="" className={cn("w-full h-full", c.tipo === "assinatura" ? "object-contain p-3" : "object-cover")} loading="lazy" />
+        : video ? <Video className="w-10 h-10 text-ink-subtle" aria-hidden data-cartao-video /> : <FileText className="w-10 h-10 text-ink-subtle" aria-hidden />}
+    </div>
   );
-  const classe = "block w-full rounded-card border border-surface-border bg-white hover:border-acento/50 overflow-hidden";
-  if (c.foto) {
-    const foto = c.foto;
-    return <button type="button" onClick={() => onAbrirFoto(foto)} className={classe} data-cartao-anexo="foto" aria-label={`Abrir ${[c.titulo || "a foto", c.equipamento].filter(Boolean).join(", ")}`}>{miolo}</button>;
-  }
-  if (c.documento) return <a href={c.src ?? undefined} target="_blank" rel="noreferrer" className={classe} data-cartao-anexo="documento">{miolo}</a>;
-  return <div className={classe} data-cartao-anexo="assinatura">{miolo}</div>;
+  return (
+    <div className="flex w-full min-w-0 flex-col rounded-lg border border-surface-border overflow-hidden bg-white" data-cartao-anexo={c.tipo} data-documento={d?.id}>
+      {d && (podeVisualizarInline(d.tipo) || video)
+        ? <a href={d.src} target="_blank" rel="noreferrer" aria-label={`Ver ${d.nome}`} title="Ver" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-acento">{imagem}</a>
+        : d ? <a href={d.baixar} download={d.nome} aria-label={`Baixar ${d.nome}`} title="Baixar" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-acento">{imagem}</a> : imagem}
+      <div className="flex flex-1 items-start gap-1 border-t border-surface-border p-2">
+        <div className="min-w-0 flex-1">
+          <p className={cn("text-sm font-medium truncate", c.titulo ? "text-ink" : "text-ink-subtle")} title={c.titulo || undefined}>{c.titulo || "Sem título"}</p>
+          <p className="text-[11px] text-ink-subtle truncate" title={d ? quemQuando(d) : undefined}>{d ? [tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ") : c.em ? formatarDataHora(c.em) : "—"}</p>
+        </div>
+        {d && (
+          <span className="flex shrink-0">
+            <a href={d.baixar} download={d.nome} aria-label={`Baixar o arquivo ${d.nome}`} title="Baixar" className="p-1.5 rounded-md text-ink-muted hover:text-acento hover:bg-surface-page"><Download className="w-4 h-4" aria-hidden /></a>
+            {podeEditar && <button type="button" onClick={() => onExcluir(d)} aria-label={`Excluir ${d.nome}`} title="Excluir" data-excluir-documento
+              className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro"><Trash2 className="w-4 h-4" aria-hidden /></button>}
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }

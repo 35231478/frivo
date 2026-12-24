@@ -8,6 +8,7 @@
  * ponderada pelo peso das etapas (ou o ajuste manual da obra).
  */
 import { z } from "zod";
+import { chaveDiaCivil } from "@/lib/fuso";
 
 /* ───────── datas (dias civis "AAAA-MM-DD"; hoje é o dia de Brasília) ───────── */
 
@@ -19,8 +20,9 @@ export function dataISO(d: Date | string | null | undefined): string | null {
   if (typeof d === "string") return d.slice(0, 10);
   return d.toISOString().slice(0, 10);
 }
+/** "dd/mm/aaaa": o dia civil como está; o instante (assinatura, envio, documento), no dia de Brasília */
 export function dataBR(d: Date | string | null | undefined): string {
-  const iso = dataISO(d);
+  const iso = d && !(typeof d === "string" && d.length <= 10) ? chaveDiaCivil(d) : dataISO(d);
   if (!iso) return "—";
   const [a, m, dia] = iso.split("-");
   return `${dia}/${m}/${a}`;
@@ -54,6 +56,10 @@ export const labelSituacao = (s: string) => (ehSituacao(s) ? LABEL_SITUACAO[s] :
 /** A obra está andando (conta prazo e atraso): aprovada, em execução ou pausada */
 export const SITUACOES_EM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO", "PAUSADO"];
 /** Situações em que a obra terminou (não atrasa mais) */
+/** Cancelar ou inativar a obra não mexe nas contas dela: quem confirma sabe antes */
+export const avisoContasDaObra = (n: number) => n === 1
+  ? "1 conta a receber em aberto continua no Financeiro. Cancele a conta lá se não vai cobrar."
+  : `${n} contas a receber em aberto continuam no Financeiro. Cancele as contas lá se não vai cobrar.`;
 export const SITUACOES_FINAIS: readonly Situacao[] = ["ENTREGUE", "ENCERRADO", "CANCELADO"];
 /** Mudar para estas pede o motivo (fica na obra e na trilha) */
 export const SITUACOES_COM_MOTIVO: readonly Situacao[] = ["PAUSADO", "CANCELADO"];
@@ -186,7 +192,7 @@ export const MSG_TITULO = "Informe o título.";
 export const MSG_CLIENTE = "Escolha o cliente.";
 export const MSG_VALOR = "Valor inválido.";
 /** PRJ-09: a obra que nasce do orçamento aprovado (Gerar obra) */
-export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado.";
+export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado. Atualize a página.";
 export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera obra.";
 export const MSG_ORCAMENTO_OUTRO_CLIENTE = "O orçamento é de outro cliente.";
 export const msgOrcamentoJaTemObra = (numero: string) => `Este orçamento já gerou a obra ${numero}.`;
@@ -382,11 +388,6 @@ export const ROTULO_EM_ANDAMENTO = "Em andamento (aprovada, em execução ou pau
 /** Algum filtro ligado; `outrosFiltros`: os que a página aplica fora do where (medição, alerta). Inativos não conta. */
 export const filtrouProjetos = (f: FiltrosProjetos, outrosFiltros = false) =>
   !!(f.busca || f.situacao || f.responsavel || f.de || f.ate || f.atrasadas || outrosFiltros);
-
-export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean, outrosFiltros = false): string {
-  if (filtrouProjetos(f, outrosFiltros)) return "Nenhuma obra com estes filtros.";
-  return podeCriar ? "Cadastre a primeira obra em Nova obra." : "Nenhuma obra cadastrada.";
-}
 
 /* ───────── a trilha ───────── */
 

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CARENCIA_DIAS, DIAS_AVISO_FIM_DO_TESTE, MAX_PLANOS, acessoBloqueado, centavosDoTexto, estadoDoAcesso, formaDoBillingType, lerAviso, lerPlano, planoContratavel,
-  proximaSituacao, rotuloDaFase, situacaoDoAviso, situacaoDoStatus, textoDaFaixa,
+  proximaSituacao, rotuloDaFase, rotuloDoEstado, situacaoDoAviso, situacaoDoStatus, textoDaFaixa,
 } from "@/lib/assinatura/regras";
 import { LIBERADOS_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
@@ -39,6 +39,16 @@ describe("estadoDoAcesso", () => {
     expect(a("2027-01-14")).toMatchObject({ fase: "CARENCIA", diasAtraso: 1, diasAteLeitura: CARENCIA_DIAS });
     expect(a("2027-01-07")).toMatchObject({ fase: "LEITURA", diasAtraso: 8 });
     expect(a("2027-01-07").testeAcabou).toBeUndefined();
+  });
+
+  it("assinou depois do teste: até a 1ª fatura vencer, nada está em atraso; depois, vale o vencimento da fatura", () => {
+    const e = (hoje: string) => estadoDoAcesso({ situacao: "ATIVA", testeAte: dia("2027-01-13"), pagou: false }, [dia("2027-01-15")], new Date(`${hoje}T13:00:00Z`));
+    expect(e("2027-01-15")).toMatchObject({ fase: "CARENCIA", faturaVencidaEm: null, diasAteLeitura: 6 });
+    expect(textoDaFaixa(e("2027-01-15"), null)).toBe("Primeira fatura do Frivo em aberto. Sem o pagamento, o sistema fica somente leitura em 6 dias.");
+    expect(rotuloDoEstado(e("2027-01-15"))).toBe("Fatura em aberto");
+    expect(e("2027-01-16")).toMatchObject({ fase: "CARENCIA", faturaVencidaEm: "2027-01-15" });
+    expect(textoDaFaixa(e("2027-01-16"), null)).toMatch(/^Fatura do Frivo em atraso/);
+    expect(rotuloDoEstado(e("2027-01-16"))).toBe("Em atraso");
   });
 
   it("assinar sem pagar não zera o atraso do teste; o 1º pagamento encerra o teste de vez", () => {
@@ -118,6 +128,9 @@ describe("os avisos do Asaas", () => {
     expect(situacaoDoStatus("RECEIVED")).toBe("PAGA");
     expect(situacaoDoStatus("CONFIRMED")).toBe("PAGA");
     expect(situacaoDoStatus("OVERDUE")).toBe("VENCIDA");
+    // Negativada: em aberto até o cliente pagar; recuperada = paga
+    expect(situacaoDoStatus("DUNNING_REQUESTED")).toBe("VENCIDA");
+    expect(situacaoDoStatus("DUNNING_RECEIVED")).toBe("PAGA");
     expect(situacaoDoStatus("REFUNDED")).toBe("ESTORNADA");
     expect(situacaoDoStatus("CHARGEBACK_REQUESTED")).toBe("ESTORNADA");
     expect(situacaoDoStatus("QUALQUER")).toBeNull();
@@ -286,6 +299,6 @@ describe("Frivo IA no teste grátis", () => {
       .toEqual(["livre", "livre", "aviso", "aviso", "acabou", "acabou"]);
     expect(msgIaTesteAviso(320, 400)).toBe("Restam 80 dos 400 pedidos à Frivo IA do teste grátis.");
     expect(msgIaTesteAviso(399, 400)).toBe("Resta 1 dos 400 pedidos à Frivo IA do teste grátis.");
-    expect(msgIaTesteAcabou(400)).toBe("Os 400 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.");
+    expect(msgIaTesteAcabou(400)).toBe("Os 400 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.");
   });
 });

@@ -37,7 +37,7 @@ export const usaPedidoCliente = cache(async (empresaId: string): Promise<boolean
 
 const SELECT_MODO = { cliente: { select: { exigePcAntesNf: true, exigePedidoExecutar: true } }, unidade: { select: { exigePedido: true } } } as const;
 export const SELECT_PEDIDO_OS = {
-  id: true, status: true, pedidoClienteId: true, pedidoLiberadoEm: true, ...SELECT_MODO,
+  id: true, status: true, emGarantia: true, pedidoClienteId: true, pedidoLiberadoEm: true, ...SELECT_MODO,
   medicaoItens: { select: { medicao: { select: { status: true, pcNumero: true } } } },
 } as const;
 export const SELECT_PEDIDO_ORCAMENTO = {
@@ -47,16 +47,18 @@ export const SELECT_PEDIDO_ORCAMENTO = {
 } as const;
 
 type ItemMedicao = { medicao: { status: string; pcNumero: string | null } };
+// O número na fatura só vale para todas as linhas quando ela já seguiu (PC recebido). A que ainda espera mostra o número
+// da OS que já tem pedido, e as outras linhas continuam aguardando o delas
 const faturado = (itens: ItemMedicao[] = []) =>
-  itens.some((i) => (FATURAS_EMITIDAS as readonly string[]).includes(i.medicao.status) || (!!i.medicao.pcNumero && i.medicao.status !== "CANCELADA"));
+  itens.some((i) => (FATURAS_EMITIDAS as readonly string[]).includes(i.medicao.status) || (!!i.medicao.pcNumero && i.medicao.status === "PC_RECEBIDO"));
 
 export function situacaoDaOs(o: {
-  status: string; pedidoClienteId: string | null; pedidoLiberadoEm: Date | null;
+  status: string; emGarantia?: boolean; pedidoClienteId: string | null; pedidoLiberadoEm: Date | null;
   cliente: { exigePcAntesNf: boolean; exigePedidoExecutar: boolean } | null; unidade: { exigePedido: string | null } | null; medicaoItens?: ItemMedicao[];
 }): SituacaoPedido {
   return {
     modo: modoEfetivo(o.cliente, o.unidade), pedidoId: o.pedidoClienteId, liberado: !!o.pedidoLiberadoEm,
-    encerradoSemCobranca: o.status === "CANCELADA", faturado: faturado(o.medicaoItens),
+    encerradoSemCobranca: o.status === "CANCELADA" || !!o.emGarantia, faturado: faturado(o.medicaoItens),
   };
 }
 
@@ -117,11 +119,11 @@ export function lerDadosPedido(d: DadosPedido): Falha | { numero: string; data: 
   const dataTxt = typeof d.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.data) ? d.data : null;
   // dia civil (coluna DATE): o informado, ou hoje em Brasília
   const data = new Date(`${dataTxt ?? chaveHojeBR()}T00:00:00.000Z`);
-  if (Number.isNaN(data.getTime())) return falha(400, "Data do pedido inválida.");
+  if (Number.isNaN(data.getTime())) return falha(400, "Data do pedido inválida. Confira o campo.");
   let valor: number | null = null;
   if (d.valor !== undefined && d.valor !== null && d.valor !== "") {
     valor = Number(d.valor);
-    if (!Number.isFinite(valor) || valor < 0 || valor > 1e10) return falha(400, "Valor do pedido inválido.");
+    if (!Number.isFinite(valor) || valor < 0 || valor > 1e10) return falha(400, "Valor do pedido inválido. Confira o campo.");
     valor = Math.round(valor * 100) / 100;
   }
   const observacao = typeof d.observacao === "string" ? d.observacao.trim().slice(0, 1000) || null : null;
@@ -173,6 +175,16 @@ async function avancarFaturas(tx: Prisma.TransactionClient, osIds: string[], orc
   }
 }
 
+/** As linhas da fatura com o pedido de cada OS/orçamento */
+export const SELECT_LINHA_FATURA = { ordemServicoId: true, orcamentoId: true, ordemServico: { select: { pedidoClienteId: true } }, orcamento: { select: { pedidoClienteId: true } } } as const;
+interface LinhaFatura { ordemServicoId: string | null; orcamentoId: string | null; ordemServico: { pedidoClienteId: string | null } | null; orcamento: { pedidoClienteId: string | null } | null }
+/** Das OS e dos orçamentos da fatura, os que ainda não têm pedido; com todos já com pedido, todos (é a troca do pedido) */
+export function semPedidoNaFatura(itens: readonly LinhaFatura[], os: string[], orcamentos: string[]): [string[], string[]] {
+  const comPedido = new Set(itens.flatMap((i) => [i.ordemServico?.pedidoClienteId ? i.ordemServicoId : null, i.orcamento?.pedidoClienteId ? i.orcamentoId : null]));
+  const [o, c] = [os, orcamentos].map((ids) => ids.filter((id) => !comPedido.has(id)));
+  return o.length || c.length ? [o, c] : [os, orcamentos];
+}
+
 export async function registrarPedido(
   quem: Quem, dados: DadosPedido,
   ligar: {
@@ -188,8 +200,8 @@ export async function registrarPedido(
   // A fatura (Registrar PC): as OS e orçamentos dela entram no pedido
   let clienteDaFatura: string | null = null;
   if (ligar.medicaoId) {
-    const m = await prisma.medicao.findFirst({ where: { id: ligar.medicaoId, empresaId: quem.empresaId }, select: { clienteId: true, itens: { select: { ordemServicoId: true, orcamentoId: true } } } });
-    if (!m) return falha(404, "Fatura não encontrada.");
+    const m = await prisma.medicao.findFirst({ where: { id: ligar.medicaoId, empresaId: quem.empresaId }, select: { clienteId: true, itens: { select: SELECT_LINHA_FATURA } } });
+    if (!m) return falha(404, "Fatura não encontrada. Atualize a página.");
     clienteDaFatura = m.clienteId;
     let daFaturaOs = m.itens.map((i) => i.ordemServicoId).filter(Boolean) as string[];
     let daFaturaOrc = m.itens.map((i) => i.orcamentoId).filter(Boolean) as string[];
@@ -201,11 +213,13 @@ export async function registrarPedido(
       if (compartilhada && !os.length && !orc.length) return falha(404, MSG_FORA_DO_ESCOPO);
       [daFaturaOs, daFaturaOrc] = [os, orc];
     }
+    // Só o que ainda não tem pedido: a OS que já tem o dela não troca de pedido porque a fatura registrou o que faltava
+    [daFaturaOs, daFaturaOrc] = semPedidoNaFatura(m.itens, daFaturaOs, daFaturaOrc);
     osIds.push(...daFaturaOs); orcamentoIds.push(...daFaturaOrc);
   }
   if (!osIds.length && !orcamentoIds.length && !ligar.medicaoId) return falha(400, "Escolha ao menos uma OS ou orçamento.");
   const { oss, orcs } = await alvos(quem.empresaId, [...new Set(osIds)], [...new Set(orcamentoIds)]);
-  if (oss.length !== new Set(osIds).size || orcs.length !== new Set(orcamentoIds).size) return falha(404, "OS ou orçamento não encontrado.");
+  if (oss.length !== new Set(osIds).size || orcs.length !== new Set(orcamentoIds).size) return falha(404, "OS ou orçamento não encontrado. Atualize a página.");
   const clientes = new Set([...oss.map((o) => o.clienteId), ...orcs.map((o) => o.clienteId), ...(clienteDaFatura ? [clienteDaFatura] : [])]);
   if (clientes.size !== 1) return falha(400, "Um pedido do cliente cobre OS e orçamentos de um cliente só. Selecione itens do mesmo cliente.");
   const clienteId = [...clientes][0];
@@ -269,7 +283,7 @@ export async function confirmarPedidoDoPortal(quem: Quem, pedidoId: string) {
     where: { id: pedidoId, empresaId: quem.empresaId },
     select: { id: true, numero: true, valor: true, situacao: true, clienteId: true, osPropostas: true, orcamentosPropostos: true },
   });
-  if (!p) return falha(404, "Pedido do cliente não encontrado.");
+  if (!p) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
   if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
@@ -296,7 +310,7 @@ export async function recusarPedidoDoPortal(quem: Quem, pedidoId: string, motivo
   const motivo = limparMotivo(motivoBruto);
   if (!motivo) return falha(400, MSG_MOTIVO_RECUSA);
   const p = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, situacao: true, clienteId: true, osPropostas: true, orcamentosPropostos: true } });
-  if (!p) return falha(404, "Pedido do cliente não encontrado.");
+  if (!p) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
   if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
@@ -330,8 +344,8 @@ export async function totalLigado(osIds: string[], orcamentoIds: string[]) {
 
 /** Corrigir o pedido (número, data, valor, observação, anexo) — as ligações ficam */
 export async function editarPedido(quem: Quem, pedidoId: string, dados: DadosPedido & { manterAnexo?: boolean }) {
-  const atual = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, ordens: { select: { id: true } }, orcamentos: { select: { id: true } } } });
-  if (!atual) return falha(404, "Pedido do cliente não encontrado.");
+  const atual = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, clienteId: true, ordens: { select: { id: true } }, orcamentos: { select: { id: true } } } });
+  if (!atual) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   const lido = lerDadosPedido(dados);
   if ("ok" in lido) return lido;
   await prisma.$transaction(async (tx) => {
@@ -345,6 +359,14 @@ export async function editarPedido(quem: Quem, pedidoId: string, dados: DadosPed
     if (atual.ordens.length) {
       await tx.osHistorico.createMany({ data: atual.ordens.map((o) => ({ ordemServicoId: o.id, usuarioId: quem.usuarioId, acao: "Pedido do cliente corrigido", detalhes: atual.numero === lido.numero ? `nº ${lido.numero}` : `nº ${atual.numero} → nº ${lido.numero}` })) });
     }
+    if (atual.numero === lido.numero) return;
+    // O número certo vai para as faturas que ainda não tiveram nota (é ele que sai na NFS-e); a que já teve fica como saiu
+    await avancarFaturas(tx, atual.ordens.map((o) => o.id), atual.orcamentos.map((o) => o.id));
+    // A fatura sem OS nem orçamento (contrato) guarda só o número
+    await tx.medicao.updateMany({
+      where: { empresaId: quem.empresaId, clienteId: atual.clienteId, pcNumero: atual.numero, status: "PC_RECEBIDO", itens: { none: { OR: [{ ordemServicoId: { not: null } }, { orcamentoId: { not: null } }] } } },
+      data: { pcNumero: lido.numero },
+    });
   });
   const total = await totalLigado(atual.ordens.map((o) => o.id), atual.orcamentos.map((o) => o.id));
   return { ok: true as const, alerta: alertaValorPedido(lido.valor, total) };
@@ -358,19 +380,22 @@ export async function liberarSemPedido(quem: Quem, ligar: { osIds?: string[]; or
   const orcamentoIds = [...new Set(ligar.orcamentoIds ?? [])].slice(0, 500);
   if (!osIds.length && !orcamentoIds.length) return falha(400, "Escolha ao menos uma OS ou orçamento.");
   const { oss, orcs } = await alvos(quem.empresaId, osIds, orcamentoIds);
-  if (oss.length !== osIds.length || orcs.length !== orcamentoIds.length) return falha(404, "OS ou orçamento não encontrado.");
+  if (oss.length !== osIds.length || orcs.length !== orcamentoIds.length) return falha(404, "OS ou orçamento não encontrado. Atualize a página.");
+  // Como no pedido informado: o orçamento leva a OS que já saiu dele (a que não tem pedido nem liberação)
+  const geradas = await prisma.ordemServico.findMany({ where: { orcamentoOrigemId: { in: orcamentoIds }, empresaId: quem.empresaId, pedidoClienteId: null, pedidoLiberadoEm: null }, select: { id: true } });
+  const todasOs = [...new Set([...osIds, ...geradas.map((o) => o.id)])];
   const agora = new Date();
   const dados = { pedidoLiberadoEm: agora, pedidoLiberadoPorId: quem.usuarioId, pedidoLiberadoMotivo: motivo };
   await prisma.$transaction(async (tx) => {
-    if (osIds.length) {
-      await tx.ordemServico.updateMany({ where: { id: { in: osIds }, empresaId: quem.empresaId }, data: dados });
-      await tx.osHistorico.createMany({ data: osIds.map((id) => ({ ordemServicoId: id, usuarioId: quem.usuarioId, acao: "Liberada sem pedido do cliente", detalhes: motivo })) });
+    if (todasOs.length) {
+      await tx.ordemServico.updateMany({ where: { id: { in: todasOs }, empresaId: quem.empresaId }, data: dados });
+      await tx.osHistorico.createMany({ data: todasOs.map((id) => ({ ordemServicoId: id, usuarioId: quem.usuarioId, acao: "Liberada sem pedido do cliente", detalhes: motivo })) });
     }
     if (orcamentoIds.length) {
       await tx.orcamento.updateMany({ where: { id: { in: orcamentoIds }, empresaId: quem.empresaId }, data: dados });
       await tx.orcamentoEvento.createMany({ data: orcamentoIds.map((id) => ({ empresaId: quem.empresaId, orcamentoId: id, tipo: "PEDIDO_CLIENTE", detalhe: `Liberado sem pedido do cliente: ${motivo}`, usuarioId: quem.usuarioId })) });
     }
-    await avancarFaturas(tx, osIds, orcamentoIds);
+    await avancarFaturas(tx, todasOs, orcamentoIds);
   });
   return { ok: true as const, liberadas: osIds.length + orcamentoIds.length };
 }
@@ -399,6 +424,17 @@ export async function travasFaturarOs(empresaId: string, osIds: string[]): Promi
 export async function travaFaturarOrcamento(empresaId: string, orcamentoId: string) {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: SELECT_PEDIDO_ORCAMENTO });
   return o ? travaFaturar([situacaoDoOrcamento(o)]) : null;
+}
+
+/** O mesmo de `travaFaturarOrcamento` para muitos orçamentos de uma vez (o "A faturar") */
+export async function travasFaturarOrcamentos(empresaId: string, orcamentoIds: string[]): Promise<Map<string, string | null>> {
+  const saida = new Map<string, string | null>();
+  const unicos = [...new Set(orcamentoIds)];
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const orcs = await prisma.orcamento.findMany({ where: { id: { in: unicos.slice(i, i + 5000) }, empresaId }, select: SELECT_PEDIDO_ORCAMENTO });
+    for (const o of orcs) saida.set(o.id, travaFaturar([situacaoDoOrcamento(o)]));
+  }
+  return saida;
 }
 
 /** O início da execução (escritório, "Cheguei" e iniciar no app): só no modo "para executar e faturar" */

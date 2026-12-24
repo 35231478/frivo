@@ -13,6 +13,7 @@ import {
   AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, ocorrenciasValidas, type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { lerBoleto } from "@/lib/financeiro/boleto";
+import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 
 const AJUDA_PREVISAO = "A data em que a empresa pretende pagar. Não muda o vencimento nem a situação.";
@@ -36,6 +37,9 @@ export interface ContaDoEditar {
   contaBancariaId: string | null;
   categoriaId: string | null;
   centroCustoId: string | null;
+  /** Os nomes, para o Editar mostrar como texto (com o lápis) */
+  categoriaNome?: string | null;
+  centroCustoNome?: string | null;
   codigoReferencia: string | null;
   observacao: string | null;
   linhaDigitavel: string | null;
@@ -46,8 +50,12 @@ export interface ContaDoEditar {
   recorrenciaSemFim: boolean;
   /** A conta da nota, do reembolso ou da comissão não troca a contraparte */
   contraparteTravada: string | null;
+  /** A conta da despesa de campo não troca o valor (muda na OS) */
+  valorTravado?: string | null;
   /** Obra: com o módulo e a permissão, e só na conta lançada à mão (a da nota, do reembolso e do colaborador não leva) */
   aceitaObra: boolean;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência (avisa antes de preencher) */
+  mesFechado?: string | null;
 }
 
 /** "Conta CP-1 atualizada." ou, no "esta e as próximas", quantas ocorrências foram junto */
@@ -99,12 +107,14 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
   return (
     <FormLancamento tipo="despesa"
       edicao={{
-        id: conta.id, conta: campos, semRateio: daRecorrencia, contraparteTravada: conta.contraparteTravada,
+        id: conta.id, conta: campos, semRateio: daRecorrencia, recorrente: daRecorrencia, contraparteTravada: conta.contraparteTravada, valorTravado: conta.valorTravado,
+        categoriaNome: conta.categoriaNome, centroCustoNome: conta.centroCustoNome,
         colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero), noPainel,
       }}
       encaixes={{
-        antesDasInformacoes: daRecorrencia ? (
-          <div className="rounded-card border border-surface-border bg-surface-alt/50 p-4 space-y-2" data-alcance-edicao>
+        antesDasInformacoes: daRecorrencia || conta.mesFechado ? (<div className="space-y-4">
+          <AvisoMesFechado mes={conta.mesFechado} />
+          {daRecorrencia && <div className="rounded-card border border-surface-border bg-surface-alt/50 p-4 space-y-2" data-alcance-edicao>
             <p className="text-sm font-semibold text-ink flex items-center gap-1.5">
               <Repeat className="w-4 h-4 text-primary-600" /> Esta conta é de uma despesa recorrente
             </p>
@@ -134,8 +144,8 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
                 )}
               </>
             )}
-          </div>
-        ) : null,
+          </div>}
+        </div>) : null,
         // FIN-38: a conta antiga cujo fornecedor (texto) não casou com um cadastro: o aviso curto, o nome na ⓘ
         aoLadoDaContraparte: (e) => conta.fornecedorTexto && !e.contraparteId ? (
           <p className="text-xs text-atencao-texto lg:pt-8 inline-flex items-center gap-1" data-fornecedor-antigo>

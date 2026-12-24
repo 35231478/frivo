@@ -26,7 +26,7 @@ describe("selo da proposta", () => {
     const [corpo, sel] = t.split(".");
     const mexido = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(corpo, "base64url").toString()), empresaId: "e2" })).toString("base64url");
     expect(lerProposta(`${mexido}.${sel}`)).toEqual({ ok: false, erro: MSG_PROPOSTA_INVALIDA });
-    expect(lerProposta(`${corpo}.x${sel.slice(1)}`).ok).toBe(false);
+    expect(lerProposta(`${corpo}.${sel[0] === "x" ? "y" : "x"}${sel.slice(1)}`).ok).toBe(false);
     expect(lerProposta(`${t}.extra`).ok).toBe(false);
     expect(lerProposta(123).ok).toBe(false);
     process.env.AUTH_SECRET = "outro";

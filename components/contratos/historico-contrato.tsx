@@ -8,6 +8,7 @@ import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
 import { tituloDoHistoricoSemTroca } from "@/lib/contratos/valor-contrato";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export type ReajusteItem = {
   id: string; data: string | Date; indice: string; percentual: unknown; valorAnterior: unknown; valorNovo: unknown;
@@ -34,7 +35,7 @@ function textoDecisao(r: ReajusteItem): string {
 export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = null }: {
   reajustes: ReajusteItem[];
   /** O reajuste que ainda se desfaz (Contratos › Editar e nenhuma cobrança com o valor novo); null = nenhum */
-  desfazer?: { contratoId: string; ano: number } | null;
+  desfazer?: { contratoId: string; id: string; ano: number | null } | null;
   /** CE-11: o contrato em que a última dispensa se desfaz (Contratos › Editar); null = não */
   dispensaDe?: string | null;
 }) {
@@ -61,7 +62,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = nu
           {reajustes.map((r) => (
             <tr key={r.id} className={PLANILHA.linha} data-reajuste-historico={r.desfeitoEm ? "DESFEITO" : r.situacao ?? "APLICADO"}>
               <td className={PLANILHA.td}>{formatarData(r.data)}</td>
-              <td className={PLANILHA.td}>{r.anoReferencia ?? r.anoDesfeito ?? "—"}</td>
+              <td className={PLANILHA.td}>{r.anoReferencia ?? r.anoDesfeito ?? "Avulso"}</td>
               <td className={PLANILHA.td} title={r.motivo ?? undefined}>{textoDecisao(r)}</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero)}>{Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
@@ -72,7 +73,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = nu
                   {dispensaDe && r.situacao === "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === ultimoAno && (
                     <DesfazerReajuste contratoId={dispensaDe} ano={ultimoAno} valorAnterior={Number(r.valorAnterior)} dispensado />
                   )}
-                  {desfazer && r.situacao !== "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === desfazer.ano && (
+                  {desfazer && r.id === desfazer.id && (
                     <DesfazerReajuste contratoId={desfazer.contratoId} ano={desfazer.ano} valorAnterior={Number(r.valorAnterior)} />
                   )}
                 </td>
@@ -86,7 +87,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = nu
 }
 
 export function HistoricoStatusContrato({ historico }: { historico: HistoricoStatusItem[] }) {
-  if (historico.length === 0) return <p className="text-sm text-ink-muted py-1" data-historico-status-vazio>Nenhuma mudança de situação registrada.</p>;
+  if (historico.length === 0) return <PrimeiraVez compacto frase="Nenhuma mudança de situação registrada." data-historico-status-vazio />;
   return (
     <div className="space-y-2" data-historico-status>
       {historico.map((h) => (

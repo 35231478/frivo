@@ -1,43 +1,59 @@
 "use client";
 
+import { ErroDosClientes, useOpcoesDeClientes } from "@/components/clientes/filtro-cliente";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, FileSpreadsheet, Search } from "lucide-react";
+import { Check, FilePlus2, FileSpreadsheet, Package, Printer, Search, Wrench } from "lucide-react";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
-import { CARDS_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Opcao = { value: string; label: string };
 
-/** Um filtro de várias escolhas (os chips do Field, op04): Situações, Moeda, Cliente, Marcadores, Contratante, Criado por */
-export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
+/** Um filtro de várias escolhas (os chips do Field, op04): Situações, Moeda, Cliente, Etiquetas do cliente, Marcadores do orçamento, Contratante, Criado por */
+export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O filtro Cliente: a lista inteira vem quando o painel abre; aqui, só os escolhidos */ clientes?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
 /** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
 const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "faturar"];
 
-/** Orçamento ou venda registrada com data (lib/orcamentos/venda) */
-const NEGOCIACOES: Opcao[] = [{ value: "VENDA", label: "Vendas" }, { value: "ORCAMENTO", label: "Orçamentos" }];
+/** Quantas opções a lista desenha de uma vez */
+const TETO_LISTA = 60;
 const TIPOS_DE_ITEM: Opcao[] = [{ value: "SERVICO", label: "Com serviço" }, { value: "PRODUTO", label: "Com produto" }];
+
+/** Nova venda ▾: o formulário já abre no tipo de item */
+const NOVA_VENDA: AcaoLista[] = [
+  { id: "venda-produto", rotulo: "Nova venda de produto", icone: Package, href: "/orcamentos/novo?venda=avulsa&item=produto" },
+  { id: "venda-servico", rotulo: "Nova venda de serviço", icone: Wrench, href: "/orcamentos/novo?venda=avulsa&item=servico" },
+];
 
 const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
-/** As opções de um filtro de várias escolhas, no painel Filtros: marcar e desmarcar valem na hora */
+/** As opções de um filtro de várias escolhas, em Mais filtros: marcar e desmarcar valem na hora */
 function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
   const [filtro, setFiltro] = useState("");
-  const opcoes = useMemo(() => {
+  const clientes = useOpcoesDeClientes(def.opcoes, !!def.clientes);
+  const todas = def.clientes ? clientes.opcoes : def.opcoes;
+  const semAcentos = useMemo(() => todas.map((o) => semAcento(o.label)), [todas]);
+  const achadas = useMemo(() => {
     const t = semAcento(filtro.trim());
-    return t ? def.opcoes.filter((o) => semAcento(o.label).includes(t)) : def.opcoes;
-  }, [def.opcoes, filtro]);
+    return t ? todas.filter((_, i) => semAcentos[i].includes(t)) : todas;
+  }, [todas, semAcentos, filtro]);
+  // Cadastro de milhares: os marcados e os primeiros; a pesquisa acha o resto (o mesmo teto do seletor com busca)
+  const opcoes = achadas.length > TETO_LISTA
+    ? [...achadas.filter((o) => escolhidos.includes(o.value)), ...achadas.filter((o) => !escolhidos.includes(o.value))].slice(0, Math.max(TETO_LISTA, escolhidos.length))
+    : achadas;
   const alternar = (v: string) => aoMudar(escolhidos.includes(v) ? escolhidos.filter((x) => x !== v) : [...escolhidos, v]);
   return (
     <div className="space-y-1" data-lista-chip={def.param}>
-      {def.busca && def.opcoes.length > 6 && (
+      {def.busca && todas.length > 6 && (
         <label className="flex items-center gap-2 h-8 px-2 rounded-md border border-surface-border bg-white">
           <Search className="w-4 h-4 text-ink-muted" aria-hidden />
           <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Pesquisar…"
@@ -57,19 +73,24 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
             </button>
           );
         })}
-        {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
+        {achadas.length > opcoes.length && <p className="px-2 py-1.5 text-xs text-ink-subtle" data-chip-teto>e mais {achadas.length - opcoes.length}: pesquise para achar.</p>}
+        {clientes.carregando && <p className="px-2 py-2 text-sm text-ink-muted" role="status" data-chip-carregando>Carregando…</p>}
+        {clientes.erro && <ErroDosClientes tentar={clientes.tentar} />}
+        {!opcoes.length && !clientes.carregando && !clientes.erro && (filtro.trim()
+          ? <SemResultado compacto busca={filtro.trim()} rotulo="Limpar pesquisa" onLimpar={() => setFiltro("")} data-chip-vazio />
+          : <PrimeiraVez compacto frase={def.vazio ?? "Nada para escolher."} data-chip-vazio />)}
       </div>
     </div>
   );
 }
 
 /**
- * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os seis filtros do
- * Field, Tipo só com proposta de contrato, e Cancelados), Mais ações (Exportar para o Excel) e Novo orçamento. Logo abaixo, as etiquetas dos
+ * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os sete filtros do
+ * Field, Tipo só com proposta de contrato, e Cancelados), Imprimir, Mais ações, Nova venda ▾ e Novo orçamento. Logo abaixo, as etiquetas dos
  * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
- * O período e os contadores do funil ficam na faixa da tabela (FaixaOrcamentos).
+ * O período fica na faixa da tabela (FaixaOrcamentos) e os totais nos quadros (QuadrosOrcamentos).
  */
-export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null }: {
+export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false }: {
   total: number; podeCriar: boolean; chips: ChipDef[];
   /** Os tipos do filtro Tipo; vazio (empresa sem proposta de contrato) tira o filtro */
   tipos: Opcao[];
@@ -77,6 +98,8 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
   ajuda?: ReactNode;
   /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa; null = sem o filtro */
   diasVencendo?: number | null;
+  /** "Vistorias sem orçamento" ligado: a lista é de OS, então os filtros e a planilha dos orçamentos saem */
+  vistorias?: boolean;
 }) {
   const sp = useSearchParams();
   const { navegar, pendente } = useListaUrl();
@@ -92,9 +115,6 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       },
       render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
     })),
-    { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"],
-      etiqueta: () => `Tipo de negociação: ${escolhido(NEGOCIACOES, "negociacao")}`,
-      render: () => <FiltroSelectUrl param="negociacao" vazio="Todos" opcoes={NEGOCIACOES} rotulo="Tipo de negociação" className="w-full" /> },
     { id: "item", label: "Tipo de item", params: ["item"],
       etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
       render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
@@ -103,10 +123,9 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
     { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
   ];
-
   const card = sp.get("card") ?? "";
   const extras: EtiquetaFiltro[] = [
-    ...(card ? [{ id: "card", texto: CARDS_ORCAMENTOS.find((c) => c.key === card)?.rotulo ?? card, remover: () => navegar({ card: null }) }] : []),
+    ...(card ? [{ id: "card", texto: ROTULO_CARD_ORCAMENTOS[card] ?? card, remover: () => navegar({ card: null }) }] : []),
     ...(sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO ? [{ id: "pedido", texto: "Aguardando pedido", remover: () => navegar({ pedido: null }) }] : []),
     ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
     ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
@@ -115,16 +134,25 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
   // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
   const limpar = () => navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...PARAMS_ATALHOS].map((k) => [k, null])));
 
+  const imprimir: AcaoLista = { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) };
+  const novoOrcamento: AcaoLista = { id: "novo-orcamento", rotulo: "Novo orçamento", icone: FilePlus2, href: "/orcamentos/novo", dados: { "data-novo-orcamento": "" } };
+
   return (
     <div className="space-y-2" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
-        filtros={<BotaoFiltros tela="orcamentos" filtros={filtros} navegar={navegar} paramsExtras={PARAMS_ATALHOS} />}
-        maisAcoes={<MaisAcoes acoes={[{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} />}
-        novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} /> : null}
+        maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
+        filtros={<BotoesTopo botoes={[imprimir]} />}
+        maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} soCelular={[...(podeCriar ? [novoOrcamento] : []), imprimir]} />}
+        novo={podeCriar ? (
+          <>
+            <BotaoNovo rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" dados={{ "data-nova-venda": "" }} opcoes={NOVA_VENDA} />
+            <BotoesTopo botoes={[novoOrcamento]} />
+          </>
+        ) : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />
+      {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
     </div>
   );
 }

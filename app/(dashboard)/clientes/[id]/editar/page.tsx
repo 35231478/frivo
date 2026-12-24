@@ -1,6 +1,7 @@
 import { temModulo } from "@/lib/modulos/servidor";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ClienteForm } from "@/components/forms/cliente-form";
@@ -9,7 +10,7 @@ import { perdasParaTela, valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib
 import { pode } from "@/lib/permissoes";
 import { conversasDoCliente } from "@/lib/whatsapp/os-server";
 
-export const metadata: Metadata = { title: "Editar cliente" };
+export const metadata: Metadata = { title: "Editar cadastro" };
 
 export default async function EditarClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; perfil?: string }> }) {
   const { id } = await params;
@@ -24,5 +25,14 @@ export default async function EditarClientePage({ params, searchParams }: { para
   // A aba Atendimento igual à da ficha: as conversas do WhatsApp do cliente, com a mesma conferência
   // (módulo ligado e quem atende ou vê todas, dentro de conversasDoCliente)
   const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
-  return <ProtegerSaida><ClienteForm abaInicial={aba} perfilInicial={perfil === "fornecedor" || perfil === "cliente" ? perfil : undefined} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></ProtegerSaida>;
+  const nome = ficha.dados.nomeFantasia || ficha.dados.nome;
+  // Em tela cheia, a mesma do cadastro novo (23/12, como no Conta Azul); aberta por um link, o X leva à ficha
+  return (
+    <TelaCheia titulo="Editar cadastro" lista={`/clientes/${id}`} aoLadoDoTitulo={nome}>
+      <ProtegerSaida>
+        <ClienteForm abaInicial={aba} perfilInicial={perfil === "fornecedor" || perfil === "cliente" ? perfil : undefined} initialData={ficha.dados} {...valores}
+          perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} />
+      </ProtegerSaida>
+    </TelaCheia>
+  );
 }

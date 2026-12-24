@@ -104,6 +104,19 @@ describe("F10: lançamento encontrado", () => {
     expect(Object.fromEntries([...pares].map(([k, v]) => [k, v.chave]))).toEqual({ l1: "r:1", l2: "cr:1", l3: "r:2" });
   });
 
+  it("entre contas iguais no valor e na data, ganha a que tem o nome na linha do banco", () => {
+    const conta = (chave: string, nome: string, descricao: string, origem: CandidatoFrivo["origem"] = "PAGAR_ABERTA") => ({ ...cand(chave, "2026-12-10", 1000, "SAIDA", origem), nome, descricao });
+    const contas = [conta("cp:1", "Transportes Aurora Ltda", "Frete da peça"), conta("cp:2", "Imobiliária São Bento", "Aluguel do galpão")];
+    const par = (descricao: string, cs = contas) => paresSugeridos([linha("l", "2026-12-10", -1000, descricao)], cs, AMBAS).get("l")?.chave;
+    expect(par("PIX ENVIADO IMOBILIARIA SAO BENTO")).toBe("cp:2");
+    // O banco corta o nome longo e escreve sem acento
+    expect(par("PAGTO BOLETO IMOBILI 0012")).toBe("cp:2");
+    // Sem nome na linha, fica como era: a primeira
+    expect(par("PIX ENVIADO")).toBe("cp:1");
+    // O que já saiu da conta continua ganhando da conta em aberto, mesmo sem o nome
+    expect(par("PIX ENVIADO IMOBILIARIA SAO BENTO", [...contas, conta("p:9", "", "Outra", "PAGAMENTO")])).toBe("p:9");
+  });
+
   it("com as duas preferências desligadas, não sugere nada", () => {
     expect(paresSugeridos([linha("l", "2026-12-10", 1)], [cand("r:1", "2026-12-10", 1)], { exata: false, aproximada: false }).size).toBe(0);
   });
@@ -160,7 +173,7 @@ describe("F10: as rotas da conciliação", () => {
   });
   andar(dir);
 
-  it("existem as treze (sete do F10, seis do F11)", () => expect(rotas.length).toBe(13));
+  it("existem as quinze (sete do F10, seis do F11, duas do lote 2)", () => expect(rotas.length).toBe(15));
 
   it.each(rotas.map((r) => [path.relative(dir, r), r]))("%s: permissão do extrato e a empresa da sessão", (_n, r) => {
     const s = readFileSync(r, "utf8");

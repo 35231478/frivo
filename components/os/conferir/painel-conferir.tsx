@@ -16,6 +16,8 @@ import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferenci
 import {
   faltaAntesDeAprovar, quemLancou, painelConferir, rotuloParaOlhar, urlConferirOs, type LinhaConferir,
 } from "@/lib/os/painel-conferir";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { totalDaConta } from "@/lib/arredondar";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
@@ -53,12 +55,15 @@ export const PainelConferir = forwardRef<HTMLElement, {
   const router = useRouter();
   const [dados, setDados] = useState<Resposta | null>(null);
   const [carregando, setCarregando] = useState(true);
+  // Falha não é "nada para conferir": sem a leitura, a tela não diz a situação
+  const [falhou, setFalhou] = useState(false);
   const [enviando, setEnviando] = useState<null | "aprovar" | "proxima" | "faturar">(null);
   const [editando, setEditando] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/ordens/${os.id}/conferencia-materiais`, { cache: "no-store" }).catch(() => null);
     setDados(r?.ok ? await r.json() : null);
+    setFalhou(!r?.ok);
     setCarregando(false);
   }, [os.id]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -67,7 +72,9 @@ export const PainelConferir = forwardRef<HTMLElement, {
   const resumo = useMemo(() => painelConferir({
     itens: os.itensOrcamento ?? [], adicionais: os.servicosAdicionais ?? [],
     lancados: item?.lancados ?? [], destaques: item?.destaques ?? [],
-  }), [os.itensOrcamento, os.servicosAdicionais, item]);
+    precosAprovados: os.precosAprovados ?? undefined, faturado: os.faturamento?.faturado,
+  }), [os.itensOrcamento, os.servicosAdicionais, os.precosAprovados, os.faturamento?.faturado, item]);
+  const faturado = Number(os.faturamento?.faturado ?? 0);
   const falta = faltaAntesDeAprovar(resumo);
   const pendente = dados?.conferencia?.situacao === "pendente";
 
@@ -76,7 +83,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
   async function aprovarConferencia(): Promise<boolean> {
     const r = await fetch("/api/materiais/conferencia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ osIds: [os.id] }) }).catch(() => null);
     const j = await r?.json().catch(() => ({}));
-    if (!r?.ok) { toast(j?.erro ?? "Não foi possível aprovar a conferência.", "erro"); return false; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível aprovar a conferência. Tente de novo.", "erro"); return false; }
     return true;
   }
 
@@ -118,14 +125,14 @@ export const PainelConferir = forwardRef<HTMLElement, {
   return (
     <section ref={ref} tabIndex={-1} aria-labelledby="titulo-painel-conferir" data-painel-conferir={carregando ? "carregando" : pendente ? "pendente" : dados?.conferencia?.situacao ?? "fora"}
       className="bg-white rounded-card border border-atencao/40 shadow-card scroll-mt-28 outline-none overflow-hidden">
-      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3">
-        <div className="min-w-0">
+      <div className="flex max-sm:flex-wrap-reverse items-start justify-between gap-3 max-sm:gap-y-1 px-4 sm:px-5 pt-4 pb-3" data-topo-conferir>
+        <div className="min-w-0 max-sm:w-full">
           <h2 id="titulo-painel-conferir" className="font-display text-base font-semibold text-ink">Conferir o que foi lançado em campo</h2>
           <p className="text-sm text-ink-muted mt-0.5">
             {quemLancou(item?.lancados ?? [], item?.tecnicos ?? [])}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:justify-between">
           {pendente && <StatusPill tom={resumo.paraOlhar ? "atencao" : "ok"} data-para-olhar={resumo.paraOlhar}>{rotuloParaOlhar(resumo.paraOlhar)}</StatusPill>}
           <button type="button" onClick={onFechar} aria-label="Fechar o painel Conferir" className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page" data-fechar-conferir>
             <X className="w-4 h-4" aria-hidden />
@@ -135,6 +142,8 @@ export const PainelConferir = forwardRef<HTMLElement, {
 
       {carregando ? (
         <div className="py-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" /></div>
+      ) : falhou ? (
+        <ErroAoCarregar compacto oque="a conferência" onTentar={() => { setCarregando(true); void carregar(); }} />
       ) : !pendente ? (
         <p className="px-4 sm:px-5 pb-4 text-sm text-ink-muted inline-flex items-center gap-1.5" data-conferir-fora>
           <CheckCheck className="w-4 h-4 text-ok" aria-hidden />
@@ -159,7 +168,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
               <LinhaPainel key={l.chave} osId={os.id} linha={l} verValores={verValores} podeEditar={podeEditar}
                 editando={editando === l.chave} onEditar={(v) => setEditando(v ? l.chave : null)} onMudou={mudou} onDecidir={onDecidir} />
             ))}
-            {resumo.linhas.length === 0 && <li className="px-5 py-4 text-sm text-ink-muted">Nada lançado nem cobrado nesta OS.</li>}
+            {resumo.linhas.length === 0 && <li><PrimeiraVez compacto frase="Nada lançado nem cobrado nesta OS." /></li>}
           </ul>
 
           <div className="px-4 sm:px-5 py-4 border-t border-surface-linha space-y-3 bg-surface-page/40" data-rodape-conferir>
@@ -169,13 +178,14 @@ export const PainelConferir = forwardRef<HTMLElement, {
                 {" "}As fotos e o relato do técnico estão logo abaixo, no atendimento.
               </p>
               {verValores && (
-                <p className="text-sm text-ink-muted whitespace-nowrap" data-a-cobrar={resumo.aCobrar}>
+                <p className="text-sm text-ink-muted whitespace-nowrap" data-a-cobrar={resumo.aCobrar} data-ja-faturado={faturado || undefined}>
+                  {faturado > 0 && <span className="tabular-nums mr-3">Já faturado {formatarMoeda(faturado)}</span>}
                   A cobrar <strong className="text-lg text-ink tabular-nums ml-1">{formatarMoeda(resumo.aCobrar)}</strong>
                 </p>
               )}
             </div>
             {dados?.podeAprovar ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:w-full" data-botoes-conferir>
                 {faturarJunto && verValores ? (
                   <Button type="button" onClick={aprovarEFaturar} loading={enviando === "faturar"} disabled={!!falta || !!enviando} data-aprovar-e-faturar>
                     <FileText className="w-4 h-4" aria-hidden /> Aprovar e faturar {formatarMoeda(resumo.aCobrar)}
@@ -224,7 +234,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
     setSalvando(false);
     if (!r?.ok) {
       if (d?.precoTabela && r?.status === 400) { setPedeMotivo(true); onEditar(true); }
-      setErro(d?.erro ?? "Não foi possível conferir a linha.");
+      setErro(d?.erro ?? "Não foi possível conferir a linha. Tente de novo.");
       return;
     }
     await onMudou();
@@ -234,7 +244,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setSalvando(false);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível corrigir."); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível corrigir. Tente de novo."); return; }
     if (d?.avisos?.length) toast(d.avisos.join(" "), "info");
     await onMudou();
   }
@@ -270,7 +280,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
               <CampoNumero valor={valorUnitario} casas={2} onValor={setValorUnitario} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right sm:bg-white sm:border-surface-border" aria-label={`Preço de venda de ${l.descricao}`} data-corrigir-preco />
             </label>
           ) : <span />}
-          <span className="block text-sm text-right tabular-nums">{verValores && l.acoes.corrigirPreco ? formatarMoeda(Math.round(quantidade * valorUnitario * 100) / 100).replace("R$", "").trim() : ""}</span>
+          <span className="block text-sm text-right tabular-nums">{verValores && l.acoes.corrigirPreco ? formatarMoeda(totalDaConta(quantidade, valorUnitario)).replace("R$", "").trim() : ""}</span>
           <div className="flex justify-end gap-1.5">
             <Button type="button" size="sm" variant="success" onClick={salvar} loading={salvando} data-salvar-linha>Salvar</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => onEditar(false)} disabled={salvando}>Cancelar</Button>

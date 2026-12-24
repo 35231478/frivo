@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   const agora = new Date();
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   const diasVencendo = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(u.empresaId) : undefined;
-  const lista = comEscopo(whereListaOrcamentos(u.empresaId, sp, periodo, agora, diasVencendo), filtroOrcamentos(u));
+  const lista = comEscopo(await ignorarAcento("Orcamento", u.empresaId, whereListaOrcamentos(u.empresaId, sp, periodo, agora, diasVencendo)), filtroOrcamentos(u));
   // ?faturar=1: o mesmo recorte da lista (o "A faturar" do Painel financeiro)
   const aFaturar = await condListaAFaturar(u.empresaId, sp, agora);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
@@ -54,9 +55,11 @@ export async function GET(req: NextRequest) {
     },
   }));
 
-  const cabecalho = ["Identificador", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
+  const cabecalho = ["Número", "Data", "Negociação", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
   const corpo = linhas.map((o) => [
     o.codigo,
+    formatarData(o.dataOrcamento ?? o.criadoEm),
+    o.dataVenda ? "Venda" : "Orçamento",
     nomeExibido(o.cliente),
     o.nome,
     LABELS_ETAPA[etapaCiclo(o, agora)],

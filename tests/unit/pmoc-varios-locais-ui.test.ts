@@ -33,7 +33,7 @@ afterEach(() => { if (root) act(() => root!.unmount()); caixa?.remove(); documen
 
 const $ = (s: string) => document.body.querySelector(s) as HTMLElement | null;
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}']`); return texto(l[l.length - 1] ?? null); };
+const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}'] [data-toast-texto]`); return texto(l[l.length - 1] ?? null); };
 const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)); }); };
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 
@@ -70,10 +70,10 @@ describe("Planos de manutenção do contrato: os locais sem plano", () => {
   });
 
   it("o erro do servidor aparece e nada atualiza", async () => {
-    respostas["POST /api/pmocs/do-contrato"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["POST /api/pmocs/do-contrato"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir({ contratoId: "kV", nomes: ["Galpão Sul"] });
     await clicar($("[data-criar-planos-dos-locais]"));
-    expect(texto($("[data-erro-criar-planos]"))).toBe("Sem permissão");
+    expect(texto($("[data-erro-criar-planos]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(navegacao.refresh).not.toHaveBeenCalled();
   });
 

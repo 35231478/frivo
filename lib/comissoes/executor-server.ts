@@ -15,10 +15,11 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { relatoriosDasAtividades } from "@/lib/desempenho/medicao-server";
 import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, movimentoNecessario, round2, type QuandoExecutor } from "./regras";
 import {
-  MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs,
+  MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs, MOTIVO_GARANTIA_ORIGINAL,
   type Atendido, type LinhaOs, type Participante,
 } from "./executor";
 import { baseRecebida, recebimentoDaOrigem, regrasAtivas } from "./servidor";
+import { quemFezOOriginal, servicosOriginais } from "./garantia-server";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
@@ -35,6 +36,16 @@ export const JANELA_GERACAO_DIAS = 180;
 const chaveDaUnidade = (u: { atividadeId: string | null; equipamentoId: string | null; linhaId: string }) => `${u.atividadeId ?? "-"}:${u.equipamentoId ?? "-"}:${u.linhaId}`;
 
 const travarEmpresa = (tx: Prisma.TransactionClient, empresaId: string) => tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes:${empresaId}`}))`;
+/**
+ * Um dia inteiro (23/12): abrir uma OS no app refaz a comissão DELA. Com a trava da empresa inteira, 5 técnicos abrindo
+ * o app juntos ficavam em fila, cada um segurando uma conexão, e o servidor parava 10 s. A conta de OS dadas trava só
+ * essas OS e divide a trava da empresa: OS diferentes andam juntas; a conta da empresa inteira (o fechamento, a troca
+ * de regra) continua esperando e barrando todas.
+ */
+async function travarOs(tx: Prisma.TransactionClient, empresaId: string, osIds: readonly string[]) {
+  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock_shared(hashtext(${`comissoes:${empresaId}`}))`;
+  for (const id of [...new Set(osIds)].sort()) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes-os:${id}`}))`;
+}
 
 /**
  * Prefixo do "usuário" de quem não tem login. QA-59 (decisão do Edione): colaborador sem login continua colaborador —
@@ -50,7 +61,7 @@ const pessoaDaComissao = (c: { usuarioId: string | null; tecnicoId: string | nul
  * Cada colaborador da atividade como participante da divisão: o usuário (login) pelo e-mail — o mesmo vínculo da
  * COM-1, ao contrário. Quem não tem login entra com "sem-login:" + o colaborador.
  */
-async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId: string, tecnicoIds: string[], incluirInativos = false): Promise<Map<string, Participante>> {
+export async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId: string, tecnicoIds: string[], incluirInativos = false): Promise<Map<string, Participante>> {
   const r = new Map<string, Participante>();
   if (!tecnicoIds.length) return r;
   const tecnicos = await db.tecnico.findMany({ where: { empresaId, id: { in: tecnicoIds } }, select: { id: true, nome: true, email: true, cargoId: true } });
@@ -111,7 +122,7 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
   const nome = (l: { id: string; nome: string }[], id?: string | null) => l.find((x) => x.id === id)?.nome ?? null;
 
   return prisma.$transaction(async (tx) => {
-    await travarEmpresa(tx, empresaId);
+    await (filtro.osIds ? travarOs(tx, empresaId, filtro.osIds) : travarEmpresa(tx, empresaId));
     const r = { ...vazio };
     for (const osId of await osDaConta(tx, empresaId, filtro, agora)) {
       const feito = await sincronizarOs(tx, { empresaId, osId, regras, quandoHoje, liquida, dias, agora, equipeDesde, nomeRegra: (rg) => descricaoDaRegra(rg, { pessoa: nome(nomesU, rg.usuarioId), cargo: nome(nomesC, rg.cargoId), servico: nome(nomesS, rg.servicoId) }) });
@@ -133,7 +144,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   const os = await tx.ordemServico.findFirst({
     where: { id: c.osId, empresaId: c.empresaId },
     select: {
-      id: true, numero: true, status: true, dataConclusao: true, equipamentoId: true,
+      id: true, numero: true, status: true, dataConclusao: true, equipamentoId: true, emGarantia: true, garantiaDeOsId: true, garantiaCortesiaMotivo: true,
       aceite: { select: { situacao: true, confirmadoEm: true } },
       itensOrcamento: {
         orderBy: { ordem: "asc" },
@@ -156,6 +167,11 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   });
   if (!os) return r;
   const viva = os.status !== "CANCELADA";
+  // D-34: na OS de garantia, quem fez o serviço original não recebe de novo (a cortesia paga normal)
+  const originais = await servicosOriginais(tx, c.empresaId, os);
+  const pessoasDoOriginal = await participantesDosTecnicos(tx, c.empresaId, [...new Set(originais.flatMap((s) => s.todos))], true);
+  const fezOOriginal = (equipamentoId: string | null, p: { tecnicoId: string | null; pessoa: string }) =>
+    quemFezOOriginal(originais, equipamentoId).some((id) => id === p.tecnicoId || pessoasDoOriginal.get(id)?.usuarioId === p.pessoa);
 
   /* 1. o que DEVERIA existir (só com a OS viva) */
   const desejadas = new Map<string, Prisma.ComissaoCreateManyInput>();
@@ -188,7 +204,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     // A trava de qualidade: o relatório do equipamento completo (a mesma regra que libera a conclusão no app)
     const atividadesComFeito = os.atividades.filter((a) => [...ultimo.values(), ...refeitos].some((u) => u.atividadeId === a.id));
     const relatorios = atividadesComFeito.length
-      ? await relatoriosDasAtividades(c.empresaId, atividadesComFeito.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm ?? c.agora })))
+      ? await relatoriosDasAtividades(c.empresaId, atividadesComFeito.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm ?? c.agora })), tx)
       : new Map();
     const completo = (atividadeId: string, equipamentoId: string) => (relatorios.get(atividadeId) ?? []).some((x: { equipamentoId: string; completo: boolean }) => x.equipamentoId === equipamentoId && x.completo);
     const atendidos: Atendido[] = [
@@ -235,6 +251,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       for (const k of comissoesDaUnidade(u, participantesDe(u.atividadeId), c.regras, c.liquida, { legado: antes })) {
         const semLogin = ehSemLogin(k.participante.usuarioId);
         if (semLogin && antes) continue; // a conta de antes: sem login entrava na divisão e não recebia
+        if (fezOOriginal(u.equipamentoId, { tecnicoId: k.participante.tecnicoId, pessoa: k.participante.usuarioId })) continue;
         const chave = chaveDoExecutor(os.id, u, k.participante.usuarioId);
         desejadas.set(chave, {
           empresaId: c.empresaId, orcamentoId: null, ordemServicoId: os.id, atividadeId: u.atividadeId, equipamentoId: u.equipamentoId, chave,
@@ -272,7 +289,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
 
   const vivas = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
-    select: { id: true, chave: true, usuarioId: true, tecnicoId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true } } },
+    select: { id: true, chave: true, usuarioId: true, tecnicoId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true, fechamentoId: true } } },
   });
   if (!vivas.length) return r;
 
@@ -294,7 +311,11 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     };
     const quando = v.quando as QuandoExecutor;
     const ja = round2(v.lancamentos.reduce((s, l) => s + num(l.valor), 0));
-    const mov = movimentoNecessario(alvoDoExecutor({ valor: num(v.valor), quando }, estado, ja), ja);
+    // D-34: marcada como garantia depois de liberada, sai o que ainda não entrou num fechamento; o já pago fica
+    const semGarantia = fezOOriginal(v.equipamentoId, { tecnicoId: v.tecnicoId, pessoa: pessoaDaComissao(v) });
+    const pago = Math.max(0, round2(v.lancamentos.filter((l) => l.fechamentoId).reduce((s, l) => s + num(l.valor), 0)));
+    const alvo = alvoDoExecutor({ valor: num(v.valor), quando }, estado, ja);
+    const mov = movimentoNecessario(semGarantia ? Math.min(alvo, pago) : alvo, ja);
     if (!mov) continue;
     // PJ4: a liberação por recebimento vai para o mês em que cada parte do dinheiro entrou
     if (mov.tipo === "LIBERACAO" && quando === "RECEBIMENTO") {
@@ -308,7 +329,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       : rec.ultimaData ?? c.agora;
     novos.push({
       empresaId: c.empresaId, comissaoId: v.id, usuarioId: v.usuarioId, tipo: mov.tipo, valor: mov.valor, data,
-      motivo: mov.tipo === "ESTORNO" ? motivoDoEstornoExecutor(estado) : MOTIVO_EXECUTOR[quando],
+      motivo: mov.tipo === "ESTORNO" ? (semGarantia && alvo > pago ? MOTIVO_GARANTIA_ORIGINAL : motivoDoEstornoExecutor(estado)) : MOTIVO_EXECUTOR[quando],
     });
   }
   if (novos.length) r.lancamentos = (await tx.comissaoLancamento.createMany({ data: novos })).count;
@@ -495,7 +516,7 @@ export async function decidirRevisao(empresaId: string, id: string, d: { decisao
       comissao: { select: { usuarioId: true, ordemServicoId: true, lancamentos: LANCAMENTOS_FECHADOS } },
     },
   });
-  if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada" };
+  if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada. Atualize a página." };
   if (r.comissao.usuarioId === autor.usuarioId) return { ok: false, status: 403, erro: MSG_REVISAR_PROPRIA };
   if (r.situacao === d.decisao) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
   const troca = r.situacao !== "A_REVISAR";
@@ -548,7 +569,7 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
       id: true, ordemServicoId: true, ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamentoId: true, feito: true, feitoPorId: true } },
       ordemServico: {
         select: {
-          equipamentoId: true,
+          id: true, emGarantia: true, garantiaDeOsId: true, garantiaCortesiaMotivo: true, equipamentoId: true,
           atividades: { where: { status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } },
           itensOrcamento: { select: { id: true, tipo: true, servicoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { categoria: true } }, materiais: { select: { custoUnit: true, quantidade: true, comportamento: true } }, material: { select: { custoUnit: true } } } },
         },
@@ -564,6 +585,9 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   const participantes = tecnicoIds.map((id) => pessoas.get(id)).filter((p): p is Participante => !!p);
   const eu = participantes.find((p) => p.usuarioId === usuarioId);
   if (!eu) return null;
+  // D-34: quem fez o serviço original não recebe de novo na OS de garantia
+  const originais = await servicosOriginais(prisma, empresaId, a.ordemServico);
+  const doOriginal = await prisma.$transaction((tx) => participantesDosTecnicos(tx, empresaId, [...new Set(originais.flatMap((s) => s.todos))], true));
   const linhas: LinhaOs[] = a.ordemServico.itensOrcamento.map((l) => {
     const inclusos = l.materiais.filter((m) => m.comportamento === "INCLUSO_NO_SERVICO");
     const custo = l.tipo === "PRODUTO"
@@ -574,6 +598,7 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   const vinculados = new Set([a.ordemServico.equipamentoId, ...a.ordemServico.atividades.flatMap((x) => x.equipamentos.map((e) => e.equipamentoId))].filter(Boolean) as string[]);
   const porEquipamento: Record<string, number> = {};
   for (const e of a.equipamentos) {
+    if (quemFezOOriginal(originais, e.equipamentoId).some((id) => id === eu.tecnicoId || doOriginal.get(id)?.usuarioId === usuarioId)) continue;
     // "Para quem executou": quem já marcou; ainda não marcado, quem está com o aparelho (é ele quem vai marcar)
     const unidades = unidadesDaOs(linhas, vinculados.size, [{ atividadeId: a.id, equipamentoId: e.equipamentoId, feitoPorTecnicoId: e.feito ? e.feitoPorId : eu.tecnicoId }]);
     const valor = round2(unidades.flatMap((u) => comissoesDaUnidade(u, participantes, regras, cfg?.comissaoLiquidaImpostos ?? false)).filter((k) => k.participante.usuarioId === usuarioId).reduce((s, k) => s + k.valor, 0));

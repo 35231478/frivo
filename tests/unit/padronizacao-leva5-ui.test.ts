@@ -76,7 +76,7 @@ async function montar(el: ReactElement, permissoes: Permissoes = permissoesTotai
 }
 const toasts = async () => vi.mocked((await import("@/components/ui/avisos")).toast).mock.calls.map((c) => [c[0], c[1] ?? "sucesso"]);
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET" && !c.url.startsWith("/api/preferencias"));
-const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
 
 beforeAll(async () => {
   // Avisos primeiro e sozinho: importar em paralelo cria duas cópias do módulo simulado
@@ -145,7 +145,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     await clicar($("[data-editar-os-abrir]"));
     await escolher($("[data-prioridade-os]"), "URGENTE");
     await clicar($("[data-salvar-os]"));
-    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prioridade: "URGENTE" } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prioridade: "URGENTE", antes: expect.objectContaining({ prioridade: expect.any(String) }) } }]);
     expect(await toasts()).toEqual([["OS salva.", "sucesso"]]);
     await esperarAnimacao();
     expect($("[data-editar-os]")).toBeNull(); // fechou
@@ -174,7 +174,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
 
     await digitar(prazo, "20122026");
     await clicar($("[data-salvar-os]"));
-    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prazoExecucao: "2026-12-20" } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prazoExecucao: "2026-12-20", antes: expect.objectContaining({ prazoExecucao: "2026-12-15" }) } }]);
   });
 
   it("as datas chegam do servidor como Date: os campos abrem PREENCHIDOS (abriam vazios) — com hora, vale o dia e a hora de Brasília; e salvar sem mexer não manda nada", async () => {
@@ -194,7 +194,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     await clicar($("[data-editar-os-abrir]"));
     await digitar($("[data-observacoes-os]"), "Portaria pede crachá");
     await clicar($("[data-salvar-os]"));
-    expect(txt($("[data-erro-os]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-os]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($<HTMLTextAreaElement>("[data-observacoes-os]")!.value).toBe("Portaria pede crachá");
     expect(await toasts()).toEqual([]);
   });
@@ -287,7 +287,7 @@ describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escu
     expect(txt($("[data-sugestao='executor'] > span"))).toBe(`Sugestão: João Silva. ${notaDaSugestao(2, "executor")}`);
     expect($$("[data-sugestao='tipo'] button").map((b) => txt(b))).toEqual(["Usar", "Dispensar"]);
     // nada foi preenchido: o campo continua vazio até alguém clicar em "Usar"
-    expect(txt(botao(/Sem tipo definido/))).toContain("Sem tipo definido");
+    expect(txt(botao(/Selecione o tipo de OS/))).toContain("Selecione o tipo de OS");
     expect($("[data-tecnicos-escolhidos]")).toBeNull();
   });
 
@@ -311,7 +311,7 @@ describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escu
     await clicar($("[data-dispensar-sugestao='tipo']"));
     expect($("[data-sugestao='tipo']")).toBeNull();
     expect($("[data-sugestao='executor']")).toBeTruthy(); // uma não apaga a outra
-    expect(txt(botao(/Sem tipo definido/))).toContain("Sem tipo definido");
+    expect(txt(botao(/Selecione o tipo de OS/))).toContain("Selecione o tipo de OS");
   });
 
   it("HISTÓRICO FINO: o servidor não sugere nada e a tela não mostra linha nenhuma", async () => {

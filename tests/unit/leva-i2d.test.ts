@@ -99,8 +99,8 @@ describe("13/14. filtros lembrados por aba e na URL", () => {
 describe("15. o sino leva ao item", () => {
   it("1 → o registro; mais de um → a lista já filtrada pelo aviso; 1 sem id → a lista", () => {
     expect(hrefDocumentosVencendo(1, "v1")).toBe("/veiculos/v1/editar?aba=documentos");
-    expect(hrefDocumentosVencendo(3, "v1")).toBe("/veiculos?aviso=documentos&status=todos");
-    expect(hrefDocumentosVencendo(1, null)).toBe("/veiculos?aviso=documentos&status=todos");
+    expect(hrefDocumentosVencendo(3, "v1")).toBe("/veiculos?aviso=documentos");
+    expect(hrefDocumentosVencendo(1, null)).toBe("/veiculos?aviso=documentos");
     expect(hrefChecklistsComAlertas(1, "v2")).toBe("/veiculos/v2/editar?aba=checklists");
     expect(hrefChecklistsComAlertas(2, "v2")).toBe("/veiculos/checklist?aba=preenchidos&alertas=1");
     expect(hrefLeadsSite(1, "o9")).toBe("/orcamentos/o9");

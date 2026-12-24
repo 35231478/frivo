@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
@@ -36,14 +36,30 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
   }, [ligado, intervalo, roteador]);
 }
 
+/** Onde abrem os campos escolhidos em "Mais filtros": embaixo da linha do cabeçalho, na largura toda */
+const LugarDosCampos = createContext<HTMLElement | null>(null);
+export const useLugarDosCampos = () => useContext(LugarDosCampos);
+
+/** A linha da busca fora do cabeçalho (as abas de Clientes, por exemplo): os campos de "Mais filtros" abrem embaixo dela */
+export function LinhaComFiltros({ children }: { children: ReactNode }) {
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <LugarDosCampos.Provider value={lugar}>{children}</LugarDosCampos.Provider>
+      <div ref={setLugar} className="empty:hidden print:hidden" data-lugar-campos />
+    </>
+  );
+}
+
 /**
  * O CABEÇALHO PADRÃO DAS LISTAS (uma linha só, como no Field):
- *   Título  [total]  [Pesquisar…]                       [Filtros] [Mais ações] [Novo X | ⌄]
+ *   Operacional (Field):    Título  [total]  [Pesquisar…]                 [Filtrar] [Mais ações] [Novo X | ⌄]
+ *   Demais (Conta Azul):    Título  [total]  [Pesquisar…] [Mais filtros ⌄]          [Mais ações] [Novo X | ⌄]
  * A busca é compacta e fica na mesma linha; no celular ela desce para a linha de baixo, com a largura toda.
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
+export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
   ajuda?: ReactNode;
@@ -53,8 +69,10 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   carregando?: boolean;
   /** O campo de busca (CampoBusca) */
   busca?: ReactNode;
-  /** O botão Filtros (BotaoFiltros, components/listagem/filtros-lista) */
+  /** No operacional: o botão Filtrar (BotaoFiltros, components/listagem/filtros-lista) */
   filtros?: ReactNode;
+  /** Nas listas que seguem o Conta Azul: o Mais filtros (components/listagem/mais-filtros), ao lado da busca */
+  maisFiltros?: ReactNode;
   /** O menu Mais ações (MaisAcoes) */
   maisAcoes?: ReactNode;
   /** O botão primário Novo X (BotaoNovo) */
@@ -65,6 +83,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   larguraBusca?: string;
 }) {
   useAtualizarSozinha(atualizarSozinha);
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
       <div className="flex items-center gap-2 min-w-0">
@@ -77,12 +96,18 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         )}
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
-      {busca && <div className={cn("order-last basis-full sm:order-none sm:basis-auto min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
-      <div className="ml-auto flex items-center gap-2">
+      {(busca || maisFiltros) && (
+        <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
+          {busca && <div className={cn("flex-1 sm:flex-none min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
+          <LugarDosCampos.Provider value={lugar}>{maisFiltros}</LugarDosCampos.Provider>
+        </div>
+      )}
+      <div className="ml-auto flex items-center gap-2 print:hidden">
         {filtros}
         {maisAcoes}
         {novo}
       </div>
+      {maisFiltros && <div ref={setLugar} className="order-2 basis-full empty:hidden" data-lugar-campos />}
     </div>
   );
 }
@@ -123,7 +148,7 @@ function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void 
   );
 }
 
-const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
+export const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
 export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }
@@ -161,20 +186,20 @@ export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
  * O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
  * que no computador já são botões do topo (BotoesTopo).
  */
-export function MaisAcoes({ acoes, soCelular = [] }: { acoes: AcaoLista[]; soCelular?: AcaoLista[] }) {
+export function MaisAcoes({ acoes, rotulo = "Mais ações", soCelular = [] }: { acoes: AcaoLista[]; rotulo?: string; soCelular?: AcaoLista[] }) {
   if (!acoes.length && !soCelular.length) return null;
   if (soCelular.length) {
     return (
       <>
-        <div className="md:hidden"><MaisAcoes acoes={[...soCelular, ...acoes]} /></div>
-        {acoes.length > 0 && <div className="hidden md:block"><MaisAcoes acoes={acoes} /></div>}
+        <div className="md:hidden"><MaisAcoes rotulo={rotulo} acoes={[...soCelular, ...acoes]} /></div>
+        {acoes.length > 0 && <div className="hidden md:block"><MaisAcoes rotulo={rotulo} acoes={acoes} /></div>}
       </>
     );
   }
   return (
     <MenuAcoes
-      rotulo="Mais ações" largura="min-w-56"
-      gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">Mais ações</span></>}
+      rotulo={rotulo} largura="min-w-56"
+      gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">{rotulo}</span></>}
       classeGatilho={BOTAO_SECUNDARIO} dadosGatilho={{ "data-mais-acoes": "" }}
     >
       {(fechar) => <ItensAcoes acoes={acoes} fechar={fechar} />}
@@ -186,9 +211,11 @@ export function MaisAcoes({ acoes, soCelular = [] }: { acoes: AcaoLista[]; soCel
  * O botão primário "Novo X". Com `opcoes`, vira botão dividido: o clique no texto cria do jeito de sempre e a seta abre
  * os outros jeitos (ex.: "Por foto" em Equipamentos).
  */
-export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
+export function BotaoNovo({ rotulo, curto = "Novo", href, onClick, opcoes = [], dados }: {
   /** "Novo equipamento" (no celular fica só "Novo") */
   rotulo: string;
+  /** O texto do celular, quando a lista tem mais de um botão de criar */
+  curto?: string;
   href?: string;
   onClick?: () => void;
   opcoes?: AcaoLista[];
@@ -199,7 +226,7 @@ export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
   if (somenteLeitura) return null;
   const [classePrincipal, conteudo] = [
     cn("btn-primary shrink-0 h-9 py-0", opcoes.length > 0 && "rounded-r-none"),
-    <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">Novo</span></>,
+    <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">{curto}</span></>,
   ];
   const principal = href
     ? <Link href={href} className={classePrincipal} title={rotulo} {...dados}>{conteudo}</Link>

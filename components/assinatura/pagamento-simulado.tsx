@@ -12,19 +12,19 @@ import { ROTULO_COBRANCA, ROTULO_FORMA, dataBR, emAberto, reais, type FormaPagam
  * SÓ NA SIMULAÇÃO: a página de pagamento no lugar da página do Asaas. "Pagar" e "Deixar vencer" passam pelo mesmo
  * tratamento do aviso do Asaas (marca a fatura, destrava o somente leitura). Não pede nem guarda dado de cartão.
  */
-export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: string; valorCentavos: number; vencimento: string; situacao: SituacaoCobranca; forma: FormaPagamento | null } }) {
+export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: string; valorCentavos: number; vencimento: string; situacao: SituacaoCobranca; forma: FormaPagamento | null; notaLigada?: boolean } }) {
   const router = useRouter();
   const [situacao, setSituacao] = useState(cobranca.situacao);
   const [enviando, setEnviando] = useState(false);
 
-  async function simular(resultado: "PAGA" | "VENCIDA") {
+  async function simular(resultado: "PAGA" | "VENCIDA", recusarNota = false) {
     setEnviando(true);
     try {
       const r = await fetch("/api/assinatura/simulacao", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cobranca: cobranca.asaasCobrancaId, resultado }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cobranca: cobranca.asaasCobrancaId, resultado, recusarNota }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível simular agora.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível simular agora. Tente de novo.", "erro"); return; }
       setSituacao(resultado);
       toast(resultado === "PAGA" ? "Pagamento simulado." : "Vencimento simulado.");
       router.refresh();
@@ -49,6 +49,9 @@ export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: s
       {emAberto(situacao) ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" disabled={enviando} onClick={() => simular("PAGA")} data-simular-pagar>Pagar</button>
+          {cobranca.notaLigada && (
+            <button type="button" className="btn-secondary" disabled={enviando} onClick={() => simular("PAGA", true)} data-simular-recusar-nota>Pagar com nota recusada</button>
+          )}
           {situacao === "PENDENTE" && (
             <button type="button" className="btn-secondary" disabled={enviando} onClick={() => simular("VENCIDA")} data-simular-vencer>Deixar vencer</button>
           )}

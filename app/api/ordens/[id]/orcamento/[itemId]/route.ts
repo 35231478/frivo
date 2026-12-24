@@ -10,6 +10,8 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { prepararItemOs, unitarioParaEdicao } from "@/lib/os/materiais";
 import { motivoDaLinhaDaOs } from "@/lib/edicao-contexto";
+import { materialJaFaturado } from "@/lib/faturamento-os";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { situacaoDaOsNoBanco, travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { formatarMoeda } from "@/lib/utils";
 import { ERRO_ITEM_SEPARADO, itemTemMaterialSeparado } from "@/lib/estoque/separacao-server";
@@ -25,6 +27,12 @@ const anteriorDoItem = (it: { quantidade: unknown; valorUnitario: unknown; valor
 
 type Params = { params: Promise<{ id: string; itemId: string }> };
 
+/** O material de campo do contrato que uma fatura viva já cobra não muda nem sai: a cobrança ficaria sem o item */
+async function materialNaFatura(osId: string, itemId: string): Promise<string | null> {
+  const m = await materialJaFaturado(osId, { id: itemId });
+  return m && `Este material já está na ${rotuloMedicao(m).replace(/^F/, "f")}.`;
+}
+
 /**
  * PUT: { executado: true } marca executado (como sempre); { executado: false } desmarca (o escritório corrige;
  * registro fechado não desmarca); senão, edita o item da OS sem orçamento (E3.3b):
@@ -39,11 +47,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id, itemId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
-  const body = await req.json();
+  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id } });
-  if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!item) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // Leva I.2: o material de campo a conferir só muda pela conferência (Confirmar / Excluir da cobrança)
   if (item.conferirCampo) return NextResponse.json({ erro: MSG_USE_CONFERENCIA }, { status: 400 });
 
@@ -64,7 +73,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Desmarcar (o escritório corrige o "executado" — inclusive o marcado ao concluir a última atividade no app).
   // Registro fechado (assinada pelo cliente, faturada ou com nota) não muda: o faturado não pode "deixar de ter sido feito"
   if (body.executado === false && item.executado) {
-    const fechada = await travaDasLinhasDaOs(id);
+    const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
     if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
     const atualizado = await prisma.osItemOrcamento.update({ where: { id: itemId }, data: { executado: false, executadoEm: null } });
     await prisma.osHistorico.create({
@@ -76,7 +85,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Edição (E3.3b)
   // Registro fechado (OS assinada pelo cliente, faturada ou com nota): as linhas não mudam mais
-  const fechada = await travaDasLinhasDaOs(id);
+  const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   if (item.orcamentoServicoId) return NextResponse.json({ erro: "Este item veio do orçamento aprovado: edite-o no orçamento." }, { status: 400 });
   if (item.materialId) return NextResponse.json({ erro: "Peça derivada: edite-a nos materiais do serviço." }, { status: 400 });
@@ -84,7 +93,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // E4.1: regravar o item apaga e recria o snapshot — com material já separado (reservado) a reserva ficaria órfã
   if (await itemTemMaterialSeparado(itemId)) return NextResponse.json({ erro: ERRO_ITEM_SEPARADO }, { status: 400 });
   const parsed = itemOsSchema.safeParse({ tipo: item.tipo, servicoId: item.servicoId, produtoId: item.produtoId, descricao: item.descricao, quantidade: Number(item.quantidade), valorUnitario: Number(item.valorUnitario), ...body });
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (parsed.data.tipo !== item.tipo || (parsed.data.servicoId ?? null) !== item.servicoId || (parsed.data.produtoId ?? null) !== item.produtoId)
     return NextResponse.json({ erro: "O tipo e o vínculo com o catálogo não mudam: remova o item e adicione outro." }, { status: 400 });
   // Custo na OS: produto que já estava no item mantém o custo gravado; produto novo pega o custo médio.
@@ -123,15 +132,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, itemId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await osDaEmpresa(id, session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id }, include: { materiais: { orderBy: { ordem: "asc" } } } });
-  if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  const motivo = motivoDaLinhaDaOs(item, await situacaoDaOsNoBanco(id));
+  if (!item) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  const motivo = motivoDaLinhaDaOs(item, await situacaoDaOsNoBanco(id)) ?? await materialNaFatura(id, itemId);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
 
   const parsed = linhaOsContextoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const m = parsed.data;
   if (m.descricao === undefined && m.quantidade === undefined && m.valorUnitario === undefined) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
   // Linha com total digitado à mão: o preço dela é esse total (muda pelos materiais do serviço, não pelo unitário)
@@ -183,14 +192,14 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id, itemId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await osDaEmpresa(id, session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   // Só apaga item desta OS (antes apagava qualquer item pelo id, de qualquer OS/empresa)
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id }, select: { id: true, descricao: true, valorTotal: true, materialId: true, conferirCampo: true } });
-  if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!item) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (item.conferirCampo) return NextResponse.json({ erro: MSG_USE_CONFERENCIA }, { status: 400 });
   // Registro fechado: as linhas não saem mais
-  const fechada = await travaDasLinhasDaOs(id);
+  const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   // Peça derivada não se apaga sozinha: ela segue o material do serviço (tire o material, ou zere a quantidade)
   if (item.materialId) return NextResponse.json({ erro: "Peça derivada: tire o material nos materiais do serviço." }, { status: 400 });

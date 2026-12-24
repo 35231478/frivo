@@ -13,14 +13,16 @@
  * permissão; a configuração é conferida aqui).
  */
 import type { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
-import { basesDoVeiculo, controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { basesDoVeiculo, controlaEstoqueVeiculo, entradasManuaisDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { manuaisComLocal } from "@/lib/estoque/locais-movimentos";
 
 export const ORIGEM_MANUAL = "MANUAL";
 export type SentidoTransferencia = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
 
-export class ErroTransferencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+export class ErroTransferencia extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
 
 const rotuloVeiculo = (v: { placa: string; modelo: string }) => `${v.placa} · ${v.modelo}`;
 
@@ -31,7 +33,7 @@ export interface VeiculoComEstoque {
 
 /** Os veículos da empresa (os inativos só se tiverem algum movimento), com o resumo do estoque de cada um */
 export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComEstoque[]> {
-  const [veiculos, transf, usos, contagens] = await Promise.all([
+  const [veiculos, transf, usos, contagens, manuais] = await Promise.all([
     prisma.veiculo.findMany({
       where: { empresaId }, orderBy: { placa: "asc" },
       select: { id: true, placa: true, modelo: true, status: true, equipe: { select: { nome: true } } },
@@ -46,6 +48,7 @@ export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComE
       where: { empresaId, situacao: "APROVADO", quantidade: { not: null }, contadoEm: { not: null }, contagem: { localTipo: "VEICULO", veiculoId: { not: null } } },
       select: { produtoId: true, contadoEm: true, contagem: { select: { veiculoId: true } } },
     }),
+    manuaisComLocal(prisma, empresaId, null),
   ]);
   const porVeiculo = new Map<string, { produtos: Set<string>; contados: Set<string>; ultimaContagem: Date | null; ultimoMovimento: Date | null }>();
   const dele = (id: string) => {
@@ -60,6 +63,7 @@ export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComE
     r.ultimaContagem = maisRecente(r.ultimaContagem, i.contadoEm);
   }
   for (const t of transf) { const r = dele(t.veiculoId); r.produtos.add(t.produtoId); r.ultimoMovimento = maisRecente(r.ultimoMovimento, t._max.criadoEm); }
+  for (const m of manuais.veiculos) { const r = dele(m.localId); r.produtos.add(m.produtoId); r.ultimoMovimento = maisRecente(r.ultimoMovimento, m.data); }
   for (const u of usos) { const r = dele(u.veiculoId!); r.produtos.add(u.produtoId!); r.ultimoMovimento = maisRecente(r.ultimoMovimento, u._max.criadoEm); }
   return veiculos
     .filter((v) => v.status !== "INATIVO" || porVeiculo.has(v.id))
@@ -95,10 +99,11 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
     select: { id: true, placa: true, modelo: true, status: true, equipe: { select: { nome: true } } },
   });
   if (!veiculo) return null;
-  const [bases, saldos, transf, usos, recentes] = await Promise.all([
+  const [bases, saldos, transferidos, manuais, usos, recentes] = await Promise.all([
     basesDoVeiculo(empresaId, veiculoId, null),
     saldosDoVeiculo(empresaId, veiculoId, null),
     prisma.estoqueTransferencia.findMany({ where: { empresaId, veiculoId }, select: { produtoId: true, quantidade: true, criadoEm: true } }),
+    entradasManuaisDoVeiculo(empresaId, veiculoId, null),
     prisma.atividadeMaterial.findMany({
       where: { empresaId, veiculoId, produtoId: { not: null }, removidoEm: null, osMaterialId: null },
       select: { produtoId: true, quantidade: true, criadoEm: true },
@@ -108,6 +113,7 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
       select: { id: true, criadoEm: true, quantidade: true, origem: true, observacao: true, criadoPorId: true, produto: { select: { nome: true, unidade: true } } },
     }),
   ]);
+  const transf = [...transferidos, ...manuais];
   const ids = new Set<string>([...bases.keys(), ...transf.map((t) => t.produtoId), ...usos.map((u) => u.produtoId!)]);
   const [produtos, pessoas] = await Promise.all([
     prisma.produto.findMany({
@@ -145,6 +151,8 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
 
 export interface DadosTransferencia {
   veiculoId: string; produtoId: string; quantidade: number; sentido: SentidoTransferencia; observacao?: string | null;
+  /** Outra transferência igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida?: boolean;
 }
 
 /**
@@ -159,13 +167,26 @@ export async function transferirManual(empresaId: string, usuarioId: string, d: 
     db.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true, status: true } }),
     db.produto.findFirst({ where: { id: d.produtoId, empresaId }, select: { id: true, ativo: true, controlaEstoque: true, unidade: true } }),
   ]);
-  if (!veiculo) throw new ErroTransferencia(400, "Veículo inválido.");
+  if (!veiculo) throw new ErroTransferencia(400, "Veículo inválido. Escolha outro.");
   if (veiculo.status === "INATIVO" && d.sentido === "PARA_VEICULO") throw new ErroTransferencia(400, "Este veículo está inativo.");
-  if (!produto) throw new ErroTransferencia(400, "Produto inválido.");
+  if (!produto) throw new ErroTransferencia(400, "Produto inválido. Escolha outro.");
   if (!produto.ativo && d.sentido === "PARA_VEICULO") throw new ErroTransferencia(400, "Este produto está inativo.");
   if (!produto.controlaEstoque) throw new ErroTransferencia(400, "Este produto não controla estoque.");
   const qtd = arred(d.quantidade);
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    // As transferências do mesmo produto e veículo entram em fila: o saldo conferido é o que vale na hora de gravar
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`estoque-veiculo:${veiculo.id}:${produto.id}`}))`;
+    const quantidade = d.sentido === "PARA_VEICULO" ? qtd : -qtd;
+    if (!d.confirmarRepetida) {
+      const igual = await tx.estoqueTransferencia.findFirst({
+        where: { empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade, origem: ORIGEM_MANUAL, criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) } },
+        orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPorId: true },
+      });
+      if (igual) {
+        const quem = igual.criadoPorId ? await tx.usuario.findUnique({ where: { id: igual.criadoPorId }, select: { nome: true } }) : null;
+        throw new ErroTransferencia(409, msgRepetida(`Transferência de ${qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${produto.unidade}`, quem?.nome, igual.criadoEm), true);
+      }
+    }
     if (d.sentido === "PARA_ALMOXARIFADO") {
       const saldo = (await saldosDoVeiculo(empresaId, veiculo.id, [produto.id], tx)).get(produto.id);
       if (saldo !== undefined && qtd > saldo + 1e-9)
@@ -173,12 +194,12 @@ export async function transferirManual(empresaId: string, usuarioId: string, d: 
     }
     const t = await tx.estoqueTransferencia.create({
       data: {
-        empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade: d.sentido === "PARA_VEICULO" ? qtd : -qtd,
+        empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade,
         origem: ORIGEM_MANUAL, observacao: d.observacao?.trim() || null, criadoPorId: usuarioId,
       },
       select: { id: true, criadoEm: true },
     });
     const saldoVeiculo = (await saldosDoVeiculo(empresaId, veiculo.id, [produto.id], tx)).get(produto.id) ?? null;
     return { id: t.id, criadoEm: t.criadoEm, saldoVeiculo };
-  }, { isolationLevel: "Serializable" });
+  }, { timeout: 20_000, maxWait: 10_000 });
 }

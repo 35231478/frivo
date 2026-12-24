@@ -133,10 +133,10 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
 
   it("confirmar: contagem PLANILHA em conferência, saldo e custo de agora; nada muda até aprovar; aprovar lança as diferenças", async () => {
     // Com a linha 5 em erro, nada é criado; sem ela, a contagem entra inteira
-    const recusada = await enviar(CSV, { etapa: "confirmar" });
+    const recusada = await enviar(CSV, { descricao: "Fim de ano", etapa: "confirmar" });
     expect(recusada).toMatchObject({ status: 400, json: { erro: "1 linha está com erro. Nada foi gravado. Corrija a planilha e envie de novo." } });
     expect(await prisma.contagemEstoque.count()).toBe(0);
-    const r = await enviar(CSV.split("\n").filter((_, i) => i !== 4).join("\n"), { etapa: "confirmar", observacao: "Inventário de fim de ano" });
+    const r = await enviar(CSV.split("\n").filter((_, i) => i !== 4).join("\n"), { descricao: "Fim de ano", etapa: "confirmar", observacao: "Inventário de fim de ano" });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(r.json).toMatchObject({ numero: "CNT-1", contados: 3, naoContados: 0, erros: 0 });
     const c = await prisma.contagemEstoque.findUnique({ where: { id: r.json.id }, include: { itens: { orderBy: { produtoId: "asc" } } } });
@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
   });
 
   it("sem linha válida = 400 e nada gravado; sem a coluna = 400", async () => {
-    const r = await enviar("codigo;produto;quantidade_contada\n1;Tubo;", { etapa: "confirmar" });
+    const r = await enviar("codigo;produto;quantidade_contada\n1;Tubo;", { descricao: "Fim de ano", etapa: "confirmar" });
     expect(r.status).toBe(400);
     expect(r.json.erro).toMatch(/Nenhuma linha com quantidade válida/);
     expect((await enviar("codigo;produto\n1;Tubo")).json.erro).toMatch(/quantidade_contada/);
@@ -172,11 +172,11 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
   });
 
   it("veículo: o local certo; veículo de outra empresa = 400", async () => {
-    const r = await enviar("codigo;quantidade_contada\n3;2", { etapa: "confirmar", local: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
+    const r = await enviar("codigo;quantidade_contada\n3;2", { descricao: "Fim de ano", etapa: "confirmar", local: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(await prisma.contagemEstoque.findUnique({ where: { id: r.json.id } })).toMatchObject({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
-    const outra = await enviar("codigo;quantidade_contada\n3;2", { etapa: "confirmar", local: "VEICULO", veiculoId: "v-e2" });
-    expect(outra).toMatchObject({ status: 400, json: { campos: { veiculoId: "Veículo inválido." } } });
+    const outra = await enviar("codigo;quantidade_contada\n3;2", { descricao: "Fim de ano", etapa: "confirmar", local: "VEICULO", veiculoId: "v-e2" });
+    expect(outra).toMatchObject({ status: 400, json: { campos: { veiculoId: "Veículo inválido. Escolha outro." } } });
   });
 
   it("outra empresa: os produtos da e1 não casam", async () => {
@@ -190,9 +190,9 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
     como("u-x", montarPermissoes({ estoque: ["visualizar", "contar"] }));
     expect((await baixar("local=ALMOXARIFADO")).status).toBe(403);
     expect((await enviar(CSV)).status).toBe(403);
-    expect((await enviar(CSV, { etapa: "confirmar" })).status).toBe(403);
+    expect((await enviar(CSV, { descricao: "Fim de ano", etapa: "confirmar" })).status).toBe(403);
     como("u-y", montarPermissoes({ estoque: ["visualizar", "gerenciar"] }));
-    expect((await enviar(CSV, { etapa: "confirmar" })).status).toBe(403);
+    expect((await enviar(CSV, { descricao: "Fim de ano", etapa: "confirmar" })).status).toBe(403);
     expect(await prisma.contagemEstoque.count()).toBe(0);
   });
 });

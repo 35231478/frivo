@@ -8,6 +8,7 @@ import { LarguraConteudo } from "@/components/layout/largura-conteudo";
 import { MobileShell } from "@/components/layout/mobile-shell";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { InstallBanner } from "@/components/pwa/install-banner";
+import { RegistrarAcesso } from "@/components/recentes/registrar-acesso";
 import { SplashScreen } from "@/components/pwa/splash-screen";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -122,6 +123,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <SincronizarPush usuarioId={session.user.id} />
           {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
           <AtalhosTeclado />
+          <RegistrarAcesso />
           <SplashScreen />
           {/* iPhone instalado: a barra de status é translúcida e o relógio é sempre branco; sobre o cabeçalho branco ele
               sumia. A faixa na cor do Frivo fica por cima de tudo, só na altura da área segura (0 fora do iPhone) */}
@@ -132,7 +134,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
             {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
-            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
+            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} testeAcabou={assinatura.estado.testeAcabou === true} />}
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />

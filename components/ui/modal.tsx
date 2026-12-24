@@ -25,6 +25,11 @@ interface ModalProps {
    * como sempre. Usado no app do técnico (menu "Mais ações", "Detalhes" e comentários da OS).
    */
   folha?: boolean;
+  /**
+   * Ocupa a tela inteira, com o conteúdo numa coluna no meio (as configurações que o Conta Azul abre em página própria).
+   * "larga": o conteúdo na largura das páginas (o cadastro em passos, que ocupa a largura toda)
+   */
+  telaCheia?: boolean | "larga";
 }
 
 /**
@@ -105,8 +110,9 @@ export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef:
  * linha embaixo, o conteúdo que rola só no meio e o rodapé preso embaixo, com uma linha em cima, o Cancelar à esquerda
  * e a ação à direita. O rodapé é a fileira de botões no fim do conteúdo (ou o que vier em `RodapeJanela`): não precisa
  * de nada em cada tela. O fundo fica travado e escurecido.
+ * Abre no alto da tela, no mesmo lugar da confirmação (components/ui/avisos.tsx).
  */
-export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena", folha = false }: ModalProps) {
+export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena", folha = false, telaCheia = false }: ModalProps) {
   const painelRef = useRef<HTMLDivElement>(null);
   const corpoRef = useRef<HTMLDivElement>(null);
   const fechar = useCamadaModal(aberto, onFechar, painelRef);
@@ -117,13 +123,14 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
   return (
     // text-left/whitespace-normal: o modal é renderizado no lugar do botão (ex.: célula "Ações" alinhada à
     // direita e sem quebra de linha) e não pode herdar esse alinhamento
-    <div className={cn("fixed inset-0 !m-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-center sm:p-4" : "items-center p-4", CAMADA.modal)}
-      role="dialog" aria-modal="true" aria-label={titulo} data-modal data-tamanho-janela={tamanhoDaJanela(tamanho)} {...(folha && { "data-folha": "" })}>
+    <div className={cn("fixed inset-0 !m-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-start sm:p-4 sm:pt-10" : telaCheia ? "" : "items-start p-4 pt-[max(1rem,var(--area-segura-topo))] sm:pt-10", CAMADA.modal)}
+      role="dialog" aria-modal="true" aria-label={titulo} data-modal data-tamanho-janela={tamanhoDaJanela(tamanho)} {...(folha && { "data-folha": "" })} {...(telaCheia && { "data-tela-cheia": "" })}>
       <div className="absolute inset-0 bg-ink/40" onClick={fechar} data-fundo-janela />
       <div ref={painelRef} data-painel-modal tabIndex={-1} className={cn(
-        "relative bg-white border border-surface-border shadow-elevated w-full flex flex-col overflow-hidden focus:outline-none",
-        folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
-        CLASSE_JANELA[tamanhoDaJanela(tamanho)], // largura-propria: diálogo: o tamanho da janela (lib/ui/janela.ts)
+        "relative bg-white w-full flex flex-col overflow-hidden focus:outline-none",
+        !telaCheia && "border border-surface-border shadow-elevated",
+        telaCheia ? "h-[100dvh]" : folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
+        !telaCheia && CLASSE_JANELA[tamanhoDaJanela(tamanho)], // largura-propria: diálogo: o tamanho da janela (lib/ui/janela.ts)
       )}>
         {/* O título e o X, com a linha embaixo: fora da rolagem */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-surface-border shrink-0 bg-white" data-cabecalho-janela>
@@ -131,7 +138,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
           <button type="button" onClick={fechar} aria-label="Fechar" className="p-1 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page relative before:absolute before:-inset-2 before:content-['']"><X className="w-5 h-5" /></button>
         </div>
         {/* Só o meio rola (sem levar a página junto). scroll-pb: o campo levado à vista fica acima do rodapé preso */}
-        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{children}</div>
+        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className={cn("mx-auto w-full", telaCheia !== "larga" && "max-w-5xl")} /* largura-propria: diálogo: o conteúdo da janela em tela cheia */>{children}</div> : children}</div>
       </div>
     </div>
   );

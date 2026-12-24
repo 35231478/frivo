@@ -27,7 +27,7 @@ const DECIDIR: Record<string, string[]> = {
   ],
   "Escrituração contábil e financeira: prazo a confirmar (Código Civil, art. 1.194)": [
     "ContaReceber", "ContaReceberRecebimento", "ContaReceberEvento", "ContaReceberAnexo", "ContaReceberRateio", "ContaReceberRateioCentro", "ContaPagar", "PagamentoContaPagar",
-    "ContaPagarEvento", "ContaPagarAnexo", "ContaPagarRateio", "ContaPagarRateioCentro", "ContaBancaria", "TransferenciaConta", "ExtratoImportacao", "ExtratoItem", "Conciliacao",
+    "ContaPagarEvento", "ContaPagarAnexo", "ContaPagarRateio", "ContaPagarRateioCentro", "ContaBancaria", "TransferenciaConta", "TransferenciaContaAnexo", "ExtratoImportacao", "ExtratoItem", "Conciliacao",
     "CategoriaFinanceira", "CentroCusto", "DreGrupo", "Medicao", "MedicaoItem", "DespesaCampo", "DespesaCampoHistorico", "DespesaCampoFoto", "FaturamentoContratoExecucao",
     "PacoteContadorEnvio", "Fornecedor",
   ],
@@ -35,7 +35,7 @@ const DECIDIR: Record<string, string[]> = {
     "Contrato", "ContratoItem", "ContratoUnidade", "ContratoHistoricoStatus", "AnexoContrato", "ReajusteContrato", "Orcamento", "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa",
     "OrcamentoMaterial", "OrcamentoEvento", "OrcamentoVersao", "OrcamentoAnexo", "OsAceite", "PedidoCliente", "Projeto", "ProjetoAditivo", "ProjetoAditivoItem", "ProjetoTermoEntrega",
     "ProjetoMedicao", "ProjetoMedicaoItem", "ProjetoDocumento", "Licitacao",
-    "AssinaturaFrivo", "CobrancaFrivo", "AssinaturaFrivoEvento", "CupomFrivoUso",
+    "AssinaturaFrivo", "CobrancaFrivo", "NotaFrivo", "NotaFrivoAssinatura", "AssinaturaFrivoEvento", "CupomFrivoUso",
   ],
   "Responsabilidade técnica e qualidade do ar: prazo a confirmar (PMOC e ART)": [
     "Pmoc", "PmocEquipamento", "PmocAmbiente", "PmocCronograma", "PmocExecucao", "PmocHistorico", "PmocOcorrencia", "Art", "ArtItem", "LaudoQualidadeAr", "LaudoQualidadeArHistorico",
@@ -53,7 +53,7 @@ const APAGA = [
   "FotoAtendimento", "ServicoAdicionalFoto", "OsAnexo", "AtividadePresente", "TecnicoPosicao", "AtividadeAviso", "ProjetoDiarioNota",
   "Veiculo", "VeiculoPedidoFotos", "VeiculoManutencao", "VeiculoDocumento", "FornecedorAnexo",
   "ConviteAcesso", "RelatorioLink", "RelatorioEnvio", "RelatorioPdf", "RelatorioOsPdf", "DocumentacaoEnvio", "DocumentacaoEnvioItem", "DocumentacaoEnvioEvento", "EmailLog",
-  "IntegracaoInter", "IntegracaoBancaria", "EmailConfig", "EmailTemplate", "CobrancaLembrete", "PedidoClienteLembrete", "ArtEnvio", "ArtRenovacao", "PmocAviso",
+  "IntegracaoInter", "InterTesteEmissao", "IntegracaoBancaria", "EmailConfig", "EmailTemplate", "CobrancaLembrete", "PedidoClienteLembrete", "ArtEnvio", "ArtRenovacao", "PmocAviso",
   "PushSubscription", "PushEnvio", "PreferenciaUsuario", "SyncOperacao", "AppMetrica", "AppPrimeiroAcessoRegistro", "IaUso", "IaAutonomia",
   "OrcamentoIaDocumento", "OrcamentoIaDocumentoParte", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste",
   "ExportacaoDadosParte", "ImportacaoLote", "ImportacaoLoteItem", "AgendamentoRelatorio", "EnvioRelatorioAgendado", "RelatorioPersonalizado",

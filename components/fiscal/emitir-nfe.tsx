@@ -15,6 +15,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
@@ -27,6 +28,8 @@ import type { Pendencia } from "@/lib/nfse/nota";
 import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
 import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -75,7 +78,7 @@ const TRANSPORTE_VAZIO: Transporte = {
 };
 const LABEL_IE: Record<number, string> = { 1: "Contribuinte do ICMS", 2: "Isento de IE", 9: "Não contribuinte" };
 
-const numeroOuNulo = (t: string) => (t.trim() === "" ? null : Number(t.replace(",", ".")));
+const numeroOuNulo = (t: string) => (t.trim() === "" ? null : numeroDigitado(t) ?? NaN);
 
 /** Pílula da situação da NF-e (mesmas cores da central de notas) */
 export function SituacaoNfe({ status }: { status: string }) {
@@ -112,7 +115,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}`);
       const d = await lerJson(res);
-      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota.", "erro"); return; }
+      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota. Tente de novo.", "erro"); return; }
       atualizar(d.nota);
     } catch { if (!silencioso) toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(false); }
   }, [nota, atualizar]);
@@ -129,7 +132,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}/reenviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const d = await lerJson(res);
-      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo.", "erro"); return; }
+      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo. Tente de novo.", "erro"); return; }
       tentativas.current = 0;
       atualizar(d.nota);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setReenviando(false); }
@@ -224,6 +227,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const [versao, setVersao] = useState(0);
   const seq = useRef(1);
   const pedido = useRef(0);
+  /** A 1ª proposta desta abertura (as sugestões da venda entram uma vez) */
+  const primeira = useRef(true);
 
   const entrada = useCallback(() => ({
     origem, naturezaId, serieId,
@@ -231,7 +236,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     linhas: origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem !== true
       ? linhas.filter((l) => l.produtoId && (l.quantidade ?? 0) > 0 && (l.valorUnitario ?? 0) > 0).map(({ produtoId, quantidade, valorUnitario }) => ({ produtoId, quantidade, valorUnitario }))
       : undefined,
-    valorFrete: frete ?? 0, valorDesconto: desconto ?? 0,
+    // Sem mexer, vale o frete da venda
+    valorFrete: frete ?? undefined, valorDesconto: desconto ?? 0,
     transporte: {
       modalidadeFrete: transporte.modalidadeFrete, transpNome: transporte.transpNome, transpCpfCnpj: transporte.transpCpfCnpj,
       transpInscricaoEstadual: transporte.transpInscricaoEstadual, transpEndereco: transporte.transpEndereco, transpCidade: transporte.transpCidade,
@@ -244,6 +250,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   // Abre do zero a cada vez
   useEffect(() => {
     if (!aberto) return;
+    primeira.current = true;
     setProposta(null); setErro(""); setEnviada(null); setNaturezaId(null); setSerieId(null); setFrete(null); setDesconto(null);
     setTransporte(TRANSPORTE_VAZIO); setVerTransporte(false); setInfo(null);
     setLinhas([{ chave: ++seq.current, produtoId: "", quantidade: 1, valorUnitario: null }]);
@@ -259,11 +266,18 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
-        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota."); return; }
+        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota. Tente de novo."); return; }
         setErro("");
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
         setSerieId((v) => v ?? d.serieId);
+        // O frete digitado na venda já vem na nota, por conta do emitente até a pessoa mudar
+        if (primeira.current && d.valores?.valorFrete > 0) {
+          setFrete(d.valores.valorFrete);
+          setTransporte((t) => (t.modalidadeFrete === 9 ? { ...t, modalidadeFrete: 0 } : t));
+          setVerTransporte(true);
+        }
+        primeira.current = false;
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
       } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
     }, proposta ? 450 : 0);
@@ -278,7 +292,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
       const d = await lerJson(res);
       if (!res.ok) {
         if (d.pendencias?.length && proposta) setProposta({ ...proposta, pendencias: d.pendencias });
-        toast(d.erro ?? "Não foi possível emitir a nota.", "erro");
+        toast(d.erro ?? "Não foi possível emitir a nota. Tente de novo.", "erro");
         return;
       }
       setEnviada(d.nota);
@@ -350,8 +364,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
                       <Button variant="ghost" size="sm" className="sm:order-last" aria-label="Tirar o produto" disabled={linhas.length === 1}
                         onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}><Trash2 className="w-4 h-4" /></Button>
                       <FormField label="Qtd." rotuloOculto={i > 0}>
-                        <Input inputMode="decimal" value={l.quantidade ?? ""} data-campo="quantidade"
-                          onChange={(e) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, quantidade: numeroOuNulo(e.target.value) } : x))} />
+                        <InputNumero valor={l.quantidade} data-campo="quantidade"
+                          onChange={(v) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, quantidade: v } : x))} />
                       </FormField>
                       <FormField label="Preço unitário" rotuloOculto={i > 0}>
                         <InputDinheiro valor={l.valorUnitario} onChange={(v) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, valorUnitario: v } : x))} />
@@ -382,7 +396,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
             </section>
 
             <div className="grid gap-3 grid-cols-2">
-              <FormField label="Frete"><InputDinheiro valor={frete} onChange={setFrete} data-campo="frete" /></FormField>
+              <FormField label="Frete"><InputDinheiro valor={frete} onChange={(v) => setFrete(v ?? 0)} data-campo="frete" /></FormField>
               <FormField label="Desconto"><InputDinheiro valor={desconto} onChange={setDesconto} data-campo="desconto" /></FormField>
             </div>
 
@@ -440,32 +454,41 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
 }
 
 /**
- * As NF-e de uma origem (na aba Cobrança do orçamento): a situação da última, o botão de emitir quando ainda não há
+ * As NF-e de uma origem (na aba Cobrança do orçamento e no detalhe da receita): a situação da última, o botão de emitir quando ainda não há
  * nota e o histórico das canceladas.
  */
-export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
+export function NfeDaOrigem({ origem, abrirEmissao = false }: { origem: OrigemNfeTela; /** Abre a emissão ao carregar, uma vez ("Salvar e emitir nota fiscal") */ abrirEmissao?: boolean }) {
   const [notas, setNotas] = useState<NotaNfeTela[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [aberto, setAberto] = useState(false);
   const carregar = useCallback(async () => {
     try {
+      setFalhou(false);
       const res = await fetch(`/api/fiscal/nfe?origem=${origem.tipo}&id=${encodeURIComponent(origem.id)}`);
       const d = await lerJson(res);
-      setNotas(res.ok ? d.notas : []);
-    } catch { setNotas([]); }
+      if (res.ok) setNotas(d.notas); else setFalhou(true);
+    } catch { setFalhou(true); }
   }, [origem.tipo, origem.id]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const atual = notas?.find((n) => n.status !== "CANCELADO") ?? null;
   const canceladas = notas?.filter((n) => n.status === "CANCELADO") ?? [];
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (!abrirEmissao || abriu.current || !notas) return;
+    abriu.current = true;
+    if (!atual) setAberto(true);
+  }, [abrirEmissao, notas, atual]);
   const acompanhamento = useNotaNfe(atual, () => void carregar());
   return (
     <div className="space-y-3" data-nfe-origem={origem.tipo}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-ink">NF-e de produto</h3>
+        {origem.tipo === "ORCAMENTO" ? <h3 className="font-semibold text-ink">NF-e de produto</h3> : <span />}
         {notas && !atual && <Button size="sm" onClick={() => setAberto(true)} data-acao="abrir-emitir-nfe">Emitir NF-e</Button>}
       </div>
-      {notas === null && <p className="text-sm text-ink-muted">Carregando…</p>}
-      {notas && !atual && !canceladas.length && <p className="text-sm text-ink-muted" data-nfe-vazio>Nenhuma NF-e emitida para os produtos deste orçamento.</p>}
+      {falhou && <ErroAoCarregar compacto oque="as NF-e" onTentar={() => void carregar()} />}
+      {notas === null && !falhou && <p className="text-sm text-ink-muted">Carregando…</p>}
+      {notas && !atual && !canceladas.length && <PrimeiraVez compacto frase={origem.tipo === "ORCAMENTO" ? "Nenhuma NF-e emitida para os produtos deste orçamento." : "Nenhuma NF-e emitida."} data-nfe-vazio />}
       {acompanhamento.nota && <ResultadoNfe {...acompanhamento} nota={acompanhamento.nota} />}
       {canceladas.length > 0 && (
         <ul className="space-y-1.5 border-t border-surface-border pt-3" data-nfe-canceladas>

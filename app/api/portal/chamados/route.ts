@@ -26,7 +26,7 @@ import { ChamadoRepetido, chamadoReenviado, travarReenvio } from "@/lib/portal/r
 
 export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   // Senha provisória ainda não trocada: nada é feito até o contato criar a própria
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
   // Rodada 2 (B+C): o tipo do problema é o do cadastro da empresa (ativo); o motivo da urgência, da lista da empresa e da
   // urgência escolhida. Nada disso trava: o que não confere é ignorado (o chamado abre do mesmo jeito)
   const tipo = d.tipoProblemaId
-    ? await prisma.tipoProblema.findFirst({ where: { id: d.tipoProblemaId, empresaId, ativo: true }, select: { id: true, nome: true } })
+    ? await prisma.tipoProblema.findFirst({ where: { id: d.tipoProblemaId, empresaId, ativo: true }, select: { id: true, nome: true, tipoOs: { select: { id: true, ativo: true } } } })
     : null;
   const nomeTipo = tipo?.nome ?? (d.tipoProblemaId ? null : d.tipoProblema) ?? null;
   const motivo = pedeMotivo(d.urgencia) && d.motivoUrgenciaId
@@ -154,6 +154,8 @@ export async function POST(req: NextRequest) {
       chamadoAbertoEm: new Date(),
       prioridade: PRIORIDADE_DA_URGENCIA[d.urgencia] ?? "NORMAL",
       tipoProblemaId: tipo?.id ?? null,
+      // O chamado já nasce com o tipo de OS do problema escolhido (quem aceita pode trocar)
+      tipoOsId: tipo?.tipoOs?.ativo ? tipo.tipoOs.id : null,
       urgenciaCliente: d.urgencia,
       motivoUrgenciaCliente: motivo?.nome ?? null,
       descricao,

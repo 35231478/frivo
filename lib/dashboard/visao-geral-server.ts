@@ -25,7 +25,7 @@ import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { configDocumentos } from "@/lib/documentos-empresa/servidor";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
-import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
@@ -112,7 +112,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     ])
     : [[], new Map<string, string>()];
   const atividades: AtividadePainel[] = lista.map((a) => ({
-    id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, inicio: a.inicio, semHorario: a.semHorario,
+    id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, inicio: a.inicio, semHorario: a.semHorario,
     duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {
@@ -162,7 +162,7 @@ export const DIAS_DEPOIS_FLUXO = 7;
 export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[] }> {
   const hoje = hojeBR(agora);
   const de = diaMais(hoje, -DIAS_ANTES_FLUXO), ate = diaMais(hoje, DIAS_DEPOIS_FLUXO);
-  const e = await extratoDaEmpresa(empresaId, { de, ate }, agora);
+  const e = await extratoDaEmpresa(empresaId, { de, ate }, agora, undefined, { comPedidosDeCompra: true });
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
 }
 
@@ -264,11 +264,11 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || [e.marca, e.modelo].filter(Boolean).join(" ")}`,
       detalhe: nomeCliente(e.unidade?.cliente), href: `/equipamentos/${e.id}`,
     }))) : [],
-    ver.has("veiculos") ? diasAvisoVeiculoDaEmpresa(empresaId).then(async (dias) => {
+    ver.has("veiculos") ? Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]).then(async ([dias, quitados]) => {
       const janela = { gte: hoje, lte: ate(dias) };
       const [docs, veiculos] = await Promise.all([
         prisma.veiculoDocumento.findMany({
-          where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela }, orderBy: { dataVencimento: "asc" },
+          where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela, id: { notIn: quitados } }, orderBy: { dataVencimento: "asc" },
           select: { nome: true, dataVencimento: true, veiculo: { select: { id: true, placa: true } } },
         }),
         prisma.veiculo.findMany({

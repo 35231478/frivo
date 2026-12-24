@@ -57,9 +57,9 @@ export const valorTabela = (v: number) => v.toLocaleString("pt-BR", { minimumFra
 /** "12,3%" */
 export const percentualTabela = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-/** A célula como texto (o PDF): dinheiro com duas casas, percentual com uma; vazio (e dinheiro zerado, como na tela) "–" */
+/** A célula como texto (o PDF): dinheiro com duas casas, percentual com uma; vazio "–". O dinheiro zerado sai "0,00", como na tela */
 export function textoDaCelula(v: string | number | null | undefined, tipo: TipoColunaTabela = "texto"): string {
-  if (v === null || v === undefined || v === "" || (tipo === "valor" && v === 0)) return "–";
+  if (v === null || v === undefined || v === "") return "–";
   if (typeof v === "string") return v;
   if (tipo === "valor") return valorTabela(v);
   if (tipo === "percentual") return percentualTabela(v);
@@ -81,8 +81,11 @@ export function linhasDaPlanilha(s: SecaoTabela): (string | number)[][] {
   ];
 }
 
-/** O CSV brasileiro: "-1500,00" (o Excel lê como número); cada seção com o título e uma linha em branco entre elas */
-export function linhasDoCsv(r: RelatorioTabela): string[][] {
+/**
+ * O CSV brasileiro: "-1500,00" (o Excel lê como número); cada seção com o título e uma linha em branco entre elas.
+ * Com `geradoEm`, o período e os filtros vão no fim: a 1ª linha continua sendo a dos títulos das colunas.
+ */
+export function linhasDoCsv(r: RelatorioTabela, geradoEm?: string): string[][] {
   const num = (v: number, tipo?: TipoColunaTabela) => (tipo === "valor" ? v.toFixed(2) : tipo === "percentual" ? v.toFixed(1) : String(v)).replace(".", ",");
   const out: string[][] = [];
   r.secoes.forEach((s, k) => {
@@ -92,6 +95,7 @@ export function linhasDoCsv(r: RelatorioTabela): string[][] {
       out.push(l.map((v, i) => (typeof v === "number" ? num(v, j === 0 ? undefined : s.colunas[i]?.tipo) : v)));
     }
   });
+  if (geradoEm) out.push([], ...linhasDosFiltros(r, geradoEm));
   return out;
 }
 

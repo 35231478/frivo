@@ -70,11 +70,11 @@ describe.skipIf(!URL_PG)("PMOC: o laudo da qualidade do ar no documento (Postgre
     ]);
     const m = montar.montarDocumento(c.dados);
     expect(m.laudos.map((l) => [l.local, l.coleta, l.resultado, l.situacao])).toEqual([
-      ["Sede Centro", "10/12/2026", "Não conforme", "Vencendo — vence em 10 dias"], // 10 dias ≤ 15 da empresa
+      ["Sede Centro", "10/12/2026", "Não conforme", "Vencendo · vence em 10 dias"], // 10 dias ≤ 15 da empresa
       ["Anexo Norte", "—", "—", "Nenhum laudo registrado"],
     ]);
     const texto = await textoDoPdf((await pdf.gerarPdfDocumento(m)).bytes);
-    for (const t of ["7. Qualidade do ar interior", "Sede Centro", "Fungos na sala 2", "Anexo Norte", "Nenhum laudo registrado"]) expect(texto, t).toContain(t);
+    for (const t of ["7. Qualidade do ar interior", "Sede Centro", "Fungos na sala 2", "Anexo Norte", "Nenhum laudo registrado"]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     for (const t of ["Lab Antigo", "Excluído", "Do galpão", "Galpão (fora do plano)"]) expect(texto, t).not.toContain(t);
   });
 

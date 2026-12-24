@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
@@ -7,10 +8,7 @@ import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_PADRAO_PROJETOS, ORDEM_PROJETOS } from "@/lib/listas/ordenacao";
-import {
-  dataBR, dataISO, filtrouProjetos, hojeISO, LABEL_SITUACAO, lerFiltrosProjetos, mensagemListaVazia, prazoDaObra, ROTULO_EM_ANDAMENTO,
-  SITUACOES, textoPrazo, TOM_PRAZO, TOM_SITUACAO, whereProjetos, type Situacao,
-} from "@/lib/projetos/regras";
+import { dataBR, dataISO, filtrouProjetos, hojeISO, LABEL_SITUACAO, lerFiltrosProjetos, prazoDaObra, ROTULO_EM_ANDAMENTO, SITUACOES, textoPrazo, TOM_PRAZO, TOM_SITUACAO, whereProjetos, type Situacao } from "@/lib/projetos/regras";
 import { avancoDosProjetos } from "@/lib/projetos/servidor";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { pendenciasDasMedicoes } from "@/lib/projetos/medicao-pendencias-server";
@@ -19,13 +17,14 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { NovoProjetoBotao } from "@/components/projetos/projeto-gaveta";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { ContadoresObras, TopoListaObras } from "@/components/projetos/projetos-barra";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { PLANILHA } from "@/lib/planilha";
 import { alertasDasObras } from "@/lib/projetos/alertas-server";
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA, type Alerta } from "@/lib/projetos/alertas";
 import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Obras" };
 
@@ -50,7 +49,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
     medicoes ? medicoes.then((pm) => (filtroMedicao === "emitir" ? pm.aEmitir : [...new Set(pm.aguardando.map((a) => a.projetoId))])) : null,
     soComAlerta ? lerAlertas() : null,
   ]);
-  const base = whereProjetos(empresaId, f, hoje);
+  const base = await ignorarAcento("Projeto", empresaId, whereProjetos(empresaId, f, hoje));
   const ids = [idsMedicao, alertasDoFiltro ? [...alertasDoFiltro.keys()] : null].filter((x): x is string[] => !!x);
   const where = ids.length ? { AND: [base, ...ids.map((l) => ({ id: { in: l } }))] } : base;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
@@ -127,13 +126,9 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         <ConteudoUrl>
         {projetos.length === 0 ? (<>
           {temContador && <BarraDaLista esquerda={contadores} />}
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhuma obra encontrada</p>
-            <p className="text-xs text-ink-muted">{mensagemListaVazia(f, podeCriar, outrosFiltros)}</p>
-            <LimparBuscaUrl />
-            {/* PRJ-04: sem filtro e sem obra, o botão de criar no próprio vazio */}
-            {podeCriar && !filtrouProjetos(f, outrosFiltros) && <NovoProjetoBotao usuarios={usuarios} />}
-          </div>
+          {filtrouProjetos(f, outrosFiltros)
+            ? <SemResultado busca={f.busca} />
+            : <PrimeiraVez frase="Nenhuma obra cadastrada." acao={podeCriar && <NovoProjetoBotao usuarios={usuarios} />} />}
         </>) : (
         <>
         {temContador && <BarraDaLista esquerda={contadores} className="md:hidden" />}

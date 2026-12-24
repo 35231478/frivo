@@ -1,3 +1,4 @@
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function EditarMedicaoPage({ params }: { params: Promise<{ 
       orderBy: { nome: "asc" },
     }),
     prisma.servico.findMany({
-      where: { empresaId, ativo: true },
+      where: { empresaId, ativo: true, ...SERVICO_VENDIDO },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true },
       orderBy: { nome: "asc" },
     }),
@@ -42,10 +43,10 @@ export default async function EditarMedicaoPage({ params }: { params: Promise<{ 
 
   const servicosItens = medicao.itens
     .filter((it) => it.tipo === "SERVICO")
-    .map((it) => ({ id: it.id, catalogoId: it.servicoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), observacao: it.observacao }));
+    .map((it) => ({ id: it.id, catalogoId: it.servicoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), gravada: { quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal) }, observacao: it.observacao }));
   const produtosItens = medicao.itens
     .filter((it) => it.tipo === "PRODUTO")
-    .map((it) => ({ id: it.id, catalogoId: it.produtoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), observacao: it.observacao }));
+    .map((it) => ({ id: it.id, catalogoId: it.produtoId, descricao: it.descricao, quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), gravada: { quantidade: Number(it.quantidade), valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal) }, observacao: it.observacao }));
 
   return (
     <ProtegerSaida><MedicaoForm

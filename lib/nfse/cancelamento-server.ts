@@ -19,6 +19,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cidadeDoEmissor } from "@/lib/nfse/cidade-server";
 import { lerConsulta } from "@/lib/nfse/nota";
@@ -54,7 +55,7 @@ const SELECT_NOTA = {
 
 async function carregarNota(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId }, select: SELECT_NOTA });
-  if (!n) throw new ErroCancelamento("Nota não encontrada.", 404);
+  if (!n) throw new ErroCancelamento("Nota não encontrada. Atualize a página.", 404);
   return n;
 }
 type NotaCarregada = Awaited<ReturnType<typeof carregarNota>>;
@@ -292,13 +293,19 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
   if (efeitos.includes("CONTA_RECEBER") && n.contaReceber) {
     const cr = n.contaReceber;
     const motivo = `${nome} cancelada (${rotuloMotivo(n.cancelamentoCodigo)}): ${n.cancelamentoMotivo ?? ""}`.slice(0, 500);
-    const virou = await prisma.contaReceber.updateMany({
+    // Conta de mês fechado não muda: a nota sai (a prefeitura já respondeu), a conta fica e o histórico diz por quê
+    let mesFechado: string | null = null;
+    const virou = await prisma.$transaction((tx) => comMesAberto(tx, n.empresaId, { receber: { id: cr.id } }, () => tx.contaReceber.updateMany({
       where: {
         id: cr.id, empresaId: n.empresaId, excluidaEm: null, valorRecebido: 0,
         status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] },
         OR: [{ boletoStatus: null }, { boletoStatus: { in: ["CANCELADO"] } }],
       },
       data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo },
+    }))).catch((e) => {
+      if (!(e instanceof ErroMesFechado)) throw e;
+      mesFechado = e.message;
+      return { count: 0 };
     });
     if (virou.count) {
       await registrarEventoCR({ empresaId: n.empresaId, contaReceberId: cr.id, tipo: "CANCELADA", detalhe: motivo, usuarioId });
@@ -306,7 +313,7 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
     } else {
       // Mudou entre o pedido e a resposta da prefeitura (recebida, boleto emitido): fica como está e o histórico diz
       const atual = await prisma.contaReceber.findUnique({ where: { id: cr.id }, select: { numero: true, status: true, valorRecebido: true, boletoStatus: true } });
-      const porque = bloqueioDaConta(atual ? { ...atual, valorRecebido: Number(atual.valorRecebido) } : null) ?? "Ela mudou desde o pedido.";
+      const porque = mesFechado ?? bloqueioDaConta(atual ? { ...atual, valorRecebido: Number(atual.valorRecebido) } : null) ?? "Ela mudou desde o pedido.";
       await evento(n.id, usuarioId, null, `A conta a receber ${cr.numero} não foi cancelada: ${porque}`);
     }
   }

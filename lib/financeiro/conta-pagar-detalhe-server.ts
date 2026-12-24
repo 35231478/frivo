@@ -16,8 +16,9 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { podeVerDadosPagamento, resumoDestino, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { origemPagarDaConta, type OrigemPagar } from "@/lib/financeiro/lista-pagar";
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
-import type { LinhaRateioView } from "@/lib/financeiro/rateio";
+import { rateioNoValor, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { Permissoes } from "@/lib/permissoes";
+import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -60,6 +61,8 @@ export interface DetalhePagar {
   naoEditar: string | null;
   /** A conta padrão da empresa (vem marcada no Informar pagamento quando a conta não tem uma) */
   contaPadraoId: string | null;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência (a rota preenche) */
+  mesFechado?: string | null;
 }
 
 /** A despesa para o painel (null = não é da empresa ou não existe) */
@@ -101,7 +104,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
   });
   if (!c) return null;
 
-  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, docVeiculo] = await Promise.all([
+  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo] = await Promise.all([
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
     c.lancamentoId
       ? prisma.contaPagar.findMany({
@@ -112,12 +115,12 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     c.parcelaNumero ? Promise.resolve(new Map<string, { numero: number; total: number | null }>()) : numerosDaRepeticao(empresaId, [c]),
     contaPadraoDaEmpresa(empresaId),
     prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: c.id, comprovante: { not: null } }, select: { id: true } }),
-    // O documento do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
-    prisma.veiculoDocumento.findFirst({ where: { veiculo: { empresaId }, contaPagarId: c.id }, select: { id: true } }),
+    // O documento ou a manutenção do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
+    idsDasContasDeVeiculo(empresaId, { in: [c.id] }),
   ]);
   // "Tipo de despesa": a origem da conta, pelas mesmas regras da coluna Origem e do filtro (lib/financeiro/lista-pagar)
   const origem = origemPagarDaConta({
-    ...c, deVeiculo: !!docVeiculo, deComissao: c._count.fechamentoLinhas > 0,
+    ...c, deVeiculo: contasVeiculo.length > 0, deComissao: c._count.fechamentoLinhas > 0,
     deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
   });
   const rep = repeticao.get(c.id);
@@ -152,10 +155,10 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     categoriaId: c.categoriaId, categoria: c.categoriaFinanceira,
     centroCustoId: c.centroCustoId, centroCusto: c.centroCusto,
     contaBancariaId: c.contaBancariaId, contaBancaria: c.contaBancaria, banco: c.banco,
-    rateio: c.rateios.map((r) => ({
+    rateio: rateioNoValor(c.rateios.map((r) => ({
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
-    })),
+    })), Number(c.valorTotal)),
     anexos,
     projeto: c.projeto, notaCompra: c.notaCompra, pedidoCompra: c.pedidoCompra,
     recorrencia: c.recorrencia ? {

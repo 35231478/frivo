@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Search, SearchX, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Destacar } from "@/components/listagem/listagem-ui";
 import { MIN_LETRAS_BUSCA } from "@/lib/listagem";
 import type { GrupoResultado, RespostaBusca } from "@/lib/busca/global";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** Espera depois da última tecla antes de perguntar ao servidor (a mesma das sugestões das listas) */
 const ESPERA_MS = 300;
@@ -15,7 +16,7 @@ const ESPERA_MS = 300;
 /**
  * Busca do topo (auditoria 05/12, D1): telas, clientes, OS, equipamentos, orçamentos, contas e fornecedores numa caixa só, agrupados.
  * O servidor (/api/busca) decide o que cada pessoa vê (permissão, módulo ligado, escopo "Ver só os próprios").
- * Teclado: setas sobem e descem, Enter abre o escolhido, Esc fecha. No celular, a lupa abre o campo por cima do topo.
+ * Teclado: setas sobem e descem, Enter abre o escolhido, Esc fecha, Ctrl+K abre. No celular, a lupa abre o campo por cima do topo.
  */
 export function BuscaGlobal() {
   const router = useRouter();
@@ -56,6 +57,21 @@ export function BuscaGlobal() {
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  // Ctrl+K (⌘K no Mac), como no Field: o cursor na busca de qualquer tela, sem janela aberta por cima
+  useEffect(() => {
+    function onAtalho(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      setAberto(true);
+      if (window.matchMedia?.("(max-width: 767px)").matches) setNoCelular(true);
+      campo.current?.focus();
+      campo.current?.select();
+    }
+    window.addEventListener("keydown", onAtalho);
+    return () => window.removeEventListener("keydown", onAtalho);
   }, []);
 
   // A lupa do celular abre o campo já com o cursor
@@ -133,16 +149,11 @@ export function BuscaGlobal() {
             {termo.length < MIN_LETRAS_BUSCA ? (
               <p className="px-4 py-3 text-ink-muted" data-busca-global-aviso>Digite ao menos {MIN_LETRAS_BUSCA} letras.</p>
             ) : erro ? (
-              <div className="px-4 py-3 flex items-center justify-between gap-3" data-busca-global-erro>
-                <p className="text-atrasado">Não foi possível pesquisar agora.</p>
-                <button type="button" onClick={() => setTentativa((n) => n + 1)} className="text-acento font-medium hover:underline shrink-0">Tentar de novo</button>
-              </div>
+              <ErroAoCarregar compacto mensagem="Não foi possível pesquisar." onTentar={() => setTentativa((n) => n + 1)} data-busca-global-erro />
             ) : grupos === null ? (
               <p className="px-4 py-3 text-ink-muted" data-busca-global-buscando>Buscando...</p>
             ) : grupos.length === 0 ? (
-              <p className="px-4 py-4 flex items-center gap-2 text-ink-muted" data-busca-global-vazio>
-                <SearchX className="w-4 h-4 shrink-0" /> Nada encontrado para “{termo}”.
-              </p>
+              <SemResultado compacto busca={termo} rotulo="Limpar pesquisa" onLimpar={() => setValor("")} data-busca-global-vazio />
             ) : (
               <div role="listbox" aria-label="Resultados da pesquisa" className="py-1">
                 {grupos.map((g) => (

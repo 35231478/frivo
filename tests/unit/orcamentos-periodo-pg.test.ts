@@ -4,8 +4,8 @@
  *  - o período é pela DATA DE CRIAÇÃO (instante, relógio de Brasília): mês corrente por padrão, com as
  *    bordas certas (00:00 BR do dia 1 entra; 23:59 BR do último dia do mês anterior não); `mes=`,
  *    intervalo `de/ate` e `periodo=todos`; as datas antigas do painel (dataInicio/dataFim) não valem mais;
- *  - cards de funil do período: Em aberto (enviado na validade, visto ou não) · Aprovados (com os
- *    convertidos em contrato) · Recusados · Vencidos (validade passou) · Total (sem os cancelados) —
+ *  - quadros do período: Cancelados (com os recusados) · Previstos (rascunho e enviado) · Aprovados (com os
+ *    convertidos em contrato) · Total (previstos + aprovados) —
  *    quantidade e R$; só da empresa da sessão;
  *  - clicar no card filtra a lista; busca e status filtram só a lista (os cards são do período);
  *  - o sino ("respostas novas") e "todo o período" acham orçamento de outro mês.
@@ -33,6 +33,8 @@ vi.mock("next/navigation", () => ({
 const AGORA = new Date("2026-11-15T15:00:00.000Z");
 const dia = (iso: string) => new Date(`${iso}T00:00:00.000Z`); // validade = dia civil
 
+const diaBR = (iso: string) => new Date(`${new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}T00:00:00.000Z`);
+
 vi.setConfig({ testTimeout: 60_000 });
 
 describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL real)", () => {
@@ -44,8 +46,8 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     const h = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve(sp) }));
     const linhas = [...h.matchAll(/<tr [^>]*data-linha-orcamento="([^"]+)"/g)].map((m) => m[1]).sort();
     const cards: Record<string, { q: number; v: string }> = {};
-    // os contadores do funil na faixa da tabela: "<quantidade><rótulo> · R$ <valor>" (só os que têm orçamento; o Total sempre)
-    for (const m of h.matchAll(/data-contador="([A-Z_]+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span[^>]*>([\d.]+)<\/span>[^<]*? · ([^<]+)</g)) {
+    // os quatro quadros: "<rótulo> (<quantidade>)" e o valor embaixo
+    for (const m of h.matchAll(/data-card="([A-Z_]+)"[\s\S]*?data-card-qtd="true">\(([\d.]+)\)<[\s\S]*?data-card-valor="true">([^<]+)</g)) {
       cards[m[1]] = { v: m[3].replace(/\s/g, " "), q: Number(m[2].replace(/\./g, "")) };
     }
     return { h, linhas, cards, rotulo: h.match(/data-mes-rotulo="true">(?:<svg[\s\S]*?<\/svg>\s*)?([^<]+)</)?.[1]?.trim() };
@@ -75,9 +77,10 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
       { id: "c9", empresaId: "e2", nome: "Da outra", cpfCnpj: "33444555000100" },
     ] });
     let n = 0;
+    // A lista usa a data do orçamento; a maioria aqui tem a data VAZIA (os de antes da coluna): vale o dia da criação em Brasília
     const orc = (id: string, criadoEm: string, total: number, status: string, extra: Record<string, unknown> = {}) => ({
       id, empresaId: "e1", codigo: `ORC-2026-${String(++n).padStart(4, "0")}`, nome: `Orçamento ${id}`, clienteId: "c1", criadoPorId: "u1",
-      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), totalGeral: total, totalServicos: total, status,
+      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), dataOrcamento: n % 4 ? null : diaBR(criadoEm), totalGeral: total, totalServicos: total, status,
       validadeEm: dia("2026-11-30"), ...extra,
     });
     await prisma.orcamento.createMany({ data: [
@@ -94,7 +97,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
       orc("oN9", "2026-11-12T15:00:00Z", 50, "ENVIADO", { validadeEm: dia("2026-11-15") }),  // vence hoje: ainda em aberto
       orc("oD", "2026-12-01T03:00:00Z", 1000, "RASCUNHO"),
       { id: "oX", empresaId: "e2", codigo: "ORC-2026-0001", nome: "Da outra empresa", clienteId: "c9", criadoPorId: "u2", tokenPublico: "tok-x",
-        criadoEm: new Date("2026-11-05T15:00:00Z"), totalGeral: 9999, status: "ENVIADO" },
+        criadoEm: new Date("2026-11-05T15:00:00Z"), dataOrcamento: diaBR("2026-11-05T15:00:00Z"), totalGeral: 9999, status: "ENVIADO" },
     ] });
     sessao.atual = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais() } };
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -107,7 +110,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("padrão = o mês corrente pela DATA DE CRIAÇÃO (relógio de Brasília), com as bordas certas; só da empresa da sessão", async () => {
+  it("padrão = o mês corrente pela DATA DO ORÇAMENTO (relógio de Brasília), com as bordas certas; só da empresa da sessão", async () => {
     const t = await tela();
     expect(t.rotulo).toBe("Novembro de 2026");
     // 01/11 00:00 BR entra; 31/10 23:59 BR e dezembro não; cancelado fora da lista padrão (como antes)
@@ -124,18 +127,17 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     expect(visto).toMatch(/title="desde 06\/11 09:00" data-etapa="VISUALIZADO">Visualizado</);
   });
 
-  it("cards de funil: Em aberto (na validade) · Aprovados (com convertidos) · Recusados · Vencidos · Total (sem cancelados)", async () => {
+  it("quadros: Cancelados (com recusados) · Previstos · Aprovados (com convertidos) · Total do período", async () => {
     const { cards } = await tela();
     expect(cards).toEqual({
-      EM_ABERTO: { q: 3, v: R(750) },  // visto (300), sem validade (400) e o que vence hoje (50)
+      CANCELADO: { q: 2, v: R(1600) }, // recusado (700) + cancelado (900)
+      PREVISTO: { q: 5, v: R(1750) },  // rascunho (200), visto (300), sem validade (400), vencido (800) e o que vence hoje (50)
       APROVADO: { q: 2, v: R(1100) },  // aprovado (500) + convertido em contrato (600)
-      RECUSADO: { q: 1, v: R(700) },
-      VENCIDO: { q: 1, v: R(800) },
-      TOTAL: { q: 8, v: R(3550) },     // rascunho incluso; cancelado não
+      TOTAL: { q: 7, v: R(2850) },     // previstos + aprovados
     });
     const out = await tela({ mes: "2026-10" });
     expect(out.linhas).toEqual(["oN0", "oOut"]);
-    expect(out.cards.EM_ABERTO).toEqual({ q: 1, v: R(100) });
+    expect(out.cards.PREVISTO).toEqual({ q: 1, v: R(100) });
     expect(out.cards.APROVADO).toEqual({ q: 1, v: R(250) });
   });
 
@@ -144,10 +146,12 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     expect((await tela({ card: "APROVADO" })).linhas).toEqual(["oN4", "oN5"]);
     expect((await tela({ card: "RECUSADO" })).linhas).toEqual(["oN6"]);
     expect((await tela({ card: "VENCIDO" })).linhas).toEqual(["oN7"]);
-    expect((await tela({ card: "TOTAL" })).linhas).toEqual(["oN1", "oN2", "oN3", "oN4", "oN5", "oN6", "oN7", "oN9"]);
+    expect((await tela({ card: "PREVISTO" })).linhas).toEqual(["oN1", "oN2", "oN3", "oN7", "oN9"]);
+    expect((await tela({ card: "CANCELADO" })).linhas).toEqual(["oN6", "oN8"]);
+    expect((await tela({ card: "TOTAL" })).linhas).toEqual(["oN1", "oN2", "oN3", "oN4", "oN5", "oN7", "oN9"]);
     const soAprovado = await tela({ status: "APROVADO" });
     expect(soAprovado.linhas).toEqual(["oN4"]);
-    expect(soAprovado.cards.TOTAL).toEqual({ q: 8, v: R(3550) }); // cards = o período inteiro
+    expect(soAprovado.cards.TOTAL).toEqual({ q: 7, v: R(2850) }); // quadros = o período inteiro
     expect((await tela({ inativos: "1" })).linhas).toContain("oN8");
   });
 
@@ -155,7 +159,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     expect((await tela({ de: "2026-10-31", ate: "2026-11-01" })).linhas).toEqual(["oN0", "oN1"]);
     const todos = await tela({ periodo: "todos" });
     expect(todos.linhas).toEqual(["oD", "oN0", "oN1", "oN2", "oN3", "oN4", "oN5", "oN6", "oN7", "oN9", "oOut"]);
-    expect(todos.cards.TOTAL).toEqual({ q: 11, v: R(4900) }); // 100+250+200+300+400+500+600+700+800+50+1000
+    expect(todos.cards.TOTAL).toEqual({ q: 10, v: R(4200) }); // 100+250+200+300+400+500+600+800+50+1000
     // as datas antigas do painel não valem mais: o período manda
     expect((await tela({ dataInicio: "2026-10-01", dataFim: "2026-10-31" })).linhas).toEqual(["oN1", "oN2", "oN3", "oN4", "oN5", "oN6", "oN7", "oN9"]);
   });
@@ -163,7 +167,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
   it("busca no período; todo o período acha o antigo; vazio oferece 'Ver todo o período'; sino acha respostas de outro mês", async () => {
     const vazio = await tela({ busca: "Proposta antiga" });
     expect(vazio.linhas).toEqual([]);
-    expect(vazio.h).toContain("Nenhum orçamento em novembro de 2026");
+    expect(vazio.h).toContain("Nenhum resultado para “Proposta antiga”.");
     expect(vazio.h).toContain("data-ver-todo-periodo");
     expect((await tela({ busca: "Proposta antiga", periodo: "todos" })).linhas).toEqual(["oOut"]);
     expect((await tela({ busca: "Proposta antiga", periodo: "todos" })).h).not.toContain("data-ver-todo-periodo");

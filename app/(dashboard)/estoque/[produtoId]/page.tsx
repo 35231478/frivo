@@ -13,24 +13,27 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
 import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO } from "@/lib/estoque/regras";
-import { LancarEstoque } from "@/components/estoque/lancar-estoque";
+import { SaldoPorLocal } from "@/components/estoque/saldo-por-local";
+import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
+import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
 import { BarraExtrato } from "@/components/estoque/estoque-barra";
 import { RecalcularSaldo } from "@/components/estoque/recalcular-saldo";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { PrecoVenda } from "@/components/estoque/preco-venda";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Extrato do estoque" };
+export const metadata: Metadata = { title: "Histórico de movimentações" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. Movimento não se apaga nem se edita: para corrigir, lance um ajuste.";
+const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. O que foi lançado à mão se edita e se exclui em Movimentações manuais.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
- * Extrato de um produto (padrão da casa: período + busca/filtros + TabelaPro): cada movimentação
+ * Histórico de movimentações de um produto (padrão da casa: período + busca/filtros + TabelaPro): cada movimentação
  * (mais recente primeiro) com tipo, quantidade, saldo resultante, origem, quem fez e quando.
  */
 export default async function ExtratoEstoquePage({ params, searchParams }: {
@@ -43,13 +46,15 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
   const { produto: p, movimentacoes, total, pagina, porPagina, somaRazao, periodo, busca } = extrato;
   const podeLancar = pode(u.permissoes, "estoque", "gerenciar", u.role);
   const veCusto = usuarioVeCustoDeCompra(u);
-  const [extra, custos, reservados] = await Promise.all([
+  const [extra, custos, reservados, locais, porLocal] = await Promise.all([
     prisma.produto.findFirst({
       where: { id: p.id, empresaId: u.empresaId },
       select: { valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true },
     }),
     custosMedios(u.empresaId, [p.id]),
     reservadosDe(u.empresaId, [p.id]),
+    locaisDaEmpresa(u.empresaId),
+    saldosPorLocal(u.empresaId, [p.id]),
   ]);
   const reservado = reservados.get(p.id) ?? 0;
   const fiscais = [
@@ -68,12 +73,12 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             <div className="min-w-0">
               <h1 className="page-title flex items-center gap-1.5 min-w-0">
                 <span className="min-w-0 break-words sm:truncate" title={p.nome}>{p.nome}</span>
-                <Dica texto={AJUDA} rotulo="Extrato do estoque" lado="direita" />
+                <Dica texto={AJUDA} rotulo="Histórico de movimentações" lado="direita" />
               </h1>
-              <p className="text-xs text-ink-muted">Extrato do estoque{!p.ativo && " · produto inativo"}{!p.controlaEstoque && " · não controla estoque"}</p>
+              <p className="text-xs text-ink-muted">Histórico de movimentações{!p.ativo && " · produto inativo"}{!p.controlaEstoque && " · não controla estoque"}</p>
             </div>
           </div>
-          {podeLancar && <LancarEstoque produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: custos.get(p.id) ?? null }) }} />}
+          {podeLancar && p.controlaEstoque && <NovaMovimentacao produtoId={p.id} veCusto={veCusto} />}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -94,6 +99,8 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             <div className="mt-1.5"><SeloSituacao situacao={p.situacao} /></div>
           </div>
         </div>
+
+        <SaldoPorLocal locais={locais} saldos={porLocal.get(p.id) ?? []} unidade={p.unidade} />
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
           <div className="card p-4 xl:col-span-2" data-card-preco>
@@ -145,11 +152,9 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         <div className="card overflow-hidden">
           <ConteudoUrl>
           {movimentacoes.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm font-medium text-ink">{filtrado ? "Nenhuma movimentação com esses filtros" : "Nenhuma movimentação ainda"}</p>
-              <p className="text-xs text-ink-muted">{filtrado ? "Mude o período ou os filtros." : podeLancar ? "Use “Lançar” para a primeira entrada ou um ajuste." : "Quando houver entradas ou saídas, elas aparecem aqui."}</p>
-              {filtrado && <LimparBuscaUrl />}
-            </div>
+            filtrado
+              ? <SemResultado filtros={["tipo"]} busca={busca} periodo={periodo.tipo !== "todos"} />
+              : <PrimeiraVez frase="Nenhuma movimentação registrada." texto={podeLancar ? "A primeira entrada sai em Nova movimentação." : undefined} />
           ) : (
             <>
               <ul className="md:hidden divide-y divide-surface-border" data-cartoes>

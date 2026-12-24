@@ -40,11 +40,11 @@ export function textoResumoDaVisita(r: ResumoDaVisita): string {
   return partes.join(" · ");
 }
 
-/** "Equipamentos registrados nesta visita: 1 de 6 previstos" (o previsto só quando a OS tem) */
+/** "Equipamentos registrados: 1 de 6" (o previsto só quando a OS tem): uma linha só no celular */
 export function textoRegistrados(registrados: number, previsto?: number | null): string {
   return previsto != null && previsto > 0
-    ? `Equipamentos registrados nesta visita: ${registrados} de ${previsto} ${previsto === 1 ? "previsto" : "previstos"}`
-    : `Equipamentos registrados nesta visita: ${registrados}`;
+    ? `Equipamentos registrados: ${registrados} de ${previsto}`
+    : `Equipamentos registrados: ${registrados}`;
 }
 
 export interface ResumoDaVisita {
@@ -124,6 +124,9 @@ export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
       return `A OS pede todos os aparelhos${unidade} e ${registrados === 1 ? "1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `${registrados} foram registrados`} nesta visita.`;
     }
   }
+  // 23/12 (um dia inteiro): o escritório informou quantos equipamentos a OS atende e todos foram registrados: os outros
+  // do local não são desta OS, e a pergunta seria um toque à toa
+  if (previsto != null && previsto > 0) return null;
   if (e.semRegistro != null && e.semRegistro > 0) {
     return e.semRegistro === 1
       ? "1 equipamento deste local está sem registro nesta visita."

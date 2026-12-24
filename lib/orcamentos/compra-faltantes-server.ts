@@ -10,15 +10,17 @@
  * - Idempotente e seguro contra clique duplo: tudo numa transação com uma trava por orçamento.
  */
 import type { Prisma } from "@prisma/client";
+import { abrirKits } from "@/lib/produtos/kit-server";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { arred } from "@/lib/estoque/regras";
+import { arred, PREFIXO_VENDA } from "@/lib/estoque/regras";
 import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import {
   faltantesDoOrcamento, necessidadePorProduto, observacaoDeOrigem, orcamentoAceitaSolicitacao, planoDaSolicitacao,
-  type Faltante, type PedidoAbertoResumo,
+  type Faltante, type PedidoAbertoResumo, type SaidaDoOrcamento,
 } from "@/lib/orcamentos/compra-faltantes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -42,6 +44,32 @@ export interface SituacaoFaltantes {
   abertos: PedidoAbertoResumo[];
 }
 
+/**
+ * O que já saiu do saldo para este orçamento: a separação e o consumo das OS dele, o material de campo fora da separação
+ * e a venda faturada sem OS (o razão dela, lib/estoque/venda-server).
+ */
+async function saidasDoOrcamento(empresaId: string, orcamentoId: string, db: Db): Promise<Map<string, SaidaDoOrcamento>> {
+  const daOs = { ordemServico: { empresaId, OR: [{ orcamentoOrigemId: orcamentoId }, { orcamentos: { some: { orcamentoId } } }] } } satisfies Prisma.OsMaterialWhereInput;
+  const [materiais, campo, vendas] = await Promise.all([
+    db.osMaterial.findMany({ where: { ...daOs, produtoId: { not: null } }, select: { produtoId: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true } }),
+    db.atividadeMaterial.findMany({ where: { ...daOs, produtoId: { not: null }, removidoEm: null, osMaterialId: null, baixado: { gt: 0 } }, select: { produtoId: true, baixado: true } }),
+    db.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId, refId: `${PREFIXO_VENDA}orc:${orcamentoId}` }, _sum: { quantidade: true } }),
+  ]);
+  const r = new Map<string, SaidaDoOrcamento>();
+  const somar = (id: string, reservado: number, usado: number) => {
+    const s = r.get(id) ?? { reservado: 0, usado: 0 };
+    r.set(id, { reservado: arred(s.reservado + reservado), usado: arred(s.usado + usado) });
+  };
+  for (const m of materiais) {
+    const usado = Number(m.quantidadeConsumida);
+    somar(m.produtoId!, Math.max(0, Number(m.quantidadeSeparada) - usado - Number(m.quantidadeDevolvida)), usado);
+  }
+  for (const c of campo) somar(c.produtoId!, 0, Number(c.baixado));
+  // A venda baixa o saldo ao faturar, com ou sem a peça na prateleira: conta como reserva até o saldo cobrir
+  for (const v of vendas) somar(v.produtoId, Math.max(0, -Number(v._sum.quantidade ?? 0)), 0);
+  return r;
+}
+
 /** O que falta no estoque para este orçamento e o que já está pedido (só a empresa da sessão). */
 export async function situacaoDosFaltantes(empresaId: string, orcamentoId: string, db: Db = prisma): Promise<SituacaoFaltantes | null> {
   const o = await db.orcamento.findFirst({
@@ -53,21 +81,27 @@ export async function situacaoDosFaltantes(empresaId: string, orcamentoId: strin
     },
   });
   if (!o) return null;
-  const necessidade = necessidadePorProduto({ produtos: o.produtos, materiais: o.servicos.flatMap((s) => s.materiais) });
+  // Kit de produtos: o que falta comprar são os itens dele
+  const necessidade = await abrirKits(empresaId, necessidadePorProduto({ produtos: o.produtos, materiais: o.servicos.flatMap((s) => s.materiais) }), db);
   const ids = [...necessidade.keys()];
-  const [produtos, pedidos] = await Promise.all([
+  const [produtos, pedidos, saiu] = await Promise.all([
     ids.length ? db.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } }) : Promise.resolve([]),
     db.pedidoCompraInterno.findMany({
       where: { empresaId, orcamentoId: o.id },
       orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true } } },
+      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
     }),
+    saidasDoOrcamento(empresaId, o.id, db),
   ]);
-  const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
+  // Do pedido aberto conta só o que ainda não chegou: o recebido já está no saldo (ou saiu para a OS)
+  const abertos: PedidoAbertoResumo[] = pedidos.filter((p) => !pedidoEncerrado(p.status)).map((p) => ({
+    id: p.id, numero: p.numero, status: p.status, itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: Math.max(0, arred(Number(i.quantidade) - recebidoDoItem(i))) })),
+  }));
   const faltantes = faltantesDoOrcamento(
     necessidade,
     produtos.map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, controlaEstoque: p.controlaEstoque, disponivel: arred(Number(p.saldo)) })),
     abertos,
+    saiu,
   );
   return { orcamento: { id: o.id, codigo: o.codigo, status: o.status, osGeradaId: o.osGerada?.id ?? null }, faltantes, abertos };
 }
@@ -82,7 +116,7 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
     // Trava por orçamento: dois cliques ao mesmo tempo esperam um pelo outro e o segundo vê o pedido do primeiro
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-faltantes:${orcamentoId}`}))`;
     const s = await situacaoDosFaltantes(empresaId, orcamentoId, tx);
-    if (!s) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+    if (!s) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
     if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return { ok: false, status: 400, erro: "A compra dos faltantes só é solicitada depois que o cliente aprova o orçamento." };
     const plano = planoDaSolicitacao(s.faltantes, s.abertos);
     if (plano.acao === "nada") {

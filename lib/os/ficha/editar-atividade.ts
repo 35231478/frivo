@@ -38,10 +38,10 @@ function lerData(v: string | null | undefined): Date | null | undefined | "inval
 export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorarios {
   const ini = lerData(p.iniciadaEm);
   const fim = lerData(p.concluidaEm);
-  if (ini === "invalida") return { ok: false, erro: "Data de início inválida." };
-  if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida." };
+  if (ini === "invalida") return { ok: false, erro: "Data de início inválida. Confira o campo." };
+  if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida. Confira o campo." };
   const iniciada = p.status === "EM_ANDAMENTO" || p.status === "CONCLUIDA";
-  if (ini && !iniciada) return { ok: false, erro: "Só a atividade em execução ou concluída tem data de início." };
+  if (ini && !iniciada) return { ok: false, erro: "Só a atividade em andamento ou concluída tem data de início." };
   if (fim && p.status !== "CONCLUIDA") return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
   const limite = agora.getTime() + FOLGA_FUTURO_MS;
   if ((ini && ini.getTime() > limite) || (fim && fim.getTime() > limite)) return { ok: false, erro: "O início e a conclusão não podem ficar no futuro." };
@@ -54,4 +54,26 @@ export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorar
 /** "Data e Hora de início": o que mostrar no campo (o gravado; na concluída sem início, vazio) */
 export function textoContador(texto: string | null | undefined, max: number): string {
   return `${(texto ?? "").length} / ${max}`;
+}
+
+/** Diferença que ainda conta como "no previsto" */
+const FOLGA_PREVISTO_MS = 60 * 60_000;
+const instante = (v: string | Date | null | undefined): number | null => {
+  const t = v ? new Date(v).getTime() : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+/**
+ * "Ajuste se necessário" só onde o horário real foge do esperado em mais de uma hora: o início contra o agendamento; a
+ * conclusão contra o início mais a duração estimada (sem duração, quando passou de 24 horas do início).
+ */
+export function horariosForaDoPrevisto(p: {
+  dataAgendada?: string | Date | null; duracaoMin?: number | string | null; iniciadaEm?: string | Date | null; concluidaEm?: string | Date | null;
+}): { inicio: boolean; conclusao: boolean } {
+  const agenda = instante(p.dataAgendada), ini = instante(p.iniciadaEm), fim = instante(p.concluidaEm);
+  const duracao = Number(p.duracaoMin) > 0 ? Number(p.duracaoMin) * 60_000 : null;
+  return {
+    inicio: agenda !== null && ini !== null && Math.abs(ini - agenda) > FOLGA_PREVISTO_MS,
+    conclusao: ini !== null && fim !== null && (duracao !== null ? Math.abs(fim - ini - duracao) > FOLGA_PREVISTO_MS : fim - ini > 24 * FOLGA_PREVISTO_MS),
+  };
 }

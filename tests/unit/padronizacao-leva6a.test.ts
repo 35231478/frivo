@@ -29,7 +29,7 @@ const REC = "components/forms/recorrencia-locais.tsx";
 describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
   it("/contratos/novo exige Contratos › criar (a mesma do POST)", () => {
     const f = fonte(NOVO);
-    expect(f).toMatch(/pode\(session\.user\.permissoes, "contratos", "criar", session\.user\.role\)/);
+    expect(f).toMatch(/pode\(u\.permissoes, "contratos", "criar", u\.role\)/);
     expect(f).toMatch(/redirect\("\/sem-permissao"\)/);
   });
 
@@ -92,8 +92,8 @@ describe("Leva 6A — seletores e tabelas são os componentes da casa", () => {
   });
 
   it("a lista vazia e o contador usam o padrão (sem 'contrato(s)')", () => {
-    expect(fonte(LISTA)).toMatch(/<ListaVazia mensagem="Nenhum contrato encontrado"/);
-    expect(fonte(REL)).toMatch(/<ListaVazia mensagem="Nenhum contrato a atender neste mês/);
+    expect(fonte(LISTA)).toMatch(/<PrimeiraVez frase="Nenhum contrato cadastrado\."/);
+    expect(fonte(REL)).toMatch(/<SemResultado periodo frase="Nenhum contrato a atender neste mês/);
     for (const p of [LISTA, REL, REAJ]) {
       expect(fonte(p), `${p}: plural escrito, não "(s)"`).not.toMatch(/contrato\(s\)/);
     }

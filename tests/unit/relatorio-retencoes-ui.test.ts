@@ -58,12 +58,13 @@ describe("Relatório de retenções (tela)", () => {
       "Data", "Nota fiscal", "Venda", "Cliente", "Valor bruto", "Desconto", "COFINS", "CSLL", "INSS", "IRRF", "ISS retido", "PIS", "Total de impostos", "Valor líquido",
     ]);
     const linha = (id: string) => $$(`[data-linha-fatura="${id}"] td`).map(txt);
-    expect(linha("m1")).toEqual(["10/03/2026", "NFS-e 28732", "Fatura m1", "Cliente A", "1.100,00", "100,00", "30,00", "10,00", "–", "15,00", "–", "6,50", "61,50", "938,50"]);
+    expect(linha("m1")).toEqual(["10/03/2026", "NFS-e 28732", "Fatura m1", "Cliente A", "1.100,00", "100,00", "30,00", "10,00", "0,00", "15,00", "0,00", "6,50", "61,50", "938,50"]);
     expect(linha("m2").slice(1, 2)).toEqual(["Sem nota"]);
-    expect($$("[data-linha-total] td").map(txt)).toEqual(["Total", "4.100,00", "100,00", "30,00", "10,00", "–", "15,00", "150,00", "6,50", "211,50", "3.788,50"]);
+    expect($$("[data-linha-total] td").map(txt)).toEqual(["Total", "4.100,00", "100,00", "30,00", "10,00", "0,00", "15,00", "150,00", "6,50", "211,50", "3.788,50"]);
     const links = $$("[data-abrir-fatura]") as HTMLAnchorElement[];
     expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["Fatura m1", "/financeiro/faturas/m1"], ["Fatura m2", "/financeiro/faturas/m2"]]);
-    expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026");
+    await clicar($("[data-exportar-relatorio]"));
+    expect($<HTMLAnchorElement>("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026&formato=xlsx");
     // sem as tabelas por mês e por cliente na tela (continuam no Excel)
     expect($('[data-secao-retencoes="mes"]')).toBeNull();
     expect($('[data-secao-retencoes="cliente"]')).toBeNull();
@@ -100,7 +101,8 @@ describe("Relatório de retenções (tela)", () => {
     ], { situacao: "sem", cliente: "B" }));
     expect($$("[data-linha-fatura]").map((l) => l.getAttribute("data-linha-fatura"))).toEqual(["m2"]);
     expect($$("[data-filtro-cliente] option").map(txt)).toEqual(["Todos", "Cliente A", "Cliente B"]); // as opções não somem com o filtro
-    expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026&situacao=sem&cliente=B");
+    await clicar($("[data-exportar-relatorio]"));
+    expect($<HTMLAnchorElement>("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026&situacao=sem&cliente=B&formato=xlsx");
   });
 
   it("sem retenção no período: a mensagem no lugar da lista", async () => {

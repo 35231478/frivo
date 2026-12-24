@@ -9,7 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config";
+import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config-regra";
 
 type BoolKey = { [K in keyof QrConfig]: QrConfig[K] extends boolean ? K : never }[keyof QrConfig];
 const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
@@ -39,7 +39,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cfg),
       });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configurações do QR Code salvas.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

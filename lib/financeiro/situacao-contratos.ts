@@ -41,7 +41,35 @@ export interface ValoresContrato {
   renegociado: number;
 }
 
-export interface ContratoSituacao { id: string; numero: string; cliente: string; status: string; valorMensal: number | null }
+export interface ContratoSituacao {
+  id: string; numero: string; cliente: string; status: string; valorMensal: number | null;
+  vendedor?: string | null;
+  /** "Mensal", "Anual" (a periodicidade da cobrança) */
+  recorrencia?: string;
+  /** AAAA-MM-DD; sem o término, o contrato não tem prazo */
+  inicio?: string | null;
+  termino?: string | null;
+  /** O dia da última baixa de uma cobrança do contrato, em qualquer período */
+  ultimoPagamento?: string | null;
+}
+
+export const dataContrato = (dia: string | null | undefined) => (dia ? dia.split("-").reverse().join("/") : "");
+/** "12 meses", "20 dias"; sem término, "Sem prazo" */
+export function vigenciaDoContrato(inicio: string | null | undefined, termino: string | null | undefined): string {
+  if (!inicio) return "";
+  if (!termino) return "Sem prazo";
+  // Do primeiro dia ao dia seguinte ao último: 01/01 a 31/12 são 12 meses
+  const [a, m, d] = inicio.split("-").map(Number);
+  const fim = new Date(Date.parse(`${termino}T00:00:00Z`) + DIA);
+  const meses = (fim.getUTCFullYear() - a) * 12 + fim.getUTCMonth() + 1 - m + (fim.getUTCDate() >= d ? 0 : -1);
+  if (meses >= 1) return `${meses} ${meses === 1 ? "mês" : "meses"}`;
+  const dias = Math.max(1, diasEntre(inicio, termino) + 1);
+  return `${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
+/** O que falta entrar: a faturar, a vencer e vencido */
+export const emAbertoDe = (v: ValoresContrato) => reais(Math.round((v.aFaturar + v.aVencer + v.vencido) * 100));
+/** O valor das cobranças do período: o em aberto mais o recebido */
+export const liquidoDe = (v: ValoresContrato) => reais(Math.round((v.aFaturar + v.aVencer + v.vencido + v.recebido) * 100));
 
 export interface LinhaSituacaoContrato extends ContratoSituacao, ValoresContrato {
   situacao: SituacaoContrato;
@@ -158,15 +186,24 @@ export const rotuloContrato = (numero: string) => rotuloNumero("Contrato", numer
 export function tabelaSituacaoContratos(s: SituacaoContratos, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   return {
     titulo: TITULO_SITUACAO_CONTRATOS,
-    filtros: [`Vencimento: ${o.rotuloPeriodo}`, ...(s.situacao ? [`Situação: ${ROTULO_SITUACAO_CONTRATO[s.situacao]}`] : [])],
+    filtros: [`Vencimento: ${o.rotuloPeriodo}`, ...(s.situacao ? [`Cobranças: ${ROTULO_SITUACAO_CONTRATO[s.situacao]}`] : [])],
     secoes: [{
       titulo: "Contratos",
       larguraPrimeiraPdf: 90,
       colunas: [
-        { titulo: "Contrato", largura: 14 },
+        { titulo: "Número", largura: 14 },
         { titulo: "Cliente", largura: 30 },
-        { titulo: "Situação", largura: 14 },
-        { titulo: "Situação", largura: 11 },
+        { titulo: "Vendedor", largura: 16 },
+        { titulo: "Recorrência", largura: 11 },
+        { titulo: "Vigência", largura: 11 },
+        { titulo: "Início", largura: 10 },
+        { titulo: "Término", largura: 10 },
+        { titulo: "Contrato", largura: 12 },
+        { titulo: "Cobranças", largura: 12 },
+        { titulo: "Parcelas", tipo: "numero" },
+        { titulo: "Último pagamento", largura: 11 },
+        { titulo: "Valor líquido", tipo: "valor" },
+        { titulo: "Em aberto", tipo: "valor" },
         { titulo: "A faturar", tipo: "valor" },
         { titulo: "A vencer", tipo: "valor" },
         { titulo: "Vencido", tipo: "valor" },
@@ -175,9 +212,10 @@ export function tabelaSituacaoContratos(s: SituacaoContratos, o: { rotuloPeriodo
       ],
       linhas: [
         ...s.linhas.map((l) => ({
-          celulas: [rotuloContrato(l.numero), l.cliente, ROTULO_STATUS_CONTRATO[l.status] ?? l.status, ROTULO_SITUACAO_CONTRATO[l.situacao], l.aFaturar, l.aVencer, l.vencido, l.recebido, l.maiorAtraso],
+          celulas: [rotuloContrato(l.numero), l.cliente, l.vendedor ?? "", l.recorrencia ?? "", vigenciaDoContrato(l.inicio, l.termino), dataContrato(l.inicio), dataContrato(l.termino),
+            ROTULO_STATUS_CONTRATO[l.status] ?? l.status, ROTULO_SITUACAO_CONTRATO[l.situacao], l.cobrancas, dataContrato(l.ultimoPagamento), liquidoDe(l), emAbertoDe(l), l.aFaturar, l.aVencer, l.vencido, l.recebido, l.maiorAtraso],
         })),
-        ...(s.linhas.length ? [{ celulas: ["Total", `${s.linhas.length} ${s.linhas.length === 1 ? "contrato" : "contratos"}`, null, null, s.total.aFaturar, s.total.aVencer, s.total.vencido, s.total.recebido, null], estilo: "total" as const }] : []),
+        ...(s.linhas.length ? [{ celulas: ["Total", `${s.linhas.length} ${s.linhas.length === 1 ? "contrato" : "contratos"}`, null, null, null, null, null, null, null, s.total.cobrancas, null, liquidoDe(s.total), emAbertoDe(s.total), s.total.aFaturar, s.total.aVencer, s.total.vencido, s.total.recebido, null], estilo: "total" as const }] : []),
       ],
       vazio: "Nenhum contrato com cobrança no período.",
     }],

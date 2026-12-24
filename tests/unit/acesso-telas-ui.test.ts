@@ -107,7 +107,7 @@ describe("LiberarAcesso: uma tentativa por endereço, nunca um laço", () => {
   it("se voltou para cá logo depois de tentar, mostra a recusa em vez de tentar de novo", async () => {
     const { LiberarAcesso } = await import("@/components/acesso/liberar-acesso");
     sessionStorage.setItem("frivo:liberar-acesso:/admissoes", String(Date.now()));
-    await montar(createElement(LiberarAcesso, { destino: "/admissoes", children: createElement("p", { "data-recusa": true }, "Sem permissão") }));
+    await montar(createElement(LiberarAcesso, { destino: "/admissoes", children: createElement("p", { "data-recusa": true }, "Sem permissão para esta ação. Fale com o administrador.") }));
     await esperar();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(substituir).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe("LiberarAcesso: uma tentativa por endereço, nunca um laço", () => {
 
   it("a primeira tentativa vai pela rota que regrava o cookie e guarda a hora (a volta para cá mostra a recusa)", async () => {
     const { LiberarAcesso } = await import("@/components/acesso/liberar-acesso");
-    await montar(createElement(LiberarAcesso, { destino: "/admissoes?aba=2", children: createElement("p", { "data-recusa": true }, "Sem permissão") }));
+    await montar(createElement(LiberarAcesso, { destino: "/admissoes?aba=2", children: createElement("p", { "data-recusa": true }, "Sem permissão para esta ação. Fale com o administrador.") }));
     await esperar();
     expect(substituir).toHaveBeenCalledWith("/api/acesso/renovar?de=%2Fadmissoes%3Faba%3D2");
     expect(Number(sessionStorage.getItem("frivo:liberar-acesso:/admissoes?aba=2"))).toBeGreaterThan(0);

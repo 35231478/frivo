@@ -12,7 +12,8 @@
  * anexo fica em dezenas de KB.
  */
 
-import { PDFString, rgb, type PDFDocument, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import type { AjustesFolhas, MedidaDaParte } from "@/lib/pdf/folhas";
+import { PDFString, rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 
 export const A4: [number, number] = [595.28, 841.89];
@@ -29,9 +30,15 @@ export const cor = (hex: string): RGB => {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
+/** A cor sobre o papel branco, na força dada (0 a 1) */
+const mistura = (hex: string, forca: number): RGB => {
+  const { red, green, blue } = cor(hex), m = (v: number) => 1 - (1 - v) * forca;
+  return rgb(m(red), m(green), m(blue));
+};
+
 export const C = {
   acento: cor(acento.DEFAULT), acentoClaro: cor(acento.claro), texto: cor(neutro.texto), apoio: cor(neutro.secundario),
-  borda: cor(neutro.borda), linha: cor(neutro.linha), fundo: cor(neutro.fundo), branco: rgb(1, 1, 1),
+  borda: cor(neutro.borda), linha: cor(neutro.linha), fundo: cor(neutro.fundo), zebra: mistura(neutro.fundo, 0.6), branco: rgb(1, 1, 1),
   ok: cor(status.ok.texto), okClaro: cor(status.ok.claro), atrasado: cor(status.atrasado.texto), atrasadoClaro: cor(status.atrasado.claro),
   previsto: cor(status.previsto.texto), previstoClaro: cor(status.previsto.claro),
 };
@@ -52,9 +59,22 @@ export interface Cabecalho {
   empresa: string;
   /** Canto direito do topo — o nome do documento */
   titulo: string;
-  /** "Emitido em …", no meio do rodapé */
+  /** "Emitido em …", no meio do rodapé (no padrão dos documentos, no cabeçalho: lib/pdf/timbre) */
   geradoEm: string;
+  /**
+   * O PADRÃO DOS DOCUMENTOS (docs/varredura/pdfs.md): o texto do pé de cada folha ("Extrato · Empresa · CNPJ …"), com
+   * "Página X de Y" à direita, e as folhas seguintes sem cabeçalho corrido, como na impressão do navegador. As medidas de
+   * letra, tabela e título também são as de lá. Sem ele, o documento segue o desenho antigo.
+   */
+  pe?: string;
+  /** O ajuste para a última folha não ficar quase vazia (lib/pdf/folhas) */
+  ajustes?: AjustesFolhas;
 }
+
+/** Os totais no fim da tabela, na folha da última linha: as parcelas e o total em destaque */
+export interface TotaisDoDocumento { linhas?: readonly (readonly [rotulo: string, valor: string])[]; total: readonly [rotulo: string, valor: string] }
+/** O que fecha a tabela e nunca se separa da última linha */
+export interface FechoTabela { altura: number; desenhar: () => void }
 
 export class Desenho {
   pagina!: PDFPage;
@@ -68,6 +88,9 @@ export class Desenho {
   private escreve: Set<number>;
   /** Chamado quando uma tabela continua noutra folha: redesenha o cabeçalho dela */
   aoQuebrar: (() => void) | null = null;
+
+  /** Onde começa cada parte do arquivo (as cartas de um lote): a página X de Y e o pé são os da parte */
+  private partes: { inicio: number; pe: string }[] = [];
 
   constructor(readonly doc: PDFDocument, readonly normal: PDFFont, readonly negrito: PDFFont, readonly m: Cabecalho) {
     this.escreve = new Set(normal.getCharacterSet());
@@ -86,11 +109,56 @@ export class Desenho {
     return out;
   }
 
+  /** Começa outra parte do arquivo, com a numeração e o pé dela */
+  novaParte(pe: string) {
+    this.partes.push({ inicio: this.paginas.length, pe });
+    this.chamadas = 0; this.reservado = 0; this.junto = 0;
+  }
+
+  /** Até onde cada folha tem conteúdo desenhado (o espaço depois do último bloco não conta) */
+  private fins: number[] = [];
+  private fechado = false;
+  private marcar(y: number) { if (this.fechado) return; const i = this.paginas.length - 1; this.fins[i] = Math.max(this.fins[i] ?? 0, y); }
+  /** Os pontos em que a folha poderia acabar antes: começo de bloco ou de linha de tabela, sem separar o que anda junto */
+  private pontos: { folha: number; n: number; y: number }[] = [];
+  private chamadas = 0;
+  /** Até onde vai o que o último `garantir` prometeu manter na mesma folha */
+  private reservado = 0;
+  /** O mesmo, do `manterJunto`: nem um título no meio dele pode começar outra folha */
+  private junto = 0;
+
+  private get ajuste() { return this.m.ajustes?.get(Math.max(0, this.partes.length - 1)); }
+  /** O espaço de `pt` entre dois blocos, já com o aperto do documento. A letra e a entrelinha não passam por aqui */
+  vao(pt: number) { return pt * (this.ajuste?.aperto ?? 1); }
+  /** Desce o espaço entre dois blocos */
+  espaco(pt: number) { this.y += this.vao(pt); }
+
+  private corpo: number | null = null;
+  /** Daqui em diante são anexos (a ART), cada um na sua folha: a regra da última folha vale para a do documento */
+  comecarAnexos() { this.corpo ??= this.paginas.length; }
+
+  /** Quanto cada parte ocupa das folhas dela: o que lib/pdf/folhas usa para decidir o ajuste */
+  medidas(): MedidaDaParte[] {
+    const inicios = this.partes.length ? this.partes.map((p) => p.inicio) : [0];
+    return inicios.map((inicio, i) => {
+      const ultima = (inicios[i + 1] ?? this.corpo ?? this.paginas.length) - 1, cheio = (folha: number, y: number) => {
+        const altura = this.paginas[folha].getHeight() - MARGEM - 4 - this.topo;
+        return Math.max(0, Math.min(1, (y - this.topo) / altura));
+      };
+      return {
+        folhas: ultima - inicio + 1, ultima: cheio(ultima, this.fins[ultima] ?? 0), penultima: ultima > inicio ? cheio(ultima - 1, this.fins[ultima - 1] ?? 0) : 0,
+        pontos: this.pontos.filter((p) => p.folha === ultima - 1 && p.folha >= inicio).map((p) => ({ n: p.n, ate: cheio(p.folha, p.y) })),
+      };
+    });
+  }
+
   novaPagina(paisagem = false) {
+    this.reservado = 0; this.junto = 0;
     this.paisagem = paisagem;
     [this.largura, this.altura] = paisagem ? [A4[1], A4[0]] : A4;
     this.pagina = this.doc.addPage([this.largura, this.altura]);
     this.paginas.push(this.pagina);
+    if (this.padrao) { this.y = this.topo; return; }
     // Cabeçalho corrido (a capa desenha o seu por cima do topo)
     const titulo = this.caber(this.m.titulo, this.largura / 2, 8, this.normal), larguraTitulo = this.normal.widthOfTextAtSize(titulo, 8);
     // o nome longo da empresa para antes do título, em vez de passar por cima dele
@@ -101,13 +169,23 @@ export class Desenho {
   }
 
   get util() { return this.largura - 2 * MARGEM; }
-  get fim() { return this.altura - MARGEM - RODAPE; }
+  get fim() { return this.padrao ? this.altura - MARGEM - 4 : this.altura - MARGEM - RODAPE; }
+  /** O documento segue o padrão da impressão do navegador */
+  get padrao() { return !!this.m.pe; }
+  /** Onde o conteúdo começa numa folha nova */
+  get topo() { return this.padrao ? MARGEM : TOPO_CONTEUDO; }
 
-  /** Garante `altura` livre na folha; se não couber, abre outra (na mesma orientação) */
-  garantir(altura: number) {
-    if (this.y + altura <= this.fim) return;
+  /** Garante `altura` livre na folha; se não couber, abre outra (na mesma orientação). `titulo`: começa uma seção */
+  garantir(altura: number, titulo = false) {
+    const n = ++this.chamadas, solto = this.y >= (titulo ? this.junto : Math.max(this.junto, this.reservado)) - 0.5;
+    if (this.y + altura <= this.fim && !(this.ajuste?.quebraEm === n)) {
+      if (solto && this.y > this.topo + 1) this.pontos.push({ folha: this.paginas.length - 1, n, y: this.y });
+      this.reservado = Math.max(this.reservado, this.y + altura);
+      return;
+    }
     this.novaPagina(this.paisagem);
     this.aoQuebrar?.();
+    this.reservado = this.y + altura;
   }
 
   /**
@@ -115,15 +193,18 @@ export class Desenho {
    * resto da folha, mas cabe numa folha nova, começa na próxima. Maior que uma folha: segue o fluxo normal.
    */
   manterJunto(altura: number) {
-    if (altura <= this.fim - TOPO_CONTEUDO) this.garantir(altura);
+    if (altura > this.fim - this.topo) return;
+    this.garantir(altura);
+    this.junto = this.y + altura;
   }
 
   /** A altura que `campos` vai ocupar (para manter junto o que vem depois) */
   alturaCampos(linhas: { rotulo: string; valor: string }[], op: { colunas?: number } = {}): number {
-    const colunas = op.colunas ?? 2, largura = (this.util - 16 * (colunas - 1)) / colunas;
-    let total = 8;
+    const colunas = op.colunas ?? 2, largura = (this.util - 16 * (colunas - 1)) / colunas, valor = this.padrao ? 9 : 9.5, rotulo = this.padrao ? 8.25 : 7;
+    let total = this.vao(8);
     for (let i = 0; i < linhas.length; i += colunas) {
-      total += Math.max(...linhas.slice(i, i + colunas).map((l) => this.linhas(l.valor, largura, 9.5).length * (9.5 * 1.35))) + 7 + 9;
+      const faixa = linhas.slice(i, i + colunas);
+      total += Math.max(...faixa.map((l) => this.linhas(l.valor, this.padrao && faixa.length === 1 ? this.util : largura, valor).length * (valor * 1.35))) + rotulo + 9;
     }
     return total;
   }
@@ -132,9 +213,11 @@ export class Desenho {
     const tamanho = op.tamanho ?? 10;
     const t = this.limpo(texto).replace(/\n/g, " ");
     if (!t) return;
+    this.marcar(yTopo + tamanho);
     this.pagina.drawText(t, { x, y: this.altura - yTopo - tamanho * 0.78, size: tamanho, font: op.fonte ?? this.normal, color: op.cor ?? C.texto });
   }
   reta(x1: number, y1: number, x2: number, y2: number, c: RGB = C.borda, espessura = 0.6) {
+    this.marcar(y2);
     this.pagina.drawLine({ start: { x: x1, y: this.altura - y1 }, end: { x: x2, y: this.altura - y2 }, thickness: espessura, color: c });
   }
   /**
@@ -151,6 +234,7 @@ export class Desenho {
     this.pagina.node.addAnnot(anotacao);
   }
   caixa(x: number, yTopo: number, largura: number, altura: number, fundo?: RGB, borda?: RGB) {
+    this.marcar(yTopo + altura);
     this.pagina.drawRectangle({ x, y: this.altura - yTopo - altura, width: largura, height: altura, color: fundo, borderColor: borda, borderWidth: borda ? 0.6 : 0 });
   }
 
@@ -177,6 +261,18 @@ export class Desenho {
     return out.length ? out : [""];
   }
 
+  /** "Telefone · e-mail · site" em linhas: nenhuma parte quebra no meio, nem o separador sobra no fim da linha */
+  linhasDePartes(texto: string, largura: number, tamanho: number, separador = " · "): string[] {
+    const linhas: string[] = [];
+    for (const parte of this.limpo(texto).split(separador).filter(Boolean)) {
+      const junto = linhas.length ? `${linhas[linhas.length - 1]}${separador}${parte}` : parte;
+      if (linhas.length && this.normal.widthOfTextAtSize(junto, tamanho) <= largura) linhas[linhas.length - 1] = junto;
+      // Uma palavra só, um pouco maior que a linha (um e-mail comprido): fica inteira, e quem escreve diminui a letra
+      else linhas.push(...(!parte.includes(" ") && this.normal.widthOfTextAtSize(parte, tamanho) <= largura * 1.2 ? [parte] : this.linhas(parte, largura, tamanho)));
+    }
+    return linhas;
+  }
+
   /** Uma linha só, cortada com reticências se não couber */
   caber(texto: string, largura: number, tamanho: number, fonte: PDFFont = this.normal): string {
     const t = this.limpo(texto).replace(/\n/g, " ");
@@ -193,11 +289,13 @@ export class Desenho {
     linhas.forEach((linha, i) => {
       // Nem a primeira nem a última linha do parágrafo fica sozinha numa folha
       const faltam = linhas.length - i;
+      // Um título no meio do texto ("CLÁUSULA 3", sozinho entre linhas em branco) vai com o começo do que ele nomeia
+      if (this.padrao && linha && linha.length < 90 && !/[.;,!?]\s*$/.test(linha) && !linhas[i - 1] && linhas[i + 1] === "" && i + 2 < linhas.length) this.garantir(entrelinha * 4);
       this.garantir(entrelinha * (i === 0 ? Math.min(faltam, faltam === 3 ? 3 : 2) : faltam === 2 && linhas.length > 3 ? 2 : 1));
       this.escrever(linha, x, this.y, op);
       this.y += entrelinha;
     });
-    this.y += op.depois ?? 0;
+    this.espaco(op.depois ?? 0);
   }
 
   /** O título grande do documento: quebra em linhas em vez de sair pela margem. `depois`: da última linha ao que vem */
@@ -207,8 +305,9 @@ export class Desenho {
     this.y += (Math.max(1, linhas.length) - 1) * tamanho * 1.2 + depois;
   }
 
-  /** Título de seção: numeração, nome e a linha do acento embaixo */
+  /** Título de seção: numeração, nome e a linha do acento embaixo. No padrão, o título dos outros documentos, sem número */
   secao(numero: number, titulo: string) {
+    if (this.padrao) { this.titulo(titulo); return; }
     // o título (36) e o começo do que vem embaixo: nunca o título sozinho no fim da folha
     this.garantir(96);
     this.escrever(`${numero}. ${titulo}`, MARGEM, this.y, { tamanho: 14, fonte: this.negrito });
@@ -218,6 +317,80 @@ export class Desenho {
     this.y += 14;
   }
 
+  /** O título de seção do padrão. `junto`: a altura do que vem embaixo e não pode ficar na folha seguinte */
+  titulo(texto: string, junto = 52) {
+    if (this.y > this.topo + 1) this.espaco(6);
+    const linhas = this.linhas(texto, this.util, 10, this.negrito);
+    this.garantir(linhas.length * 13 + 4 + junto, true);
+    for (const l of linhas) { this.escrever(l, MARGEM, this.y, { tamanho: 10, fonte: this.negrito }); this.y += 13; }
+    this.espaco(4);
+  }
+
+  /** Os números do período, lado a lado (o `QuadroResumo` da impressão do navegador) */
+  resumo(itens: readonly (readonly [rotulo: string, valor: string])[], porLinha = Math.min(5, itens.length)) {
+    const vao = 6, w = (this.util - vao * (porLinha - 1)) / porLinha;
+    for (let i = 0; i < itens.length; i += porLinha) {
+      const faixa = itens.slice(i, i + porLinha).map(([r, v]) => ({ rotulo: this.linhas(r, w - 12, 7.5), valor: this.linhas(v, w - 12, 9, this.negrito) }));
+      const extra = (Math.max(...faixa.map((f) => f.rotulo.length)) - 1) * 9.5, altura = 30 + extra + (Math.max(...faixa.map((f) => f.valor.length)) - 1) * 11;
+      this.garantir(altura + 8);
+      faixa.forEach((f, n) => {
+        const x = MARGEM + n * (w + vao);
+        this.caixa(x, this.y, w, altura, undefined, C.borda);
+        f.rotulo.forEach((l, k) => this.escrever(l, x + 6, this.y + 6 + k * 9.5, { tamanho: 7.5, cor: C.apoio }));
+        f.valor.forEach((l, k) => this.escrever(l, x + 6, this.y + 17 + extra + k * 11, { tamanho: 9, fonte: this.negrito }));
+      });
+      this.y += altura + vao;
+    }
+    this.espaco(6);
+  }
+
+  /** O quadro de totais à direita, para o `fecho` da tabela: as parcelas e a faixa clara com o total */
+  totais({ linhas = [], total }: TotaisDoDocumento): FechoTabela {
+    const altura = this.vao(8) + linhas.length * 13 + 24;
+    return { altura, desenhar: () => {
+      const w = Math.min(this.util, 250), x = this.largura - MARGEM - w;
+      this.espaco(8);
+      for (const [r, v] of linhas) {
+        const valor = this.limpo(v), lv = this.normal.widthOfTextAtSize(valor, 8.25);
+        this.escrever(this.caber(r, w - 28 - lv, 8.25), x + 9, this.y + 1, { tamanho: 8.25, cor: C.apoio });
+        this.escrever(valor, x + w - 9 - lv, this.y + 1, { tamanho: 8.25 });
+        this.y += 13;
+      }
+      this.caixa(x, this.y, w, 24, C.acentoClaro);
+      const valor = this.limpo(total[1]), lv = this.negrito.widthOfTextAtSize(valor, 12);
+      this.escrever(this.caber(total[0], w - 28 - lv, 9.75, this.negrito), x + 9, this.y + 7.5, { tamanho: 9.75, fonte: this.negrito, cor: C.acento });
+      this.escrever(valor, x + w - 9 - lv, this.y + 6, { tamanho: 12, fonte: this.negrito, cor: C.acento });
+      this.y += 24;
+    } };
+  }
+
+  /**
+   * Quem assina, lado a lado (até três por linha): a linha, o nome e o CPF ou CNPJ. Não parte entre folhas.
+   * `imagem`: a assinatura feita no sistema, em cima da linha.
+   */
+  assinaturas(quem: readonly { nome: string; apoio?: string | null; imagem?: PDFImage | null }[]) {
+    if (!quem.length) return;
+    const colunas = Math.min(quem.length, 3), vao = 24, w = Math.min(240, (this.util - vao * (colunas - 1)) / colunas);
+    const linha = quem.some((q) => q.imagem) ? 50 : Math.max(28, this.vao(36));
+    for (let i = 0; i < quem.length; i += colunas) {
+      const faixa = quem.slice(i, i + colunas).map((q) => ({ imagem: q.imagem, nome: this.linhas(q.nome, w, 9, this.negrito), apoio: q.apoio ? this.linhas(q.apoio, w, 9) : [] }));
+      const altura = linha + 4 + Math.max(...faixa.map((f) => (f.nome.length + f.apoio.length) * 12)) + 6;
+      this.garantir(altura);
+      const inicio = MARGEM + (this.util - (faixa.length * w + (faixa.length - 1) * vao)) / 2;
+      faixa.forEach((f, n) => {
+        const x = inicio + n * (w + vao);
+        this.reta(x, this.y + linha, x + w, this.y + linha, C.texto, 0.75);
+        if (f.imagem) {
+          const escala = Math.min(150 / f.imagem.width, 44 / f.imagem.height, 1), li = f.imagem.width * escala;
+          this.pagina.drawImage(f.imagem, { x: x + (w - li) / 2, y: this.altura - (this.y + linha) + 2, width: li, height: f.imagem.height * escala });
+        }
+        [...f.nome.map((t) => [t, this.negrito, C.texto] as const), ...f.apoio.map((t) => [t, this.normal, C.apoio] as const)]
+          .forEach(([t, fonte, cor], k) => this.escrever(t, x + (w - fonte.widthOfTextAtSize(t, 9)) / 2, this.y + linha + 4 + k * 12, { tamanho: 9, fonte, cor }));
+      });
+      this.y += altura;
+    }
+  }
+
   /**
    * Tabela com cabeçalho que se repete a cada folha. `colunas`: largura e título; cada célula é
    * quebrada em linhas dentro da coluna, e a linha da tabela só é partida entre folhas quando passa de um terço
@@ -225,70 +398,93 @@ export class Desenho {
    */
   tabela(colunas: { titulo: string; largura: number; negrito?: boolean; direita?: boolean }[], linhas: string[][], op: {
     tamanho?: number;
+    /** O espaço em cima e embaixo do texto da linha, somados (o relatório de muitas linhas usa menos) */
+    folga?: number;
     /** O link de cada célula (mesma forma de `linhas`; vazio = sem link): o texto sai na cor do acento e a célula abre o endereço */
     links?: (string | null | undefined)[][];
     /** Sem os títulos e com o fundo de destaque: a linha de total, embaixo de outra tabela com as mesmas colunas */
     linhaDeTotal?: boolean;
+    /** O que fecha a tabela (o total): sai sempre na folha da última linha */
+    fecho?: FechoTabela;
+    /** O estilo de cada linha: o recuo da 1ª coluna, o negrito e o fundo (a do nível de cima, a de subtotal) */
+    estilo?: (linha: number) => { recuo?: number; negrito?: boolean; fundo?: RGB; tinta?: (coluna: number) => RGB | undefined } | undefined;
+    /** Linhas que não se separam da próxima (o título de um grupo) */
+    junto?: (linha: number) => boolean;
   } = {}) {
-    const tamanho = op.tamanho ?? 8.5, recuo = 5, entrelinha = tamanho * 1.35;
+    const padrao = this.padrao, tamanho = op.tamanho ?? (padrao ? 8.25 : 8.5), recuo = padrao ? 6 : 5, entrelinha = tamanho * 1.35, tamCab = padrao ? 8.25 : 7, passoCab = padrao ? 10.5 : 8.5;
+    const folga = op.folga ?? (padrao ? 8 : 7), acima = padrao ? folga / 2 + tamanho * 0.17 : 4;
     const x0 = MARGEM;
     // O título da coluna pode ter quebra de linha ("Ocupantes\nfixos"): o cabeçalho cresce 8,5 pt por linha a mais
-    const titulos = colunas.map((c) => this.limpo(c.titulo.toUpperCase()).split("\n"));
-    const alturaCabecalho = 18 + (Math.max(...titulos.map((t) => t.length)) - 1) * 8.5;
+    const titulos = colunas.map((c) => (padrao ? this.linhas(c.titulo.replace(/\n/g, " "), c.largura - 2 * recuo, tamCab, this.negrito) : this.limpo(c.titulo.toUpperCase()).split("\n")));
+    const alturaCabecalho = 18 + (Math.max(...titulos.map((t) => t.length)) - 1) * passoCab;
     const cabecalho = () => {
-      this.caixa(x0, this.y, this.util, alturaCabecalho, C.fundo, C.borda);
+      this.caixa(x0, this.y, this.util, alturaCabecalho, C.fundo, padrao ? undefined : C.borda);
+      if (padrao) for (const y of [this.y, this.y + alturaCabecalho]) this.reta(x0, y, x0 + this.util, y, C.borda);
       let x = x0;
       colunas.forEach((c, i) => {
         // coluna de número tem o cabeçalho à direita também: "QTD." à esquerda de uma coluna de
         // números alinhados à direita fica solto, parecendo cabeçalho da coluna vizinha
+        // no padrão, os títulos se apoiam na linha de baixo
+        const y0 = this.y + 5.5 + (padrao ? alturaCabecalho - 18 - (titulos[i].length - 1) * passoCab - 0.5 : 0);
         titulos[i].forEach((titulo, n) => {
-          const dx = c.direita ? c.largura - recuo - this.negrito.widthOfTextAtSize(titulo, 7) : recuo;
-          this.escrever(titulo, x + dx, this.y + 5.5 + n * 8.5, { tamanho: 7, fonte: this.negrito, cor: C.apoio });
+          const dx = c.direita ? c.largura - recuo - this.negrito.widthOfTextAtSize(titulo, tamCab) : recuo;
+          this.escrever(titulo, x + dx, y0 + n * passoCab, { tamanho: tamCab, fonte: this.negrito, cor: C.apoio });
         });
         x += c.largura;
       });
       this.y += alturaCabecalho;
     };
-    const folha = this.fim - TOPO_CONTEUDO - (op.linhaDeTotal ? 0 : alturaCabecalho);
+    const folha = this.fim - this.topo - (op.linhaDeTotal ? 0 : alturaCabecalho);
     // Só parte entre folhas a linha com mais de um terço da folha: a menor vai inteira para a seguinte
-    const parte = (total: number) => total * entrelinha + 7 > folha / 3;
+    const parte = (total: number) => total * entrelinha + folga > folha / 3;
     if (!op.linhaDeTotal) {
       // O cabeçalho leva junto a primeira linha (ou o começo dela): nunca fica sozinho no fim da folha
       const primeira = Math.max(1, ...(linhas[0] ?? []).map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal).length));
-      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + 7);
+      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0));
       cabecalho();
     }
     const anterior = this.aoQuebrar;
     this.aoQuebrar = op.linhaDeTotal ? null : cabecalho;
+    /** Quantas linhas de texto tem a linha `k` da tabela */
+    const linhasDe = (k: number) => Math.max(1, ...linhas[k].map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo - (i ? 0 : op.estilo?.(k)?.recuo ?? 0), tamanho, op.estilo?.(k)?.negrito || colunas[i].negrito ? this.negrito : this.normal).length));
     linhas.forEach((linha, l) => {
+      const est = op.estilo?.(l), daColuna = (i: number) => (est?.negrito || colunas[i].negrito ? this.negrito : this.normal), avanco = (i: number) => (i ? 0 : est?.recuo ?? 0);
       // Número não quebra no meio ("R$" numa linha e o valor na outra): a coluna à direita diminui a letra até caber
       const tamanhos = linha.map((v, i) => {
         const largura = colunas[i].largura - 2 * recuo, texto = this.limpo(v);
-        if (!colunas[i].direita || !/^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto)) return tamanho;
-        const fonte = colunas[i].negrito ? this.negrito : this.normal, w = Math.max(...texto.split("\n").map((t) => fonte.widthOfTextAtSize(t, tamanho)));
+        const numero = colunas[i].direita && /^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto);
+        // No padrão, a data e o código também não quebram no meio, quando falta pouco para caber
+        if (!numero && !(padrao && texto && !/\s/.test(texto))) return tamanho;
+        const fonte = daColuna(i), w = Math.max(...texto.split("\n").map((t) => fonte.widthOfTextAtSize(t, tamanho)));
+        if (!numero && w > largura * 1.25) return tamanho;
         return w > largura ? Math.max(5.5, (tamanho * largura) / w - 0.01) : tamanho;
       });
-      const inteiras = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanhos[i], colunas[i].negrito ? this.negrito : this.normal));
+      const inteiras = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo - avanco(i), tamanhos[i], daColuna(i)));
       const total = Math.max(...inteiras.map((c) => c.length));
       const partida = parte(total);
+      // O total e a última linha juntos; o título do grupo com a primeira linha dele
+      let presa = l === linhas.length - 1 ? op.fecho?.altura ?? 0 : 0;
+      for (let k = l; op.junto?.(k) && k < linhas.length - 1; k++) presa += linhasDe(k + 1) * entrelinha + folga + (k + 1 === linhas.length - 1 ? op.fecho?.altura ?? 0 : 0);
       for (let de = 0; de < total;) {
-        this.garantir(partida ? Math.min(total - de, LINHAS_NA_QUEBRA) * entrelinha + 7 : total * entrelinha + 7);
-        const cabem = partida ? Math.max(1, Math.floor((this.fim - this.y - 7) / entrelinha)) : total;
+        this.garantir(partida ? Math.min(total - de, LINHAS_NA_QUEBRA) * entrelinha + folga : total * entrelinha + folga + presa);
+        const cabem = partida ? Math.max(1, Math.floor((this.fim - this.y - folga) / entrelinha)) : total;
         const celulas = inteiras.map((c) => c.slice(de, de + cabem));
-        const altura = Math.max(...celulas.map((c) => c.length)) * entrelinha + 7;
+        const altura = Math.max(...celulas.map((c) => c.length)) * entrelinha + folga;
         de += cabem;
+        const fundo = est?.fundo ?? (padrao && !op.linhaDeTotal && l % 2 ? C.zebra : undefined);
+        if (fundo) this.caixa(x0, this.y, this.util, altura, fundo);
         if (op.linhaDeTotal) this.caixa(x0, this.y, this.util, altura, C.acentoClaro);
         let x = x0;
         celulas.forEach((linhasDaCelula, i) => {
           const url = op.links?.[l]?.[i];
-          const fonte = colunas[i].negrito ? this.negrito : this.normal, tamanho = tamanhos[i];
+          const fonte = daColuna(i), tamanho = tamanhos[i], tinta = est?.tinta?.(i);
           let largo = 0;
           linhasDaCelula.forEach((t, n) => {
             const w = fonte.widthOfTextAtSize(t, tamanho);
             largo = Math.max(largo, w);
-            const dx = colunas[i].direita ? colunas[i].largura - recuo - w : recuo;
-            this.escrever(t, x + dx, this.y + 4 + n * entrelinha, { tamanho, fonte, ...(url ? { cor: C.acento } : {}) });
-            if (url) this.reta(x + dx, this.y + 4 + n * entrelinha + tamanho + 0.5, x + dx + w, this.y + 4 + n * entrelinha + tamanho + 0.5, C.acento, 0.5);
+            const dx = colunas[i].direita ? colunas[i].largura - recuo - w : recuo + avanco(i);
+            this.escrever(t, x + dx, this.y + acima + n * entrelinha, { tamanho, fonte, ...(url ? { cor: C.acento } : tinta ? { cor: tinta } : {}) });
+            if (url) this.reta(x + dx, this.y + acima + n * entrelinha + tamanho + 0.5, x + dx + w, this.y + acima + n * entrelinha + tamanho + 0.5, C.acento, 0.5);
           });
           if (url && linhasDaCelula.length) this.link(x + recuo - 1, this.y + 2, Math.min(largo + 2, colunas[i].largura - recuo), linhasDaCelula.length * entrelinha + 2, url);
           x += colunas[i].largura;
@@ -298,7 +494,8 @@ export class Desenho {
       }
     });
     this.aoQuebrar = anterior;
-    this.y += 10;
+    op.fecho?.desenhar();
+    this.espaco(10);
   }
 
   /**
@@ -313,20 +510,20 @@ export class Desenho {
     const colunas = op.colunas ?? 2;
     const vao = 16;
     const largura = (this.util - vao * (colunas - 1)) / colunas;
-    const tamanhoRotulo = 7, tamanhoValor = 9.5;
+    const tamanhoRotulo = this.padrao ? 8.25 : 7, tamanhoValor = this.padrao ? 9 : 9.5;
 
     for (let i = 0; i < linhas.length; i += colunas) {
       const dupla = linhas.slice(i, i + colunas);
-      const valores = dupla.map((l) => this.linhas(l.valor, largura, tamanhoValor)), entrelinha = tamanhoValor * 1.35;
+      const valores = dupla.map((l) => this.linhas(l.valor, this.padrao && dupla.length === 1 ? this.util : largura, tamanhoValor)), entrelinha = tamanhoValor * 1.35;
       const total = Math.max(...valores.map((v) => v.length)), moldura = tamanhoRotulo + 9;
-      const partida = total * entrelinha + moldura > this.fim - TOPO_CONTEUDO;
+      const partida = total * entrelinha + moldura > this.fim - this.topo;
       for (let de = 0; de < total;) {
         this.garantir((partida ? Math.min(total - de, LINHAS_NA_QUEBRA) : total) * entrelinha + moldura);
         const cabem = partida ? Math.max(1, Math.floor((this.fim - this.y - moldura) / entrelinha)) : total;
         const topo = this.y;
         dupla.forEach((linha, n) => {
           const x = MARGEM + n * (largura + vao);
-          if (!de) this.escrever(linha.rotulo.toUpperCase(), x, topo, { tamanho: tamanhoRotulo, fonte: this.negrito, cor: C.apoio });
+          if (!de) this.escrever(this.padrao ? this.caber(linha.rotulo, largura, tamanhoRotulo) : linha.rotulo.toUpperCase(), x, topo, { tamanho: tamanhoRotulo, fonte: this.padrao ? this.normal : this.negrito, cor: C.apoio });
           valores[n].slice(de, de + cabem).forEach((texto, k) => this.escrever(texto, x, topo + tamanhoRotulo + 5 + k * entrelinha, { tamanho: tamanhoValor }));
         });
         this.y = topo + Math.min(cabem, total - de) * entrelinha + moldura;
@@ -334,7 +531,7 @@ export class Desenho {
       }
       this.reta(MARGEM, this.y - 3, MARGEM + this.util, this.y - 3, C.linha);
     }
-    this.y += 8;
+    this.espaco(8);
   }
 
   /**
@@ -346,10 +543,19 @@ export class Desenho {
    * quem é o papel, e isso o começo do nome já diz.
    */
   rodapes(total: number) {
+    this.fechado = true;
     const TAM = 7.5, VAO = 10;
     this.paginas.forEach((p, i) => {
       this.pagina = p;
       [this.largura, this.altura] = [p.getWidth(), p.getHeight()];
+      if (this.m.pe) {
+        const n = this.partes.findLastIndex((p) => p.inicio <= i), parte = this.partes[n];
+        const pag = parte ? `Página ${i + 1 - parte.inicio} de ${(this.partes[n + 1]?.inicio ?? total) - parte.inicio}` : `Página ${i + 1} de ${total}`, larg = this.normal.widthOfTextAtSize(pag, 8), y = this.altura - 27;
+        this.escrever(pag, this.largura - MARGEM - larg, y, { tamanho: 8, cor: C.apoio });
+        const pe = this.linhasDePartes(parte?.pe ?? this.m.pe, this.util - larg - 24, 8).slice(0, 2);
+        pe.forEach((l, k) => this.escrever(l, MARGEM, y - (pe.length - 1) * 5 + k * 10, { tamanho: 8, cor: C.apoio }));
+        return;
+      }
       const y = this.altura - MARGEM - 8;
       this.reta(MARGEM, y - 8, this.largura - MARGEM, y - 8, C.borda);
 

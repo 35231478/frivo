@@ -6,9 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
-import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle, BookOpen,
-} from "lucide-react";
+import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp, Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle, BookOpen } from "lucide-react";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -31,6 +29,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type EquipLinha = {
   id: string;
@@ -39,7 +38,7 @@ export type EquipLinha = {
   tipo: string; tipoLabel: string; capacidade: string | null;
   setor: string | null; ambiente: string | null;
   garantiaAte: string | null; ativo: boolean; qrcodeId: string | null;
-  /** Colunas opcionais do Field (Colunas › Início da garantia, Cadastrado em) */
+  /** Colunas opcionais do Field (Colunas › Início da garantia, Criado em) */
   garantiaInicio?: string | null; criadoEm?: string;
   foto: string | null;
   clienteId: string; cliente: string; unidadeId: string; unidade: string;
@@ -156,12 +155,9 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-              <Thermometer className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-              <p className="text-ink font-medium">{filtrosAtivos ? "Nenhum equipamento encontrado" : "Nenhum equipamento cadastrado"}</p>
-              {filtrosAtivos && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-              {!filtrosAtivos && podeCriar && <div className="mt-3"><AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} /></div>}
-            </div>
+            {filtrosAtivos
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum equipamento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} />} />}
           </div>
         ) : (
           <>
@@ -251,7 +247,7 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     // A unidade depende do cliente: o filtro só aparece depois de escolher um
     ...(f.cliente || f.unidade ? [{
       id: "unidade", label: "Local", params: ["unidade"],
-      etiqueta: () => `Unidade: ${rotuloDe(opcoes.unidades, f.unidade)}`,
+      etiqueta: () => `Local: ${rotuloDe(opcoes.unidades, f.unidade)}`,
       render: () => (
         <FiltroBusca valor={f.unidade} onChange={(v) => navegar({ unidade: v || null, setor: null })} opcoes={opcoes.unidades} rotulo="Local" vazio="Todos os locais" param="unidade" />
       ),
@@ -328,17 +324,18 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
 // tem coluna (o inativo leva o selo ao lado do nome) e cliente e unidade dividem uma.
 const COLUNAS: ColunaPro[] = [
   { id: "equipamento", titulo: "Equipamento", ordenar: "tipo", obrigatoria: true, minimo: 200 },
-  { id: "identificacao", titulo: "Identificação", largura: 170, classe: "truncate" },
-  { id: "ambiente", titulo: "Ambiente", largura: 140, classe: "truncate" },
+  { id: "identificacao", titulo: "Identificação", largura: 170, classe: "truncate", ordenar: "nome" },
+  { id: "ambiente", titulo: "Ambiente", largura: 140, classe: "truncate", ordenar: "ambiente" },
   { id: "local", titulo: "Cliente e local", largura: 198, ordenar: "cliente" },
-  { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
-  { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
+  { id: "garantia", titulo: "Garantia", largura: 108, ordenar: "garantia" },
+  { id: "ultimo", titulo: "Últ. atend.", largura: 112, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
-  { id: "serie", titulo: "Nº de série", largura: 130, classe: "truncate", oculta: true },
-  { id: "modelo", titulo: "Modelo", largura: 140, classe: "truncate", oculta: true },
+  { id: "serie", titulo: "Número de série", largura: 140, classe: "truncate", ordenar: "serie", oculta: true },
+  { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", ordenar: "modelo", oculta: true },
   { id: "tipo", titulo: "Tipo", largura: 130, classe: "truncate", oculta: true },
-  { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
-  { id: "criadoEm", titulo: "Criado em", largura: 104, oculta: true },
+  { id: "situacao", titulo: "Situação", largura: 104, ordenar: "situacao", oculta: true },
+  { id: "garantiaInicio", titulo: "Início da garantia", largura: 130, ordenar: "garantiaInicio", oculta: true },
+  { id: "criadoEm", titulo: "Criado em", largura: 124, ordenar: "criadoEm", oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
@@ -394,9 +391,11 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
-            serie: e.numeroSerie ? <span className={PLANILHA.codigo}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
-            modelo: e.modelo || <span className="text-ink-subtle">—</span>,
-            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
+            serie: e.numeroSerie ? <span className={PLANILHA.apagado} title={e.numeroSerie}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
+            modelo: e.modelo ? <span className="text-ink" title={e.modelo}>{e.modelo}</span> : <span className="text-ink-subtle">—</span>,
+            // Uma situação por equipamento: a última registrada em campo (Parado, Atenção) ou Ativo e Inativo
+            situacao: e.ativo && (e.situacao === "PARADO" || e.situacao === "COM_RESTRICAO") ? <SituacaoSelo situacao={e.situacao} /> : <StatusSelo ativo={e.ativo} />,
+            tipo: e.tipoLabel || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

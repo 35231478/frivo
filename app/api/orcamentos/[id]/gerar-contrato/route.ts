@@ -12,6 +12,7 @@ import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { faturamentoDoContrato } from "@/lib/orcamentos/venda-server";
+import { gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -35,7 +36,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { contratoGerado: { select: { id: true, numero: true } } },
   });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
   // Idempotência
   if (orcamento.contratoGerado) {
@@ -135,6 +136,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const { contrato } = r;
   if (r.jaExistia) return NextResponse.json({ contratoId: contrato.id, numero: contrato.numero, jaExistia: true });
 
+  // A previsão de contas a receber, como no contrato criado direto. Antes da comissão: a janela "enquanto ativo" nasce das
+  // mensalidades que o contrato já cobra
+  await gerarPrevisaoContratoContasReceber(contrato.id, session.user!.id).catch((e) => console.error("[gerar contrato] previsões", contrato.id, e));
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(empresaId, contrato.id, null, contrato.status);

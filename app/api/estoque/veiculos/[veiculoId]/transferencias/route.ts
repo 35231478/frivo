@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { ErroTransferencia, transferirManual } from "@/lib/estoque/veiculos-server";
 
@@ -10,6 +11,8 @@ const schema = z.object({
   quantidade: z.coerce.number().positive("A quantidade precisa ser maior que zero.").max(1_000_000),
   sentido: z.enum(["PARA_VEICULO", "PARA_ALMOXARIFADO"]),
   observacao: z.string().max(300).nullable().optional(),
+  /** Outro lançamento igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida: z.boolean().optional(),
 }).strict();
 
 /**
@@ -24,13 +27,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(u.empresaId, "estoque");
   if (semModulo) return semModulo;
   const p = schema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { veiculoId } = await params;
   try {
     const r = await transferirManual(u.empresaId, u.id, { veiculoId, ...p.data });
     return NextResponse.json(r, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
-    if (e instanceof ErroTransferencia) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroTransferencia) return NextResponse.json({ erro: e.message, ...(e.repetida && REPETIDA) }, { status: e.status });
     throw e;
   }
 }

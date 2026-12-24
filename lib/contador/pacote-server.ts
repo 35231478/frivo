@@ -11,6 +11,7 @@
  * Multiempresa: tudo pelo `empresaId` de quem pede; o link só abre o envio dele.
  */
 
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail, emailConfigAtiva } from "@/lib/email";
@@ -107,7 +108,7 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
   const arquivos: ArquivoZip[] = [];
   const pendencias: string[] = [];
-  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, logo: true } });
+  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_TIMBRE });
   const nomeEmpresa = empresa?.nomeFantasia || empresa?.nome || "Empresa";
   const geradoEm = dataHoraMarca(agora);
   const { fiscal } = await exigirFinanceiroDoPacote(empresaId);
@@ -171,19 +172,19 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
 
   // Relatórios: a DRE do mês e a relação de contas a receber e a pagar (pela competência)
   const dre = tabelaDreDoMes(await dreDaEmpresa(empresaId, "competencia", { ano: mes.slice(0, 4) }, agora), mes);
-  const { pdf: drePdf } = await desenharTabela({ relatorio: dre, empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm });
+  const { pdf: drePdf } = await desenharTabela({ relatorio: dre, empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm });
   arquivos.push({ nome: `relatorios/dre-${mes}.pdf`, bytes: drePdf });
   arquivos.push({ nome: `relatorios/dre-${mes}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(dre, geradoEm)) });
 
   const params: ParamsRelacao = { mes, filtro: "competencia", lados: ["receber", "pagar"], ...chipsDaUrl({}), ...niveisDaUrl({}) };
   const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
-  const { pdf: relPdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm });
+  const { pdf: relPdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm });
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.pdf`, bytes: relPdf });
   const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }]);
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
   // O fechamento: contas pagas e recebidas no mês, o extrato de cada conta, os comprovantes e o que falta conferir
-  const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm }, semFolha);
+  const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm }, semFolha);
   arquivos.push(...fechamento.arquivos);
   pendencias.push(...fechamento.pendencias);
   const avisos = avisosDoFechamento(await conferenciaDoMes(empresaId, mes, agora), mes).map((a) => a.texto);
@@ -319,7 +320,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
   } catch (e) {
     const final = await prisma.pacoteContadorEnvio.update({
       where: { id: envio.id },
-      data: { situacao: "FALHOU", erro: e instanceof Error ? e.message : "Não foi possível montar o pacote.", concluidoEm: new Date() },
+      data: { situacao: "FALHOU", erro: e instanceof Error ? e.message : "Não foi possível montar o pacote. Tente de novo.", concluidoEm: new Date() },
       select: SELECT_TELA,
     });
     return { envio: paraTela(final) };

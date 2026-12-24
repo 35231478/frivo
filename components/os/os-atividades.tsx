@@ -13,7 +13,8 @@ import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw } from "lucide-react";
+import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
 import { Modal } from "@/components/ui/modal";
@@ -43,6 +44,7 @@ import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -272,7 +274,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErroForm(d.erro ?? "Não foi possível adicionar a atividade.");
+        setErroForm(d.erro ?? "Não foi possível adicionar a atividade. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitosNova(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -300,7 +302,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
       });
     } catch {
-      setErroStatus("Sem conexão: o status não mudou. Tente de novo.");
+      setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
       return;
     } finally { setConcluindoRetorno(false); setConcluirComRetorno(null); }
     if (res.ok) {
@@ -311,7 +313,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
-      setErroStatus(e?.erro ?? "Não foi possível alterar o status da atividade.");
+      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
   }
@@ -396,7 +398,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
       {a.resumo && (
         <div>
-          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
+          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do técnico:</p>
           <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
         </div>
       )}
@@ -470,7 +472,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </label>
       )}
       {field && filtro && filtrarPorSituacao(lista, filtro).length === 0 && (
-        <p className="text-sm text-ink-muted text-center py-4" data-filtro-vazio>Nenhuma atividade nesta situação.</p>
+        <SemResultado compacto frase="Nenhuma atividade nesta situação." onLimpar={() => setFiltro("")} data-filtro-vazio />
       )}
       {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
       <LinhaDoTempoAtividades atividades={atividades} />
@@ -532,7 +534,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     <ChipPrazo a={a} />
                     {noCabecalho?.(a)}
-                    {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+                    {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">
                     <TecnicosAtividade a={a} />
@@ -590,7 +592,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </p>
           )}
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
             <FormField label="Data/hora do agendamento">
@@ -735,6 +737,9 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
   const responsavel = a.tecnico?.nome ?? a.tecnicosEquipe?.[0]?.tecnico?.nome ?? null;
   const equipe = (a.equipes ?? []).map((x: any) => x.equipe?.nome).filter(Boolean).join(" + ") || a.equipe?.nome || null;
   const nome = responsavel ?? equipe;
+  // Os outros técnicos da visita (o responsável não se repete), embaixo dele
+  const outros: { id: string; nome: string; avatar?: string | null }[] = [...new Map((a.tecnicosEquipe ?? []).map((t: any) => t.tecnico)
+    .filter((t: any) => t?.id && t.id !== (a.tecnico?.id ?? a.tecnicosEquipe?.[0]?.tecnico?.id)).map((t: any) => [t.id, t])).values()] as any;
   const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
     <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
@@ -783,9 +788,17 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
         <div className="text-sm text-ink-muted leading-7 mt-1">
           <div className="flex items-center gap-2 min-w-0" data-responsavel-atividade>
             {nome
-              ? <><AvatarTecnico nome={nome} fotoUrl={a.tecnico?.avatar ?? null} size={24} /><span className="font-medium text-ink truncate">{nome}</span></>
+              ? <><AvatarTecnico nome={nome} fotoUrl={a.tecnico?.avatar ?? null} size={24} /><span className="font-medium text-ink truncate">{nome}</span>
+                {a.tecnico && <Star className="w-3.5 h-3.5 shrink-0 fill-atencao text-atencao" role="img" aria-label="Responsável" data-estrela-responsavel><title>Responsável</title></Star>}</>
               : <span data-sem-executor className="inline-flex items-center gap-1 text-xs font-semibold text-atencao-texto"><AlertTriangle className="w-3.5 h-3.5" /> Sem executor</span>}
           </div>
+          {outros.length > 0 && (
+            <ul className="flex flex-wrap items-center gap-x-3" data-outros-tecnicos={outros.length}>
+              {outros.map((t) => (
+                <li key={t.id} className="inline-flex items-center gap-1.5 min-w-0"><AvatarTecnico nome={t.nome} fotoUrl={t.avatar ?? null} size={20} /><span className="truncate">{t.nome}</span></li>
+              ))}
+            </ul>
+          )}
           {estimada && <p data-duracao-estimada>Duração estimada: <strong className="font-semibold text-ink">{estimada}</strong></p>}
           {real != null && <p data-duracao-real>Duração real: <strong className="font-semibold text-ink">{textoDuracao(real)}</strong></p>}
           {agendada && <p data-agendada-atividade>Data/hora do agendamento: <strong className="font-semibold text-ink">{agendada}</strong></p>}
@@ -802,7 +815,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             )}
             <ChipPrazo a={a} />
             {noRodape}
-            {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+            {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">

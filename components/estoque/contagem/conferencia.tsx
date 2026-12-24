@@ -1,45 +1,67 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, FileSpreadsheet, RotateCcw } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
-import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
+import { PASSOS_INVENTARIO, PASSOS_PLANILHA, ROTULO_SITUACAO_CONTAGEM, situacaoDoAjuste, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import { Stepper } from "@/components/ui/stepper";
+import { StatusPill } from "@/components/ui/status-pill";
+import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-interface Diferenca {
+interface Linha {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
   diferenca: number | null; valor: number | null; situacao: "PENDENTE" | "RECONTAR" | "APROVADO"; incluido: boolean; recontagens: number;
-  aprovadoEm: string | null; aprovadoPor: string | null;
+  aprovadoEm: string | null; aprovadoPor?: string | null;
   /** Almoxarifado com o estoque do veículo ligado: empresa − veículos = o que se espera achar */
-  conta?: { empresa: number; veiculos: number; porVeiculo: { placa: string; quantidade: number }[] } | null;
+  conta?: { empresa: number; veiculos: number; locais?: number; porVeiculo: { placa: string; quantidade: number }[] } | null;
 }
 interface Dados {
+  nome?: string; dataInventario?: string; comAprovacao?: boolean;
   descontaVeiculos?: boolean; veiculosSemContagem?: string[];
   id: string; numero: string; planilha?: boolean; local: string; categoria: string | null; responsavelId: string; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
   criadoEm: string; concluidaEm: string | null; aprovadaEm: string | null; canceladaEm: string | null; cancelamentoMotivo: string | null;
   abertaPor: string | null; aprovadaPor: string | null; canceladaPor: string | null;
   resumo: { contados: number; naoContados: number; iguais: number; sobras: number; faltas: number; semCusto: number; valorSobra: number; valorFalta: number; valorLiquido: number };
-  diferencas: Diferenca[];
-  naoContados: { id: string; nome: string; codigo: number | null; recontar: boolean }[];
+  linhas: Linha[];
 }
 
+type Vista = "todos" | "diferencas" | "naoContados";
+const GRADE = "lg:grid lg:grid-cols-[1.25rem_minmax(0,1fr)_9rem_9rem_8rem_8rem_8rem] lg:gap-3 lg:items-center";
+const CELULA = "tabular-nums lg:text-right";
+const comDiferenca = (l: Linha) => l.diferenca != null && l.diferenca !== 0;
+const q1 = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
 /**
- * A conferência do gestor: o resumo e SÓ as diferenças (sistema × contado, com valor pelo custo médio, CT-3).
- * Aprovar tudo, aprovar ou recontar os marcados, e cancelar antes de aprovar.
+ * O RESUMO do inventário (a última etapa): todos os produtos, com a quantidade inicial, a inventariada e o ajuste, com o
+ * valor pelo custo médio (CT-3). Quem conta e aprova conclui daqui. Com a aprovação de outra pessoa ligada: aprovar
+ * tudo, aprovar ou recontar os marcados.
  */
 export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dados; souQuemConta: boolean; pessoas?: { id: string; nome: string }[] }) {
   const router = useRouter();
+  const tela = useTelaCheia();
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [enviando, setEnviando] = useState(false);
   const r = dados.resumo;
   const emConferencia = dados.situacao === "CONFERENCIA";
-  const pendentes = dados.diferencas.filter((d) => d.situacao === "PENDENTE");
+  const aberta = dados.situacao === "ABERTA";
+  const linhas = dados.linhas;
+  const pendentes = linhas.filter((l) => comDiferenca(l) && l.situacao === "PENDENTE");
+  const partes = { todos: linhas, diferencas: linhas.filter(comDiferenca), naoContados: linhas.filter((l) => l.quantidade == null) };
+  const [vista, setVista] = useState<Vista>("todos");
+  const daVista = useMemo(() => (vista === "todos" ? linhas : linhas.filter(vista === "diferencas" ? comDiferenca : (l) => l.quantidade == null)), [linhas, vista]);
+  const { visiveis, rodape } = useAosPoucos(daVista, vista);
+  /** Marca quem decide depois: a diferença a aprovar ou o não contado a recontar */
+  const podeMarcar = (l: Linha) => emConferencia && (comDiferenca(l) ? l.situacao === "PENDENTE" : l.quantidade == null && !dados.planilha);
   const marcar = (id: string) => setMarcados((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function decidir(corpo: { aprovar?: "todos" | string[]; recontar?: string[] }, pergunta: string) {
@@ -49,33 +71,70 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
       const res = await fetch(`/api/estoque/contagens/${dados.id}/decidir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { toast(j.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
-      toast(j.situacao === "APROVADA" ? "Contagem aprovada. Ajustes lançados no estoque." : j.situacao === "ABERTA" ? "Recontagem pedida." : `${j.aprovados} ${j.aprovados === 1 ? "item aprovado" : "itens aprovados"}.`);
+      toast(j.situacao === "APROVADA" ? "Inventário concluído. Saldo ajustado." : j.situacao === "ABERTA" ? "Recontagem pedida." : `${j.aprovados} ${j.aprovados === 1 ? "item aprovado" : "itens aprovados"}.`);
       setMarcados(new Set());
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
 
+  /** Quem contou conclui daqui; sem a aprovação de outra pessoa, o saldo é ajustado na hora */
+  async function concluir() {
+    const fora = r.naoContados ? `${q1(r.naoContados, "produto não contado fica", "produtos não contados ficam")} fora do ajuste. ` : "";
+    if (!(await confirmar({ titulo: "Concluir o inventário?", mensagem: `${fora}${dados.comAprovacao ? "Concluir?" : "Concluir e ajustar o saldo?"}`, confirmarTexto: "Concluir" }))) return;
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/estoque/contagens/${dados.id}/concluir`, { method: "POST" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(j.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
+      toast(j.situacao === "CONFERENCIA" ? "Inventário concluído. Aguarda a aprovação." : "Inventário concluído. Saldo ajustado.");
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
+  }
 
   const sel = [...marcados];
+  const concluirAgora = emConferencia && !dados.comAprovacao;
+  const marcadasSaoDiferencas = sel.every((id) => pendentes.some((p) => p.id === id));
+  const verbo = concluirAgora ? "Concluir e ajustar" : "Aprovar";
+  const aprovarTudo = () => decidir({ aprovar: "todos" }, pendentes.length
+    ? `${verbo} ${q1(pendentes.length, "diferença", "diferenças")}? O saldo é ajustado.`
+    : "Concluir sem ajuste? Não há diferença a lançar.");
+  const botoes = () => (
+    <>
+      <span className="mr-auto flex flex-wrap gap-2">
+        <CancelarContagem id={dados.id} numero={dados.numero} />
+        {aberta && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
+      </span>
+      {aberta && souQuemConta && <Button type="button" variant="secondary" onClick={() => router.replace(`/estoque/contagens/${dados.id}/contar`)} data-voltar-quantidades><ArrowLeft className="w-4 h-4" aria-hidden /> Quantidades</Button>}
+      {aberta && souQuemConta && <Button type="button" loading={enviando} disabled={!r.contados} onClick={() => void concluir()} data-concluir><Check className="w-4 h-4" aria-hidden /> Concluir inventário</Button>}
+      {emConferencia && sel.length > 0 && !dados.planilha && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${q1(sel.length, "item", "itens")}?`)} data-recontar><RotateCcw className="w-4 h-4" aria-hidden /> Recontar ({sel.length})</Button>}
+      {emConferencia && sel.length > 0 && marcadasSaoDiferencas && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: sel }, `Aprovar ${q1(sel.length, "diferença", "diferenças")}? O saldo é ajustado.`)} data-aprovar-marcados><Check className="w-4 h-4" aria-hidden /> Aprovar ({sel.length})</Button>}
+      {emConferencia && sel.length === 0 && <Button type="button" loading={enviando} onClick={() => void aprovarTudo()} data-aprovar-tudo><Check className="w-4 h-4" aria-hidden /> {concluirAgora ? "Concluir inventário" : "Aprovar tudo"}</Button>}
+    </>
+  );
   return (
-    <div className="space-y-4 pb-40 md:pb-24" data-conferencia data-situacao={dados.situacao}>
-      <Link href="/estoque/contagens" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Contagens</Link>
-      <div>
-        <h1 className="page-title">{dados.numero} · {ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</h1>
-        <p className="text-sm text-ink-muted">
-          {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""} · {dados.planilha ? `por planilha, importada por ${dados.responsavel}` : `contou ${dados.responsavel}`}
-          {dados.abertaPor ? ` · aberta por ${dados.abertaPor} em ${formatarData(dados.criadoEm)}` : ""}
-          {dados.aprovadaEm ? ` · aprovada por ${dados.aprovadaPor ?? "—"} em ${formatarData(dados.aprovadaEm, "dd/MM/yyyy HH:mm")}` : ""}
-        </p>
-        {dados.canceladaEm && <p className="text-sm text-atrasado-texto" data-cancelada>Cancelada por {dados.canceladaPor ?? "—"} em {formatarData(dados.canceladaEm)}: {dados.cancelamentoMotivo}</p>}
+    <div className="space-y-4 pb-4" data-conferencia data-situacao={dados.situacao}>
+      {!tela && <Link href="/estoque/contagens" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Inventários</Link>}
+      {(aberta || emConferencia) && <Stepper passos={dados.planilha ? PASSOS_PLANILHA : PASSOS_INVENTARIO} atual={dados.planilha ? 2 : aberta && !r.contados ? 2 : 3} rotulo="Etapas do inventário" className="max-w-xl" />}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          {!tela && <h1 className="page-title">{dados.nome ?? dados.numero}</h1>}
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <StatusPill tom={dados.situacao === "APROVADA" ? "ok" : dados.situacao === "CANCELADA" ? "previsto" : aberta ? "atencao" : "acento"} tamanho="sm">{ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</StatusPill>
+            <span>{dados.numero} · {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""}{dados.dataInventario ? ` · ${formatarData(dados.dataInventario)}` : ""}</span>
+          </p>
+          <p className="text-sm text-ink-muted">
+            {dados.planilha ? `Por planilha, importada por ${dados.responsavel}` : `Contagem de ${dados.responsavel}`}
+            {dados.abertaPor ? ` · criado por ${dados.abertaPor} em ${formatarData(dados.criadoEm)}` : ""}
+            {dados.aprovadaEm ? ` · concluído por ${dados.aprovadaPor ?? "—"} em ${formatarData(dados.aprovadaEm, "dd/MM/yyyy HH:mm")}` : ""}
+          </p>
+          {dados.observacao && <p className="text-sm text-ink-muted break-words">{dados.observacao}</p>}
+          {dados.canceladaEm && <p className="text-sm text-atrasado-texto" data-cancelada>Cancelado por {dados.canceladaPor ?? "—"} em {formatarData(dados.canceladaEm)}: {dados.cancelamentoMotivo}</p>}
+        </div>
+        <a href={`/api/estoque/contagens/${dados.id}/exportar`} download className="btn-secondary inline-flex items-center gap-1.5" data-exportar-resumo><FileSpreadsheet className="w-4 h-4" aria-hidden /> Exportar planilha</a>
       </div>
 
-      {dados.situacao === "ABERTA" && (
-        <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm">
-          Contando. A conferência abre quando {dados.responsavel} concluir.{souQuemConta && <> <Link className="font-semibold underline" href={`/estoque/contagens/${dados.id}/contar`}>Contar agora</Link></>}
-        </p>
-      )}
+      {aberta && !souQuemConta && <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm" data-contando>Em contagem por {dados.responsavel}. O resumo fecha quando o inventário for concluído.</p>}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-resumo>
         <Numero rotulo="Contados" valor={`${r.contados}`} detalhe={r.naoContados ? `${r.naoContados} ${r.naoContados === 1 ? "não contado" : "não contados"}` : undefined} />
@@ -89,70 +148,54 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       {dados.descontaVeiculos && (
         <p className="flex items-center gap-1 text-sm text-ink-muted" data-desconta-veiculos>
-          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos.
-          <Dica rotulo="Esperado no almoxarifado" texto="O saldo de cada veículo parte da última contagem aprovada dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
+          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos e nos outros locais.
+          <Dica rotulo="Esperado no almoxarifado" texto="O saldo de cada veículo parte do último inventário concluído dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
         </p>
       )}
       {!!dados.veiculosSemContagem?.length && (
         <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm" data-veiculos-sem-contagem>
-          Sem contagem aprovada: {dados.veiculosSemContagem.join(", ")}. O desconto usa só o que foi carregado e usado. Contar o veículo antes de aprovar.
+          Sem inventário concluído: {dados.veiculosSemContagem.join(", ")}. O desconto usa só o que foi carregado e usado. Contar o veículo antes de concluir.
         </p>
       )}
 
-      {dados.diferencas.length === 0 ? (
-        <div className="card py-10 text-center text-sm text-ink-muted" data-sem-diferencas>{r.contados ? "Nenhuma diferença." : "Nada contado ainda."}</div>
-      ) : (
-        <ul className="card divide-y divide-surface-border overflow-hidden" data-diferencas>
-          {dados.diferencas.map((d) => {
-            const pode = emConferencia && d.situacao === "PENDENTE";
-            return (
-              <li key={d.id} className="flex items-start gap-3 px-4 py-3" data-diferenca={d.id} data-situacao-item={d.situacao}>
-                {pode ? (
-                  <input type="checkbox" checked={marcados.has(d.id)} onChange={() => marcar(d.id)} aria-label={`Marcar ${d.nome}`} className="mt-1 w-5 h-5" />
-                ) : <span className="w-5" />}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink">{d.nome}{d.incluido && <span className="text-xs text-ink-muted"> · incluído</span>}</p>
-                  <p className="text-xs text-ink-muted">
-                    {d.conta ? <span data-conta>Empresa {formatarQtd(d.conta.empresa)} − veículos {formatarQtd(d.conta.veiculos)} = almoxarifado {formatarQtd(d.saldoSistema ?? 0)}</span> : <>Sistema {formatarQtd(d.saldoSistema ?? 0)}</>} · contado {formatarQtd(d.quantidade ?? 0)} {d.unidade}
-                    {d.situacao === "APROVADO" && d.aprovadoEm ? ` · aprovado por ${d.aprovadoPor ?? "—"} em ${formatarData(d.aprovadoEm, "dd/MM HH:mm")}` : ""}
-                    {d.recontagens ? ` · recontado ${d.recontagens}×` : ""}
-                  </p>
-                  {!!d.conta?.porVeiculo.length && <p className="text-xs text-ink-muted" data-por-veiculo>Nos veículos: {d.conta.porVeiculo.map((v) => `${v.placa} ${formatarQtd(v.quantidade)}`).join(" · ")}</p>}
-                </div>
-                <div className="text-right shrink-0">
-                  <p className={cn("text-sm font-semibold tabular-nums", (d.diferenca ?? 0) < 0 ? "text-atrasado" : "text-ok-texto")} data-dif={d.diferenca}>{formatarDelta(d.diferenca ?? 0)} {d.unidade}</p>
-                  <p className="text-xs text-ink-muted tabular-nums">{d.valor == null ? "sem custo" : formatarMoeda(d.valor)}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {dados.naoContados.length > 0 && (
-        <details className="card px-4 py-3" data-nao-contados>
-          <summary className="text-sm font-semibold text-ink cursor-pointer">Não contados ({dados.naoContados.length})</summary>
-          <ul className="mt-2 space-y-1">
-            {dados.naoContados.map((n) => (
-              <li key={n.id} className="flex items-center gap-2 text-sm">
-                {emConferencia && !dados.planilha && <input type="checkbox" checked={marcados.has(n.id)} onChange={() => marcar(n.id)} aria-label={`Recontar ${n.nome}`} className="w-4 h-4" />}
-                <span className="flex-1 truncate">{n.nome}</span>{n.recontar && <span className="text-xs text-atencao-texto">recontar</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {(emConferencia || dados.situacao === "ABERTA") && (
-        <div className="fixed bottom-[calc(4rem+var(--area-segura-baixo))] inset-x-0 z-20 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
-          {dados.situacao === "ABERTA" && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
-          {dados.situacao !== "APROVADA" && <CancelarContagem id={dados.id} numero={dados.numero} />}
-          {emConferencia && sel.length > 0 && !dados.planilha && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
-          {emConferencia && sel.length > 0 && sel.every((s) => pendentes.some((p) => p.id === s)) && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: sel }, `Aprovar ${sel.length} ${sel.length === 1 ? "diferença" : "diferenças"}? Vira ajuste no estoque.`)} data-aprovar-marcados><Check className="w-4 h-4" /> Aprovar ({sel.length})</Button>}
-          {emConferencia && sel.length === 0 && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: "todos" }, pendentes.length ? `Aprovar ${pendentes.length} ${pendentes.length === 1 ? "diferença" : "diferenças"}? Viram ajuste no estoque.` : "Aprovar a contagem? Não há diferença a lançar.")} data-aprovar-tudo><Check className="w-4 h-4" /> Aprovar tudo</Button>}
+      <FaixaQuantidade rotuloAcessivel="Produtos do inventário" ativa={vista} onEscolher={(id) => setVista(id === vista ? "todos" : id as Vista)}
+        partes={[
+          { id: "todos", rotulo: "Todos", cor: "text-ink", q: partes.todos.length },
+          { id: "diferencas", rotulo: "Com diferença", cor: "text-atrasado-texto", q: partes.diferencas.length },
+          { id: "naoContados", rotulo: "Não contados", cor: "text-atencao-texto", q: partes.naoContados.length },
+        ]} />
+      <div className="card overflow-hidden" role="table" aria-label="Produtos do inventário" data-produtos-resumo>
+        <div role="row" className={cn("hidden px-4 py-2 border-b border-surface-border bg-surface-alt text-xs font-semibold text-ink-muted", GRADE)}>
+          <span role="columnheader" aria-label="Marcar" /><span role="columnheader">Produto</span>
+          {["Quantidade inicial", "Inventariada", "Ajuste", "Valor"].map((t) => <span key={t} role="columnheader" className="text-right">{t}</span>)}
+          <span role="columnheader">Situação</span>
         </div>
-      )}
+        {visiveis.map((l) => (
+          <div role="row" key={l.id} className={cn("px-4 py-2.5 border-b border-surface-border last:border-0 text-sm flex flex-wrap gap-x-4 gap-y-1", GRADE)} data-linha={l.id} data-situacao-item={l.situacao}
+            {...(comDiferenca(l) && { "data-diferenca": l.id })}>
+            <span role="cell" className="w-5">{podeMarcar(l) && <input type="checkbox" checked={marcados.has(l.id)} onChange={() => marcar(l.id)} aria-label={`Marcar ${l.nome}`} className="w-5 h-5" />}</span>
+            <div role="cell" className="min-w-0 flex-1 basis-[calc(100%-2.25rem)] lg:basis-auto">
+              <p className="font-medium text-ink truncate" title={l.nome}>{l.codigo ? <span className="text-ink-muted font-normal">{l.codigo} · </span> : null}{l.nome}{l.incluido && <span className="text-xs text-ink-muted font-normal"> · incluído</span>}</p>
+              {l.conta && <p className="text-xs text-ink-muted" data-conta>Empresa {formatarQtd(l.conta.empresa)}{l.conta.veiculos || !l.conta.locais ? <> − veículos {formatarQtd(l.conta.veiculos)}</> : null}{l.conta.locais ? <> − outros locais {formatarQtd(l.conta.locais)}</> : null} = almoxarifado {formatarQtd(l.saldoSistema ?? 0)}</p>}
+              {!!l.conta?.porVeiculo.length && <p className="text-xs text-ink-muted" data-por-veiculo>Nos veículos: {l.conta.porVeiculo.map((v) => `${v.placa} ${formatarQtd(v.quantidade)}`).join(" · ")}</p>}
+              {!!l.recontagens && <p className="text-xs text-ink-muted">Recontado {l.recontagens}×</p>}
+            </div>
+            <Celula rotulo="Inicial" valor={l.quantidade == null ? "—" : `${formatarQtd(l.saldoSistema ?? 0)} ${l.unidade}`} dado="inicial" />
+            <Celula rotulo="Inventariada" valor={l.quantidade == null ? "—" : `${formatarQtd(l.quantidade)} ${l.unidade}`} dado="inventariada" />
+            <Celula rotulo="Ajuste" valor={l.diferenca == null ? "—" : l.diferenca === 0 ? "0" : formatarDelta(l.diferenca)} dado="ajuste" className={cn("font-semibold", comDiferenca(l) && ((l.diferenca ?? 0) < 0 ? "text-atrasado" : "text-ok-texto"))} />
+            <Celula rotulo="Valor" valor={l.diferenca == null ? "—" : l.valor == null ? "sem custo" : formatarMoeda(l.valor)} dado="valor" />
+            <span role="cell" className="text-xs text-ink-muted" title={l.aprovadoEm ? `${l.aprovadoPor ?? "—"} em ${formatarData(l.aprovadoEm, "dd/MM/yyyy HH:mm")}` : undefined} data-situacao-ajuste>{situacaoDoAjuste(l)}</span>
+          </div>
+        ))}
+        {!visiveis.length && <PrimeiraVez frase={vista === "diferencas" ? "Nenhuma diferença." : "Nenhum produto nesta aba."} data-vazio />}
+        {rodape}
+      </div>
 
+      {(emConferencia || aberta) && (
+        <RodapeTelaCheia fora={<div className="flex flex-wrap gap-2 justify-end">{botoes()}</div>}>
+          <div className="flex flex-wrap items-center gap-2 justify-end">{botoes()}</div>
+        </RodapeTelaCheia>
+      )}
     </div>
   );
 }
@@ -165,4 +208,8 @@ function Numero({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string
       {detalhe && <p className="text-xs text-ink-muted tabular-nums">{detalhe}</p>}
     </div>
   );
+}
+
+function Celula({ rotulo, valor, dado, className }: { rotulo: string; valor: string; dado: string; className?: string }) {
+  return <span role="cell" className={cn(CELULA, className)} data-celula={dado}><span className="lg:hidden text-xs text-ink-muted font-normal">{rotulo} </span>{valor}</span>;
 }

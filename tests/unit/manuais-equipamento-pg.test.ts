@@ -2,12 +2,14 @@
  * FRIVO IA › MANUAIS DA EMPRESA, no PostgreSQL real (schema descartável) com PDF fictício gerado na hora:
  *  - o PDF é lido uma vez: as páginas saem do arquivo; os códigos saem da leitura pela IA (cliente simulado) e só
  *    entram se estiverem escritos na página indicada (o código inventado sai; a solução inventada fica vazia);
- *  - o custo de cada leitura é medido e gravado no manual e em `ia_uso` (origem "manual"); a tabela CSV custa zero;
+ *  - o custo de cada leitura é medido e gravado no manual e em `ia_uso` (origem "manual"), e a empresa não o vê em
+ *    nenhuma resposta; a tabela CSV custa zero;
  *  - "E4 neste cassete": a linha do manual, com o documento e a página, e o endereço que abre o PDF na página;
  *  - o assunto ("limpeza do filtro"): o trecho LITERAL da página; o código que não está no manual: "não trazem";
  *  - sem manual da marca: diz que não tem; elétrico, gás e pressão sem trecho: nada deduzido;
  *  - isolado por empresa: o manual da outra empresa não aparece, não abre, não sai, e o equipamento dela não responde;
- *  - limites: PDF acima de 4 MB, acima de 300 páginas, digitalizado, planilha do Excel, CSV sem as colunas;
+ *  - o PDF grande (até 50 MB) em partes no armazenamento: monta, lê, abre, não duplica e não se mistura entre empresas;
+ *  - limites: PDF acima de 50 MB, acima de 1000 páginas, digitalizado, planilha do Excel, CSV sem as colunas;
  *  - sem a chave da IA ou com a IA fora do ar: o manual entra com as páginas e a busca no texto funciona.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/postgres" npx vitest run tests/unit/manuais-equipamento-pg
  */
@@ -126,8 +128,12 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
     expect(paginasLG[8]).toContain("Lave o filtro com água corrente");
     // o custo medido: tokens × preço do modelo
     const esperado = custoUsd({ entrada: 3000, saida: 500, cacheLeitura: 0, cacheEscrita: 0 }, "claude-opus-5-5");
-    expect(m.custoUsd).toBeCloseTo(esperado, 6);
+    // a empresa não vê o custo: nem na lista, nem no uso da Frivo IA (Configurações), que conta só perguntas
+    expect(JSON.stringify([r, await srv.listarManuais("e1")])).not.toMatch(/custo|token|modeloIa/i);
+    const { usoIADoMes } = await import("@/lib/ia/uso-server");
+    expect(await usoIADoMes("e1")).toMatchObject({ perguntas: 0, custoUsd: 0, ultimas: [], porUsuario: [] });
     const linha = await prisma.manualEquipamento.findUnique({ where: { id: m.id } });
+    expect(Number(linha.custoUsd)).toBeCloseTo(esperado, 6);
     expect(linha).toMatchObject({ empresaId: "e1", tokensEntrada: 3000, tokensSaida: 500, modeloIa: "claude-opus-5-5" });
     // sem o armazenamento, o arquivo fica no banco (e pendente de subir)
     expect(linha.conteudo).toMatch(/^data:application\/pdf;base64,/);
@@ -187,7 +193,8 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
       const r = await srv.perguntarAoManual("e1", "eqLG", p);
       expect(r!.perigoso, p).toBe(true);
       expect(r!.tipo, p).toBe("nao_achou");
-      expect(JSON.stringify(r), p).not.toMatch(/psi|kgf|\d+\s?V\b|recarregue|complete a carga/i);
+      // O id do manual é sorteado e pode terminar em "8v": fora da comparação, que é do texto da resposta
+      expect(JSON.stringify(r).replaceAll(manualLG, "id"), p).not.toMatch(/psi|kgf|\d+\s?V\b|recarregue|complete a carga/i);
     }
   });
 
@@ -224,7 +231,8 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
       "Gree;;F1;Sensor de ambiente aberto;Sensor danificado;Trocar o sensor de ambiente",
     ].join("\n");
     const r = await srv.enviarManual("e1", "u1", { marca: "Springer Midea", nome: "Códigos de erro", arquivo: { nome: "codigos.csv", bytes: new TextEncoder().encode(csv) } });
-    expect(r.manuais.map((m) => [m.marca, m.modelo, m.codigos, m.custoUsd]).sort()).toEqual([["Gree", null, 1, 0], ["Springer Midea", "42MACA", 2, 0]]);
+    expect(r.manuais.map((m) => [m.marca, m.modelo, m.codigos]).sort()).toEqual([["Gree", null, 1], ["Springer Midea", "42MACA", 2]]);
+    expect((await prisma.manualEquipamento.findMany({ where: { id: { in: r.manuais.map((m) => m.id) } } })).map((m: any) => Number(m.custoUsd))).toEqual([0, 0]);
     expect(await prisma.iaUso.count()).toBe(usoAntes);
     const x = await srv.perguntarAoManual("e1", "eqMidea", "E3 pisca no display");
     const midea = r.manuais.find((m) => m.marca === "Springer Midea")!;
@@ -277,7 +285,7 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
     delete process.env.ANTHROPIC_API_KEY;
     const bytes = await pdfDeTexto(PAGINAS_CASSETE);
     const semChave = await srv.enviarManual("e1", "u1", { marca: "Elgin", modelo: "HVFI", arquivo: { nome: "elgin-hvfi.pdf", bytes } });
-    expect(semChave).toMatchObject({ avisoLeitura: "sem_ia", manuais: [{ situacao: "SO_TEXTO", paginas: 9, codigos: 0, custoUsd: 0 }] });
+    expect(semChave).toMatchObject({ avisoLeitura: "sem_ia", manuais: [{ situacao: "SO_TEXTO", paginas: 9, codigos: 0 }] });
     const r = await srv.perguntarAoManual("e1", "eqElgin", "E4 neste split");
     expect(r!.tipo).toBe("trecho");
     expect(r!.trechos[0].fonte.pagina).toBe(7);
@@ -290,5 +298,101 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
     const caiu = await srv.enviarManual("e1", "u1", { marca: "Elgin", arquivo: { nome: "elgin.pdf", bytes } }, { cliente: clienteIA(LIDOS, undefined, { falha: foraDoAr }).cliente });
     expect(caiu).toMatchObject({ avisoLeitura: "falhou", manuais: [{ situacao: "SO_TEXTO", codigos: 0 }] });
     expect(await prisma.iaUso.count()).toBe(usoAntes);
+    await srv.excluirManual("e1", caiu.manuais[0].id);
+  });
+
+  describe("PDF grande, em partes, no armazenamento", () => {
+    let memoria: import("@/lib/arquivos/memoria").ArmazenamentoMemoria;
+    let grande: Uint8Array;
+    const ENVIO = "envio-de-teste-0001";
+    const partesDe = (b: Uint8Array) => Array.from({ length: Math.ceil(b.length / regras.BYTES_PARTE) }, (_, i) => b.subarray(i * regras.BYTES_PARTE, (i + 1) * regras.BYTES_PARTE));
+    const subir = async (empresa: string, usuario: string, envio: string, ps: Uint8Array[], pular?: number) => {
+      for (const [parte, bytes] of ps.entries()) if (parte !== pular) await srv.receberParte(empresa, usuario, { envio, parte, partes: ps.length, bytes });
+    };
+    const erroDe = async (p: Promise<unknown>) => { try { await p; return null; } catch (e: any) { return { msg: e.message, status: e.status }; } };
+
+    beforeAll(async () => {
+      const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+      const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+      memoria = armazenamentoEmMemoria();
+      definirArmazenamento(memoria);
+      grande = await pdfDeTexto(PAGINAS_CASSETE, 22 * 1024 * 1024);
+    });
+    afterAll(async () => { (await import("@/lib/arquivos/armazenamento")).definirArmazenamento(undefined); });
+
+    it("22 MB: sobe em partes, reenviar uma parte não duplica, lê, abre pelo endereço assinado e apaga as partes", async () => {
+      expect(grande.length).toBeGreaterThan(22 * 1024 * 1024);
+      const ps = partesDe(grande);
+      expect(ps.length).toBeGreaterThan(7);
+      await subir("e1", "u1", ENVIO, ps);
+      await srv.receberParte("e1", "u1", { envio: ENVIO, parte: 2, partes: ps.length, bytes: ps[2] });
+      expect(memoria.arquivos.size).toBe(ps.length);
+      const dados = { envio: ENVIO, partes: ps.length, nomeArquivo: "vrf.pdf", marca: "Consul", modelo: "VRF" };
+      const r = await srv.concluirEnvio("e1", "u1", dados, { cliente: clienteIA(LIDOS).cliente });
+      expect(r!.manuais[0]).toMatchObject({ nome: "vrf", paginas: 9, codigos: 3, situacao: "PRONTO", arquivoTamanho: grande.length });
+      expect([...memoria.arquivos.keys()]).toEqual([expect.stringMatching(/^e1\/manual-equipamento\//)]);
+      const l = (await srv.arquivoDoManual("e1", r!.manuais[0].id))!;
+      expect(l.conteudo).toBe("");
+      const { respostaDoArquivo } = await import("@/lib/arquivos/servidor");
+      const abre = await respostaDoArquivo("e1", l, true);
+      expect(abre.status).toBe(302);
+      expect(memoria.abrirEndereco(abre.headers.get("Location")!)!.length).toBe(grande.length);
+      expect((await respostaDoArquivo("e2", l, true)).status).toBe(404);
+
+      // a resposta se perdeu e o aparelho enviou de novo: o mesmo manual, sem ler nem pagar outra vez
+      await subir("e1", "u1", "envio-de-teste-0002", ps);
+      const ia = clienteIA(LIDOS);
+      const deNovo = await srv.concluirEnvio("e1", "u1", { ...dados, envio: "envio-de-teste-0002" }, { cliente: ia.cliente });
+      expect(deNovo).toMatchObject({ repetido: true, manuais: [{ id: r!.manuais[0].id }] });
+      expect(ia.pedidos).toHaveLength(0);
+      expect(memoria.arquivos.size).toBe(1);
+      await srv.excluirManual("e1", r!.manuais[0].id);
+    });
+
+    it("o manual pequeno no armazenamento abre pela rota (sem endereço de fora)", async () => {
+      const r = await srv.enviarManual("e1", "u1", { marca: "Consul", arquivo: { nome: "curto.pdf", bytes: await pdfDeTexto(PAGINAS_CASSETE) } }, { cliente: clienteIA(LIDOS).cliente });
+      const { respostaDoArquivo } = await import("@/lib/arquivos/servidor");
+      const abre = await respostaDoArquivo("e1", (await srv.arquivoDoManual("e1", r.manuais[0].id))!, true);
+      expect([abre.status, abre.headers.get("content-type")]).toEqual([200, "application/pdf"]);
+      await srv.excluirManual("e1", r.manuais[0].id);
+    });
+
+    it("falta parte: recomeça; a parte de outra empresa ou pessoa não entra", async () => {
+      const ps = partesDe(grande);
+      await subir("e1", "u1", "envio-de-teste-0003", ps, 3);
+      const dados = { envio: "envio-de-teste-0003", partes: ps.length, nomeArquivo: "vrf.pdf", marca: "Consul" };
+      expect(await srv.concluirEnvio("e1", "u1", dados)).toBeNull();
+      await srv.receberParte("e2", "u2", { envio: "envio-de-teste-0003", parte: 3, partes: ps.length, bytes: ps[3] });
+      expect(await srv.concluirEnvio("e1", "u1", dados)).toBeNull();
+      expect(await srv.concluirEnvio("e2", "u2", dados)).toBeNull();
+    });
+
+    it("recusa logo na primeira parte o que não é PDF, o que passa de 50 MB e, com o armazenamento desligado, o envio", async () => {
+      const p = { envio: "envio-de-teste-0004", parte: 0, partes: 2, bytes: new TextEncoder().encode("PK planilha qualquer") };
+      expect(await erroDe(srv.receberParte("e1", "u1", p))).toEqual({ msg: regras.MSG.tipo, status: 415 });
+      const pdf = partesDe(grande)[0];
+      expect(await erroDe(srv.receberParte("e1", "u1", { ...p, bytes: pdf, partes: regras.MAX_PARTES + 1 }))).toEqual({ msg: regras.MSG.pdfGrande, status: 413 });
+      expect(await erroDe(srv.receberParte("e1", "u1", { ...p, bytes: grande.subarray(0, regras.BYTES_PARTE + 1) }))).toEqual({ msg: regras.MSG.pdfGrande, status: 413 });
+      expect(await erroDe(srv.receberParte("e1", "u1", { ...p, envio: "../x", bytes: pdf }))).toMatchObject({ status: 400 });
+      const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+      definirArmazenamento(null);
+      try {
+        expect(await erroDe(srv.receberParte("e1", "u1", { ...p, bytes: pdf }))).toEqual({ msg: regras.MSG.semArmazenamento, status: 503 });
+        // nem pelo caminho direto um PDF grande vai parar no banco
+        expect(await erroDe(srv.enviarManual("e1", "u1", { marca: "Consul", arquivo: { nome: "vrf.pdf", bytes: grande } }, { cliente: clienteIA([]).cliente }))).toEqual({ msg: regras.MSG.semArmazenamento, status: 503 });
+      } finally { definirArmazenamento(memoria); }
+    });
+
+    it("manual de 700 páginas: a tabela de códigos do fim vai à IA, mesmo com especificação no começo", async () => {
+      const spec = (i: number) => Array.from({ length: 48 }, (_, k) => `Modelo A${(i + k) % 90} capacidade B${(i * 3 + k) % 90} kW, vazão de ar nominal, corrente de partida e dimensões da unidade ${i}`);
+      const paginas = Array.from({ length: 700 }, (_, i) => (i === 650 ? PAGINAS_CASSETE[6] : spec(i)));
+      const ia = clienteIA(LIDOS.map((c) => ({ ...c, pagina: 651 })));
+      const r = await srv.enviarManual("e1", "u1", { marca: "Consul", modelo: "Chiller", arquivo: { nome: "chiller.pdf", bytes: await pdfDeTexto(paginas) } }, { cliente: ia.cliente });
+      expect(ia.pedidos.length).toBeLessThanOrEqual(4);
+      expect(ia.pedidos.map((p) => p.messages[0].content).join()).toContain('<pagina n="651">');
+      expect(r.manuais[0]).toMatchObject({ paginas: 700, codigos: 3 });
+      expect(await prisma.manualPagina.count({ where: { manualId: r.manuais[0].id } })).toBe(700);
+      await srv.excluirManual("e1", r.manuais[0].id);
+    });
   });
 });

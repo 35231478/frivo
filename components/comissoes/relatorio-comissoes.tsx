@@ -7,8 +7,9 @@ import { Tabs } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
 import { ROTULO_QUANDO, ROTULO_VISTA, VISTAS, type Vista } from "@/lib/comissoes/regras";
 import type { RelatorioComissoes } from "@/lib/comissoes/servidor";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const DICA_VISTA = "Por emissão, a comissão inteira das vendas aprovadas no mês; por recebimento, a parte coberta pelo dinheiro que entrou. O fechamento paga pelo que está em Configurações › Comissões.";
+const DICA_VISTA = "Por emissão, a parte coberta pelas faturas emitidas no mês; por recebimento, a parte coberta pelo dinheiro que entrou. O fechamento paga pelo que está em Configurações › Comissões.";
 
 /**
  * COM-1 — as comissões do mês no fechamento, vistas por data de emissão ou por data de recebimento (o mesmo conceito
@@ -18,6 +19,7 @@ export function RelatorioDeComissoes({ mes }: { mes: string }) {
   const [vista, setVista] = useState<Vista | null>(null);
   const [dados, setDados] = useState<RelatorioComissoes | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [aberta, setAberta] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function RelatorioDeComissoes({ mes }: { mes: string }) {
       })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [mes, vista]);
+  }, [mes, vista, tentativa]);
 
   const atual = vista ?? dados?.vista ?? "RECEBIMENTO";
   return (
@@ -46,11 +48,11 @@ export function RelatorioDeComissoes({ mes }: { mes: string }) {
           <div className="px-4 pb-4 space-y-2">
             {dados && ROTULO_QUANDO[dados.quando] && <p className="text-xs text-ink-muted" data-paga-por>O fechamento paga {ROTULO_QUANDO[dados.quando].toLowerCase()}.</p>}
             {erro ? (
-              <p className="text-sm text-atrasado-texto" role="alert">Não foi possível carregar as comissões do mês.</p>
+              <ErroAoCarregar compacto oque="as comissões do mês" onTentar={() => setTentativa((n) => n + 1)} />
             ) : !dados || dados.vista !== atual ? (
               <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
             ) : dados.pessoas.length === 0 ? (
-              <p className="text-sm text-ink-muted" data-relatorio-vazio>Nenhuma comissão neste mês por esta data.</p>
+              <SemResultado compacto periodo frase="Nenhuma comissão neste mês por esta data." data-relatorio-vazio />
             ) : (
               <ul className="divide-y divide-surface-border" data-relatorio-pessoas>
                 {dados.pessoas.map((p) => {

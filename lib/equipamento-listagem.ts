@@ -2,6 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
@@ -12,8 +14,8 @@ export { TAMANHOS_PAGINA } from "@/lib/listagem";
  * ou voltar do perfil, e a busca/paginação rodam no banco (aguenta milhares).
  */
 
-export type OrdemListagem = "nome" | "cliente" | "tipo" | "garantia" | "ultimo" | "instalacao";
-export const ORDENS_VALIDAS: OrdemListagem[] = ["nome", "cliente", "tipo", "garantia", "ultimo", "instalacao"];
+export type OrdemListagem = "nome" | "cliente" | "tipo" | "garantia" | "ultimo" | "instalacao" | "ambiente" | "garantiaInicio" | "criadoEm" | "serie" | "modelo" | "situacao";
+export const ORDENS_VALIDAS: OrdemListagem[] = ["nome", "cliente", "tipo", "garantia", "ultimo", "instalacao", "ambiente", "garantiaInicio", "criadoEm", "serie", "modelo", "situacao"];
 
 export interface FiltrosListagem {
   q: string;
@@ -53,7 +55,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     cliente: um(sp.cliente),
     unidade: um(sp.unidade),
     setor: um(sp.setor),
-    tipos: um(sp.tipos).split(",").filter(Boolean),
+    tipos: um(sp.tipos).split(",").filter((t) => !!daLista(t, LABELS_TIPO_EQUIPAMENTO)),
     // Padrão: só ativos (o dia a dia é sobre o parque em operação)
     status: status === "inativo" || status === "todos" ? status : "ativo",
     garantia: (["vigente", "vencendo", "vencida", "sem"] as const).find((g) => g === garantia) ?? "",
@@ -153,7 +155,11 @@ export function montarWhere(
   return { AND: and };
 }
 
-/** Ordenação no banco (o "último atendimento" é ordenado em memória — ver page.tsx). */
+/** A situação da linha, do que pede ação ao que está fora de uso: Parado, Atenção, Ativo, Inativo */
+export const pesoDaSituacao = (ativo: boolean, situacao: string | null | undefined): number =>
+  !ativo ? 3 : situacao === "PARADO" ? 0 : situacao === "COM_RESTRICAO" ? 1 : 2;
+
+/** Ordenação no banco (o "último atendimento" e a situação são ordenados em memória — ver page.tsx). */
 export function montarOrderBy(f: FiltrosListagem): Prisma.EquipamentoOrderByWithRelationInput[] {
   const d = f.dir;
   const fim: Prisma.EquipamentoOrderByWithRelationInput[] = [{ id: "asc" }];
@@ -167,6 +173,16 @@ export function montarOrderBy(f: FiltrosListagem): Prisma.EquipamentoOrderByWith
       return [{ tipo: d }, { marca: "asc" }, ...fim];
     case "garantia":
       return [{ garantiaAte: { sort: d, nulls: "last" } }, ...fim];
+    case "ambiente":
+      return [{ setor: { sort: d, nulls: "last" } }, { localizacao: { sort: d, nulls: "last" } }, { unidade: { nome: "asc" } }, ...fim];
+    case "garantiaInicio":
+      return [{ garantiaInicio: { sort: d, nulls: "last" } }, ...fim];
+    case "criadoEm":
+      return [{ criadoEm: d }, ...fim];
+    case "serie":
+      return [{ numeroSerie: { sort: d, nulls: "last" } }, ...fim];
+    case "modelo":
+      return [{ modelo: d }, { marca: "asc" }, ...fim];
     case "instalacao":
       return [{ dataInstalacao: { sort: d, nulls: "last" } }, ...fim];
     default:

@@ -13,6 +13,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface VendasVendedoresViewProps {
   periodo: PeriodoTela;
@@ -20,7 +21,7 @@ export interface VendasVendedoresViewProps {
   total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -35,10 +36,10 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-vendedores>
-      <CabecalhoRelatorio icone={<BadgeDollarSign className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
+      <CabecalhoRelatorio id="vendas-vendedores" icone={<BadgeDollarSign className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-vendedores>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasVendedores(params, f)} /></div>
       </div>
 
@@ -50,7 +51,7 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma venda no período." data-vazio /></div>
       ) : (
         <div {...quadro.cartao} data-tabela-vendedores>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

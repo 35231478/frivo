@@ -33,6 +33,10 @@
       "schedule": "47 11 * * *"
     },
     {
+      "path": "/api/cron/boletos-pendentes",
+      "schedule": "*/15 0-2,9-23 * * *"
+    },
+    {
       "path": "/api/cron/conferir-boletos",
       "schedule": "13 12 * * *"
     },

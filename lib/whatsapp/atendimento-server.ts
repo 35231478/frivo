@@ -9,6 +9,7 @@
  *  - Cada mudança de dono e de situação fica na própria conversa como uma linha de evento (quem e quando): a conversa
  *    conta a sua história, e o PR 4 leva essa história para a OS.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import {
@@ -114,7 +115,7 @@ export async function listarConversas(empresaId: string, p: PapelAtendimento, op
   if (!vis) return [];
   const busca = filtroDaBusca(op.busca);
   const and: Record<string, unknown>[] = [vis, filtroDaLista(op.filtro, p.usuarioId)];
-  if (busca) and.push(busca);
+  if (busca) and.push(await ignorarAcento("WhatsappConversa", empresaId, busca));
   if (op.filtro === "naoLidas") and.push({ id: { in: await idsNaoLidas(empresaId, p) } });
   // Os alarmes (PR 5): a etiqueta de cada conversa e o filtro "Em alarme" (só as abertas, só no horário comercial)
   const alarmes = op.filtro === "encerradas" ? [] : await alarmesAbertos(empresaId, new Date(), p);
@@ -257,13 +258,13 @@ export async function executarAcao(empresaId: string, p: PapelAtendimento, id: s
   const c = await prisma.whatsappConversa.findFirst({
     where: { id, empresaId }, select: { id: true, atendenteId: true, situacao: true, atendente: { select: { nome: true } } },
   });
-  if (!c) return falha(404, "Conversa não encontrada.");
+  if (!c) return falha(404, "Conversa não encontrada. Atualize a página.");
   // Quem atende e viu a conversa SEM DONO há pouco: ela foi assumida no meio — diz por quem (e não "não encontrada")
-  if (!podeVer(p, c)) return assumidaNoMeio(p, c) ? falha(409, `${c.atendente!.nome} assumiu esta conversa agora há pouco.`) : falha(404, "Conversa não encontrada.");
+  if (!podeVer(p, c)) return assumidaNoMeio(p, c) ? falha(409, `${c.atendente!.nome} assumiu esta conversa agora há pouco.`) : falha(404, "Conversa não encontrada. Atualize a página.");
   const pode = acoesPermitidas(p, c);
   if (!pode[pedido.acao]) {
     if (c.atendenteId && c.atendenteId !== p.usuarioId && pedido.acao === "assumir") return falha(409, `${c.atendente?.nome ?? "Outra pessoa"} já assumiu esta conversa.`);
-    return falha(403, "Sem permissão para isso nesta conversa.");
+    return falha(403, "Sem permissão para isso nesta conversa. Fale com o administrador.");
   }
   const visto = pedido.donoVisto === undefined ? c.atendenteId : pedido.donoVisto;
   const conflito = async () => {
@@ -346,7 +347,7 @@ export async function responder(
   if (c && !podeVer(p, c) && assumidaNoMeio(p, c)) {
     return { ok: false, codigo: "CONFLITO", status: 409, erro: `${c.atendente!.nome} assumiu esta conversa agora há pouco: nada foi enviado.` };
   }
-  if (!c || !podeVer(p, c)) return { ok: false, codigo: "NAO_ENCONTRADA", erro: "Conversa não encontrada." };
+  if (!c || !podeVer(p, c)) return { ok: false, codigo: "NAO_ENCONTRADA", erro: "Conversa não encontrada. Atualize a página." };
   if (!acoesPermitidas(p, c).responder) {
     return { ok: false, codigo: "SEM_PERMISSAO", status: c.atendenteId ? 409 : 403, erro: motivoSemResposta(p, { ...c, atendenteNome: c.atendente?.nome })! };
   }

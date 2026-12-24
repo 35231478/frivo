@@ -208,13 +208,15 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     expect(avisos.confirmacoes, "a confirmação da casa não entra aqui").toEqual([]);
 
     respostas["POST /api/contas-pagar/recorrencias/r1/acao"] = { status: 200, corpo: { ok: true, canceladas: 3 } };
-    respostas["POST /api/contas-pagar/cp9/pular"] = { status: 200, corpo: { ok: true } };
     await clicar("[data-escopo-cancelar='ESTA_E_PROXIMAS'] input");
     // D12 (05/12): o motivo é pedido e vai junto (fica na conta)
     await digitar("[data-motivo-cancelamento]", "Mudamos de galpão");
     await clicar("[data-confirmar-cancelar]");
-    expect(enviados("POST", "/recorrencias/r1/acao")[0].corpo).toMatchObject({ acao: "ENCERRAR" });
-    expect(enviados("POST", "/cp9/pular").map((c) => c.corpo)).toEqual([{ motivo: "Mudamos de galpão" }]);
+    // um pedido só: o servidor cancela a conta escolhida e as seguintes a ela
+    expect(enviados("POST", "/recorrencias/r1/acao").map((c) => c.corpo)).toEqual([
+      { acao: "ENCERRAR", contaId: "cp9", motivoCancelamento: "Mudamos de galpão", motivo: "Encerrada ao cancelar a conta CP-9." },
+    ]);
+    expect(enviados("POST", "/cp9/pular")).toHaveLength(0);
     expect(toasts().at(-1)).toBe("Conta CP-9 cancelada e repetição encerrada.");
   });
 
@@ -228,6 +230,6 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     await clicar("[data-confirmar-cancelar]");
     expect(enviados("POST", "/acao"), "a regra não é encerrada").toHaveLength(0);
     expect(enviados("POST", "/cp9/pular")).toHaveLength(1);
-    expect(toasts().at(-1)).toBe("Conta CP-9 cancelada. A repetição continua.");
+    expect(toasts().at(-1)).toBe("Conta CP-9 cancelada. As próximas continuam.");
   });
 });

@@ -13,6 +13,7 @@
  */
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export const CATEGORIAS_DESPESA = [
   { id: "COMBUSTIVEL", nome: "Combustível" },
@@ -210,12 +211,10 @@ export function dataDespesaValida(dia: string, hoje: string): string | null {
   return null;
 }
 
-/** "R$ 1.234,50" → 1234.5; inválido → NaN */
+/** "R$ 1.234,50" → 1234.5; "1.500" → 1500; inválido → NaN */
 export function lerValor(t: string): number {
-  const s = t.replace(/R\$\s?/i, "").replace(/\s/g, "");
-  if (!s) return Number.NaN;
-  const normal = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  return /^\d+(\.\d+)?$/.test(normal) ? arred(Number(normal)) : Number.NaN;
+  const n = numeroDigitado(t);
+  return n != null && n >= 0 ? arred(n) : Number.NaN;
 }
 
 /* ───────── escritório ───────── */
@@ -330,7 +329,7 @@ export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Lançar despesas pelo app está
 /** N2: o rótulo discreto de "Minhas despesas" com o lançamento desligado */
 export const ROTULO_DESPESAS_SO_LEITURA = "Lançamento desligado pela empresa: só leitura";
 export const MSG_SEM_COLABORADOR = "Seu usuário não está ligado a um colaborador. Fale com o escritório.";
-export const MSG_JA_DECIDIDA = "Esta despesa já foi decidida.";
+export const MSG_JA_DECIDIDA = "Esta despesa já foi decidida. Atualize a página.";
 /** Despesa lançada fora de uma OS: a fila agrupa por este id no lugar da atividade */
 export const SEM_OS = "sem-os";
 

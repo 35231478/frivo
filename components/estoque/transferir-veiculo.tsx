@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export type Sentido = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
 export interface ProdutoTransferencia { id: string; nome: string; codigo: number | null; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null }
@@ -19,14 +21,6 @@ const SENTIDOS: { id: Sentido; label: string }[] = [
   { id: "PARA_VEICULO", label: "Almoxarifado → veículo" },
   { id: "PARA_ALMOXARIFADO", label: "Veículo → almoxarifado" },
 ];
-
-/** "2,5" ou "1.234,5" → número; vazio ou inválido = null */
-function lerNumero(v: string): number | null {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  return Number.isFinite(n) ? n : null;
-}
 
 /**
  * Frente F, item 2: a transferência manual entre o almoxarifado e o veículo (Estoque › Gerenciar). Na volta, a lista
@@ -47,7 +41,7 @@ export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produ
 
   const lista = sentido === "PARA_VEICULO" ? produtosIda : produtosVolta;
   const produto = lista.find((p) => p.id === produtoId) ?? null;
-  const n = lerNumero(qtd);
+  const n = numeroDigitado(qtd);
   const acimaDoVeiculo = sentido === "PARA_ALMOXARIFADO" && produto?.saldoVeiculo != null && n != null && n > produto.saldoVeiculo;
 
   const abrir = (s: Sentido) => { setSentido(s); setProdutoId(""); setQtd(""); setObs(""); setErro(null); setAberto(true); };
@@ -60,12 +54,11 @@ export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produ
     if (acimaDoVeiculo) { setErro(`O veículo tem ${formatarQtd(produto.saldoVeiculo!)} ${produto.unidade} deste produto.`); return; }
     setEnviando(true); setErro(null);
     try {
-      const r = await fetch(`/api/estoque/veiculos/${veiculoId}/transferencias`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ produtoId: produto.id, quantidade: n, sentido, observacao: obs.trim() || null }),
+      const r = await enviarConferindoRepetida(`/api/estoque/veiculos/${veiculoId}/transferencias`, {
+        produtoId: produto.id, quantidade: n, sentido, observacao: obs.trim() || null,
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível transferir."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível transferir. Tente de novo."); return; }
       toast(sentido === "PARA_VEICULO" ? "Transferido para o veículo" : "Devolvido ao almoxarifado");
       setAberto(false);
       router.refresh();

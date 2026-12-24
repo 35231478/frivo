@@ -14,7 +14,7 @@ import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   const { id } = await params;
@@ -22,9 +22,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (await pedidoForaDoEscopo(session.user, id)) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
   const corpo = await req.json().catch(() => null);
   const acao = corpo && typeof corpo === "object" ? corpo.acao : null;
-  if (acao !== "confirmar" && acao !== "recusar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  if (acao !== "confirmar" && acao !== "recusar") return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   const p = await prisma.pedidoCliente.findFirst({ where: { id, empresaId: session.user.empresaId }, select: { osPropostas: true, orcamentosPropostos: true } });
-  if (!p) return NextResponse.json({ erro: "Pedido do cliente não encontrado." }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "Pedido do cliente não encontrado. Atualize a página." }, { status: 404 });
   if (!podeInformarPedido(session, { os: p.osPropostas.length > 0, orcamentos: p.orcamentosPropostos.length > 0 })) {
     return NextResponse.json({ erro: MSG_SEM_PERMISSAO_PEDIDO }, { status: 403 });
   }

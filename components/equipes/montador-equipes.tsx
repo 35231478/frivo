@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +20,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ColabMontador { id: string; nome: string; funcao: string; ausente: string | null; foto: string | null }
 export interface EquipeMontador {
@@ -170,7 +172,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
       });
       const d = await res.json().catch(() => ({}));
       // Recusado: a composição montada fica na tela (nada se perde) e a barra diz por quê
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a composição."); toast(d.erro ?? "Não foi possível salvar a composição.", "erro"); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a composição. Tente de novo."); toast(d.erro ?? "Não foi possível salvar a composição. Tente de novo.", "erro"); return; }
       const salvas = equipes.map((e) => (d.criadas?.[e.chave] ? { ...e, id: d.criadas[e.chave], chave: d.criadas[e.chave] } : e));
       setEquipes(salvas); setBase(salvas);
       setOk("Composição salva.");
@@ -179,8 +181,8 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
     } catch { setErro("Sem conexão. Tente de novo."); toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
-  const termo = busca.trim().toLowerCase();
-  const pool = colaboradores.filter((c) => (!soSemEquipe || !equipesDe.get(c.id)?.length) && (!termo || `${c.nome} ${c.funcao}`.toLowerCase().includes(termo)));
+  const termo = semAcento(busca);
+  const pool = colaboradores.filter((c) => (!soSemEquipe || !equipesDe.get(c.id)?.length) && (!termo || semAcento(`${c.nome} ${c.funcao}`).includes(termo)));
   const arrastado = arrastando ? porId.get(arrastando.split("|").at(-1)!) : null;
   const origemEquipe = arrastando?.startsWith("eq|") ? arrastando.split("|")[1] : null;
 
@@ -219,7 +221,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
               </label>
             </div>
             <ul className="p-2 space-y-1.5 max-h-[50vh] md:max-h-[calc(100vh-300px)] overflow-y-auto" data-pool>
-              {pool.length === 0 && <li className="text-xs text-ink-subtle text-center py-6">Nenhum colaborador.</li>}
+              {pool.length === 0 && <li><SemResultado compacto frase="Nenhum colaborador." onLimpar={() => { setBusca(""); setSoSemEquipe(false); }} /></li>}
               {pool.map((c) => (
                 <CartaoColab key={c.id} id={`pool|${c.id}`} c={c} desabilitado={!podeGerenciar}
                   equipesDele={equipesDe.get(c.id) ?? []} todas={equipes}
@@ -238,7 +240,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
             </div>
           )}
           <div className="grid gap-4 lg:grid-cols-2 items-start" data-equipes>
-            {equipes.filter((e) => !buscaEquipe.trim() || !e.id || e.nome.toLowerCase().includes(buscaEquipe.trim().toLowerCase())).map((e) => (
+            {equipes.filter((e) => !buscaEquipe.trim() || !e.id || semAcento(e.nome).includes(semAcento(buscaEquipe))).map((e) => (
               <CaixaEquipe key={e.chave} e={e} todas={equipes} porId={porId} podeGerenciar={podeGerenciar}
                 alvoPossivel={!!arrastando && origemEquipe !== e.chave}
                 onNome={(nome) => mudar((eqs) => eqs.map((x) => (x.chave === e.chave ? { ...x, nome } : x)))}
@@ -338,7 +340,7 @@ function CartaoColab({ id, c, equipesDele, todas, desabilitado, onAdicionar }: {
           {(fechar) => (
             <>
               <p className="px-3 py-1.5 text-xs text-ink-muted">Adicionar à equipe</p>
-              {todas.length === 0 && <p className="px-3 py-2 text-sm text-ink-muted">Nenhuma equipe. Crie em "Nova equipe".</p>}
+              {todas.length === 0 && <PrimeiraVez frase="Nenhuma equipe cadastrada." texto="A primeira sai em Nova equipe." />}
               {todas.map((e) => {
                 const ja = equipesDele.some((x) => x.chave === e.chave);
                 return (

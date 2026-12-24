@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { WHERE_QR_VALIDO } from "@/lib/qrcode-server";
+import { qrPeloCodigoDigitado, WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
   const { token, codigo } = lerValorQr(valor);
   if (!token) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 400 });
   // Só etiqueta que vale: inativa ou CANCELADA não é reconhecida
-  const qr = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_VALIDO, OR: [{ tokenPublico: token }, { codigo }] }, select: { equipamentoId: true } });
+  const qr = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_VALIDO, OR: [{ tokenPublico: token }, { codigo }] }, select: { equipamentoId: true } })
+    ?? await qrPeloCodigoDigitado(empresaId, codigo);
   if (!qr?.equipamentoId) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 404 });
   const eq = await prisma.equipamento.findFirst({
     where: { id: qr.equipamentoId, empresaId },
@@ -64,7 +65,7 @@ export async function GET(req: NextRequest) {
   });
   // Sem Equipamentos › Visualizar: só o caminho para a OS dele de hoje (o id do equipamento e a atividade), sem a ficha
   if (!veFicha) {
-    if (!hoje) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    if (!hoje) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
     return NextResponse.json({ equipamento: { id: eq.id }, atividadeHoje: { atividadeId: hoje.id, vinculado: true } }, { headers: { "Cache-Control": "private, no-store" } });
   }
 

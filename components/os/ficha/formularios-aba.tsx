@@ -6,12 +6,14 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Sear
 import { Input } from "@/components/ui/input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar } from "@/components/ui/avisos";
+import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
 import { RespostasDoFormulario } from "@/components/os/ficha/formulario-respostas";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { FotoGaleria } from "@/lib/os/galeria";
 import {
   POR_PAGINA, ROTULO_SITUACAO_FORMULARIO, filtrarFormularios, tiposDeFormulario, type FormularioDaOs, type SituacaoFormulario,
 } from "@/lib/os/ficha/formularios-field";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * OS IGUAL AO FIELD, PARTE 3: a aba Formulários. Esquerda: "Tipo de formulário", Responder, a busca, Atualizar, um
@@ -46,7 +48,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
   const respostasRef = useRef<HTMLElement>(null);
   /** Há resposta alterada sem salvar no formulário aberto */
   const semSalvar = useRef(false);
-  const sairSemSalvar = async () => !semSalvar.current || confirmar({ titulo: "Sair sem salvar?", mensagem: "As respostas alteradas neste formulário serão perdidas.", confirmarTexto: "Sair sem salvar", cancelarTexto: "Continuar editando", perigo: true });
+  const sairSemSalvar = async () => !semSalvar.current || confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -123,13 +125,13 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
 
         <div className="p-4 space-y-3 flex-1">
           {erro && !lista ? (
-            <p className="text-sm text-atrasado" role="alert">Não foi possível carregar os formulários. Toque em Atualizar.</p>
+            <ErroAoCarregar oque="os formulários" onTentar={() => void carregar()} />
           ) : !lista ? (
             <p className="text-sm text-ink-muted" aria-busy="true">Carregando os formulários…</p>
           ) : !filtrados.length ? (
-            <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-formularios-vazio>
-              {lista.length ? (arquivados ? "Nenhum formulário arquivado." : "Nenhum formulário com esse filtro.") : "Nenhum formulário nesta OS. O checklist de cada equipamento atendido aparece aqui."}
-            </p>
+            lista.length
+              ? <SemResultado frase={arquivados ? "Nenhum formulário arquivado." : "Nenhum formulário com esse filtro."} onLimpar={() => { setTipo(""); setBusca(""); setArquivados(false); setPagina(0); }} data-formularios-vazio />
+              : <PrimeiraVez frase="Nenhum formulário nesta OS." texto="O checklist de cada equipamento atendido aparece aqui." data-formularios-vazio />
           ) : visiveis.map((f) => (
             <CartaoFormulario key={f.chave} f={f} selecionado={atual?.chave === f.chave} onEscolher={() => void escolher(f)} />
           ))}

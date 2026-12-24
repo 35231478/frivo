@@ -1,0 +1,48 @@
+"use client";
+
+import { Dica } from "@/components/ui/dica";
+import type { ModoVenda } from "@/lib/orcamentos/venda";
+import { cn } from "@/lib/utils";
+
+/**
+ * Tipo da venda: três botões curtos lado a lado (como no Conta Azul), no mesmo formulário. A recorrente usa o contrato que
+ * já existe em Contratos: a proposta vira contrato, não há um segundo cadastro. O Novo contrato pode abrir com ela marcada.
+ */
+const DICA = "Orçamento: vai ao cliente e aguarda a aprovação. Venda avulsa: cobra uma vez, à vista ou parcelada. Venda recorrente: vira contrato em Contratos e cobra a cada período.";
+
+export function TipoDaVenda({ valor, onChange, podeAprovar, travado = false, soContrato }: {
+  valor: ModoVenda; onChange: (m: ModoVenda) => void; podeAprovar: boolean;
+  /** Venda já aprovada ou "Criar venda": o tipo aparece, mas não muda */
+  travado?: boolean;
+  /** Novo contrato: por que Orçamento e Venda avulsa não se escolhem (módulo desligado ou sem Orçamentos › Criar) */
+  soContrato?: string;
+}) {
+  const opcoes: { modo: ModoVenda; titulo: string; bloqueio?: string }[] = [
+    { modo: "ORCAMENTO", titulo: "Orçamento", bloqueio: soContrato },
+    { modo: "AVULSA", titulo: "Venda avulsa", bloqueio: soContrato ? soContrato : podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
+    { modo: "RECORRENTE", titulo: "Venda recorrente" },
+  ];
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 flex items-center gap-1 text-sm font-medium text-ink">Tipo da venda <Dica rotulo="Tipo da venda" texto={DICA} /></p>
+      <div role="radiogroup" aria-label="Tipo da venda" data-tipo-venda={valor}
+        className="grid h-10 grid-cols-3 overflow-hidden rounded-lg border border-surface-border bg-white">
+        {opcoes.map((o, i) => {
+          const ativo = valor === o.modo;
+          const desligado = !!o.bloqueio || (travado && !ativo);
+          return (
+            <label key={o.modo} title={o.bloqueio}
+              className={cn("flex min-w-0 items-center justify-center px-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:text-sm focus-within:ring-2 focus-within:ring-inset focus-within:ring-acento/40",
+                i > 0 && "border-l border-surface-border",
+                ativo ? "bg-acento text-white" : "text-ink hover:bg-surface-alt",
+                desligado ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
+              <input type="radio" name="tipo-venda" className="sr-only" checked={ativo} disabled={desligado}
+                onChange={() => onChange(o.modo)} data-tipo-venda-opcao={o.modo} />
+              {o.titulo}
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

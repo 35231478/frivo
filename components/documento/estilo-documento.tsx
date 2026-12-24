@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { AjusteFolhas } from "@/components/documento/ajuste-folhas";
+import { CSS_APERTO } from "@/lib/documentos/folhas-impressao";
 import { cn, formatarCpfCnpj } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
 
@@ -32,29 +34,54 @@ export const DOC = {
  * mesma folha. Não basta o `break-before: avoid` num bloco depois da tabela: quando ela já vem de outra folha, o Chrome o
  * ignora e o total ficava sozinho na folha seguinte. `partir`: a última linha é longa demais para caber inteira.
  */
-export function CorpoTabela({ linhas, fecho, colunas, partir = false }: { linhas: ReactNode[]; fecho?: ReactNode; colunas: number; partir?: boolean }) {
-  if (!fecho) return <tbody>{linhas}</tbody>;
+export function CorpoTabela({ linhas, linhaTotal, fecho, colunas, partir = false }: {
+  linhas: ReactNode[];
+  /** O total por coluna: uma linha (`<tr>`) da própria tabela */
+  linhaTotal?: ReactNode; fecho?: ReactNode; colunas: number; partir?: boolean;
+}) {
+  if (!fecho && !linhaTotal) return <tbody>{linhas}</tbody>;
   return (
     <>
       {linhas.length > 1 && <tbody>{linhas.slice(0, -1)}</tbody>}
       <tbody className={partir ? undefined : "break-inside-avoid"}>
         {linhas.slice(-1)}
-        <tr data-fecho-tabela><td colSpan={colunas} className="p-0">{fecho}</td></tr>
+        {linhaTotal}
+        {fecho && <tr data-fecho-tabela><td colSpan={colunas} className="p-0">{fecho}</td></tr>}
       </tbody>
     </>
   );
 }
 
-/** A folha A4 dos documentos: a mesma margem em todos, com lugar para o rodapé */
+/**
+ * A folha A4 dos documentos: a mesma margem em todos, com lugar para o rodapé. O elemento com `data-folhas` é o documento
+ * medido: a última folha com menos de um terço de conteúdo aperta os espaços (lib/documentos/folhas-impressao.ts).
+ */
 export function EstiloFolha() {
   return (
-    <style>{`
+    <>
+      <style>{`
         @page { size: A4; margin: 1.5cm; }
         @media print {
           html, body { background: white !important; }
           .print-hide { display: none !important; }
         }
-      `}</style>
+      ${CSS_APERTO}`}</style>
+      <AjusteFolhas />
+    </>
+  );
+}
+
+/** Os números do período, lado a lado, antes da tabela */
+export function QuadroResumo({ itens }: { itens: readonly (readonly [string, string])[] }) {
+  return (
+    <dl className="grid gap-2 my-5 print:my-3.5 grid-cols-2 sm:[grid-template-columns:var(--colunas)] print:[grid-template-columns:var(--colunas)] break-inside-avoid" style={{ "--colunas": `repeat(${itens.length}, minmax(0, 1fr))` } as CSSProperties}>
+      {itens.map(([rotulo, valor]) => (
+        <div key={rotulo} className="rounded border border-surface-border px-2 py-1.5">
+          <dt className="text-xs print:text-[10px] text-ink-muted">{rotulo}</dt>
+          <dd className="text-sm print:text-xs font-bold text-ink tabular-nums whitespace-nowrap">{valor}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

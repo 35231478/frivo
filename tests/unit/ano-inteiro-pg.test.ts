@@ -187,8 +187,9 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     expect.soft(cobradas("RENOVA"), "renovado em junho").toEqual(todoMes());
     expect.soft(cobradas("ENCERRA"), "encerrado em 01/09").toEqual(todoMes(undefined, COMPETENCIAS.slice(0, 8)));
     expect.soft(cobradas("SUSPENSO"), "suspenso em maio e junho").toEqual(todoMes(undefined, COMPETENCIAS.filter((m) => m !== "2027-05" && m !== "2027-06")));
-    // A parcela do mês em que o contrato parou (suspenso em 03/05) fica em aberto, para Faturar o mês; só as seguintes saem (#1427)
+    // A parcela do mês em que parou (maio) continua a faturar; só a do mês seguinte sai (docs/contratos/contrato-14-meses.md)
     expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "CANCELADO").map(comp)).toEqual(["2027-06"]);
+    expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "PREVISTO").map(comp)).toEqual(["2027-05"]);
     // Dois contratos do mesmo cliente numa fatura só: a parte de cada um na conta dele
     expect.soft(cobradas("MES")).toEqual(todoMes());
     expect.soft(cobradas("FERIADO")).toEqual(todoMes());
@@ -225,7 +226,7 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     const vence = new Map(contas.map((c: any) => [c.id, c.dataVencimento.toISOString().slice(0, 10)]));
     expect.soft(logs.filter((l: any) => /vence hoje/.test(l.assunto) && vence.get(l.referenciaId) !== l.enviadoEm.toISOString().slice(0, 10))).toEqual([]);
     // Os detalhes no dia 20: a cobrança de setembro do c2, em atraso, uma vez por mês
-    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(" — ")[0]}`))
+    expect.soft(correio.enviados.filter((e) => e.para === "c2@x.com" && e.dia.endsWith("-20")).map((e) => `${e.dia} ${e.assunto.split(" · ")[0]}`))
       .toEqual(["10", "11", "12"].map((m) => `2027-${m}-20 Cobrança em atraso`));
     // ART que vence em 31/07: um aviso por etapa. A repetição da rodada dobrada é corrigida no PR 1325; aqui, só que nenhum faltou
     expect.soft([...new Set(correio.enviados.filter((e) => /^ART/.test(e.assunto)).map((e) => e.dia))]).toEqual(["2027-07-02", "2027-07-24"]);

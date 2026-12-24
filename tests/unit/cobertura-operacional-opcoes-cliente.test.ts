@@ -37,13 +37,22 @@ describe("VO-08: opções de cliente na ordem do nome exibido", () => {
   it.each([
     "app/(dashboard)/calendario/page.tsx",
     "app/(dashboard)/equipamentos/page.tsx",
-    "app/(dashboard)/contratos/page.tsx",
-    "app/(dashboard)/orcamentos/page.tsx",
     "lib/atividades/lista-server.ts",
-    "lib/os/lista-server.ts",
   ])("%s monta o filtro Cliente com opcoesDeClientes", (arquivo) => {
     const fonte = readFileSync(arquivo, "utf8");
     expect(fonte).toContain("opcoesDeClientes(clientes)");
     expect(fonte).not.toMatch(/clientes\.map\(\(c\) => \(\{ value: c\.id, label: c\.nomeFantasia/);
+  });
+
+  // Velocidade (23/12): nestas, a página leva só o cliente escolhido e a lista vem ao abrir o painel, na mesma ordem
+  it.each([
+    "app/(dashboard)/contratos/page.tsx",
+    "app/(dashboard)/orcamentos/page.tsx",
+    "lib/os/lista-server.ts",
+  ])("%s leva só o cliente escolhido; a lista inteira vem de /api/clientes/opcoes", (arquivo) => {
+    const fonte = readFileSync(arquivo, "utf8");
+    expect(fonte).toContain("opcoesDosClientesEscolhidos(empresaId, sp.clienteId)");
+    expect(fonte).not.toMatch(/prisma\.cliente\.findMany\(\{\s*where: \{ empresaId, ativo: true/);
+    expect(readFileSync("lib/clientes/opcoes-server.ts", "utf8").match(/return opcoesDeClientes\(/g)).toHaveLength(2);
   });
 });

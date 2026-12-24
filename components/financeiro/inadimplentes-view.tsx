@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
+  BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, UserX, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -12,7 +12,7 @@ import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, ehFaixaAtraso, hrefExportarInadimplentes, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -27,8 +27,11 @@ import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -55,7 +58,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /**
  * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
  * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
- * Exportar baixa a planilha do que está na tela.
+ * Exportar leva o que está na tela em PDF, planilha ou CSV.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
  * promessa de pagamento) e Resolvidas (lib/financeiro/inadimplentes.ts).
@@ -142,28 +145,13 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const limpar = () => { setFaixa(null); setBusca(""); guardar(null, ""); };
   const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const exportar = () => {
-    const blob = new Blob(["﻿" + (emResolvidas ? csvResolvidas(resolvidasNaTela) : csvInadimplentes(clientes))], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `${emResolvidas ? "inadimplentes-resolvidas" : "inadimplentes"}-${hoje}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  };
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors disabled:opacity-50 disabled:pointer-events-none";
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="min-w-0">
-            <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
-              <h1 className="page-title">{NOME_TELA}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
+      <CabecalhoRelatorio id="inadimplentes" semVolta icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
+        sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
+        acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
           <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
             gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -174,10 +162,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               </>
             )}
           </MenuAcoes>
-          <button type="button" onClick={exportar} disabled={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} className={botao} data-exportar-inadimplentes><Download className="w-4 h-4" /> Exportar</button>
+          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
           <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
-        </div>
-      </div>
+          </div></>} />
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
       {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}
@@ -228,13 +215,11 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           )}
         </header>}
         {emResolvidas ? (
-          <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} />
+          <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} onLimpar={limpar} />
         ) : clientes.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-ink-muted" data-sem-inadimplentes>
-            {analise.parcelas === 0 ? "Nenhuma conta a receber vencida em aberto."
-              : filtrando ? "Nenhuma conta vencida com esse filtro."
-                : aba === "andamento" ? MSG_INADIMPLENTES.vazioAndamento : "Nenhuma conta atrasada sem cobrança: as vencidas estão em andamento."}
-          </p>
+          filtrando && analise.parcelas > 0
+            ? <SemResultado frase="Nenhuma conta vencida com estes filtros." onLimpar={limpar} data-sem-inadimplentes />
+            : <PrimeiraVez frase={analise.parcelas === 0 ? "Nenhuma conta a receber vencida." : aba === "andamento" ? MSG_INADIMPLENTES.vazioAndamento : "Nenhuma conta atrasada sem cobrança: as vencidas estão em andamento."} data-sem-inadimplentes />
         ) : (
           <>
           <div className="hidden sm:block overflow-x-auto">
@@ -462,7 +447,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
       body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal, ...(canal === "email" && pelaEmpresa && { enviar: true }) }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
+      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete. Tente de novo."); return; }
       toast(d.para ? MSG_INADIMPLENTES.lembreteEnviado(d.para) : MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
     }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });
@@ -505,6 +490,7 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZo
 function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId?: string }) {
   const [lista, setLista] = useState<EventoCobranca[] | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     fetch(`${API_INADIMPLENTES}/historico?clienteId=${encodeURIComponent(clienteId)}`)
@@ -512,8 +498,8 @@ function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId
       .then((d: EventoCobranca[]) => { if (vivo) setLista(contaId ? d.filter((e) => e.contaId === contaId) : d); })
       .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [clienteId, contaId]);
-  if (falhou) return <p className="text-sm text-atrasado-texto" role="alert" data-historico-falhou>{MSG_INADIMPLENTES.falhaHistorico}</p>;
+  }, [clienteId, contaId, tentativa]);
+  if (falhou) return <ErroAoCarregar compacto oque="o histórico" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} data-historico-falhou />;
   if (!lista) return <p className="text-sm text-ink-muted" data-historico-carregando>Carregando…</p>;
   if (!lista.length) return <p className="text-sm text-ink-muted" data-historico-vazio>{MSG_INADIMPLENTES.semHistorico}</p>;
   return (
@@ -535,9 +521,11 @@ function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId
 }
 
 /** A aba Resolvidas: uma linha por conta, a resolvida mais recente primeiro */
-function TabelaResolvidas({ lista, filtrando }: { lista: ContaResolvida[]; filtrando: boolean }) {
+function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvida[]; filtrando: boolean; onLimpar: () => void }) {
   if (!lista.length) {
-    return <p className="px-4 py-10 text-center text-sm text-ink-muted" data-sem-resolvidas>{filtrando ? "Nenhuma conta resolvida com esse filtro." : MSG_INADIMPLENTES.vazioResolvidas}</p>;
+    return filtrando
+      ? <SemResultado frase="Nenhuma conta resolvida com estes filtros." onLimpar={onLimpar} data-sem-resolvidas />
+      : <PrimeiraVez frase={MSG_INADIMPLENTES.vazioResolvidas} data-sem-resolvidas />;
   }
   const total = lista.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100;
   return (

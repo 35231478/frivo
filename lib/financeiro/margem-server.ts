@@ -14,7 +14,7 @@ import { um, type ParamsUrl } from "@/lib/listagem";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { Db } from "@/lib/financeiro/movimentos-server";
-import { custosNaObra } from "@/lib/compras/custo-na-obra-server";
+import { comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
@@ -63,9 +63,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
       FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
         AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
-        AND NOT (i.produto_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
-        ))`,
+        AND NOT ${passouPeloEstoque(empresaId, { ref: Prisma.sql`n.id`, produto: Prisma.sql`i.produto_id`, obra: Prisma.sql`i.projeto_id` })}`,
     db.contaPagar.findMany({
       where: {
         empresaId, projetoId: { not: null }, status: { not: "CANCELADO" },
@@ -75,7 +73,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
           { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
         ],
       },
-      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } } },
+      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } }, recebimentoCompra: { select: { pedido: { select: { projetoId: true } } } } },
     }),
   ]);
   custos.catch(() => {}); // se a receita falhar antes, o erro dos custos não fica solto (o await abaixo ainda o lança)
@@ -109,7 +107,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
   const itens = await emLotesDeIds(medicaoIds, (lote) => db.medicaoItem.findMany({
     where: { medicaoId: { in: lote }, medicao: { empresaId } },
-    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
+    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true, osItem: { select: { ordemServicoId: true } } },
   }));
   // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
   const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
@@ -118,7 +116,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }))).map((o) => [o.orcamentoOrigemId!, o.id]));
   const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
   for (const i of itens) {
-    const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
+    // O material de campo do contrato: a linha da fatura aponta para o item da OS
+    const os = i.ordemServicoId ?? i.osItem?.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
     itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
   }
 
@@ -199,7 +198,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }
   const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   for (const [k, n] of notas.entries()) empurrar({ tipo: "material", valor: custoDosItens[k], dia: chaveDiaCivil(n.data), obra: n.projeto_id });
-  // A conta que já conta por outra fonte (nota, reembolso, colaborador) não entra de novo
+  for (const c of await comprasSemNotaNaObra(db, empresaId, { faixa: larga })) empurrar({ tipo: "material", valor: c.valor, dia: c.dia, obra: c.projetoId });
+  // A conta que já conta por outra fonte (nota, compra sem nota da obra, reembolso, colaborador) não entra de novo
   for (const c of pagar) {
     if (!contaAceitaObra(c)) continue;
     empurrar({ tipo: "terceiros", valor: Number(c.valorTotal), dia: chaveDiaCivil(c.dataCompetencia ?? c.dataVencimento ?? c.criadoEm), obra: c.projetoId });

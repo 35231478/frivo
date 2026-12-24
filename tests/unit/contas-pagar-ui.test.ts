@@ -120,7 +120,7 @@ describe("período + cards do período", () => {
 
   it("vazio no período: mensagem do mês e 'Ver todo o período' (no desktop e no celular)", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0 });
-    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta a pagar em novembro de 2026");
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta a pagar em novembro de 2026.");
     expect($("[data-cartoes-pagar] [data-ver-todo-periodo]")).not.toBeNull();
     await clicar($("[data-tabela-pagar] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?periodo=todos");
@@ -128,13 +128,14 @@ describe("período + cards do período", () => {
     expect($("[data-ver-todo-periodo]")).toBeNull();
   });
 
-  it("FIN-22: card ligado e nada nele: diz qual card, oferece tirar o filtro e some com o painel de totais vazio", async () => {
+  it("FIN-22: card ligado e nada nele: diz qual card, oferece Limpar filtros e some com o painel de totais vazio", async () => {
+    nav.qs = "card=VENCIDO";
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0, filtros: { ...props().filtros, card: "VENCIDO" } });
-    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026");
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026.");
     expect($("[data-tabela-pagar] [data-ver-todo-periodo]")).toBeNull();
     expect($("[data-total-filtrado]")).toBeNull();
     expect($("[data-painel-totais]")).toBeNull();
-    await clicar($("[data-tabela-pagar] [data-tirar-card]"));
+    await clicar($("[data-tabela-pagar] [data-limpar-sem-resultado]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar");
   });
 });
@@ -239,7 +240,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
 });
 
 describe("busca e painel de filtros", () => {
-  it("'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem sozinhos com o contador; 'Limpar filtros' tira", async () => {
+  it("'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem como etiquetas com o contador; a etiqueta abre o campo; 'Limpar filtros' tira", async () => {
     nav.qs = "mes=2026-10&card=VENCIDO";
     await montarTela();
     expect($("[data-painel-filtros]")).toBeNull(); // nada escolhido, nada ativo
@@ -251,15 +252,19 @@ describe("busca e painel de filtros", () => {
       "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela", "Data de cadastro",
       "Mostrar cancelados",
     ]);
-    await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
+    await clicar($("[data-filtro-opcao=centro]"));
     expect(opcoesDaBusca(await abrirBusca($("[data-filtro=centro]"), "centro de custo")))
       .toContain("Obra encerrada (inativo)");
     await escolher($("[data-filtro=centro]"), "ccObra");
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10&card=VENCIDO&centro=ccObra");
     nav.qs = "mes=2026-10&centro=ccObra&origem=NF";
     await montarTela({ filtros: { ...props().filtros, centro: "ccObra", origem: "NF" } });
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["centro", "origem"]); // os ativos aparecem sozinhos
+    // Como no Conta Azul: "Mais filtros selecionados", uma etiqueta por filtro ativo
+    expect($$("[data-etiqueta-filtro]").map((c) => c.getAttribute("data-etiqueta-filtro"))).toEqual(["centro", "origem"]);
+    expect(txt($("[data-etiqueta-filtro=centro]"))).toContain("Obra Shopping Norte");
+    expect($$("[data-filtro-caixa]")).toHaveLength(0);
+    await clicar($("[data-etiqueta-filtro=centro] button"));
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
     expect(valorDaBusca($("[data-filtro=centro]"), "centro de custo")).toBe("ccObra"); // marcado
     await clicar($("[data-limpar-filtros]"));

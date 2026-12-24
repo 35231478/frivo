@@ -20,7 +20,7 @@ import { useTecnico, useVista } from "@/components/tecnico/contexto";
 import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { chaveDiaBR } from "@/lib/fuso";
-import { situacaoDoCartao, guardadoDoRetrato, type Guardado } from "@/lib/tecnico/chegada";
+import { situacaoDoCartao, guardadoDoRetrato, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
 import { observarPosicao, permissaoLocalizacao, type Coordenadas } from "@/lib/tecnico/geo";
 import {
   ACAO_AGORA_NAO, ACAO_REGISTRAR_CHEGADA, CHAVE_RECUSAS_CHEGADA, EVENTO_DIA_GUARDADO, candidatasChegada, chegadaPerto, recusar, recusasDeHoje, tituloChegada,
@@ -116,6 +116,8 @@ export function HostChegada(op: OpcoesChegada) {
   const candidatas = useMemo(() => (ligado && !ocupado ? candidatasChegada(dia.cartoes, {
     hoje, recusadas: recusasDeHoje(dia.recusas, hoje),
     aindaNaoChegou: (c) => {
+      // Encerrada sem concluir neste aparelho (23/12): sem sinal, a lista ainda a traz, mas ela espera o escritório
+      if (visitaEncerradaAqui(c.atividadeId, dia.fila, dia.listaEm)) return false;
       const { estado } = situacaoDoCartao(c, dia.fila, { guardado: dia.guardados.get(c.atividadeId), listaEm: dia.listaEm, agora });
       return estado === "antes" || estado === "a-caminho";
     },

@@ -42,12 +42,12 @@ export function useExcluirRegistro({ tipo, id, nome, voltarPara, aoExcluir }: Al
         return;
       }
       if (!(await confirmar({
-        titulo: `Excluir ${o} ${singular}?`, mensagem: `${nome}: sem uso, sai de vez. Não dá para desfazer.`,
+        titulo: `Excluir ${o} ${singular}?`, mensagem: p.leva ? `${nome} sai de vez, com ${p.leva}. Não dá para desfazer.` : `${nome}: sem uso, sai de vez. Não dá para desfazer.`,
         confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
       }))) return;
       const r = await fetch(url, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast(`${singular[0].toUpperCase()}${singular.slice(1)} excluíd${o}.`);
       aoExcluir?.();
       if (voltarPara) router.replace(voltarPara);

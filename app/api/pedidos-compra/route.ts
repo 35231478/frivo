@@ -10,15 +10,19 @@ import { pedidoCompraSchema } from "@/lib/validations";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
-import { MOTIVO_AVULSO_PADRAO } from "@/lib/compras/pedido";
+import { MOTIVO_AVULSO_PADRAO, veValoresDoPedido } from "@/lib/compras/pedido";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDaCompra, recusarCompraRepetida, respostaDaCompra } from "@/lib/compras/compra-server";
+import { modulosDaCompra } from "@/lib/compras/recebimento-server";
+import { LABEL_MOVIMENTO } from "@/lib/compras/movimento";
 
-const naoAutorizado = () => NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+const naoAutorizado = () => NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
 /** "Ver só os próprios": a OS e o orçamento citados são da pessoa (sem a marca, sempre) */
 const origemNoEscopo = async (u: QuemVe & { empresaId?: string | null }, osId: string | null, orcamentoId: string | null) =>
@@ -85,7 +89,11 @@ export async function GET(req: NextRequest) {
     // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
     ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
-  return NextResponse.json(pedidos);
+  // Quem só enxerga a OS, o orçamento ou a obra vê o andamento, sem preço (lib/compras/pedido › veValoresDoPedido)
+  return NextResponse.json(pedidos.map((x) => (veValoresDoPedido(u, x) ? x : {
+    ...x, itens: x.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null })),
+    frete: null, seguro: null, impostos: null, outrasDespesas: null, desconto: null, parcelas: null, contaBancariaId: null, formaPagamento: null,
+  })));
 }
 
 /**
@@ -100,7 +108,8 @@ export async function POST(req: NextRequest) {
   if (barrado) return barrado;
   const u = session.user!;
   const p = u.permissoes as Permissoes;
-  const parsed = pedidoCompraSchema.safeParse(await req.json().catch(() => null));
+  const lido = await req.json().catch(() => null);
+  const parsed = pedidoCompraSchema.safeParse(lido);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
@@ -127,13 +136,13 @@ export async function POST(req: NextRequest) {
 
   // A OS/orçamento de origem precisa ser da mesma empresa (senão a permissão acima não vale nada)
   if (ordemServicoId && !(await prisma.ordemServico.findFirst({ where: { id: ordemServicoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
   if (orcamentoId && !(await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   }
   if (projetoId && !(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
+    return NextResponse.json({ erro: "Obra não encontrada. Atualize a página." }, { status: 404 });
   }
 
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar (permissão no servidor) e marca a
@@ -141,6 +150,14 @@ export async function POST(req: NextRequest) {
   const escolha = await prepararEscolha(u, "fornecedor", data.fornecedorId, "fornecedorId");
   if (!escolha.ok) return escolha.resposta;
   if (escolha.marca) data.fornecedorId = null;
+  // Nova compra: a tela mandou o tipo de movimento (sem ele, é o pedido da OS, do orçamento e da obra, como sempre)
+  const compra = daTelaDaCompra(data) ? data : null;
+  const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
+  if (compra) {
+    if (compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Uma compra nova não nasce cancelada.");
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId }, { modulos });
+    if (recusa) return recusa;
+  }
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
   try {
     await validarRefsEmpresa("produto", data.itens.map((it) => it.produtoId), empresaId, "Produto", { novoAtivo: true });
@@ -158,12 +175,14 @@ export async function POST(req: NextRequest) {
 
   const criar = () => prisma.$transaction(async (tx) => {
     const numero = await proximoNumeroPedido(empresaId, tx);
+    if (compra && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
         empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
-        status: "SOLICITADO",
+        status: compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
+        ...(compra && colunasDaCompra(compra)),
         motivo: avulso ? data.motivo?.trim() || MOTIVO_AVULSO_PADRAO : null,
         prazoNecessario: diaCivilDeChave(data.prazoNecessario),
         observacao: data.observacao?.trim() || null,
@@ -184,15 +203,24 @@ export async function POST(req: NextRequest) {
     });
     await registrarEventoPedido({
       empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: u.id,
-      detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}`,
+      detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}${compra ? ` · ${LABEL_MOVIMENTO[compra.movimento]}` : ""}`,
     }, tx);
-    return pedido;
-  });
+    let avisos: string[] = [];
+    if (compra) {
+      await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, numero, dados: compra, fornecedorId: data.fornecedorId || null });
+      // Compra: entra no estoque e no financeiro junto (ou grava tudo, ou nada)
+      if (compra.movimento === "COMPRA") avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
+    }
+    return { ...pedido, avisos };
+  }, { timeout: 30_000 });
   // Dois pedidos ao mesmo tempo podem pegar o mesmo número: tenta de novo com o próximo
   let pedido: Awaited<ReturnType<typeof criar>> | null = null;
   for (let tentativa = 0; !pedido; tentativa++) {
     try { pedido = await criar(); }
-    catch (e) { if (tentativa >= 2 || !(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e; }
+    catch (e) {
+      if (tentativa < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      return respostaDaCompra(e);
+    }
   }
 
   // Aviso ao comprador designado (WhatsApp com o link do pedido)

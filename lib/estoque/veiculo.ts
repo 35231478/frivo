@@ -2,13 +2,13 @@
  * A17 (segunda rodada, item 1): ESTOQUE DO VEÍCULO.
  *
  * O saldo do produto continua UM só (o da empresa, lib/estoque/servidor). O veículo tem um saldo de acompanhamento,
- * ligado em Configurações › Conferência e estoque do veículo ("Controlar estoque do veículo", padrão desligado):
+ * ligado em Configurações › Conferência e estoque ("Controlar estoque do veículo", padrão desligado):
  *
  *   saldo do veículo = base + carregado depois da base − usado em campo depois da base
  *
  *  - BASE: a última contagem APROVADA daquele veículo com aquele produto (a quantidade contada, na hora em que foi
  *    contada). Sem contagem aprovada: sem base, saldo desconhecido (null): o app não mostra saldo nem aviso.
- *  - CARREGADO: o "Carregado" do "O que levar" (tabela estoque_transferencias), do estoque da empresa para o veículo.
+ *  - CARREGADO: a entrada ou saída manual feita no veículo e o "Carregado" do "O que levar" (tabela estoque_transferencias), do estoque da empresa para o veículo.
  *    Não mexe no saldo da empresa: o material continua da empresa, só muda de lugar.
  *  - USADO: o material lançado em campo com aquele veículo (atividade_materiais.veiculo_id), sem os estornados e sem o
  *    que saiu de uma separação da OS (esse saiu do almoxarifado para a OS, não do veículo).
@@ -50,6 +50,18 @@ export const saldoDoVeiculoPuro = (base: number, carregados: readonly number[], 
   arred(base + carregados.reduce((s, q) => s + q, 0) - usados.reduce((s, q) => s + q, 0));
 
 /**
+ * A entrada ou saída manual feita no veículo (Nova movimentação, com o veículo como local): conta como carregado, com o
+ * sinal dela. O uso em campo e a contagem também gravam o veículo no local_id, mas têm outra origem e outra conta.
+ */
+export async function entradasManuaisDoVeiculo(empresaId: string, veiculoId: string, produtoIds: readonly string[] | null, db: Db = prisma, data?: Prisma.DateTimeFilter) {
+  const movs = await db.movimentacaoEstoque.findMany({
+    where: { empresaId, localId: veiculoId, refId: null, origem: { in: ["ENTRADA_MANUAL", "AJUSTE"] }, ...(produtoIds && { produtoId: { in: [...produtoIds] } }), ...(data && { data }) },
+    select: { produtoId: true, quantidade: true, data: true },
+  });
+  return movs.map((m) => ({ produtoId: m.produtoId, quantidade: m.quantidade, criadoEm: m.data }));
+}
+
+/**
  * O saldo de cada produto no veículo (produtoId → saldo). Produto sem base fica de fora (saldo desconhecido).
  * `produtoIds` null = todos os que têm base. `ate`: o saldo naquele momento (a contagem do veículo); ausente = agora.
  */
@@ -61,13 +73,15 @@ export async function saldosDoVeiculo(
   const ids = [...bases.keys()];
   const desde = new Date(Math.min(...[...bases.values()].map((b) => b.em.getTime())));
   const criadoEm = ate ? { gt: desde, lte: ate } : { gt: desde };
-  const [carregados, usados] = await Promise.all([
+  const [transferidos, manuais, usados] = await Promise.all([
     db.estoqueTransferencia.findMany({ where: { empresaId, veiculoId, produtoId: { in: ids }, criadoEm }, select: { produtoId: true, quantidade: true, criadoEm: true } }),
+    entradasManuaisDoVeiculo(empresaId, veiculoId, ids, db, criadoEm),
     db.atividadeMaterial.findMany({
       where: { empresaId, veiculoId, produtoId: { in: ids }, removidoEm: null, osMaterialId: null, criadoEm },
       select: { produtoId: true, quantidade: true, criadoEm: true },
     }),
   ]);
+  const carregados = [...transferidos, ...manuais];
   const saida = new Map<string, number>();
   for (const [produtoId, b] of bases) {
     const depois = <T extends { produtoId: string | null; criadoEm: Date; quantidade: Prisma.Decimal }>(l: T[]) =>
@@ -123,19 +137,19 @@ export interface DadosCarregado {
  * estoque e quantidade não positiva.
  */
 export async function registrarCarregado(empresaId: string, usuarioId: string, d: DadosCarregado) {
-  if (!(await controlaEstoqueVeiculo(empresaId))) throw new ErroCarregado(409, "O estoque do veículo está desligado (Configurações › Conferência e estoque do veículo).");
+  if (!(await controlaEstoqueVeiculo(empresaId))) throw new ErroCarregado(409, "O estoque do veículo está desligado (Configurações › Conferência e estoque).");
   if (!(Number.isFinite(d.quantidade) && d.quantidade > 0)) throw new ErroCarregado(400, "A quantidade precisa ser maior que zero.");
   const [veiculo, produto] = await Promise.all([
     prisma.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true } }),
     prisma.produto.findFirst({ where: { id: d.produtoId, empresaId, ativo: true }, select: { id: true, controlaEstoque: true } }),
   ]);
-  if (!veiculo) throw new ErroCarregado(400, "Veículo inválido.");
-  if (!produto) throw new ErroCarregado(400, "Produto inválido.");
+  if (!veiculo) throw new ErroCarregado(400, "Veículo inválido. Escolha outro.");
+  if (!produto) throw new ErroCarregado(400, "Produto inválido. Escolha outro.");
   if (!produto.controlaEstoque) throw new ErroCarregado(400, "Este produto não controla estoque.");
   if (d.ordemServicoId && !(await prisma.ordemServico.findFirst({ where: { id: d.ordemServicoId, empresaId }, select: { id: true } })))
-    throw new ErroCarregado(400, "OS inválida.");
+    throw new ErroCarregado(400, "OS inválida. Atualize a página e tente de novo.");
   if (d.atividadeId && !(await prisma.atividadeOs.findFirst({ where: { id: d.atividadeId, empresaId, ...(d.ordemServicoId && { ordemServicoId: d.ordemServicoId }) }, select: { id: true } })))
-    throw new ErroCarregado(400, "Atividade inválida.");
+    throw new ErroCarregado(400, "Atividade inválida. Atualize a página e tente de novo.");
   const t = await prisma.estoqueTransferencia.create({
     data: {
       empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade: arred(d.quantidade),

@@ -21,6 +21,7 @@ import { enviosDoLote, escolhaDaFoto, msgFotosDeFora, vagasNaFila, type EnvioMen
 import { confirmar } from "@/components/ui/avisos";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export type { EnvioMensagem } from "@/lib/chat/lote-fotos";
 
@@ -39,13 +40,15 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
  * teclado físico e Shift+Enter quebra a linha). Quem envia de fato é a tela (`onEnviar`): o escritório pela rota; o app pela fila do aparelho.
  */
 export function ConversaChat({
-  mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
+  mensagens, carregando, erro, onTentarCarga, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
-  origemFotos, urlFotoEquipamento, filtroInicial, ditar, onApagar,
+  origemFotos, urlFotoEquipamento, filtroInicial, ditar, onApagar, comentario,
 }: {
   /** Apagar a própria mensagem no servidor (até 15 minutos); devolve o erro, ou null. A confirmação é daqui */
   onApagar?: (m: ComentarioTela) => Promise<string | null>;
+  /** Aba Comentários da OS: o campo como no Field; aqui vai o "Comentar para". Sem isso, a caixa de sempre (app e Conversas) */
+  comentario?: React.ReactNode;
   /** P-09 (app): a conversa abre já filtrada nesta OS (o "Comentários" da OS); vale uma vez, quando chega */
   filtroInicial?: FiltroOs | null;
   /** P-09 (app): o "Ditar" ao lado do campo (o app tem; o escritório, não) */
@@ -90,6 +93,8 @@ export function ConversaChat({
   mensagens: ComentarioTela[];
   carregando?: boolean;
   erro?: string | null;
+  /** Lê a conversa de novo (o "Tentar de novo" da falha) */
+  onTentarCarga?: () => void;
   /** Varredura do chat: sem a conversa (nem guardada), o aviso de cima já diz por quê — sem "Nenhuma mensagem ainda" embaixo */
   semTextoVazio?: boolean;
   /** Motivo de a conversa ser só leitura (OS cancelada) */
@@ -267,6 +272,12 @@ export function ConversaChat({
     limparFotos();
   }
 
+  function aoTeclar(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Escape" && citando) { e.preventDefault(); cancelarCitacao(); return; }
+    // D7: com teclado físico (o computador, mesmo com tela de toque), Enter envia; Shift+Enter quebra a linha
+    if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
+  }
+
   function responder(m: ComentarioTela) {
     setCitando(m); setAviso(null);
     onCitar?.(m);
@@ -306,7 +317,7 @@ export function ConversaChat({
     return () => clearTimeout(t);
   }, [destaque]);
 
-  const bloqueio = somenteLeitura ?? (!podeEscrever ? semPermissao ?? "Sem permissão para escrever nesta conversa." : null);
+  const bloqueio = somenteLeitura ?? (!podeEscrever ? semPermissao ?? "Sem permissão para escrever nesta conversa. Fale com o administrador." : null);
   // Responder só onde se escreve (OS cancelada ou sem permissão: só leitura)
   const aoResponder = bloqueio ? undefined : responder;
   const aoApagar = bloqueio || !onApagar ? undefined : async (m: ComentarioTela) => {
@@ -333,11 +344,11 @@ export function ConversaChat({
         {carregando && !mensagens.length ? (
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
-          <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
+          <ErroAoCarregar compacto oque="a conversa" motivo={erro} onTentar={onTentarCarga ?? (() => window.location.reload())} />
         ) : filtroOs && !visiveis.length ? (
-          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens-os>{MSG_SEM_MENSAGENS_NA_OS}</p>
+          <PrimeiraVez compacto frase={MSG_SEM_MENSAGENS_NA_OS} data-sem-mensagens-os />
         ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
-          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
+          <PrimeiraVez compacto frase="Nenhuma mensagem." texto="A conversa é interna: o cliente não vê." data-sem-mensagens />
         ) : (
           // A28: um trecho por dia e OS; o título dele fica preso no topo ao rolar e o do trecho seguinte empurra o anterior
           // (cada título é `sticky` dentro do próprio trecho — nada fixo na tela: o iPhone não prende nada no rodapé)
@@ -413,15 +424,29 @@ export function ConversaChat({
               )}
             </div>
           )}
+          {comentario ? (
+            // Aba Comentários da OS, como no Field: o campo largo, "Comentar para", "Adicionar anexo" e "Responder"
+            <div className="space-y-2" data-compositor-comentario>
+              <textarea ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={3} placeholder="Digite aqui" aria-label="Mensagem" onKeyDown={aoTeclar}
+                className="block w-full max-h-48 rounded-lg border border-surface-border px-3 py-2.5 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
+              <div className="flex flex-wrap items-center gap-2">
+                {comentario}
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  <BotaoFotosChat rotulo="Adicionar anexo" vagas={vagasNaFila(fila.length)} preparando={preparando} desabilitado={enviando}
+                    onArquivos={(a) => void adicionarArquivos(a)} onFotoDaCamera={fotoDaCamera} onAviso={setAviso} />
+                  <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !fila.length) || enviando || preparando} data-enviar-mensagem
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-acento px-4 text-sm font-semibold text-white disabled:opacity-40">
+                    {enviando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Responder
+                  </button>
+                </span>
+              </div>
+            </div>
+          ) : (
           <div className="flex items-end gap-2">
             <BotaoFotosChat origem={origemFotos} vagas={vagasNaFila(fila.length)} preparando={preparando} desabilitado={enviando}
               onArquivos={(a) => void adicionarArquivos(a)} onFotoDaCamera={fotoDaCamera} onAviso={setAviso} />
             <textarea ref={campo} value={texto} onFocus={() => { noFim.current = true; setTimeout(irProFim, 350); }} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={1} placeholder={placeholder} aria-label="Mensagem"
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && citando) { e.preventDefault(); cancelarCitacao(); return; }
-                // D7: com teclado físico (o computador, mesmo com tela de toque), Enter envia; Shift+Enter quebra a linha
-                if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
-              }}
+              onKeyDown={aoTeclar}
               className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
             {ditar?.(texto, (t) => setTexto(t.slice(0, TEXTO_MAX)))}
             <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !fila.length) || enviando || preparando} aria-label="Enviar mensagem"
@@ -429,6 +454,7 @@ export function ConversaChat({
               {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             </button>
           </div>
+          )}
         </div>
       )}
       {ampliar !== null && itensLightbox[ampliar] && <Lightbox itens={itensLightbox} indice={ampliar} onIndice={setAmpliar} onFechar={() => setAmpliar(null)} />}

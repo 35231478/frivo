@@ -30,8 +30,8 @@ import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import {
-  ACAO_ACEITE, ACAO_ACEITE_RESSALVA, ACAO_PEDIDO, AVALIACAO_MAX, AVALIACAO_MIN, MSG_JA_CONFIRMADO, MSG_OS_CANCELADA, MSG_OS_NAO_CONCLUIDA, canalDoPedido, caminhoPublicoAceite, mensagemPedido, motivoSemAceite,
-  servicoDaOs, textoDaAvaliacao, textoDoCanal, type AceiteLocal, type AceitePublico, type AceiteRetrato, type CanalPedido, type PendenciaAceite,
+  ACAO_ACEITE, ACAO_ACEITE_RESSALVA, ACAO_PEDIDO, ACAO_RECUSA, AVALIACAO_MAX, AVALIACAO_MIN, MSG_JA_CONFIRMADO, MSG_OS_CANCELADA, MSG_OS_NAO_CONCLUIDA, canalDoPedido, caminhoPublicoAceite, mensagemPedido, motivoSemAceite,
+  servicoDaOs, textoDaAvaliacao, textoDoCanal, type AceiteLocal, type AceitePublico, type AceiteRetrato, type CanalPedido, type PendenciaAceite, type RecusaDaOs, type RecusaLocal,
 } from "@/lib/os/aceite";
 
 export class ErroAceite extends Error {
@@ -54,13 +54,24 @@ export interface AceiteDaOs {
   avaliacao: number | null; avaliacaoComentario: string | null;
   confirmadoEm: string | null; vistoEm: string | null; colhidoPor: string | null; assinatura: string | null;
   enviadoEm: string | null; enviadoCanal: string | null; enviadoPara: string | null; envios: number;
+  /** O cliente não assinou no local: o motivo mais recente (só enquanto está pendente) */
+  recusa: RecusaDaOs | null;
 }
-const serializar = (a: Linha): AceiteDaOs => ({
+const serializar = (a: Linha, recusa: RecusaDaOs | null): AceiteDaOs => ({
   token: a.token, situacao: a.situacao, metodo: a.metodo, nome: a.nome, ressalva: a.ressalva, ip: a.ip,
   avaliacao: a.avaliacao, avaliacaoComentario: a.avaliacaoComentario,
   confirmadoEm: a.confirmadoEm?.toISOString() ?? null, vistoEm: a.vistoEm?.toISOString() ?? null, colhidoPor: a.colhidoPor?.nome ?? null, assinatura: a.assinatura ?? null,
-  enviadoEm: a.enviadoEm?.toISOString() ?? null, enviadoCanal: a.enviadoCanal, enviadoPara: a.enviadoPara, envios: a.envios,
+  enviadoEm: a.enviadoEm?.toISOString() ?? null, enviadoCanal: a.enviadoCanal, enviadoPara: a.enviadoPara, envios: a.envios, recusa,
 });
+
+/** A última recusa registrada na OS; com o aceite confirmado, nenhuma */
+async function recusaDaOs(osId: string, situacao: string | null | undefined): Promise<RecusaDaOs | null> {
+  if (situacao === "CONFIRMADO") return null;
+  const h = await prisma.osHistorico.findFirst({
+    where: { ordemServicoId: osId, acao: ACAO_RECUSA }, orderBy: { criadoEm: "desc" }, select: { detalhes: true, criadoEm: true, usuario: { select: { nome: true } } },
+  });
+  return h ? { motivo: h.detalhes ?? "", em: h.criadoEm.toISOString(), por: h.usuario?.nome ?? null } : null;
+}
 
 /**
  * A OS concluiu: garante o aceite PENDENTE dela. Idempotente (a chave única da OS decide): chamar de
@@ -73,7 +84,7 @@ export async function garantirAceite(osId: string, empresaId: string): Promise<v
 /** O aceite da OS desta empresa (null = OS sem aceite, ou OS de outra empresa) */
 export async function aceiteDaOs(osId: string, empresaId: string, op: { comAssinatura?: boolean } = {}): Promise<AceiteDaOs | null> {
   const a = await prisma.osAceite.findFirst({ where: { ordemServicoId: osId, empresaId }, select: { ...SELECT_ACEITE, assinatura: !!op.comAssinatura } });
-  return a ? serializar(a) : null;
+  return a ? serializar(a, await recusaDaOs(osId, a.situacao)) : null;
 }
 
 export interface OrigemDoAceite { ip?: string | null; userAgent?: string | null }
@@ -111,7 +122,7 @@ export async function registrarAceiteLocal(
   dados: AceiteLocal, origem: OrigemDoAceite = {}, agora: Date = new Date(),
 ): Promise<{ aceite: AceiteDaOs; jaEstava: boolean }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: quem.osId, empresaId: quem.empresaId }, select: { id: true, status: true } });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
   if (quem.exigirOsConcluida && os.status !== "CONCLUIDA") throw new ErroAceite(MSG_OS_NAO_CONCLUIDA, 409);
   await garantirAceite(os.id, quem.empresaId);
@@ -158,7 +169,7 @@ export interface PedidoDeAceite {
 /** `so`: a janela Compartilhar (parte 6) manda só por e-mail ou só pelo WhatsApp; sem ele, os dois de uma vez */
 export async function pedirAceite(ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, agora: Date = new Date(), so?: "email" | "whatsapp"): Promise<PedidoDeAceite> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS_PEDIDO });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   const atual = await aceiteDaOs(os.id, ator.empresaId);
   const motivo = motivoSemAceite(os.status, atual);
   if (motivo) throw new ErroAceite(motivo, 409);
@@ -232,7 +243,7 @@ export async function confirmarAceitePublico(
   token: string, dados: AceitePublico, origem: OrigemDoAceite & { contato?: { id: string; clienteId: string; empresaId: string } | null } = {}, agora: Date = new Date(),
 ): Promise<{ confirmadoEm: string; nome: string; comRessalva: boolean; avaliacao: number | null }> {
   const a = await aceitePorToken(token);
-  if (!a) throw new ErroAceite("Link de confirmação não encontrado", 404);
+  if (!a) throw new ErroAceite("Link de confirmação não encontrado. Atualize a página.", 404);
   const os = a.ordemServico;
   if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
   if (a.situacao === "CONFIRMADO") throw new ErroAceite(MSG_JA_CONFIRMADO, 409);
@@ -263,7 +274,7 @@ export async function confirmarAceitePublico(
  */
 export async function marcarAceiteVisto(osId: string, empresaId: string, agora: Date = new Date()): Promise<boolean> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true } });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   const { count } = await prisma.osAceite.updateMany({ where: { ordemServicoId: osId, empresaId, situacao: "CONFIRMADO", vistoEm: null }, data: { vistoEm: agora } });
   return count === 1;
 }
@@ -348,10 +359,26 @@ export async function aceiteParaRetrato(empresaId: string, osId: string, ativida
     select: { status: true, aceite: { select: { situacao: true, nome: true, confirmadoEm: true } }, atividades: { where: { id: { not: atividadeId }, status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, select: { id: true }, take: 1 } },
   });
   if (!os || os.status === "CANCELADA") return null;
+  const recusa = await recusaDaOs(osId, os.aceite?.situacao);
   return {
     situacao: os.aceite?.situacao ?? null, nome: os.aceite?.nome ?? null, confirmadoEm: os.aceite?.confirmadoEm?.toISOString() ?? null,
     osConcluida: os.status === "CONCLUIDA", ultimaDaOs: os.atividades.length === 0, pedirAvaliacao: await pedeAvaliacao(empresaId),
+    ...(recusa && { recusa }),
   };
+}
+
+/**
+ * A operação "aceiteRecusado" da fila do app: o cliente estava no local e não assinou. Fica no histórico da OS com o
+ * motivo e a hora do toque; o aceite segue pendente e o link continua valendo. Já confirmado: nada muda.
+ */
+export async function recusaNoLocal(ctx: ContextoExecucao, dados: RecusaLocal, em: Date): Promise<ResultadoAcao<{ situacao: string; jaEstava: boolean }>> {
+  if (ctx.atividade.status !== "CONCLUIDA") return { ok: false, status: 409, erro: "Conclua a atividade antes de registrar que o cliente não assinou." };
+  const ordemServicoId = ctx.atividade.ordemServico.id;
+  await garantirAceite(ordemServicoId, ctx.empresaId);
+  const aceite = await prisma.osAceite.findFirst({ where: { ordemServicoId, empresaId: ctx.empresaId }, select: { situacao: true } });
+  if (aceite?.situacao === "CONFIRMADO") return { ok: true, status: 200, dados: { situacao: "CONFIRMADO", jaEstava: true } };
+  await prisma.osHistorico.create({ data: { ordemServicoId, usuarioId: ctx.usuarioId, acao: ACAO_RECUSA, detalhes: dados.motivo, criadoEm: em } });
+  return { ok: true, status: 201, dados: { situacao: "PENDENTE", jaEstava: false } };
 }
 
 /**
@@ -381,30 +408,31 @@ export interface AvaliacaoDoTecnico {
 }
 
 /** Uma OS avaliada no período: a nota, quem executou (sem repetir) e as equipes das atividades concluídas. */
-export interface OsAvaliada { ordemServicoId: string; avaliacao: number; executores: { id: string; nome: string }[]; equipeIds: string[] }
+export interface OsAvaliada { ordemServicoId: string; avaliacao: number; confirmadoEm: Date | null; executores: { id: string; nome: string }[]; equipeIds: string[] }
 
 /**
  * As OS avaliadas do período, com quem as executou — o dado bruto das duas visões do Desempenho (a
- * do colaborador e a das equipes de um encarregado). Mesmo recorte de `avaliacoesPorTecnico`.
+ * do colaborador e a das equipes de um encarregado). Mesmo recorte de `avaliacoesPorTecnico`. `os`: o filtro da OS
+ * (os Relatórios do Operacional: cliente, tipo, escopo de quem vê); vazio = todas.
  */
-export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?: Date } = {}): Promise<OsAvaliada[]> {
+export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?: Date } = {}, os: Prisma.OrdemServicoWhereInput = {}): Promise<OsAvaliada[]> {
   const linhas = await prisma.osAceite.findMany({
     where: {
       empresaId, situacao: "CONFIRMADO", avaliacao: { gte: AVALIACAO_MIN, lte: AVALIACAO_MAX },
       ...((periodo.de || periodo.ate) && { confirmadoEm: { ...(periodo.de && { gte: periodo.de }), ...(periodo.ate && { lt: periodo.ate }) } }),
-      ordemServico: { empresaId, status: { not: "CANCELADA" } },
+      ordemServico: { AND: [{ empresaId, status: { not: "CANCELADA" } }, os] },
     },
     select: {
-      avaliacao: true, ordemServicoId: true,
+      avaliacao: true, ordemServicoId: true, confirmadoEm: true,
       ordemServico: { select: { atividades: { where: { status: "CONCLUIDA" }, select: { equipeId: true, tecnico: { select: { id: true, nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } } } } } } },
     },
   });
-  return linhas.map(({ avaliacao, ordemServicoId, ordemServico }) => {
+  return linhas.map(({ avaliacao, ordemServicoId, confirmadoEm, ordemServico }) => {
     // Quem executou a OS, sem repetir (o mesmo técnico em duas atividades conta a OS uma vez)
     const quem = new Map<string, string>();
     for (const a of ordemServico.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((e) => e.tecnico)]) if (t) quem.set(t.id, t.nome);
     return {
-      ordemServicoId, avaliacao: avaliacao!, executores: [...quem].map(([id, nome]) => ({ id, nome })),
+      ordemServicoId, avaliacao: avaliacao!, confirmadoEm, executores: [...quem].map(([id, nome]) => ({ id, nome })),
       equipeIds: [...new Set(ordemServico.atividades.map((a) => a.equipeId).filter((x): x is string => !!x))],
     };
   });
@@ -417,8 +445,13 @@ export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?:
  * (`de` inclusive, `ate` exclusive). Só a empresa pedida; ordenado pelo nome do técnico.
  */
 export async function avaliacoesPorTecnico(empresaId: string, periodo: { de?: Date; ate?: Date } = {}): Promise<AvaliacaoDoTecnico[]> {
+  return agruparPorTecnico(await osAvaliadas(empresaId, periodo));
+}
+
+/** A conta da avaliação por técnico, das OS avaliadas já lidas (Desempenho e Relatórios usam a mesma) */
+export function agruparPorTecnico(avaliadas: readonly OsAvaliada[]): AvaliacaoDoTecnico[] {
   const porTecnico = new Map<string, { nome: string; notas: number[] }>();
-  for (const { avaliacao, executores } of await osAvaliadas(empresaId, periodo)) {
+  for (const { avaliacao, executores } of avaliadas) {
     for (const { id, nome } of executores) {
       const t = porTecnico.get(id) ?? { nome, notas: [] };
       t.notas.push(avaliacao);

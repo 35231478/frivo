@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
-import { totalDoUnitario } from "@/lib/orcamentos/calculo";
+import { totalDaLinhaDaFatura } from "@/lib/orcamentos/calculo";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
@@ -36,7 +36,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       contasReceber: true,
     },
   });
-  if (!medicao) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(medicao);
 }
 
@@ -48,7 +48,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.medicao.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (existente.status !== "RASCUNHO") {
     return NextResponse.json({ erro: "Só é possível editar medições em rascunho" }, { status: 400 });
   }
@@ -85,16 +85,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
-  const totais = calcularTotaisMedicao(data.itens, data.descontoValor, data.descontoPercent);
+  // O item que já estava na fatura guarda o total gravado enquanto a quantidade e o unitário não mudam: o preço aprovado
+  // no orçamento não é sempre quantidade × unitário (15 × 30,48 = 457,20, e o aprovado é 457,14)
+  const antigos = new Map((await prisma.medicaoItem.findMany({ where: { medicaoId: id }, select: { id: true, ordemServicoId: true, orcamentoId: true, osItemId: true, quantidade: true, valorUnitario: true, valorTotal: true } })).map((a) => [a.id, a]));
+  const linhas = data.itens.map((it) => {
+    const a = it.id ? antigos.get(it.id) : undefined;
+    return { ...it, gravada: a ? { quantidade: Number(a.quantidade), valorUnitario: Number(a.valorUnitario), valorTotal: Number(a.valorTotal) } : null };
+  });
+  const totais = calcularTotaisMedicao(linhas, data.descontoValor, data.descontoPercent);
   // Retenções marcadas continuam as mesmas; o valor delas acompanha os serviços da nota (produto não entra na base)
-  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: data.itens.map((i) => ({ tipo: i.tipo, valorTotal: totalDoUnitario(i.quantidade, i.valorUnitario) })) });
+  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: linhas.map((i) => ({ tipo: i.tipo, valorTotal: totalDaLinhaDaFatura(i) })) });
   if (retencoes.liquido < 0) return NextResponse.json({ erro: "As retenções passam do novo valor. Ajuste as retenções antes." }, { status: 400 });
 
   // Caçada FA-1: o item que já estava na fatura guarda o vínculo com a OS, o orçamento e o material de campo (a tela não
   // manda esses campos). Antes, salvar o rascunho sem mudar nada os apagava: a OS e o material voltavam ao "A faturar"
   // e podiam ser cobrados de novo
-  const antigos = new Map((await prisma.medicaoItem.findMany({ where: { medicaoId: id }, select: { id: true, ordemServicoId: true, orcamentoId: true, osItemId: true } })).map((a) => [a.id, a]));
-  const itensComVinculo = data.itens.map((it) => {
+  const itensComVinculo = linhas.map((it) => {
     const antigo = it.id ? antigos.get(it.id) : undefined;
     return antigo
       ? { ...it, ordemServicoId: antigo.ordemServicoId, orcamentoId: antigo.orcamentoId, osItemId: antigo.osItemId }
@@ -149,7 +155,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
           descricao: it.descricao,
           quantidade: it.quantidade,
           valorUnitario: it.valorUnitario,
-          valorTotal: it.quantidade * it.valorUnitario,
+          valorTotal: totalDaLinhaDaFatura(it),
           codigoMunicipal: it.codigoMunicipal || null,
           aliquotaISS: it.aliquotaISS ?? null,
           aliquotaPIS: it.aliquotaPIS ?? null,
@@ -175,7 +181,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // D9: excluir de verdade só o rascunho que não gerou conta nem nota; o resto é documento e se cancela
   const motivo = motivoNaoExcluirMedicao(exclusaoDaMedicao(existente));

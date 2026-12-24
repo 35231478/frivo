@@ -82,12 +82,13 @@ describe("D14 na lista /contratos", () => {
     expect(txt($("[data-cartao='ct-s']"))).not.toContain("Vencido");
   });
 
-  it("cartão \"Vencidos\" com o número e em destaque; \"Ativos\" com a contagem recebida", async () => {
+  it("os vencidos aparecem num link com o número, sem quadro próprio; \"Ativos\" com a contagem recebida", async () => {
     await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3, diasAviso: 60 });
-    const vencidos = $("[data-card='vencidos']")!;
-    expect(txt(vencidos)).toContain("3 contratos");
-    expect(vencidos.querySelector("[data-card-valor]")!.getAttribute("class")).toContain("text-atrasado");
-    expect(txt($("[data-card='ativos']"))).toContain("7 contratos");
+    const vencidos = $("[data-ver-vencidos]")!;
+    expect(txt(vencidos)).toBe("3 contratos ativos com a vigência vencida");
+    expect(vencidos.getAttribute("class")).toContain("text-atrasado");
+    expect($("[data-card='vencidos']")).toBeNull();
+    expect(txt($("[data-card='ativos']"))).toContain("Ativos (7)");
     // o filtro de status (no painel Filtros) oferece "Vencido"
     await act(async () => { ($("[data-abrir-filtros]") as HTMLElement).click(); });
     expect([...document.querySelectorAll("option")].some((o) => o.value === "VENCIDO" && txt(o) === "Vencido")).toBe(true);

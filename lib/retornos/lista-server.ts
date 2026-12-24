@@ -4,11 +4,13 @@
  * Previsão dos próximos serviços de clientes sem contrato, por mês, com a quantidade e o valor estimado. É só previsão:
  * não entra em faturamento nem nos números de OS. Os números do topo não dependem do filtro nem da busca.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { configDoRetorno } from "@/lib/retornos/config-servidor";
 import {
-  SITUACOES_DO_FILTRO, SITUACOES_EM_ABERTO, agruparPorMes, ordemDoFiltro, seloDoRetorno, somarDias, urlConfirmarRetorno,
+  SITUACOES_DO_FILTRO, SITUACOES_EM_ABERTO, agruparPorMes, ordemDoFiltro, retornoEmAberto, seloDoRetorno, somarDias, urlConfirmarRetorno,
   type FiltroRetornos, type SituacaoRetorno,
 } from "@/lib/retornos/regras";
 
@@ -54,8 +56,11 @@ export async function datasDaUltimaVisita(empresaId: string, clienteIds: string[
   return mapa;
 }
 
+/** Cliente com contrato ativo não entra na previsão: a manutenção segue o contrato (a mesma regra da pendência) */
+const SEM_CONTRATO = { cliente: { contratos: { none: { status: "ATIVO" as const } } } };
+
 async function somaAte(empresaId: string, ate: string) {
-  const where = { empresaId, situacao: { in: [...SITUACOES_EM_ABERTO] }, dataPrevista: { lte: diaCivil(ate) } };
+  const where = { empresaId, situacao: { in: [...SITUACOES_EM_ABERTO] }, ...SEM_CONTRATO, dataPrevista: { lte: diaCivil(ate) } };
   const [quantidade, soma] = await Promise.all([
     prisma.retornoProgramado.count({ where }),
     prisma.retornoProgramado.aggregate({ where, _sum: { valorEstimado: true } }),
@@ -83,16 +88,17 @@ export async function retornosPrevistos(empresaId: string, filtro: FiltroRetorno
   const contem = { contains: termo, mode: "insensitive" as const };
   const ordem = ordemDoFiltro(filtro);
   const linhas = await prisma.retornoProgramado.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.RetornoProgramadoWhereInput>("RetornoProgramado", empresaId, {
       empresaId,
       ...(situacoes ? { situacao: { in: [...situacoes] } } : {}),
+      ...(situacoes?.every(retornoEmAberto) ? SEM_CONTRATO : {}),
       ...(termo ? { OR: [{ cliente: { nome: contem } }, { cliente: { nomeFantasia: contem } }, { unidade: { nome: contem } }] } : {}),
-    },
+    }),
     orderBy: [{ dataPrevista: ordem }, { criadoEm: ordem }],
     take: LIMITE_LISTA_RETORNOS + 1,
     select: {
       id: true, situacao: true, dataPrevista: true, dataOriginal: true, valorEstimado: true, clienteId: true, unidadeId: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, contratos: { where: { status: "ATIVO" }, take: 1, select: { id: true } } } },
       unidade: { select: { nome: true } }, tipoOs: { select: { nome: true } },
       _count: { select: { equipamentos: true } },
     },
@@ -103,7 +109,9 @@ export async function retornosPrevistos(empresaId: string, filtro: FiltroRetorno
   const tela: LinhaRetornoPrevisto[] = usadas.map((l) => {
     const dataPrevista = dataISO(l.dataPrevista)!;
     const situacao = l.situacao as SituacaoRetorno;
-    const selo = seloDoRetorno({ situacao, dataPrevista, dataOriginal: dataISO(l.dataOriginal) }, hoje, avisoDias);
+    const selo = retornoEmAberto(situacao) && l.cliente.contratos.length
+      ? { texto: "Segue o contrato", tom: "previsto" as const, aConfirmar: false }
+      : seloDoRetorno({ situacao, dataPrevista, dataOriginal: dataISO(l.dataOriginal) }, hoje, avisoDias);
     return {
       id: l.id, dataPrevista, situacao, selo: { texto: selo.texto, tom: selo.tom },
       cliente: { id: l.cliente.id, nome: l.cliente.nomeFantasia || l.cliente.nome },

@@ -100,9 +100,9 @@ describe("a gaveta do pedido do cliente", () => {
   it("o servidor recusa: a mensagem aparece e a gaveta fica aberta; o alerta do servidor vira aviso", async () => {
     const { onFechar } = await gaveta();
     await digitar($("[data-pedido-numero]"), "4500");
-    respostas["POST /api/pedidos-cliente"] = { status: 403, corpo: { erro: "Sem permissão para informar o pedido do cliente." } };
+    respostas["POST /api/pedidos-cliente"] = { status: 403, corpo: { erro: "Sem permissão para informar o pedido do cliente. Fale com o administrador." } };
     await clicar($("[data-salvar-pedido]"));
-    expect(txt($("[data-erro-pedido]"))).toBe("Sem permissão para informar o pedido do cliente.");
+    expect(txt($("[data-erro-pedido]"))).toBe("Sem permissão para informar o pedido do cliente. Fale com o administrador.");
     expect(onFechar).not.toHaveBeenCalled();
     respostas["POST /api/pedidos-cliente"] = { status: 201, corpo: { ok: true, alerta: "O valor do pedido é menor." } };
     await clicar($("[data-salvar-pedido]"));
@@ -131,6 +131,13 @@ describe("a gaveta do pedido do cliente", () => {
     await clicar($("[data-confirmar-liberacao]"));
     expect(chamadas.find((c) => c.metodo === "POST")).toMatchObject({ url: "/api/pedidos-cliente/liberar", corpo: { osIds: ["os1"], orcamentoIds: [], motivo: "Atendimento emergencial autorizado" } });
     expect(avisos.toast).toHaveBeenCalledWith("Liberado sem pedido do cliente.");
+  });
+
+  it("na correção, a gaveta mostra tudo o que o pedido cobre e o total dele (não só a OS por onde abriu)", async () => {
+    respostas["GET /api/pedidos-cliente/p8"] = { status: 200, corpo: { numero: "PO-8", data: "2026-11-20", valor: 1500, observacao: null, temAnexo: false, total: 4321, ordens: [{ id: "os1", numero: "OS-0401" }, { id: "os7", numero: "OS-0777" }], orcamentos: [{ id: "c1", codigo: "ORC-9" }] } };
+    await gaveta({ pedidoId: "p8" });
+    expect(txt($("[data-pedido-cobre]"))).toContain("OS-0401, OS-0777, ORC-9 · Total R$ 4.321,00");
+    expect(txt($("[data-pedido-alerta-valor]"))).toContain("R$ 4.321,00");
   });
 
   it("corrigir o pedido já informado: carrega os dados e o anexo; salva com PATCH", async () => {

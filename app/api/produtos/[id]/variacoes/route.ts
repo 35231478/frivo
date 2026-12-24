@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { variacoesSchema } from "@/lib/produtos/variacao";
 import { ErroVariacao, salvarVariacoes, variacoesDoProduto } from "@/lib/produtos/variacao-server";
 
 /**
  * Frente F (item 6): as VARIAÇÕES do produto, na empresa da sessão.
  *   GET → atributos e variações (ou o principal, se o produto for uma variação). Configurações › Visualizar.
- *   PUT → { atributos, variacoes: [{ chave, valorPadrao?, gtin? }] }: cria, atualiza e inativa. Configurações › Gerenciar
+ *   PUT → { atributos, variacoes: [{ chave, valorPadrao?, gtin?, sku?, quantidade?, custo? }] }: cria, atualiza e inativa. Configurações › Gerenciar
  *         (a mesma permissão de editar o produto).
  */
 type Ctx = { params: Promise<{ id: string }> };
@@ -28,10 +30,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (erro) return resposta;
   const { id } = await params;
   const p = variacoesSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     const u = session.user;
-    const r = await salvarVariacoes(u.empresaId, id, p.data);
+    const r = await salvarVariacoes(u.empresaId, id, p.data, {
+      usuarioId: u.id, podeLancar: pode(u.permissoes as Permissoes, "estoque", "gerenciar", u.role), veCusto: usuarioVeCustoDeCompra(u),
+    });
     console.info(JSON.stringify({ evento: "variacoes_produto", quando: new Date().toISOString(), empresaId: u.empresaId, usuarioId: u.id, produtoId: id, criadas: r.criadas, inativadas: r.inativadas }));
     return NextResponse.json(r);
   } catch (e) {

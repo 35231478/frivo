@@ -127,7 +127,7 @@ describe("o cartão da sugestão", () => {
     await abrirObra();
     await clicar($("[data-dispensar-sugestao]"));
     expect($("[data-sugestao-obra]")).toBeTruthy();
-    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("Não há sugestão para esta obra.");
+    expect(texto($$("[data-toast='erro'] [data-toast-texto]").at(-1) ?? null)).toBe("Não há sugestão para esta obra.");
   });
 });
 
@@ -190,7 +190,6 @@ describe("o contrato novo pela sugestão", () => {
     respostas["POST /api/contratos"] = { status: 200, corpo: { id: "ct-novo" } };
     const [{ ContratoForm }, { PermissoesProvider }] = await Promise.all([import("@/components/forms/contrato-form"), import("@/components/providers/permissoes-provider")]);
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, {}) }));
-    await clicar($("[data-aba-contrato='escopo']"));
   }
 
   it("os locais da URL (só os do cliente) e a descrição com a obra; sem o endereço sugerido; vão ao salvar", async () => {
@@ -199,7 +198,6 @@ describe("o contrato novo pela sugestão", () => {
     expect($("[data-local-pendente]")).toBeNull();
     expect($<HTMLTextAreaElement>("[data-descricao-servicos]")!.value).toBe("Manutenção dos equipamentos da obra OBR-7");
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
-    await digitar($('input[aria-label="Data de início"]'), "01/04/2027");
     await clicar(botao("Salvar"));
     const post = pedidos.find((p) => p.metodo === "POST" && p.url === "/api/contratos")!;
     expect(post.corpo).toMatchObject({ clienteId: "c1", unidadeIds: ["u1"], descricaoServicos: "Manutenção dos equipamentos da obra OBR-7", tipo: "MANUTENCAO_PREVENTIVA" });
@@ -244,7 +242,7 @@ describe("o PMOC novo pela sugestão", () => {
     respostas["POST /api/pmocs/pNovo/equipamentos"] = { status: 400, corpo: { erro: "A seleção tem equipamento inativo ou de outro cliente." } };
     await abrirPmoc(DA_OBRA);
     await clicar(botao("Criar PMOC"));
-    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("A seleção tem equipamento inativo ou de outro cliente.");
+    expect(texto($$("[data-toast='erro'] [data-toast-texto]").at(-1) ?? null)).toBe("A seleção tem equipamento inativo ou de outro cliente.");
     expect(nav.push).toHaveBeenCalledWith("/pmoc/pNovo?aba=equipamentos&criado=1");
   });
 

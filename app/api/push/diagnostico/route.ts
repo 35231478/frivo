@@ -16,7 +16,7 @@ const VARIAVEIS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"] as 
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   if (u.role !== "ADMIN") return NextResponse.json({ erro: MSG_SO_ADMIN }, { status: 403 });
   const corpo = await req.json().catch(() => ({}));
@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
         aparelhos: resultados.filter((r) => r.ok).length, falhas: resultados.filter((r) => !r.ok).length,
         resultados: resultados.map(({ aparelho, servico, ok, status, motivo }) => ({ aparelho, servico, ok, status, motivo })),
       },
+      // Só o id: sem o SQL do sino no banco, ler as colunas novas faria o registro falhar
+      select: { id: true },
     }).catch(() => null);
   }
   return NextResponse.json({

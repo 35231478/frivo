@@ -91,19 +91,21 @@ const sp = (t: string) => t.replace(/ /g, " ");
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const SERV = "Pesquisar serviço por nome ou código...";
 const PROD = "Pesquisar produto por nome ou código...";
+/** No orçamento a busca é uma só (serviços e produtos); na fatura continua uma por grupo */
+const UNICA = "Pesquisar serviço ou produto por nome ou código...";
 /** Abre a busca (o campo pode estar com o placeholder "da tabela") e devolve as opções: "nome → preço" */
 const TAB = "Pesquisar na tabela do cliente...";
 async function opcoes(grupo: "servico" | "produto") {
   // Os grupos vêm na ordem Serviços, Produtos; com tabela os dois campos têm o placeholder "da tabela"
-  const campos = $$<HTMLInputElement>("input").filter((i) => [SERV, PROD, TAB].includes(i.placeholder));
-  const campo = campos[grupo === "servico" ? 0 : 1];
+  const campos = $$<HTMLInputElement>("input").filter((i) => [SERV, PROD, TAB, UNICA].includes(i.placeholder));
+  const campo = campos[grupo === "servico" || campos.length === 1 ? 0 : 1];
   expect(campo, `campo de ${grupo}`).toBeTruthy();
   // Se o campo ainda está focado da chamada anterior, o focus() não dispara evento: tira o foco antes
   await act(async () => { if (document.activeElement === campo) campo!.blur(); });
   await act(async () => { campo!.focus(); campo!.dispatchEvent(new Event("focus", { bubbles: true })); });
   await esperar();
   const lista = campo!.parentElement!.querySelector(".absolute.z-20")!;
-  const itens = [...lista.querySelectorAll("button")].filter((b) => !b.textContent?.startsWith("Novo") && !b.textContent?.startsWith("Cadastrar") && !b.textContent?.startsWith("Criar"))
+  const itens = [...lista.querySelectorAll("button")].filter((b) => (b.querySelector("[data-grupo-opcao]")?.getAttribute("data-grupo-opcao") ?? grupo.toUpperCase()) === grupo.toUpperCase()).filter((b) => !b.textContent?.startsWith("Novo") && !b.textContent?.startsWith("Cadastrar") && !b.textContent?.startsWith("Criar"))
     .map((b) => {
       const nome = [...b.querySelector("p")!.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); // sem o código
       return `${nome} → ${sp(b.querySelector("span.font-mono.shrink-0")!.textContent!)}`;
@@ -143,7 +145,7 @@ describe("seletor de itens × tabela de preços do cliente", () => {
     expect(document.body.textContent).not.toContain("Tabela:");
     expect(cadeados()).toHaveLength(0);
     const s = await opcoes("servico");
-    expect(s.placeholder).toBe(SERV);
+    expect(s.placeholder).toBe(UNICA);
     expect(s.itens).toEqual(["Limpeza de split → R$ 500,00", "Instalação → R$ 900,00"]); // 500, não os 420 do Hospital
     const p = await opcoes("produto");
     expect(p.itens).toEqual(["Capacitor → R$ 50,00", "Gás R410 → R$ 300,00"]); // 50, não os 45 do Hospital
@@ -154,7 +156,7 @@ describe("seletor de itens × tabela de preços do cliente", () => {
     expect(document.body.textContent).toContain("Tabela: Hospital 2026");
     expect(cadeados()).toHaveLength(0);
     const s = await opcoes("servico");
-    expect([s.placeholder, s.itens]).toEqual([SERV, ["Limpeza de split → R$ 420,00", "Instalação → R$ 900,00"]]);
+    expect([s.placeholder, s.itens]).toEqual([UNICA, ["Limpeza de split → R$ 420,00", "Instalação → R$ 900,00"]]);
     expect(s.grupos).toEqual(["Tabela “Hospital 2026”", "Catálogo geral"]);
     const p = await opcoes("produto");
     expect(p.itens).toEqual(["Capacitor → R$ 45,00", "Gás R410 → R$ 300,00"]);
@@ -214,7 +216,7 @@ describe("seletor de itens × tabela de preços do cliente", () => {
 /* ───────── Pronto pra janeiro 3: o item que já está na tela quando o cliente muda ───────── */
 describe("pronto-janeiro-3: trocar o cliente com itens já lançados", () => {
   async function adicionarServico(nome: string) {
-    const campo = $$<HTMLInputElement>("input").filter((i) => [SERV, TAB].includes(i.placeholder))[0];
+    const campo = $$<HTMLInputElement>("input").filter((i) => [UNICA, SERV, TAB].includes(i.placeholder))[0];
     await act(async () => { if (document.activeElement === campo) campo.blur(); });
     await act(async () => { campo.focus(); campo.dispatchEvent(new Event("focus", { bubbles: true })); });
     await esperar();

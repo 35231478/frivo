@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MSG_SEM_CONEXAO_ENVIO, enviarArquivo, prepararArquivo, type OpcoesPreparar } from "@/lib/anexos-enviar";
+import { MSG_SEM_CONEXAO_ENVIO, enviarArquivo, prepararArquivo, type OpcoesPreparar, type Preparado, type ResultadoEnvio } from "@/lib/anexos-enviar";
 import { plural } from "@/lib/texto/plural";
 
 interface Falha { arquivo: File; erro: string; tentar: boolean; campos: Record<string, string> }
@@ -13,17 +13,22 @@ interface Falha { arquivo: File; erro: string; tentar: boolean; campos: Record<s
  * tentado de novo. Sem conexão, os que faltam esperam na lista e saem sozinhos quando ela volta.
  * `aoEnviar` recebe a resposta da rota a cada arquivo gravado.
  */
-export function useEnvioAnexos<T = any>({ url, preparar, aoEnviar, aoTerminar, vagas }: {
-  url: string; preparar?: OpcoesPreparar; aoEnviar: (dados: T, arquivo: File) => void; aoTerminar?: (enviados: number) => void;
+export function useEnvioAnexos<T = any>({ url, preparar, conferir, mandar, aoEnviar, aoTerminar, vagas }: {
+  url: string; preparar?: OpcoesPreparar;
+  /** No lugar do preparo comum: a tela com limite próprio (vídeo e documento grande da OS) */
+  conferir?: (arquivo: File) => Promise<Preparado>;
+  /** No lugar do envio num pedido só: em partes, com o andamento em % */
+  mandar?: (arquivo: File, andamento: (porcento: number) => void) => Promise<ResultadoEnvio>;
+  aoEnviar: (dados: T, arquivo: File) => void; aoTerminar?: (enviados: number) => void;
   /** Quantos ainda cabem (sem valor, sem limite) */
   vagas?: { restam: number; maximo: number };
 }) {
-  const [progresso, setProgresso] = useState<{ feito: number; total: number } | null>(null);
+  const [progresso, setProgresso] = useState<{ feito: number; total: number; nome?: string; porcento?: number } | null>(null);
   const [falhas, setFalhas] = useState<Falha[]>([]);
   const [repetidos, setRepetidos] = useState<string[]>([]);
   const ocupado = useRef(false);
-  const atual = useRef({ url, preparar, aoEnviar, aoTerminar, vagas });
-  atual.current = { url, preparar, aoEnviar, aoTerminar, vagas };
+  const atual = useRef({ url, preparar, conferir, mandar, aoEnviar, aoTerminar, vagas });
+  atual.current = { url, preparar, conferir, mandar, aoEnviar, aoTerminar, vagas };
 
   const rodar = useCallback(async (itens: { arquivo: File; campos: Record<string, string>; pronto?: boolean }[]) => {
     if (ocupado.current || !itens.length) return;
@@ -39,10 +44,13 @@ export function useEnvioAnexos<T = any>({ url, preparar, aoEnviar, aoTerminar, v
         } else if (semRede) {
           ruins.push({ arquivo, campos, tentar: true, erro: MSG_SEM_CONEXAO_ENVIO });
         } else {
-          const p = await prepararArquivo(arquivo, atual.current.preparar);
+          const { conferir, mandar } = atual.current;
+          const p = conferir ? await conferir(arquivo) : await prepararArquivo(arquivo, atual.current.preparar);
           if (!p.ok) ruins.push({ arquivo, campos, tentar: false, erro: p.erro });
           else {
-            const r = await enviarArquivo<any>(atual.current.url, p.arquivo, campos);
+            const r = mandar
+              ? await mandar(p.arquivo, (porcento) => setProgresso({ feito: i, total: itens.length, nome: p.arquivo.name, porcento }))
+              : await enviarArquivo<any>(atual.current.url, p.arquivo, campos);
             if (!r.ok) {
               ruins.push({ arquivo, campos, tentar: r.tentarDeNovo, erro: r.erro });
               semRede = r.erro === MSG_SEM_CONEXAO_ENVIO && typeof navigator !== "undefined" && navigator.onLine === false;
@@ -84,6 +92,17 @@ export function useEnvioAnexos<T = any>({ url, preparar, aoEnviar, aoTerminar, v
 /** O andamento, os que já estavam anexados e os que não foram, com o motivo de cada um */
 export function SituacaoDoEnvio({ envio }: { envio: ReturnType<typeof useEnvioAnexos> }) {
   const { progresso, falhas, repetidos } = envio;
+  if (progresso?.porcento !== undefined) {
+    const { nome, porcento, feito, total } = progresso;
+    return (
+      <div role="status" data-envio-anexo>
+        <p className="flex gap-1 text-sm text-ink"><span className="truncate">Enviando {nome}</span><span className="shrink-0">: {porcento}%{total > 1 && ` (${feito + 1} de ${total})`}</span></p>
+        <div className="mt-1 h-2 rounded-full bg-surface-page overflow-hidden" role="progressbar" aria-label="Envio do anexo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcento}>
+          <div className="h-full bg-acento transition-all" style={{ width: `${porcento}%` }} />
+        </div>
+      </div>
+    );
+  }
   if (progresso) {
     return progresso.total > 1 ? (
       <p className="flex items-center gap-2 text-sm text-ink-muted" role="status" data-envio-andamento>

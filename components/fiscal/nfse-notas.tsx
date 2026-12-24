@@ -1,5 +1,6 @@
 "use client";
 
+import { servicosVendidos } from "@/lib/servicos/tipo";
 import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ import { toast } from "@/components/ui/avisos";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -101,9 +103,9 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
     try {
       const r = await fetch(`/api/fiscal/notas?${query}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d?.notas)) { setErro(d?.erro ?? "Não foi possível carregar as notas."); return; }
+      if (!r.ok || !Array.isArray(d?.notas)) { setErro(d?.erro ?? "Não foi possível carregar as notas. Tente de novo."); return; }
       setDados(d); setErro("");
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [query]);
   useEffect(() => { void carregar(); }, [carregar]);
   // A situação de alguma nota mudou depois de aberta a tela (autorizada, rejeitada, emitida): a situação, a linha do tempo e
@@ -141,8 +143,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
     if (manual) setAtualizando(id);
     try {
       const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
-      if (!r.ok && manual) setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível consultar o PlugNotas.");
-    } catch { if (manual) setErro("Erro de conexão."); } finally {
+      if (!r.ok && manual) setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível consultar o PlugNotas. Tente de novo.");
+    } catch { if (manual) setErro("Sem conexão. Tente de novo."); } finally {
       if (manual) { setAtualizando(null); setRodadas(0); }
       await carregar();
     }
@@ -162,7 +164,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
 
   if (!dados) {
     return erro
-      ? <p className="text-sm text-atrasado-texto">{erro}</p>
+      ? <ErroAoCarregar compacto oque="as notas" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
       : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando notas…</p>;
   }
 
@@ -187,7 +189,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
             : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
         </p>
       )}
-      {dados.medicaoId && dados.notas.length === 0 && <p className="text-sm text-ink-muted">Nenhuma nota emitida ainda.</p>}
+      {dados.medicaoId && dados.notas.length === 0 && <PrimeiraVez compacto frase="Nenhuma nota emitida." />}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
       )}
@@ -289,10 +291,10 @@ export function EnviarNotaPorEmailModal({ notaId, onFechar }: { notaId: string; 
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar os e-mails."); setEmails([]); return; }
+        if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar os e-mails. Tente de novo."); setEmails([]); return; }
         setEmails(Array.isArray(d?.emails) ? d.emails : []);
       })
-      .catch(() => { if (vivo) { setErro("Erro de conexão."); setEmails([]); } });
+      .catch(() => { if (vivo) { setErro("Sem conexão. Tente de novo."); setEmails([]); } });
     return () => { vivo = false; };
   }, [notaId]);
 
@@ -304,10 +306,10 @@ export function EnviarNotaPorEmailModal({ notaId, onFechar }: { notaId: string; 
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emails }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível enviar o e-mail."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível enviar o e-mail. Tente de novo."); return; }
       toast(`Nota enviada para ${emails.length === 1 ? emails[0] : `${emails.length} e-mails`}.`);
       onFechar();
-    } catch { setErro("Erro de conexão: o e-mail não saiu."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão: o e-mail não saiu. Tente de novo."); } finally { setEnviando(false); }
   }
 
   return (
@@ -353,7 +355,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
     try {
       const r = await fetch(`/api/fiscal/notas?medicaoId=${encodeURIComponent(medicaoId)}&previa=1`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.previa) { setErro(d?.erro ?? "Não foi possível preparar a emissão."); return; }
+      if (!r.ok || !d?.previa) { setErro(d?.erro ?? "Não foi possível preparar a emissão. Tente de novo."); return; }
       setPrevia(d.previa); setErro("");
       setRascunho(d.rascunho ?? null);
       // Ao abrir, o texto do rascunho entra no lugar do sugerido (uma vez: recarregar não apaga o que foi digitado)
@@ -362,7 +364,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         if (d.rascunho?.discriminacoes) setDisc(d.rascunho.discriminacoes);
         setEmails(d.rascunho?.emails?.length ? d.rascunho.emails : (d.previa.tomador?.emails ?? []));
       }
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [medicaoId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -373,9 +375,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const r = await fetch("/api/fiscal/notas/vincular-servico", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ medicaoId, itemId, servicoId }),
       });
-      if (!r.ok) setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível ligar o serviço.");
+      if (!r.ok) setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível ligar o serviço. Tente de novo.");
       await carregar();
-    } catch { setErro("Erro de conexão."); } finally { setVinculando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setVinculando(null); }
   }
 
   async function salvarRascunho() {
@@ -387,20 +389,20 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ medicaoId, discriminacoes, emails }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar o rascunho."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar o rascunho. Tente de novo."); return; }
       setRascunho(d.rascunho ?? null);
       toast("Rascunho salvo. A nota só vai à prefeitura no Emitir.");
-    } catch { setErro("Erro de conexão: o rascunho não foi salvo."); } finally { setSalvandoRascunho(false); }
+    } catch { setErro("Sem conexão: o rascunho não foi salvo. Tente de novo."); } finally { setSalvandoRascunho(false); }
   }
 
   async function descartarRascunho() {
     setSalvandoRascunho(true); setErro("");
     try {
       const r = await fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(medicaoId)}`, { method: "DELETE" });
-      if (!r.ok) { setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível descartar o rascunho."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível descartar o rascunho. Tente de novo."); return; }
       setRascunho(null); setDisc({}); setEmails(previa?.tomador.emails ?? []);
       toast("Rascunho descartado: voltou o texto sugerido.");
-    } catch { setErro("Erro de conexão."); } finally { setSalvandoRascunho(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvandoRascunho(false); }
   }
 
   async function emitir() {
@@ -414,9 +416,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       });
       const d = await r.json().catch(() => null);
       if (r.ok) { onEmitido(); return; }
-      setErro(d?.erro ?? "Não foi possível emitir.");
+      setErro(d?.erro ?? "Não foi possível emitir. Tente de novo.");
       if (d?.pendencias) setPrevia((p) => (p ? { ...p, pendencias: d.pendencias } : p));
-    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   const n = previa?.grupos.length ?? 0;
@@ -430,7 +432,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   return (
     <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="2xl">
       {!previa ? (
-        erro ? <p className="text-sm text-atrasado-texto">{erro}</p> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
+        erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
+          : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
         <div className="space-y-4" data-emitir-nfse>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
@@ -460,7 +463,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   {previa.itensSemServico.map((it) => (
                     <div key={it.id} className="grid sm:grid-cols-[1fr_16rem] gap-2 items-center" data-item-sem-servico={it.id}>
                       <span className="text-sm text-ink">{it.descricao} <span className="text-ink-muted">· {formatarMoeda(it.valorTotal)}</span></span>
-                      <SeletorCadastro entidade="servicos" semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />
+                      <SeletorCadastro entidade="servicos" filtrar={servicosVendidos} semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />
                     </div>
                   ))}
                 </div>

@@ -61,26 +61,65 @@ const CLIENTE: any = {
 };
 
 describe("IN-10: telefone, celular e e-mail do cadastro", () => {
-  it("a consulta mostra os três no bloco Dados do cliente, formatados", async () => {
+  const naGeral = (c: string) => $(`[data-campo-cliente="${c}"]`) as HTMLInputElement | null;
+
+  it("a Geral mostra os três no bloco Dados do cliente, formatados e editáveis ali, como no Field (linha 112)", async () => {
     await montar({ initialData: CLIENTE, consulta: true });
-    const bloco = $("[data-dados-cliente-field]")!;
-    expect(txt($('[data-campo-cliente="telefone"]', bloco))).toBe("(62) 3333-4444");
-    expect(txt($('[data-campo-cliente="celular"]', bloco))).toBe("(62) 98888-7777");
-    expect(txt($('[data-campo-cliente="email"]', bloco))).toBe("recepcao@clinica.exemplo");
-    // na consulta é texto, não campo
-    expect(campo("telefone")).toBeNull();
+    expect(naGeral("telefone")!.value).toBe("(62) 3333-4444");
+    expect(naGeral("celular")!.value).toBe("(62) 98888-7777");
+    expect(naGeral("email")!.value).toBe("recepcao@clinica.exemplo");
+    expect(naGeral("nome")!.value).toBe("Clínica Fictícia");
+    expect(naGeral("cpfCnpj")!.value).toBe("11.222.333/0001-81");
+    // sem mudança, nada para salvar
+    expect($("[data-salvar-geral]")).toBeNull();
   });
 
-  it("sem os dados, o traço; número fora do padrão aparece como foi gravado", async () => {
+  it("sem os dados, o campo vazio; número fora do padrão aparece como foi gravado", async () => {
     await montar({ initialData: { ...CLIENTE, telefone: "0800 123", celular: null, email: "" }, consulta: true });
-    expect(txt($('[data-campo-cliente="telefone"]'))).toBe("0800 123");
-    expect(txt($('[data-campo-cliente="celular"]'))).toBe("—");
-    expect(txt($('[data-campo-cliente="email"]'))).toBe("—");
+    expect([naGeral("telefone")!.value, naGeral("celular")!.value, naGeral("email")!.value]).toEqual(["0800 123", "", ""]);
   });
 
-  it("a edição traz os três em Dados (Identificação), já preenchidos, e o salvar manda o que mudou", async () => {
+  it("mudou: Cancelar volta como estava; Salvar manda só o que mudou, com o nome no fantasia (a razão social não muda)", async () => {
+    await montar({ initialData: CLIENTE, consulta: true });
+    await digitar(naGeral("nome"), "Clínica Nova");
+    await clicar($$("button", $("[data-salvar-geral]")!).find((b) => txt(b) === "Cancelar"));
+    expect(naGeral("nome")!.value).toBe("Clínica Fictícia");
+    await digitar(naGeral("nome"), "Clínica Nova");
+    await digitar(naGeral("telefone"), "(62) 3333-5555");
+    await clicar($$("button", $("[data-salvar-geral]")!).find((b) => txt(b) === "Salvar"));
+    expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ metodo: "PATCH", url: "/api/clientes/cl1", corpo: { telefone: "(62) 3333-5555", nomeFantasia: "Clínica Nova" } }]);
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    expect($("[data-salvar-geral]")).toBeNull();
+  });
+
+  it("documento errado: a mensagem fica no campo e nada é enviado", async () => {
+    await montar({ initialData: CLIENTE, consulta: true });
+    await digitar(naGeral("cpfCnpj"), "11.222.333/0001-00");
+    await clicar($$("button", $("[data-salvar-geral]")!).find((b) => txt(b) === "Salvar"));
+    expect(txt($("[data-campos-geral] [data-erro-campo]"))).toContain("CNPJ");
+    expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(false);
+  });
+
+  it("sem a permissão de editar, os dados são texto, sem caixa de campo", async () => {
+    await montar({ initialData: { ...CLIENTE, celular: null }, consulta: true }, montarPermissoes({ clientes: ["visualizar"] }));
+    expect($("[data-texto-geral]")).toBeTruthy();
+    expect(txt($('[data-campo-cliente="telefone"]'))).toBe("(62) 3333-4444");
+    expect(txt($('[data-campo-cliente="celular"]'))).toBe("—");
+    expect($("[data-campos-geral]")).toBeNull();
+  });
+
+  it("nome, documento e endereço aparecem uma vez só (linha 113)", async () => {
+    const end = { numero: "10", complemento: null, bairro: "Centro", cidade: "Goiânia", estado: "GO", cep: "74000000" };
+    await montar({ initialData: { ...CLIENTE, endereco: "Rua A", ...end, unidades: [{ id: "u1", nome: "Matriz", principal: true, ativo: true, logradouro: "Rua A", ...end }] }, consulta: true });
+    expect(txt(caixa)).not.toContain("11.222.333/0001-81");
+    expect($('[data-ficha-secao="endereco"]')).toBeNull();
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("Clínica Fictícia Ltda · Goiânia/GO");
+    expect(txt(caixa).split("Clínica Fictícia Ltda").length - 1).toBe(1);
+  });
+
+  it("a edição traz os três em Dados gerais, já preenchidos, e o salvar manda o que mudou", async () => {
     await montar({ initialData: CLIENTE });
-    expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="geral"]')!.getAttribute("aria-expanded")).toBe("true");
     const painel = $('[data-aba-painel="geral"] [data-contato-do-cadastro]')!;
     expect(painel).toBeTruthy();
     expect($$("label", painel).map(txt)).toEqual(["Telefone", "Celular", "E-mail"]);
@@ -130,7 +169,8 @@ describe("IN-11: um Editar só na ficha", () => {
     expect(editar[0].closest("[data-cabecalho-cliente]")).toBeTruthy();
     expect(editar[0].getAttribute("href")).toBe("/clientes/cl1/editar");
     expect($("[data-editar-dados-cliente]")).toBeNull();
-    expect($$("a", $("[data-dados-cliente-field]")!).length).toBe(0);
+    // os únicos links do bloco são os do telefone (ligar ou WhatsApp)
+    expect($$("a", $("[data-dados-cliente-field]")!).every((a) => /^tel:|wa\.me|whatsapp/.test(a.getAttribute("href") ?? ""))).toBe(true);
   });
 
   it("sem permissão de editar, nenhum Editar", async () => {
@@ -165,7 +205,7 @@ describe("IN-20: Inativo e a aba Histórico", () => {
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: CLIENTE, abaInicial: "atendimento" });
-    expect($('[data-aba="historico"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="historico"]')!.getAttribute("aria-expanded")).toBe("true");
     expect($('[data-aba="atendimento"]')).toBeNull();
   });
 });

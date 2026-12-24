@@ -92,8 +92,9 @@ export async function clienteTemContratoAtivo(empresaId: string, clienteId: stri
 }
 
 /** Confere local, equipamentos e serviço: tudo do cliente e da empresa. Devolve o que gravar ou a falha */
-async function conferir(empresaId: string, clienteId: string, e: RetornoEntrada, hoje: string) {
-  if (e.dataPrevista < hoje) return falha(400, MSG_DATA_PASSADA, "dataPrevista");
+async function conferir(empresaId: string, clienteId: string, e: RetornoEntrada, hoje: string, dataGravada?: string | null) {
+  // Editar um retorno vencido sem mexer na data (a observação, o local) não obriga a adiar
+  if (e.dataPrevista < hoje && e.dataPrevista !== dataGravada) return falha(400, MSG_DATA_PASSADA, "dataPrevista");
   const unidadeId = e.unidadeId || null;
   if (unidadeId) {
     const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } });
@@ -129,7 +130,7 @@ export async function valorDaUltimaVisita(empresaId: string, clienteId: string, 
 export async function criarRetorno(autor: Autor, clienteId: string, e: RetornoEntrada, hoje = hojeISO()): Promise<Falha | { ok: true; retorno: RetornoDaTela }> {
   const { empresaId } = autor;
   const cliente = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } });
-  if (!cliente) return falha(404, "Cliente não encontrado.");
+  if (!cliente) return falha(404, "Cliente não encontrado. Atualize a página.");
   if (await clienteTemContratoAtivo(empresaId, clienteId)) return falha(409, MSG_CLIENTE_COM_CONTRATO);
   const c = await conferir(empresaId, clienteId, e, hoje);
   if (!c.ok) return c;
@@ -146,7 +147,7 @@ export async function criarRetorno(autor: Autor, clienteId: string, e: RetornoEn
 }
 
 async function doCliente(empresaId: string, clienteId: string, id: string) {
-  return prisma.retornoProgramado.findFirst({ where: { id, empresaId, clienteId }, select: { id: true, situacao: true } });
+  return prisma.retornoProgramado.findFirst({ where: { id, empresaId, clienteId }, select: { id: true, situacao: true, dataPrevista: true } });
 }
 
 /** Edita o retorno em aberto (o fechado é histórico: cria-se um novo) */
@@ -155,9 +156,12 @@ export async function editarRetorno(autor: Autor, clienteId: string, id: string,
   const atual = await doCliente(empresaId, clienteId, id);
   if (!atual) return falha(404, MSG_RETORNO_NAO_ENCONTRADO);
   if (!retornoEmAberto(atual.situacao)) return falha(409, MSG_RETORNO_FECHADO);
-  const c = await conferir(empresaId, clienteId, e, hoje);
+  const c = await conferir(empresaId, clienteId, e, hoje, dataISO(atual.dataPrevista));
   if (!c.ok) return c;
   const r = await prisma.$transaction(async (tx) => {
+    // Trava a linha: quem confirmou, adiou ou desistiu no mesmo instante vale, e o fechado não muda
+    const [linha] = await tx.$queryRaw<{ situacao: string }[]>`SELECT "situacao" FROM "retornos_programados" WHERE "id" = ${id} FOR UPDATE`;
+    if (!linha || !retornoEmAberto(linha.situacao)) return null;
     await tx.retornoProgramadoEquipamento.deleteMany({ where: { retornoId: id } });
     return tx.retornoProgramado.update({
       where: { id },
@@ -168,6 +172,7 @@ export async function editarRetorno(autor: Autor, clienteId: string, id: string,
       select: SELECAO,
     });
   });
+  if (!r) return falha(409, MSG_RETORNO_FECHADO);
   return { ok: true, retorno: paraTela(r) };
 }
 

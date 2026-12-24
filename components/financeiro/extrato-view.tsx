@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
+import { LINHA_VENCIDA, CARTAO_VENCIDO, Vencimento } from "@/components/financeiro/linha-conta";
+import { situacaoNaTela, statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
@@ -19,7 +20,7 @@ import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/finan
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaResumo } from "@/components/listagem/faixa-resumo";
-import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, textoIntervalo, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { InputData } from "@/components/ui/input-data";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -48,6 +49,9 @@ import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { SemResultado } from "@/components/ui/sem-dado";
+import { MovimentacoesPorDia } from "@/components/financeiro/conciliacao/movimentacoes-por-dia";
+import type { CartaoDia } from "@/lib/financeiro/movimentacoes-dia";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -57,6 +61,8 @@ export type LinhaExtratoTela = Pick<LinhaExtrato,
   rateio: LinhaExtrato["rateio"];
   /** Obrigatório pelo mesmo motivo: sem ele a linha filtrada mostraria o valor cheio, e o total, a parte */
   parte: LinhaExtrato["parte"];
+  /** Conta em aberto cujo dia da linha é a data de previsão: o vencimento ("AAAA-MM-DD"), quando é outro */
+  vencimento?: string;
 };
 
 export interface FiltrosExtratoTela {
@@ -95,15 +101,34 @@ export interface ExtratoViewProps {
    * A aba Movimentações do detalhe da conta (Parte 6): o mesmo extrato, travado nesta conta. O título, o período e o
    * filtro de conta ficam no topo do detalhe
    */
-  contaTravada?: { id: string };
+  contaTravada?: {
+    id: string;
+    /** Por dia, como no Conta Azul (o Frivo e o banco lado a lado), ou a Lista de sempre, com as ações em lote */
+    ver?: "dias" | "lista";
+    /** Os cartões de cada dia (só com `ver` = dias) */
+    dias?: CartaoDia<LinhaExtratoTela>[];
+    /** Já importou extrato: há o lado do banco */
+    comBanco?: boolean;
+    hrefPendentes?: string | null;
+  };
+}
+
+/** O lançamento vencido: a mesma regra das listas de receber e pagar */
+const vencida = (l: Pick<LinhaExtratoTela, "dia" | "vencimento">) => statusVisualPagar("PENDENTE", l.vencimento ?? l.dia);
+/** O dia da linha; na conta com data de previsão, também o vencimento; na vencida, há quantos dias, como nas listas */
+function DiaDaLinha({ l }: { l: Pick<LinhaExtratoTela, "dia" | "vencimento" | "situacao"> }) {
+  const previsto = !!l.vencimento && l.vencimento !== l.dia;
+  const dia = l.situacao === "VENCIDO" ? <Vencimento data={l.dia} sv={vencida(l)} /> : formatarData(l.dia);
+  if (!previsto) return <>{dia}</>;
+  return <span title="Data de previsão" data-dia-previsto>{dia}<span className="block text-[11px] leading-tight" data-vencimento-linha>Vencimento {formatarData(l.vencimento)}</span></span>;
 }
 
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
-function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
+function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo" | "vencimento">) {
   if (l.situacao === "SALDO_INICIAL") return null;
   if (l.situacao === "RECEBIDO") return statusVisualReceber("RECEBIDO", null);
   if (l.situacao === "PAGO") return statusVisualPagar("PAGO_TOTAL", null);
-  if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.dia);
+  if (l.situacao === "VENCIDO") return situacaoNaTela(vencida(l));
   if (l.situacao === "TRANSFERIDO") return { label: ROTULO_SITUACAO_EXTRATO.TRANSFERIDO, classe: "bg-acento-claro text-acento" };
   return { label: ROTULO_SITUACAO_EXTRATO.EM_ABERTO, classe: "bg-atencao-claro text-atencao-texto" };
 }
@@ -181,10 +206,6 @@ function ExtratoTela(p: ExtratoViewProps) {
   const nomeCentro = (id: string | null) => (id ? centros.find((c) => c.id === id)?.nome ?? "" : "");
   const hrefLinha = (l: LinhaExtratoTela) =>
     !l.href ? undefined : l.tipo === "ENTRADA" ? (p.podeReceber ? l.href : undefined) : (p.podeVerPagar ? l.href : undefined);
-  const sel = (k: keyof FiltrosExtratoTela) => ({
-    value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
-    className: inputFiltro(filtros[k]), "data-filtro": k,
-  });
   const valorCls = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
   const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l));
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
@@ -204,12 +225,13 @@ function ExtratoTela(p: ExtratoViewProps) {
   async function excluirTransferencia(id: string) {
     if (!(await confirmar({ titulo: "Excluir transferência?", mensagem: "Ela sai do saldo das duas contas.", perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
     const res = await fetch(`/api/financeiro/transferencias/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a transferência.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a transferência. Tente de novo.", "erro"); return; }
     toast("Transferência excluída.");
     router.refresh();
   }
   // Desfazer conciliação (Parte 7): a janela com as 3 opções do Conta Azul (só desfazer, voltar para em aberto, excluir)
   const desfazerConciliacao = (l: Pick<LinhaExtratoTela, "id">) => setDesfazer(l.id);
+  const porDia = p.contaTravada?.ver === "dias" ? p.contaTravada.dias ?? [] : null;
   // As ações da linha, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1). Transferência:
   // editar e excluir a transferência. Receita e despesa: Editar, Desfazer conciliação, Ver comprovante, Ver detalhes,
   // Clonar e Excluir lançamento, cada uma no fluxo que já existe (lib/financeiro/extrato-acoes)
@@ -262,6 +284,17 @@ function ExtratoTela(p: ExtratoViewProps) {
     );
   };
 
+  /** O lançamento conciliado que é de outro período (Movimentações por dia): daqui, só dá para desfazer */
+  const AcoesDeFora = ({ id }: { id: string }) => (somenteLeitura ? null : (
+    <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
+      {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); desfazerConciliacao({ id }); }}>Desfazer conciliação</ItemMenu>}
+    </MenuAcoes>
+  ));
+  const aoAbrirLinha = (l: LinhaExtratoTela) => {
+    const idT = idTransferencia(l), noPainel = contaNoPainel(l);
+    return idT ? (somenteLeitura ? undefined : () => setTransferencia(idT)) : noPainel ? () => abrirNoPainel(noPainel) : undefined;
+  };
+
   const Situacao = ({ l }: { l: LinhaExtratoTela }) => {
     const s = selo(l);
     if (!s) return <span className="text-ink-subtle">{ROTULO_SITUACAO_EXTRATO.SALDO_INICIAL}</span>;
@@ -280,6 +313,10 @@ function ExtratoTela(p: ExtratoViewProps) {
   const comFiltro = Object.values(filtros).some((v) => !!v);
   // De / até de uma data (Baixa, Data de cadastro, Previsão) e de um valor (Valor em aberto, Valor pago/recebido),
   // cada ponta no seu parâmetro
+  const sel = (k: keyof FiltrosExtratoTela) => ({
+    value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
+    className: inputFiltro(filtros[k]), "data-filtro": k,
+  });
   const datas = (de: "baixaDe" | "cadDe" | "prevDe" | "vencOrigDe", ate: "baixaAte" | "cadAte" | "prevAte" | "vencOrigAte", rotulo: string) => (
     <div className="flex gap-2" data-filtro={de}>
       <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
@@ -292,10 +329,73 @@ function ExtratoTela(p: ExtratoViewProps) {
       <FiltroTextoUrl param={max} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: até`} />
     </div>
   );
+  const filtrosDoMenu: FiltroDef[] = [
+    // Em ordem alfabética, como os do Conta Azul (Baixa, Categoria… Tipo, Valor em aberto, Valor pago/recebido).
+    // O "Vencimento original" do CA não entra: o Frivo não guarda o vencimento de antes de uma alteração
+    { id: "baixa", label: "Baixa", params: ["baixaDe", "baixaAte"], etiqueta: () => textoIntervalo("Baixa", filtros.baixaDe, filtros.baixaAte, formatarData), render: () => datas("baixaDe", "baixaAte", "Baixa") },
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+      <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+        opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+    ) },
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+      <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+        opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], etiqueta: () => textoEtiqueta("Cliente/Fornecedor", filtros.pessoa), render: () => (
+      <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
+        opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
+    ) },
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, formatarData), render: () => datas("cadDe", "cadAte", "Data de cadastro") },
+    { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
+      <select {...sel("forma")} aria-label="Forma de pagamento">
+        <option value="">Todas</option>
+        {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_EXTRATO[filtros.origem as keyof typeof ROTULO_ORIGEM_EXTRATO]), render: () => (
+      <select {...sel("origem")} aria-label="Origem do lançamento">
+        <option value="">Todas</option>
+        {ORIGENS_EXTRATO.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_EXTRATO[o]}</option>)}
+      </select>
+    ) },
+    { id: "previsao", label: "Previsão de pagamento/recebimento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de pagamento/recebimento", filtros.prevDe, filtros.prevAte, formatarData), render: () => datas("prevDe", "prevAte", "Previsão de pagamento/recebimento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", ROTULO_RECORRENCIA_EXTRATO[filtros.recorrencia as keyof typeof ROTULO_RECORRENCIA_EXTRATO]), render: () => (
+      <select {...sel("recorrencia")} aria-label="Recorrência">
+        <option value="">Todas</option>
+        {Object.entries(ROTULO_RECORRENCIA_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", SITUACOES.find((s) => s.v === filtros.situacao)?.l), render: () => (
+      <select {...sel("situacao")} aria-label="Situação">
+        <option value="">Todas</option>
+        {SITUACOES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+      </select>
+    ) },
+    { id: "conciliacao", label: "Situação da conciliação", params: ["conciliacao"], etiqueta: () => textoEtiqueta("Situação da conciliação", SITUACOES_CONCILIACAO.find((s) => s.v === filtros.conciliacao)?.l), render: () => (
+      <select value={filtros.conciliacao ?? ""} onChange={(e) => navegar({ conciliacao: e.target.value || null })} className={inputFiltro(filtros.conciliacao ?? "")} data-filtro="conciliacao" aria-label="Situação da conciliação">
+        <option value="">Todas</option>
+        {SITUACOES_CONCILIACAO.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+      </select>
+    ) },
+    { id: "agendamento", label: "Situação do agendamento", params: ["agendamento"], etiqueta: () => textoEtiqueta("Situação do agendamento", ROTULO_AGENDAMENTO_EXTRATO[filtros.agendamento as keyof typeof ROTULO_AGENDAMENTO_EXTRATO]), render: () => (
+      <select {...sel("agendamento")} aria-label="Situação do agendamento">
+        <option value="">Todas</option>
+        {Object.entries(ROTULO_AGENDAMENTO_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => textoEtiqueta("Tipo", ROTULO_TIPO_EXTRATO[filtros.tipo as keyof typeof ROTULO_TIPO_EXTRATO]), render: () => (
+      <select {...sel("tipo")} aria-label="Tipo">
+        <option value="">Todos</option>
+        {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
+      </select>
+    ) },
+    { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], etiqueta: () => textoIntervalo("Valor em aberto", filtros.abertoMin, filtros.abertoMax, (v) => formatarMoeda(Number(v))), render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
+    { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], etiqueta: () => textoIntervalo("Valor pago/recebido", filtros.pagoMin, filtros.pagoMax, (v) => formatarMoeda(Number(v))), render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
+    // O 16º do CA: o vencimento de antes da primeira troca (a conta que nunca mudou vale pelo próprio vencimento)
+    { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], etiqueta: () => textoIntervalo("Vencimento original", filtros.vencOrigDe, filtros.vencOrigAte, formatarData), render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
+  ];
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
-    </div>
+    comFiltro ? <SemResultado filtros={["tipo"]} periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
   );
 
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
@@ -338,10 +438,10 @@ function ExtratoTela(p: ExtratoViewProps) {
           </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
-          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a importação de
-              receitas do Contas a receber (o mesmo assistente, voltando para cá); o "Com ajuda da IA" ainda não existe.
-              Lançar receita é a permissão do Nova receita */}
-          {p.podeReceber && !somenteLeitura && (
+          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a planilha
+              única de receitas e despesas (voltando para cá); o "Com ajuda da IA" ainda não existe. Entra quem lança um dos
+              dois lados */}
+          {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
             <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
@@ -356,71 +456,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
-        filtros={[
-          // Em ordem alfabética, como os do Conta Azul (Baixa, Categoria… Tipo, Valor em aberto, Valor pago/recebido).
-          // O "Vencimento original" do CA não entra: o Frivo não guarda o vencimento de antes de uma alteração
-          { id: "baixa", label: "Baixa", params: ["baixaDe", "baixaAte"], render: () => datas("baixaDe", "baixaAte", "Baixa") },
-          { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-            <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-              opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
-          ) },
-          { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
-            <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-              opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-          ) },
-          { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
-            <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
-              opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
-          ) },
-          { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => datas("cadDe", "cadAte", "Data de cadastro") },
-          { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
-            <select {...sel("forma")} aria-label="Forma de pagamento">
-              <option value="">Todas</option>
-              {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          ) },
-          { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
-            <select {...sel("origem")} aria-label="Origem do lançamento">
-              <option value="">Todas</option>
-              {ORIGENS_EXTRATO.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_EXTRATO[o]}</option>)}
-            </select>
-          ) },
-          { id: "previsao", label: "Previsão de pagamento/recebimento", params: ["prevDe", "prevAte"], render: () => datas("prevDe", "prevAte", "Previsão de pagamento/recebimento") },
-          { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
-            <select {...sel("recorrencia")} aria-label="Recorrência">
-              <option value="">Todas</option>
-              {Object.entries(ROTULO_RECORRENCIA_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          ) },
-          { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select {...sel("situacao")} aria-label="Situação">
-              <option value="">Todas</option>
-              {SITUACOES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-            </select>
-          ) },
-          { id: "conciliacao", label: "Situação da conciliação", params: ["conciliacao"], render: () => (
-            <select value={filtros.conciliacao ?? ""} onChange={(e) => navegar({ conciliacao: e.target.value || null })} className={inputFiltro(filtros.conciliacao ?? "")} data-filtro="conciliacao" aria-label="Situação da conciliação">
-              <option value="">Todas</option>
-              {SITUACOES_CONCILIACAO.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-            </select>
-          ) },
-          { id: "agendamento", label: "Situação do agendamento", params: ["agendamento"], render: () => (
-            <select {...sel("agendamento")} aria-label="Situação do agendamento">
-              <option value="">Todas</option>
-              {Object.entries(ROTULO_AGENDAMENTO_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          ) },
-          { id: "tipo", label: "Tipo", params: ["tipo"], render: () => (
-            <select {...sel("tipo")} aria-label="Tipo">
-              <option value="">Todos</option>
-              {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
-            </select>
-          ) },
-          { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
-          { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
-          // O 16º do CA: o vencimento de antes da primeira troca (a conta que nunca mudou vale pelo próprio vencimento)
-          { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
-        ]}
+        filtros={filtrosDoMenu}
       />
 
       {/* O Total do período fica marcado sem filtro; clicar nele tira o filtro (como no Contas a receber) */}
@@ -433,7 +469,20 @@ function ExtratoTela(p: ExtratoViewProps) {
             dica: c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}. Com busca ou filtro, só os lançamentos filtrados.` : undefined };
         })} />
 
-      <div className="card overflow-hidden">
+      {travada && p.contaTravada?.ver && (
+        <div className="flex justify-end" role="group" aria-label="Como ver as movimentações" data-ver-movimentacoes={p.contaTravada.ver}>
+          {([["dias", "Por dia"], ["lista", "Lista"]] as const).map(([v, r]) => (
+            <button key={v} type="button" onClick={() => navegar({ ver: v })} aria-pressed={p.contaTravada?.ver === v} data-ver={v}
+              className={cn("px-3 py-1.5 text-sm font-medium border first:rounded-l-lg last:rounded-r-lg last:-ml-px", p.contaTravada?.ver === v ? "relative border-primary-600 bg-primary-50 text-primary-700" : "border-surface-border bg-white text-ink-muted hover:bg-surface-alt")}>{r}</button>
+          ))}
+        </div>
+      )}
+      {porDia && (
+        <MovimentacoesPorDia dias={porDia} comBanco={!!p.contaTravada?.comBanco} hrefPendentes={p.contaTravada?.hrefPendentes ?? null} vazio={<Vazio />}
+          resumo={(l) => <Resumo l={l} />} aoAbrir={aoAbrirLinha}
+          acoes={(l) => <AcoesComBotao>{"origem" in l ? <Acoes l={l} /> : <AcoesDeFora id={l.id} />}</AcoesComBotao>} />
+      )}
+      {!porDia && <div className="card overflow-hidden">
         {linhas.length === 0 ? <Vazio /> : (
           <TabelaPro
             tela="extrato"
@@ -469,7 +518,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   const corpo = (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-ink-muted tabular-nums">{formatarData(l.dia)}</span>
+                        <span className="text-xs text-ink-muted tabular-nums"><DiaDaLinha l={l} /></span>
                         <Situacao l={l} />
                       </div>
                       <Resumo l={l} />
@@ -480,7 +529,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                     </>
                   );
                   return (
-                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
+                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", l.situacao === "VENCIDO" && CARTAO_VENCIDO, selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
                       {href ? <Link prefetch={false} href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
@@ -495,13 +544,12 @@ function ExtratoTela(p: ExtratoViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: hrefLinha(l),
-              aoAbrir: idTransferencia(l) ? (somenteLeitura ? undefined : () => setTransferencia(idTransferencia(l)))
-                : contaNoPainel(l) ? () => abrirNoPainel(contaNoPainel(l)!) : undefined,
+              aoAbrir: aoAbrirLinha(l),
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
-              classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+              classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? LINHA_VENCIDA : undefined,
               celulas: {
                 sel: selecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
-                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
+                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}><DiaDaLinha l={l} /></span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
                 valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>,
@@ -533,7 +581,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           </div>
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
-      </div>
+      </div>}
 
       {/* Com a barra da seleção na tela, um respiro no fim para o rodapé rolar acima dela */}
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
@@ -563,7 +611,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         )}
       </Modal>
 
-      <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação">
+      <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação" tamanho="grande">
         {desfazer && <DesfazerConciliacao movimento={desfazer} onFechar={(feito) => { setDesfazer(null); if (feito) router.refresh(); }} />}
       </Modal>
       <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">

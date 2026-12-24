@@ -1,6 +1,6 @@
 import type { MedicaoItemInput } from "./validations";
 import { diaCivilUTC, partesBR } from "@/lib/fuso";
-import { round2, totalDoUnitario } from "@/lib/orcamentos/calculo";
+import { round2, totalDaLinhaDaFatura, type LinhaGravada } from "@/lib/orcamentos/calculo";
 
 export interface TotaisMedicao {
   valorTotal: number;
@@ -14,11 +14,11 @@ export interface TotaisMedicao {
  * Aceita desconto em valor (R$) e em percentual; ambos são somados.
  */
 export function calcularTotaisMedicao(
-  itens: MedicaoItemInput[],
+  itens: readonly (Pick<MedicaoItemInput, "quantidade" | "valorUnitario"> & { gravada?: LinhaGravada | null })[],
   descontoValor: number,
   descontoPercent: number,
 ): TotaisMedicao {
-  const valorTotal = round2(itens.reduce((acc, it) => acc + totalDoUnitario(it.quantidade, it.valorUnitario), 0));
+  const valorTotal = round2(itens.reduce((acc, it) => acc + totalDaLinhaDaFatura(it), 0));
 
   const descPercentual = valorTotal * ((Number(descontoPercent) || 0) / 100);
   const desconto = round2(Math.min(valorTotal, (Number(descontoValor) || 0) + descPercentual));

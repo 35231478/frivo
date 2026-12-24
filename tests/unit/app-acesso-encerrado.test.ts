@@ -27,11 +27,11 @@ const guardadas = async (banco: BancoTecnico, chaves: string[]) => (await Promis
 
 describe("app do técnico: acesso encerrado", () => {
   let banco: BancoTecnico;
-  beforeEach(async () => { (globalThis as any).indexedDB = new IDBFactory(); banco = await BancoTecnico.abrir("u1"); await encher(banco); });
+  beforeEach(async () => { (globalThis as any).indexedDB = new IDBFactory(); banco = await BancoTecnico.abrir("u1"); await encher(banco); await banco.fila(); await banco.retratos(); }); // com as cópias já na memória, como no uso
 
   function motor(resposta: () => Response) {
     const pedidos: string[] = [];
-    const m = new MotorSync(banco, { online: () => true, fetch: (async (url: string) => { pedidos.push(url); return url === URL_SESSAO_DO_APP ? resposta() : json({ erro: "Não autorizado" }, 401); }) as any });
+    const m = new MotorSync(banco, { online: () => true, fetch: (async (url: string) => { pedidos.push(url); return url === URL_SESSAO_DO_APP ? resposta() : json({ erro: "Sessão encerrada. Entre de novo." }, 401); }) as any });
     m.aoEncerrar = vi.fn();
     return { m, pedidos };
   }

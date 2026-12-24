@@ -53,6 +53,8 @@ export default async function FinanceiroDashboardPage() {
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
     receber: podeVer("financeiro", "contasReceber") && gravaAqui,
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
+    // Como no Conta Azul, o bloco A receber cria a venda; sem Orçamentos no plano ou no perfil, cria a receita
+    venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui,
   };
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
   // Como o "+ Nova venda" do Conta Azul, em cima do gráfico de vendas (a mesma permissão da tela da Nova fatura)
@@ -79,7 +81,7 @@ export default async function FinanceiroDashboardPage() {
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
       case "receber-pagar": return (
-        <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
+        <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
           // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
           relatorio={
             <Link href="/financeiro/relatorios/relacao-contas" data-relacao-contas
@@ -121,7 +123,7 @@ export default async function FinanceiroDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-7" data-dashboard-blocos>
             {visiveis.map((b) => (
-              <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}`} data-secao={b.id}>{renderizar(b.id)}</div>
+              <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}${b.id === "saldo" ? " max-lg:order-first" : ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
             ))}
           </div>
         )}

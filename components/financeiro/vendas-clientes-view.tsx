@@ -15,6 +15,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
@@ -27,7 +28,7 @@ export interface VendasClientesViewProps {
   minimo: number | null;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const qtd = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
@@ -44,7 +45,7 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-vendas-clientes={p.visao}>
-      <CabecalhoRelatorio icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
+      <CabecalhoRelatorio id="vendas-clientes" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VENDAS_CLIENTES} sub={SUB_VENDAS_CLIENTES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-clientes>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-visao-clientes>
@@ -57,7 +58,7 @@ export function VendasClientesView(p: VendasClientesViewProps) {
           ))}
         </div>
         {maiores ? (
-          <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
+          <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
         ) : (
           <label className="flex flex-col gap-1 text-xs text-ink-muted">
             Sem comprar há mais de
@@ -89,7 +90,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
         <CartaoResumo rotulo="Ticket médio" valor={valor(total.ticket)} sub="por venda" data-cartao-vendas="ticket" />
       </div>
       {linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma venda no período." data-vazio /></div>
       ) : (
         <div {...quadro.cartao} data-tabela-maiores-clientes>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
@@ -174,7 +175,7 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
         <CartaoResumo rotulo="Nunca compraram" valor={String(resumo.nunca)} data-cartao-sem-comprar="nunca" />
       </div>
       {linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum cliente nesta faixa.</div>
+        <div className="card"><SemResultado frase="Nenhum cliente nesta faixa." data-vazio /></div>
       ) : (
         <div {...quadro.cartao} data-tabela-sem-comprar>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

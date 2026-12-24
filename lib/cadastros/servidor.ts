@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import type { Impacto } from "@/lib/inativacao-server";
 import {
-  CADASTROS, camposSemPermissao, camposValidacao, mapaOrdemCadastro, mensagemValidacao, whereCadastro, type DefCadastro, type EntidadeCadastro, type FiltroAtivo,
+  CADASTROS, camposSemPermissao, camposValidacao, mapaOrdemCadastro, mensagemValidacao, whereCadastro, type DefCadastro, type EntidadeCadastro, type FaixaCadastro, type FiltroAtivo,
 } from "@/lib/cadastros/registro";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSugestoes, type ParamsUrl, type Sugestao } from "@/lib/listagem";
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
 import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
-import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { criarUmPorVez, ErroNomeRepetido, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
@@ -29,7 +29,7 @@ type Delegate = {
   /** Só os cadastros `excluivel` (excluirCadastro) */
   delete: (a: object) => Promise<Record<string, unknown>>;
 };
-export const tabela = (def: DefCadastro) => (prisma as unknown as Record<string, Delegate>)[def.modelo];
+export const tabela = (def: DefCadastro, db: object = prisma) => (db as unknown as Record<string, Delegate>)[def.modelo];
 
 /** Campo com permissão própria (ex.: dados fiscais da NFS-e = Financeiro › Fiscal) mudado sem ela = 403. */
 function bloqueioDeCampo(def: DefCadastro, ator: Ator, dados: Record<string, unknown>, existente?: Record<string, unknown>) {
@@ -58,10 +58,27 @@ async function whereLista(def: DefCadastro, empresaId: string, f: FiltroLista) {
   return ids.length ? { ...where, OR: [...where.OR, { id: { in: ids } }] } : where;
 }
 
+/**
+ * As variações ficam embaixo do produto principal (`agrupar` no registro): sem pesquisa nem filtro, a lista traz só o
+ * principal. A variação em situação diferente da dele (inativa de um produto ativo) continua como linha própria.
+ */
+function whereAgrupado(def: DefCadastro, f: FiltroLista) {
+  const g = def.agrupar;
+  if (!g || f.q?.trim() || Object.values(f.filtros ?? {}).some((v) => v?.trim())) return null;
+  return { OR: [{ [g.campo]: null }, { ativo: true, [g.pai]: { ativo: false } }, { ativo: false, [g.pai]: { ativo: true } }] };
+}
+/** O where da tela: a pesquisa e os filtros, com os registros agrupados (ou só os de um principal, `filhosDe`) */
+async function whereTela(def: DefCadastro, empresaId: string, f: FiltroLista, filhosDe?: string) {
+  const where = await whereLista(def, empresaId, f);
+  const extra = def.agrupar && filhosDe ? { [def.agrupar.campo]: filhosDe } : whereAgrupado(def, f);
+  return extra ? { AND: [where, extra] } : where;
+}
+
 /** Nome repetido (409 no campo) e, por garantia, o índice único do banco: nunca erro 500 */
 const recusaNome = (erro: string): ResultadoGravacao => ({ ok: false, status: 409, erro, campos: { nome: erro } });
 async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGravacao>): Promise<ResultadoGravacao> {
   try { return await gravar(); } catch (e) {
+    if (e instanceof ErroNomeRepetido) return recusaNome(e.message);
     if ((e as { code?: string })?.code === "P2002") return recusaNome(`Já existe ${def.feminino ? "uma" : "um"} ${def.singular} com esses dados.`);
     throw e;
   }
@@ -69,12 +86,14 @@ async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGrava
 
 export type FiltroLista = { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> };
 
-export async function listarCadastro(def: DefCadastro, empresaId: string, f: FiltroLista) {
+export async function listarCadastro(def: DefCadastro, empresaId: string, f: FiltroLista, comCalculados = false) {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const itens = await tabela(def).findMany({
     where: await whereLista(def, empresaId, f), orderBy: def.ordem ?? { nome: "asc" }, ...(def.incluir && { include: def.incluir }),
   });
-  return itens.map((i) => limpar(def, i));
+  // O que se calcula por registro (ex.: custo médio do produto) só vem quando pedido: os seletores não usam
+  const enriquecer = comCalculados && itens.length ? REGRAS[def.entidade]?.enriquecer : undefined;
+  return (enriquecer ? await enriquecer(itens as Registro[], empresaId) : itens).map((i) => limpar(def, i));
 }
 
 export interface PaginaCadastro {
@@ -83,7 +102,7 @@ export interface PaginaCadastro {
   pagina: number;
   porPagina: number;
   /** Quantos em cada aba, com a busca atual (os números das abas Ativos / Inativos / Todos) */
-  contagens: { ativos: number; inativos: number; todos: number };
+  contagens: Record<string, number>;
 }
 
 /**
@@ -93,7 +112,9 @@ export interface PaginaCadastro {
 export async function listarCadastroPaginado(def: DefCadastro, empresaId: string, f: FiltroLista, sp: ParamsUrl): Promise<PaginaCadastro> {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const t = tabela(def);
-  const comBusca = await whereLista(def, empresaId, { ...f, ativo: "todos" });
+  const comBusca = await whereTela(def, empresaId, { ...f, ativo: "todos" }, sp.filhosDe ? String(sp.filhosDe) : undefined);
+  const faixas = def.faixas;
+  if (faixas) return listarPorFaixa(def, empresaId, comBusca, sp);
   const [ativos, inativos] = await Promise.all([t.count({ where: { ...comBusca, ativo: true } }), t.count({ where: { ...comBusca, ativo: false } })]);
   const total = f.ativo === "sim" ? ativos : f.ativo === "nao" ? inativos : ativos + inativos;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
@@ -106,6 +127,27 @@ export async function listarCadastroPaginado(def: DefCadastro, empresaId: string
   const enriquecer = REGRAS[def.entidade]?.enriquecer;
   const prontos = enriquecer && itens.length ? await enriquecer(itens as Registro[], empresaId) : itens;
   return { itens: prontos.map((i) => limpar(def, i)), total, pagina, porPagina, contagens: { ativos, inativos, todos: ativos + inativos } };
+}
+
+const whereFaixa = (base: object, fx: FaixaCadastro) => ({ AND: [base, fx.where?.() ?? {}], ...(fx.ativo !== "todos" && { ativo: fx.ativo === "sim" }) });
+
+/** A lista com faixas próprias (?aba=): a página da faixa pedida e quantos há em cada uma, com a busca e os filtros */
+async function listarPorFaixa(def: DefCadastro, empresaId: string, base: object, sp: ParamsUrl): Promise<PaginaCadastro> {
+  const t = tabela(def);
+  const faixas = def.faixas!;
+  const escolhida = faixas.find((x) => x.id === String(sp.aba ?? "")) ?? faixas[0];
+  const totais = await Promise.all(faixas.map((x) => t.count({ where: whereFaixa(base, x) })));
+  const contagens = Object.fromEntries(faixas.map((x, i) => [x.id, totais[i]]));
+  const total = contagens[escolhida.id];
+  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const pagina = paginaValida(pedida, porPagina, total);
+  const mapa = mapaOrdemCadastro(def);
+  const itens = total === 0 ? [] : await t.findMany({
+    where: whereFaixa(base, escolhida), orderBy: ordemPrisma(lerOrdem(sp, mapa), mapa, def.ordem ?? { nome: "asc" }), ...janela(pagina, porPagina), ...(def.incluir && { include: def.incluir }),
+  });
+  const enriquecer = REGRAS[def.entidade]?.enriquecer;
+  const prontos = enriquecer && itens.length ? await enriquecer(itens as Registro[], empresaId) : itens;
+  return { itens: prontos.map((i) => limpar(def, i)), total, pagina, porPagina, contagens };
 }
 
 /** Sugestões da busca: as ~5 que mais combinam (só id, nome e o detalhe; nada além do que a lista mostra). */
@@ -140,7 +182,8 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   const especifico = REGRAS[def.entidade]?.criar;
   const r = await semRepetir(def, async () => (especifico
     ? especifico(parsed.data as Record<string, unknown>, ator)
-    : { ok: true, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) }));
+    : { ok: true, item: await criarUmPorVez(def.entidade, ator.empresaId, (tx) => erroNomeRepetido(def, ator.empresaId, parsed.data as Record<string, unknown>, undefined, tx),
+      (tx) => tabela(def, tx).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } })) }));
   if (!r.ok) return r;
   const criado = (await obterBruto(def, ator.empresaId, String(r.item.id))) ?? r.item;
   await naTrilha(def, ator, `Criou ${oCadastro(def)}`, criado, mudancasDoCadastro(def, {}, criado).map((m) => m.replace(": — → ", ": ")));
@@ -212,12 +255,12 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.tabelaPreco.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
         // E3.2: kits e composições de serviço que usam o produto (continuam valendo; a tela avisa "inativo")
         prisma.kitMaterial.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
-        prisma.servico.count({ where: { empresaId, materiais: { some: { produtoId: id } } } }),
+        prisma.servico.count({ where: { empresaId, materiais: { some: { OR: [{ produtoId: id }, { kit: { produtoId: id } }] } } } }),
       ]);
       return [
         { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "medição", "medições"), total: med },
         { rotulo: pl(ped, "pedido de compra", "pedidos de compra"), total: ped }, { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
-        { rotulo: pl(kits, "kit de material", "kits de material"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
+        { rotulo: pl(kits, "kit de produtos", "kits de produtos"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
       ];
     }
     case "servicos": {
@@ -258,7 +301,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         where: { id, empresaId },
         select: { _count: { select: {
           contasPagar: true, contasReceber: true, rateiosPagar: true, rateiosReceber: true, recorrenciasPagar: true,
-          recorrenciasReceber: true, contratos: true, fornecedoresPadrao: true, notasCompra: true, conciliacaoAutomacoes: true,
+          recorrenciasReceber: true, contratos: true, fornecedoresPadrao: true, notasCompra: true, conciliacaoAutomacoes: true, produtos: true, servicos: true,
         } } },
       });
       const n = c?._count;
@@ -271,6 +314,8 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         { rotulo: pl(n.fornecedoresPadrao, "fornecedor (centro padrão)", "fornecedores (centro padrão)"), total: n.fornecedoresPadrao },
         { rotulo: pl(n.notasCompra, "nota de compra", "notas de compra"), total: n.notasCompra },
         { rotulo: pl(n.conciliacaoAutomacoes, "regra da conciliação", "regras da conciliação"), total: n.conciliacaoAutomacoes },
+        { rotulo: pl(n.produtos, "produto", "produtos"), total: n.produtos },
+        { rotulo: pl(n.servicos, "serviço", "serviços"), total: n.servicos },
       ];
     }
     case "tipos-os": {
@@ -294,8 +339,12 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
     }
     // OS igual ao Field (parte 12): o marcador marcado em OS e a classificação escolhida em atividades
     case "os-marcadores": {
-      const os = await prisma.osMarcadorVinculo.count({ where: { empresaId, marcadorId: id } });
-      return [{ rotulo: pl(os, "OS", "OS"), total: os }];
+      const where = { empresaId, marcadorId: id };
+      const [os, orcs, clientes] = await Promise.all([prisma.osMarcadorVinculo.count({ where }), prisma.orcamentoMarcadorVinculo.count({ where }), prisma.clienteMarcadorVinculo.count({ where })]);
+      return [
+        { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(orcs, "orçamento", "orçamentos"), total: orcs },
+        { rotulo: pl(clientes, "cliente", "clientes"), total: clientes },
+      ];
     }
     // NF-e de produto (PR1): as regras fiscais que valem só nesta natureza
     case "naturezas-operacao": {
@@ -320,27 +369,29 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   const def = CADASTROS[entidade];
   if (!def.excluivel) return { ok: false, status: 405, erro: `${def.plural[0].toUpperCase()}${def.plural.slice(1)} não se excluem: inative.` };
   const r = await obterBruto(def, empresaId, id);
-  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
+  if (!r) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
   const bloqueio = ator ? await REGRAS[entidade]?.bloqueioAtivo?.(r as Registro, false, ator) : null;
   if (bloqueio) return { ok: false, status: 409, erro: motivoParaExcluir(bloqueio) };
   const soExcluir = REGRAS[entidade]?.bloqueioExcluir?.(r as Registro);
   if (soExcluir) return { ok: false, status: 409, erro: soExcluir };
-  const usos = await usosParaExcluir(entidade, id, empresaId);
+  const usos = await usosParaExcluir(entidade, r as Registro, empresaId);
   const o = def.feminino ? "a" : "o";
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
-  await tabela(def).delete({ where: { id } });
+  const excluir = REGRAS[entidade]?.excluir;
+  if (excluir) await excluir(r as Registro); else await tabela(def).delete({ where: { id } });
   await registrarTrilha({ empresaId, usuarioId: ator?.id, grupo: grupoDoCadastro(entidade), acao: `Excluiu ${oCadastro(def)}`, nome: String(r.nome ?? "") });
   return { ok: true };
 }
 
 /** Os usos que o cadastro já sabe contar, com o nome de sempre; sem nenhum, a conferência de todas as chaves do schema */
-async function usosParaExcluir(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<Uso[]> {
-  const conhecidos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
+async function usosParaExcluir(entidade: EntidadeCadastro, registro: Registro, empresaId: string): Promise<Uso[]> {
+  const conhecidos = (await contarUsos(entidade, registro.id, empresaId)).filter((u) => u.total > 0);
   if (conhecidos.length) return conhecidos;
   // O que o próprio cadastro sabe contar no impacto (conta, kit, centro) tem o nome mais claro
-  const r = REGRAS[entidade]?.impacto ? await obterBruto(CADASTROS[entidade], empresaId, id) : null;
-  const doImpacto = r ? (await REGRAS[entidade]!.impacto!(r as Registro, empresaId)).usos.filter((u) => u.total > 0) : [];
-  return doImpacto.length ? doImpacto : vinculosDoRegistro(CADASTROS[entidade].modelo, id);
+  const doImpacto = REGRAS[entidade]?.impacto ? (await REGRAS[entidade]!.impacto!(registro, empresaId)).usos.filter((u) => u.total > 0) : [];
+  if (doImpacto.length) return doImpacto;
+  const vinculos = await vinculosDoRegistro(CADASTROS[entidade].modelo, registro.id);
+  return vinculos.length ? vinculos : (await REGRAS[entidade]?.usosDoPar?.(registro)) ?? [];
 }
 
 /**
@@ -353,7 +404,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   if (!r) return null;
   const regras = REGRAS[entidade];
   const bloqueioExcluir = def.excluivel ? regras?.bloqueioExcluir?.(r as Registro) ?? null : null;
-  const vinculos = bloqueioExcluir ? { bloqueioExcluir } : def.excluivel ? { vinculos: await usosParaExcluir(entidade, id, empresaId) } : {};
+  const vinculos = bloqueioExcluir ? { bloqueioExcluir } : def.excluivel ? { vinculos: await usosParaExcluir(entidade, r as Registro, empresaId) } : {};
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);
@@ -361,7 +412,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   }
   // Sem nenhum uso conhecido, a conferência de todas as chaves do schema: "Não está em uso" só quando nada usa mesmo
   // Tipo de OS fica com a contagem dele: o antigo "Tipo de OS vinculado" do formulário não decide mais nada (CF-02)
-  const usos = entidade === "tipos-os" ? (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0) : await usosParaExcluir(entidade, id, empresaId);
+  const usos = entidade === "tipos-os" ? (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0) : await usosParaExcluir(entidade, r as Registro, empresaId);
   const o = def.feminino ? "a" : "o";
   const avisos = usos.length
     ? [
@@ -381,8 +432,10 @@ export async function rotulosCadastro(entidade: EntidadeCadastro, ids: string[],
 /** O filtro vem da URL da tela (?aba=ativos|inativos|todos&q=…): mesmo where da lista. */
 export async function idsCadastro(entidade: EntidadeCadastro, sp: Record<string, string>, empresaId: string, max: number) {
   const def = CADASTROS[entidade];
-  const ativo: FiltroAtivo = sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
-  const where = await whereLista(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const faixa = def.faixas && (def.faixas.find((x) => x.id === sp.aba) ?? def.faixas[0]);
+  const ativo: FiltroAtivo = faixa ? "todos" : sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
+  const base = await whereTela(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const where = faixa ? whereFaixa(base, faixa) : base;
   const [linhas, total] = await Promise.all([
     tabela(def).findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take: max + 1 }),
     tabela(def).count({ where }),

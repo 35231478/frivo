@@ -3,17 +3,21 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode, type Acao } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { hojeBR, periodoTela } from "@/lib/periodo";
+import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import { contasFinanceirasDaEmpresa } from "@/lib/financeiro/contas-financeiras-server";
-import { ExtratoView } from "@/components/financeiro/extrato-view";
+import type { LinhaExtrato } from "@/lib/financeiro/extrato";
+import { ExtratoView, type LinhaExtratoTela } from "@/components/financeiro/extrato-view";
 import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
 import { AbasLink } from "@/components/ui/tabs";
-import { conciliacaoDaConta, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
+import { conciliacaoDaConta, preferenciasDaEmpresa, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { saldoDoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
+import { AvisoAutomaticas } from "@/components/financeiro/conciliacao/automaticas";
+import { automaticasDaUltimaImportacao } from "@/lib/financeiro/conciliacao-automatica-server";
+import { movimentacoesPorDia } from "@/lib/financeiro/movimentacoes-dia-server";
 import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
@@ -21,6 +25,14 @@ import { FaturasCartaoCliente } from "@/components/financeiro/faturas-cartao-cli
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Conta financeira" };
+
+/** Só o que a tela usa de cada linha do extrato */
+const daTela = (l: LinhaExtrato): LinhaExtratoTela => ({
+  id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
+  situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
+  categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
+  lancamento: l.lancamento, rateio: l.rateio, parte: l.parte,
+});
 
 /**
  * Detalhe da conta (docs/fluxo-extrato/proposta.md, Partes 6 e 7), como no Conta Azul: o topo (seletor de conta,
@@ -40,12 +52,26 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const empresaId = u.empresaId;
   const agora = new Date();
 
-  const [d, e, categorias, centros, conc] = await Promise.all([
+  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje). Sai junto com o extrato, sem esperar por ele
+  const hoje = hojeBR(agora);
+  const daUrl = lerPeriodo(sp, agora);
+  const mes = daUrl.mes ?? (daUrl.dias?.de ?? hoje).slice(0, 7);
+  const dias = daUrl.tipo === "mes" && daUrl.dias?.de && daUrl.dias.ate
+    ? { de: daUrl.dias.de, ate: daUrl.dias.ate }
+    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
+  const lerConciliacao = async () => {
+    const resumo = (await resumoConciliacaoDasContas(empresaId)).get(id);
+    if (!resumo) return [null, null, null] as const;
+    const [tela, saldo] = await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)]);
+    return [resumo, tela, saldo] as const;
+  };
+
+  const [d, e, categorias, centros, [resumoConc, tela, saldoBanco]] = await Promise.all([
     contasFinanceirasDaEmpresa(empresaId, agora),
     extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id, semFolha: semFolhaPara(u) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
-    resumoConciliacaoDasContas(empresaId),
+    lerConciliacao(),
   ]);
   const conta = d.contas.find((c) => c.id === id);
   if (!conta) notFound();
@@ -56,19 +82,9 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
   // Origem, Recorrência e Forma de pagamento (colunas do CA): só das linhas da página
   await marcarDadosDoLancamento(empresaId, linhas);
-  const hoje = hojeBR(agora);
   const periodo = periodoTela(e.periodo);
 
-  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje)
-  const resumoConc = conc.get(id) ?? null;
-  const mes = e.periodo.mes ?? (e.periodo.dias?.de ?? hoje).slice(0, 7);
-  const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
-    ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
-    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
-  const [tela, saldoBanco] = resumoConc
-    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)])
-    : [null, null];
-  const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
+  const preferencias = tela?.preferencias ?? await preferenciasDaEmpresa(empresaId);
   // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
   // trabalho de conciliar
   const leitura = u.somenteLeitura === true;
@@ -78,6 +94,15 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const aba = leitura
     ? (sp.aba === "faturas" && cartao ? "faturas" : "movimentacoes")
     : sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
+  // Movimentações: por dia, como no Conta Azul (a conta que já importou extrato), ou a Lista, com as ações em lote. O
+  // que está em aberto só existe na Lista: os cartões e filtros de em aberto abrem nela
+  const soNaLista = /_ABERTO$/.test(um(sp.card) ?? "") || ["EM_ABERTO", "VENCIDO"].includes(um(sp.situacao) ?? "") || !!um(sp.abertoMin) || !!um(sp.abertoMax);
+  const ver = sp.ver === "lista" || soNaLista || (!resumoConc && sp.ver !== "dias") ? "lista" as const : "dias" as const;
+  const [cartoes, automaticas] = await Promise.all([
+    aba === "movimentacoes" && ver === "dias"
+      ? movimentacoesPorDia({ empresaId, contaId: id, dias, extrato: e, sp, comBanco: !!resumoConc, semFolha: semFolhaPara(u) }, agora) : null,
+    resumoConc && !leitura ? automaticasDaUltimaImportacao(empresaId, id) : null,
+  ]);
   const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora, undefined, semFolhaPara(u)) : null;
   // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida); o
   // somente leitura (Contador) não paga: sem o botão (e o middleware recusa a gravação)
@@ -104,9 +129,10 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
         ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
-        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") }]),
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
+      {automaticas && aba !== "faturas" && <AvisoAutomaticas importacaoId={automaticas.importacaoId} quantidade={automaticas.quantidade} />}
       {aba === "faturas" ? (
         <FaturasCartaoCliente
           faturas={fat?.ok ? fat.faturas : null}
@@ -132,13 +158,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         />
       ) : (
       <ExtratoView
-        contaTravada={{ id }}
-        linhas={linhas.map((l) => ({
-          id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
-          situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
-          categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
-          lancamento: l.lancamento, rateio: l.rateio, parte: l.parte,
-        }))}
+        contaTravada={{ id, ver, dias: cartoes?.map((c) => ({ ...c, linhas: c.linhas.map((g) => ({ ...g, linhas: g.linhas.map(daTela) })) })), comBanco: !!resumoConc, hrefPendentes: leitura ? null : hrefAba("pendentes") }}
+        linhas={linhas.map(daTela)}
         totais={e.totais}
         periodo={periodo}
         filtros={filtrosDaTela(sp)}

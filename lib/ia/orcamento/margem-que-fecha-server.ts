@@ -8,6 +8,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { custoMedioMovel, type EntradaComCusto } from "@/lib/estoque/regras";
+import { entradaComCusto, MUDA_O_CUSTO_MEDIO } from "@/lib/estoque/custo";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import {
   MESES_HISTORICO, ORCAMENTOS_MAX, margensParaOrcamento, type OrcamentoDecidido,
@@ -27,7 +28,7 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
     where: { empresaId, status: { in: [...GANHOS, ...PERDIDOS] }, criadoEm: { gte: desde } },
     orderBy: { criadoEm: "desc" }, take: ORCAMENTOS_MAX,
     select: {
-      id: true, status: true, criadoEm: true, clienteId: true, totalGeral: true, valorIss: true,
+      id: true, status: true, criadoEm: true, clienteId: true, totalGeral: true, valorIss: true, despesas: { where: { frete: true }, select: { valorTotal: true } },
       cliente: { select: { nome: true, nomeFantasia: true } },
       servicos: { select: { descricao: true, servico: { select: { nome: true, categoria: true } }, materiais: { select: { custoUnit: true, quantidade: true } } } },
       produtos: { select: { produtoId: true, quantidade: true, materialId: true } },
@@ -40,13 +41,13 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
   const entradas = new Map<string, (EntradaComCusto & { data: Date })[]>();
   if (ids.length) {
     const movs = await prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", custoUnitario: { not: null }, quantidade: { gt: 0 } },
+      where: { empresaId, produtoId: { in: ids }, custoUnitario: { not: null }, OR: [...MUDA_O_CUSTO_MEDIO] },
       orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-      select: { produtoId: true, data: true, quantidade: true, custoUnitario: true, saldoApos: true },
+      select: { produtoId: true, data: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
     });
     for (const m of movs) {
       const l = entradas.get(m.produtoId) ?? [];
-      l.push({ data: m.data, quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), saldoApos: Number(m.saldoApos) });
+      l.push({ data: m.data, ...entradaComCusto(m) });
       entradas.set(m.produtoId, l);
     }
   }
@@ -61,7 +62,9 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
       produtos: o.produtos.map((p) => ({ catalogoId: p.produtoId, quantidade: p.quantidade, derivada: !!p.materialId })),
       servicos: o.servicos.map((s) => ({ materiais: s.materiais.map((m) => ({ custoUnit: m.custoUnit == null ? null : Number(m.custoUnit), quantidade: m.quantidade })) })),
     }, (id) => custoNaData(id, o.criadoEm));
-    const r = resumoMargem(Number(o.totalGeral) - Number(o.valorIss), custos);
+    // O frete é repasse: não é lucro, como no formulário
+    const frete = o.despesas.reduce((s, d) => s + Number(d.valorTotal), 0);
+    const r = resumoMargem(Number(o.totalGeral) - Number(o.valorIss) - frete, custos);
     // Margem conhecida: tem custo, nenhum item sem custo e houve venda
     if (r.semCusto > 0 || !(r.custo > 0) || !(r.venda > 0) || r.margem == null) continue;
     lista.push({

@@ -102,7 +102,8 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
     await prisma.pmocCronograma.create({ data: { id: "cr1", pmocId: "p1", tipoOsId: "to1", dataInicio: dia("2027-01-10"), diaExecucao: 10 } });
     const os = (id: string, numero: string, status: string, extra: Record<string, unknown> = {}) => ({ id, empresaId: "e1", numero, clienteId: "c1", criadoPorId: "uA", descricao: "Preventiva", status, ...extra });
     await prisma.ordemServico.createMany({ data: [
-      os("osJan", "OS-101", "CONCLUIDA", { dataConclusao: new Date("2027-01-11T14:00:00Z") }), os("osFev", "OS-102", "CONCLUIDA", { dataConclusao: new Date("2027-02-12T14:00:00Z") }),
+      os("osJan", "OS-101", "CONCLUIDA", { dataConclusao: new Date("2027-01-11T14:00:00Z") }), // 12/02 às 22h30 em Brasília: em UTC já é dia 13
+      os("osFev", "OS-102", "CONCLUIDA", { dataConclusao: new Date("2027-02-13T01:30:00Z") }),
       os("osMar", "OS-103", "CANCELADA"), os("osAbr", "OS-104", "AGENDADA"),
     ] });
     await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: "osFev", numero: "REL-1", tipo: "PMOC", mesReferencia: 2, anoReferencia: 2027, tokenPublico: "tok-relatorio-fev", escopo: "GERAL" } }).catch(() => null);

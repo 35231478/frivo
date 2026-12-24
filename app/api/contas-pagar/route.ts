@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
+import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
@@ -26,6 +27,10 @@ import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-se
 import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { ligarManutencao, reservarManutencao } from "@/lib/veiculos/manutencao-financeiro-server";
+import type { Prisma } from "@prisma/client";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
@@ -42,7 +47,7 @@ const schema = contaPagarSchema.extend({
   /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
   valorEstimado: z.boolean().optional(),
   /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
-  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
+  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   /**
    * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
@@ -53,6 +58,8 @@ const schema = contaPagarSchema.extend({
    * salvar, o cadastro ganha a etiqueta Fornecedor (com a linha no Histórico) e a conta grava o fornecedor dele.
    */
   cadastroClienteId: z.string().trim().optional().nullable(),
+  /** D-44: a manutenção de veículo que esta despesa paga ("Lançar no financeiro"). Uma conta por manutenção */
+  veiculoManutencaoId: z.string().trim().max(50).optional().nullable(),
 });
 
 export async function GET() {
@@ -77,8 +84,17 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaConta(() => lancar(req));
+}
+
+async function lancar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
+  // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
+  return comDocumento(req, "DESPESA", guard.session.user, () => criarConta(req, guard));
+}
+
+async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());
@@ -86,6 +102,18 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   const folha = await recusaVirarFolha(guard.session.user, d);
   if (folha) return folha;
+
+  const manutencaoId = d.veiculoManutencaoId || null;
+  if (manutencaoId && !pode(guard.session.user.permissoes, "veiculos", "visualizar", guard.session.user.role)) {
+    return NextResponse.json({ erro: "Seu perfil não vê veículos. Peça a permissão Veículos › Visualizar." }, { status: 403 });
+  }
+  /** Cria a conta com a manutenção reservada: as duas gravações na mesma transação */
+  const daManutencao = async <T>(tx: Prisma.TransactionClient, criar: () => Promise<T>, idDaConta: (r: T) => string): Promise<T> => {
+    if (manutencaoId) await reservarManutencao(tx, empresaId, manutencaoId);
+    const r = await criar();
+    if (manutencaoId) await ligarManutencao(tx, manutencaoId, idDaConta(r));
+    return r;
+  };
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto. Ou o colaborador, nunca os dois
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
@@ -164,7 +192,7 @@ export async function POST(req: NextRequest) {
   const tecnicoId = colaborador.tecnicoId ?? null;
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
-    const r = await prisma.$transaction((tx) => criarRepeticaoPagar(tx, {
+    const r = await prisma.$transaction((tx) => daManutencao(tx, () => criarRepeticaoPagar(tx, {
       empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
       dados: {
         descricao: d.descricao, valor: d.valorTotal,
@@ -174,7 +202,7 @@ export async function POST(req: NextRequest) {
         contaBancariaId: contaPagamento.contaBancariaId ?? null, formaPagamento: d.formaPagamento || null,
         codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, projetoId: obra.projetoId ?? null,
       },
-    }), { timeout: 60_000, maxWait: 10_000 });
+    }), (x) => x.contas[0].id), { timeout: 60_000, maxWait: 10_000 });
     if (obra.projetoId) {
       for (const c of r.contas) await registrarContaNaObra(empresaId, quem, null, obra.projetoId, { numero: c.numero, descricao: d.descricao, valorTotal: d.valorTotal });
     }
@@ -196,7 +224,8 @@ export async function POST(req: NextRequest) {
   }) };
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação. "Pago": o pagamento também (ou tudo, ou nada)
-    const conta = await prisma.$transaction(async (tx) => {
+    const conta = await prisma.$transaction((tx) => daManutencao(tx, async () => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
       if (!d.baixaEm) return c;
@@ -208,13 +237,14 @@ export async function POST(req: NextRequest) {
         },
       });
       return paga ?? c;
-    }, { timeout: 20_000 });
+    }, (c) => c.id), { timeout: 20_000 });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
     return NextResponse.json(conta, { status: 201 });
   }
   // Parcelado: cada parcela é uma conta a pagar inteira, todas na MESMA transação (ou todas, ou nenhuma), apontando
   // para a 1ª (lib/financeiro/nova-despesa.ts)
-  const contas = await prisma.$transaction(async (tx) => {
+  const contas = await prisma.$transaction((tx) => daManutencao(tx, async () => {
+    await exigirMesAberto(tx, empresaId, parcelasDaDespesa(numero, d.parcelas!).map((p) => dados.dataCompetencia ?? p.dataVencimento));
     const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
     for (const [i, p] of parcelasDaDespesa(numero, d.parcelas!).entries()) {
       const lancamentoId: string | undefined = criadas[0]?.id;
@@ -232,7 +262,7 @@ export async function POST(req: NextRequest) {
       criadas.push(lancamentoId ? c : await tx.contaPagar.update({ where: { id: c.id }, data: { lancamentoId: c.id } }));
     }
     return criadas;
-  }, { timeout: 20_000 });
+  }, (cs) => cs[0].id), { timeout: 20_000 });
   for (const c of contas) if (c.projetoId) await registrarContaNaObra(empresaId, quem, null, c.projetoId, c);
   return NextResponse.json({ ...contas[0], parcelas: contas.map((c) => ({ id: c.id, numero: c.numero })) }, { status: 201 });
 }

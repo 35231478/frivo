@@ -12,7 +12,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = regraSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await salvarRegra(guard.session.user!.empresaId, normalizarRegra(parsed.data), { id, usuarioId: guard.session.user!.id, manterAtivo: parsed.data.ativo === undefined });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ id: r.id });

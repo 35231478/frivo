@@ -21,7 +21,7 @@ describe("termos e conversões", () => {
     expect(LABEL_USO).toEqual({ MATERIAL: "Material", PECA: "Peça" });
     expect(LABEL_COMPORTAMENTO).toEqual({ INCLUSO_NO_SERVICO: "Material", VENDA_A_PARTE: "Peça" });
     expect(OPCOES_USO.map((o) => o.value)).toEqual(["MATERIAL", "PECA"]);
-    expect(OPCOES_USO.map((o) => o.label.split(" — ")[0])).toEqual(["Material", "Peça"]);
+    expect(OPCOES_USO.map((o) => o.label)).toEqual(["Material", "Peça"]);
     expect(USO_PADRAO).toBe("MATERIAL");
   });
   it("Uso ↔ comportamento do item (ida e volta)", () => {

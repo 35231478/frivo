@@ -13,6 +13,7 @@ import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
 import { contarRetornosAConfirmar, SEM_RETORNOS_A_CONFIRMAR } from "@/lib/retornos/pendencia-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { contarDespesasDuplicadas, SEM_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas-server";
 import { contarReceitasSemNfse, SEM_RECEITAS_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse-server";
 import { prisma } from "@/lib/prisma";
@@ -66,6 +67,7 @@ import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
+import { contarBoletosAConferir, SEM_BOLETOS_A_CONFERIR } from "@/lib/financeiro/boleto-pedido-aviso";
 import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
 /** A fatura aprovada pelo cliente fica no sino até a nota sair, por no máximo estes dias */
@@ -165,6 +167,12 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
+  // Boleto do Inter que o banco não confirmou, recusou ou tem em dobro (lib/financeiro/boleto-pedido): só na empresa com
+  // a chave ligada; nunca derruba o sino
+  const boletosAConferir = e.boletos && temFinanceiro
+    ? contarBoletosAConferir(empresaId, agora).catch((err) => { console.error("[sino] boletos a conferir", err); return SEM_BOLETOS_A_CONFERIR; })
+    : Promise.resolve(SEM_BOLETOS_A_CONFERIR);
+
   // LGPD: outro administrador gerou a exportação completa dos dados (nunca derruba o sino)
   const exportacaoCompleta = e.exportacaoCompleta
     ? contarExportacoesCompletas(empresaId, usuarioId, agora).catch((err) => { console.error("[sino] exportação completa", err); return SEM_EXPORTACAO_COMPLETA; })
@@ -173,7 +181,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e — no sino (na lista, fora do número
   // vermelho, como a fila A faturar) e no painel; nunca derrubam o sino
   const duplicadas = e.despesasDuplicadas && temFinanceiro
-    ? contarDespesasDuplicadas(empresaId).catch((err) => { console.error("[sino] despesas duplicadas", err); return SEM_DESPESAS_DUPLICADAS; })
+    ? contarDespesasDuplicadas(empresaId, semFolhaPara(quem ?? {})).catch((err) => { console.error("[sino] despesas duplicadas", err); return SEM_DESPESAS_DUPLICADAS; })
     : Promise.resolve(SEM_DESPESAS_DUPLICADAS);
   const semNfse = e.receitasSemNfse && temFinanceiro && temFiscal
     ? contarReceitasSemNfse(empresaId).catch((err) => { console.error("[sino] receita sem NFS-e", err); return SEM_RECEITAS_SEM_NFSE; })
@@ -386,6 +394,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await semNfse),
     ...(await rotinas),
     ...(await exportacaoCompleta),
+    ...(await boletosAConferir),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)

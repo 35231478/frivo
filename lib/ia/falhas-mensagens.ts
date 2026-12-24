@@ -15,8 +15,9 @@ export const MSG_FALHA: Record<TipoFalha, string> = {
   parcial: "A consulta demorou mais que o normal. Seguem os registros encontrados.",
 };
 
-/** A linha que a tela mostra abaixo da resposta quando um registro traz texto com cara de instrução (fixa) */
-export const AVISO_TEXTO_SUSPEITO = "Um registro consultado traz texto com cara de instrução. Tratado como dado, sem efeito.";
+/** A linha abaixo da resposta quando um texto consultado parece um comando para a IA (fixa): na OS e nos outros cadastros */
+export const AVISO_TEXTO_SUSPEITO = "Um texto desta OS parecia um comando e foi ignorado.";
+export const AVISO_TEXTO_SUSPEITO_CADASTRO = "Um texto deste cadastro parecia um comando e foi ignorado.";
 
 /** A linha quando a resposta traz número que nenhuma consulta devolveu (a pergunta sem dado no Frivo) */
 export const AVISO_SEM_FONTE = "A resposta traz número sem registro no Frivo. Confira antes de usar.";

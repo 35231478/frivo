@@ -32,10 +32,13 @@ import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
   valorTotal: number; valorPago: number; saldoRestante: number; status: string;
+  /** O valor antes dos juros e do desconto do pagamento (o que se repete); sem ele, o total */
+  valorLancado?: number;
   /** Conta de despesa recorrente: já faz parte de uma regra (não oferece "Tornar recorrente") */
   recorrenciaId?: string | null;
   descricao?: string;
@@ -48,6 +51,8 @@ export interface ContaPagarAcao {
   agendadoEm?: string | null;
   /** PR C: a forma de pagamento da conta (vem marcada no "Informar pagamento") */
   formaPagamento?: string | null;
+  /** Parcela de um parcelado: o menu diz "Editar parcela", como no receber */
+  ehParcela?: boolean;
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
@@ -135,7 +140,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{conta.ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
@@ -181,21 +186,21 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
       )}
 
-      <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`}>
+      <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`} folha>
         <Historico contaId={conta.id} />
       </Modal>
 
-      <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar pagamento da conta ${conta.numero}`}>
+      <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar pagamento da conta ${conta.numero}`} folha>
         <EstornarPagamento conta={conta} inicial={estornarId} onPronto={pronto} onCancelar={fechar} />
       </Modal>
 
-      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg">
+      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg" folha>
         <TornarRecorrente
-          conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valorTotal: conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
+          conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valor: conta.valorLancado ?? conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
           onPronto={pronto} onCancelar={fechar} />
       </Modal>
 
-      <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar — ${conta.numero}`}>
+      <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar lançamento ${conta.numero}`} folha>
         {conta.recorrenciaId ? (
           <CancelarComAlcance conta={{ id: conta.id, numero: conta.numero, recorrenciaId: conta.recorrenciaId }} onPronto={pronto} onCancelar={fechar} />
         ) : (
@@ -221,7 +226,7 @@ export function ContaPagarAcoes({ conta, contaPadraoId, onDetalhes, onPainel }: 
   return (
     <>
       <div className="flex items-center justify-end">
-        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`}>
+        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`} semIcones>
           {(f) => acoes.itens(f, { comPagar: true, onDetalhes: onDetalhes ?? (() => router.push(hrefDetalhePagar(conta.id))) })}
         </MenuAcoes>
       </div>
@@ -244,7 +249,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
         method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
       });
       // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta. Tente de novo."); return; }
       toast(`Conta ${conta.numero} cancelada.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -284,7 +289,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) setDados(j); else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível abrir a edição.");
+        if (r.ok) setDados(j); else setErro(r.status === 404 ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível abrir a edição. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
@@ -332,7 +337,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
           valor: corpo.valor, jurosMulta: corpo.jurosMulta, multa: corpo.multa, desconto: corpo.desconto, dataPagamento: d.data, formaPagamento: d.formaPagamento,
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
       });
-      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento. Tente de novo."; }
       if (janela) janela.location.href = hrefReciboPagar(conta.id);
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
       const comJuros = [
@@ -408,7 +413,7 @@ export async function baixarComprovante(contaId: string, pagamentoId: string): P
   try {
     const r = await fetch(`/api/contas-pagar/${contaId}/pagamentos`);
     const d = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(d)) return d?.erro ?? "Não foi possível carregar o comprovante.";
+    if (!r.ok || !Array.isArray(d)) return d?.erro ?? "Não foi possível carregar o comprovante. Tente de novo.";
     const p = (d as { id: string; comprovante?: string | null }[]).find((x) => x.id === pagamentoId);
     if (!p?.comprovante) return "Este pagamento não tem comprovante.";
     const a = document.createElement("a");
@@ -428,7 +433,7 @@ function Historico({ contaId }: { contaId: string }) {
     try {
       const r = await fetch(`/api/contas-pagar/${contaId}/pagamentos`);
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); return; }
+      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos. Tente de novo."); return; }
       setPagamentos(d);
     } catch { setErro("Sem conexão: os pagamentos não foram carregados. Tente de novo."); }
   }, [contaId]);
@@ -436,13 +441,11 @@ function Historico({ contaId }: { contaId: string }) {
 
   if (erro) {
     return (
-      <p className="text-sm text-atrasado-texto text-center py-6" role="alert" data-erro-historico-pagamentos>
-        {erro} <button type="button" onClick={() => void carregar()} className="font-semibold underline">Tentar de novo</button>
-      </p>
+      <ErroAoCarregar compacto oque="os pagamentos" motivo={erro} onTentar={() => void carregar()} data-erro-historico-pagamentos />
     );
   }
   if (pagamentos === null) return <p className="text-sm text-ink-subtle text-center py-6">Carregando…</p>;
-  if (pagamentos.length === 0) return <p className="text-sm text-ink-subtle text-center py-6" data-historico-vazio>Nenhum pagamento registrado.</p>;
+  if (pagamentos.length === 0) return <PrimeiraVez compacto frase="Nenhum pagamento registrado." data-historico-vazio />;
   return (
     <ul className="divide-y divide-surface-border">
       {pagamentos.map((p, i) => (
@@ -493,7 +496,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
         const r = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); setLista([]); return; }
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos. Tente de novo."); setLista([]); return; }
         const valendo = (d as PagamentoLista[]).filter((p) => !p.estornadoEm);
         setLista(valendo);
         // Um só, ou o da linha do painel: já vem escolhido
@@ -521,7 +524,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
         const e = await res.json().catch(() => ({}));
         const bloqueio = lerBloqueioConciliado(e);
         if (bloqueio) { setConciliado(bloqueio); return; }
-        setErro(e.erro ?? "Não foi possível estornar o pagamento."); return;
+        setErro(e.erro ?? "Não foi possível estornar o pagamento. Tente de novo."); return;
       }
       const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
       toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}.${voltou} O valor volta a faltar.`);
@@ -555,7 +558,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
               </label>
             </li>
           ))}
-          {lista.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">Nenhum pagamento para estornar.</li>}
+          {lista.length === 0 && <li><PrimeiraVez compacto frase="Nenhum pagamento para estornar." /></li>}
         </ul>
       )}
       <FormField label="Motivo" required>

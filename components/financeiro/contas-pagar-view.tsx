@@ -1,5 +1,8 @@
 "use client";
 
+import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
+import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { useMemo, type ReactNode } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
@@ -25,7 +28,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, Layers, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
@@ -33,7 +36,7 @@ import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -50,6 +53,7 @@ import {
   DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
 const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
@@ -59,6 +63,8 @@ const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
 export interface ContaPagarView {
   id: string; numero: string; descricao: string;
   valorTotal: number; valorPago: number; saldoRestante: number;
+  /** O valor antes dos juros e do desconto do pagamento (o Tornar recorrente repete este) */
+  valorLancado?: number;
   /** Com filtro de categoria ou centro: a parte da conta com rateio que é do filtro (a lista mostra e soma só ela) */
   parte?: PartePagar | null;
   dataVencimento: string | null; status: string;
@@ -77,6 +83,8 @@ export interface ContaPagarView {
   valorEstimado: boolean;
   /** Parcela do parcelado, duplicata da nota ou ocorrência da repetição: o "2/3" na frente da descrição */
   parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Só a parcela do parcelado (a ocorrência da repetição também tem N/M): "Editar parcela" no menu */
+  ehParcela?: boolean;
   /** Rateio (P3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
   rateio?: LinhaRateioView[] | null;
   /** Conta de pagamento (de onde a despesa sai); nula nas contas antigas */
@@ -120,6 +128,8 @@ interface PropsPagar {
   categorias: CategoriaFinanceiraOpcao[]; centros: Opcao[]; fornecedores: Opcao[];
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: Opcao[]; contasEscolhidas?: string[] | null;
+  /** Quem assina o cabeçalho da lista impressa */
+  empresaImpressao?: EmpresaDocumento | null;
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A folha do filtro, junta, para quem não tem a permissão Folha (já somada nos totais) */
   folha?: { quantidade: number; total: number; aberto: number } | null;
@@ -160,7 +170,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -186,9 +196,10 @@ function ContasPagarCorpo({
 
   const acoes = (c: ContaPagarView) => (
     <ContaPagarAcoes conta={{
-      id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorPago: c.valorPago,
+      id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorLancado: c.valorLancado, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
       contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null, formaPagamento: c.formaPagamento ?? null,
+      ehParcela: c.ehParcela,
     }} contaPadraoId={contaPadraoId} onDetalhes={() => abrirDetalhe(c.id)} onPainel={(p) => abrirComPainel(c.id, p)} />
   );
   const caixa = (c: ContaPagarView) => <CheckboxSelecao id={c.id} rotulo={c.numero} />;
@@ -223,19 +234,18 @@ function ContasPagarCorpo({
 
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo; sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
+  const verTodoPeriodo = <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>;
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta a pagar encontrada" : `Nenhuma conta a pagar${noPeriodo}`}</p>
-      {card ? (
-        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
-      ) : periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
-      )}
-      {!card && podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}
-    </div>
+    card
+    ? <SemResultado frase={VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : undefined} />
+    : comFiltro
+      ? <SemResultado busca={filtros.fornecedor} acao={periodo.tipo !== "todos" && verTodoPeriodo} />
+      : periodo.tipo !== "todos"
+        ? <SemResultado frase={`Nenhuma conta a pagar${noPeriodo}.`} acao={<>{verTodoPeriodo}{podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}</>} />
+        : <PrimeiraVez frase="Nenhuma conta a pagar lançada." acao={podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />} />
   );
 
-  /** Um select do painel: muda = vai para a URL na hora (o controle se destaca quando ativo) */
+  /** Um select do filtro: muda = vai para a URL na hora (o controle se destaca quando ativo) */
   const sel = (k: keyof FiltrosPagar, rotulo: string) => ({
     value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
     className: inputFiltro(filtros[k] ?? ""), "data-filtro": k, "aria-label": rotulo,
@@ -254,59 +264,62 @@ function ContasPagarCorpo({
       <option value="NAO">Não</option>
     </select>
   );
+  // Os textos das etiquetas ("Mais filtros selecionados")
+  const diaBR = (chave: string) => chave.slice(0, 10).split("-").reverse().join("/");
+  const reais = (v: string) => formatarMoeda(Number(v));
   // Mais filtros: os do Conta Azul, na ordem dele; depois o do Frivo
   const maisFiltros: FiltroDef[] = [
-    { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], render: () => (
+    { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], etiqueta: () => textoEtiqueta("Fornecedor", fornecedores.find((x) => x.id === filtros.fornecedorId)?.nome), render: () => (
       <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
         opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
         opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
         opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
     ) },
-    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
-    { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
+    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+    { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
       <select {...sel("forma", "Forma de pagamento")}>
         <option value="">Todas</option>
         {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
-    { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_PAGAR[filtros.origem as keyof typeof ROTULO_ORIGEM_PAGAR]), render: () => (
       <select {...sel("origem", "Origem do lançamento")}>
         <option value="">Todas</option>
         {ORIGENS_PAGAR.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_PAGAR[o]}</option>)}
       </select>
     ) },
-    { id: "previsao", label: "Previsão de pagamento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de pagamento") },
-    { id: "pagamento", label: "Pagamento", params: ["pagDe", "pagAte"], render: () => deAte("pagDe", "pagAte", "Pagamento") },
-    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => simNao("recorrencia", "Recorrência") },
-    { id: "status", label: "Situação", params: ["status"], render: () => (
+    { id: "previsao", label: "Previsão de pagamento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de pagamento", filtros.prevDe, filtros.prevAte, diaBR), render: () => deAte("prevDe", "prevAte", "Previsão de pagamento") },
+    { id: "pagamento", label: "Pagamento", params: ["pagDe", "pagAte"], etiqueta: () => textoIntervalo("Pagamento", filtros.pagDe, filtros.pagAte, diaBR), render: () => deAte("pagDe", "pagAte", "Pagamento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", filtros.recorrencia === "SIM" ? "Sim" : "Não"), render: () => simNao("recorrencia", "Recorrência") },
+    { id: "status", label: "Situação", params: ["status"], etiqueta: () => textoEtiqueta("Situação", LABELS_STATUS_CONTA_PAGAR[filtros.status as keyof typeof LABELS_STATUS_CONTA_PAGAR]), render: () => (
       <select {...sel("status", "Situação")}>
         <option value="">Todas</option>
         {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
-    { id: "agendado", label: "Situação do agendamento", params: ["agendado"], render: () => (
+    { id: "agendado", label: "Situação do agendamento", params: ["agendado"], etiqueta: () => textoEtiqueta("Situação do agendamento", filtros.agendado === "SIM" ? "agendadas" : "não agendadas"), render: () => (
       <select {...sel("agendado", "Situação do agendamento")}>
         <option value="">Todas</option>
         <option value="SIM">Agendadas</option>
         <option value="NAO">Não agendadas</option>
       </select>
     ) },
-    { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], render: () => simNao("boleto", "Vinculado a boleto") },
-    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
+    { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Vinculado a boleto", filtros.boleto === "SIM" ? "Sim" : "Não"), render: () => simNao("boleto", "Vinculado a boleto") },
+    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
       <div className="flex gap-2">
         <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
         <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
       </div>
     ) },
     // Como no receber (#759): a data de criação, separada da "Data do lançamento" (a competência)
-    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
     filtroCancelados(navegar),
   ];
 
@@ -314,7 +327,7 @@ function ContasPagarCorpo({
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // A faixa da seleção, em cima da tabela (como no Conta Azul): sem barra flutuante
@@ -331,14 +344,16 @@ function ContasPagarCorpo({
             <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
           </button>
         ))}
-      {n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
+      {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
+      {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
     </div>
   );
 
   return (
     <div className="space-y-3" data-lista-pagar>
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
-      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
+      <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
+      {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a pagar" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de cortar o título */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
         <h1 className="page-title min-w-0 lg:truncate">Contas a pagar</h1>
@@ -424,7 +439,7 @@ function ContasPagarCorpo({
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
-      <div className="card">
+      <div className="card print:border-0 print:shadow-none print:rounded-none">
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -432,8 +447,15 @@ function ContasPagarCorpo({
               preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
               barra={comSelecao ? barraSelecao() : null}
               barraDireita={paginas()}
-              cabecalhoPreso
+              cabecalhoPreso colunasNoCabecalho
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
+              fechoImpresso={(
+                <div className="ml-auto w-96 py-2" data-total-impresso>
+                  {folha && <LinhaDoTotal rotulo={`Folha de pagamento, ${folha.quantidade} ${folha.quantidade === 1 ? "conta" : "contas"}`} valor={formatarMoeda(folha.total)} />}
+                  <LinhaDoTotal rotulo="Em aberto" valor={formatarMoeda(totalAberto)} />
+                  <ValorTotal rotulo={comFiltro ? "Total do filtro" : "Total do período"} valor={formatarMoeda(totalFiltrado)} />
+                </div>
+              )}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
@@ -494,7 +516,7 @@ function ContasPagarCorpo({
                     situacao: (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                          {sv.label}
+                          {sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}
                         </span>
                       </span>
                     ),
@@ -552,7 +574,7 @@ function ContasPagarCorpo({
                 </div>
                 <p className="text-xs text-ink-muted truncate">{c.recorrenciaId && <span className="inline-flex mr-1 align-[-2px]" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}{resumoDoLancamento(c)}</p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-                  <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
+                  <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                   {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
@@ -567,7 +589,7 @@ function ContasPagarCorpo({
         </ul>
 
         {folha && (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border" data-linha-folha>
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-folha>
             <p className="font-medium text-ink">Folha de pagamento <span className="text-xs font-normal text-ink-muted">{folha.quantidade} {folha.quantidade === 1 ? "conta" : "contas"}</span></p>
             <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(folha.total)}</strong>{" · "}em aberto {formatarMoeda(folha.aberto)}</p>
           </div>
@@ -580,7 +602,8 @@ function ContasPagarCorpo({
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
         /></div>}
-        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
+        {/* No papel, o total já saiu junto da última linha: esta faixa abria uma folha só para ela */}
+        <div className={cn("px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5", comStatus.length > 0 && "print:hidden")}>
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && (comStatus.length > 0 || folha) && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>

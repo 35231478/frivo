@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { LABEL_ORIGEM, LABEL_TIPO, type OrigemMov, type TipoMov } from "@/lib/estoque/regras";
+import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO, type OrigemExtrato, type TipoMov } from "@/lib/estoque/regras";
 import {
   ORIGENS_MOV, SUB_MOVIMENTACOES, TIPOS_MOV, TITULO_MOVIMENTACOES, URL_MOVIMENTACOES, dataHoraBr, hrefMovimentacoes,
   type LinhaMovimentacao, type resumoMovimentacoes,
@@ -14,11 +14,12 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MovimentacoesViewProps {
   periodo: PeriodoTela;
   tipo: TipoMov | null;
-  origem: OrigemMov | null;
+  origem: OrigemExtrato | null;
   linhas: LinhaMovimentacao[];
   total: number;
   pagina: number;
@@ -41,10 +42,10 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-movimentacoes>
-      <CabecalhoRelatorio icone={<ArrowLeftRight className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
+      <CabecalhoRelatorio id="movimentacoes-estoque" icone={<ArrowLeftRight className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-movimentacoes>
-        <BarraPeriodo periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Tipo
           <select className="h-9 w-40 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.tipo ?? ""} onChange={(e) => filtrar({ tipo: e.target.value || null })} data-filtro-tipo>
@@ -56,7 +57,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
           Origem
           <select className="h-9 w-44 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.origem ?? ""} onChange={(e) => filtrar({ origem: e.target.value || null })} data-filtro-origem>
             <option value="">Todas as origens</option>
-            {ORIGENS_MOV.map((o) => <option key={o} value={o}>{LABEL_ORIGEM[o]}</option>)}
+            {ORIGENS_MOV.map((o) => <option key={o} value={o}>{LABEL_ORIGEM_EXTRATO[o]}</option>)}
           </select>
         </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefMovimentacoes(params, f)} /></div>
@@ -71,7 +72,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhuma movimentação no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma movimentação no período." data-vazio /></div>
       ) : (
         <section className="card overflow-hidden" data-tabela-movimentacoes>
           <div className="overflow-x-auto">
@@ -98,7 +99,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted tabular-nums">{dataHoraBr(l.data)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink">{LABEL_TIPO[l.tipo]}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{LABEL_ORIGEM[l.origem]}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{LABEL_ORIGEM_EXTRATO[l.origem]}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{qtd(l.quantidade)} <span className="text-xs font-normal text-ink-muted">{l.unidade}</span></td>
                     <td className={cn(celula, "text-ink-muted")}>{l.saldoApos.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}</td>
                     {p.comCusto && <td className={cn(celula, "text-ink-muted")}>{l.custoUnitario == null ? "–" : valorSemMoeda(l.custoUnitario)}</td>}

@@ -1,3 +1,5 @@
+import { marcadoresValidos } from "@/lib/clientes/marcadores-server";
+import { variantesDocumento } from "@/lib/listagem";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
@@ -12,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
+import { erroCodigoRepetido } from "@/lib/clientes/codigo-server";
 import { avisoDoPerfil, MSG_UM_PERFIL, podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/cadastro-existente-server";
 import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
@@ -71,12 +74,12 @@ const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj:
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
   const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));
   const listaMinima = !listaBasica && pode(permissoes, LEITURA_MINIMA_OS[0], LEITURA_MINIMA_OS[1], role);
-  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
@@ -91,7 +94,7 @@ export async function GET(req: NextRequest) {
           { nome: { contains: busca, mode: "insensitive" } },
           // o seletor mostra o fantasia: buscar por ele também precisa achar
           { nomeFantasia: { contains: busca, mode: "insensitive" } },
-          { cpfCnpj: { contains: busca } },
+          { cpfCnpj: { contains: busca } }, ...variantesDocumento(busca).map((d) => ({ cpfCnpj: { contains: d } })),
           ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca)),
         ],
       }),
@@ -105,20 +108,20 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "criar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const bruto = await req.json();
   // Frente F, item 5: o perfil Fornecedor não é coluna do cliente (é o fornecedor ligado): sai do corpo antes do schema
   // Tela única (22/12): a etiqueta Cliente e o `fornecedorId` (o cadastro só de fornecedor que ganhou a etiqueta Cliente
   // no formulário: o cliente nasce ligado a ele) também vêm à parte
-  const { perfilFornecedor, perfilCliente, fornecedorId, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const { perfilFornecedor, perfilCliente, fornecedorId, marcadorIds: marcadoresPedidos, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const idFornecedor = typeof fornecedorId === "string" && fornecedorId ? fornecedorId : null;
   if (perfilCliente === false && perfilFornecedor !== true && !idFornecedor) return erroNoCampo("perfis", MSG_UM_PERFIL);
   if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
-    return NextResponse.json({ erro: "Fornecedor não encontrado." }, { status: 404 });
+    return NextResponse.json({ erro: "Fornecedor não encontrado. Atualize a página." }, { status: 404 });
   if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
     return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const parsed = clienteComUnidadesSchema.safeParse(body);
@@ -137,6 +140,9 @@ export async function POST(req: NextRequest) {
   const existente = parsed.data.cpfCnpj && await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
   if (existente) return NextResponse.json({ erro: msgCadastroExistente(existente), campos: { cpfCnpj: msgCadastroExistente(existente) }, existente }, { status: 409 });
 
+  const codigoRepetido = parsed.data.codigo ? await erroCodigoRepetido(empresaId, parsed.data.codigo, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined) : null;
+  if (codigoRepetido) return erroNoCampo("codigo", codigoRepetido);
+
   // CF-01: os campos que a empresa exige (Configurações › Cadastro de clientes) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
   const faltando = faltandoNoCliente(cfg, parsed.data);
@@ -150,6 +156,9 @@ export async function POST(req: NextRequest) {
       validarRefEmpresa("tecnico", responsavelTecnicoId, empresaId, "Responsável técnico"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+
+  const marcadorIds = await marcadoresValidos(empresaId, marcadoresPedidos);
+  if (!marcadorIds) return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
 
   // Anexos chegam como data URL: o tipo gravado vem do conteúdo, não do que foi declarado
   const anexosValidos: ArquivoValidado[] = [];
@@ -177,6 +186,7 @@ export async function POST(req: NextRequest) {
       ...perfilDaAprovacao(faturaComAprovacao, null),
       empresaId,
       ...(perfilCliente === false && { perfilCliente: false }),
+      ...(marcadorIds.length && { marcadores: { create: marcadorIds.map((marcadorId) => ({ marcadorId, empresaId })) } }),
       responsavelTecnicoId: responsavelTecnicoId || null,
       unidades: locaisComCodigo.length > 0
         ? {

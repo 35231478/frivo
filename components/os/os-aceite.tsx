@@ -10,7 +10,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { Estrelas } from "@/components/os/estrelas";
 import { formatarDataHora } from "@/lib/utils";
-import { ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoAguardandoAceite, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
+import { ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoAguardandoAceite, textoDaRecusa, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
 import { atualizarSino } from "@/lib/ui/sino";
 import type { AceiteDaOs, PedidoDeAceite } from "@/lib/os/aceite-server";
 
@@ -84,7 +84,7 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
   async function assinar(d: AceiteLocal): Promise<string | null> {
     const res = await fetch(`/api/ordens/${osId}/aceite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
     const r = await res.json().catch(() => ({}));
-    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite.";
+    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite. Tente de novo.";
     setAssinando(false);
     toast("Aceite do cliente registrado.");
     await carregar();
@@ -153,12 +153,27 @@ function ModalDoAceite({ controle, numero, cliente }: { controle: ControleAceite
  */
 export function AceiteNaOs({ controle, numero, cliente }: { controle: ControleAceite; numero: string; cliente: string }) {
   if (controle.estado === "CONFIRMADO" && controle.aceite) return <AceiteConfirmado aceite={controle.aceite} />;
-  if (!controle.pedir) return null;
+  const recusa = controle.estado === "AGUARDANDO" ? controle.aceite?.recusa ?? null : null;
+  if (!controle.pedir && !recusa) return null;
   return (
     <div data-aceite-os={controle.semRegistro ? "SEM_REGISTRO" : "AGUARDANDO"} className="empty:hidden">
+      {recusa && <ClienteNaoAssinou recusa={recusa} />}
       {/* o erro de um envio aparece no cabeçalho, perto do botão */}
       <ModalDoAceite controle={controle} numero={numero} cliente={cliente} />
     </div>
+  );
+}
+
+/** O cliente estava no local e não assinou: o motivo que o técnico registrou, à vista de quem vai pedir a confirmação */
+function ClienteNaoAssinou({ recusa }: { recusa: NonNullable<AceiteDaOs["recusa"]> }) {
+  return (
+    <section className="bg-atencao-claro border border-atencao/30 rounded-card px-4 py-3 flex items-start gap-3" data-aceite-recusado>
+      <MessageSquareWarning className="w-5 h-5 shrink-0 mt-0.5 text-atencao-texto" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-sm font-semibold text-atencao-texto">Cliente não assinou</p>
+        <p className="text-sm text-ink break-words">{textoDaRecusa(recusa)}</p>
+      </div>
+    </section>
   );
 }
 
@@ -191,6 +206,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
           <p className="text-sm text-ink">
             {textoAguardandoAceite({ semRegistro, ...financeiro })}
           </p>
+          {aceite?.recusa && <p className="text-sm text-ink break-words"><strong>Cliente não assinou:</strong> {textoDaRecusa(aceite.recusa)}</p>}
           {aceite?.enviadoEm && (
             <p className="text-xs text-ink-muted" data-aceite-envio>
               {textoDoUltimoPedido(aceite)}

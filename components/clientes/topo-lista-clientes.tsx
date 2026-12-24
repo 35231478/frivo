@@ -3,20 +3,25 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileCode, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
+import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
+import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { UFS } from "@/lib/admissao/admissao";
 import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type AbaPerfil, type SituacaoCadastro } from "@/lib/clientes/perfis";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, LinhaComFiltros, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
@@ -24,6 +29,9 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
 
 /** ?status= dos links antigos (status financeiro): o filtro Situação financeira mostra e tira junto */
 const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só inadimplentes", ADIMPLENTE: "Adimplentes", SEM_HISTORICO: "Sem histórico" };
+
+const TIPO_PESSOA: Record<string, string> = { JURIDICA: "Pessoa jurídica", FISICA: "Pessoa física", ESTRANGEIRA: "Estrangeira" };
+const FORMATOS = [["xlsx", "XLSX (Excel)", FileSpreadsheet], ["csv", "CSV", FileText], ["xml", "XML", FileCode]] as const;
 
 const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, com o histórico guardado.";
 
@@ -35,14 +43,16 @@ const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, 
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes }: {
-  podeCriar: boolean; etiquetas?: string[]; total: number;
+export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] } }: {
+  podeCriar: boolean; marcadores?: { value: string; label: string; cor: string }[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
   /** "Novo cadastro" aparece para quem cria cliente ou grava fornecedor */
   podeNovoCadastro?: boolean;
   /** A contagem de cada situação, com a aba e os filtros de agora */
   situacoes: { ativo: number; inativo: number };
+  /** As cidades e os países que a empresa usa (opções do Mais filtros) */
+  lugares?: { cidades: string[]; paises: string[] };
 }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -50,7 +60,9 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   const [mapaAberto, setMapaAberto] = useState(false);
   const [importando, setImportando] = useState(false);
   const [importandoNota, setImportandoNota] = useState(false);
-  const podeExportar = (PERMISSOES_EXPORTACAO.clientes ?? [["clientes", "visualizar"]]).some(([m, a]) => pode(m, a));
+  // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
+  const exporta = aba === "fornecedores" ? "fornecedores" : "clientes";
+  const podeExportar = (PERMISSOES_EXPORTACAO[exporta] ?? []).some(([m, a]) => pode(m, a));
 
   const opcao = (param: string, valor: string, rotulo: string) => (
     <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
@@ -58,8 +70,43 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
       {rotulo}
     </label>
   );
+  const valor = (param: string) => sp.get(param) ?? "";
+  const escolha = (id: string, label: string, opcoes: { value: string; label: string }[], vazio: string): FiltroDef => ({
+    id, label, params: [id], etiqueta: () => `${label}: ${opcoes.find((o) => o.value === valor(id))?.label ?? valor(id)}`,
+    render: () => <FiltroBusca param={id} rotulo={label} vazio={vazio} valor={valor(id)} opcoes={opcoes} onChange={(v) => navegar({ [id]: v || null })} />,
+  });
+  const digitado = (id: string, label: string): FiltroDef => ({
+    id, label, params: [id], etiqueta: () => `${label}: ${valor(id)}`, render: () => <FiltroTextoUrl param={id} navegar={navegar} rotulo={label} />,
+  });
+  const iguais = (l: readonly string[]) => l.map((v) => ({ value: v, label: v }));
+  const dia = (param: string, rotulo: string) => (
+    <span data-filtro={param}><InputData value={valor(param)} aria-label={rotulo} className="w-36" onChange={(v) => navegar({ [param]: v || null })} /></span>
+  );
+  // Os filtros de cadastro do Conta Azul, depois dos que já existiam
+  const doCadastro: FiltroDef[] = [
+    escolha("cidade", "Cidade", iguais(lugares.cidades), "Todas as cidades"),
+    escolha("uf", "UF", iguais(UFS), "Todas as UFs"),
+    escolha("pais", "País", iguais(lugares.paises), "Todos os países"),
+    {
+      id: "pessoa", label: "Tipo de pessoa", params: ["pessoa"], etiqueta: () => TIPO_PESSOA[valor("pessoa")] ?? "Tipo de pessoa",
+      render: () => (
+        <select value={valor("pessoa")} onChange={(e) => navegar({ pessoa: e.target.value || null })} aria-label="Tipo de pessoa" data-filtro="pessoa" className={inputFiltro(valor("pessoa"))}>
+          <option value="">Todos os tipos</option>
+          {Object.entries(TIPO_PESSOA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      ),
+    },
+    digitado("codigo", "Código"),
+    digitado("ie", "Inscrição estadual"),
+    digitado("im", "Inscrição municipal"),
+    {
+      id: "cadastro", label: "Data do cadastro", params: ["cadastroDe", "cadastroAte"],
+      etiqueta: () => ["Cadastro", valor("cadastroDe") && `de ${formatarData(valor("cadastroDe"))}`, valor("cadastroAte") && `até ${formatarData(valor("cadastroAte"))}`].filter(Boolean).join(" "),
+      render: () => <div className="flex items-center gap-2">{dia("cadastroDe", "Cadastrado de")}<span className="text-xs text-ink-muted">até</span>{dia("cadastroAte", "Cadastrado até")}</div>,
+    },
+  ];
   const segmento = sp.get("segmento") ?? "";
-  const etiqueta = sp.get("etiqueta") ?? "";
+  const marcadorId = sp.get("marcadorId") ?? "";
   const filtros: FiltroDef[] = [
     {
       id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
@@ -71,22 +118,19 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
         </select>
       ),
     },
-    // Etiquetas do cliente (Geral › Adicionar etiquetas): as que a empresa usa; sem nenhuma, o filtro não aparece
-    ...(etiquetas.length || etiqueta ? [{
-      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"], etiqueta: () => `Etiqueta: ${etiqueta}`,
-      render: () => (
-        <select value={etiqueta} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
-          className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
-          <option value="">Todas as etiquetas</option>
-          {[...new Set([...etiquetas, ...(etiqueta ? [etiqueta] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
-      ),
+    // Os marcadores do cliente (a mesma lista da OS e do orçamento); sem nenhum cadastrado, o filtro não aparece
+    ...(marcadores.length || marcadorId ? [{
+      id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(marcadores, marcadorId)}`,
+      render: () => <FiltroMarcadores opcoes={marcadores} valor={marcadorId} onChange={(v) => navegar({ marcadorId: v })} />,
     } satisfies FiltroDef] : []),
+    // O link antigo por nome (?etiqueta=): aparece só para dar para tirar
+    ...(sp.get("etiqueta") ? [{ id: "etiqueta", label: "Marcador", params: ["etiqueta"], etiqueta: () => `Marcador: ${sp.get("etiqueta")}`, render: () => <span className="text-sm text-ink-muted">{sp.get("etiqueta")}</span> } satisfies FiltroDef] : []),
     {
       id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
+    ...doCadastro,
   ];
 
   const importar: AcaoLista[] = [
@@ -98,7 +142,10 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   const botoes: BotaoDoTopo[] = [
     ...(importar.length ? [{ id: "importar", rotulo: "Importar", icone: Upload, opcoes: importar } satisfies BotaoDoTopo] : []),
     { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) },
-    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies BotaoDoTopo] : []),
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar", icone: Sheet, opcoes: FORMATOS.map(([formato, rotulo, icone]) => ({
+      id: `exportar-${formato}`, rotulo: `Exportar em ${rotulo}`, icone, href: `/api/importacao/${exporta}/exportar${formato === "xlsx" ? "" : `?formato=${formato}`}`, download: true,
+      dados: { "data-exportar-cadastros": formato },
+    })) } satisfies BotaoDoTopo] : []),
   ];
   const maisAcoes: AcaoLista[] = [
     { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } },
@@ -112,14 +159,16 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
+      <LinhaComFiltros>
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-4 print:hidden">
         {abas.length > 1 ? <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /> : <span />}
         <div className="flex items-center gap-2 md:pb-1" data-linha-pesquisa>
           <div className="flex-1 min-w-0 md:w-72 md:flex-none"><BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" /></div>
-          <BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
+          <MaisFiltros filtros={filtros} navegar={navegar} />
         </div>
       </div>
-      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      </LinhaComFiltros>
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
         partes={[
@@ -138,6 +187,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
 function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFechar: () => void; consulta: string }) {
   const [dados, setDados] = useState<MapaDeClientes | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
@@ -147,11 +197,11 @@ function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFecha
       .then((j: MapaDeClientes) => { if (vivo) setDados(j); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [aberto, consulta]);
+  }, [aberto, consulta, tentativa]);
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Mapa dos clientes" tamanho="xl">
       <div className="space-y-2" data-janela-mapa-clientes>
-        {erro && <p className="text-sm text-perigo-texto">Não foi possível carregar o mapa. Tente de novo.</p>}
+        {erro && <ErroAoCarregar oque="o mapa" onTentar={() => setTentativa((n) => n + 1)} />}
         {!erro && !dados && <p className="text-sm text-ink-muted">Carregando os locais…</p>}
         {dados && (
           <>

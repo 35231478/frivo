@@ -224,6 +224,7 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     const pagar = await import("@/app/api/contas-pagar/[id]/pagamentos/route");
     const estornar = await import("@/app/api/contas-pagar/[id]/pagamentos/estornar/route");
     const pular = await import("@/app/api/contas-pagar/[id]/pular/route");
+    const reabrir = await import("@/app/api/contas-pagar/[id]/reabrir/route");
     const repetir = await import("@/app/api/contas-pagar/[id]/tornar-recorrente/route");
     const anexos = await import("@/app/api/contas-pagar/[id]/anexos/route");
     const lote = await import("@/app/api/contas-pagar/lote/route");
@@ -236,7 +237,7 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
       ver: () => conta.GET(url(c), comId(id)), detalhe: () => detalhe.GET(url(c), comId(id)), editar: () => editar.GET(url(c), comId(id)),
       gravar: () => conta.PUT(corpo(c, { descricao: "x" }, "PUT"), comId(id)), cancelar: () => conta.DELETE(corpo(c, { motivo: "teste" }, "DELETE"), comId(id)),
       pagamentos: () => pagar.GET(url(c), comId(id)), pagar: () => pagar.POST(corpo(c, {}), comId(id)), estornar: () => estornar.POST(corpo(c, {}), comId(id)),
-      pular: () => pular.POST(corpo(c, {}), comId(id)), repetir: () => repetir.POST(corpo(c, {}), comId(id)), anexos: () => anexos.GET(url(c), comId(id)),
+      pular: () => pular.POST(corpo(c, {}), comId(id)), reabrir: () => reabrir.POST(corpo(c, {}), comId(id)), repetir: () => repetir.POST(corpo(c, {}), comId(id)), anexos: () => anexos.GET(url(c), comId(id)),
       lote: () => lote.POST(corpo(c, { acao: "agendar", ids: [id] })), loteExtrato: () => loteExtrato.POST(corpo(c, { acao: "agendar", linhas: [`ap-${id}`] })),
     });
     como(SEM_FOLHA);
@@ -291,7 +292,7 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     const comprovante = `data:application/pdf;base64,${Buffer.from("%PDF-1.4 ficticio").toString("base64")}`;
     await prisma.pagamentoContaPagar.updateMany({ where: { id: { in: ["pg-f1", "pg-n1"] } }, data: { comprovante } });
     await prisma.contaPagarAnexo.create({ data: { empresaId: "e1", contaPagarId: "f2", nome: "holerite-carla.pdf", tipo: "application/pdf", tamanho: 17, conteudo: Buffer.from("%PDF-1.4 ficticio").toString("base64") } });
-    const ctx = { empresa: "Clima Fictícia", logo: null, geradoEm: "22/12/2026" };
+    const ctx = { empresa: { nome: "Clima Fictícia", cnpj: "" }, geradoEm: "22/12/2026" };
     const ler = (r: { arquivos: { nome: string; bytes: Uint8Array }[] }) => JSON.stringify(
       r.arquivos.map((a) => [a.nome, a.nome.endsWith(".xlsx") ? lerXlsxAbas(Buffer.from(a.bytes)) : null]));
     const sem = await arquivosDoFechamento("e1", "2026-12", AGORA, ctx);

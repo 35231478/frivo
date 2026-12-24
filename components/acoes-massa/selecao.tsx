@@ -7,6 +7,7 @@ import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ENTIDADE, MAX_SELECAO, podeAcao, podeExportar, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelecionadosProvider } from "@/components/listagem/selecao-linhas";
+import { MenuSelecao } from "@/components/listagem/menu-selecao";
 
 /** O perfil tem alguma ação em massa nesta lista? (sem nenhuma, a lista nem mostra os checkboxes) */
 export function useAcoesMassaDisponiveis(entidade: Entidade) {
@@ -53,19 +54,26 @@ export function useSelecaoMassa() {
   return c;
 }
 
+const NENHUM: ReadonlySet<string> = new Set();
+/** Só os marcados, para quem os usa sem ser ação em massa (ex.: Gerar QR Code); sem a seleção na tela, nenhum */
+export const useIdsMarcados = (): ReadonlySet<string> => useContext(SelecaoCtx)?.selecionados ?? NENHUM;
+
 const PARAMS_PAGINACAO = ["pagina", "page", "por", "porPagina", "sort", "dir", "ordem", "view"];
 
-export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
+export function SelecaoMassaProvider({ entidade, idsPagina, total, filtroFixo, children }: {
   entidade: Entidade; idsPagina: string[]; total: number; children: React.ReactNode;
+  /** O que a tela já filtra fora da URL (ex.: Kits de produtos): vale também no "selecionar todos do filtro" */
+  filtroFixo?: Record<string, string>;
 }) {
   const sp = useSearchParams();
   const pathname = usePathname();
   const filtro = useMemo(() => {
     const p = new URLSearchParams(sp.toString());
     for (const k of PARAMS_PAGINACAO) p.delete(k);
+    for (const [k, v] of Object.entries(filtroFixo ?? {})) p.set(k, v);
     p.sort();
     return p.toString();
-  }, [sp]);
+  }, [sp, filtroFixo]);
 
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [todosDoFiltro, setTodosDoFiltro] = useState(false);
@@ -106,7 +114,7 @@ export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
         body: JSON.stringify({ entidade, acao: "ids-do-filtro", filtro }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroFiltro(d.erro ?? "Não foi possível selecionar todos."); return; }
+      if (!r.ok) { setErroFiltro(d.erro ?? "Não foi possível selecionar todos. Tente de novo."); return; }
       setSelecionados(new Set(d.ids as string[]));
       setTodosDoFiltro(true);
     } catch {
@@ -141,6 +149,20 @@ export function CheckboxLinha({ id, rotulo, className }: { id: string; rotulo?: 
         onClick={(e) => e.stopPropagation()}
       />
     </label>
+  );
+}
+
+/** A caixa do cabeçalho com a setinha das opções, como no Field: esta página, todas do filtro (até o limite) e limpar */
+export function CheckboxPaginaComMenu() {
+  const { selecionados, idsPagina, total, alternarPagina, selecionarFiltro, limpar, carregandoFiltro } = useSelecaoMassa();
+  if (idsPagina.length === 0) return null;
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  return (
+    <MenuSelecao caixa={<CheckboxPagina />} opcoes={[
+      { id: "pagina", rotulo: `Selecionar esta página (${n(idsPagina.length)})`, onClick: () => alternarPagina(true) },
+      { id: "todas", rotulo: total > MAX_SELECAO ? `Selecionar as primeiras ${n(MAX_SELECAO)} de ${n(total)}` : `Selecionar todas (${n(total)})`, onClick: () => void selecionarFiltro(), desligada: carregandoFiltro },
+      { id: "limpar", rotulo: "Limpar seleção", onClick: limpar, desligada: selecionados.size === 0 },
+    ]} />
   );
 }
 

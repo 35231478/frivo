@@ -13,6 +13,8 @@ import { toast } from "@/components/ui/avisos";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { formatarMoeda } from "@/lib/utils";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
+import { AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { ROTA_TRANSFERENCIA, avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
 import { descricaoDaTransferencia, MSG_DATA, MSG_DATA_FUTURA, MSG_DESCRICAO, MSG_DESTINO, MSG_MESMA_CONTA, MSG_ORIGEM, MSG_VALOR } from "@/lib/financeiro/transferencias";
 
 /** Uma conta da empresa para a transferência: o nome, se está ativa e o saldo de hoje (Parte 1) */
@@ -25,9 +27,9 @@ const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString
 /**
  * A gaveta da transferência entre contas (docs/fluxo-extrato/proposta.md, Parte 3), a mesma para criar (Nova ▾ do
  * extrato) e editar (a linha da transferência). Os campos e a ordem do Conta Azul: conta de origem, conta de destino,
- * descrição, data da transferência e valor. Embaixo de cada conta, o saldo dela hoje.
- * `editarId` abre a transferência gravada; sem ele, uma nova, com a data de hoje e a descrição escrita a partir das contas
- * escolhidas, até a pessoa escrever a dela.
+ * descrição, data da transferência, valor e anexo (o comprovante). Embaixo de cada conta, o saldo dela hoje. A descrição
+ * já vem com a origem e o destino, e acompanha a escolha das contas até a pessoa escrever a dela.
+ * `editarId` abre a transferência gravada; sem ele, uma nova, com a data de hoje.
  */
 export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, inicial }: {
   aberto: boolean;
@@ -49,17 +51,19 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
+  /** Os arquivos escolhidos na nova: vão depois de criar (na edição, cada um é gravado na hora) */
+  const [anexos, setAnexos] = useState<File[]>([]);
   const erros = useErrosDoFormulario();
 
   useEffect(() => {
     if (!aberto) return;
-    setF({ ...vazio, ...(!editarId && inicial) }); setValorTexto(!editarId && inicial?.valor ? valorParaTexto(inicial.valor) : ""); setAntes(null); setAlterado(false); erros.limparTudo();
+    setF({ ...vazio, ...(!editarId && inicial) }); setValorTexto(!editarId && inicial?.valor ? valorParaTexto(inicial.valor) : ""); setAntes(null); setAlterado(false); setAnexos([]); erros.limparTudo();
     if (!editarId) return;
     setCarregando(true);
     fetch(`/api/financeiro/transferencias/${encodeURIComponent(editarId)}`)
       .then(async (r) => {
         const d = await r.json().catch(() => null);
-        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Não foi possível abrir a transferência."); return; }
+        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Não foi possível abrir a transferência. Tente de novo."); return; }
         setF({ contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, descricao: d.descricao, data: d.data, valor: d.valor });
         setAntes({ contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId });
         setValorTexto(valorParaTexto(d.valor));
@@ -69,7 +73,16 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, editarId]);
 
-  const mudar = <K extends keyof Dados>(k: K, v: Dados[K]) => { setF((a) => ({ ...a, [k]: v })); setAlterado(true); };
+  const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
+  const mudar = <K extends keyof Dados>(k: K, v: Dados[K]) => {
+    setF((a) => ({ ...a, [k]: v }));
+    setAlterado(true);
+  };
+  function escolherAnexos(lista: File[]) {
+    const { aceitos, erro } = conferirArquivos(lista);
+    erros.definirCampo("anexos", erro);
+    if (aceitos.length) { setAnexos((xs) => [...xs, ...aceitos]); setAlterado(true); }
+  }
 
   /** Escolher a conta escreve a descrição da nova, enquanto ela estiver vazia ou for a que a gaveta escreveu */
   const mudarConta = (campo: "contaOrigemId" | "contaDestinoId", v: string) => {
@@ -106,9 +119,12 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
       const corpo = { contaOrigemId: f.contaOrigemId, contaDestinoId: f.contaDestinoId, descricao: f.descricao.trim(), data: f.data, valor };
       const res = await enviarConferindoRepetida(editando ? `/api/financeiro/transferencias/${encodeURIComponent(editarId!)}` : "/api/financeiro/transferencias", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência. Tente de novo."); return; }
+      // O comprovante vai para a transferência criada; o que falhar não a desfaz, e o aviso diz qual não foi
+      const falhas = !editando && anexos.length ? (await enviarAnexos(d.id, anexos, ROTA_TRANSFERENCIA)).falhas : [];
       onFechar();
-      toast(editando ? "Transferência salva." : "Transferência criada.");
+      const aviso = editando ? "Transferência salva." : "Transferência criada.";
+      if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro"); else toast(aviso);
       router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -116,8 +132,8 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
   return (
     <ErrosDoFormulario valor={erros}>
       <Drawer
-        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} largura="w-full sm:max-w-xl"
-        titulo={editando ? "Editar transferência" : "Nova transferência"}
+        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} largura="w-full sm:max-w-xl" setaVoltar
+        titulo={editando ? "Editar transferência" : "Nova transferência entre contas"}
         rodape={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
@@ -159,6 +175,16 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
                 placeholder="0,00" disabled={carregando} data-campo-valor />
             </FormField>
           </div>
+          <section className="space-y-3" data-anexos-transferencia>
+            <p className="text-sm font-medium text-ink">Anexo</p>
+            {editando ? <AnexosDaConta contaId={editarId!} rota={ROTA_TRANSFERENCIA} /> : (
+              <>
+                <FormField label="Anexo" name="anexos" rotuloOculto><EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} /></FormField>
+                <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
+                  onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
+              </>
+            )}
+          </section>
         </form>
       </Drawer>
     </ErrosDoFormulario>

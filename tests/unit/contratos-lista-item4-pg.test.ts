@@ -104,4 +104,45 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
     expect(pv("ct-trimestral")).toMatchObject({ id: "cr-tri-receber", valor: 900 });
     expect(pv("ct-vencendo")).toBeNull();
   });
+
+  it("abre em Ativos; Todos traz as outras; os filtros do Conta Azul acham os contratos certos, só da empresa", async () => {
+    logarComo(sessao);
+    await prisma.servico.create({ data: { id: "sv1", empresaId: "e1", nome: "Manutenção mensal" } });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Fictício" } });
+    await prisma.contratoItem.create({ data: { contratoId: "ct-ativo", servicoId: "sv1", descricao: "Manutenção", quantidade: 1, valorUnitario: 1000 } });
+    await prisma.contrato.update({ where: { id: "ct-ativo" }, data: { formaPagamento: "PIX", contaBancariaId: "cb1", reajusteMesAniversario: 5 } });
+    const reaj = (contratoId: string, data: string, x: object = {}) => ({ empresaId: "e1", contratoId, data: new Date(data), indice: "IPCA", percentual: 5, valorAnterior: 380, valorNovo: 400, situacao: "APLICADO", ...x });
+    await prisma.reajusteContrato.createMany({ data: [
+      reaj("ct-vencendo", "2025-02-28T23:30:00-03:00"), // 28/02 em Brasília, já março em UTC
+      reaj("ct-vencendo", "2025-04-10T12:00:00Z", { desfeitoEm: new Date("2025-04-11T12:00:00Z") }), // desfeito não conta
+      reaj("ct-vencido", "2025-02-10T12:00:00Z"), reaj("ct-vencido", "2025-06-10T12:00:00Z"), // o último é o de junho
+    ] });
+    const ids = async (sp: Record<string, string> = {}) => (await abrirLista(sp)).contratos.map((c) => c.id).sort();
+    expect(await ids()).toEqual(["ct-ativo", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids({ status: "TODOS" })).toEqual(["ct-ativo", "ct-encerrado", "ct-suspenso", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids({ servicoId: "sv1" })).toEqual(["ct-ativo"]);
+    expect(await ids({ formaPagamento: "PIX", contaBancariaId: "cb1" })).toEqual(["ct-ativo"]);
+    expect(await ids({ ultimoReajuste: "2025-02" })).toEqual(["ct-vencendo"]);
+    expect(await ids({ ultimoReajuste: "2025-06" })).toEqual(["ct-vencido"]);
+    expect(await ids({ aniversario: "5" })).toContain("ct-ativo");
+    const mesInicio = String(dia(-300).getUTCMonth() + 1);
+    expect(await ids({ aniversario: mesInicio })).toEqual(["ct-trimestral", "ct-vencendo", "ct-vencido"].concat(mesInicio === "5" ? ["ct-ativo"] : []).sort());
+  });
+
+  it("cifrão: só o reajuste aplicado há pouco e não desfeito", async () => {
+    logarComo(sessao);
+    await prisma.reajusteContrato.create({ data: { empresaId: "e1", contratoId: "ct-ativo", data: new Date(Date.now() - 5 * 86_400_000), indice: "IPCA", percentual: 4.5, valorAnterior: 950, valorNovo: 1000, situacao: "APLICADO" } });
+    const { contratos } = await abrirLista();
+    expect((contratos as any[]).filter((c) => c.reajusteRecente).map((c) => [c.id, c.reajusteRecente.de, c.reajusteRecente.para, c.reajusteRecente.percentual])).toEqual([["ct-ativo", 950, 1000, 4.5]]);
+  });
+
+  it("Atualizar contratos: a vigência dos escolhidos, só da empresa; mais de 100 é recusado", async () => {
+    logarComo(sessao);
+    const { GET } = await import("@/app/api/contratos/renovacao/route");
+    const { NextRequest } = await import("next/server");
+    const ler = (ids: string[]) => GET(new NextRequest(`http://x/api/contratos/renovacao?ids=${ids.join(",")}`));
+    const r = await (await ler(["ct-ativo", "ct-trimestral", "ct-encerrado", "ct-vizinha"])).json();
+    expect(r.map((v: any) => [v.contratoId, !!v.fim, v.renovavel]).sort()).toEqual([["ct-ativo", true, true], ["ct-encerrado", true, false], ["ct-trimestral", false, false]]);
+    expect((await ler(Array.from({ length: 101 }, (_, i) => `x${i}`))).status).toBe(400);
+  });
 });

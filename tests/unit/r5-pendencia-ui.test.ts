@@ -168,11 +168,11 @@ describe("dispensar", () => {
 
   it("o erro do servidor fica no formulário (ex.: já resolvida)", async () => {
     await cartao({ pendencia: PENDENCIA, orcamentos: [] });
-    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida." } };
+    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida. Atualize a página." } };
     await clicar(botao("Dispensar"));
     digitar($("[data-motivo-dispensa]") as HTMLTextAreaElement, "Cliente desistiu");
     await clicar($("[data-confirmar-dispensa]"));
-    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida.");
+    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida. Atualize a página.");
   });
 });
 
@@ -211,16 +211,22 @@ describe("Criar orçamento (a gaveta da OS de origem)", () => {
   });
 });
 
-describe("o indicador da lista de orçamentos", () => {
-  it("concluídas, com orçamento enviado e aprovado, com o percentual sobre as concluídas", async () => {
-    const { IndicadorVistoriasOrcamento } = await import("@/components/orcamento/indicador-vistorias");
+describe("Vistorias sem orçamento: a lista de Orçamentos com o filtro ligado", () => {
+  const V = { id: "os1", numero: "OS-1", concluidaEm: new Date("2026-12-10T15:00:00Z"), cliente: "Hotel Ipê", clienteLogo: null, local: "Bloco A", prazo: "12/12 às 18h", vencida: true };
+  const montarLista = async (p: object) => {
+    const { VistoriasSemOrcamento } = await import("@/components/orcamento/vistorias-sem-orcamento");
     const d = document.createElement("div");
-    d.innerHTML = renderToStaticMarkup(createElement(IndicadorVistoriasOrcamento, { dados: { concluidas: 3, enviados: 2, aprovados: 1 }, rotuloPeriodo: "Abril de 2027" }));
-    expect(d.querySelector("[data-indicador-concluidas]")?.textContent).toBe("3 concluídas");
-    expect(d.querySelector("[data-indicador-enviados]")?.textContent).toBe("2 com orçamento enviado (67%)");
-    expect(d.querySelector("[data-indicador-aprovados]")?.textContent).toBe("1 com orçamento aprovado (33%)");
-    d.innerHTML = renderToStaticMarkup(createElement(IndicadorVistoriasOrcamento, { dados: { concluidas: 0, enviados: 0, aprovados: 0 }, rotuloPeriodo: "Abril de 2027" }));
-    expect(d.querySelector("[data-indicador-enviados]")?.textContent).toBe("0 com orçamento enviado");
-    expect(d.textContent).not.toContain("—");
+    d.innerHTML = renderToStaticMarkup(createElement(VistoriasSemOrcamento, { linhas: [V], busca: "", podeCriar: true, ...p } as any));
+    return d;
+  };
+  it("cada OS com o cliente, o local, o prazo e o botão que abre o orçamento já com a OS", async () => {
+    const d = await montarLista({});
+    expect(d.querySelector("[data-cartao=os1]")?.textContent).toContain("Hotel Ipê");
+    expect(d.querySelector("[data-prazo-vistoria]")?.getAttribute("data-prazo-vistoria")).toBe("vencido");
+    expect([...d.querySelectorAll("[data-fazer-orcamento=os1]")].map((a) => a.getAttribute("href"))).toEqual(["/orcamentos/novo?origemOsId=os1", "/orcamentos/novo?origemOsId=os1"]);
+  });
+  it("quem não cria orçamento só vê a lista; sem nenhuma, diz isso", async () => {
+    expect((await montarLista({ podeCriar: false })).querySelector("[data-fazer-orcamento]")).toBeNull();
+    expect((await montarLista({ linhas: [] })).textContent).toBe("Nenhuma vistoria sem orçamento.");
   });
 });

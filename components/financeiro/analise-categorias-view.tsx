@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { baixarPeloLink } from "@/lib/baixar-cliente";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, PieChart } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { serieGrafico } from "@/lib/ui/tokens";
 import { LADOS_ANALISE, ROTULO_LADO, hrefCategoriaNoExtrato, type ItemCategoria, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface AnaliseCategoriasViewProps {
   periodo: PeriodoTela;
@@ -22,8 +24,6 @@ export interface AnaliseCategoriasViewProps {
   contas: { id: string; nome: string }[];
   escolhidas: string[];
   contasParam: string;
-  /** Voltar ao diário do mesmo mês e contas */
-  hrefVoltar: string;
 }
 
 /**
@@ -40,21 +40,15 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
     const s = q.toString();
     router.push(`/financeiro/fluxo-caixa/categorias${s ? `?${s}` : ""}`);
   };
-  const exportar = () => { baixarPeloLink(`/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`); };
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+  const consulta = useSearchParams();
+  const exportar = (formato: string) => `/api/financeiro/fluxo-caixa/exportar?${new URLSearchParams({ ...Object.fromEntries(consulta ?? []), visao: "categorias", formato })}`;
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <Link href={p.hrefVoltar} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar ao fluxo de caixa" data-voltar-fluxo><ArrowLeft className="w-5 h-5" /></Link>
-          <h1 className="page-title">Análise por categorias</h1>
-        </div>
-        <button type="button" onClick={exportar} className={botao} data-exportar-analise><Download className="w-4 h-4" /> Exportar</button>
-      </div>
+      <CabecalhoRelatorio id="analise-categorias" icone={<PieChart className="w-5 h-5 text-ink-muted" />} titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-analise>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border sm:ml-auto" role="group" aria-label="Previsto ou realizado" data-lado-analise>
           {LADOS_ANALISE.map((l) => (
@@ -100,7 +94,7 @@ function Secao({ titulo, itens, total, cor, tipo, p }: {
         <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(total)}</span>
       </header>
       {itens.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-ink-muted" data-secao-vazia>Nenhum lançamento no período.</p>
+        <SemResultado compacto periodo frase="Nenhum lançamento no período." data-secao-vazia />
       ) : (
         <ul className="divide-y divide-surface-border">
           {itens.map((i) => {

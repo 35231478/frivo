@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { cn } from "@/lib/utils";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { MenuSelecao } from "@/components/listagem/menu-selecao";
 
 /**
  * Seleção de linhas numa lista — a parte que a `TabelaPro` e os cartões do celular precisam: QUAIS
@@ -101,6 +102,18 @@ export function CheckboxSelecao({ id, rotulo, className, ...resto }: { id: strin
         onClick={(e) => e.stopPropagation()}
       />
     </label>
+  );
+}
+
+/** A caixa do cabeçalho com a setinha das opções, como no Field. Aqui a seleção é só da página. */
+export function CheckboxSelecaoPaginaComMenu() {
+  const { selecionados, idsPagina, alternarPagina, limpar } = useSelecaoLinhas();
+  if (idsPagina.length === 0) return null;
+  return (
+    <MenuSelecao caixa={<CheckboxSelecaoPagina />} opcoes={[
+      { id: "pagina", rotulo: `Selecionar esta página (${idsPagina.length})`, onClick: () => alternarPagina(true) },
+      { id: "limpar", rotulo: "Limpar seleção", onClick: limpar, desligada: selecionados.size === 0 },
+    ]} />
   );
 }
 

@@ -9,33 +9,22 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { motivoNaoCancelar, temDocumentoFiscal } from "@/lib/financeiro/conta-receber-gestao";
 import { reais } from "@/lib/projetos/planilha";
 import {
-  avisoDoPlano, aReceberPelasMedicoes, documentosDaCobranca, LABEL_DOCUMENTO, LABEL_FATURAMENTO, LABEL_PLANO, LABEL_TIPO_LINHA,
+  avisoDoPlano, aReceberPelasMedicoes, documentosDaCobranca, planoMede, LABEL_DOCUMENTO, LABEL_FATURAMENTO, LABEL_PLANO, LABEL_TIPO_LINHA,
   type Divisao, type Documento, type Faturamento, type Plano, type PlanoEntrada, type TipoLinha,
 } from "@/lib/projetos/recebimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/conta-prevista-server";
+import { atualizarRascunhos, travar } from "@/lib/projetos/medicao-server";
+import { recusaPlanoJaFaturado } from "@/lib/projetos/obra-que-cobra-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
-
-export const SELECT_CONTA = {
-  id: true, numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, projetoDocumento: true, boletoStatus: true,
-  excluidaEm: true, lancamentoId: true, _count: { select: { renegociadas: true } }, notasFiscais: { select: { status: true } },
-} as const;
-export type ContaBanco = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA }>;
-export const viva = (c: ContaBanco) => c.status !== "CANCELADO" && !c.excluidaEm;
-/** A conta que já andou (recebida, com recebimento parcial, boleto vivo, nota fiscal, parcelada, em perda): não muda mais pelo plano */
-export function motivoContaTravada(c: ContaBanco): string | null {
-  if (!viva(c)) return null;
-  const m = motivoNaoCancelar({ status: c.status, boletoStatus: c.boletoStatus, excluidaEm: c.excluidaEm, valorRecebido: c.valorRecebido, lancamentoId: c.lancamentoId, renegociacao: c._count.renegociadas > 0, notas: c.notasFiscais });
-  if (m) return m;
-  return temDocumentoFiscal(c.notasFiscais) ? "A conta já tem nota fiscal." : null;
-}
 
 /* ───────── ler ───────── */
 
@@ -79,22 +68,23 @@ export type PlanoTela = Awaited<ReturnType<typeof carregarPlano>>;
 const descricaoDaConta = (tipo: TipoLinha, n: number, de: number, doc: Documento | null, obra: { numero: string; titulo: string }) =>
   `${LABEL_TIPO_LINHA[tipo]}${tipo === "PARCELA" ? ` ${n}/${de}` : ""}${doc ? ` (${LABEL_DOCUMENTO[doc].toLowerCase()})` : ""} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
 
-export async function cancelarConta(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
-  await tx.contaReceber.update({ where: { id: contaId }, data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo } });
-  await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "CANCELADA", detalhe: motivo, usuarioId }, tx);
-}
-
 /**
  * Grava o plano inteiro (o que a tela manda): o plano, a forma de faturamento, as linhas e as contas a receber de cada
  * linha. A linha com conta travada não muda (nem sai); trocar a forma de faturamento com linha travada é recusado.
  */
-export async function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
-  await prisma.$transaction(async (tx) => {
+export function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => salvarPlanoSemTrava(empresaId, projetoId, d, quem));
+}
+
+async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
+  await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { projetoId } }, async () => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-recebimento:${projetoId}`}))`;
+    await travar(tx, projetoId); // a entrada do plano entra nos rascunhos de medição
     const obra = await tx.projeto.findFirst({
       where: { id: projetoId, empresaId },
       select: {
         ativo: true, numero: true, titulo: true, clienteId: true, valorFechado: true, planoRecebimento: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true, recebimentoObs: true,
+        orcamentoId: true, aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } },
         cliente: { select: { cpfCnpj: true } },
         parcelas: { select: { id: true, tipo: true, vencimento: true, valor: true, contas: { where: { empresaId }, select: SELECT_CONTA } } },
       },
@@ -125,6 +115,13 @@ export async function salvarPlano(empresaId: string, projetoId: string, d: Plano
     const saem = obra.parcelas.filter((l) => !ficam.has(l.id));
     const travadaQueSai = saem.find(travadaDe);
     if (travadaQueSai) throw new ErroProjeto(null, `A ${LABEL_TIPO_LINHA[travadaQueSai.tipo as TipoLinha].toLowerCase()} de ${reais(Number(travadaQueSai.valor))} não pode sair do plano: ${travadaDe(travadaQueSai)}`, 409);
+
+    const recusa = await recusaPlanoJaFaturado(tx, {
+      projetoId, orcamentoId: obra.orcamentoId, vigente: valorFechado === null ? null : valorFechado + obra.aditivos.reduce((s, a) => s + Number(a.valor), 0),
+      antes: obra.parcelas.reduce((s, l) => s + Number(l.valor), 0), depois: d.linhas.reduce((s, l) => s + l.valor, 0),
+      planoMudou: obra.planoRecebimento !== d.plano, mede: planoMede(d.plano),
+    });
+    if (recusa) throw new ErroProjeto(null, recusa, 409);
 
     const trilha: string[] = [];
     if (obra.planoRecebimento !== d.plano) trilha.push(`Plano: ${obra.planoRecebimento ? LABEL_PLANO[obra.planoRecebimento as Plano] : "—"} → ${LABEL_PLANO[d.plano]}`);
@@ -171,7 +168,8 @@ export async function salvarPlano(empresaId: string, projetoId: string, d: Plano
       for (const c of vivas) if (!desejadas.some((x) => x.documento === (c.projetoDocumento ?? null))) await cancelarConta(tx, empresaId, c.id, `Forma de faturamento da obra ${obra.numero} alterada`, quem.usuarioId);
     }
     await tx.projeto.update({ where: { id: projetoId }, data: { planoRecebimento: d.plano, ...forma, recebimentoObs: d.recebimentoObs } });
+    await atualizarRascunhos(tx, empresaId, projetoId);
     if (trilha.length) await registrar(tx, empresaId, projetoId, quem, "RECEBIMENTO", trilha.join("; ").slice(0, 4000));
-  }, { timeout: 60_000, maxWait: 20_000 });
+  }), { timeout: 60_000, maxWait: 20_000 });
   return carregarPlano(empresaId, projetoId);
 }

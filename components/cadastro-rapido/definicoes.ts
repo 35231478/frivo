@@ -111,7 +111,7 @@ export const CLIENTE = {
     ];
   },
   async valoresParaCompletar(id: string): Promise<Record<string, string>> {
-    const c = await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente.");
+    const c = await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente. Tente de novo.");
     const t = (v: unknown) => (typeof v === "string" ? v : "");
     return { tipoPessoa: t(c.tipoPessoa) || "JURIDICA", cpfCnpj: t(c.cpfCnpj), cep: t(c.cep), numero: t(c.numero), logradouro: t(c.endereco), bairro: t(c.bairro), cidade: t(c.cidade), estado: t(c.estado) };
   },
@@ -136,7 +136,7 @@ export const CLIENTE = {
     return {
       escopo: "referencia", alvo: "do cliente", campos: CLIENTE.camposEdicao, permissao: CLIENTE.permissaoEditar,
       linkCadastroCompleto: (id) => `/clientes/${id}/editar`, mensagemSucesso: "Cliente atualizado.",
-      valores: async (id) => valoresDe(await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente."), CLIENTE.camposEdicao),
+      valores: async (id) => valoresDe(await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente. Tente de novo."), CLIENTE.camposEdicao),
       async salvar(id, v, alterados) {
         // Primeiro grava; só depois avisa a tela (o aviso é opcional — a gravação, nunca)
         const c = await alterar<{ id: string }>(`/api/clientes/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o cliente. Tente de novo.");
@@ -162,7 +162,7 @@ export const CONTATO = {
       escopo: "referencia", alvo: "do contato", campos: CONTATO.campos, permissao: CONTATO.permissao,
       linkCadastroCompleto: `/clientes/${clienteId}/editar`, mensagemSucesso: "Contato atualizado.",
       valores: async (id) => {
-        const lista = await ler<Record<string, unknown>[]>(`/api/clientes/${clienteId}/contatos`, "Não foi possível carregar o contato.");
+        const lista = await ler<Record<string, unknown>[]>(`/api/clientes/${clienteId}/contatos`, "Não foi possível carregar o contato. Tente de novo.");
         return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, CONTATO.campos);
       },
       async salvar(id, v, alterados) {
@@ -210,7 +210,7 @@ export const UNIDADE = {
     return {
       escopo: "referencia", alvo: "do local", campos: UNIDADE.camposEdicao, permissao: UNIDADE.permissao,
       linkCadastroCompleto: clienteId ? UNIDADE.link(clienteId) : undefined, mensagemSucesso: "Local atualizado.",
-      valores: async (id) => valoresDe(await ler(`/api/unidades/${id}`, "Não foi possível carregar o local."), UNIDADE.camposEdicao),
+      valores: async (id) => valoresDe(await ler(`/api/unidades/${id}`, "Não foi possível carregar o local. Tente de novo."), UNIDADE.camposEdicao),
       async salvar(id, v, alterados) {
         const u = await alterar<T>(`/api/unidades/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o local. Tente de novo.");
         aoSalvar(u);
@@ -260,7 +260,7 @@ export const COLABORADOR = {
     return {
       escopo: "referencia", alvo: "do colaborador", campos: COLABORADOR.camposEdicao, permissao: COLABORADOR.permissao,
       linkCadastroCompleto: (id) => `/colaboradores/${id}/editar`, mensagemSucesso: "Colaborador atualizado.",
-      valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o colaborador."), COLABORADOR.camposEdicao),
+      valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o colaborador. Tente de novo."), COLABORADOR.camposEdicao),
       async salvar(id, v, alterados) {
         const c = await alterar<OpcaoColaborador>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o colaborador. Tente de novo.");
         aoSalvar?.(c);
@@ -284,7 +284,7 @@ export const EQUIPE = {
     return {
       escopo: "referencia", alvo: "da equipe", campos: EQUIPE.campos, permissao: EQUIPE.permissao,
       linkCadastroCompleto: (id) => `/equipes/${id}/editar`, mensagemSucesso: "Equipe atualizada.",
-      valores: async (id) => valoresDe(await ler(`/api/equipes/${id}`, "Não foi possível carregar a equipe."), EQUIPE.campos),
+      valores: async (id) => valoresDe(await ler(`/api/equipes/${id}`, "Não foi possível carregar a equipe. Tente de novo."), EQUIPE.campos),
       async salvar(id, v, alterados) {
         const e = await alterar<OpcaoEquipe>(`/api/equipes/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar a equipe. Tente de novo.");
         aoSalvar?.(e);
@@ -319,7 +319,7 @@ export const RESPONSAVEL_TECNICO = {
     return {
       escopo: "referencia", alvo: "do responsável técnico", campos: RESPONSAVEL_TECNICO.camposEdicao, permissao: RESPONSAVEL_TECNICO.permissao,
       linkCadastroCompleto: (id) => `/colaboradores/${id}/editar`, mensagemSucesso: "Responsável técnico atualizado.",
-      valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o responsável técnico."), RESPONSAVEL_TECNICO.camposEdicao),
+      valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o responsável técnico. Tente de novo."), RESPONSAVEL_TECNICO.camposEdicao),
       async salvar(id, v, alterados) {
         const t = await alterar<OpcaoRt>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o responsável técnico. Tente de novo.");
         aoSalvar?.(t);
@@ -406,7 +406,7 @@ export const EQUIPAMENTO = {
     return {
       escopo: "referencia", alvo: "do equipamento", campos: EQUIPAMENTO.camposEdicao, permissao: EQUIPAMENTO.permissaoEditar,
       linkCadastroCompleto: (id) => `/equipamentos/${id}`, mensagemSucesso: "Equipamento atualizado.",
-      valores: async (id) => valoresDe(await ler(`/api/equipamentos/${id}`, "Não foi possível carregar o equipamento."), EQUIPAMENTO.camposEdicao),
+      valores: async (id) => valoresDe(await ler(`/api/equipamentos/${id}`, "Não foi possível carregar o equipamento. Tente de novo."), EQUIPAMENTO.camposEdicao),
       async salvar(id, v, alterados) {
         aoSalvar(await alterar<T>(`/api/equipamentos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o equipamento. Tente de novo."));
       },
@@ -419,7 +419,7 @@ function camposCatalogo(exemplo: string): CampoRapido[] {
   return [
     { nome: "nome", label: "Nome", obrigatorio: true, placeholder: exemplo },
     { nome: "unidade", label: "Unidade", colunas: 2, placeholder: "un" },
-    { nome: "valorPadrao", label: "Valor padrão (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
+    { nome: "valorPadrao", label: "Valor de venda (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
   ];
 }
 function valorNumero(v?: string): number | null {

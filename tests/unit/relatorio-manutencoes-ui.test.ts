@@ -36,22 +36,18 @@ async function montar(deRelatorios?: boolean) {
 }
 
 describe("Relatório de manutenções: de onde veio", () => {
-  it("vindo da página Relatórios, a seta volta para ela e o mês seguinte guarda a origem", async () => {
+  it("vindo da página Relatórios, o topo é o dos relatórios, com a volta para ela, e o mês seguinte guarda a origem", async () => {
     await montar(true);
-    const voltar = $("[data-voltar-manutencoes]")!;
-    expect(voltar.getAttribute("href")).toBe("/financeiro/relatorios");
-    expect(voltar.getAttribute("aria-label")).toBe("Voltar aos relatórios");
-    // O navegador de mês: ‹ mês ano ›
-    const botoes = [...($("select")!.closest("div")!.querySelectorAll(":scope > button"))];
-    await clicar(botoes.at(-1)!);
+    expect($("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
+    expect($("[data-voltar-manutencoes]")).toBeNull();
+    await clicar($('[aria-label="Próximo mês"]')!);
     expect(nav.push).toHaveBeenLastCalledWith("/contratos/relatorio?mes=4&ano=2026&voltar=relatorios");
   });
 
   it("vindo do Contratos (sem a origem), a seta volta para os contratos e o mês não leva a origem", async () => {
     await montar();
     expect($("[data-voltar-manutencoes]")!.getAttribute("href")).toBe("/contratos");
-    const botoes = [...($("select")!.closest("div")!.querySelectorAll(":scope > button"))];
-    await clicar(botoes[0]);
+    await clicar($('[aria-label="Mês anterior"]')!);
     expect(nav.push).toHaveBeenLastCalledWith("/contratos/relatorio?mes=2&ano=2026");
   });
 });

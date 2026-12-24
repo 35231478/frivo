@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Orçamentos — o alto da lista (cabeçalho padrão), o período e os contadores do funil, num DOM de verdade:
- *  - contadores compactos na ordem (Em aberto · Aprovados · Recusados · Vencidos · Total), com quantidade e R$, só
- *    os que têm orçamento (o Total sempre); clicar põe o card na URL (sem perder o resto), clicar de novo tira;
+ *  - os quatro quadros na ordem do Conta Azul (Cancelados · Previstos · Aprovados · Total do período), com quantidade e
+ *    R$, sempre à vista, zerados também; clicar põe o card na URL (sem perder o resto), clicar de novo tira;
  *  - os filtros do painel e os atalhos viram etiquetas com X;
  *  - ‹ › trocam o mês pela data de criação (o mês atual sai da URL); "Todo o período";
  *  - "Ver todo o período" do vazio.
@@ -35,18 +35,19 @@ const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ")
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
-const resumo = { EM_ABERTO: { q: 3, v: 750 }, APROVADO: { q: 2, v: 1100 }, RECUSADO: { q: 1, v: 700 }, VENCIDO: { q: 1, v: 800 }, TOTAL: { q: 8, v: 3550 } };
+const resumo = { CANCELADO: { q: 2, v: 1600 }, PREVISTO: { q: 5, v: 1750 }, APROVADO: { q: 2, v: 1100 }, TOTAL: { q: 7, v: 2850 } };
 const NOV = { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" } as const;
 
 async function montar(props: Record<string, unknown> = {}, comVazio = false) {
   const { ListaUrl } = await import("@/components/listagem/lista-url");
-  const { FaixaOrcamentos, VerTodoPeriodo } = await import("@/components/orcamento/orcamentos-periodo");
+  const { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo } = await import("@/components/orcamento/orcamentos-periodo");
   const { TopoListaOrcamentos } = await import("@/components/orcamento/topo-lista-orcamentos");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root.render(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children: [
       createElement(TopoListaOrcamentos, { key: "t", total: 8, podeCriar: true, tipos: [{ value: "SERVICO", label: "Serviço" }], chips: CHIPS, diasVencendo: null } as any),
-      createElement("div", { key: "f", "data-faixa": true }, createElement(FaixaOrcamentos, { periodo: NOV, resumo, ...props } as any)),
+      createElement(QuadrosOrcamentos, { key: "q", resumo: (props.resumo as any) ?? resumo }),
+      createElement("div", { key: "f", "data-faixa": true }, createElement(FaixaOrcamentos, { periodo: NOV, ...props } as any)),
       comVazio ? createElement(VerTodoPeriodo, { key: "v" }) : null,
     ] }));
   });
@@ -73,20 +74,19 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect($("[data-menu-acoes] [data-exportar-orcamentos]")!.getAttribute("href")).toBe("/api/orcamentos/exportar?busca=hospital");
   });
 
-  it("contadores do funil compactos (só com orçamento; o Total sempre), com R$; clicar filtra sem perder a busca e vira etiqueta", async () => {
+  it("os quatro quadros do período, zerados também, com quantidade e R$; clicar filtra sem perder a busca e vira etiqueta", async () => {
     nav.qs = "busca=hospital";
-    await montar({ resumo: { ...resumo, RECUSADO: { q: 0, v: 0 } } });
-    expect($$("[data-faixa] [data-contador]").map((c) => c.getAttribute("data-contador"))).toEqual(["EM_ABERTO", "APROVADO", "VENCIDO", "TOTAL"]);
-    expect(txt($("[data-contador=EM_ABERTO]"))).toMatch(/^3Em aberto · R\$\s?750,00$/);
-    expect($("[data-contador=EM_ABERTO]")!.getAttribute("title")).toContain("Enviados ao cliente");
-    await clicar($("[data-contador=VENCIDO]"));
-    expect(ultimaUrl()).toBe("/orcamentos?busca=hospital&card=VENCIDO");
+    await montar({ resumo: { ...resumo, CANCELADO: { q: 0, v: 0 } } });
+    expect($$("[data-quadros-orcamentos] [data-card-rotulo]").map(txt)).toEqual(["Cancelados (0)", "Previstos (5)", "Aprovados (2)", "Total do período (7)"]);
+    expect($$("[data-quadros-orcamentos] [data-card-valor]").map((c) => txt(c).replace(/\s/g, " "))).toEqual(["R$ 0,00", "R$ 1.750,00", "R$ 1.100,00", "R$ 2.850,00"]);
+    await clicar($("[data-card=PREVISTO]"));
+    expect(ultimaUrl()).toBe("/orcamentos?busca=hospital&card=PREVISTO");
     act(() => root.unmount()); caixa.remove();
-    nav.qs = "busca=hospital&card=VENCIDO";
+    nav.qs = "busca=hospital&card=PREVISTO";
     await montar();
-    expect($("[data-contador=VENCIDO]")!.getAttribute("aria-pressed")).toBe("true");
-    expect(txt($('[data-etiqueta-filtro="card"]'))).toBe("Vencidos");
-    await clicar($("[data-contador=VENCIDO]"));
+    expect($("[data-card=PREVISTO]")!.getAttribute("aria-pressed")).toBe("true");
+    expect(txt($('[data-etiqueta-filtro="card"]'))).toBe("Previstos");
+    await clicar($("[data-card=PREVISTO]"));
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital");
   });
 
@@ -97,7 +97,7 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect(ultimaUrl()).toMatch(/^\/orcamentos\?pedido=/);
   });
 
-  it("os filtros de várias escolhas no painel viram etiquetas; X tira um; Limpar filtros tira todos e os atalhos, menos a busca", async () => {
+  it("os filtros de várias escolhas viram etiquetas; X tira um; Limpar filtros tira todos e os atalhos, menos a busca", async () => {
     nav.qs = "busca=hospital&situacoes=APROVADO,RECUSADO&clienteId=c2&tipo=SERVICO&inativos=1&card=TOTAL";
     await montar();
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situações: 2 escolhidos", "Cliente: Hotel", "Tipo: Serviço", "Com os cancelados", "Total do período"]);
@@ -105,10 +105,11 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital&situacoes=APROVADO%2CRECUSADO&tipo=SERVICO&inativos=1&card=TOTAL");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital");
-    // no painel: marcar uma opção vale na hora
+    // no menu, escolher abre o campo; marcar uma opção vale na hora
     act(() => root.unmount()); caixa.remove(); nav.qs = "";
     await montar();
-    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-filtro-opcao=clienteId]"));
     await clicar($('[data-lista-chip="clienteId"] [data-opcao-chip="c1"]'));
     expect(ultimaUrl()).toBe("/orcamentos?clienteId=c1");
   });

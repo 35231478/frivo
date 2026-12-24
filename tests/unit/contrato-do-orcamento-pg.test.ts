@@ -105,9 +105,18 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(await contratoDoOrcamentoNaTela("e1", "oAprovado", ANA)).toEqual({
       orcamentoId: "oAprovado", codigo: "ORC-oAprovado", clienteId: "c1", unidadeIds: ["u1"],
       descricaoServicos: "Manutenção mensal da loja (fictícia)\n\nLimpeza e medições.", valorMensal: 1350, vendedorId: "uV", jaFaturado: false,
+      // Orçamento sem linhas gravadas: o total numa linha só
+      itens: [{ servicoId: null, descricao: "Orçamento ORC-oAprovado", quantidade: 1, valorUnitario: 1350 }], desconto: null,
     });
     // O orçamento já faturado não vira mensalidade sozinho: o valor mensal vem vazio (a instalação não é cobrada de novo)
-    expect(await contratoDoOrcamentoNaTela("e1", "oFaturado", ANA)).toMatchObject({ orcamentoId: "oFaturado", valorMensal: null, jaFaturado: true });
+    expect(await contratoDoOrcamentoNaTela("e1", "oFaturado", ANA)).toMatchObject({ orcamentoId: "oFaturado", valorMensal: null, jaFaturado: true, itens: [], desconto: null });
+    // Com linhas: os serviços e os produtos de lá, e o desconto como desconto do contrato
+    await prisma.orcamentoServico.create({ data: { orcamentoId: "oSemVendedor", descricao: "Limpeza química", quantidade: 4, valorUnitario: 300, valorTotal: 1200, ordem: 0 } });
+    await prisma.orcamentoProduto.create({ data: { orcamentoId: "oSemVendedor", descricao: "Filtro G4", quantidade: 2, valorUnitario: 125, valorTotal: 250, ordem: 1 } });
+    expect(await contratoDoOrcamentoNaTela("e1", "oSemVendedor", ANA)).toMatchObject({
+      valorMensal: 1350, desconto: 100,
+      itens: [{ servicoId: null, descricao: "Limpeza química", quantidade: 4, valorUnitario: 300 }, { servicoId: null, descricao: "Filtro G4", quantidade: 2, valorUnitario: 125 }],
+    });
     for (const id of ["oEnviado", "oProposta", "oOutra", "naoExiste"]) expect(await contratoDoOrcamentoNaTela("e1", id, ANA), id).toBeNull();
     expect(await contratoDoOrcamentoNaTela("e1", undefined, ANA)).toBeNull();
     // "Ver só os próprios": o orçamento de outro vendedor não preenche
@@ -155,10 +164,34 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(outroCliente).toMatchObject({ status: 400, json: { erro: "O orçamento é de outro cliente." } });
     expect(await criarContrato(corpo({ origemOrcamentoId: "oEnviado" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera contrato." } });
     expect(await criarContrato(corpo({ origemOrcamentoId: "oProposta" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera contrato." } });
-    expect(await criarContrato(corpo({ origemOrcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado." } });
+    expect(await criarContrato(corpo({ origemOrcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado. Atualize a página." } });
     so({ contratos: ["visualizar", "criar"], orcamentos: ["visualizar", "verSoProprios"] });
     expect((await criarContrato(corpo({ origemOrcamentoId: "oDeOutro" }))).status).toBe(404);
     expect(await prisma.contrato.count({ where: { origemOrcamentoId: { in: ["oDeOutro", "oEnviado", "oProposta", "oOutra"] } } })).toBe(0);
+  });
+
+  it("o número sugerido que alguém usou no meio do caminho vira o próximo; o digitado repetido é recusado", async () => {
+    como();
+    const n = "CT-2099-0001";
+    expect((await criarContrato(corpo({ numero: n }))).status).toBe(201);
+    const auto = await criarContrato(corpo({ numero: n, numeroAutomatico: true }));
+    expect(auto.status).toBe(201);
+    expect((await prisma.contrato.findUnique({ where: { id: auto.json.id }, select: { numero: true } })).numero).not.toBe(n);
+    const digitado = await criarContrato(corpo({ numero: n }));
+    expect([digitado.status, Object.keys(digitado.json.campos)]).toEqual([409, ["numero"]]);
+  });
+
+  it("o vendedor escolhido na criação: pede Trocar vendedor e uma pessoa ativa da empresa", async () => {
+    como();
+    const r = await criarContrato(corpo({ vendedorId: "uV" }));
+    expect(r.status).toBe(201);
+    expect((await prisma.contrato.findUnique({ where: { id: r.json.id } })).vendedorId).toBe("uV");
+    const outra = await criarContrato(corpo({ vendedorId: "uB" }));
+    expect([outra.status, Object.keys(outra.json.campos)]).toEqual([400, ["vendedorId"]]);
+    so({ contratos: ["visualizar", "criar"] });
+    expect((await criarContrato(corpo({ vendedorId: "uV" }))).status).toBe(403);
+    expect((await criarContrato(corpo({ vendedorId: "uA" }))).status).toBe(201);
+    como();
   });
 
   it("a edição não muda a origem; sem origem, como antes", async () => {

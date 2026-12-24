@@ -120,7 +120,7 @@ describe("regras", () => {
     // ES-03: só o lançamento MANUAL troca a origem da entrada; a da NF (e o padrão do razão) segue COMPRA
     expect([origemManual("ENTRADA"), origemManual("SAIDA"), origemManual("AJUSTE")]).toEqual(["ENTRADA_MANUAL", "AJUSTE", undefined]);
     expect(LABEL_ORIGEM.ENTRADA_MANUAL).toBe("Entrada manual");
-    expect(Object.values(LABEL_ORIGEM)).toEqual(["Compra", "Entrada manual", "Ordem de serviço", "Ajuste manual", "Contagem"]);
+    expect(Object.values(LABEL_ORIGEM)).toEqual(["Compra", "Entrada manual", "Ordem de serviço", "Ajuste manual", "Inventário"]);
     expect(calcularMovimento("DEVOLUCAO", 3, 2)).toEqual({ tipo: "DEVOLUCAO", origem: "OS", delta: 2 });
     expect(calcularMovimento("SAIDA", 3, 2)).toEqual({ tipo: "SAIDA", origem: "OS", delta: -2 });
     expect(calcularMovimento("AJUSTE", 3, 10)).toEqual({ tipo: "AJUSTE", origem: "AJUSTE", delta: 7 });
@@ -170,7 +170,7 @@ describe("regras", () => {
     expect(msg({ operacao: "ENTRADA", quantidade: 1e10 })).toBe("Quantidade grande demais.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3 })).toBe("Ajuste exige o motivo (observação).");
-    expect(msg(null)).toBe("Dados inválidos.");
+    expect(msg(null)).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
     expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
@@ -310,7 +310,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
       [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
       [{ operacao: "ENTRADA", quantidade: 1, usuarioId: "uB" }, "Campo não permitido: usuarioId."],
-      [null, "Dados inválidos."],
+      [null, "Dados inválidos. Confira os campos e tente de novo."],
     ];
     for (const [corpo, erro] of casos) {
       const r = await lancarApi("p1", corpo);
@@ -323,7 +323,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
   it("produto de outra empresa ou inexistente: 404, nada gravado", async () => {
     for (const id of ["pB", "nada"]) {
       const r = await lancarApi(id, { operacao: "ENTRADA", quantidade: 5 });
-      expect([r.status, r.json.erro]).toEqual([404, "Produto não encontrado"]);
+      expect([r.status, r.json.erro]).toEqual([404, "Produto não encontrado. Atualize a página."]);
     }
     expect(db.escritas).toEqual([]);
     // a outra empresa lança no dela, sem enxergar os da e1
@@ -443,7 +443,8 @@ describe("GET extrato / lista / alertas", () => {
 
   it("listar e consultar não gravam nada", async () => {
     await listaApi(); await extratoApi("p1"); await alertasApi();
-    expect(db.escritas).toEqual([]);
+    // Só o Almoxarifado, que nasce na primeira leitura da empresa (lib/estoque/locais-server)
+    expect(db.escritas.filter((e: string) => !e.startsWith("localEstoque.createMany"))).toEqual([]);
   });
 });
 
@@ -553,12 +554,12 @@ describe("complemento da E1", () => {
     expect(todas).toContain(">Entrada manual<");
   });
 
-  it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
+  it("lista no padrão da casa: cabeçalho de lista (busca, Mais filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
     await mov("p2", "SAIDA", 1);
-    const h = await lista();
+    const h = await lista("aba=todos");
     expect(h).toContain("data-cabecalho-lista");
-    expect(h).toContain("data-busca-lista");
-    expect(h).toContain("data-abrir-filtros");
+    expect(h).toContain('placeholder="Pesquisar produtos"');
+    expect(h).toContain("data-mais-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
     expect(h).toMatch(/data-linha="p2"[^>]*data-situacao-linha="negativo"/);
@@ -596,10 +597,10 @@ const extrato = (id: string, qs = "") => html(() => import("@/app/(dashboard)/es
 const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)"`, "g"))].map((m) => m[1]);
 
 describe("telas", () => {
-  it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Lançar só para quem gerencia", async () => {
+  it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Nova movimentação só para quem gerencia", async () => {
     await mov("p1", "ENTRADA", 8);
     await mov("p2", "SAIDA", 1.5);
-    const h = await lista();
+    const h = await lista("aba=todos");
     expect(attrs(h, "data-cartao")).toEqual(["p3", "p2", "p1"]);
     expect(attrs(h, "data-situacao")).toEqual(expect.arrayContaining(["negativo", "zerado", "ok"]));
     expect(h).toMatch(/data-saldo="-1.5" class="[^"]*text-atrasado(?!-)/);
@@ -610,11 +611,13 @@ describe("telas", () => {
     expect(h).toMatch(/data-contador="negativo"[^>]*>.*?>1<\/span>Saldo negativo</);
     expect(h).toMatch(/data-contador="zerado"[^>]*>.*?>1<\/span>Sem estoque</);
     expect(h).not.toContain('data-contador="abaixo"');
-    expect(attrs(h, "data-lancar")).toEqual(["p3", "p2", "p1", "p3", "p2", "p1"]); // cartões + tabela
+    expect(attrs(h, "data-acoes-produto")).toEqual(["p3", "p2", "p1", "p3", "p2", "p1"]); // cartões + tabela
+    expect(h).toContain("data-nova-movimentacao");
     expect(h).toContain('href="/estoque/p1"');
     logar(so({ visualizar: true }));
-    const v = await lista();
-    expect(attrs(v, "data-lancar")).toEqual([]);
+    const v = await lista("aba=todos");
+    // Quem só vê continua com o menu, só com o histórico
+    expect(v).not.toContain("data-nova-movimentacao");
     expect(attrs(v, "data-cartao")).toEqual(["p3", "p2", "p1"]);
   });
 
@@ -624,7 +627,7 @@ describe("telas", () => {
     expect(await lista()).not.toContain("data-contador=");
     const v = await lista("busca=zzz");
     expect(v).toContain("data-lista-vazia");
-    expect(v).toContain("Nada combina com “zzz”");
+    expect(v).toContain("Nenhum resultado para “zzz”.");
   });
 
   it("extrato: cabeçalho com saldo e mínimo, linhas na ordem, aviso de negativo; outra empresa = 404", async () => {
@@ -644,10 +647,10 @@ describe("telas", () => {
     expect(h).toContain("data-tabela-planilha"); // TabelaPro (padrão da casa) no extrato
     expect(h).toContain('data-tabela-extrato');
     expect(h).toContain("Bruno");
-    expect(attrs(h, "data-lancar")).toEqual(["p1"]);
+    expect(h).toContain("/estoque/movimentacoes/nova?tipo=ENTRADA&amp;produto=p1");
     await expect(extrato("pB")).rejects.toThrow("NEXT_NOT_FOUND");
     logar(so({ visualizar: true }));
-    expect(attrs(await extrato("p1"), "data-lancar")).toEqual([]);
+    expect(await extrato("p1")).not.toContain("data-nova-movimentacao");
   });
 
   it("extrato: se o cache divergir do razão, a tela mostra (não esconde) e quem gerencia tem o 'Recalcular pelo histórico'", async () => {

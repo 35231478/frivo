@@ -12,7 +12,9 @@ import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { formatarMoeda } from "@/lib/utils";
+import { numeroDigitado } from "@/lib/forms/erros";
+import { limparDigitacaoDinheiro } from "@/lib/ui/dinheiro";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
 import { OPCOES_PARCELAS_FATURAR, useParcelasDaOrigem } from "@/components/faturamento/parcelas-da-origem";
@@ -26,7 +28,7 @@ const OPCOES_PARCELAS = OPCOES_PARCELAS_FATURAR;
 /** Onde a fatura (medição avulsa) abre: com a emissão da NFS-e já aberta */
 export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=emitir`;
 
-const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500";
+const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 max-md:min-h-11 text-sm text-ink focus:outline-none focus:border-primary-500";
 
 /** Mensagem única dos toasts depois de faturar (cheio ou parcial; também o "Aprovar e faturar" do painel Conferir) */
 export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string }) {
@@ -76,7 +78,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     try {
       const r = await (corpo ? enviarConferindoRepetida(url, corpo) : fetch(url, { method: "POST" }));
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar."); return false; }
+      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar. Tente de novo."); return false; }
       avisarFaturado(d);
       router.push(hrefEmitirFatura(d.id));
       return true;
@@ -108,7 +110,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     }
 
     const botaoFaturar = podeAgir ? (
-      <Button type="button" onClick={faturarSaldo} loading={faturando} data-faturar>
+      <Button type="button" onClick={faturarSaldo} loading={faturando} className={compacto ? undefined : "max-sm:flex-1 max-md:min-h-11"} data-faturar>
         <FileText className="w-4 h-4" aria-hidden /> Faturar
       </Button>
     ) : null;
@@ -128,11 +130,11 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ResumoFaturamento f={f} />
           {podeAgir && (
-            <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-              <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={CLASSE_SELECT} data-faturar-parcelas>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
+              <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={cn(CLASSE_SELECT, "max-sm:w-full")} data-faturar-parcelas>
                 {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
               </select>
-              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} data-faturar-parcial>
+              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} className="whitespace-nowrap max-sm:flex-auto max-sm:px-3 max-md:min-h-11" data-faturar-parcial>
                 <PieChart className="w-4 h-4" aria-hidden /> Faturar parcial
               </Button>
               {botaoFaturar}
@@ -231,8 +233,8 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
   const [erroServidor, setErroServidor] = useState("");
 
   const pedido = useMemo(() => {
-    const n = texto.trim() === "" ? NaN : Number(texto.replace(",", "."));
-    if (!Number.isFinite(n)) return null;
+    const n = numeroDigitado(texto);
+    if (n === null) return null;
     return validarParcial(f, modo === "valor" ? { valor: n } : { percentual: n });
   }, [texto, modo, f]);
   const valido = pedido?.ok ? pedido : null;
@@ -243,7 +245,7 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
   async function confirmarParte() {
     if (!valido) return;
     setErroServidor("");
-    const n = Number(texto.replace(",", "."));
+    const n = numeroDigitado(texto) ?? 0;
     const corpo: Record<string, unknown> = { parcial: modo === "valor" ? { valor: n } : { percentual: n } };
     if (parcelas > 1) corpo.parcelamento = { quantidade: parcelas };
     await onFaturar(corpo, setErroServidor);
@@ -274,8 +276,8 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
 
         <FormField label={modo === "valor" ? "Valor da parte" : "Percentual do total"} required
           error={pedido && !pedido.ok ? pedido.erro : erroServidor || undefined}>
-          <Input type="number" inputMode="decimal" min={0} step={modo === "valor" ? 0.01 : 0.01} max={modo === "valor" ? f.saldo : 100}
-            value={texto} onChange={(e) => { setTexto(e.target.value); setErroServidor(""); }} autoFocus
+          <Input type="text" inputMode="decimal" autoComplete="off"
+            value={texto} onChange={(e) => { setTexto(limparDigitacaoDinheiro(e.target.value)); setErroServidor(""); }} autoFocus
             placeholder={modo === "valor" ? `Até ${formatarMoeda(f.saldo)}` : "Ex.: 40"} data-valor-parcial />
         </FormField>
 

@@ -61,7 +61,9 @@ describe("glossário nos rótulos", () => {
     expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Alterar vencimento e/ou previsão"');
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain('"Editar equipamentos"');
     const sobras = UI.flatMap((f) => [...semComentarios(ler(f)).matchAll(/"Alterar [^"]*"|>Alterar [^<]*</g)].map((m) => `${f}: ${m[0]}`));
-    expect(sobras).toEqual([]);
+    // No financeiro valem os nomes do Conta Azul (docs/glossario.md): o botão da janela Excluir categoria é o de lá
+    const doContaAzul = ["components/financeiro/excluir-categoria.tsx: >Alterar e excluir categoria<"];
+    expect(sobras).toEqual(doContaAzul);
   });
 });
 
@@ -81,7 +83,7 @@ describe("shell", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");
     expect(dash).not.toMatch(/Bom dia|Boa tarde|Boa noite|Olá/);
     // 18/12 (dois painéis): o operacional e o financeiro, cada um com o seu título
-    expect(dash).toContain("data-painel-titulo>Painel operacional</h1>");
+    expect(dash).toContain("data-painel-titulo>Início</h1>");
     expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain("data-painel-titulo>Painel financeiro</h1>");
     for (const f of ["components/layout/header.tsx", "components/layout/sidebar.tsx"]) {
       expect(ler(f), f).not.toMatch(/"(?:Ordens de Serviço|Leads do Site|Checklists de Veículo|Contas Bancárias|Tipos de Equipamento|Tabelas de Preços|Custo de Pessoal)"/);

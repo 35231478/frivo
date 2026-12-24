@@ -15,7 +15,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 
 const SELECT_TABELA = {
   id: true, nome: true, tipo: true, precosBloqueados: true, ativo: true, rascunho: true,
-  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true,
+  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true, regraArredondamento: true,
 } as const;
 
 /** A linha da tabela com o preço de hoje do catálogo (a base do desconto %) */
@@ -68,8 +68,8 @@ export async function precosDaTabela(empresaId: string, tabela: LinhaTabela, db:
   for (const l of linhas) {
     const tipo = l.servicoId ? "SERVICO" as const : "PRODUTO" as const;
     const id = l.servicoId ?? l.produtoId;
-    if (!id) continue;
-    mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null)!, tipo, bloqueado: l.bloqueado });
+    const p = precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null);
+    if (id && p) mapa.set(id, { ...p, tipo, bloqueado: l.bloqueado });
   }
   if (regra) {
     const [servicos, produtos] = await Promise.all([
@@ -117,7 +117,8 @@ export async function precosDosItens(
   for (const l of linhas) {
     const tipo = l.servicoId ? "SERVICO" as const : "PRODUTO" as const;
     const id = l.servicoId ?? l.produtoId;
-    if (id) mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null)!, tipo, bloqueado: l.bloqueado });
+    const p = precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null);
+    if (id && p) mapa.set(id, { ...p, tipo, bloqueado: l.bloqueado });
   }
   const regra = regraDaTabela(doc.ligada);
   if (!regra) return mapa;

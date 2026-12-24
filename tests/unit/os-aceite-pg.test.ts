@@ -234,6 +234,27 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela, IP 189.10.20.30) | uT"]);
   });
 
+  it("CLIENTE NÃO ASSINOU pela fila: o motivo e a hora do toque ficam no histórico, o aceite segue pendente e a assinatura ainda vale depois", async () => {
+    const x = await os();
+    comoTecnico();
+    const em = new Date(Date.now() - 40 * 60_000).toISOString();
+    const recusa = { id: randomUUID(), tipo: "aceiteRecusado", atividadeId: x.a, em, dados: { motivo: "Discorda do serviço: a sala 2 não gela" } };
+    expect((await sync([{ ...recusa, id: randomUUID() }]))[0]).toMatchObject({ ok: false, status: 409 }); // ainda não concluiu
+    expect((await sync([opConcluir(x.a), recusa])).map((r) => r.ok)).toEqual([true, true]);
+    expect((await sync([recusa]))[0]).toMatchObject({ ok: true, repetida: true });
+    expect(await prisma.osHistorico.findMany({ where: { ordemServicoId: x.id, acao: "Cliente não assinou" }, select: { detalhes: true, criadoEm: true, usuarioId: true } }))
+      .toEqual([{ detalhes: recusa.dados.motivo, criadoEm: new Date(em), usuarioId: "uT" }]);
+    expect((await aceite(x.id)).situacao).toBe("PENDENTE");
+    expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: x.a })).json.aceite.recusa).toMatchObject({ motivo: recusa.dados.motivo, em });
+    comoEscritorio();
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite.recusa).toMatchObject({ motivo: recusa.dados.motivo, em });
+    // o cliente mudou de ideia: assina, e a recusa sai da tela (fica no histórico)
+    comoTecnico();
+    expect((await sync([opAceite(x.a)]))[0].ok).toBe(true);
+    comoEscritorio();
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite).toMatchObject({ situacao: "CONFIRMADO", recusa: null });
+  });
+
   it("a fila é idempotente: a mesma operação reenviada não regrava; um segundo aceite não troca quem já assinou", async () => {
     const x = await os();
     comoTecnico();
@@ -313,7 +334,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const email = resend.enviados[0];
     expect([email.to, email.cc, email.from]).toEqual(["manutencao@hospital.com", ["copia@hospital.com"], "Clima Total <avisos@ct.com.br>"]);
     // QA-17: o número já traz "OS-": o assunto não repete o prefixo
-    expect(email.subject).toBe(`Confirme o serviço da ${(await prisma.ordemServico.findUnique({ where: { id: x.id } })).numero} — Clima Total`);
+    expect(email.subject).toBe(`Confirme o serviço da ${(await prisma.ordemServico.findUnique({ where: { id: x.id } })).numero} · Clima Total`);
     expect(email.html).toContain("Hospital Santa Luzia");
     expect(email.html).toContain(link);
     expect(email.html).toContain("Ver o relatório e confirmar");
@@ -449,7 +470,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
   it("o que o link NÃO confirma: token errado, nome faltando, OS reaberta, OS cancelada; IP forjado não é gravado", async () => {
     const x = await concluida();
     const { token } = await aceite(x.id);
-    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado");
+    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado. Atualize a página.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token: x.id }, { nome: "Roberto Almeida" }))).toMatch(/^404/); // o id da OS não é o token
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Ro" }))).toBe("400 Informe o nome completo de quem confirma.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, {}))).toBe("400 Informe o nome completo de quem confirma.");
@@ -515,7 +536,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await prisma.ordemServico.findUnique({ where: { id: r.json.id } })).toMatchObject({ origem: "PORTAL_CLIENTE", contatoOrigemId: "kPrincipal", status: "AGUARDANDO_ATENDIMENTO" });
     expect(await historico(r.json.id, "Chamado aberto em emergência")).toEqual([]);
     // Declarar emergência sem a empresa exigir nada: é um chamado comum
-    const e = await chamado({ emergencia: true });
+    const e = await chamado({ emergencia: true, descricao: "Split da sala 2 sem gelar" });
     expect(e.status).toBe(201);
     expect(await historico(e.json.id, "Chamado aberto em emergência")).toEqual([]);
     expect(await prisma.osAceite.count({ where: { situacao: "PENDENTE" } })).toBe(2);
@@ -527,7 +548,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoContato();
     const antes = await prisma.ordemServico.count();
     const bloqueado = await chamado();
-    expect(bloqueado).toMatchObject({ status: 409, json: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.", pendentes: 2 } });
+    expect(bloqueado).toMatchObject({ status: 409, json: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.", pendentes: 2 } });
     expect((await chamado({ emergencia: false })).status).toBe(409);
     expect(await prisma.ordemServico.count()).toBe(antes);
     // Saída de emergência: o chamado nasce, as pendências continuam, e o escritório vê o que houve
@@ -550,7 +571,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoContato();
     expect((await chamado()).status).toBe(201);                // e1 não exige: livre
     await opcao({ portalAceiteObrigatorio: true });
-    expect((await chamado()).status).toBe(201);                // e1 exige, mas o hospital não tem pendência (a do shopping não conta)
+    // Outro pedido: o mesmo texto em seguida é reenvio do primeiro
+    expect((await chamado({ descricao: "Split da sala 2 sem gelar" })).status).toBe(201); // e1 exige, mas o hospital não tem pendência (a do shopping não conta)
     comoContato("kShopping", "c2");
     expect((await chamado()).status).toBe(409);                // o shopping, sim
   });

@@ -227,15 +227,15 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
         chave: "inicio", valor: {}, contexto: "escritorio",
         opcoes: [
           { id: "calendario", rotulo: "Agenda", descricao: expect.any(String) },
-          { id: "dashboard", rotulo: "Painel", descricao: expect.any(String) },
+          { id: "dashboard", rotulo: "Início", descricao: expect.any(String) },
           { id: "pendencias", rotulo: "Pendências", descricao: expect.any(String) },
           { id: "ordens", rotulo: "Ordens de serviço", descricao: expect.any(String) },
-          { id: "estoque", rotulo: "Estoque", descricao: expect.any(String) },
+          { id: "estoque", rotulo: "Situação de estoque", descricao: expect.any(String) },
         ],
         padraoEmpresa: { id: "calendario", rotulo: "Agenda" },
       });
       como("semcal1");
-      expect((await pref("GET")).json.padraoEmpresa).toEqual({ id: "dashboard", rotulo: "Painel" });
+      expect((await pref("GET")).json.padraoEmpresa).toEqual({ id: "dashboard", rotulo: "Início" });
       como("tec1");
       const t = (await pref("GET")).json;
       expect([t.contexto, t.opcoes.map((o: any) => o.id), t.padraoEmpresa.id]).toEqual(["campo", ["meu-dia", "agenda"], "meu-dia"]);

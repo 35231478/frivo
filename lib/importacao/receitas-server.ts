@@ -22,6 +22,7 @@ import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
 import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -77,6 +78,11 @@ export async function carregarContextoReceitas(
   mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
+  // Pelo nome (a planilha única, lib/importacao/lancamentos): só o nome que é de um cliente só
+  const docsDoNome = new Map<string, string[]>();
+  for (const c of clientes) docsDoNome.set(chaveNome(c.nome), [...(docsDoNome.get(chaveNome(c.nome)) ?? []), (c.cpfCnpj ?? "").replace(/\D/g, "")]);
+  mapas.clientesNome = new Map([...docsDoNome].filter(([, ds]) => ds.length === 1 && ds[0]).map(([k, ds]) => [k, ds[0]]));
+  mapas.clientesNomeAmbiguos = new Map([...docsDoNome].filter(([, ds]) => ds.length > 1).map(([k, ds]) => [k, String(ds.length)]));
   // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro
   // ganha a etiqueta Cliente. Só para quem pode criar cliente (conferido de novo ao gravar)
   if (permitido?.("clientes", "criar")) {
@@ -162,7 +168,12 @@ interface DadosLinhaReceita {
  * recebimento, registra o recebimento TOTAL pela função do "Informar recebimento" da linha. Não envia o e-mail de
  * confirmação.
  */
-export async function gravarReceita(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
+export function gravarReceita(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
+  // Mês fechado: a linha recusa com o motivo, e a planilha inteira volta
+  return recusaComo((m) => new ErroLinha(m), () => gravarReceitaSemTrava(tx, l, dados, p));
+}
+
+async function gravarReceitaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
   const d = dados as unknown as DadosLinhaReceita;
   const { empresaId, autor, arquivo, marcar } = p;
   // Cadastro único, fase 2: quem é só Fornecedor ganha a etiqueta Cliente (com a linha no Histórico) antes da receita

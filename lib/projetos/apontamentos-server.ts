@@ -5,6 +5,7 @@
  * A atividade concluída antes disto não tem apontamento: conta pelo custo de hoje até alguém Recalcular (com trilha).
  * Tudo filtrado pela empresa.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
@@ -18,7 +19,6 @@ import { reais, textoNumero } from "@/lib/projetos/planilha";
 type Db = Prisma.TransactionClient | typeof prisma;
 export type OrigemApontamento = "CONCLUSAO" | "RECALCULO";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 const SELECT_ATIVIDADE = {

@@ -17,10 +17,11 @@ import { planosDoPortal } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
 import { emAndamento, itensAguardando, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
 import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada, ultimaVisitaDoCliente } from "@/lib/portal/inicio-server";
-import { diaBR, PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { diaBR, PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
+import { AtualizarSozinha } from "@/components/portal/atualizar-sozinha";
 import { Situacao } from "@/components/portal/equipamentos-portal";
 import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
@@ -28,8 +29,9 @@ import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-serve
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Início" };
+export const metadata: Metadata = { title: "Portal · Início" };
 export const dynamic = "force-dynamic";
 
 const ABERTOS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
@@ -139,6 +141,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
   return (
     <div className="space-y-6">
+      {andamento.length > 0 && <AtualizarSozinha />}
       <PortalTitulo
         titulo="Início"
         // PC-25: o nome do cliente já está no topo; aqui só a frase de boas-vindas que a empresa escreveu
@@ -163,7 +166,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
 
       {nada && (
         <div className="bg-white rounded-card border border-surface-border shadow-card">
-          <PortalVazio icone={CalendarDays} titulo="Nenhuma pendência" />
+          <PrimeiraVez icone={CalendarDays} frase="Nenhuma pendência." />
         </div>
       )}
 
@@ -190,7 +193,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                   {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                 </>}
                 direita={ultima.relatorio ? (
-                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center font-medium text-acento hover:underline max-md:min-h-[44px] max-md:pl-3" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
             </PortalSecao>
           )}

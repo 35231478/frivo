@@ -25,6 +25,7 @@ import {
 import { bloqueioDoAchado, detalheDe, origemDoAchado, type DetalheAchado, type SituacaoAchado, type TipoAchado } from "@/lib/licitacoes/leitura";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { valorDaTrilha } from "@/lib/auditoria/trilha";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number(d));
@@ -76,7 +77,7 @@ export interface FichaLicitacao {
 
 async function cartao(empresaId: string, id: string) {
   const l = await prisma.licitacao.findFirst({ where: { id, empresaId }, select: { id: true, etapa: true, sessaoEm: true, resumo: true, bdi: true, clienteId: true, valorProposta: true } });
-  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   return l;
 }
 
@@ -164,7 +165,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
         const it = itemPorId.get(pi.itemId);
         const preco = saldos.get(pi.itemId)?.preco ?? null;
         const q = Number(pi.quantidade);
-        return { itemId: pi.itemId, descricao: it?.descricao ?? "", unidade: it?.unidade ?? null, quantidade: q, valor: preco == null ? null : Math.round(preco * q * 100) / 100 };
+        return { itemId: pi.itemId, descricao: it?.descricao ?? "", unidade: it?.unidade ?? null, quantidade: q, valor: preco == null ? null : totalDaConta(q, preco) };
       });
       return { id: p.id, numero: p.numero, data: chaveDiaCivil(p.data), observacao: p.observacao, itens: linhas, valor: Math.round(linhas.reduce((s, x) => s + (x.valor ?? 0), 0) * 100) / 100 };
     }),
@@ -202,7 +203,7 @@ export async function criarItem(empresaId: string, usuarioId: string | null, lic
 
 async function itemDaLicitacao(db: Tx | typeof prisma, empresaId: string, licitacaoId: string, itemId: string) {
   const i = await db.licitacaoItem.findFirst({ where: { id: itemId, licitacaoId, empresaId }, select: { id: true } });
-  if (!i) throw new ErroLicitacao("Item não encontrado.", 404);
+  if (!i) throw new ErroLicitacao("Item não encontrado. Atualize a página.", 404);
 }
 
 export async function editarItem(empresaId: string, licitacaoId: string, itemId: string, d: ItemInput): Promise<void> {
@@ -240,7 +241,7 @@ export async function salvarProposta(empresaId: string, licitacaoId: string, p: 
 /** O total da planilha vira a "Nossa proposta" do cartão */
 export async function usarTotalComoProposta(empresaId: string, licitacaoId: string): Promise<{ valorProposta: number }> {
   const f = await fichaDaLicitacao(empresaId, licitacaoId);
-  if (!f) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!f) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   if (!f.itens.length || f.totais.semCusto) throw new ErroLicitacao("Informe o custo de todas as linhas antes.", 409);
   await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { valorProposta: f.totais.proposta } });
   return { valorProposta: f.totais.proposta };
@@ -251,7 +252,7 @@ export async function usarTotalComoProposta(empresaId: string, licitacaoId: stri
 
 async function conferirDocumento(empresaId: string, documentoId: string | null) {
   if (documentoId && !(await prisma.documentoEmpresa.findFirst({ where: { id: documentoId, empresaId }, select: { id: true } }))) {
-    throw new ErroLicitacao("Documento não encontrado.", 404, { documentoId: "Escolha um documento da empresa." });
+    throw new ErroLicitacao("Documento não encontrado. Atualize a página.", 404, { documentoId: "Escolha um documento da empresa." });
   }
 }
 
@@ -341,7 +342,7 @@ async function aceitarNaTx(tx: Tx, empresaId: string, usuarioId: string, licitac
     await tx.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { resumo: a.texto } });
   } else if (a.tipo === "PRAZO") {
     const q = quandoDe(d.data!, d.hora);
-    if (!q) throw new ErroLicitacao("Data inválida.", 409);
+    if (!q) throw new ErroLicitacao("Data inválida. Confira o campo.", 409);
     if (d.tipoData === "SESSAO") {
       const l = await tx.licitacao.findFirstOrThrow({ where: { id: licitacaoId, empresaId }, select: { sessaoEm: true } });
       detalhe = { ...d, sessaoAnterior: l.sessaoEm ? l.sessaoEm.toISOString() : null };
@@ -456,7 +457,7 @@ export async function salvarAta(empresaId: string, usuarioId: string, licitacaoI
  */
 export async function aplicarValorFinal(empresaId: string, licitacaoId: string, valorFinal: number): Promise<void> {
   const f = await fichaDaLicitacao(empresaId, licitacaoId);
-  if (!f) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!f) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   if (f.licitacao.etapa !== "GANHA") throw new ErroLicitacao(MSG_SO_GANHA, 409);
   const precos = repartirValorFinal(valorFinal, f.itens.map((i) => ({ id: i.id, quantidade: i.quantidade, preco: i.preco })));
   if (!precos.size) throw new ErroLicitacao("Informe o custo das linhas antes.", 409);
@@ -472,7 +473,7 @@ export async function criarPedido(empresaId: string, usuarioId: string, licitaca
     // trava as linhas da licitação (dois pedidos ao mesmo tempo não passam juntos do saldo)
     await tx.$queryRaw`SELECT id FROM licitacao_itens WHERE licitacao_id = ${licitacaoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const linhas = await tx.licitacaoItem.findMany({ where: { empresaId, licitacaoId, id: { in: d.itens.map((i) => i.itemId) } }, select: { id: true, descricao: true, quantidade: true } });
-    if (linhas.length !== new Set(d.itens.map((i) => i.itemId)).size) throw new ErroLicitacao("Item não encontrado.", 404);
+    if (linhas.length !== new Set(d.itens.map((i) => i.itemId)).size) throw new ErroLicitacao("Item não encontrado. Atualize a página.", 404);
     const consumo = await consumoPorLinha(tx, empresaId, licitacaoId);
     for (const i of d.itens) {
       const l = linhas.find((x) => x.id === i.itemId)!;
@@ -491,7 +492,7 @@ export async function criarPedido(empresaId: string, usuarioId: string, licitaca
 export async function excluirPedido(empresaId: string, usuarioId: string, licitacaoId: string, id: string): Promise<void> {
   const era = await prisma.licitacaoPedido.findFirst({ where: { id, licitacaoId, empresaId }, select: { numero: true, data: true, licitacao: { select: { numero: true } } } });
   const r = await prisma.licitacaoPedido.deleteMany({ where: { id, licitacaoId, empresaId } });
-  if (!r.count) throw new ErroLicitacao("Pedido não encontrado.", 404);
+  if (!r.count) throw new ErroLicitacao("Pedido não encontrado. Atualize a página.", 404);
   if (era) await registrarTrilha({
     empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu um pedido da licitação", nome: era.licitacao.numero,
     mudancas: [`Pedido: ${era.numero}`, `Data: ${valorDaTrilha(era.data, "data")}`],
@@ -502,7 +503,7 @@ export async function excluirPedido(empresaId: string, usuarioId: string, licita
 export async function vincularCliente(empresaId: string, licitacaoId: string, clienteId: string | null): Promise<void> {
   await cartao(empresaId, licitacaoId);
   if (clienteId && !(await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } }))) {
-    throw new ErroLicitacao("Cliente não encontrado.", 404, { clienteId: "Escolha um cliente da empresa." });
+    throw new ErroLicitacao("Cliente não encontrado. Atualize a página.", 404, { clienteId: "Escolha um cliente da empresa." });
   }
   const l = await prisma.licitacao.findFirstOrThrow({ where: { id: licitacaoId, empresaId }, select: { contratoId: true, projetoId: true } });
   const contratoDoOutro = l.contratoId && clienteId
@@ -529,7 +530,7 @@ export async function vincularContrato(empresaId: string, licitacaoId: string, c
   if (contratoId) {
     if (!l.clienteId) throw new ErroLicitacao("Escolha o cliente do órgão antes.", 409);
     if (!(await prisma.contrato.findFirst({ where: { id: contratoId, empresaId, clienteId: l.clienteId }, select: { id: true } }))) {
-      throw new ErroLicitacao("Contrato não encontrado.", 404, { contratoId: "Escolha um contrato deste cliente." });
+      throw new ErroLicitacao("Contrato não encontrado. Atualize a página.", 404, { contratoId: "Escolha um contrato deste cliente." });
     }
   }
   await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { contratoId } });
@@ -538,7 +539,7 @@ export async function vincularContrato(empresaId: string, licitacaoId: string, c
 /** As obras do cliente da licitação (para vincular) */
 export async function obrasDoCliente(empresaId: string, licitacaoId: string): Promise<{ id: string; numero: string; titulo: string }[]> {
   const l = await prisma.licitacao.findFirst({ where: { id: licitacaoId, empresaId }, select: { clienteId: true } });
-  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   if (!l.clienteId) return [];
   return prisma.projeto.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } });
 }
@@ -549,7 +550,7 @@ export async function vincularObra(empresaId: string, licitacaoId: string, proje
   if (projetoId) {
     if (!l.clienteId) throw new ErroLicitacao("Escolha o cliente do órgão antes.", 409);
     if (!(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId, clienteId: l.clienteId }, select: { id: true } }))) {
-      throw new ErroLicitacao("Obra não encontrada.", 404, { projetoId: "Escolha uma obra deste cliente." });
+      throw new ErroLicitacao("Obra não encontrada. Atualize a página.", 404, { projetoId: "Escolha uma obra deste cliente." });
     }
   }
   await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { projetoId } });

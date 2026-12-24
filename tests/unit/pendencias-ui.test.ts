@@ -53,17 +53,19 @@ describe("sino: o link do painel e os itens novos", () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const sessao = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes } as any, createElement(Header, { session: sessao, avatarUrl: null } as any)));
-    await clicar($$("button").find((b) => b.querySelector("svg.lucide-bell")) ?? null);
+    await clicar($("[data-botao-sino]"));
+    await clicar($("[data-aba-sino=pendencias]"));
   }
   const link = (rotulo: string) => ($$("[data-sino-menu] a").find((a) => txt(a).startsWith(rotulo)) ?? null) as HTMLAnchorElement | null;
 
-  it("'Ver pendências de hoje' no topo, mesmo sem alerta; o número do sino é o total da API", async () => {
+  it("'Ver pendências de hoje' no rodapé da aba Pendências, mesmo sem alerta; a aba traz o total da API", async () => {
     await sino({ total: 0 });
     expect($("[data-sino-pendencias]")?.getAttribute("href")).toBe("/pendencias");
     expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");
     await sino({ osSemTecnico: 2, osSemTecnicoId: "os1", total: 2 });
-    expect($$("[data-sino-menu] a")[0].hasAttribute("data-sino-pendencias")).toBe(true);
-    expect(txt($$("button").find((b) => b.querySelector("svg.lucide-bell")) ?? null)).toBe("2");
+    expect($$("[data-sino-menu] a").at(-1)!.hasAttribute("data-sino-pendencias")).toBe(true);
+    expect(txt($("[data-aba-sino=pendencias]"))).toBe("Pendências (2)");
+    expect($("[data-sino-ponto]")).not.toBeNull(); // sem notificação por ler, a pendência é só o ponto
   });
 
   it("OS sem técnico e orçamento vencendo: com vários, a lista filtrada; com um só, o registro; zero não aparece", async () => {
@@ -120,7 +122,7 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 
   it("escolher 'Sem técnico' vai para a URL; chegando pelo painel, o filtro já está ligado e 'Limpar filtros' o tira", async () => {
     await lista();
-    // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
+    // a gaveta Filtros: cada filtro é um cartão aberto
     await clicar($("[data-abrir-filtros]"));
     const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);

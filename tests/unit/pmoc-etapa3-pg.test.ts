@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
       "Eng. Paula Reis", "SP-5061234567", "28027230241234567", "Clima Total", "CNPJ 12.345.678/0001-90",
       "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz", "2º andar · UTI 1",
       "Manutenção Preventiva", "Limpeza Química", "Postergar para segunda-feira", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     for (const norma of ["13.589/2018", "3.523/GM/MS", "RE nº 09/2003", "NBR 13971", "NBR 16401"]) expect(texto, norma).toContain(norma);
     // O serviço que vale em cada mês: 10 meses da leve e 2 da química, por equipamento — nunca os dois no mesmo mês
     const vezes = (codigo: string) => texto.split("\n").filter((l) => l === codigo).length;
@@ -213,13 +213,15 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     sessao.atual = null;
     expect((await chamar("documento", "GET", { id })).status).toBe(401);
     como(permissoesTotais(), "e2");
-    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado" } });
+    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado. Atualize a página." } });
     expect((await chamar("documento", "GET", { id: "nao-existe" })).status).toBe(404);
   });
 
   /* ───────── ART ───────── */
   it("ART: o arquivo entra no fim do documento; anexar, trocar e excluir ficam no histórico do plano", async () => {
     const id = await plano();
+    // o mesmo plano, já salvo com os dados do formulário: só a ART muda daqui em diante
+    expect((await chamar("plano", "PUT", { id, corpo: corpoPlano() })).status).toBe(200);
     const semArt = (await paginasDe((await chamar("documento", "GET", { id })).bytes!)).length;
     const art = dataUrl(await pdfDeTeste(2), "application/pdf");
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: art, artArquivoNome: "ART 2027.pdf" }) })).status).toBe(200);
@@ -230,7 +232,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "image/png"), artArquivoNome: "art.png" }) })).status).toBe(200);
     const comImagem = await chamar("documento", "GET", { id });
     expect(await paginasDe(comImagem.bytes!)).toHaveLength(semArt + 1);
-    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo — ART nº 28027230241234567");
+    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo: ART nº 28027230241234567");
     // excluir
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ removerArt: true }) })).status).toBe(200);
     expect(await paginasDe((await chamar("documento", "GET", { id })).bytes!)).toHaveLength(semArt);
@@ -251,7 +253,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "application/pdf"), artArquivoNome: "ART.pdf" }) })).status).toBe(200);
     expect(await prisma.pmoc.findUnique({ where: { id }, select: { artArquivoTipo: true, artArquivoTamanho: true } })).toEqual({ artArquivoTipo: "image/png", artArquivoTamanho: PNG.length });
     const grande = new Uint8Array(3 * 1024 * 1024 + 10); grande.set([0x25, 0x50, 0x44, 0x46, 0x2d]); // "%PDF-" e mais de 3 MB
-    expect(await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(grande, "application/pdf") }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB." } });
+    expect(await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(grande, "application/pdf") }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB. Envie um arquivo menor." } });
     comPmoc(["visualizar"]);
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "image/png") }) })).status).toBe(403);
     expect((await chamar("art", "GET", { id })).status).toBe(200); // quem vê o plano baixa a ART
@@ -334,7 +336,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     email.enviar = vi.fn(async () => ({ ok: false, erro: "Domínio não verificado." }));
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "Domínio não verificado." });
     email.enviar = vi.fn(async () => { throw new Error("rede"); });
-    expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "Erro no envio." });
+    expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "E-mail não enviado. Tente de novo." });
     expect(await historico(id)).toHaveLength(1); // o que não saiu não entra no histórico
 
     await prisma.contatoCliente.deleteMany({});
@@ -350,23 +352,28 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(email.enviar).not.toHaveBeenCalled();
     const mailto = new URL(r.json.mailtoUrl);
     expect(decodeURIComponent(mailto.pathname)).toBe("adm@hospital.com.br");
-    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital — Clima Total");
+    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital · Clima Total");
     expect(mailto.searchParams.get("body")).toContain(r.json.publicUrl);
     const link = await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } });
     expect(link.json).toMatchObject({ canal: "LINK", publicUrl: r.json.publicUrl, para: null });
     expect(await historico(id)).toEqual([["Documento enviado por e-mail", "pelo e-mail do usuário, para adm@hospital.com.br", "uA"], ["Link do documento copiado", null, "uA"]]);
   });
 
-  it("ENVIAR — bloqueios e RBAC: só plano publicado e ativo; quem só visualiza envia; sem o módulo, técnico e outra empresa não", async () => {
+  it("ENVIAR — bloqueios e RBAC: só plano publicado e ativo; quem edita envia; quem só visualiza baixa e não envia; sem o módulo, técnico e outra empresa não", async () => {
     const rascunho = await plano({ status: "RASCUNHO" }), inativo = await plano({ ativo: false }), id = await plano();
     for (const canal of ["WHATSAPP", "EMAIL", "LINK"]) {
       expect(await chamar("enviar", "POST", { id: rascunho, corpo: { canal } })).toMatchObject({ status: 409, json: { erro: "Publique o plano antes de enviar ao cliente." } });
       expect(await chamar("enviar", "POST", { id: inativo, corpo: { canal } })).toMatchObject({ status: 409, json: { erro: "PMOC inativo: reative antes de enviar ao cliente." } });
     }
     expect(await prisma.pmoc.count({ where: { tokenPublico: { not: null } } })).toBe(0); // envio recusado não cria link
-    for (const corpo of [{}, { canal: "SMS" }, null]) expect(await chamar("enviar", "POST", { id, corpo })).toMatchObject({ status: 400, json: { erro: "Canal de envio inválido." } });
+    for (const corpo of [{}, { canal: "SMS" }, null]) expect(await chamar("enviar", "POST", { id, corpo })).toMatchObject({ status: 400, json: { erro: "Canal de envio inválido. Atualize a página e tente de novo." } });
 
-    comPmoc(["visualizar"]); // "baixar e enviar respeitam PMOC › Visualizar"
+    // Decisão do Edione (23/12): enviar pede PMOC › Editar; quem só visualiza vê e baixa
+    comPmoc(["visualizar"]);
+    for (const canal of ["WHATSAPP", "EMAIL", "LINK"]) expect((await chamar("enviar", "POST", { id, corpo: { canal } })).status).toBe(403);
+    expect(await prisma.pmoc.count({ where: { tokenPublico: { not: null } } })).toBe(0); // recusado: nem cria o link
+    expect((await chamar("documento", "GET", { id })).status).toBe(200);
+    comPmoc(["visualizar", "editar"]);
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } })).status).toBe(200);
     semModulo();
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } })).status).toBe(403);

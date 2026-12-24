@@ -3,22 +3,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
+import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { ROTULO_SITUACAO, SITUACOES, estiloSituacao, type Situacao } from "@/lib/operacao/situacao";
+import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import {
   NIVEIS_ZOOM, conflitosNoHorario, encaixar, faixaDeHoras, faixasDaLinha, horaDe, intervaloDaBarra, intervaloDoDeslocamento,
   minutosNoDia, somarDia, textoDoConflito, type Intervalo, type VisitaMarcada,
 } from "@/lib/linha-do-tempo/regras";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** A linha das atividades ainda sem quem execute */
 const SEM_TECNICO = "__sem_tecnico__";
@@ -26,7 +30,7 @@ const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
 const INTERVALO_ATUALIZAR_MS = 60_000;
 
-const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
+const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
 
 interface Props {
   dia: string;
@@ -40,8 +44,6 @@ interface Props {
   podeCriar: boolean;
 }
 
-interface Filtros { tecnico: string; equipe: string; tipo: string; situacao: string }
-const SEM_FILTRO: Filtros = { tecnico: "", equipe: "", tipo: "", situacao: "" };
 
 /** O arrasto em andamento: a barra, a linha de origem, onde está agora e o deslocamento do ponteiro dentro dela */
 interface Arrasto { atividade: AtividadeDoDia; de: string; para: string; ini: number; offsetPx: number; x0: number; y0: number; movendo: boolean }
@@ -70,8 +72,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   const [zoom, setZoom] = useState(0);
   const [arrastar, setArrastar] = useState(true);
   const [periodico, setPeriodico] = useState(false);
-  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
-  const [verFiltros, setVerFiltros] = useState(false);
+  const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
+  const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -108,11 +110,11 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
   const linhas = useMemo(() => {
-    const lista: { id: string; nome: string; foto: string | null }[] = tecnicos
+    const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null }[] = tecnicos
       .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
-      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto }));
+      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm }));
     const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
-    if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem técnico", foto: null });
+    if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem colaborador", foto: null });
     return lista;
   }, [tecnicos, visiveis, filtros.tecnico, filtros.equipe]);
 
@@ -169,7 +171,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
     (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     // Clique (sem arrastar): abre a OS
     if (!a.movendo) { if (Math.abs(e.clientX - a.x0) + Math.abs(e.clientY - a.y0) <= 5) router.push(`/ordens/${a.atividade.osId}`); return; }
-    if (a.para === SEM_TECNICO) { toast("Solte a atividade na linha de um técnico.", "erro"); return; }
+    if (a.para === SEM_TECNICO) { toast("Solte a atividade na linha de um colaborador.", "erro"); return; }
     const iniAntes = a.atividade.inicio && !a.atividade.semHorario ? minutosNoDia(a.atividade.inicio, dia) : null;
     if (a.para === a.de && a.ini === iniAntes) return;
     setPedido({ atividade: a.atividade, de: a.de, para: a.para, ini: a.ini, conflitos: conflitosNaTela(a.atividade, a.para, a.ini), erro: "", forcar: false });
@@ -198,7 +200,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
       if (r.status === 409 && Array.isArray(d.conflitos)) { setPedido({ ...pedido, conflitos: d.conflitos, forcar: true, erro: "" }); return; }
       // VO-44: outra pessoa mudou a visita; a tela recarrega para mostrar onde ela está agora
       if (r.status === 409 && d.codigo === "MUDOU") { toast(d.erro, "erro"); setPedido(null); atualizar(); return; }
-      if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade." }); return; }
+      if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade. Tente de novo." }); return; }
       toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${horaDe(pedido.ini)}.`);
       setPedido(null);
       atualizar();
@@ -209,8 +211,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
     }
   }
 
-  const nomeDaLinha = (id: string) => (id === SEM_TECNICO ? "Sem técnico" : tecnicos.find((t) => t.id === id)?.nome ?? "—");
-  const filtrosAtivos = Object.values(filtros).filter(Boolean).length;
+  const nomeDaLinha = (id: string) => (id === SEM_TECNICO ? "Sem colaborador" : tecnicos.find((t) => t.id === id)?.nome ?? "—");
   const novaOs = (tecnicoId?: string, hora = 8) => {
     const [a, m, d] = dia.split("-").map(Number);
     const p = new URLSearchParams({ agendarPara: instanteBR(a, m - 1, d, hora, 0).toISOString() });
@@ -234,15 +235,16 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
           <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center rounded-lg border border-surface-border" role="group" aria-label="Zoom">
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(-1)} disabled={zoom === 0} aria-label="Diminuir zoom" data-zoom-menos><Minus className="w-4 h-4" aria-hidden /></button>
             <span className="px-2 text-xs tabular-nums text-ink-muted" data-zoom>{zoom + 1}</span>
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(1)} disabled={zoom === NIVEIS_ZOOM.length - 1} aria-label="Aumentar zoom" data-zoom-mais><Plus className="w-4 h-4" aria-hidden /></button>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
-            <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+          <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} aria-label="Otimizador de rotas" title="Otimizador de rotas" data-otimizador>
+            <Route className="w-4 h-4" aria-hidden /> <span className="hidden xl:inline">Otimizador</span>
           </Button>
+          <FiltrarAtividades tela="linha-do-tempo" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} />
           <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} aria-busy={atualizando} aria-label="Atualizar" title="Atualizar" data-atualizar>
             <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} />
           </Button>
@@ -254,7 +256,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
         </div>
       </div>
 
-      {/* Opções e filtros */}
+      <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />
+
+      {/* Opções */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         {podeMover && (
           <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -262,26 +266,17 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           </label>
         )}
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={periodico} onChange={(e) => { setPeriodico(e.target.checked); lembrar({ periodico: e.target.checked }); }} data-atualizar-periodico /> Atualizar a cada minuto
+          <input type="checkbox" checked={periodico} onChange={(e) => { setPeriodico(e.target.checked); lembrar({ periodico: e.target.checked }); }} data-atualizar-periodico /> Atualizar periodicamente
         </label>
         <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{naTela.length} {naTela.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
       </div>
-      {verFiltros && (
-        <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-filtros>
-          <FiltroSelect rotulo="Técnico" valor={filtros.tecnico} onChange={(v) => setFiltros((f) => ({ ...f, tecnico: v }))} opcoes={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} />
-          <FiltroSelect rotulo="Equipe" valor={filtros.equipe} onChange={(v) => setFiltros((f) => ({ ...f, equipe: v }))} opcoes={equipes.map((e) => ({ value: e.id, label: e.nome }))} />
-          <FiltroSelect rotulo="Tipo de OS" valor={filtros.tipo} onChange={(v) => setFiltros((f) => ({ ...f, tipo: v }))} opcoes={tiposOs.map((t) => ({ value: t.id, label: t.nome }))} />
-          <FiltroSelect rotulo="Situação" valor={filtros.situacao} onChange={(v) => setFiltros((f) => ({ ...f, situacao: v }))} opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))} />
-          {filtrosAtivos > 0 && <button type="button" className="text-sm font-semibold text-acento-hover hover:underline" onClick={() => setFiltros(SEM_FILTRO)} data-limpar-filtros>Limpar filtros</button>}
-        </div>
-      )}
 
       {/* A grade: a coluna dos técnicos fica parada; as horas rolam de lado com zoom */}
       <div className="overflow-x-auto overscroll-x-contain" data-grade>
         <div className="grid grid-cols-[9rem_minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)] min-w-[48rem] lg:min-w-full" style={{ width: `${NIVEIS_ZOOM[zoom] * 100}%` }}
           onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={() => setArrasto(null)}>
           {/* Cabeçalho das horas */}
-          <div className="sticky left-0 z-20 bg-surface-alt border-b border-r border-surface-border px-3 py-1.5 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-end">Técnico</div>
+          <div className="sticky left-0 z-20 bg-surface-alt border-b border-r border-surface-border px-3 py-1.5 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-end">Colaborador</div>
           <div ref={trilhaRef} className="relative h-9 bg-surface-alt border-b border-surface-border" data-eixo>
             <span className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[11px] text-ink-muted">{dataBR(dia)}</span>
             {horas.map((h) => (
@@ -290,7 +285,11 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           </div>
 
           {linhas.length === 0 && (
-            <div className="col-span-2 px-4 py-8 text-center text-sm text-ink-muted" data-sem-linhas>Nenhum técnico com este filtro.</div>
+            <div className="col-span-2">
+              {tecnicos.length === 0
+                ? <PrimeiraVez frase="Nenhum colaborador com atividade." acao={<Link href="/colaboradores" className="btn-secondary">Ver colaboradores</Link>} data-sem-linhas />
+                : <SemResultado frase="Nenhum colaborador com estes filtros." onLimpar={() => setFiltros(SEM_FILTRO_ATIVIDADES)} data-sem-linhas />}
+            </div>
           )}
           {linhas.map((l) => {
             const doTecnico = daLinha(l.id);
@@ -303,9 +302,14 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                 <div className="group sticky left-0 z-10 bg-white border-b border-r border-surface-border px-3 py-1.5 flex items-center gap-2 min-w-0" style={{ minHeight: total * ALTURA_FAIXA + 10 }}>
                   {l.id === SEM_TECNICO
                     ? <span className="w-7 h-7 rounded-full border border-dashed border-ink-subtle shrink-0" aria-hidden />
-                    : <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />}
+                    : (
+                      <span className="relative shrink-0">
+                        <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />
+                        <PontoPresenca estado={{ contatoEm: l.contatoEm ?? null }} agora={agora} />
+                      </span>
+                    )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-ink truncate" title={l.nome} data-nome-tecnico>{l.nome}</span>
+                    <span className="line-clamp-2 break-words text-sm leading-tight text-ink" title={l.nome} data-nome-tecnico>{l.nome}</span>
                     {semHora.length > 0 && (
                       <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
                         {semHora.map((a) => (
@@ -410,12 +414,3 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   );
 }
 
-function FiltroSelect({ rotulo, valor, onChange, opcoes }: { rotulo: string; valor: string; onChange: (v: string) => void; opcoes: { value: string; label: string }[] }) {
-  return (
-    <select aria-label={rotulo} value={valor} onChange={(e) => onChange(e.target.value)} data-filtro={rotulo}
-      className={cn("h-8 rounded-lg border border-surface-border bg-white px-2 text-sm max-w-[13rem]", valor ? "text-ink font-medium" : "text-ink-muted")}>
-      <option value="">{rotulo}</option>
-      {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  );
-}

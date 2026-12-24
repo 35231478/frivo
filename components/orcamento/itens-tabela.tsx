@@ -1,19 +1,22 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
-import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
+import { quantidadeDaLinha, round2, totalDaLinhaDaFatura, totalDoItem, totalDoUnitario, unitarioDoTotal, type LinhaGravada } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface ItemTabela {
   id: string;            // uuid local
@@ -31,6 +34,8 @@ export interface ItemTabela {
   valorTabela?: number;
   /** O preço já gravado no documento (mudar de volta para ele não pede motivo) */
   valorGravado?: number;
+  /** Fatura: a linha como está gravada (o total aprovado fica enquanto quantidade e unitário não mudam) */
+  gravada?: LinhaGravada | null;
   /** E3.3 (serviço): snapshot dos materiais/peças da linha; com eles, `valorUnitario` é o BASE e o total = base + ajuste */
   materiais?: MaterialOrcamento[];
   /** E3.3: o total digitado na mão vale (não segue base + ajuste) */
@@ -50,7 +55,12 @@ export interface ItemTabela {
   metrosMedidos?: number | null;
   /** A linha veio da lista lida dos documentos do orçamento (lib/ia/orcamento/itens); salvar a marca como levada (não é gravada) */
   daLista?: DaLista;
+  /** Tabela única (components/orcamento/itens-unicos): de qual lista a linha é (não é gravado) */
+  grupo?: GrupoItem;
 }
+
+export type GrupoItem = "SERVICO" | "PRODUTO";
+export const ROTULO_GRUPO: Record<GrupoItem, string> = { SERVICO: "Serviço", PRODUTO: "Produto" };
 
 export interface CatalogoItem {
   id: string;
@@ -66,6 +76,8 @@ export interface CatalogoItem {
   tabelaExclusivaId?: string | null;
   /** Produto: o código no sistema anterior (ex.: Field); a busca acha por ele */
   codigoOrigem?: string | null;
+  /** Tabela única: a busca oferece serviços e produtos, com o tipo ao lado */
+  grupo?: GrupoItem;
 }
 
 /**
@@ -95,6 +107,8 @@ interface ItensTabelaProps {
   /** Explicação da tabela, no ⓘ ao lado do título (ex.: as linhas valem só neste documento) */
   dica?: string;
   labelAdicionar: string;
+  /** Rótulo à vista em cima da busca (como no Conta Azul); com ele, a tabela só aparece depois do primeiro item */
+  rotuloBusca?: string;
   catalogo: CatalogoItem[];
   itens: ItemTabela[];
   onChange: (itens: ItemTabela[]) => void;
@@ -127,6 +141,12 @@ interface ItensTabelaProps {
    * da lista inteira ("servicos": nenhum item) fica embaixo da tabela, junto da busca.
    */
   nome?: string;
+  /** Tabela única: a chave do erro da linha ("produtos.0"), quando não é `nome.i` */
+  chaveDaLinha?: (i: number) => string;
+  /** Tabela única: mostra Serviço ou Produto em cada linha; na linha em branco, a pessoa escolhe */
+  comGrupo?: boolean;
+  /** Tabela única: os cadastros rápidos da busca (Novo serviço e Novo produto) */
+  cadastros?: CadastroCatalogo[];
 }
 
 function novoId() {
@@ -142,7 +162,7 @@ export function lerNumeroBR(texto: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 /** Com casas fixas o campo mostra o milhar ("1.450,00"); por isso "1.450" digitado nele é mil quatrocentos e cinquenta */
-const lerComMilhar = (texto: string) => lerNumeroBR(/^\d{1,3}(\.\d{3})+$/.test(texto.trim()) ? texto.replace(/\./g, "") : texto);
+export const lerComMilhar = (texto: string) => lerNumeroBR(/^\d{1,3}(\.\d{3})+$/.test(texto.trim()) ? texto.replace(/\./g, "") : texto);
 const mostrarNumero = (v: number, casas?: number) =>
   !Number.isFinite(v) ? "" : casas != null
     ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })
@@ -275,11 +295,11 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
-export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome }: ItensTabelaProps) {
+export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
   // ERRO NO CAMPO: os erros das células ("servicos.2.quantidade") e o da lista ("servicos") vêm do formulário
   const form = useErrosCtx();
   const idErro = useId();
-  const chave = (i: number, campo: string) => `${nome}.${i}.${campo}`;
+  const chave = (i: number, campo: string) => `${chaveDaLinha ? chaveDaLinha(i) : `${nome}.${i}`}.${campo}`;
   const erroDe = (k: string) => (nome && form ? form.erroDe(k) : undefined);
   const erroLista = nome ? erroDe(nome) : undefined;
   useEffect(() => { if (nome && form) form.registrarRotulo(nome, titulo); }, [nome, titulo, form]);
@@ -330,7 +350,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   function adicionarVazio() {
     onChange([
       ...itens,
-      { id: novoId(), descricao: "", quantidade: 1, valorUnitario: 0 },
+      { id: novoId(), descricao: "", quantidade: 1, valorUnitario: 0, ...(comGrupo && { grupo: "SERVICO" as const }) },
     ]);
   }
   function adicionarDoCatalogo(c: CatalogoItem) {
@@ -357,26 +377,27 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       origemPreco,
       valorPadraoCadastro: padrao,
       ...(tItem ? { valorTabela: tItem.valorFinal } : {}),
+      ...(c.grupo && { grupo: c.grupo }),
     };
     onChange([...itens, novo]);
     onAdicionadoDoCatalogo?.(novo, c);
   }
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
-  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDoUnitario(it.quantidade, it.valorUnitario));
+  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDaLinhaDaFatura(it));
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="section-title flex items-center gap-1.5">{titulo}{dica && <Dica texto={dica} rotulo={titulo} />}</h3>
-        <div className="text-sm">
+        <div className={cn("text-sm", rotuloBusca && !itens.length && "hidden")}>
           <span className="text-ink-muted">Subtotal: </span>
           <span className="font-bold text-ink tabular-nums" data-subtotal-grupo>{formatarMoeda(subtotal)}</span>
         </div>
       </div>
 
-      <div className="border border-surface-border rounded-lg overflow-hidden" role="table" aria-label={titulo}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo}>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -385,7 +406,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         </div>
 
         {itens.length === 0 && (
-          <p className="text-center text-sm text-ink-subtle py-6 italic">Nenhum item adicionado.</p>
+          <PrimeiraVez compacto frase="Nenhum item adicionado." />
         )}
 
         {itens.map((it, i) => {
@@ -403,7 +424,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
-            <div role="row" data-item-linha data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <div role="row" data-item-linha data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
@@ -416,6 +437,17 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                     {...cDesc.input}
                     className={cn("basis-full sm:basis-auto flex-1 min-w-0 w-full bg-transparent text-ink font-medium sm:font-normal focus:outline-none focus:bg-primary-50/30 rounded px-1 py-1 sm:py-0.5 border border-transparent", cDesc.classe)}
                   />
+                  {comGrupo && !derivada && (it.catalogoId || it.materiais ? (
+                    <span className="inline-flex shrink-0 items-center rounded bg-surface-linha px-1.5 py-1 text-[10px] font-semibold leading-none text-ink-muted" data-grupo-item={it.grupo}>
+                      {ROTULO_GRUPO[it.grupo ?? "SERVICO"]}
+                    </span>
+                  ) : (
+                    <select value={it.grupo ?? "SERVICO"} onChange={(e) => atualizar(it.id, { grupo: e.target.value as GrupoItem })} aria-label="Serviço ou produto" data-grupo-item={it.grupo ?? "SERVICO"}
+                      className="h-8 shrink-0 rounded border border-surface-border bg-white px-1 text-xs text-ink sm:h-6 focus:outline-none focus:border-acento">
+                      <option value="SERVICO">Serviço</option>
+                      <option value="PRODUTO">Produto</option>
+                    </select>
+                  ))}
                   {derivada && (
                     <span className="inline-flex items-center shrink-0 whitespace-nowrap text-[10px] leading-none font-semibold px-1.5 py-1 rounded bg-acento-claro text-acento" title={`${it.derivada!.material ? "Material" : "Peça"} dos materiais do serviço “${it.derivada!.deServico}”: edite lá`} data-peca-de={it.derivada!.deServico} data-derivada-uso={it.derivada!.material ? "MATERIAL" : "PECA"}>
                       {it.derivada!.material ? "Material" : "Peça"} · {it.derivada!.deServico}
@@ -497,7 +529,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                     className={cn("font-semibold", cTot.classe)}
                   />
                 ) : (
-                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{formatarMoeda(total)}</div>
+                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{valorSemMoeda(total)}</div>
                 )}
               </label>
 
@@ -529,8 +561,9 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       </div>
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
-      <div className="flex flex-wrap items-center gap-2">
-        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastro={cadastro} erroId={erroLista ? `${idErro}-lista` : undefined} />
+      {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
+      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
+        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
           onClick={adicionarVazio}
@@ -551,7 +584,7 @@ function BuscaCatalogo({
   placeholder,
   tabela,
   tabelaDoClienteId,
-  cadastro,
+  cadastros,
   erroId,
 }: {
   catalogo: CatalogoItem[];
@@ -559,15 +592,14 @@ function BuscaCatalogo({
   placeholder: string;
   tabela?: TabelaPrecoCliente | null;
   tabelaDoClienteId: string | null;
-  cadastro?: CadastroCatalogo;
+  cadastros: CadastroCatalogo[];
   /** A lista está com erro (nenhum item): a busca fica marcada e descrita pela mensagem */
   erroId?: string;
 }) {
-  const podeCriar = usePodeCriar(cadastro?.permissao) && !!cadastro;
-  const [modal, setModal] = useState(false);
-  const [nomeInicial, setNomeInicial] = useState("");
   const [query, setQuery] = useState("");
   const [aberto, setAberto] = useState(false);
+  /** O cadastro rápido aberto (o índice na lista) e o nome já digitado na busca */
+  const [novo, setNovo] = useState<{ i: number; nome: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -580,8 +612,8 @@ function BuscaCatalogo({
 
   // Anotações 03/12 (lib/precos/catalogo-cliente): cliente sem tabela vê só o catálogo geral; com tabela, os itens da
   // tabela dele primeiro (com o preço dela) e depois o geral; o item exclusivo da tabela de OUTRO cliente nunca aparece.
-  const q = query.trim().toLowerCase();
-  const casa = (c: CatalogoItem) => !q || c.nome.toLowerCase().includes(q) || (c.descricao ?? "").toLowerCase().includes(q)
+  const q = semAcento(query);
+  const casa = (c: CatalogoItem) => !q || semAcento(c.nome).includes(q) || semAcento(c.descricao ?? "").includes(q)
     || casaCodigo(c.codigo, q) || (c.codigoOrigem ?? "").toLowerCase().includes(q);
   const visiveis = catalogoDoCliente(catalogo, tabelaDoClienteId, tabela?.itens);
   const daTabela = visiveis.daTabela.filter(casa);
@@ -633,8 +665,8 @@ function BuscaCatalogo({
           <div className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover">
             {filtrados.length === 0 && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic">
-                {catalogo.length === 0 && cadastro
-                  ? `Nenhum ${cadastro.entidade.singular} cadastrado.`
+                {catalogo.length === 0 && cadastros.length === 1
+                  ? `Nenhum ${cadastros[0].entidade.singular} cadastrado.`
                   : "Nenhum item encontrado."}
               </p>
             )}
@@ -648,44 +680,56 @@ function BuscaCatalogo({
               </p>
             )}
             {/* Cadastro rápido no rodapé do dropdown */}
-            {podeCriar && (
-              <button
-                type="button"
-                onClick={() => { setNomeInicial(filtrados.length === 0 ? query.trim() : ""); setAberto(false); setModal(true); }}
-                className="sticky bottom-0 w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 bg-surface-alt hover:bg-primary-50 border-t border-surface-border"
-              >
-                <Plus className="w-4 h-4" />
-                {filtrados.length === 0 && query.trim()
-                  ? `Criar “${query.trim()}”`
-                  : catalogo.length === 0 ? "Cadastrar agora" : `Novo ${cadastro!.entidade.singular}`}
-              </button>
+            {cadastros.length > 0 && (
+              <div className="sticky bottom-0 divide-y divide-surface-border border-t border-surface-border bg-surface-alt">
+                {cadastros.map((c, i) => (
+                  <BotaoCadastroRapido key={c.entidade.singular} cadastro={c} semItens={catalogo.length === 0} variosCadastros={cadastros.length > 1}
+                    nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { setNovo({ i, nome }); setAberto(false); }} />
+                ))}
+              </div>
             )}
           </div>
         )}
 
       </div>
 
-      {cadastro && (
+      {cadastros.map((c, i) => (
         <CadastroRapidoModal
-          aberto={modal}
-          onFechar={() => setModal(false)}
-          titulo={`Novo ${cadastro.entidade.singular}`}
+          key={c.entidade.singular}
+          aberto={novo?.i === i}
+          onFechar={() => setNovo(null)}
+          titulo={`Novo ${c.entidade.singular}`}
           contexto="no catálogo"
-          campos={cadastro.campos}
-          linkCadastroCompleto={cadastro.link}
-          valoresIniciais={nomeInicial ? { nome: nomeInicial } : {}}
+          campos={c.campos}
+          linkCadastroCompleto={c.link}
+          valoresIniciais={novo?.nome ? { nome: novo.nome } : {}}
           criar={async (v) => {
-            const item = await cadastro.criar(v);
+            const item = await c.criar(v);
             // Já entra no orçamento como item selecionado
             onSelect(item);
             setQuery("");
             return { value: item.id, label: item.nome };
           }}
-          onCriado={() => setModal(false)}
+          onCriado={() => setNovo(null)}
         />
-      )}
+      ))}
 
     </div>
+  );
+}
+
+/** "Novo serviço" / "Novo produto" no rodapé da busca (só para quem pode criar) */
+function BotaoCadastroRapido({ cadastro, nome, semItens, variosCadastros, onAbrir }: {
+  cadastro: CadastroCatalogo; nome: string; semItens: boolean; variosCadastros: boolean; onAbrir: (nome: string) => void;
+}) {
+  if (!usePodeCriar(cadastro.permissao)) return null;
+  const tipo = cadastro.entidade.singular;
+  return (
+    <button type="button" onClick={() => onAbrir(nome)}
+      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50">
+      <Plus className="w-4 h-4" />
+      {nome ? `Criar “${nome}”${variosCadastros ? ` como ${tipo}` : ""}` : semItens && !variosCadastros ? "Cadastrar agora" : `Novo ${tipo}`}
+    </button>
   );
 }
 
@@ -712,6 +756,7 @@ function OpcaoCatalogo({ c, tabela, onClick }: { c: CatalogoItem; tabela?: Tabel
         <p className="text-sm font-medium text-ink truncate">
           {c.codigo != null && <span className="font-mono text-xs text-ink-muted mr-1.5" data-codigo-item>{c.codigo}</span>}
           {c.nome}
+          {c.grupo && <span className="ml-1.5 text-xs font-normal text-ink-muted" data-grupo-opcao={c.grupo}>{ROTULO_GRUPO[c.grupo]}</span>}
         </p>
         {(c.descricao || c.codigoOrigem) && (
           <p className="text-xs text-ink-muted truncate">{[c.codigoOrigem && `Cód. origem ${c.codigoOrigem}`, c.descricao].filter(Boolean).join(" · ")}</p>

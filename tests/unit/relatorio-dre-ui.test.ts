@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * DRE (e a Visão de caixa, a mesma tela) num DOM de verdade: as seções e os resultados na ordem; a seção abre os
- * grupos e o grupo abre as categorias; Expandir tudo; a análise vertical e a horizontal; o ano e o centro só valem no
- * "Filtrar relatório"; o Exportar baixa o CSV.
+ * grupos e o grupo abre as categorias, já abertos; a análise vertical e a horizontal; o ano, a data, a periodicidade e as
+ * pílulas valem ao escolher; o valor abre os lançamentos que o formam; o Exportar é um menu com os filtros da tela.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { montarDre, type CategoriaDre } from "@/lib/financeiro/dre";
+import { montarDreColunas, type CategoriaDre } from "@/lib/financeiro/dre";
+import { SEM_FILTRO_DRE, colunasDoAno } from "@/lib/financeiro/dre-filtros";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -35,14 +36,22 @@ const CATEGORIAS: CategoriaDre[] = [
   { id: "servicos", nome: "Receitas de Serviços", grupoId: "g301" },
   { id: "pecas", nome: "Materiais e peças", grupoId: "g402" },
 ];
-const d = montarDre({
-  ano: 2026, categorias: CATEGORIAS, movimentos: [
+// Só os períodos com movimento: janeiro, fevereiro e abril
+const MESES = [0, 1, 3];
+const d = montarDreColunas({
+  colunas: 3, categorias: CATEGORIAS, coluna: (m) => MESES.indexOf(Number(m.dia.slice(5, 7)) - 1), movimentos: [
     { tipo: "ENTRADA", dia: "2026-01-10", valor: 10000, categoriaId: "servicos" },
     { tipo: "ENTRADA", dia: "2026-02-10", valor: 12000, categoriaId: "servicos" },
+    { tipo: "ENTRADA", dia: "2026-04-10", valor: 6000, categoriaId: "servicos" },
     { tipo: "SAIDA", dia: "2026-01-15", valor: 3000, categoriaId: "pecas" },
   ],
 });
-const props = { base: "competencia", ano: 2026, anos: [2025, 2026, 2027], centro: null, centros: [{ id: "cc-a", nome: "Obras" }], linhas: d.linhas, receitaBruta: d.receitaBruta, quantidade: d.quantidade };
+const params = { ano: 2026, periodicidade: "mensal", por: "competencia", ...SEM_FILTRO_DRE };
+const props = {
+  base: "competencia", params, colunas: MESES.map((i) => colunasDoAno(2026, "mensal")[i]), linhas: d.linhas, receitaBruta: d.receitaBruta, quantidade: d.quantidade,
+  opcoes: { grupos: [{ valor: "g301", rotulo: "3.01 Receitas de Vendas e de Serviços" }, { valor: "g402", rotulo: "4.02 Despesas com Vendas e Serviços" }], centros: [{ valor: "cc-a", rotulo: "Obras" }, { valor: "cc-b", rotulo: "Frota" }], pessoas: [{ valor: "Hotel, Lda", rotulo: "Hotel, Lda" }] },
+};
+const GRUPO = "01.1 Receitas de Vendas e de Serviços";
 
 async function montar(extra: Record<string, unknown> = {}) {
   const { DreView } = await import("@/components/financeiro/dre-view");
@@ -51,93 +60,125 @@ async function montar(extra: Record<string, unknown> = {}) {
   root = createRoot(caixa);
   await act(async () => { root.render(createElement(DreView, { ...props, ...extra } as any)); });
 }
+const cel = (sel: string, periodo: string) => txt($(`${sel} [data-periodo="${periodo}"]`));
 
 describe("DRE: a tela", () => {
-  it("título, doze meses e o total; seções e resultados na ordem do CA, com os valores", async () => {
+  it("só os meses com movimento e o total; seções e resultados na ordem do CA; o zero é 0,00", async () => {
     await montar();
-    expect(txt($("h1"))).toBe("DRE");
-    expect($$("[data-coluna-mes]").map(txt)).toEqual([...["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"].map((m) => `${m}/2026`), "Total 2026"]);
+    expect(txt($("h1"))).toBe("DRE Gerencial");
+    expect($$("[data-coluna-periodo]").map(txt)).toEqual(["jan/2026", "fev/2026", "abr/2026", "Total 2026"]);
     expect($$("[data-secao-dre], [data-resultado-dre]").map((e) => e.getAttribute("data-secao-dre") ?? e.getAttribute("data-resultado-dre"))).toEqual([
-      "RECEITA_BRUTA", "DEDUCOES", "RECEITA_LIQUIDA", "CUSTOS", "LUCRO_BRUTO", "DESPESAS_OPERACIONAIS", "RESULTADO_OPERACIONAL",
-      "RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO",
+      "RECEITA_BRUTA", "RECEITA_BRUTA_TOTAL", "DEDUCOES", "RECEITA_LIQUIDA", "CUSTOS", "LUCRO_BRUTO", "DESPESAS_OPERACIONAIS", "RESULTADO_OPERACIONAL",
+      "RECEITAS_FINANCEIRAS", "RESULTADO_COM_RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "RESULTADO_FINANCEIRO",
+      "OUTRAS_RECEITAS", "RESULTADO_COM_OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO",
     ]);
-    const cel = (sel: string, mes: number) => txt($(`${sel} [data-mes="${mes}"]`));
-    expect([cel('[data-secao-dre="RECEITA_BRUTA"]', 0), cel('[data-secao-dre="CUSTOS"]', 0), cel('[data-resultado-dre="LUCRO_BRUTO"]', 0)]).toEqual(["10.000,00", "-3.000,00", "7.000,00"]);
-    expect(cel('[data-resultado-dre="RESULTADO_LIQUIDO"]', 12)).toBe("19.000,00");
-    expect(cel('[data-secao-dre="DEDUCOES"]', 0)).toBe("–");
+    expect([cel('[data-secao-dre="RECEITA_BRUTA"]', "2026-01-01"), cel('[data-secao-dre="CUSTOS"]', "2026-01-01"), cel('[data-resultado-dre="LUCRO_BRUTO"]', "2026-01-01")]).toEqual(["10.000,00", "-3.000,00", "7.000,00"]);
+    expect(cel('[data-resultado-dre="RESULTADO_LIQUIDO"]', "total")).toBe("25.000,00");
+    expect(cel('[data-secao-dre="DEDUCOES"]', "2026-01-01")).toBe("0,00");
     expect($("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
+    expect($("[data-acessar-outro]")).toBeTruthy();
   });
 
-  it("ano sem lançamento: sem grupo para abrir, o menu Expandir/Recolher não aparece (robô: clique sem efeito)", async () => {
-    const vazio = montarDre({ ano: 2019, categorias: CATEGORIAS, movimentos: [] });
-    await montar({ ano: 2019, linhas: vazio.linhas, receitaBruta: vazio.receitaBruta, quantidade: vazio.quantidade });
-    expect($$("[data-secao-dre]").length).toBeGreaterThan(0);
-    expect($('[data-expandir="menu"]')).toBeNull();
-  });
-
-  it("a seção abre os grupos e o grupo abre as categorias; Expandir tudo e Recolher tudo", async () => {
+  it("137: os títulos das engrenagens são os do Conta Azul", async () => {
     await montar();
-    expect($$("[data-grupo-dre]")).toHaveLength(0);
+    expect($$("[data-titulo-coluna]").map((e) => [e.getAttribute("data-titulo-coluna"), txt(e)])).toEqual([["linhas", "DRE"], ["categorias", "Categoria"], ["meses", "Mês de competência"]]);
+  });
+
+  it("ano sem lançamento: sem grupo para abrir, o Expandir tudo fica desligado (robô: clique sem efeito)", async () => {
+    const vazio = montarDreColunas({ colunas: 0, categorias: CATEGORIAS, coluna: () => -1, movimentos: [] });
+    await montar({ colunas: [], linhas: vazio.linhas, receitaBruta: vazio.receitaBruta, quantidade: vazio.quantidade });
+    expect($$("[data-secao-dre]").length).toBeGreaterThan(0);
+    expect($<HTMLButtonElement>("[data-expandir-tudo]")!.disabled).toBe(true);
+    expect($("[data-dre-vazia]")).toBeTruthy();
+  });
+
+  it("abre com todos os níveis; cada linha fecha e abre, e um ícone só faz com todas", async () => {
+    await montar();
+    expect($$("[data-grupo-dre]").map((e) => e.getAttribute("data-grupo-dre"))).toEqual([GRUPO, "03.1 Despesas com Vendas e Serviços"]);
+    expect($$("[data-categoria-dre]").map((e) => e.getAttribute("data-categoria-dre"))).toEqual(["Receitas de Serviços", "Materiais e peças"]);
     // Seção sem valor não tem o que abrir
     expect($('[data-abrir-secao="DEDUCOES"]')).toBeNull();
+    expect(cel('[data-categoria-dre="Receitas de Serviços"]', "2026-02-01")).toBe("12.000,00");
+    await clicar($(`[data-abrir-grupo-dre="${GRUPO}"]`));
+    expect($$("[data-categoria-dre]")).toHaveLength(1);
     await clicar($('[data-abrir-secao="RECEITA_BRUTA"]'));
-    expect($$("[data-grupo-dre]").map((e) => e.getAttribute("data-grupo-dre"))).toEqual(["01.1 Receitas de Vendas e de Serviços"]);
-    await clicar($('[data-abrir-grupo-dre="01.1 Receitas de Vendas e de Serviços"]'));
-    expect(txt($('[data-categoria-dre="Receitas de Serviços"] [data-mes="1"]'))).toBe("12.000,00");
-    await clicar($('[data-abrir-secao="RECEITA_BRUTA"]'));
-    expect($$("[data-categoria-dre]")).toHaveLength(0);
-    await clicar($('[data-expandir="menu"]'));
-    await clicar($('[data-item="expandir-tudo"]'));
-    expect($$("[data-categoria-dre]").map((e) => e.getAttribute("data-categoria-dre"))).toEqual(["Receitas de Serviços", "Materiais e peças"]);
-    await clicar($('[data-expandir="menu"]'));
-    await clicar($('[data-item="recolher-tudo"]'));
+    expect($$("[data-grupo-dre]")).toHaveLength(1);
+    await clicar($('[data-expandir-tudo="fechado"]'));
+    expect($$("[data-categoria-dre]")).toHaveLength(2);
+    await clicar($('[data-expandir-tudo="aberto"]'));
     expect($$("[data-grupo-dre]")).toHaveLength(0);
   });
 
-  it("análise vertical (% da receita bruta) e horizontal (sobre o mês anterior)", async () => {
+  it("análise vertical (% da receita bruta) e horizontal (só sobre o mês logo antes)", async () => {
     await montar();
     expect($$("[data-av], [data-ah]")).toHaveLength(0);
     await clicar($("[data-analise-vertical]"));
     expect(txt($('[data-secao-dre="CUSTOS"] [data-av]'))).toBe("-30,0%");
     expect(txt($('[data-resultado-dre="LUCRO_BRUTO"] [data-av]'))).toBe("70,0%");
     await clicar($("[data-analise-horizontal]"));
-    // fevereiro sobre janeiro: 12.000 / 10.000 = +20%
-    const ahReceita = $$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt);
-    expect(ahReceita[0]).toBe("—");
-    expect(ahReceita[1]).toBe("20,0%");
+    // fevereiro sobre janeiro: +20%; abril não compara com fevereiro (março não tem movimento)
+    expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["—", "20,0%", "—", "—"]);
   });
 
-  it("ano e centro de custo só valem no Filtrar relatório", async () => {
+  it("ano, data e periodicidade valem ao escolher", async () => {
     await montar();
-    await mudar($("[data-filtro-ano]"), "2025");
-    await mudar($("[data-filtro-centro]"), "cc-a");
-    expect(nav.push).not.toHaveBeenCalled();
-    await clicar($("[data-filtrar-relatorio]"));
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/relatorios/dre?ano=2025&centro=cc-a");
+    await clicar($("[data-ano-anterior]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2025");
+    await clicar($("[data-ano-seguinte]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2027");
+    await mudar($('[data-escolha="por"]'), "vencimento");
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&filtro=vencimento");
+    await mudar($('[data-escolha="periodicidade"]'), "trimestral");
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&periodicidade=trimestral");
+    await clicar($("[data-atualizar-relatorio]"));
+    expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("Visão de caixa: o mesmo, com o título e o endereço dela", async () => {
-    await montar({ base: "caixa" });
+  it("as três pílulas, com o que está marcado; os outros filtros ficam no endereço", async () => {
+    await montar({ params: { ...params, centros: ["cc-a"] } });
+    expect($$("[data-pilulas-relatorio] [data-chip]").map((e) => e.getAttribute("data-chip"))).toEqual(["grupos", "centros", "pessoas"]);
+    expect(txt($('[data-chip="centros"] [data-chip-rotulo]'))).toBe("Obras");
+    await clicar($("[data-ano-anterior]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2025&centro=cc-a");
+  });
+
+  it("Visão de caixa: o mesmo, com o título e o endereço dela, sempre pela baixa", async () => {
+    await montar({ base: "caixa", params: { ...params, por: "baixa" } });
     expect(txt($("h1"))).toBe("Visão de caixa");
-    await mudar($("[data-filtro-ano]"), "2027");
-    await clicar($("[data-filtrar-relatorio]"));
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/relatorios/visao-de-caixa?ano=2027");
+    expect($<HTMLSelectElement>('[data-escolha="por"]')!.disabled).toBe(true);
+    await clicar($("[data-ano-seguinte]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/visao-de-caixa?ano=2027");
   });
 
-  it("Exportar baixa o CSV com as seções, os grupos e as categorias", async () => {
-    let csv = "";
-    let nome = "";
-    vi.stubGlobal("URL", { ...URL, createObjectURL: (b: Blob) => { void b.text().then((t) => { csv = t; }); return "blob:x"; }, revokeObjectURL: () => {} });
-    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { nome = this.download; });
+  it("Exportar é um menu com PDF, Excel e CSV, com os filtros da tela", async () => {
+    await montar({ params: { ...params, periodicidade: "semestral", pessoas: ["Hotel, Lda"] } });
+    await clicar($("[data-exportar-relatorio]"));
+    expect($$("[data-exportar]").map((e) => e.getAttribute("data-exportar"))).toEqual(["pdf", "xlsx", "csv"]);
+    expect($('[data-exportar="xlsx"]')!.getAttribute("href")).toBe("/api/financeiro/relatorios/dre?ano=2026&periodicidade=semestral&pessoa=Hotel%2C+Lda&base=competencia&formato=xlsx");
+  });
+
+  it("clicar no valor abre os lançamentos que o formam; o zero não abre", async () => {
+    const busca = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("/lancamentos") ? {
+      titulo: "03 Custos dos serviços e das vendas", periodo: "jan/2026", filtros: ["Data: Competência"], total: -3000, links: [{ rotulo: "Relação de contas do mês", href: "/x" }],
+      linhas: [{ chave: "p-1", dia: "2026-01-15", descricao: "Compressor", nome: "Frio Peças", numero: "", categoria: "Materiais e peças", centro: "", href: "/financeiro/contas-pagar?conta=p1", valor: -3000, valorConta: -4500 }],
+    } : { grupos: [] })));
+    vi.stubGlobal("fetch", busca);
     await montar();
-    await clicar($("[data-exportar-dre]"));
+    expect($('[data-secao-dre="DEDUCOES"] [data-abrir-valor]')).toBeNull();
+    await clicar($('[data-secao-dre="CUSTOS"] [data-periodo="2026-01-01"] [data-abrir-valor]'));
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    clique.mockRestore();
-    expect(nome).toBe("dre-2026.csv");
-    const linhas = csv.replace(/^﻿/, "").split("\r\n");
-    expect(linhas[0].split(";")[0]).toBe("Linha");
-    expect(linhas[0].split(";").at(-1)).toBe("Total 2026");
-    expect(linhas[1].split(";").slice(0, 3)).toEqual(["01 (+) Receita bruta", "10000,00", "12000,00"]);
-    expect(linhas).toContain(`"    Materiais e peças";-3000,00;${Array(11).fill("0,00").join(";")};-3000,00`);
+    expect(busca.mock.calls.map((c) => c[0])).toContain("/api/financeiro/relatorios/dre/lancamentos?ano=2026&base=competencia&linha=CUSTOS&periodo=2026-01-01");
+    expect($$("[data-lancamento-valor]")).toHaveLength(1);
+    expect($("[data-abrir-lancamento]")!.getAttribute("href")).toBe("/financeiro/contas-pagar?conta=p1");
+    expect(txt($("[data-total-valor]"))).toBe("-3.000,00");
+    expect(txt($("[data-lancamento-valor]"))).toContain("4.500,00");
+  });
+
+  it("tela cheia: abre no ícone e o Esc sai", async () => {
+    await montar();
+    await clicar($("[data-tela-cheia]"));
+    expect($("[data-quadro-relatorio]")!.getAttribute("data-quadro-relatorio")).toBe("tela-cheia");
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect($("[data-quadro-relatorio]")!.getAttribute("data-quadro-relatorio")).toBe("pagina");
   });
 });

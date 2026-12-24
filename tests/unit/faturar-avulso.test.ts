@@ -62,11 +62,15 @@ describe("vencimentoAvulso (nunca nasce vencida)", () => {
     expect(d(vencimentoAvulso(10, { ano: 2026, mes0: 10, dia: 5 }))).toBe("2026-11-10");
     expect(d(vencimentoAvulso(5, { ano: 2026, mes0: 10, dia: 5 }))).toBe("2026-11-05");
   });
-  it("virada de ano; sem dia → dia 1; dia acima de 28 vira 28 (cabe em fevereiro)", () => {
+  it("virada de ano; dia acima de 28 vira 28 (cabe em fevereiro)", () => {
     expect(d(vencimentoAvulso(10, { ano: 2026, mes0: 11, dia: 20 }))).toBe("2027-01-10");
-    expect(d(vencimentoAvulso(null, { ano: 2026, mes0: 9, dia: 30 }))).toBe("2026-11-01");
     expect(d(vencimentoAvulso(31, { ano: 2027, mes0: 0, dia: 30 }))).toBe("2027-02-28");
-    expect(d(vencimentoAvulso(0, { ano: 2026, mes0: 9, dia: 1 }))).toBe("2026-10-01");
+  });
+  it("cliente sem dia próprio (nulo ou o 1 de fábrica): 30 dias depois, nunca o 1º dia do mês seguinte", () => {
+    for (const dia of [null, undefined, 0, 1]) {
+      expect(d(vencimentoAvulso(dia, { ano: 2026, mes0: 11, dia: 23 }))).toBe("2027-01-22");
+      expect(d(vencimentoAvulso(dia, { ano: 2026, mes0: 11, dia: 31 }))).toBe("2027-01-30");
+    }
   });
 });
 
@@ -90,9 +94,9 @@ describe("faturaDoOrcamento (como o cliente aprovou)", () => {
     const soma = Math.round(f.linhas.reduce((s, l) => s + l.valorTotal, 0) * 100);
     expect(soma).toBe(Math.round(f.valorTotal * 100));
     expect(Math.round(f.valorTotal * 100) - Math.round(f.descontoValor * 100)).toBe(Math.round(f.valorLiquido * 100));
-    // Serviço com ISS embutido (5%): sai mais caro que o preço interno
-    expect(f.linhas[1].valorTotal).toBeGreaterThan(600);
-    expect(f.linhas[2].valorTotal).toBe(150);
+    // O preço aprovado: 600 − 10% + 5% de ISS = 567; a peça de 150 com os R$ 20 do grupo = 130; nada de desconto solto
+    expect(f.linhas.map((l) => l.valorTotal)).toEqual([94.49, 567, 130]);
+    expect(f.descontoValor).toBe(0);
   });
   it("sem ISS e sem desconto: os itens como estão; orçamento vazio → nada", () => {
     const f = faturaDoOrcamento({ ...base, issAliquota: 0, descontoServicos: 0, descontoProdutos: 0 });

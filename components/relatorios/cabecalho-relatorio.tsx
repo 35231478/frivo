@@ -1,31 +1,72 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import type { PeriodoTela } from "@/lib/periodo";
-import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
+import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
+import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 
-/** O topo dos relatórios do catálogo: o ícone, o título, a linha do que mostra, Salvar filtros (Personalizados) e a volta para Relatórios */
-export function CabecalhoRelatorio({ icone, titulo, sub }: { icone: ReactNode; titulo: string; sub: string }) {
+/**
+ * O topo de todo relatório aberto (diferenças do Conta Azul, linhas 116 a 123): o título com a estrela e o Salvar
+ * filtros, a volta e "Acessar outro relatório" embaixo dele, e a Tela cheia. É filho direto do quadro do relatório: na
+ * tela cheia, quem enche a tela é esse quadro (app/globals.css › data-cabecalho-relatorio), que também prende o
+ * cabeçalho das colunas de cada tabela.
+ */
+export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
+  /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
+  id: string;
+  icone: ReactNode; titulo: string;
+  /** Uma linha curta embaixo do título (menos de 110 caracteres) */
+  sub?: ReactNode;
+  /** O texto da ⓘ do título */
+  ajuda?: string;
+  /** Botões do relatório que já ficavam no topo */
+  acoes?: ReactNode;
+  /** A tela é item do menu (Inadimplentes): sem o link de volta para Relatórios */
+  semVolta?: boolean;
+  /** O endereço da tela não é o do catálogo (Cumprimento de prazos): sem o Salvar filtros, que não teria o que guardar */
+  semSalvar?: boolean;
+}) {
+  const topo = useRef<HTMLDivElement>(null);
+  const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
+  useEffect(() => {
+    const quadro = topo.current?.parentElement;
+    if (!cheia || !quadro) return;
+    const atributos = { role: "dialog", "aria-modal": "true", "aria-label": titulo };
+    for (const [k, v] of Object.entries(atributos)) quadro.setAttribute(k, v);
+    return () => { for (const k of Object.keys(atributos)) quadro.removeAttribute(k); };
+  }, [cheia, titulo]);
   return (
-    <div className="flex items-center justify-between gap-3 flex-wrap">
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg">{icone}</div>
-        <div>
-          <h1 className="page-title">{titulo}</h1>
-          <p className="text-sm text-ink-muted">{sub}</p>
+    <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
+      <div className="flex items-start gap-3 min-w-0">
+        <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>
+        <div className="min-w-0">
+          <TituloComEstrela id={id} nome={titulo} salvar={!semSalvar}>
+            <h1 className="page-title flex items-center gap-2">{titulo}{ajuda && <Dica texto={ajuda} />}</h1>
+          </TituloComEstrela>
+          {sub && <p className="text-sm text-ink-muted">{sub}</p>}
+          <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden">
+            {!semVolta && (
+              <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+                <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
+              </Link>
+            )}
+            <AcessarOutroRelatorio atual={id} />
+          </div>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <SalvarPersonalizado nome={titulo} />
-        <Link href={URL_RELATORIOS} data-voltar-relatorios
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Relatórios
-        </Link>
+      <div className="flex items-center gap-2 flex-wrap print:hidden">
+        {acoes}
+        <button type="button" onClick={alternar} aria-pressed={cheia} aria-label={cheia ? "Sair da tela cheia" : "Tela cheia"} title={cheia ? "Sair da tela cheia" : "Tela cheia"}
+          className="p-2 rounded-lg text-primary-700 hover:bg-surface-alt" data-tela-cheia>
+          {cheia ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+        </button>
       </div>
     </div>
   );

@@ -25,16 +25,18 @@ import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia"
 import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
+import { PainelNotificacoes } from "@/components/notificacoes/painel-notificacoes";
 import { BuscaGlobal } from "@/components/layout/busca-global";
 import { NovoDoTopo } from "@/components/dashboard/novo-registro";
 import { MenuPessoa } from "@/components/layout/menu-pessoa";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
  * `total` é o número do sino (só o não lido); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
  */
-type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[] };
+type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
 
 interface HeaderProps {
   session: Session;
@@ -44,7 +46,11 @@ interface HeaderProps {
 }
 
 const ROTULOS_ROTA: Record<string, string> = {
-  dashboard: "Painel",
+  dashboard: "Início",
+  localizacoes: "Localizações",
+  "atividades-do-dia": "Atividades do dia",
+  recentes: "Acessados recentemente",
+  viagens: "Histórico de viagens",
   admin: "Administração",
   guarda: "Prazos de guarda",
   projetos: "Obras",
@@ -101,6 +107,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   fiscal: "Dados fiscais",
   colaborador: "Colaborador",
   encargos: "Encargos",
+  lancar: "Lançar no financeiro",
+  "configurar-lancamento": "Folha no financeiro",
   importar: "Importar",
   operacionais: "Operacionais",
   financeiras: "Financeiras",
@@ -142,7 +150,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "leads-site": "Leads do site",
   "documentos-empresa": "Documentos da empresa",
   licitacoes: "Licitações",
-  qrcodes: "QR Codes",
+  qrcodes: "QR Codes", qrcode: "QR Code",
   arts: "ARTs",
   conferir: "Conferir cadastro",
   cumprimento: "Cumprimento de prazos",
@@ -175,8 +183,9 @@ const ROTULOS_ROTA: Record<string, string> = {
   email: "E-mail",
   "formularios-por-tipo": "Formulários por tipo",
   portal: "Portal",
-  "sem-permissao": "Sem permissão",
+  "sem-permissao": "Sem permissão para esta ação. Fale com o administrador.",
   pendencias: "Pendências",
+  notificacoes: "Notificações",
   // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
   "nfe-produto": "NF-e de produto",
   "dados-fiscais": "Dados fiscais",
@@ -185,9 +194,13 @@ const ROTULOS_ROTA: Record<string, string> = {
   admissao: "Admissão",
   anotacoes: "Anotações",
   "categorias-produto": "Categorias de produto",
+  "unidades-medida": "Unidades de medida",
+  "locais-estoque": "Locais de estoque",
+  contagens: "Inventários",
+  marcas: "Marcas",
   classificacoes: "Classificações",
   "horario-comercial": "Horário comercial",
-  "kits-material": "Kits de material",
+  "kits-material": "Kits de produtos",
   "modelos-documento": "Modelos de documento",
   "motivos-pausa": "Motivos de pausa",
   whatsapp: "WhatsApp",
@@ -209,7 +222,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
     acc += "/" + seg;
     const label =
       ROTULOS_ROTA[seg] ??
-      (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
+      // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
+      (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
   // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
@@ -235,6 +249,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   const breadcrumb = useMemo(() => gerarBreadcrumb(pathname, nomesTrilha), [pathname, nomesTrilha, nomesTrilha.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [alertas, setAlertas] = useState<Alertas | null>(null);
+  const [sinoFalhou, setSinoFalhou] = useState(false);
   const [sinoAberto, setSinoAberto] = useState(false);
   const sinoRef = useRef<HTMLDivElement>(null);
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
@@ -274,9 +289,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
     let ativo = true;
     const carregar = () =>
       marcando.current.then(() => fetch("/api/alertas"))
-        .then((r) => r.json())
-        .then((d) => { if (ativo) setAlertas(d); })
-        .catch(() => {});
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); } })
+        .catch(() => { if (ativo) setSinoFalhou(true); });
     carregar();
     const intervalo = setInterval(carregar, 120000);
     // Uma tela acabou de dar um aviso por visto (ex.: abriu a OS que o cliente confirmou): o sino relê já
@@ -297,6 +312,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   }, []);
 
   const total = alertas?.total ?? 0;
+  // O número do sino é o das notificações por ler; pendência sem notificação nova acende só o ponto
+  const naoLidas = alertas?.notificacoes ?? 0;
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
   const itensDoSino = Children.toArray((
@@ -371,6 +388,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
       {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
       {podeVer("financeiro", "contasReceber") && <AlertaItem href={hrefBoletosPagosHoje()} icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
+      {podeVer("financeiro", "contasReceber") && (alertas?.boletosAConferir ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.boletosAConferir, alertas?.boletoAConferirId, (id) => `/financeiro/contas-receber?conta=${id}`, "/financeiro/contas-receber?boleto=problema&periodo=todos")} icone={Barcode} cor="text-atrasado" label="Boletos a conferir no banco" valor={alertas?.boletosAConferir ?? 0} {...toque("boletosAConferir")} />}
     </>
   ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 
@@ -400,12 +418,13 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
             <span key={item.href} className="flex items-center gap-1.5 min-w-0">
               <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
               {isLast ? (
-                <span className="font-semibold text-ink truncate">{item.label}</span>
+                <span className="font-semibold text-ink truncate" title={item.label}>{item.label}</span>
               ) : !item.temPagina ? (
-                <span className="text-ink-muted truncate" data-trilha-sem-pagina>{item.label}</span>
+                <span className="text-ink-muted truncate" title={item.label} data-trilha-sem-pagina>{item.label}</span>
               ) : (
                 <Link
                   href={item.href}
+                  title={item.label}
                   className="text-ink-muted hover:text-primary-600 transition-colors truncate"
                 >
                   {item.label}
@@ -434,32 +453,28 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           <button
             onClick={() => setSinoAberto((v) => !v)}
             className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
-            title="Alertas" aria-label={rotuloDoSino(total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
+            title="Notificações" aria-label={rotuloDoSino(naoLidas, total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
-            {total > 0 && (
+            {naoLidas === 0 && total > 0 && <span aria-hidden data-sino-ponto className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-atencao ring-2 ring-white" />}
+            {naoLidas > 0 && (
               <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
-                {total > 99 ? "99+" : total}
+                {naoLidas > 99 ? "99+" : naoLidas}
               </span>
             )}
           </button>
 
           {sinoAberto && (
-            <div data-sino-menu className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-80 max-h-[calc(100dvh-6rem)] overflow-y-auto bg-white border border-surface-border rounded-card shadow-elevated z-30">
-              <div className="px-4 py-3 border-b border-surface-border">
-                <p className="font-display text-sm font-semibold text-ink">Alertas</p>
-              </div>
-              <Link href="/pendencias" onClick={() => setSinoAberto(false)} data-sino-pendencias
-                className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-acento hover:bg-surface-alt border-b border-surface-border transition-colors">
-                Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
-              </Link>
-              {!alertas ? (
-                <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>
-              ) : itensDoSino.length === 0 ? (
-                <p className="text-sm text-ink-muted text-center py-6" data-sino-nada>Nada pendente.</p>
-              ) : (
-                <div className="divide-y divide-surface-linha">{itensDoSino}</div>
-              )}
+            <div data-sino-menu className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
+              <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total}
+                pendencias={!alertas ? (
+                  sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
+                    : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
+                ) : itensDoSino.length === 0 ? (
+                  <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
+                ) : (
+                  <div className="divide-y divide-surface-linha">{itensDoSino}</div>
+                )} />
             </div>
           )}
         </div>

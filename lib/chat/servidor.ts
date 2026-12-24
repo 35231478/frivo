@@ -7,6 +7,7 @@
  *  - técnico: só as OS em que ele tem atividade (responsável ou na equipe da atividade).
  * Tudo filtrado pela empresa da sessão (multiempresa).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -94,7 +95,7 @@ const osDoEscritorio = (u: QuemEscritorio): Prisma.OrdemServicoWhereInput => ({ 
 export async function conversasDoEscritorio(u: QuemEscritorio, op: { busca?: string | null; limite?: number } = {}):
   Promise<{ conversas: ConversaResumo[]; semConversa: { osId: string; osNumero: string; cliente: string }[] }> {
   // Varredura do chat: AND (o "Ver só os próprios" e a busca têm OR cada um; espalhar um por cima do outro apagava o escopo)
-  const ondeOs: Prisma.OrdemServicoWhereInput = { AND: [osDoEscritorio(u), filtroBusca(op.busca)] };
+  const ondeOs: Prisma.OrdemServicoWhereInput = { AND: [osDoEscritorio(u), await ignorarAcento("OrdemServico", u.empresaId, filtroBusca(op.busca))] };
   const grupos = await prisma.osComentario.groupBy({
     by: ["ordemServicoId"], where: { empresaId: u.empresaId, canal: "PRINCIPAL", ordemServico: ondeOs },
     _max: { criadoEm: true }, orderBy: { _max: { criadoEm: "desc" } }, take: op.limite ?? LIMITE_CONVERSAS,

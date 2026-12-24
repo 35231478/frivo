@@ -15,13 +15,15 @@ import { CanalComunicacao, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
-import { emailConfigAtiva, enviarEmail, getContatosComunicacao, getEmailsComunicacao, montarDestinatarios } from "@/lib/email";
+import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao, getEmailsComunicacao, montarDestinatarios } from "@/lib/email";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
+import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
   type AvisoCliente, type AvisoClienteRetrato, type AvisosTela, type EventoAviso, type StatusAviso,
 } from "@/lib/tecnico/aviso-cliente";
-import { chegadasAbertas } from "@/lib/os/em-curso-server";
+import { chegadasAbertas, fimDaVisitaNaoConcluida } from "@/lib/os/em-curso-server";
 import { travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
@@ -38,6 +40,7 @@ export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | 
 
 const SELECT_OS = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
+  unidade: { select: { nome: true } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
 } as const;
@@ -105,15 +108,18 @@ export async function avisosDeHojePorAtividade(atividadeIds: string[], agora: Da
   const porAtividade = new Map<string, AvisosTela>();
   if (!atividadeIds.length) return porAtividade;
   const dia = diaCivilDeChave(chaveDiaBR(agora))!;
-  const [linhas, abertas] = await Promise.all([
+  const [linhas, abertas, encerradas] = await Promise.all([
     prisma.atividadeAviso.findMany({
       where: { atividadeId: { in: atividadeIds }, dia }, select: { atividadeId: true, evento: true, registradoEm: true, avisoStatus: true },
     }),
     chegadasAbertas({ id: { in: atividadeIds } }, agora),
+    fimDaVisitaNaoConcluida(atividadeIds),
   ]);
   for (const [id, c] of abertas) porAtividade.set(id, { CHEGOU: { em: c.em.toISOString(), status: c.status as StatusAviso } });
   for (const l of linhas) {
     if (!(EVENTOS_AVISO as readonly string[]).includes(l.evento)) continue;
+    // O da visita encerrada sem concluir não vale no retorno
+    if (l.registradoEm <= (encerradas.get(l.atividadeId) ?? 0)) continue;
     const avisos = porAtividade.get(l.atividadeId) ?? {};
     avisos[l.evento as EventoAviso] = { em: l.registradoEm.toISOString(), status: l.avisoStatus as StatusAviso };
     porAtividade.set(l.atividadeId, avisos);
@@ -168,8 +174,16 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   const { count } = await prisma.atividadeAviso.createMany({
     data: [{ empresaId, atividadeId: atividade.id, evento: d.evento, dia, registradoEm, usuarioId: ctx.usuarioId }], skipDuplicates: true,
   });
-  if (!count) {
-    const ja = await prisma.atividadeAviso.findUnique({ where: chave, select: { registradoEm: true, avisoStatus: true } });
+  const ja = count ? null : await prisma.atividadeAviso.findUnique({ where: chave, select: { registradoEm: true, avisoStatus: true } });
+  // 23/12 (retorno no mesmo dia): o registro é da visita encerrada sem concluir. O toque de agora toma o lugar dele e
+  // segue como uma chegada nova (começa a atividade e avisa o cliente); a chegada anterior fica no histórico da OS
+  const encerrada = ja && (await fimDaVisitaNaoConcluida([atividade.id])).get(atividade.id);
+  const tomouOLugar = !!ja && !!encerrada && ja.registradoEm <= encerrada && registradoEm > encerrada
+    && (await prisma.atividadeAviso.updateMany({
+      where: { atividadeId: atividade.id, evento: d.evento, dia, registradoEm: ja.registradoEm },
+      data: { registradoEm, usuarioId: ctx.usuarioId, avisoStatus: "PENDENTE", avisoDetalhe: null, avisoPara: null, avisoEm: null, avisoCienteEm: null, avisoCientePorId: null },
+    })).count > 0;
+  if (!count && !tomouOLugar) {
     return ok({ evento: d.evento, em: (ja?.registradoEm ?? registradoEm).toISOString(), status: (ja?.avisoStatus ?? "PENDENTE") as StatusAviso, jaEstava: true, aviso: null });
   }
 
@@ -180,10 +194,13 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   // import() tardio: acoes → sincronizar-status → aceite-server → este arquivo; importar acoes no topo fecharia o ciclo
   if (d.evento === "CHEGOU") await (await import("@/lib/execucao/acoes")).iniciarAtividade(ctx, relogio);
 
-  const [config, os, chegada] = await Promise.all([
+  const [config, os, chegada, tecnico, portal] = await Promise.all([
     carregarConfigApp(empresaId),
     prisma.ordemServico.findFirst({ where: { id: atividade.ordemServico.id, empresaId }, select: SELECT_OS }),
     d.evento === "A_CAMINHO" ? prisma.atividadeAviso.findUnique({ where: { atividadeId_evento_dia: { atividadeId: atividade.id, evento: "CHEGOU", dia } }, select: { id: true } }) : null,
+    // Varredura 23/12: a portaria precisa do nome de quem chega e o síndico, de qual local; o botão, só com acesso ao portal
+    atividade.tecnicoId ? prisma.tecnico.findFirst({ where: { id: atividade.tecnicoId, empresaId }, select: { nome: true } }) : null,
+    clienteDaOsEntraNoPortal(empresaId, atividade.ordemServico.id).catch(() => false),
   ]);
 
   let status: StatusAviso;
@@ -191,7 +208,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   let para: string | null = null;
   const decisao = decidirAviso({ ligado: config.avisarCliente, atrasoMs, evento: d.evento, chegadaRegistrada: !!chegada, osCancelada: os?.status === "CANCELADA" });
   if (!decisao.enviar) ({ status, detalhe } = decisao);
-  else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada"; }
+  else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada. Atualize a página."; }
   else {
     const dest = await destinatariosDaOs(os);
     if ("motivo" in dest) { status = "SEM_DESTINO"; detalhe = dest.motivo; }
@@ -201,7 +218,8 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
       try {
         envio = await enviarEmail(empresaId, {
           tipo: TEMPLATE_AVISO[d.evento], para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero },
+          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+          dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Técnico", valor: tecnico?.nome }],
         });
       } catch (e) {
         console.error("[aviso ao cliente] falha ao enviar o e-mail", e);

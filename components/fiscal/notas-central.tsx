@@ -1,60 +1,56 @@
 "use client";
 
-import { MotivoFalha } from "@/components/fiscal/motivo-falha";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { PARAMS_PERIODO } from "@/lib/periodo";
-import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, FileText,
-  Loader2, RefreshCw, RotateCcw, Trash2,
+  Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2,
 } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
-import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
-import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
-import { descricaoLc116 } from "@/lib/nfse/lc116";
-import { rotuloLc116 } from "@/lib/nfse/servico";
+import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
+import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
+import { BuscaSelect } from "@/components/ui/busca-select";
+import { FiltroTexto } from "@/components/fiscal/filtro-texto";
 import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
+import { Paginacao } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
-import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, inputFiltro, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
 import { CHAVES_NOTAS, totaisNotas } from "@/lib/listagem/totais-selecao";
 import { formatarDocumento } from "@/lib/documento";
-import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import {
-  acoesDaNota, acoesDeLeitura, dataDaNota, faturasParaReemitir, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo,
-  MSG_EMITIR_SELECAO, MSG_EXCLUIR_NOTA, notaComFalha, TOM_STATUS_NOTA, type GrupoSituacao, type OrdemNotas,
+  acoesDaNota, acoesDeLeitura, dataDaNota, faturasParaEmitir, hrefMedicao, hrefNota, hrefOs, motivoSemArquivo,
+  MSG_DESCARTAR_RASCUNHO, MSG_EMITIR_SELECAO, MSG_EXCLUIR_NOTA, NEGOCIACOES, negociacaoDaNota, notaComFalha, podeEmitirNaSelecao,
+  ROTULO_SITUACAO, STATUS_EM_ABERTO, TOM_STATUS_NOTA, type Negociacao, type OrdemNotas, type SituacaoCentral,
 } from "@/lib/nfse/central";
-import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
+import type { DadosCentral, NotaLinha } from "@/lib/nfse/central-server";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { EmAbertoNfseLista } from "@/components/fiscal/em-aberto-nfse";
 import { BotoesTopoNotas, LoteNotas } from "@/components/fiscal/lote-notas";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
+import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
- * intervalo), busca, situação e ambiente na URL (filtro no servidor); cards do período; a lista
+ * intervalo), busca e filtros na URL (filtro no servidor); a faixa do período; a lista, com as faturas em aberto junto
  * (tabela no desktop, cartões no celular) e, por nota, só as ações que funcionam no status dela.
  */
 export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentral; emissao?: SituacaoEmissaoTela | null }) {
@@ -62,24 +58,7 @@ export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentra
   return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} emissao={emissao} /></SelecaoLinhasProvider>;
 }
 
-/**
- * Link das faturas em aberto (auditoria 05/12, F10): a lista de medições aprovadas no MESMO período da
- * central. As duas telas leem o período da URL com lerPeriodo e filtram a medição pela data de criação;
- * só o padrão muda (a central abre no mês corrente, as medições em "todo o período"). Por isso os
- * parâmetros de período da URL vão como estão e, sem nenhum, vai o mês que a central está mostrando.
- */
-export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCentral: string | null) {
-  const q = new URLSearchParams({ status: "PC_RECEBIDO", nota: FILTRO_SEM_NOTA });
-  let comPeriodo = false;
-  for (const chave of Object.keys(PARAMS_PERIODO)) {
-    const v = sp.get(chave);
-    if (v) { q.set(chave, v); comPeriodo = true; }
-  }
-  if (!comPeriodo && mesDaCentral) q.set("mes", mesDaCentral);
-  return `/financeiro/faturas?${q.toString()}`;
-}
-
-const DICA_EM_ABERTO = "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.";
+const DICA_EM_ABERTO = "Faturas do período prontas para virar nota: aprovadas, com o pedido do cliente recebido, ainda sem NFS-e.";
 const DICA_TOTAL_PERIODO = "Em aberto, em transmissão e emitidas: tudo o que o período tem para virar nota. As com falha e as canceladas ficam de fora (a fatura da nota com falha já conta em aberto, ou na nota emitida de novo).";
 const DICAS_PARTES = {
   transmissao: "Notas enviadas, à espera da resposta da prefeitura.",
@@ -100,51 +79,41 @@ export function totalDoPeriodo(r: DadosCentral["resumo"]) {
 }
 
 function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: SituacaoEmissaoTela | null }) {
-  const router = useRouter();
-  const { filtros, resumo } = dados;
-  // O perfil somente leitura (Contador) não emite: o "Em aberto" fica só com o número
+  const { filtros, resumo, opcoes } = dados;
   const { somenteLeitura, pode } = usePermissoes();
   const { selecionados, ativa: comSelecao, limpar } = useSelecaoLinhas();
   const selecionadas = useMemo(() => dados.notas.filter((n) => selecionados.has(n.id)), [dados.notas, selecionados]);
   const totaisSelecao = useMemo(() => totaisNotas(selecionadas), [selecionadas]);
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "notas-fiscais", qAtual: filtros.q, paramBusca: "q" });
-  const searchParams = useSearchParams();
-  const [detalheId, setDetalheId] = useState<string | null>(null);
-  const [consultando, setConsultando] = useState<string | null>(null);
-  const [versaoDetalhe, setVersaoDetalhe] = useState(0);
-
-  const reconsultar = useCallback(async (id: string) => {
-    setConsultando(id);
+  const router = useRouter();
+  const { reconsultar, excluir, ocupado: consultando } = useAcoesNota();
+  const [descartando, setDescartando] = useState<string | null>(null);
+  // A linha em aberto com rascunho: apaga o texto e os e-mails guardados (a fatura continua por emitir)
+  const descartar = async (n: NotaLinha) => {
+    if (!(await confirmar({ titulo: MSG_DESCARTAR_RASCUNHO.titulo, mensagem: MSG_DESCARTAR_RASCUNHO.pergunta, confirmarTexto: MSG_DESCARTAR_RASCUNHO.confirmar, perigo: true }))) return;
+    setDescartando(n.id);
     try {
-      const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
+      const r = await fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas.", "erro"); return; }
-      toast(d.status === "CONCLUIDO" ? "Nota emitida." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Situação consultada no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
-      setVersaoDetalhe((v) => v + 1);
+      if (!r.ok) { toast(d.erro ?? "Não foi possível descartar o rascunho. Tente de novo.", "erro"); return; }
+      toast(MSG_DESCARTAR_RASCUNHO.feito);
       router.refresh();
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
-  }, [router]);
-
-  // "Excluir nota com falha" (lib/nfse/excluir-nota-server): confirma, exclui e recarrega a lista (e fecha a gaveta dela)
-  const excluir = useCallback(async (id: string) => {
-    if (!(await confirmar({ titulo: MSG_EXCLUIR_NOTA.titulo, mensagem: MSG_EXCLUIR_NOTA.pergunta, confirmarTexto: MSG_EXCLUIR_NOTA.confirmar, perigo: true }))) return;
-    setConsultando(id);
-    try {
-      const r = await fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota.", "erro"); return; }
-      toast(MSG_EXCLUIR_NOTA.feito);
-      setDetalheId((atual) => (atual === id ? null : atual));
-      router.refresh();
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
-  }, [router]);
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setDescartando(null); }
+  };
+  // A nota abre em tela própria; a linha em aberto abre a emissão na fatura, para quem abre as Faturas
+  const abreFatura = !somenteLeitura && pode("financeiro", "medicoes");
+  const hrefLinha = (n: NotaLinha) => (n.status !== STATUS_EM_ABERTO ? hrefNota(n.id) : (abreFatura && acoesDaNota(n).emitir) || undefined);
+  // Emitir na linha em aberto: a janela da fatura, sem sair da lista (docs/financeiro/cliques-conta-azul.csv, tarefa 18)
+  const [emitindo, setEmitindo] = useState<string | null>(null);
+  const acoesDe = (n: NotaLinha) => (
+    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} consultando={consultando === n.id || descartando === n.id} />
+  );
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
-  const situacao = dados.emAberto ? "aberto" : filtros.situacao;
   // A faixa filtra a situação; a parte marcada de novo (ou o Total do período) volta para todas
   const escolherParte = (id: string) => {
-    if (id !== "periodo") navegar({ situacao: situacao === id ? null : id });
-    else if (situacao) navegar({ situacao: null });
+    if (id !== "periodo") navegar({ situacao: filtros.situacao === id ? null : id });
+    else if (filtros.situacao) navegar({ situacao: null });
   };
   // Ordenar por Data ou Valor (como no Conta Azul): a coluna de novo inverte; trocar de coluna começa do maior
   const ordenar = (k: string) => {
@@ -152,17 +121,22 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
     navegar({ ordem: k === "data" ? null : k, dir: dir === "desc" ? null : dir }, true);
   };
 
+  const vazia = (
+    filtros.q
+      ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
+      : <SemResultado periodo frase={`Nenhuma nota ${filtros.periodo.tipo === "mes" ? `em ${filtros.periodo.rotulo.toLowerCase()}` : "no período"}.`} />
+  );
   const primeira = (dados.pagina - 1) * dados.porPagina;
 
-  // "Emitir notas fiscais" da seleção: as com falha saem de novo pela fatura delas, na mesma emissão em lote das Faturas
+  // "Emitir notas fiscais" da seleção: as em aberto e as com falha saem pela fatura delas, na mesma emissão em lote das Faturas
   const [emitirFaturas, setEmitirFaturas] = useState<string[] | null>(null);
-  const faturasDaSelecao = useMemo(() => faturasParaReemitir(selecionadas), [selecionadas]);
-  const comFalha = selecionadas.filter((n) => notaComFalha(n.status) && n.medicaoId).length;
+  const faturasDaSelecao = useMemo(() => faturasParaEmitir(selecionadas), [selecionadas]);
+  const aEmitir = selecionadas.filter(podeEmitirNaSelecao).length;
   const barraSelecao = (celular = false) => (
     <BarraSelecao n={selecionados.size} onLimpar={limpar} celular={celular}>
       {pode("financeiro", "fiscal") && (
         <AcaoSelecao onClick={() => setEmitirFaturas(faturasDaSelecao)} data-emitir-selecionadas=""
-          motivo={selecionados.size === 0 ? MSG_EMITIR_SELECAO.semNota : faturasDaSelecao.length === 0 ? MSG_EMITIR_SELECAO.semFalha : null}>
+          motivo={selecionados.size === 0 ? MSG_EMITIR_SELECAO.semNota : faturasDaSelecao.length === 0 ? MSG_EMITIR_SELECAO.semEmissao : null}>
           Emitir notas fiscais
         </AcaoSelecao>
       )}
@@ -189,7 +163,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
 
       {/* No papel: o período e os filtros em texto no lugar da barra */}
       <p className="hidden print:block text-xs text-ink-muted" data-filtro-impressao>
-        {[filtros.periodo.rotulo, filtros.situacao && GRUPOS_SITUACAO[filtros.situacao as GrupoSituacao].rotulo, filtros.q && `Pesquisa: ${filtros.q}`,
+        {[filtros.periodo.rotulo, filtros.situacao && ROTULO_SITUACAO[filtros.situacao as SituacaoCentral], filtros.q && `Pesquisa: ${filtros.q}`,
           dados.total > dados.notas.length && `Notas ${primeira + 1} a ${primeira + dados.notas.length} de ${dados.total}`].filter(Boolean).join(" · ")}
       </p>
 
@@ -200,14 +174,28 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
-          { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select value={situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(situacao)} data-filtro-situacao>
+          { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", ROTULO_SITUACAO[filtros.situacao as SituacaoCentral]), render: () => (
+            <select value={filtros.situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
               <option value="">Todas as situações</option>
-              {!somenteLeitura && <option value="aberto">Em aberto</option>}
-              {(Object.keys(GRUPOS_SITUACAO) as GrupoSituacao[]).map((g) => <option key={g} value={g}>{GRUPOS_SITUACAO[g].rotulo}</option>)}
+              {(Object.keys(ROTULO_SITUACAO) as SituacaoCentral[]).map((g) => <option key={g} value={g}>{ROTULO_SITUACAO[g]}</option>)}
             </select>
           ) },
-          { id: "ambiente", label: "Ambiente", params: ["ambiente"], render: () => (
+          { id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => textoEtiqueta("Cliente", opcoes.clientes.find((o) => o.value === filtros.clienteId)?.label), render: () => (
+            <BuscaSelect value={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" rotulo="Cliente" atributos={{ "data-filtro-cliente": "" }} />
+          ) },
+          { id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => textoEtiqueta("Serviço", opcoes.servicos.find((o) => o.value === filtros.servicoId)?.label), render: () => (
+            <BuscaSelect value={filtros.servicoId} onChange={(v) => navegar({ servicoId: v || null })} options={opcoes.servicos} placeholder="Todos" rotulo="Serviço" atributos={{ "data-filtro-servico": "" }} />
+          ) },
+          { id: "venda", label: "Número da venda", params: ["venda"], etiqueta: () => textoEtiqueta("Número da venda", filtros.venda), render: () => <FiltroTexto valor={filtros.venda} rotulo="Número da venda" aoAplicar={(v) => navegar({ venda: v })} /> },
+          { id: "numero", label: "Número da NFS-e", params: ["numero"], etiqueta: () => textoEtiqueta("Número da NFS-e", filtros.numero), render: () => <FiltroTexto valor={filtros.numero} rotulo="Número da NFS-e" aoAplicar={(v) => navegar({ numero: v })} /> },
+          { id: "rps", label: "Número do RPS", params: ["rps"], etiqueta: () => textoEtiqueta("Número do RPS", filtros.rps), render: () => <FiltroTexto valor={filtros.rps} rotulo="Número do RPS" aoAplicar={(v) => navegar({ rps: v })} /> },
+          { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"], etiqueta: () => textoEtiqueta("Tipo de negociação", NEGOCIACOES[filtros.negociacao as Negociacao]), render: () => (
+            <select value={filtros.negociacao} onChange={(e) => navegar({ negociacao: e.target.value || null })} aria-label="Tipo de negociação" className={inputFiltro(filtros.negociacao)} data-filtro-negociacao>
+              <option value="">Todos os tipos</option>
+              {(Object.keys(NEGOCIACOES) as Negociacao[]).map((k) => <option key={k} value={k}>{NEGOCIACOES[k]}</option>)}
+            </select>
+          ) },
+          { id: "ambiente", label: "Ambiente", params: ["ambiente"], etiqueta: () => textoEtiqueta("Ambiente", filtros.ambiente === "PRODUCAO" ? "Produção" : filtros.ambiente === "HOMOLOGACAO" ? "Homologação" : null), render: () => (
             <select value={filtros.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(filtros.ambiente)} data-filtro-ambiente>
               <option value="">Todos os ambientes</option>
               <option value="HOMOLOGACAO">Homologação</option>
@@ -219,11 +207,10 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       </div>
 
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
-          embaixo. "Em aberto" conta faturas (ainda sem nota) e abre a lista delas aqui mesmo. O total soma o que o período tem para virar
+          embaixo. "Em aberto" são as faturas ainda sem nota. O total soma o que o período tem para virar
           nota: as com falha e as canceladas ficam de fora (totalDoPeriodo) */}
-      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={situacao || "periodo"} onEscolher={escolherParte} partes={[
-        { id: "aberto", rotulo: "Em aberto", cor: "text-previsto-texto", q: resumo.aberto.q, v: resumo.aberto.v, dica: DICA_EM_ABERTO,
-          ...(somenteLeitura && { parada: true }) },
+      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "periodo"} onEscolher={escolherParte} partes={[
+        { id: "aberto", rotulo: "Em aberto", cor: "text-previsto-texto", q: resumo.aberto.q, v: resumo.aberto.v, dica: DICA_EM_ABERTO },
         { id: "transmissao", rotulo: "Em transmissão", cor: "text-atencao-texto", ...resumo.transmissao, dica: DICAS_PARTES.transmissao },
         { id: "emitidas", rotulo: "Emitidas", cor: "text-ok-texto", ...resumo.emitidas, dica: DICAS_PARTES.emitidas },
         { id: "falha", rotulo: "Com falha", cor: "text-atrasado-texto", ...resumo.falha, dica: DICAS_PARTES.falha },
@@ -232,16 +219,11 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       ]} />
 
       <div className="card overflow-hidden">
-        {dados.emAberto ? (
-          <EmAbertoNfseLista dados={dados.emAberto} hrefFaturas={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} onVoltar={() => navegar({ situacao: null })} />
-        ) : dados.notas.length === 0 ? (
-          <ListaVazia mensagem={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}`} busca={filtros.q || undefined} onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
-        ) : (
-          <>
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
             <div data-tabela-rolagem>
               <TabelaPro
                 tela="notas-fiscais"
+                vazia={vazia}
                 atributos={{ "data-tabela": true }}
                 barra={comSelecao ? barraSelecao() : null}
                 ordenacao={{ ativa: filtros.ordem, dir: filtros.dir, onOrdenar: ordenar }}
@@ -250,7 +232,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                   // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                   ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
                   { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio." },
-                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização." },
+                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado)." },
                   { id: "origem", titulo: "Venda", largura: 168 },
                   { id: "tomador", titulo: "Cliente", obrigatoria: true, minimo: 180 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" satisfies OrdemNotas },
@@ -263,11 +245,11 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                   // A borda vermelha à esquerda na nota com falha, como no Conta Azul
                   classe: notaComFalha(n.status) ? BORDA_FALHA_LINHA : undefined,
                   atributos: { "data-nota": n.id, "data-status": n.status, "data-com-falha": notaComFalha(n.status) ? "" : undefined },
-                  aoAbrir: () => setDetalheId(n.id),
+                  href: hrefLinha(n),
                   celulas: {
                     sel: <CheckboxSelecao id={n.id} rotulo={n.numero ? `nota ${n.numero}` : n.tomadorNome} />,
                     data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}><DataNota n={n} /></span>,
-                    numero: <span className={cn(PLANILHA.codigo, "font-normal text-ink")}>{n.numero ?? "—"}</span>,
+                    numero: <Numero n={n} />,
                     origem: <Origem n={n} />,
                     tomador: (
                       <>
@@ -277,8 +259,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                     ),
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(n.valorServicos)}</span>,
                     situacao: <Situacao n={n} />,
-                    ambiente: <Ambiente a={n.ambiente} />,
-                    acoes: <span data-celula-acoes><AcoesComBotao><AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} consultando={consultando === n.id} /></AcoesComBotao></span>,
+                    ambiente: <SeloAmbiente a={n.ambiente} />,
+                    acoes: <span data-celula-acoes><AcoesComBotao>{acoesDe(n)}</AcoesComBotao></span>,
                   },
                 }))}
               />
@@ -298,20 +280,19 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                       <p className="font-medium text-ink truncate">{n.tomadorNome}</p>
                       <p className="text-xs text-ink-subtle">{formatarDocumento(n.tomadorCpfCnpj)}</p>
                     </div>
-                    <AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} consultando={consultando === n.id} />
+                    {acoesDe(n)}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-muted">
-                    <span>Nº <span className="font-mono text-ink">{n.numero ?? "—"}</span> · <DataNota n={n} /></span>
+                    <span>Nº <span className="font-mono text-ink">{n.numero ?? "—"}</span>{n.rpsNumero && ` · RPS ${n.rpsNumero}`} · <DataNota n={n} /></span>
                     <span className="font-semibold text-sm text-ink tabular-nums">{formatarMoeda(n.valorServicos)}</span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><Origem n={n} /><Ambiente a={n.ambiente} /></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><Origem n={n} /><SeloAmbiente a={n.ambiente} /></div>
                 </li>
               ))}
             </ul>
-          </>
-        )}
+            {dados.notas.length === 0 && <div className="md:hidden">{vazia}</div>}
 
-        {!dados.emAberto && dados.notas.length > 0 && (
+        {dados.notas.length > 0 && (
           <PainelTotais unidade={["nota", "notas"]}
             periodo={{
               rotulo: filtros.periodo.rotulo, subtitulo: filtros.periodo.rotulo,
@@ -321,20 +302,18 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("total", totaisSelecao.total), linhas: CHAVES_NOTAS.filter((k) => k !== "total").map((k) => linhaTotal(k, totaisSelecao[k])) }}
           />
         )}
-        {!dados.emAberto && <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 print:hidden">
+        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 print:hidden">
           <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} onNavegar={navegar} rotulo={dados.total === 1 ? "nota" : "notas"} />
-        </div>}
+        </div>
       </div>
-
-      <GavetaNota id={detalheId} versao={versaoDetalhe} onFechar={() => setDetalheId(null)}
-        onReconsultar={reconsultar} onExcluir={excluir} consultando={!!detalheId && consultando === detalheId} />
-      <CancelarNfse onMudou={() => setVersaoDetalhe((v) => v + 1)} />
 
       {/* A emissão em lote das Faturas (a mesma janela, a mesma permissão no servidor), aberta para as faturas da seleção */}
       <SelecaoMassaProvider entidade="faturas" idsPagina={SEM_IDS} total={0}>
         <BarraAcoesMassa pedido={emitirFaturas ? { acao: "emitir-nfse", ids: emitirFaturas } : null} onPedidoFechado={() => { setEmitirFaturas(null); limpar(); }}
-          previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {comFalha} com falha. As outras ficam como estão.</>} />
+          previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {aEmitir} por emitir.{aEmitir < selecionados.size && " As outras ficam como estão."}</>} />
       </SelecaoMassaProvider>
+      <CancelarNfse />
+      {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}
     </div>
   );
 }
@@ -359,7 +338,24 @@ function Situacao({ n }: { n: NotaLinha }) {
   );
 }
 function DataNota({ n }: { n: NotaLinha }) {
-  return <span title={n.autorizadaEm ? "Data da autorização" : "Data do envio"}>{formatarData(dataDaNota(n))}</span>;
+  return <span title={n.autorizadaEm ? "Data da autorização" : n.status === STATUS_EM_ABERTO ? "Data da fatura" : "Data do envio"}>{formatarData(dataDaNota(n))}</span>;
+}
+function Numero({ n }: { n: NotaLinha }) {
+  return (
+    <>
+      <span className={cn(PLANILHA.codigo, "font-normal text-ink")}>{n.numero ?? "—"}</span>
+      {n.rpsNumero && <span className="block text-[11px] text-ink-subtle tabular-nums" title={n.rpsSerie ? `Série ${n.rpsSerie}` : undefined} data-rps>RPS {n.rpsNumero}</span>}
+    </>
+  );
+}
+/** O tipo de negociação embaixo da venda: avulsa ou de contrato, que se repete todo mês */
+function SeloNegociacao({ n }: { n: NotaLinha }) {
+  const contrato = negociacaoDaNota(n) === "contrato";
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted" data-negociacao={contrato ? "contrato" : "avulsa"}>
+      {contrato && <Repeat className="w-3 h-3" aria-hidden />}{contrato ? "Contrato" : "Avulsa"}
+    </span>
+  );
 }
 function Origem({ n }: { n: NotaLinha }) {
   const os = n.ordemServicoId && n.osNumero && n.origem === "OS";
@@ -372,6 +368,7 @@ function Origem({ n }: { n: NotaLinha }) {
         {os && <span className="whitespace-nowrap">OS {n.osNumero}</span>}
         {n.medicaoId && n.medicaoNumero && <span className={cn("whitespace-nowrap", os && "text-xs text-ink-muted")}>{medicao}</span>}
         {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
+        <SeloNegociacao n={n} />
       </span>
     );
   }
@@ -382,35 +379,37 @@ function Origem({ n }: { n: NotaLinha }) {
         <Link prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
+      <SeloNegociacao n={n} />
     </span>
   );
 }
-function Ambiente({ a }: { a: string }) {
-  return <StatusPill tom={a === "PRODUCAO" ? "ok-solido" : "acento"} tamanho="sm" data-ambiente={a}>{a === "PRODUCAO" ? "Produção" : "Homologação"}</StatusPill>;
-}
 
 /* ───────── Ações por nota: o botão "Ações ▾" na tabela, com os itens do Conta Azul (⋮ nos cartões do celular) ───────── */
-function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n: NotaLinha; onDetalhes: () => void; onReconsultar: () => void; onExcluir: () => void; consultando: boolean }) {
+function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consultando }: { n: NotaLinha; onEmitir: () => void; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; consultando: boolean }) {
   const { somenteLeitura, pode } = usePermissoes();
   const modulos = useModulos();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
-  const comFalha = notaComFalha(n.status);
-  const podeCancelar = pode("financeiro", "cancelarNfse");
+  const aberta = n.status === STATUS_EM_ABERTO;
+  const semArquivo = aberta || notaComFalha(n.status);
+  // Quem só lê, ou não abre as Faturas, não emite por aqui: a linha em aberto fica sem ação
+  if (aberta && (somenteLeitura || !pode("financeiro", "medicoes"))) return null;
   return (
     <div className="inline-flex items-center gap-1">
       <MenuAcoes ocupado={consultando}>
         {(fechar) => (
           <>
-            <ItemMenu icone={Eye} onClick={() => { fechar(); onDetalhes(); }} id="detalhes">Visualizar NFS-e</ItemMenu>
+            {aberta ? a.emitir && <ItemMenu icone={Send} onClick={() => { fechar(); onEmitir(); }} id="emitir">Emitir NFS-e</ItemMenu>
+              : <ItemMenu icone={Eye} href={hrefNota(n.id)} id="detalhes">Visualizar NFS-e</ItemMenu>}
             {a.contrato && pode("contratos", "visualizar") && modulos.tem("contratos") && <ItemMenu icone={FileSignature} href={a.contrato} id="contrato">Visualizar contrato</ItemMenu>}
             {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}
-            {/* A nota com falha não tem arquivo (a prefeitura não autorizou): os itens saem, como no Conta Azul */}
-            {!comFalha && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
-            {!comFalha && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
+            {/* A nota com falha e a fatura em aberto não têm arquivo (a prefeitura não autorizou): os itens saem, como no Conta Azul */}
+            {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
+            {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar situação</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
-            {(a.cancelar || a.excluir) && <SeparadorMenu />}
-            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!podeCancelar} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
+            {(a.cancelar || a.excluir || a.descartarRascunho) && <SeparadorMenu />}
+            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!pode("financeiro", "cancelarNfse")} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
+            {a.descartarRascunho && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDescartar(); }} perigo id="descartar-rascunho">{MSG_DESCARTAR_RASCUNHO.item}</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
@@ -419,150 +418,9 @@ function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n
   );
 }
 
-/* ───────── Detalhe da nota (o layout do Conta Azul: blocos + "Totais da nota fiscal") ───────── */
-function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultando }: {
-  id: string | null; versao: number; onFechar: () => void; onReconsultar: (id: string) => void; onExcluir: (id: string) => void; consultando: boolean;
-}) {
-  const [nota, setNota] = useState<DetalheNota | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  useEffect(() => {
-    if (!id) { setNota(null); setErro(null); return; }
-    let vivo = true;
-    setErro(null);
-    fetch(`/api/fiscal/notas/${id}`)
-      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota."); })
-      .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
-    return () => { vivo = false; };
-  }, [id, versao]);
-
-  const n = nota && nota.id === id ? nota : null;
-  const { somenteLeitura, pode } = usePermissoes();
-  const a = n ? (somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n)) : null;
-  const t = n?.tomador ?? null;
-  const desc = n ? descricaoLc116(n.codigoLc116) : null;
-  return (
-    <Modal aberto={!!id} onFechar={onFechar} tamanho="2xl" titulo={n ? `Nota fiscal de serviço${n.numero ? ` · NFS-e ${n.numero}` : ""}` : "Nota fiscal de serviço"}>
-      {erro ? <p role="alert" className="text-sm text-atrasado" data-gaveta-erro>{erro}</p>
-        : !n ? <div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</div>
-        : (
-          <div className="space-y-4 text-sm" data-gaveta-nota={n.id}>
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} data-gaveta-situacao={n.status}>{n.statusLabel}</StatusPill>
-              <Ambiente a={n.ambiente} />
-              {rotuloDoPedido(n.status, n.cancelamentoStatus) && <span className="text-xs text-atencao-texto" data-gaveta-pedido-cancelamento>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</span>}
-            </div>
-            {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
-              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
-                titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
-            )}
-
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
-              <div className="space-y-4 min-w-0">
-                <BlocoNota titulo="Informações da nota fiscal" data-bloco-nota="nota">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <CampoNota rotulo="Número da NFS-e" data-gaveta-numero>{n.numero}</CampoNota>
-                    <CampoNota rotulo="Data de emissão">{n.autorizadaEm ? formatarData(n.autorizadaEm) : null}</CampoNota>
-                    <CampoNota rotulo="Código de verificação">{n.codigoVerificacao}</CampoNota>
-                    <CampoNota rotulo="Protocolo">{n.protocolo}</CampoNota>
-                    <CampoNota rotulo="Ambiente">{LABEL_AMBIENTE[n.ambiente as keyof typeof LABEL_AMBIENTE] ?? n.ambiente}</CampoNota>
-                    <CampoNota rotulo="Enviada em" className="sm:col-span-2">{formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor}` : ""}</CampoNota>
-                    <CampoNota rotulo="Conta a receber">
-                      {n.contaReceber && <Link prefetch={false} href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
-                    </CampoNota>
-                  </div>
-                </BlocoNota>
-
-                <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={tipoDePessoa(n.tomadorCpfCnpj)} />
-                    <CampoNota rotulo={tipoDePessoa(n.tomadorCpfCnpj) === "FISICA" ? "CPF" : "CNPJ"}>{formatarDocumento(n.tomadorCpfCnpj)}</CampoNota>
-                    <CampoNota rotulo="Cliente" className="sm:col-span-2">{n.tomadorNome}</CampoNota>
-                    <CampoNota rotulo="CEP">{t?.cep}</CampoNota>
-                    <CampoNota rotulo="Endereço" className="sm:col-span-2">{t?.endereco}</CampoNota>
-                    <CampoNota rotulo="Número">{t?.numero}</CampoNota>
-                    <CampoNota rotulo="Complemento">{t?.complemento}</CampoNota>
-                    <CampoNota rotulo="Bairro">{t?.bairro}</CampoNota>
-                    <CampoNota rotulo="Cidade">{t?.cidade ? `${t.cidade}${t.estado ? ` (${t.estado})` : ""}` : null}</CampoNota>
-                    <CampoNota rotulo="E-mail">{t?.email}</CampoNota>
-                  </div>
-                </BlocoNota>
-
-                <BlocoNota titulo="Informações do serviço" data-bloco-nota="servico">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <CampoNota rotulo="Código do serviço prestado" data-codigo-servico>{n.codigoTributacao ?? n.codigoLc116}{desc ? ` | ${desc}` : ""}</CampoNota>
-                      {n.codigoLc116 && <p className="text-xs text-ink-muted mt-1">LC 116 {rotuloLc116(n.codigoLc116)} · código municipal {n.codigoTributacao ?? "—"}</p>}
-                    </div>
-                    <div className="sm:col-span-2">
-                      <p className="text-xs text-ink-muted mb-1">Descrição do serviço</p>
-                      <p className="whitespace-pre-wrap rounded-lg border border-surface-border bg-surface-alt/60 px-3 py-2 text-ink" data-gaveta-discriminacao>{n.discriminacao}</p>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <p className="text-xs text-ink-muted mb-1">Itens desta nota</p>
-                      <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
-                        {n.itens.map((i, k) => (
-                          <li key={k} className="flex justify-between gap-3 px-3 py-1.5">
-                            <span className="text-ink">{i.descricao}{i.quantidade !== 1 ? <span className="text-ink-muted"> · {i.quantidade.toLocaleString("pt-BR")}×</span> : null}</span>
-                            <span className="tabular-nums text-ink whitespace-nowrap">{formatarMoeda(i.valorTotal)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </BlocoNota>
-
-                <BlocoNota titulo="ISS – Imposto sobre serviço" data-bloco-nota="iss">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <CampoNota rotulo="ISS (%)" data-gaveta-iss>{n.aliquotaIss != null ? `${n.aliquotaIss.toLocaleString("pt-BR")}%` : null}</CampoNota>
-                    <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(n.valorDesconto)}</CampoNota>
-                    <OpcoesNota rotulo="Responsável pelo recolhimento do ISS" opcoes={OPCOES_RECOLHIMENTO} valor={n.issRetido ? "CLIENTE" : "EMPRESA"} data-recolhimento={n.issRetido ? "CLIENTE" : "EMPRESA"} />
-                  </div>
-                </BlocoNota>
-
-                <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
-                  <p className="text-ink-muted">
-                    {TEXTO_RETENCOES_NA_FATURA}{" "}
-                    {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
-                  </p>
-                </BlocoNota>
-
-                <BlocoNota titulo="Histórico" data-bloco-nota="historico">
-                  <ol className="space-y-2 border-l-2 border-surface-border pl-3" data-gaveta-historico>
-                    {n.eventos.map((e, k) => (
-                      <li key={k}>
-                        <p className="text-xs text-ink-muted">{formatarDataHora(e.criadoEm)} · {e.usuario ?? "Sistema"}</p>
-                        <p className="text-ink">{e.mensagem ?? e.status ?? e.tipo}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </BlocoNota>
-              </div>
-
-              <aside className="lg:sticky lg:top-20">
-                <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido })} />
-              </aside>
-            </div>
-
-            {a && (
-              <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 border-t border-surface-border bg-white flex flex-wrap justify-end gap-2" data-gaveta-acoes>
-                {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar situação</button>}
-                {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
-                {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
-                {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-                {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
-                {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
-                {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
-              </div>
-            )}
-          </div>
-        )}
-    </Modal>
-  );
-}
-
 /** Uma linha do painel de totais com o rótulo e a cor do card correspondente */
 const ROTULO_TOTAL: Record<string, { rotulo: string; cor?: string }> = {
-  transmissao: { rotulo: "Em transmissão", cor: "text-atencao-texto" }, emitidas: { rotulo: "Emitidas", cor: "text-ok-texto" },
+  aberto: { rotulo: "Em aberto", cor: "text-previsto-texto" }, transmissao: { rotulo: "Em transmissão", cor: "text-atencao-texto" }, emitidas: { rotulo: "Emitidas", cor: "text-ok-texto" },
   falha: { rotulo: "Com falha", cor: "text-atrasado-texto" }, canceladas: { rotulo: "Canceladas", cor: "text-ink-muted" }, total: { rotulo: "Total emitido" },
 };
 const linhaTotal = (chave: string, s: { v: number; q: number }): LinhaTotal => ({ chave, ...ROTULO_TOTAL[chave], v: s.v, q: s.q });

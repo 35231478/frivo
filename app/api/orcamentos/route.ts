@@ -1,4 +1,6 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
+import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { NextRequest, NextResponse } from "next/server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
@@ -62,7 +64,7 @@ export async function GET(req: NextRequest) {
   }
 
   const orcamentos = await prisma.orcamento.findMany({
-    where: comEscopo(where, filtroOrcamentos(session.user)), // COM-1: "Ver só os próprios"
+    where: comEscopo(await ignorarAcento("Orcamento", empresaId, where), filtroOrcamentos(session.user)), // COM-1: "Ver só os próprios"
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       _count: { select: { ordensServico: true } },
@@ -113,7 +115,7 @@ export async function POST(req: NextRequest) {
   // COM-1: com "Ver só os próprios", a OS de outra pessoa não entra no orçamento
   const osPedidas = [...new Set([...data.ordensServicoIds, ...(data.osOrigemId ? [data.osOrigemId] : [])])];
   if ((await idsNoEscopo(session.user!, "ordens", osPedidas)).length !== osPedidas.length) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
@@ -165,7 +167,8 @@ export async function POST(req: NextRequest) {
   // Dados fiscais), para o local do orçamento, fica congelada nele
   const iss = await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId });
   // "Orçamento E2": a regra de cobrança dos materiais é a da EMPRESA hoje, congelada no orçamento (o navegador não escolhe)
-  const valores = montarValoresOrcamento(data, iss.aliquota, padroes.cobrancaMateriais);
+  const frete = data.tipo === "PROPOSTA_CONTRATO" ? 0 : data.frete ?? 0;
+  const valores = montarValoresOrcamento(data, iss.aliquota, padroes.cobrancaMateriais, frete > 0 ? [linhaDoFrete(frete)] : []);
   // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, null, valores.servicos);
   // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
@@ -199,10 +202,12 @@ export async function POST(req: NextRequest) {
     data.clienteId = g.id ?? "";
   }
 
-  // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
+  // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica). O trocado à mão é conferido
+  // sob a mesma trava; o contador continua do maior já usado
   let orcamento;
   try {
-  orcamento = await comNumero(empresaId, "orcamento", async (codigo, tx) => {
+  orcamento = await comNumero(empresaId, "orcamento", async (automatico, tx) => {
+      const codigo = await numeroEscolhido(tx, empresaId, data.codigo, automatico);
       if (retornoId) await travarRetornoAberto(tx, empresaId, retornoId, data.clienteId);
       const criado = await tx.orcamento.create({
         data: {
@@ -235,6 +240,7 @@ export async function POST(req: NextRequest) {
       });
       // Linhas em ordem: serviço → materiais (snapshot) → produtos → peças derivadas
       await gravarItensOrcamento(tx, criado.id, valores);
+      if (frete > 0) await gravarFrete(tx, criado.id, frete);
       if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
         await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "PRECO_TABELA", usuarioId, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
       }
@@ -250,6 +256,7 @@ export async function POST(req: NextRequest) {
       return criado;
   });
   } catch (e) {
+    if (e instanceof NumeroEmUso) return erroNoCampo("codigo", e.message, 409);
     if (e instanceof ErroRetornoFechado) return NextResponse.json({ erro: e.message }, { status: 409 });
     throw e;
   }

@@ -17,16 +17,20 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
-  unidade: ["ContatoClienteLocal"],
+  // O kit que este produto representa (o uso dele é conferido à parte: especificos.ts › usosDoPar), as fotos e as conversões dele
+  produto: ["KitMaterial", "ProdutoFoto", "ProdutoConversaoCompra"],
+  // Os anexos e o histórico do local são do cadastro, como os do cliente
+  unidade: ["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"],
   // Do próprio acesso da pessoa: o convite dela, as preferências, os aparelhos e o que ela já leu
   usuario: ["ConviteAcesso.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
-  produto: [["OrcamentoIaItem", "produtoId"]],
+  produto: [["OrcamentoIaItem", "produtoId"], ["NotaFiscalProdutoItem", "produtoId"]],
   servico: [["OrcamentoIaItem", "servicoId"], ["Contrato", "servicosNFSeIds", true]],
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
-  tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"]],
+  tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"], ["ChecklistModelo", "tiposOsIds", true]],
+  localEstoque: [["MovimentacaoEstoque", "localId"], ["EstoqueTransferencia", "localId"]],
   unidade: [["ContratoRecorrenciaLocal", "unidadeId"]],
 };
 
@@ -54,9 +58,9 @@ const NOMES: Record<string, [string, string]> = {
   ContagemEstoque: ["contagem de estoque", "contagens de estoque"], ContagemEstoqueItem: ["item de contagem", "itens de contagem"],
   Contrato: ["contrato", "contratos"], ContratoItem: ["item de contrato", "itens de contrato"], ContratoRecorrenciaLocal: ["recorrência de contrato", "recorrências de contrato"],
   CotacaoCompra: ["cotação", "cotações"], Equipamento: ["equipamento", "equipamentos"],
-  EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
+  EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], EstoqueTransferenciaLocal: ["transferência entre locais", "transferências entre locais"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
   FormularioTemplate: ["formulário", "formulários"], FormularioVinculo: ["vínculo de formulário", "vínculos de formulário"],
-  KitMaterialItem: ["kit de material", "kits de material"], MedicaoItem: ["item de medição", "itens de medição"],
+  KitMaterialItem: ["kit de produtos", "kits de produtos"], ProdutoConversaoCompra: ["conversão de unidade na compra", "conversões de unidade na compra"], MedicaoItem: ["item de medição", "itens de medição"],
   MovimentacaoEstoque: ["movimentação de estoque", "movimentações de estoque"], NotaCompra: ["nota de compra", "notas de compra"], NotaCompraItem: ["item de nota de compra", "itens de nota de compra"],
   NotaFiscalItem: ["item de nota fiscal", "itens de nota fiscal"], NotaRecebida: ["nota recebida", "notas recebidas"],
   OrcamentoIaItem: ["sugestão de orçamento", "sugestões de orçamento"], OrcamentoMaterial: ["material de orçamento", "materiais de orçamento"],
@@ -76,7 +80,7 @@ const NOMES: Record<string, [string, string]> = {
   ReajusteContrato: ["reajuste aplicado", "reajustes aplicados"], Orcamento: ["orçamento", "orçamentos"], OrcamentoOs: ["OS", "OS"],
   Projeto: ["obra", "obras"], PmocOcorrencia: ["ocorrência do PMOC", "ocorrências do PMOC"], PmocExecucao: ["execução do PMOC", "execuções do PMOC"],
   PmocEquipamento: ["plano PMOC", "planos PMOC"], WhatsappVinculo: ["conversa do WhatsApp", "conversas do WhatsApp"],
-  OsPendenciaOrcamento: ["pendência de orçamento", "pendências de orçamento"], NotaFiscalProduto: ["nota fiscal de produto", "notas fiscais de produto"],
+  OsPendenciaOrcamento: ["pendência de orçamento", "pendências de orçamento"], NotaFiscalProduto: ["nota fiscal de produto", "notas fiscais de produto"], NotaFiscalProdutoItem: ["item de nota fiscal de produto", "itens de nota fiscal de produto"],
   ProjetoOs: ["OS da obra", "OS da obra"], ProjetoApontamento: ["apontamento da obra", "apontamentos da obra"], ProjetoDiarioNota: ["anotação do diário", "anotações do diário"],
   ProjetoPendencia: ["pendência da obra", "pendências da obra"], ProjetoTermoEntrega: ["termo de entrega", "termos de entrega"],
   ProjetoMedicao: ["medição da obra", "medições da obra"], ProjetoAditivo: ["aditivo", "aditivos"], ProjetoParcela: ["parcela com conta gerada", "parcelas com conta gerada"],

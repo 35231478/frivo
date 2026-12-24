@@ -6,6 +6,7 @@ import { arquivoBaixas, tabelaBaixas } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
+import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
@@ -16,10 +17,10 @@ import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const lados = ladosDasBaixas(u);
-  if (!lados.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!lados.length) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
@@ -28,6 +29,6 @@ export async function GET(req: NextRequest) {
     baixasDaEmpresa(u.empresaId, sp, lados, agora, undefined, semFolhaPara(u)),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
-  const tabela = tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta });
+  const tabela = tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta, base: b.base, filtros: filtrosEmTexto(b.filtros) });
   return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

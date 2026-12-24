@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ImpostosNotasViewProps {
   periodo: PeriodoTela;
@@ -24,7 +25,7 @@ export interface ImpostosNotasViewProps {
   total: TotaisImpostos;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const aliquota = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`);
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -42,10 +43,10 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
-      <CabecalhoRelatorio icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
+      <CabecalhoRelatorio id="impostos-notas" icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           ISS
           <select value={p.filtro ?? ""} onChange={(e) => navegar({ iss: e.target.value || null })} data-filtro-iss
@@ -80,7 +81,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>{canceladas ? "Nenhuma nota cancelada no período." : "Nenhuma nota autorizada no período."}</div>
+        <div className="card"><SemResultado periodo frase={canceladas ? "Nenhuma nota cancelada no período." : "Nenhuma nota autorizada no período."} data-vazio /></div>
       ) : (
         <div className="card overflow-hidden" data-tabela-impostos-notas>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
@@ -110,7 +111,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
                       <Link href={`/financeiro/notas-fiscais?q=${encodeURIComponent(l.numero ?? "")}&periodo=todos`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-nota>
                         {rotuloNota(l.numero)}
                       </Link>
-                      <span className="block text-xs text-ink-muted truncate max-w-[8.5rem] sm:max-w-[16rem]">
+                      <span title={[dataBr(l.dia), l.cliente, l.fatura?.rotulo].filter(Boolean).join(" · ")} className="block text-xs text-ink-muted max-w-[8.5rem] sm:max-w-[16rem] [overflow-wrap:anywhere] sm:truncate">
                         {dataBr(l.dia)} · {l.cliente}
                         {l.fatura && <> · <Link href={`/financeiro/faturas/${l.fatura.id}`} className="hover:text-acento hover:underline">{l.fatura.rotulo}</Link></>}
                       </span>

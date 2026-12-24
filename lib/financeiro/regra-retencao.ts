@@ -12,6 +12,7 @@
  * A caixinha "reter" do serviço (e da cidade) continua valendo como exceção manual: o que ela marca é retido com a
  * alíquota do serviço, mesmo que a regra diga que não. ISS e INSS não entram aqui (seguem o serviço e a cidade).
  */
+import { numeroDigitado } from "@/lib/forms/erros";
 import type { Retencoes } from "@/lib/financeiro/retencoes";
 
 export type ModoRetencao = "SEMPRE" | "ACIMA_LIMITE" | "NUNCA";
@@ -53,7 +54,7 @@ export function regimeDoCliente(c: { optanteSimples?: boolean | null; orgaoPubli
 }
 
 const num = (v: unknown, padrao: number) => {
-  const n = typeof v === "string" ? Number(v.replace(",", ".")) : Number(v);
+  const n = typeof v === "string" ? numeroDigitado(v) ?? NaN : Number(v);
   return v == null || v === "" || !Number.isFinite(n) ? padrao : n;
 };
 const modo = (v: unknown, padrao: ModoRetencao): ModoRetencao => (MODOS.some((m) => m.id === v) ? (v as ModoRetencao) : padrao);

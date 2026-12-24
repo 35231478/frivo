@@ -12,11 +12,11 @@ describe("lista de OS: a explicação do período uma vez só", () => {
   it("só o ⓘ do título diz por quais datas a lista filtra e que as canceladas ficam fora", () => {
     expect(tela.match(/data agendada ou de execução/g)).toHaveLength(1);
     expect(tela.match(/[Cc]anceladas ficam fora/g)).toHaveLength(1);
-    expect(tela).toMatch(/const AJUDA = "As OS do período, pela data agendada ou de execução/);
+    expect(tela).toMatch(/const AJUDA = "Abre com as OS criadas nos últimos 3 meses[^"]*data agendada ou de execução/);
   });
 
   it("a gaveta Filtros sem aviso fixo e o ⓘ do período só com os atalhos", () => {
-    expect(tela).not.toContain("AVISO_FILTROS");
+    expect(tela).not.toMatch(/AVISO_(FILTROS|PERIODO)/);
     expect(tela).not.toMatch(/<GavetaFiltros[^>]*aviso=/);
     expect(tela).toContain('dica="Atalhos: ← → mudam o período, T volta para hoje."');
   });

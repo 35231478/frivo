@@ -337,6 +337,9 @@ describe.skipIf(!URL_PG)("Licitações: a ficha de ponta a ponta (PostgreSQL rea
     expect((await acao(id, { acao: "item.excluir", alvoId: linha.id })).status).toBe(409);
     expect((await acao(id, { acao: "item.editar", alvoId: linha.id, descricao: linha.descricao, quantidade: "500" })).status).toBe(409);
     expect((await chamar("cartao", "PATCH", { id, json: { acao: "reabrir", etapa: "RECURSO" } })).status).toBe(409);
+    // Nem excluir: o consumo da ata sumia junto
+    const exclui = await chamar("cartao", "DELETE", { id });
+    expect([exclui.status, exclui.json.erro]).toEqual([409, "A ata já tem pedidos. Exclua os pedidos para excluir a licitação."]);
 
     // o órgão como cliente; cliente de outra empresa é 404; o contrato pede o módulo Contratos
     expect((await acao(id, { acao: "cliente", clienteId: "c2" })).status).toBe(404);

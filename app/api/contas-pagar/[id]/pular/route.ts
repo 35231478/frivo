@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroRecorrencia, pularOcorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /**
  * PULAR uma ocorrência da despesa recorrente: a conta daquele mês é CANCELADA (status, nunca
@@ -25,8 +26,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     motivo = lido.motivo;
   }
   try {
-    return NextResponse.json(await pularOcorrencia(guard.session.user.empresaId, id, motivo));
+    return NextResponse.json(await pularOcorrencia(guard.session.user.empresaId, id, motivo, guard.session.user.id));
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

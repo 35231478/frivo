@@ -15,8 +15,13 @@ describe("relatórios personalizados (Salvar filtros)", () => {
   it("o endereço salvo: sem a página nem o formato; com 'período atual', também sem o período", () => {
     const q = "?mes=2026-03&pagina=3&por=100&lado=pagar&formato=pdf";
     expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", q, false)).toBe("/financeiro/relatorios/posicao-contas?mes=2026-03&lado=pagar");
-    expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", q, true)).toBe("/financeiro/relatorios/posicao-contas?lado=pagar");
+    expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", q, true)).toBe("/financeiro/relatorios/posicao-contas?lado=pagar&periodo=mes");
+    // O atalho anda com o calendário: fica, sem a referência de quando foi aberto
+    for (const a of ["todos", "12m", "30d", "semana"]) expect(urlParaSalvar("/x", `?periodo=${a}&ref=2025-01-01&lado=pagar`, true)).toBe(`/x?periodo=${a}&lado=pagar`);
+    expect(urlParaSalvar("/x", "?de=2026-01-01&ate=2026-02-03", true)).toBe("/x");
     expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", "", true)).toBe("/financeiro/relatorios/posicao-contas");
+    // A data que vale na DRE (vencimento ou baixa) é filtro, e não a página da lista
+    expect(urlParaSalvar("/financeiro/relatorios/dre", "ano=2026&filtro=vencimento&pessoa=A&pessoa=B", true)).toBe("/financeiro/relatorios/dre?filtro=vencimento&pessoa=A&pessoa=B");
   });
 
   it("acha o relatório de base pelo endereço, o mais específico", () => {
@@ -38,6 +43,7 @@ describe("relatórios personalizados (Salvar filtros)", () => {
     expect(resumoDosFiltros("/x?ano=2025", false)).toBe("Período: 2025");
     expect(resumoDosFiltros("/x", false)).toBe("Período padrão do relatório");
     expect(resumoDosFiltros("/x?lado=pagar", true)).toBe("Período: o atual · mais 1 filtro");
+    expect(resumoDosFiltros("/x?periodo=todos&lado=pagar", true)).toBe("Período: todo o período · mais 1 filtro");
     // a "visao" do endereço do catálogo não conta como filtro
     const lanc = grupos[0].relatorios[1];
     expect(resumoDosFiltros("/financeiro/relatorios/analise-centros?visao=lancamentos&mes=2026-03", false, paramsDoCatalogo(lanc))).toBe("Período: mar/2026");

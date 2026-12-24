@@ -5,7 +5,7 @@
  *  - os blocos e rótulos do Conta Azul (p00–p02): Fornecedor, Tipo de despesa, Valor pago, Desconto R$ sem tarifas,
  *    o relógio do agendado;
  *  - "Ações ▾" da linha em aberto na ordem do Conta Azul (Informar pagamento, Marcar/Desmarcar agendado, Editar);
- *  - rodapé: Voltar | Outras ações ▾ | Informar pagamento;
+ *  - rodapé: Voltar | Outras ações ▾ | Editar | Informar pagamento;
  *  - "Informar pagamento" empilhado (&painel=pagar): Cancelar e Esc voltam um nível; o POST manda o valor que saiu e a
  *    parte de juros e multa; juros só com o saldo inteiro;
  *  - da lista (⋮ › Informar pagamento): uma entrada só; Cancelar volta para a lista;
@@ -176,7 +176,7 @@ describe("PR C — o painel Detalhes da despesa", () => {
     expect(txt($("[data-total-aberto] p:last-child"))).toBe("1.200,00");
   });
 
-  it("Ações ▾ da linha em aberto na ordem do Conta Azul; o rodapé é Voltar | Outras ações ▾ | Informar pagamento", async () => {
+  it("Ações ▾ da linha em aberto na ordem do Conta Azul; o rodapé é Voltar | Outras ações ▾ | Editar | Informar pagamento", async () => {
     await tela();
     await abrirConta();
     await clicar($("[data-acoes-linha=em-aberto]"));
@@ -184,7 +184,7 @@ describe("PR C — o painel Detalhes da despesa", () => {
     expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: empilha, não navega").toBeNull();
     await clicar($("[data-acoes-linha=em-aberto]"));
     const rodape = $("[data-rodape-detalhe]")!;
-    expect([...rodape.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? txt(b))).toEqual(["Voltar", "Outras ações", "Informar pagamento"]);
+    expect([...rodape.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? txt(b))).toEqual(["Voltar", "Outras ações", "Editar", "Informar pagamento"]);
     await clicar($("[data-outras-acoes]"));
     expect(itensDoMenu().map(([k]) => k)).toEqual(["adicionar-anexos", "adicionar-observacao", "editar", "agendar", "clonar-lancamento", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
   });
@@ -363,6 +363,9 @@ describe("PR E — Editar lançamento empilhado", () => {
     const painel = $("[data-painel-editar=despesa]")!;
     expect(painel).not.toBeNull();
     expect(txt(painel.querySelector("[data-titulo-detalhe]"))).toBe("Editar lançamento");
+    // Como no Conta Azul, a descrição aparece como texto; o lápis abre o campo
+    expect(txt(painel.querySelector('[data-lapis-fechado="Descrição"]'))).toBe("Peças do compressor");
+    await clicar(painel.querySelector('[data-lapis="Descrição"]'));
     expect(painel.querySelector<HTMLInputElement>("input[value='Peças do compressor']")).not.toBeNull();
     await clicar(painel.querySelector("[data-voltar]"));
     expect($("[data-painel-editar]")).toBeNull();
@@ -421,6 +424,7 @@ describe("PR E — Editar lançamento empilhado", () => {
     await act(async () => { rootAvisos.render(createElement(Avisos)); });
     try {
       await abrirEditar();
+      await clicar($('[data-painel-editar] [data-lapis="Descrição"]'));
       await digitar($("[data-painel-editar] input[value='Peças do compressor']"), "Peças do compressor e filtro");
       await tecla("Escape");
       const pergunta = $("[data-confirmacao]");

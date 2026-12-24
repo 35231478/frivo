@@ -16,7 +16,8 @@ import {
 
 const hojeBR = () => { const [ano, mes, dia] = chaveHojeBR().split("-").map(Number); return { ano, mes, dia }; };
 
-interface Conta { id: string; numero: string; descricao: string; valorTotal: number; dataVencimento: string | null }
+/** `valor`: o lançado, sem os juros e o desconto do pagamento (as próximas não os repetem) */
+interface Conta { id: string; numero: string; descricao: string; valor: number; dataVencimento: string | null }
 
 /**
  * TORNAR REPETIDA uma conta que já existe — dentro da própria conta, sem tela à parte.
@@ -39,7 +40,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
 
   async function salvar() {
     setErro("");
-    const corpo = { ...corpoDaRecorrencia(rec), descricao: conta.descricao, valor: conta.valorTotal };
+    const corpo = { ...corpoDaRecorrencia(rec), descricao: conta.descricao, valor: conta.valor };
     const problema = validarRegra(corpo, { comFim: true });
     if (problema) { setErro(problema); return; }
     setSalvando(true);
@@ -47,7 +48,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       const res = await fetch(`/api/contas-pagar/${conta.id}/tornar-recorrente`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento. Tente de novo."); return; }
       toast(`Conta ${conta.numero} agora se repete. As próximas já estão abertas.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -63,7 +64,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       </p>
 
       <CamposRecorrencia valor={rec} onChange={setRec} anoBase={hojeBR().ano}
-        descricao={conta.descricao} valorOcorrencia={conta.valorTotal} />
+        descricao={conta.descricao} valorOcorrencia={conta.valor} />
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
@@ -75,7 +76,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
 
 /**
  * CANCELAR uma conta que se repete: a pergunta não é "tem certeza", é ATÉ ONDE.
- *  - "Só esta ocorrência": cancela o mês e a repetição continua (o mês seguinte nasce normalmente);
+ *  - "Só esta ocorrência": cancela o mês e a repetição continua (as próximas, já lançadas ou por lançar);
  *  - "Esta e as próximas em aberto": encerra a repetição — as futuras em aberto saem do caminho.
  * Em nenhum dos dois alguma conta é apagada, e conta paga não muda.
  */
@@ -90,7 +91,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
   const [salvando, setSalvando] = useState(false);
 
   const ajuda: Record<EscopoEdicao, string> = {
-    ESTA: "Esta conta fica no histórico como cancelada. A repetição continua: o mês seguinte nasce normalmente.",
+    ESTA: "Esta conta fica no histórico como cancelada. As próximas continuam.",
     ESTA_E_PROXIMAS: "Encerra a repetição. Esta conta e as próximas ainda em aberto ficam canceladas; as já pagas não mudam.",
   };
 
@@ -99,26 +100,19 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
     if (invalido) { setErro(invalido); return; }
     setErro(""); setSalvando(true);
     try {
-      // "esta e as próximas" encerra a regra (o servidor cancela as futuras em aberto)…
-      if (escopo === "ESTA_E_PROXIMAS") {
-        const r = await fetch(`/api/contas-pagar/recorrencias/${conta.recorrenciaId}/acao`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ acao: "ENCERRAR", motivo: `Encerrada ao cancelar a conta ${conta.numero}.` }),
-        });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível encerrar a repetição."); return; }
-      }
-      // …e em qualquer um dos dois esta conta sai do caminho (cancelada, nunca apagada)
-      const res = await fetch(`/api/contas-pagar/${conta.id}/pular`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
+      // "esta e as próximas" encerra a regra, e o servidor cancela esta conta e as seguintes num pedido só; "só esta"
+      // cancela a ocorrência pela rota de pular. Cancelada, nunca apagada
+      const [url, corpo] = escopo === "ESTA_E_PROXIMAS"
+        ? [`/api/contas-pagar/recorrencias/${conta.recorrenciaId}/acao`,
+          { acao: "ENCERRAR", contaId: conta.id, motivoCancelamento: motivo.trim(), motivo: `Encerrada ao cancelar a conta ${conta.numero}.` }]
+        : [`/api/contas-pagar/${conta.id}/pular`, { motivo: motivo.trim() }];
+      const res = await fetch(url as string, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        // a regra já foi encerrada: o caso comum aqui é a conta já estar paga
-        setErro(d.erro ?? "Não foi possível cancelar a conta."); return;
-      }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta. Tente de novo."); return; }
       toast(escopo === "ESTA_E_PROXIMAS"
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
-        : `Conta ${conta.numero} cancelada. A repetição continua.`);
+        : `Conta ${conta.numero} cancelada. As próximas continuam.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -141,7 +135,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Voltar</Button>
-        <Button loading={salvando} onClick={confirmar} variant="danger" data-confirmar-cancelar>Cancelar conta</Button>
+        <Button loading={salvando} onClick={confirmar} variant="danger" data-confirmar-cancelar>Cancelar lançamento</Button>
       </div>
     </div>
   );

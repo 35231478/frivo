@@ -1,5 +1,8 @@
 "use client";
 
+import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
+import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { Tabs } from "@/components/ui/tabs";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -17,8 +20,10 @@ import { dicaDaParte, type ParteReceber } from "@/lib/financeiro/rateio-parte";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
+import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
+import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
@@ -26,6 +31,7 @@ import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, numeroNotaDaLista, numerosDasNotas, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { SeloPedido } from "@/components/financeiro/pedido-boleto";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -35,11 +41,11 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -59,6 +65,7 @@ import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -70,6 +77,8 @@ export interface ContaView {
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   descontoAntecipado?: number | null; boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
+  /** O pedido de boleto que o banco ainda não resolveu (o selo ao lado da situação) */
+  pedidoBoleto?: PedidoNaTela | null;
   /** O banco que emitiu o boleto (vazio = Inter) */
   boletoBanco?: string | null;
   /** Gestão (CR robusto) */
@@ -161,6 +170,8 @@ interface PropsReceber {
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: { id: string; nome: string; ativo: boolean }[];
   contasEscolhidas?: string[] | null;
+  /** Quem assina o cabeçalho da lista impressa */
+  empresaImpressao?: EmpresaDocumento | null;
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
@@ -194,7 +205,7 @@ const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-s
 export const rotuloSelecao = (n: number) => plural(n, "registro selecionado", "registros selecionados");
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
+  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, empresaImpressao, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode, somenteLeitura } = usePermissoes();
@@ -210,9 +221,9 @@ function ContasReceberCorpo({
   // O detalhe do lançamento (painel por cima da lista): abrir põe ?conta= na URL (pushState, sem ir ao servidor) e
   // fechar volta uma entrada do histórico; a lista por baixo (filtros, página, rolagem, seleção) não muda
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
-  const acoes = (c: ContaView) => (
+  const acoes = (c: ContaView, noCartao = false) => (
     <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe}
-      onPainel={(p) => abrirComPainel(c.id, p)} />
+      onPainel={(p) => abrirComPainel(c.id, p)} noCartao={noCartao} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -224,21 +235,23 @@ function ContasReceberCorpo({
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const listaEscolhidas = podeRenegociar ? selecionadas : [];
-  // Renegociar: o porquê de não dar aparece só ao clicar (sem aviso permanente); some quando a seleção muda
+  // Renegociar: nas Ações em lote, apagado com o motivo; no botão ao lado, o porquê aparece ao clicar e some quando a seleção muda
   const [avisoReneg, setAvisoReneg] = useState<string | null>(null);
   useEffect(() => { setAvisoReneg(null); }, [selecionados]);
+  const motivoReneg = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
   function renegociar() {
-    const motivo = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
+    const motivo = motivoReneg;
     if (motivo) { setAvisoReneg(listaEscolhidas.length ? motivo : "Selecione as contas que vão para a renegociação."); return; }
     setRenegociando(true);
   }
   // NF-e em lote (PR3b): quem tem Financeiro › Emitir NF-e; só a receita original (não a parcela) e não cancelada
   const podeNfeLote = pode("financeiro", "emitirNfe") && !somenteLeitura;
   const [nfeLote, setNfeLote] = useState<{ tipo: "RECEITA"; id: string }[] | null>(null);
+  const aptasNfe = selecionadas.filter((c) => c.status !== "CANCELADO" && !c.lancamentoId);
+  const motivoNfe = aptasNfe.length ? null : selecionadas.length ? "Parcelas e contas canceladas não levam NF-e. Use a receita original." : "Selecione as receitas da nota.";
   function emitirNfeLote() {
-    const aptas = selecionadas.filter((c) => c.status !== "CANCELADO" && !c.lancamentoId);
-    if (!aptas.length) { setAvisoReneg(selecionadas.length ? "Parcelas e contas canceladas não levam NF-e. Use a receita original." : "Selecione as receitas da nota."); return; }
-    setNfeLote(aptas.map((c) => ({ tipo: "RECEITA" as const, id: c.id })));
+    if (motivoNfe) { setAvisoReneg(motivoNfe); return; }
+    setNfeLote(aptasNfe.map((c) => ({ tipo: "RECEITA" as const, id: c.id })));
   }
   const caixa = (c: ContaView) => <CheckboxSelecao id={c.id} rotulo={c.numero} data-escolher-conta={c.id} />;
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
@@ -282,17 +295,15 @@ function ContasReceberCorpo({
   const comFiltro = temFiltroAlemDoPeriodo(filtros);
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo (FIN-22); sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
+  const verTodoPeriodo = <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>;
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta encontrada" : `Nenhuma conta${noPeriodo}`}</p>
-      {!!noutroPeriodo && <p className="text-sm text-ink-muted" data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</p>}
-      {card ? (
-        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
-      ) : periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
-      )}
-      {!card && podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}
-    </div>
+    card
+    ? <SemResultado frase={VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : undefined} />
+    : comFiltro
+      ? <SemResultado busca={filtros.q} acao={periodo.tipo !== "todos" && verTodoPeriodo} />
+      : periodo.tipo !== "todos"
+        ? <SemResultado frase={`Nenhuma conta${noPeriodo}.`} texto={noutroPeriodo ? <span data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</span> : undefined} acao={<>{verTodoPeriodo}{podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}</>} />
+        : <PrimeiraVez frase="Nenhuma conta a receber lançada." acao={podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />} />
   );
 
   // Data de / até (data do lançamento, previsão): dois campos de data, na URL
@@ -302,45 +313,48 @@ function ContasReceberCorpo({
       <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
     </div>
   );
+  // Os textos das etiquetas ("Mais filtros selecionados")
+  const diaBR = (chave: string) => chave.slice(0, 10).split("-").reverse().join("/");
+  const reais = (v: string) => formatarMoeda(Number(v));
   // Mais filtros: os 12 do Conta Azul, com os nomes e na ordem dele (prints de 11/12); depois os que só o Frivo tem
   // (Aviso ao cliente e as canceladas)
   const maisFiltros: FiltroDef[] = [
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => (
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => textoEtiqueta("Cliente", clientes.find((x) => x.id === filtros.clienteId)?.nome), render: () => (
       <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
         opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
         opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
         opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
     ) },
-    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
-    { id: "forma", label: "Forma de recebimento", params: ["forma"], render: () => (
+    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+    { id: "forma", label: "Forma de recebimento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de recebimento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
       <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de recebimento" data-filtro="forma">
         <option value="">Todas</option>
         {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
-    { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_FILTRO[filtros.origem as keyof typeof ROTULO_ORIGEM_FILTRO]), render: () => (
       <select value={filtros.origem ?? ""} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} aria-label="Origem do lançamento" data-filtro="origem">
         <option value="">Todas</option>
         {ORIGENS_RECEBER.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_FILTRO[o]}</option>)}
       </select>
     ) },
-    { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
-    { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], render: () => deAte("recDe", "recAte", "Recebimento") },
-    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
+    { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de recebimento", filtros.prevDe, filtros.prevAte, diaBR), render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
+    { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], etiqueta: () => textoIntervalo("Recebimento", filtros.recDe, filtros.recAte, diaBR), render: () => deAte("recDe", "recAte", "Recebimento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", filtros.recorrencia === "SIM" ? "Sim" : "Não"), render: () => (
       <select value={filtros.recorrencia ?? ""} onChange={(e) => navegar({ recorrencia: e.target.value || null })} className={inputFiltro(filtros.recorrencia ?? "")} aria-label="Recorrência" data-filtro="recorrencia">
         <option value="">Todas</option>
         <option value="SIM">Sim</option>
         <option value="NAO">Não</option>
       </select>
     ) },
-    { id: "status", label: "Situação", params: ["status"], largo: true, render: () => (
+    { id: "status", label: "Situação", params: ["status"], etiqueta: () => textoEtiqueta("Situação", SITUACOES_FILTRO_RECEBER.filter((s) => statusChips.has(s)).map((s) => ROTULO_SITUACAO_FILTRO[s]).join(", ")), largo: true, render: () => (
       <div className="flex flex-wrap gap-1.5">
         {SITUACOES_FILTRO_RECEBER.map((s) => (
           <button key={s} type="button" data-chip-status={s} onClick={() => toggleStatus(s)} aria-pressed={statusChips.has(s)}
@@ -350,20 +364,20 @@ function ContasReceberCorpo({
         ))}
       </div>
     ) },
-    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
+    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
       <div className="flex gap-2">
         <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
         <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
       </div>
     ) },
-    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
-    { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
+    { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => textoEtiqueta("Aviso ao cliente", `vencidas há mais de ${DIAS_SEM_AVISO} dias, sem aviso`), render: () => (
       <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
-        <option value="">Todas</option>
+        <option value="">Todos</option>
         <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
       </select>
     ) },
-    { id: "boleto", label: "Boleto", params: ["boleto"], render: () => (
+    { id: "boleto", label: "Boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Boleto", filtros.boleto === BOLETO_PAGO ? "Pago no banco" : "Com problema"), render: () => (
       <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
         <option value="">Todos</option>
         <option value={BOLETO_PROBLEMA}>Com problema</option>
@@ -383,26 +397,28 @@ function ContasReceberCorpo({
       {podeRenegociar && (
         <button type="button" onClick={renegociar} className="font-semibold text-acento hover:underline" data-abrir-renegociar>Renegociar</button>
       )}
-      {podeNfeLote && n > 0 && (
+      {/* Emitir NF-e fica no fim das Ações em lote; aqui, só para quem emite a nota e não tem o lote */}
+      {podeNfeLote && !podeLote && n > 0 && (
         <button type="button" onClick={emitirNfeLote} className="font-semibold text-acento hover:underline" data-abrir-nfe-lote>Emitir NF-e</button>
       )}
       {podeLote && (selecionadas.length > 0
         ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }}
-            onRenegociar={podeRenegociar ? renegociar : undefined} onEditar={(id) => abrirComPainel(id, "editar")} />
+            onRenegociar={podeRenegociar ? renegociar : undefined} motivoRenegociar={motivoReneg} motivoNfe={motivoNfe} onEditar={(id) => abrirComPainel(id, "editar")} onEmitirNfe={podeNfeLote ? emitirNfeLote : undefined} />
         : (
           <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
             <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
           </button>
         ))}
-      {n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
+      {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
+      {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
       {avisoReneg && <span role="alert" className="text-xs text-atencao-texto" data-motivo-escolha>{avisoReneg}</span>}
     </div>
   );
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // O detalhe aberto, quando a conta está nesta página: a gaveta ganha Editar e Informar recebimento (os da linha)
@@ -411,7 +427,8 @@ function ContasReceberCorpo({
   return (
     <div className="space-y-3" data-lista-receber>
       {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
-      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
+      <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
+      {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a receber" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de empurrar a página para o lado */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
@@ -511,7 +528,7 @@ function ContasReceberCorpo({
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
-      <div className="card">
+      <div className="card print:border-0 print:shadow-none print:rounded-none">
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas",
             preferência por usuário), com a seleção na faixa de cima */}
         <div data-tabela-receber>
@@ -521,8 +538,14 @@ function ContasReceberCorpo({
               preferenciaAntiga={{ tela: TELA_TABELA_RECEBER_ANTIGA, migrar: migrarPreferenciaReceber }}
               barra={comSelecao ? barraSelecao() : null}
               barraDireita={paginas()}
-              cabecalhoPreso
+              cabecalhoPreso colunasNoCabecalho
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
+              fechoImpresso={(
+                <div className="ml-auto w-96 py-2" data-total-impresso>
+                  {abertoFiltrado != null && <LinhaDoTotal rotulo="Em aberto" valor={formatarMoeda(abertoFiltrado)} />}
+                  <ValorTotal rotulo={comFiltro ? "Total do filtro" : "Total do período"} valor={formatarMoeda(totalFiltrado)} />
+                </div>
+              )}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
@@ -547,7 +570,7 @@ function ContasReceberCorpo({
                 { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
                 { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
                 { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: contas.some((c) => !!c.anexos?.length && !!c.notificacaoEnviadaEm && temMarcaBoleto(c)) ? 188 : 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const origem = origemComLink(c);
@@ -579,11 +602,13 @@ function ContasReceberCorpo({
                     ),
                     situacao: (
                       // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
-                      <span className="inline-flex flex-wrap items-center gap-1">
+                      <span className="inline-flex max-w-full flex-wrap items-center gap-1">
                         <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                          {sv.label}
+                          {sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}
                         </span>
+                        {c.status === "PERDA" && <MarcaPerda valor={v.valorPerda ?? 0} />}
                         {recebidaEmParte(c) && <SeloParcial />}
+                        <SeloPedido pedido={c.pedidoBoleto} />
                       </span>
                     ),
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
@@ -598,13 +623,12 @@ function ContasReceberCorpo({
                     origem: <TextoOuLink texto={c.origemFiltro ? ROTULO_ORIGEM_FILTRO[c.origemFiltro] : null} />,
                     recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
                     codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
-                    // Ao lado de Ações, no máximo dois ícones: o anexo e a cobrança (o boleto ou, sem ele, o envio)
+                    // Ao lado de Ações, como no Conta Azul: o anexo, a cobrança enviada e o boleto
                     acoes: (
                       <div className="flex items-center justify-end gap-0.5" data-icones-linha>
                         <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
-                        {temMarcaBoleto(c)
-                          ? <span className="inline-flex items-center justify-center w-7 h-7"><MarcaBoleto conta={c} /></span>
-                          : !!aReceber && c.notificacaoEnviadaEm && <CobrancaEnviada em={c.notificacaoEnviadaEm} />}
+                        {!!aReceber && c.notificacaoEnviadaEm && <CobrancaEnviada em={c.notificacaoEnviadaEm} />}
+                        {temMarcaBoleto(c) && <span className="inline-flex items-center justify-center w-7 h-7"><MarcaBoleto conta={c} /></span>}
                         <AcoesComBotao>{acoes(c)}</AcoesComBotao>
                       </div>
                     ),
@@ -625,7 +649,7 @@ function ContasReceberCorpo({
             const origem = origemComLink(c);
             const v = naLista(c);
             return (
-              <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
+              <li key={c.id} className={cn("flex flex-wrap items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
                 {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -650,8 +674,9 @@ function ContasReceberCorpo({
                     </p>
                   )}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-                    <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
+                    <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                     {recebidaEmParte(c) && <SeloParcial />}
+                    <SeloPedido pedido={c.pedidoBoleto} />
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
@@ -661,7 +686,8 @@ function ContasReceberCorpo({
                     {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                   </div>
                 </button>
-                <div className="shrink-0 -mr-1">{acoes(c)}</div>
+                {/* Vencida ou vencendo hoje: Receber e Cobrar num toque; o resto continua nos três pontos */}
+                {venceuOuVenceHoje(c.dataVencimento) ? acoes(c, true) : <div className="shrink-0 -mr-1">{acoes(c)}</div>}
               </li>
             );
           })}
@@ -675,7 +701,8 @@ function ContasReceberCorpo({
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
         /></div>}
-        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
+        {/* No papel, o total já saiu junto da última linha: esta faixa abria uma folha só para ela */}
+        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5 print:hidden">
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && comStatus.length > 0 && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>
@@ -765,6 +792,18 @@ const VAZIO_CARD: Record<string, string> = {
   VENCIDO: "Nenhuma conta vencida", VENCE_HOJE: "Nenhuma conta vence hoje", A_VENCER: "Nenhuma conta a vencer",
   RECEBIDO: "Nenhuma conta recebida", PERDA: "Nenhuma perda", TOTAL: "Nenhuma conta", EM_ABERTO: "Nenhuma conta em aberto",
 };
+
+/**
+ * A conta em perda: o marcador ao lado da situação, com a explicação ao passar o mouse (como no Conta Azul). Só na
+ * tabela: o cartão do celular é um botão inteiro (não cabe outro dentro) e já escreve "Perdido R$ …".
+ */
+function MarcaPerda({ valor }: { valor: number }) {
+  return (
+    <span data-marca-perda>
+      <Dica rotulo="Perda" texto={`${formatarMoeda(valor)} registrados como perda: fora do a receber e dos totais em aberto. Se o cliente pagar, a ação é Reverter perda.`} />
+    </span>
+  );
+}
 
 /** FIN-21: algum filtro além do período (busca, card, Conta, painel "Mais filtros") */
 export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {

@@ -123,7 +123,8 @@ describe("N6: avisos de NFS-e no sino", () => {
     respostas["GET /api/alertas"] = { status: 200, corpo: ALERTAS };
     const { Header } = await import("@/components/layout/header");
     await montar(createElement(Header, { session: sessao(permissoes) }), permissoes);
-    await clicar($("button[title='Alertas']"));
+    await clicar($("[data-botao-sino]"));
+    await clicar($("[data-aba-sino=pendencias]"));
     const link = (rotulo: string) => $$("[data-sino-menu] a").find((a) => txt(a).startsWith(rotulo))?.getAttribute("href");
     return { rejeitadas: link("NFS-e com falha"), aguardando: link("NFS-e em transmissão"), autorizadas: link("NFS-e emitidas") };
   }

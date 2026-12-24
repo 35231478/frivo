@@ -39,6 +39,7 @@ import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
+import { PREFIXO_NAO_CONCLUIDA } from "@/lib/pausas/regras";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
@@ -405,7 +406,7 @@ export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string;
     await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId, canal: ctx.canal }));
   if (deItem.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, ctx.atividade.id);
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
-  if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
+  if (!count && ref.fotoId) return erro(404, "Foto não encontrada. Atualize a página.");
   return ok({ removidas: count });
 }
 
@@ -533,7 +534,7 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   const where = { atividadeId: ctx.atividade.id, ordemServicoId: ctx.atividade.ordemServico.id, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
   const foto = await prisma.osAnexo.findFirst({ where, select: { id: true, legenda: true, criadoPorId: true } });
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
-  if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada") : ok({ removidas: 0 });
+  if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada. Atualize a página.") : ok({ removidas: 0 });
   if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   // Só o id de volta: sem select, o delete devolve a linha inteira, com a foto (fotos fora do banco, parte b)
   await prisma.osAnexo.delete({ where: { id: foto.id }, select: { id: true } });
@@ -685,7 +686,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
     if (msg) return erro(400, msg);
   }
   const existente = await acharAdicional(ctx, d);
-  if (d.id && !existente) return erro(404, "Serviço adicional não encontrado.");
+  if (d.id && !existente) return erro(404, "Serviço adicional não encontrado. Atualize a página.");
   if (d.clientId && !existente) {
     const deOutro = await prisma.servicoAdicional.findUnique({ where: { clientId: d.clientId }, select: { id: true } });
     if (deOutro) return erro(409, "Este serviço adicional já foi enviado para outra atividade.");
@@ -715,7 +716,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
 /** Tira um serviço adicional lançado por engano (atividade aberta). As fotos dele vão junto. N10: pelo app, quem lançou ou o líder. */
 export async function removerAdicional(ctx: ContextoExecucao, ref: { id?: string; clientId?: string }) {
   const s = await acharAdicional(ctx, ref);
-  if (!s) return ref.id ? erro(404, "Serviço adicional não encontrado.") : ok({ removidos: 0 });
+  if (!s) return ref.id ? erro(404, "Serviço adicional não encontrado. Atualize a página.") : ok({ removidos: 0 });
   if (avaliado(s)) return erro(409, MSG_ADICIONAL_AVALIADO);
   if (!(await podeMexerNoApp(ctx, s.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   await prisma.servicoAdicional.delete({ where: { id: s.id } });
@@ -731,7 +732,7 @@ export const fotoAdicionalSchema = z.object({
 
 export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fotoAdicionalSchema>) {
   const s = await acharAdicional(ctx, { id: d.servicoId, clientId: d.servicoClientId });
-  if (!s) return erro(404, "Serviço adicional não encontrado.");
+  if (!s) return erro(404, "Serviço adicional não encontrado. Atualize a página.");
   const select = { id: true, clientId: true } as const;
   if (d.clientId) {
     const ja = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: d.clientId }, select: { ...select, servicoId: true } });
@@ -769,7 +770,7 @@ export async function removerFotoAdicional(ctx: ContextoExecucao, ref: { fotoId?
   if (foto && avaliado(foto.servico)) return erro(409, MSG_ADICIONAL_AVALIADO);
   if (foto && !(await podeMexerNoApp(ctx, foto.criadoPorId, foto.servico.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   const { count } = await prisma.servicoAdicionalFoto.deleteMany({ where: onde });
-  if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
+  if (!count && ref.fotoId) return erro(404, "Foto não encontrada. Atualize a página.");
   return ok({ removidas: count });
 }
 
@@ -791,6 +792,9 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   const iniciadaEm = momentoDaConclusao(relogio);
   const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", iniciadaEm } });
   if (count) {
+    // Retorno: o "não atendido" que o encerramento da visita anterior escreveu não vale nesta (o motivo fica na pausa e no
+    // histórico da OS). Sem isto, a OS concluía sem ninguém fazer o equipamento, e o feito saía com "precisa voltar"
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: ctx.atividade.id, feito: false, observacao: { startsWith: PREFIXO_NAO_CONCLUIDA } }, data: { observacao: null } });
     await prisma.osHistorico.create({
       data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}` },
     });
@@ -860,13 +864,19 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   }
   // A26: o recado para a próxima equipe vai junto (quem conclui escreve)
   const recado = d.recadoProxima === undefined ? undefined : normalizarRecado(d.recadoProxima);
-  await prisma.atividadeOs.update({
-    where: { id: atividade.id },
+  // Dois envios juntos (dois técnicos, ou o app e o escritório): só um conclui e grava o histórico e o que vem depois
+  const { count } = await prisma.atividadeOs.updateMany({
+    where: { id: atividade.id, status: { notIn: ["CONCLUIDA", "CANCELADA"] } },
     data: {
       status: "CONCLUIDA", concluidaEm, ...(resumo !== undefined && { resumo }),
       ...(recado !== undefined && { recadoProxima: recado, recadoProximaPorId: recado ? ctx.usuarioId : null, recadoProximaEm: recado ? toque : null }),
     },
   });
+  if (!count) {
+    const agora = await prisma.atividadeOs.findUnique({ where: { id: atividade.id }, select: { status: true } });
+    if (agora?.status !== "CONCLUIDA") return erro(409, "Atividade cancelada: não pode ser concluída.");
+    return ok({ status: "CONCLUIDA", jaEstava: true });
+  }
   // D1: concluiu pausada (esqueceu de retomar): a pausa fecha na hora da conclusão
   await fecharPausaAoConcluir(atividade.id, concluidaEm, ctx.usuarioId);
   // Projetos (O-3): na OS de obra, o custo por hora de cada pessoa fica congelado (mudar o salário depois não muda o

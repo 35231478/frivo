@@ -74,7 +74,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
     ajudaCodigo: "Número que o cliente usa para identificar a cobrança, como o pedido de compra.",
     avisoUma: "Receita criada.",
-    avisoErro: "Não foi possível criar a receita.",
+    avisoErro: "Não foi possível criar a receita. Tente de novo.",
     erroContraparte: "Selecione o cliente.",
   },
   despesa: {
@@ -96,7 +96,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
     ajudaCodigo: "Número que identifica a conta no fornecedor, como o da nota ou do pedido.",
     avisoUma: "Despesa criada.",
-    avisoErro: "Não foi possível criar a despesa.",
+    avisoErro: "Não foi possível criar a despesa. Tente de novo.",
     erroContraparte: "Selecione o fornecedor.",
   },
 };
@@ -151,7 +151,7 @@ export function corpoDoLancamento(tipo: TipoLancamento, d: DadosLancamento, extr
     ...(d.rateio && { rateio: d.rateio }),
     ...(d.repeticao && { repeticao: { ...d.repeticao, primeiroVencimento: d.vencimento } }),
   };
-  if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum };
+  if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum, ...extras };
   return { ...contraparteDaDespesa(d.contraparteId), valorTotal: d.valor, ...comum, ...extras };
 }
 
@@ -210,13 +210,14 @@ export function opcoesColaboradores(colaboradores: readonly { id: string; nome: 
 
 /**
  * O campo Obra no Editar da despesa (Projetos O-3, o custo real da obra): com o módulo e a permissão de ver obras, e só
- * na conta lançada à mão. A conta da nota, do reembolso e do colaborador não leva obra.
+ * na conta lançada à mão. A conta da nota, da compra de um pedido da obra, do
+ * reembolso e do colaborador não leva obra.
  */
 export function aceitaObraNoEditar(
-  c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }, comProjetos: boolean, podeVerObras: boolean,
+  c: { notaCompraId?: string | null; recebimentoCompra?: { pedido: { projetoId: string | null } } | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }, comProjetos: boolean, podeVerObras: boolean,
 ): boolean {
   // A mesma regra do servidor (contaAceitaObra): a da despesa de campo também não leva obra
-  return comProjetos && podeVerObras && !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
+  return comProjetos && podeVerObras && !c.notaCompraId && !c.recebimentoCompra?.pedido.projetoId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
 }
 
 /**

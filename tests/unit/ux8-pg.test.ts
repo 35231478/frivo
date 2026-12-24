@@ -27,6 +27,12 @@ vi.mock("@/lib/portal-server", async (orig) => ({
   requirePortalSession: vi.fn(async () => sessao.portal),
 }));
 
+// O Início do portal se atualiza sozinho (AtualizarSozinha usa o roteador); fora do Next não há roteador montado
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+}));
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const logar = (empresaId = "e1", permissoes: Permissoes = permissoesTotais()) => {
@@ -93,7 +99,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     logar();
     const r = await chamar("ordens", "POST", {}, {
       clienteId: "c1", unidadeId: "un1", descricao: "Preventiva", prioridade: "NORMAL",
-      execucao: { tecnicoIds: ["t1"], responsavelId: "t1" }, equipamentoIds: ["eqA"],
+      execucao: { tipoOsId: "to1", tecnicoIds: ["t1"], responsavelId: "t1" }, equipamentoIds: ["eqA"],
     });
     expect(r.status).toBe(201);
     osId = r.json.id;
@@ -161,13 +167,13 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     const { default: Agenda } = await import("@/app/(portal)/portal/(protegido)/agenda/page");
     let html = renderToStaticMarkup(await Agenda({}));
     expect(html).toContain("Visitas a reagendar");
-    expect(html).toContain("Visita que ficou para trás");
+    expect(html).toContain("Preventiva"); // o serviço para o cliente é o tipo de OS (obrigatório desde 23/12)
     expect(html).toContain("a reagendar");
 
     // Painel (direção A, #607): no Início, "Em andamento" responde quando o técnico vem: "A reagendar" (a data fica na Agenda)
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     html = renderToStaticMarkup(await Inicio({}));
-    expect(html).toContain("Visita que ficou para trás");
+    expect(html).toContain("Preventiva");
     expect(html).toContain("A reagendar");
 
     // Na lista de chamados, a "Agendada" mostra a data DA VISITA e o estado de que ficou para trás

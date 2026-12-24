@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Eye, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,16 +10,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { useSearchParams } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
+import { avisoKmMenor, lerKm, textoKm } from "@/lib/veiculos/hodometro";
+import { Input } from "@/components/ui/input";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PAGINA_CHECKLISTS, PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Linha {
   id: string; status: string; criadoEm: string; editadoEm: string | null; inativadoEm: string | null; veiculoId: string;
@@ -32,6 +36,8 @@ interface Detalhe extends Omit<Linha, "totalItens" | "alertas"> {
   itens: { id: string; itemTemplateId: string; valor: string | null; foto: string | null; alerta: boolean; itemTemplate: ItemDoModelo }[];
   /** D13 — corrigido pelo colaborador no app (até o fim do dia): o que mudou */
   correcoes?: { feitoEm: string; detalhes: string }[];
+  /** A quilometragem informada no app, com a leitura anterior do veículo */
+  hodometro?: { quilometragem: number; foto: string | null; anterior: number | null } | null;
 }
 type Aba = "ativos" | "inativos";
 const ABAS: readonly { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }];
@@ -41,9 +47,9 @@ const NAVEGACAO = ["aba"] as const;
 export function filtrarChecklists<T extends { status: string; veiculo: { placa: string; modelo: string }; colaborador: { nome: string } | null; template: { nome: string } }>(
   lista: T[], busca: string, soAlertas: boolean,
 ): T[] {
-  const q = busca.trim().toLowerCase();
+  const q = semAcento(busca);
   return lista.filter((c) => (!soAlertas || c.status === "COM_ALERTAS")
-    && (!q || `${c.veiculo.placa} ${c.veiculo.modelo} ${c.colaborador?.nome ?? ""} ${c.template.nome}`.toLowerCase().includes(q)));
+    && (!q || semAcento(`${c.veiculo.placa} ${c.veiculo.modelo} ${c.colaborador?.nome ?? ""} ${c.template.nome}`).includes(q)));
 }
 
 const AJUDA = "Checklists já enviados. O checklist inativado sai da lista e das contagens, e pode ser reativado na aba Inativos.";
@@ -116,7 +122,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       if (soAlertas) p.set("alertas", "1");
       if (limite !== PAGINA_CHECKLISTS) p.set("limite", String(limite));
       const res = await fetch(`/api/checklists?${p}`, { cache: "no-store" });
-      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists.")); setLista([]); setTotal(null); return; }
+      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists. Tente de novo.")); setLista([]); setTotal(null); return; }
       const d = await res.json();
       const linhas = Array.isArray(d) ? d : [];
       setLista(linhas);
@@ -147,7 +153,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "DELETE" });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist inativado. Está na aba Inativos.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -157,7 +163,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist reativado.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -188,7 +194,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     { id: "modelo", titulo: "Modelo de checklist", minimo: 160, classe: "truncate", oculta: !!veiculoId },
     veiculoId ? { id: "colaborador", titulo: "Colaborador", minimo: 140, classe: "truncate" } : { id: "colaborador", titulo: "Colaborador", largura: 150, classe: "truncate" },
     ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 150 }]),
-    { id: "status", titulo: "Status", largura: 116 },
+    { id: "status", titulo: "Situação", largura: 116 },
     ...(aba === "inativos" ? [{ id: "inativado", titulo: "Inativado em", largura: 190, classe: "truncate" }] : []),
     { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 104, alinhar: "direita" as const, classe: "py-0.5" },
   ];
@@ -208,9 +214,11 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       </div>
 
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        {erroLista && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
-        {lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
-          <ListaVazia mensagem={q || soAlertas ? "Nenhum checklist encontrado" : aba === "inativos" ? "Nenhum checklist inativo" : "Nenhum checklist preenchido"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+        {erroLista && !!lista?.length && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
+        {erroLista && !lista?.length ? <ErroAoCarregar oque="os checklists" motivo={erroLista} onTentar={() => void carregar(aba)} data-erro-checklists /> : lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
+          q || soAlertas
+            ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setAlertas(""); }} />
+            : <PrimeiraVez frase={aba === "inativos" ? "Nenhum checklist inativo." : "Nenhum checklist preenchido."} texto={aba === "inativos" ? undefined : "O checklist é preenchido no app do colaborador."} />
         ) : (
           <>
             <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>
@@ -273,6 +281,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
   const [respostas, setRespostas] = useState<Record<string, RespostaDoItem>>({});
   const [observacao, setObservacao] = useState("");
   const [colaboradorId, setColaboradorId] = useState("");
+  const [quilometragem, setQuilometragem] = useState("");
   const [salvando, setSalvando] = useState(false);
   const id = aberto?.id ?? null;
   // Fechando, a gaveta sai de cena com o que mostrava (sem piscar o esqueleto nem trocar de modo)
@@ -288,12 +297,13 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
       try {
         const res = await fetch(`/api/checklists/${id}`, { cache: "no-store" });
         if (!vivo) return;
-        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist.")); return; }
+        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist. Tente de novo.")); return; }
         const c: Detalhe = await res.json();
         if (!vivo) return;
         setD(c);
         setRespostas(Object.fromEntries(c.itens.map((i) => [i.itemTemplateId, { valor: i.valor, foto: i.foto }])));
         setObservacao(c.observacaoGeral ?? "");
+        setQuilometragem(c.hodometro ? c.hodometro.quilometragem.toLocaleString("pt-BR") : "");
         setColaboradorId(c.colaborador?.id ?? "");
       } catch { if (vivo) setErro("Sem conexão. Tente de novo."); }
     })();
@@ -307,11 +317,13 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
     if (!d) return;
     const falta = primeiroObrigatorioFaltando(itens, respostas);
     if (falta) { setErro(falta); return; }
+    const km = d.hodometro ? lerKm(quilometragem) : null;
+    if (d.hodometro && km === null) { setErro("Quilometragem inválida. Use só números."); return; }
     setErro(""); setSalvando(true);
     try {
       const antes = new Map(d.itens.map((i) => [i.itemTemplateId, i]));
       const corpo = {
-        colaboradorId: colaboradorId || null, observacaoGeral: observacao,
+        colaboradorId: colaboradorId || null, observacaoGeral: observacao, ...(km !== null && { quilometragem: km }),
         // a foto só vai se mudou (o que não vai, o servidor mantém)
         itens: itens.map((it) => {
           const r = respostas[it.id] ?? { valor: null, foto: null };
@@ -319,7 +331,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
         }),
       };
       const res = await fetch(`/api/checklists/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist. Tente de novo.")); return; }
       toast("Checklist atualizado.");
       onSalvo?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -350,7 +362,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               <div><dt className="text-xs text-ink-muted">Veículo</dt><dd className="text-ink">{d.veiculo.placa} · {d.veiculo.modelo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Modelo de checklist</dt><dd className="text-ink">{d.template.nome}</dd></div>
               <div><dt className="text-xs text-ink-muted">Preenchido em</dt><dd className="text-ink">{formatarDataHora(d.criadoEm)}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Status</dt><dd>{selo(d.status)}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Situação</dt><dd>{selo(d.status)}</dd></div>
               {d.editadoEm && <div className="col-span-2" data-editado><dt className="text-xs text-ink-muted">Última edição</dt><dd className="text-ink">{formatarDataHora(d.editadoEm)}{d.editadoPor ? ` · ${d.editadoPor.nome}` : ""}</dd></div>}
               {!!d.correcoes?.length && (
                 <div className="col-span-2" data-correcoes-checklist>
@@ -369,6 +381,21 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               </FormField>
             ) : (
               <div className="text-sm"><p className="text-xs text-ink-muted">Colaborador</p><p className="text-ink">{d.colaborador?.nome ?? "Sem colaborador"}</p></div>
+            )}
+
+            {d.hodometro && (
+              <div className="space-y-2 text-sm" data-hodometro-checklist>
+                {editando ? (
+                  <FormField label="Quilometragem"><Input value={quilometragem} onChange={(e) => setQuilometragem(e.target.value)} inputMode="numeric" maxLength={12} /></FormField>
+                ) : (
+                  <div><p className="text-xs text-ink-muted">Quilometragem</p><p className="text-ink tabular-nums">{textoKm(d.hodometro.quilometragem)}</p></div>
+                )}
+                {avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior) && (
+                  <p className="text-xs text-atencao-texto" data-hodometro-aviso>{avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior)}</p>
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {d.hodometro.foto && <img src={d.hodometro.foto} alt="Foto do painel" className="w-28 h-28 rounded-lg object-cover border border-surface-border" />}
+              </div>
             )}
 
             <ItensChecklist

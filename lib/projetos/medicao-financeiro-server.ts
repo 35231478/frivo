@@ -9,6 +9,7 @@
  *  - a RETENÇÃO retida nas medições é liberada numa conta a receber própria;
  *  - os números da obra (medido, a medir, faturado, recebido, retido) para a aba, o Resumo e a lista de projetos.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -16,17 +17,18 @@ import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { reais } from "@/lib/projetos/planilha";
 import { documentosDaCobranca, type Divisao, type Faturamento } from "@/lib/projetos/recebimento";
-import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/recebimento-server";
+import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/conta-prevista-server";
 import {
   descricaoContaMedicao, retem, SITUACOES_QUE_RETEM, descricaoContaRetencao, podeFaturarMedicao, retencaoALiberar, tituloMedicao, vencimentoDaMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 export interface Quem { usuarioId: string | null; usuarioNome: string }
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dataBR = (s: string) => s.split("-").reverse().join("/");
 
@@ -49,7 +51,11 @@ const forma = (o: { faturamento: string; divisaoTipo: string | null; divisaoMate
  * A medição APROVADA vira conta(s) a receber e fica FATURADA (na mesma transação de quem aprovou). As contas levam a
  * obra, a medição e o documento (materiais ou serviços); o vencimento é o dia da aprovação mais os dias da obra.
  */
-export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
+export function faturarMedicao(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => faturarMedicaoSemTrava(tx, empresaId, medicaoId, quem, agora));
+}
+
+async function faturarMedicaoSemTrava(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
   const m = await tx.projetoMedicao.findFirst({
     where: { id: medicaoId, empresaId },
     select: {
@@ -58,7 +64,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
       contas: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true } },
     },
   });
-  if (!m) throw new ErroProjeto(null, "Medição não encontrada.", 404);
+  if (!m) throw new ErroProjeto(null, "Medição não encontrada. Atualize a página.", 404);
   if (!podeFaturarMedicao(m.situacao) || m.contas.length) throw new ErroProjeto(null, MSG_NAO_FATURA, 409);
   const o = m.projeto;
   const valor = Number(m.valorLiquido);
@@ -69,14 +75,17 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
     await eventoMedicao(tx, empresaId, m.id, quem, "Recebida", "Nada a faturar: o desconto da entrada cobriu a medição.");
     return { contas: [] as { id: string; numero: string; valor: number; documento: string | null }[], vencimento: null };
   }
-  const vencimento = vencimentoDaMedicao(chaveDiaBR(m.aprovadaEm ?? agora), o.medicaoDiasVencimento);
+  // D-36 (decisão de 23/12): a receita entra na DRE no mês da APROVAÇÃO; o vencimento só diz quando se recebe
+  const aprovacao = chaveDiaBR(m.aprovadaEm ?? agora);
+  const vencimento = vencimentoDaMedicao(aprovacao, o.medicaoDiasVencimento);
   const docs = documentosDaCobranca(valor, forma(o), o.valorFechado === null ? null : Number(o.valorFechado));
+  await exigirMesAberto(tx, empresaId, [aprovacao]);
   const contas: { id: string; numero: string; valor: number; documento: string | null }[] = [];
   for (const d of docs) {
     const numero = await proximoNumeroContaReceber(empresaId, tx);
     const c = await tx.contaReceber.create({
       data: {
-        empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento),
+        empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento), dataCompetencia: paraData(aprovacao),
         descricao: descricaoContaMedicao(m.numero, d.documento, o), projetoId: m.projetoId, projetoMedicaoId: m.id, projetoDocumento: d.documento,
         categoriaId: await categoriaPadraoId(tx, empresaId, "OBRA"),
       },
@@ -96,7 +105,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
 export async function faturarAprovada(empresaId: string, projetoId: string, medicaoId: string, quem: Quem) {
   return prisma.$transaction(async (tx) => {
     const m = await tx.projetoMedicao.findFirst({ where: { id: medicaoId, projetoId, empresaId }, select: { id: true, projeto: { select: { ativo: true } } } });
-    if (!m) throw new ErroProjeto(null, "Medição não encontrada.", 404);
+    if (!m) throw new ErroProjeto(null, "Medição não encontrada. Atualize a página.", 404);
     if (!m.projeto.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
     return faturarMedicao(tx, empresaId, medicaoId, quem);
@@ -110,7 +119,11 @@ export async function faturarAprovada(empresaId: string, projetoId: string, medi
  * recebimento parcial, boleto vivo, nota fiscal, parcelada, renegociada, em perda) recusa o cancelamento. A retenção
  * dela que já foi liberada em conta também recusa (o liberado passaria do retido).
  */
-export async function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
+export function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => desfazerContasDaMedicaoSemTrava(tx, empresaId, medicaoId, motivo, quem));
+}
+
+async function desfazerContasDaMedicaoSemTrava(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
   const m = await tx.projetoMedicao.findFirst({
     where: { id: medicaoId, empresaId },
     select: { numero: true, projetoId: true, retencaoValor: true, situacao: true, contas: { where: { empresaId }, select: SELECT_CONTA } },
@@ -143,7 +156,11 @@ export async function retencaoDaObra(db: Db, empresaId: string, projetoId: strin
 }
 
 /** Libera o retido que ainda não virou conta: conta(s) a receber da retenção, na divisão da obra, no vencimento escolhido */
-export async function liberarRetencao(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
+export function liberarRetencao(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => liberarRetencaoSemTrava(empresaId, projetoId, vencimento, quem));
+}
+
+async function liberarRetencaoSemTrava(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
     const o = await tx.projeto.findFirst({
@@ -156,6 +173,7 @@ export async function liberarRetencao(empresaId: string, projetoId: string, venc
     const valor = retencaoALiberar(retido, liberado);
     if (valor <= 0) throw new ErroProjeto(null, MSG_SEM_RETENCAO, 409);
     const docs = documentosDaCobranca(valor, forma(o), o.valorFechado === null ? null : Number(o.valorFechado));
+    await exigirMesAberto(tx, empresaId, [vencimento]);
     const numeros: string[] = [];
     for (const d of docs) {
       const numero = await proximoNumeroContaReceber(empresaId, tx);
@@ -191,29 +209,31 @@ export async function financeiroDasObras(empresaId: string, ids: readonly string
   const out = new Map<string, FinanceiroMedicoes>();
   if (!ids.length) return out;
   const lista = [...ids];
-  const [medicoes, itens, etapas, recebimentos, liberadas] = await Promise.all([
+  const daObra: Prisma.ContaReceberWhereInput = {
+    OR: [
+      { projetoId: { in: lista }, OR: [{ projetoMedicaoId: { not: null } }, { projetoRetencao: true }] },
+      { lancamento: { projetoId: { in: lista }, OR: [{ projetoMedicaoId: { not: null } }, { projetoRetencao: true }] } },
+    ],
+  };
+  const [medicoes, itens, etapas, recebimentos, liberadas, renegociadas] = await Promise.all([
     prisma.projetoMedicao.findMany({ where: { empresaId, projetoId: { in: lista }, situacao: { not: "CANCELADA" } }, select: { projetoId: true, numero: true, base: true, situacao: true, valorBruto: true, valorLiquido: true, retencaoValor: true }, orderBy: { numero: "asc" } }),
     prisma.projetoItem.findMany({ where: { empresaId, projetoId: { in: lista }, planilha: "CONTRATO" }, select: { projetoId: true, quantidade: true, valorUnitario: true } }),
     prisma.projetoEtapa.findMany({ where: { empresaId, projetoId: { in: lista }, valor: { gt: 0 } }, select: { projetoId: true, valor: true } }),
     prisma.contaReceberRecebimento.findMany({
-      where: {
-        empresaId, estornadoEm: null,
-        contaReceber: {
-          OR: [
-            { projetoId: { in: lista }, OR: [{ projetoMedicaoId: { not: null } }, { projetoRetencao: true }] },
-            { lancamento: { projetoId: { in: lista }, OR: [{ projetoMedicaoId: { not: null } }, { projetoRetencao: true }] } },
-          ],
-        },
-      },
+      where: { empresaId, estornadoEm: null, contaReceber: daObra },
       select: { valor: true, contaReceber: { select: { projetoId: true, lancamento: { select: { projetoId: true } } } } },
     }),
     prisma.contaReceber.groupBy({ by: ["projetoId"], where: { empresaId, projetoId: { in: lista }, projetoRetencao: true, lancamentoId: null, excluidaEm: null, status: { not: "CANCELADO" } }, _sum: { valor: true } }),
+    // Caçada 29ª volta: o dinheiro da conta renegociada entra na conta nova, que não é da obra
+    prisma.contaReceber.findMany({ where: { AND: [{ empresaId, status: "RENEGOCIADO", excluidaEm: null }, daObra] }, select: { id: true, status: true, projetoId: true, lancamento: { select: { projetoId: true } } } }),
   ]);
+  const pelaRenegociacao = await recebidoPelaRenegociacao(prisma, empresaId, renegociadas);
   const soma = (m: Map<string, number>, k: string, v: number) => m.set(k, r2((m.get(k) ?? 0) + v));
   const planilha = new Map<string, number>(), valorEtapas = new Map<string, number>(), recebido = new Map<string, number>();
   for (const i of itens) soma(planilha, i.projetoId, r2(Number(i.quantidade) * Number(i.valorUnitario)));
   for (const e of etapas) soma(valorEtapas, e.projetoId, Number(e.valor));
   for (const r of recebimentos) { const p = r.contaReceber.projetoId ?? r.contaReceber.lancamento?.projetoId; if (p) soma(recebido, p, Number(r.valor)); }
+  for (const c of renegociadas) { const p = c.projetoId ?? c.lancamento?.projetoId; if (p) soma(recebido, p, pelaRenegociacao.get(c.id)?.recebido ?? 0); }
   for (const id of lista) {
     const ms = medicoes.filter((m) => m.projetoId === id);
     const base = ms[0]?.base ?? ((planilha.get(id) ?? 0) > 0 ? "PLANILHA" : "ETAPAS");
@@ -237,14 +257,15 @@ export async function contasDasMedicoes(empresaId: string, medicaoIds: readonly 
     where: { empresaId, projetoMedicaoId: { in: [...medicaoIds] }, excluidaEm: null },
     orderBy: [{ criadoEm: "asc" }, { numero: "asc" }],
     select: { id: true, numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, projetoDocumento: true, projetoMedicaoId: true,
-      parcelas: { where: { excluidaEm: null }, select: { valorRecebido: true } } },
+      parcelas: { where: { excluidaEm: null }, select: { id: true, status: true, valorRecebido: true } } },
   });
+  const renegociado = await recebidoPelaRenegociacao(prisma, empresaId, contas.flatMap((c) => [c, ...c.parcelas]));
   const out = new Map<string, ContaDaMedicao[]>();
   for (const c of contas) {
     const l = out.get(c.projetoMedicaoId!) ?? [];
     l.push({
       id: c.id, numero: c.numero, status: c.status, valor: Number(c.valor), documento: c.projetoDocumento,
-      recebido: r2(Number(c.valorRecebido) + c.parcelas.reduce((s, p) => s + Number(p.valorRecebido), 0)),
+      recebido: r2([c, ...c.parcelas].reduce((s, x) => s + Number(x.valorRecebido) + (renegociado.get(x.id)?.recebido ?? 0), 0)),
       vencimento: c.dataVencimento ? c.dataVencimento.toISOString().slice(0, 10) : null,
     });
     out.set(c.projetoMedicaoId!, l);

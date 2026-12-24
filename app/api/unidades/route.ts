@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { idsManter } from "@/lib/cadastros/manter";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
+import { registrarAlteracaoLocal } from "@/lib/localizacoes/alteracoes-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { unidadeSchema } from "@/lib/validations";
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   const cliente = await prisma.cliente.findFirst({
     where: { id: parsed.data.clienteId, empresaId },
   });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   // Locais (07/12): o contato responsável é um contato ativo deste cliente
   if (parsed.data.contatoResponsavelId && !(await contatoDoCliente(parsed.data.contatoResponsavelId, cliente.id, empresaId)))
     return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
@@ -60,6 +61,8 @@ export async function POST(req: NextRequest) {
   const unidade = await prisma.unidade.create({
     data: { ...(await comCodigoIbge(parsed.data)), empresaId },
   });
+
+  await registrarAlteracaoLocal(unidade.id, "CRIADO", session.user!, null, unidade);
 
   return NextResponse.json(unidade, { status: 201 });
 }

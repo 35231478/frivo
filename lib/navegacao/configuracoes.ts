@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
+import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Ruler, Shapes, Smartphone, Warehouse, BadgeCheck } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -152,7 +152,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
           // 22/12: "Preferências" virou três cartões, cada um com o nome do que muda (o id antigo segue nas regras da OS)
           { id: "preferencias", href: "/configuracoes", icone: ClipboardList, label: "Regras da OS", dica: "Andamento ao vivo, avaliação do cliente, materiais e equipamentos previstos", termos: ["preferências", "prestação de contas", "previstos", "estrelas"] },
-          { id: "materiais-campo", href: "/configuracoes", icone: Truck, label: "Conferência e estoque do veículo", dica: "Conferir os materiais antes de faturar e o saldo de cada veículo", termos: ["preferências", "conferir materiais", "tolerância"] },
+          { id: "materiais-campo", href: "/configuracoes", icone: Truck, label: "Conferência e estoque", dica: "Conferir os materiais antes de faturar, o saldo de cada veículo e a saída sem estoque", termos: ["preferências", "configurar estoque", "conferir materiais", "tolerância"] },
           { id: "impressao-os", cartao: { label: "Relatório da OS", dica: "O que sai no relatório, quando ele vai ao cliente e a mensagem" }, href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", juntoDe: "impressao-os", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem", "OS concluída"] },
@@ -169,6 +169,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
+          { id: "unidades-medida", href: "/configuracoes/unidades-medida", icone: Ruler, label: "Unidades de medida", dica: "As unidades que o produto usa no estoque, na compra e na venda", termos: ["sigla", "metro", "caixa", "quilo"] },
+          { id: "locais-estoque", href: "/configuracoes/locais-estoque", icone: Warehouse, label: "Locais de estoque", dica: "Onde os produtos ficam guardados e qual é o local padrão", termos: ["almoxarifado", "depósito", "local padrão"] },
         ],
       },
       {
@@ -190,8 +192,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "classificacoes", juntoDe: "marcadores", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
-          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de material", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
+          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de produtos", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
           { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
+          { id: "marcas", href: "/configuracoes/marcas", icone: BadgeCheck, label: "Marcas", dica: "Marcas dos produtos, usadas nos filtros da lista", termos: ["fabricante"] },
         ],
       },
     ],
@@ -213,7 +216,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Financeiro",
         itens: [
           { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Planos de receita e de despesa, com grupos numerados", termos: ["plano de contas", "classificação", "categorias padrão"] },
-          { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
+          { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Receitas e despesas por obra, área ou frota", termos: ["custo"] },
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
           // Cobrança C1: a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, com o aviso dos limites legais

@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
 import { ROTULO_FALTA, ROTULO_FONTE, type ConfigPreco } from "@/lib/ia/orcamento/preco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * FRIVO IA, FASE 3 (Entrega B): a lista de materiais e serviços lida dos documentos do orçamento, no painel
@@ -28,7 +30,7 @@ const FORA = "";
 
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.");
+  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.");
   return d;
 }
 
@@ -55,12 +57,13 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
   const podeCadastrar = usePodeCriar(PRODUTO.permissao);
 
   const carregar = useCallback(async () => {
+    setErro(null);
     try {
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens`));
       setItens(d.itens ?? []);
       setResumo(d.preco ?? null);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista. Tente de novo.");
     }
   }, [orcamentoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -75,7 +78,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       setResumo(d.preco ?? null);
       setCortada(!!d.cortada);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista. Tente de novo.");
     } finally {
       setMontando(false);
     }
@@ -89,7 +92,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       }));
       setItens((prev) => (prev ?? []).map((i) => (i.id === item.id ? d.item : i)));
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }
@@ -101,7 +104,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens/deslocamento`, { method: "POST" }));
       setItens((prev) => [...(prev ?? []).filter((i) => i.id !== d.item.id), d.item]);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }
@@ -143,7 +146,8 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Lendo os documentos. Projeto grande leva alguns minutos.
         </p>
       )}
-      {erro && (
+      {erro && itens === null && <ErroAoCarregar compacto oque="a lista" motivo={erro} onTentar={() => void carregar()} />}
+      {erro && itens !== null && (
         <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert" data-erro-lista>
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {erro}
         </p>
@@ -299,11 +303,6 @@ function fmtQtd(q: number) {
   return q.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
 
-/** "1.234,5" → "1234.5"; "1.5" (teclado com ponto) → "1.5" */
-const numeroDigitado = (s: string) => {
-  const t = s.trim();
-  return t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-};
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
@@ -334,8 +333,7 @@ function CampoNumero({ rotulo, valor, desabilitado, dados, inteiro, onSalvar }: 
   const [texto, setTexto] = useState(inicial);
   useEffect(() => { setTexto(inicial); }, [inicial]);
   function salvar() {
-    const t = numeroDigitado(texto);
-    const n = t ? Number(t) : null;
+    const n = texto.trim() ? numeroDigitado(texto) ?? NaN : null;
     if (n != null && (!Number.isFinite(n) || n <= 0)) { setTexto(inicial); return; }
     const v = n == null ? null : inteiro ? Math.max(1, Math.round(n)) : Math.round(n * 100) / 100;
     if (v === valor) return;

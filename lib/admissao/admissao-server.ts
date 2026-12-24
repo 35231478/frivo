@@ -25,6 +25,7 @@
  * O contrato sai do MODELO DA EMPRESA: o sistema só preenche campos. Empresa sem modelo não assina
  * nada — nenhuma cláusula é inventada.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { temJornada, textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
@@ -38,6 +39,7 @@ import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
+import { plural } from "@/lib/texto/plural";
 import {
   CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA, MSG_CPF_CONVITE, rotulosDosDocs,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
@@ -288,7 +290,7 @@ export async function criarAdmissao(
   let colaboradorId = limpo(dados.colaboradorId);
   if (colaboradorId) {
     const t = await prisma.tecnico.findFirst({ where: { id: colaboradorId, empresaId: ator.empresaId }, select: { id: true } });
-    if (!t) throw new ErroAdmissao("Colaborador não encontrado", 404);
+    if (!t) throw new ErroAdmissao("Colaborador não encontrado. Atualize a página.", 404);
     const viva = await admissaoViva(ator.empresaId, colaboradorId);
     if (viva) {
       throw new ErroAdmissao(
@@ -343,7 +345,7 @@ export async function criarAdmissao(
 
 async function daEmpresa(empresaId: string, admissaoId: string) {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: SELECT_RH });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   return a;
 }
 
@@ -397,7 +399,7 @@ export async function reenviarConvite(
         tipo: TEMPLATE_CONVITE, para, referenciaId: a.id, referenciaTipo: "Admissao",
         variaveis: {
           colaborador_nome: a.colaborador.nome, cargo_nome: a.colaborador.cargo?.nome ?? "",
-          link_admissao: url, validade_link: `${dias} dia(s)`,
+          link_admissao: url, validade_link: plural(dias, "dia", "dias"),
         },
       });
     } catch (e) {
@@ -452,7 +454,7 @@ export async function confirmarSemEmail(
   ator: { empresaId: string; usuarioId: string }, admissaoId: string, agora: Date = new Date(),
 ): Promise<AdmissaoDoRh> {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId: ator.empresaId }, select: { id: true, situacao: true, rascunho: true, semEmailConfirmadoEm: true, colaboradorId: true } });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   if (!podeConfirmarSemEmail(a.situacao)) {
     throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[a.situacao as SituacaoAdmissao] ?? a.situacao}": não há o que confirmar.`, 409);
   }
@@ -554,13 +556,13 @@ function whereAdmissoes(empresaId: string, f: FiltroAdmissoes): Prisma.AdmissaoW
 
 /** Quantas admissões o filtro acha (auditoria 05/12, E7: o contador e as páginas contam no banco, sem corte). */
 export async function contarAdmissoes(empresaId: string, f: FiltroAdmissoes = {}): Promise<number> {
-  return prisma.admissao.count({ where: whereAdmissoes(empresaId, f) });
+  return prisma.admissao.count({ where: await ignorarAcento("Admissao", empresaId, whereAdmissoes(empresaId, f)) });
 }
 
 /** A lista do RH, da mais recente para a mais antiga (`skip`/`take` = uma página; no máximo 200 por vez). */
 export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes = {}, agora: Date = new Date()): Promise<AdmissaoDoRh[]> {
   const linhas = await prisma.admissao.findMany({
-    where: whereAdmissoes(empresaId, f), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    where: await ignorarAcento("Admissao", empresaId, whereAdmissoes(empresaId, f)), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     skip: Math.max(0, Math.floor(f.skip ?? 0)), take: Math.min(200, Math.max(1, f.take ?? 100)), select: SELECT_RH,
   });
   const cfg = await configDaEmpresa(empresaId);
@@ -595,7 +597,7 @@ export interface ProgressoAdmissao {
 
 export async function progressoDaAdmissao(empresaId: string, admissaoId: string, agora: Date = new Date()): Promise<ProgressoAdmissao> {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: { ...SELECT_RH, rascunho: true } });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   const cfg = await configDaEmpresa(empresaId);
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const linhas = await documentosDa(a.colaborador.id, cfg.documentos);
@@ -854,7 +856,7 @@ export async function enviarCodigoEmail(
     // O código não saiu (modelo inativo, falha do provedor): marca a tentativa — sem hash e com a data — para a
     // conclusão não cobrar um código que nunca chegou (o candidato ficaria preso). Um envio que dá certo apaga a marca.
     await prisma.admissao.update({ where: { id: a.id }, data: { emailCodigoHash: null, emailCodigoExpiraEm: agora, emailCodigoTentativas: 0 } });
-    return { enviado: false, para, expiraEm: "", erro: envio.erro ?? "Não foi possível enviar o código." };
+    return { enviado: false, para, expiraEm: "", erro: envio.erro ?? "Não foi possível enviar o código. Tente de novo." };
   }
   await prisma.admissao.update({
     where: { id: a.id },
@@ -943,7 +945,7 @@ export async function removerDocumento(token: string, documentoId: string, agora
     where: { id: documentoId, colaboradorId: a.colaborador.id, excluidoEm: null, tipo: { in: cfg.documentos.map((d) => d.id) } },
     data: { excluidoEm: agora },
   });
-  if (count !== 1) throw new ErroAdmissao("Documento não encontrado", 404);
+  if (count !== 1) throw new ErroAdmissao("Documento não encontrado. Atualize a página.", 404);
 }
 
 /* ───────── concluir o preenchimento ───────── */
@@ -1092,7 +1094,7 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
       empresa: { select: SELECT_EMPRESA_EMAIL },
     },
   });
-  if (!a) return { ok: false, erro: "Admissão não encontrada" };
+  if (!a) return { ok: false, erro: "Admissão não encontrada. Atualize a página." };
   if (a.criadoPor && !a.criadoPor.ativo) return { ok: false, erro: "Quem gerou o convite não tem mais acesso ao sistema" };
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };

@@ -129,14 +129,20 @@ export async function buscarNfeDestinadas(
   }
 }
 
+/** De onde a fila das pendentes começa hoje: um bloco por dia, dando a volta */
+export const inicioDaFila = (total: number, agora: Date) =>
+  (Math.floor(agora.getTime() / 86_400_000) % Math.max(1, Math.ceil(total / MAX_PENDENTES_POR_BUSCA))) * MAX_PENDENTES_POR_BUSCA;
+
 /**
  * As pendências das NF-e já gravadas: o XML completo que ainda não chegou e a resposta da SEFAZ às manifestações
  * enviadas. Poucas por busca (as mais antigas primeiro).
  */
-export async function completarPendentesNfe(empresaId: string, cnpj: string, c: Contagem) {
+export async function completarPendentesNfe(empresaId: string, cnpj: string, c: Contagem, agora = new Date()) {
+  // A fila anda a cada dia: as antigas cujo XML nunca chega não podem segurar as novas
+  const ondeSemXml = { empresaId, tipo: "NFE", xmlCompleto: false, situacaoFiscal: "AUTORIZADA" };
   const semXml = await prisma.notaRecebida.findMany({
-    where: { empresaId, tipo: "NFE", xmlCompleto: false, situacaoFiscal: "AUTORIZADA" },
-    orderBy: { recebidaEm: "asc" }, take: MAX_PENDENTES_POR_BUSCA,
+    where: ondeSemXml, orderBy: [{ recebidaEm: "asc" }, { id: "asc" }],
+    skip: inicioDaFila(await prisma.notaRecebida.count({ where: ondeSemXml }), agora), take: MAX_PENDENTES_POR_BUSCA,
     select: { id: true, chave: true, ambiente: true, contaPagarId: true, notaCompraId: true },
   });
   for (const n of semXml) {
@@ -179,7 +185,7 @@ export async function manifestar(empresaId: string, notaId: string, operacao: Ma
     where: { id: notaId, empresaId },
     select: { id: true, tipo: true, chave: true, ambiente: true, situacaoFiscal: true, dataEmissao: true, manifestacao: true, manifestacaoSituacao: true },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   const motivo = motivoNaoManifestar({ ...n, cancelada: n.situacaoFiscal === "CANCELADA" });
   if (motivo) throw new ErroRecebidas(motivo, 409);
   const just = operacao === "NAO_REALIZADA" ? (justificativa ?? "").trim() : null;

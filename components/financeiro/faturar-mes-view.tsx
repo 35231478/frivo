@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, FileCheck2, Receipt } from "lucide-react";
+import { ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
@@ -18,10 +18,11 @@ import { Paginacao } from "@/components/listagem/listagem-ui";
 import { plural } from "@/lib/texto/plural";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import {
-  chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
+  abrirAFaturar, chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
   selecaoDaPagina, totaisDeTudo, totaisDoCliente, totaisGerais,
   type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
 } from "@/lib/faturamento/faturar-mes";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const ROTULO_TIPO: Record<LinhaAFaturar["tipo"], string> = { contrato: "Contrato", os: "OS", orcamento: "Orçamento" };
 
@@ -39,6 +40,12 @@ function Caixa({ marcada, parcial = false, desabilitada = false, onChange, rotul
   );
 }
 
+/** No celular a coluna Retenções não cabe: quando há retenção, ela vai para baixo do valor */
+function RetencaoNoCelular({ valor }: { valor: number }) {
+  if (!(valor > 0)) return null;
+  return <span className="md:hidden block whitespace-normal text-[11px] font-normal text-ink-muted" data-retencao-celular>Retenções {formatarMoeda(valor)}</span>;
+}
+
 function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFaturar; marcada: boolean; habilitada: boolean; alternar: () => void }) {
   const ativa = marcada && habilitada;
   return (
@@ -46,21 +53,25 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
       <td className={cn("py-2.5 pr-3 w-10", linha.dentroDe ? "pl-10" : "pl-4")}>
         <Caixa marcada={ativa} desabilitada={!habilitada} onChange={alternar} rotulo={`${linha.titulo}: cobrar nesta fatura`} />
       </td>
-      {/* Celular: sem a coluna do tipo (ele vai para baixo do título) e os valores sem largura fixa, para a linha caber */}
+      {/* Celular: sem as colunas do tipo e das retenções (vão para baixo do título e do valor) e os valores sem largura fixa,
+          para a linha caber mesmo com o aviso do bloqueio */}
       <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
       <td className="py-2.5 pr-3">
         <span className="md:hidden block text-[11px] text-ink-muted" data-tipo-celular>{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</span>
         <Link href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</Link>
         {linha.detalhe && <span className="text-ink-muted"> · {linha.detalhe}</span>}
         {linha.bloqueio && (
-          <span className="ml-2 inline-flex align-middle" data-bloqueio>
+          <span className="md:ml-2 inline-flex align-middle" data-bloqueio>
             <StatusPill tom="atencao" tamanho="sm">Não pode ser cobrada agora</StatusPill>
             <Dica rotulo="Por quê" texto={linha.bloqueio} />
           </span>
         )}
       </td>
-      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
-      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">{formatarMoeda(linha.valor)}</td>
+      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap max-md:hidden">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
+      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">
+        {formatarMoeda(linha.valor)}
+        <RetencaoNoCelular valor={linha.retencoes} />
+      </td>
     </tr>
   );
 }
@@ -111,7 +122,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             {/* O nome do cliente ocupa o tipo e o título; no celular, sem a coluna do tipo, só o título */}
             <th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan={2}>{nome}</th>
             <th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">{nome}</th>
-            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted">Retenções</th>
+            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted max-md:hidden">Retenções</th>
             <th className="py-3 pr-4 md:w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
           </tr>
         </thead>
@@ -125,8 +136,11 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             <td />
             <td colSpan={2} className="py-2.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>{resumoTexto}</td>
             <td className="py-2.5 pr-3 text-xs text-ink-muted md:hidden">{resumoTexto}</td>
-            <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
-            <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>{formatarMoeda(t.bruto)}</td>
+            <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted max-md:hidden">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
+            <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>
+              {formatarMoeda(t.bruto)}
+              <RetencaoNoCelular valor={t.retencoes} />
+            </td>
           </tr>
         </tfoot>
       </table>
@@ -146,11 +160,11 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
   return (
     <Modal aberto onFechar={onFechar} titulo="Faturas geradas" tamanho="xl">
       <div className="space-y-5 text-sm" data-resumo-faturar>
-        <p className="text-ink" data-resumo-total>
-          {faturas.length
-            ? <>{plural(faturas.length, "fatura gerada", "faturas geradas")}, total de <strong>{formatarMoeda(resumo.total)}</strong>.</>
-            : "Nenhuma fatura gerada."}
-        </p>
+        {faturas.length ? (
+          <p className="text-ink" data-resumo-total>
+            {plural(faturas.length, "fatura gerada", "faturas geradas")}, total de <strong>{formatarMoeda(resumo.total)}</strong>.
+          </p>
+        ) : <PrimeiraVez compacto frase="Nenhuma fatura gerada." />}
         {faturas.length > 0 && (
           <table className="w-full">
             <thead>
@@ -197,7 +211,16 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
 /** "1.248 clientes": a contagem com o ponto de milhar (a tela em páginas mostra o total de todas) */
 const qtd = (n: number, um: string, varios: string) => plural(n, um, varios).replace(/^\d+/, n.toLocaleString("pt-BR"));
 
-export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; /** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */ notaJunto?: boolean }) {
+/** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */
+interface OpcoesFaturar { notaJunto?: boolean }
+
+/** A página manda os dados compactos (lib/faturamento/faturar-mes › compactarAFaturar); a tela é a de sempre */
+export function FaturarMesTela({ compacto, ...opcoes }: { compacto: string } & OpcoesFaturar) {
+  const dados = useMemo(() => abrirAFaturar(compacto), [compacto]);
+  return <FaturarMesView dados={dados} {...opcoes} />;
+}
+
+export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar } & OpcoesFaturar) {
   const router = useRouter();
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
   // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado
@@ -247,7 +270,7 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; 
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia: chaveCompetencia(comp), clientes }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas. Tente de novo.", "erro"); return; }
       setResumo(d as ResumoFaturamento);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(false); }
   }
@@ -304,10 +327,8 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; 
       )}
 
       {dados.clientes.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-12 text-center" data-nada-a-faturar>
-          <FileCheck2 className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink">Nada a faturar em {rotuloCompetencia(comp)}</p>
-          <p className="text-sm text-ink-muted">Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura.</p>
+        <div className="card">
+          <SemResultado periodo frase={`Nada a faturar em ${rotuloCompetencia(comp)}.`} texto="Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura." data-nada-a-faturar />
         </div>
       ) : (
         daPagina.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)

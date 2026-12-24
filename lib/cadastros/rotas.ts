@@ -11,7 +11,7 @@ import { criarCadastro, editarCadastro, excluirCadastro, impactoCadastro, listar
 import { paramsDe, pediuPaginacao } from "@/lib/listagem";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { semPrecoDeVenda, usuarioVeCustoDeCompra, usuarioVePrecoDeVenda } from "@/lib/estoque/custo-acesso";
 import { EXCLUIR_SEM_USO, excluirSemUso, previaExcluir } from "@/lib/cadastros/excluir-sem-uso";
 
 /**
@@ -41,11 +41,11 @@ const json = (corpo: unknown, status = 200) => NextResponse.json(corpo, { status
 /** Sessão + permissão da ação (requisito null = basta estar logado). */
 export async function exigirCadastro(def: DefCadastro, acao: AcaoCadastro): Promise<{ sessao: Sessao } | { resposta: NextResponse }> {
   const session = (await auth()) as Sessao | null;
-  if (!session?.user) return { resposta: json({ erro: "Não autorizado" }, 401) };
+  if (!session?.user) return { resposta: json({ erro: "Sessão encerrada. Entre de novo." }, 401) };
   const req = def.permissoes[acao];
   const u = session.user;
   if (req && !req.some(([m, a]) => pode(u.permissoes as Permissoes, m, a, u.role)))
-    return { resposta: json({ erro: "Sem permissão para esta ação" }, 403) };
+    return { resposta: json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, 403) };
   // Loja de Módulos: GRAVAR um cadastro que só existe para um módulo desligado (ex.: modelos de documento
   // com Documentos do colaborador desligado) é criar coisa nova nele → 403 com o módulo. Ler continua
   // (o histórico aparece), e cadastro que também serve ao núcleo (fornecedor: "Configurações › Gerenciar")
@@ -69,11 +69,15 @@ const naoExiste = () => json({ erro: "Cadastro inexistente" }, 404);
 const recusa = (r: { erro: string; campos?: Record<string, string>; status: number }) =>
   json(r.campos && Object.keys(r.campos).length ? { erro: r.erro, campos: r.campos } : { erro: r.erro }, r.status);
 
+const COM_PRECO: readonly EntidadeCadastro[] = ["produtos", "servicos", "kits-material", "tabelas-preco"];
 /**
  * SEG-10: as colunas `soComCusto` do cadastro só saem para quem vê o custo de compra (a regra única de
  * lib/estoque/custo-acesso, a mesma do catálogo da OS). Vale para a lista, a página, o registro e a resposta da gravação.
+ * O preço de venda do catálogo segue o mesmo caminho: só vai para quem abre alguma tela que o mostra.
  */
-function conformeCusto<T>(def: DefCadastro, user: Sessao["user"], dado: T): T {
+function conformeQuemVe<T>(def: DefCadastro, user: Sessao["user"], original: T): T {
+  // Pelo JSON: o decimal do banco e a data viram o texto que a resposta já mandaria
+  const dado = COM_PRECO.includes(def.entidade) && !usuarioVePrecoDeVenda(user) ? semPrecoDeVenda(JSON.parse(JSON.stringify(original ?? null))) as T : original;
   const campos = def.soComCusto;
   if (!campos?.length || usuarioVeCustoDeCompra(user)) return dado;
   const tirar = (r: unknown) => {
@@ -118,8 +122,8 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       if (sp.get("sugestoes") === "1") return json({ sugestoes: await sugestoesCadastro(def, empresaId, f) });
       // Paginado só quando pedido (?pagina/?por): os seletores das outras telas continuam recebendo a lista
       const u = g.sessao.user;
-      if (pediuPaginacao(paramsDe(sp))) return json(conformeCusto(def, u, await listarCadastroPaginado(def, empresaId, f, paramsDe(sp))));
-      return json(conformeCusto(def, u, await listarCadastro(def, empresaId, f)));
+      if (pediuPaginacao(paramsDe(sp))) return json(conformeQuemVe(def, u, await listarCadastroPaginado(def, empresaId, f, paramsDe(sp))));
+      return json(conformeQuemVe(def, u, await listarCadastro(def, empresaId, f, sp.get("custo") === "1")));
     },
     async POST(req: NextRequest, ctx: Ctx) {
       const { def } = await resolver(ctx, fixa);
@@ -127,10 +131,10 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       const g = await exigirCadastro(def, "criar");
       if ("resposta" in g) return g.resposta;
       const corpo = await lerCorpo(req);
-      if (!corpo) return json({ erro: "Dados inválidos." }, 400);
+      if (!corpo) return json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, 400);
       const ator = atorDe(g.sessao, req);
       const r = await criarCadastro(def, ator, corpo);
-      return r.ok ? json(conformeCusto(def, g.sessao.user, r.item), 201) : recusa(r);
+      return r.ok ? json(conformeQuemVe(def, g.sessao.user, r.item), 201) : recusa(r);
     },
   };
 }
@@ -141,7 +145,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     const { def, id } = await resolver(ctx, fixa);
     if (!def || !id) return naoExiste();
     const corpo = await lerCorpo(req);
-    if (!corpo) return json({ erro: "Dados inválidos." }, 400);
+    if (!corpo) return json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, 400);
     const { ativo, ...campos } = corpo;
     if (ativo !== undefined && typeof ativo !== "boolean") return json({ erro: "ativo deve ser true ou false." }, 400);
     const temCampos = Object.keys(campos).length > 0;
@@ -160,7 +164,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     // Inativar/reativar junto com edição: a trava é conferida ANTES de gravar qualquer campo
     if (typeof ativo === "boolean" && temCampos) {
       const bruto = await obterBruto(def, ator.empresaId, id);
-      if (!bruto) return json({ erro: "Não encontrado" }, 404);
+      if (!bruto) return json({ erro: "Registro não encontrado. Atualize a página." }, 404);
       if (bruto.ativo !== ativo) {
         const bloqueio = await verificarAtivoCadastro(def.entidade, bruto as Registro, ativo, ctxDe(ator));
         if (bloqueio) return json({ erro: bloqueio }, 409);
@@ -175,7 +179,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       const r = await definirAtivoCadastro(def.entidade, id, ativo, ctxDe(ator));
       if (!r.ok) return json({ erro: r.motivo }, statusHttp(r));
     }
-    return json(conformeCusto(def, sessao!.user, await obterCadastro(def, ator.empresaId, id)));
+    return json(conformeQuemVe(def, sessao!.user, await obterCadastro(def, ator.empresaId, id)));
   }
 
   return {
@@ -185,7 +189,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "listar");
       if ("resposta" in g) return g.resposta;
       const item = await obterCadastro(def, g.sessao.user.empresaId, id);
-      return item ? json(conformeCusto(def, g.sessao.user, item)) : json({ erro: "Não encontrado" }, 404);
+      return item ? json(conformeQuemVe(def, g.sessao.user, item)) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
     PATCH: editar,
     PUT: editar,
@@ -212,7 +216,7 @@ export function rotaExcluir(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
       const p = await previaExcluir(def.entidade, id, g.sessao.user.empresaId);
-      return p ? json(p) : json({ erro: "Não encontrado" }, 404);
+      return p ? json(p) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
     async POST(_req: NextRequest, ctx: Ctx) {
       const { def, id } = await resolver(ctx, fixa);
@@ -238,7 +242,7 @@ export function rotaImpacto(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
       const impacto = await impactoCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
-      return impacto ? json(impacto) : json({ erro: "Não encontrado" }, 404);
+      return impacto ? json(impacto) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
   };
 }

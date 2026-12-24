@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, Loader2, Paperclip, X, XCircle } from "lucide-react";
+import { Loader2, Paperclip, X } from "lucide-react";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
@@ -11,16 +12,15 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { ACCEPT_ANEXO_RECEBER, erroDoArquivo, motivoAnexoRecusado } from "@/lib/financeiro/anexos-receber";
-import { camposDoEditarLote, editarContas, type CamposEditarLote, type ResultadoEditarLote } from "@/lib/financeiro/editar-lote";
+import { avisoDoEditarLote, camposDoEditarLote, editarContas, type CamposEditarLote } from "@/lib/financeiro/editar-lote";
 import type { TipoLista } from "@/lib/financeiro/acoes-lote";
-import { cn } from "@/lib/utils";
 
 const VAZIO: CamposEditarLote = { pessoaId: "", competencia: "", categoriaId: "", centroCustoId: "", observacao: "" };
 
 /**
  * "Editar" com mais de uma conta marcada (Ações em lote), como no Conta Azul: só o que for preenchido muda; o vazio
  * fica como está em cada conta. Cada conta passa pela mesma gravação do Editar dela (lib/financeiro/editar-lote), com
- * as mesmas travas: a que não aceita fica como estava e aparece com o motivo.
+ * as mesmas travas: a que não aceita fica como estava, e o aviso do canto diz quantas e o motivo.
  */
 export function EditarEmLote({ tipo, contas, onFechar }: {
   tipo: TipoLista; contas: { id: string; numero: string }[]; onFechar: (mudou: boolean) => void;
@@ -29,7 +29,6 @@ export function EditarEmLote({ tipo, contas, onFechar }: {
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [erroArquivo, setErroArquivo] = useState("");
   const [feitas, setFeitas] = useState<number | null>(null);
-  const [resultado, setResultado] = useState<ResultadoEditarLote | null>(null);
   const seletor = useRef<HTMLInputElement>(null);
   const upd = <K extends keyof CamposEditarLote>(k: K, v: CamposEditarLote[K]) => setF((x) => ({ ...x, [k]: v }));
   const enviando = feitas !== null;
@@ -45,36 +44,17 @@ export function EditarEmLote({ tipo, contas, onFechar }: {
   async function salvar() {
     setFeitas(0);
     const r = await editarContas(tipo, contas, f, arquivos, setFeitas);
-    setFeitas(null); setResultado(r);
-  }
-
-  if (resultado) {
-    const n = resultado.feitas.length, i = resultado.ignoradas.length;
-    return (
-      <div className="space-y-4" data-resultado-lote>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span className="flex items-center gap-1.5 font-semibold text-success-700" data-feitas><CheckCircle2 className="w-4 h-4" /> {n} {n === 1 ? "editada" : "editadas"}</span>
-          <span className={cn("flex items-center gap-1.5 font-semibold", i ? "text-atencao-texto" : "text-ink-muted")} data-ignoradas-n><XCircle className="w-4 h-4" /> {i} com aviso</span>
-        </div>
-        {i > 0 && (
-          <ul className="rounded-lg border border-surface-border divide-y divide-surface-border max-h-56 overflow-y-auto" data-ignoradas>
-            {resultado.ignoradas.map((x) => (
-              <li key={x.id} className="px-3 py-1.5 text-sm flex flex-wrap gap-x-2" data-ignorada={x.id}>
-                <span className="font-mono text-xs text-ink-muted pt-0.5">{x.numero}</span> <span className="text-ink flex-1 min-w-0">{x.motivo}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex justify-end"><Button onClick={() => onFechar(resultado.mudou)} data-fechar-lote>Fechar</Button></div>
-      </div>
-    );
+    setFeitas(null);
+    const a = avisoDoEditarLote(r);
+    toast(a.texto, a.tipo, undefined, a.temIgnoradas ? 9000 : undefined);
+    onFechar(r.mudou);
   }
 
   return (
     <div className="space-y-4" data-form-lote="editar">
       <p className="text-sm text-ink-muted">
         Só o que for preenchido muda.{" "}
-        <Dica rotulo="Editar em lote" texto="O campo vazio fica como está em cada conta. Valem as travas do Editar: a conta que não aceita a mudança fica como estava e aparece com o motivo." />
+        <Dica rotulo="Editar em lote" texto="O campo vazio fica como está em cada conta. Valem as travas do Editar: a conta que não aceita a mudança fica como estava, com o motivo no aviso." />
       </p>
       <FormGrid>
         <FormField label={tipo === "receber" ? "Cliente" : "Fornecedor"}>

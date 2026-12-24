@@ -1,8 +1,7 @@
 /**
- * Decisão D19 (auditoria 05/12, E12): o lugar das equipes é a gaveta "Equipes" da tela de Colaboradores
- * (`/colaboradores?equipes=1`). O endereço antigo da lista (`/equipes`) redireciona para lá e leva a busca:
- * na aba de grupos, ela vira a busca de equipe da gaveta; nas abas de campo e administrativa (listas de
- * pessoas), a busca de colaborador. `?inativas=1` abre a gaveta com as equipes inativas à mostra.
+ * A gaveta "Equipes" da tela de Colaboradores (`/colaboradores?equipes=1`) é onde se montam as equipes. A lista tem
+ * página própria em `/equipes` (comparação com o Field, linha 107); só as abas antigas de pessoas daquele endereço
+ * (campo e administrativa) seguem para Colaboradores, com a busca. `?inativas=1` abre a gaveta com as inativas à mostra.
  * A ficha (`/equipes/[id]/editar`: foto, veículos e observações) continua onde está; `/equipes/novo` leva à gaveta (EQ-07).
  */
 import { um } from "@/lib/listagem";
@@ -10,7 +9,7 @@ import { um } from "@/lib/listagem";
 /** Os parâmetros que a gaveta lê ao abrir pelo endereço (e que fechar a gaveta tira do endereço). */
 export const PARAMS_GAVETA = { abrir: "equipes", buscaEquipe: "buscaEquipe", buscaPessoa: "buscaPessoa", inativas: "inativas" } as const;
 
-/** Para onde `/equipes` manda, com o que fizer sentido da busca antiga. */
+/** O endereço da gaveta, com o que fizer sentido da busca. */
 export function enderecoDaGaveta(sp: Record<string, string | string[] | undefined>): string {
   const q = um(sp.q).trim();
   const pessoas = sp.aba === "campo" || sp.aba === "administrativa";

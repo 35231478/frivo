@@ -112,7 +112,7 @@ async function criarOs(tx: Tx, o: Obra, novas: OsPlanejada[], ator: AtorObra): P
     const quando = meioDia(n.dia);
     const os = await tx.ordemServico.create({
       data: {
-        empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId,
+        empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId, tipoOsId: e.tipoOsId,
         status: "AGENDADA", origem: "MANUAL", prioridade: "NORMAL", descricao: descricaoDaOs(e.nome, o),
         previsaoConclusao: quando, prazoExecucao: paraData(n.prazo),
         atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: naHora(n.dia, horaPadrao), semHorario: false, ...executor } },
@@ -138,7 +138,7 @@ export async function gerarOs(projetoId: string, ator: AtorObra, d: { etapas: Aj
     await travar(tx, projetoId);
     const o = await obraOuErro(tx, ator.empresaId, projetoId);
     const pedidas = new Map(d.etapas.map((a) => [a.id, a]));
-    if (d.etapas.some((a) => !o.etapasGerar.some((e) => e.id === a.id))) throw new ErroProjeto(null, "Etapa não encontrada.", 404);
+    if (d.etapas.some((a) => !o.etapasGerar.some((e) => e.id === a.id))) throw new ErroProjeto(null, "Etapa não encontrada. Atualize a página.", 404);
     // A prévia já com os ajustes da tela
     const etapas = o.etapasGerar.filter((e) => pedidas.has(e.id)).map((e) => ({ ...e, ...pedidas.get(e.id)! }));
     const dias: DiasDaObra = { incluiSabado: d.incluiSabado, incluiDomingo: d.incluiDomingo };
@@ -261,7 +261,7 @@ export async function vincularOs(projetoId: string, ator: AtorObra, d: { numero:
   if (!os) throw new ErroProjeto("numero", MSG_OS_NAO_ENCONTRADA, 404);
   if (os.clienteId !== o.clienteId) throw new ErroProjeto("numero", MSG_OS_OUTRO_CLIENTE);
   if (os.projetoVinculo) throw new ErroProjeto("numero", MSG_OS_EM_OUTRA_OBRA(os.projetoVinculo.projeto.numero), 409);
-  if (d.etapaId && !o.etapasGerar.some((e) => e.id === d.etapaId)) throw new ErroProjeto("etapaId", "Etapa não encontrada.", 404);
+  if (d.etapaId && !o.etapasGerar.some((e) => e.id === d.etapaId)) throw new ErroProjeto("etapaId", "Etapa não encontrada. Atualize a página.", 404);
   const etapa = o.etapasGerar.find((e) => e.id === d.etapaId)?.nome ?? null;
   await prisma.$transaction(async (tx) => {
     await tx.projetoOs.create({ data: { empresaId: ator.empresaId, projetoId, etapaId: d.etapaId, ordemServicoId: os.id, origem: "VINCULADA", criadoPorId: ator.usuarioId } });

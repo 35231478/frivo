@@ -31,6 +31,8 @@ export const MOTIVO_MAX = 80;
 export const MSG_MOTIVO_OBRIGATORIO = "Escolha o motivo da pausa.";
 export const MSG_TEXTO_OBRIGATORIO = "Escreva o motivo (pelo menos 3 letras).";
 export const MSG_JA_PAUSADA = "A atividade já está pausada.";
+/** Encerrar a visita quando o colega (mesma OS) já tocou em Retomar */
+export const MSG_JA_RETOMADA = "OS já retomada por outro técnico. A visita continua aberta.";
 export const MSG_NAO_PAUSADA = "A atividade não está pausada.";
 export const MSG_NAO_EM_ANDAMENTO = "Só a atividade em andamento pode ser pausada. Toque em “Cheguei” antes.";
 export const MSG_SO_IMPEDIMENTO = "Só uma pausa por impedimento encerra a visita como não concluída.";
@@ -90,13 +92,13 @@ export function duracaoCurta(msTotal: number): string {
 }
 
 /**
- * "Pausada — Falta de peça/material — há 2 h" (o que o escritório e o técnico leem). Sem o relógio (`agora` nulo:
- * a tela que nasce no servidor, antes de montar no navegador), só "Pausada — motivo" (QA-09: components/os/texto-pausada).
+ * "Pausada: Falta de peça/material, há 2 h" (o que o escritório e o técnico leem). Sem o relógio (`agora` nulo:
+ * a tela que nasce no servidor, antes de montar no navegador), só "Pausada: motivo" (QA-09: components/os/texto-pausada).
  */
 export function textoPausada(p: { motivo: string; inicio: Date | string }, agora: Date | string | number | null): string {
-  if (agora === null) return `Pausada — ${p.motivo}`;
+  if (agora === null) return `Pausada: ${p.motivo}`;
   const t = typeof agora === "number" ? agora : ms(agora);
-  return `Pausada — ${p.motivo} — há ${duracaoCurta(t - ms(p.inicio))}`;
+  return `Pausada: ${p.motivo}, há ${duracaoCurta(t - ms(p.inicio))}`;
 }
 
 /** A pausa aberta (fim nulo), se houver — a mais recente */
@@ -108,8 +110,16 @@ export function pausaAberta<T extends { fim: Date | string | null; inicio: Date 
 export const podeEncerrarNaoConcluida = (p: { fim: Date | string | null; impedimento: boolean } | null) => !!p && !p.fim && p.impedimento;
 
 /** O texto que vai para os equipamentos não feitos (o mesmo "não atendido" de sempre) e para o histórico da OS */
+export const PREFIXO_NAO_CONCLUIDA = "Não concluída — precisa voltar: ";
 export const textoNaoConcluida = (motivo: string, observacao?: string | null) =>
-  `Não concluída — precisa voltar: ${motivo}${observacao?.trim() ? ` (${observacao.trim()})` : ""}`;
+  `${PREFIXO_NAO_CONCLUIDA}${motivo}${observacao?.trim() ? ` (${observacao.trim()})` : ""}`;
+
+/**
+ * 23/12 (retorno): a observação do equipamento na visita de AGORA. O "não atendido" que o encerramento da visita
+ * anterior escreveu não vale na nova: com a nova data (ou já em andamento), o equipamento volta a estar por fazer.
+ */
+export const observacaoDestaVisita = (v: { feito: boolean; observacao: string | null }, a: { status: string; dataAgendada: Date | string | null }): string | null =>
+  !v.feito && v.observacao?.startsWith(PREFIXO_NAO_CONCLUIDA) && (a.status === "EM_ANDAMENTO" || (a.status === "AGENDADA" && !!a.dataAgendada)) ? null : v.observacao;
 
 type PausaCartao = { clientId: string; motivo: string; inicio: string; impedimento: boolean };
 type OpPausa = { tipo: string; atividadeId: string; em?: string | null; criadoEm: string; dados?: unknown };

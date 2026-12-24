@@ -130,10 +130,10 @@ const ITEM_GAS = {
 // E2.1: a nota 4855 não tem duplicata (à vista, na emissão)
 const A_VISTA = [{ duplicata: null, vencimento: "2026-11-19", valor: 2856, boleto: null }];
 const FIN = {
-  categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", parcelas: A_VISTA, parcelasNf: A_VISTA, valorNota: 2856,
+  categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", gerarFinanceiro: true, parcelas: A_VISTA, parcelasNf: A_VISTA, valorNota: 2856,
   pagamentosNf: [], padrao: { categoriaId: null, centroCustoId: null }, hoje: "2026-11-19",
 };
-const FIN_CORPO = { categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", parcelas: null };
+const FIN_CORPO = { categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", parcelas: null, gerarFinanceiro: true };
 const conciliacao = async (itens: (typeof ITEM_GAS | Record<string, unknown>)[] = [ITEM_GAS], extra: Record<string, unknown> = {}) => {
   const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
   await montar(createElement(ConciliacaoNota, { notaId: "n2", itens: itens as Parameters<typeof ConciliacaoNota>[0]["itens"], pedidos: [], podeLancar: true, financeiro: FIN as Parameters<typeof ConciliacaoNota>[0]["financeiro"], podePrecificar: true, ...extra }));

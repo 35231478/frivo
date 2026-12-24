@@ -5,12 +5,13 @@ import { CheckCircle2, PenLine, Send } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
+import { cn } from "@/lib/utils";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { nomeParaAceite, sugestaoParaAceite } from "@/lib/tecnico/acompanhante";
-import { aceiteNoApp, aceitesParaRefazer, MSG_ASSINATURA_JA_SUBIU, recadoDoPedido, rotuloDaOs, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
+import { aceiteNoApp, aceitesParaRefazer, MOTIVOS_SEM_ASSINATURA, MSG_ASSINATURA_JA_SUBIU, MSG_MOTIVO_RECUSA, motivoDaRecusa, RECUSA_MAX, recadoDoPedido, rotuloDaOs, textoDaRecusa, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
 import type { ExecucaoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import type { PedidoDeAceite } from "@/lib/os/aceite-server";
 
@@ -36,6 +37,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
 }) {
   const { config, estado, motor } = useTecnico();
   const [assinando, setAssinando] = useState(false);
+  const [recusando, setRecusando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [pedido, setPedido] = useState<string | null>(null);
   // g2-49: o toque com gravações ainda subindo fica esperando a fila desta OS esvaziar (a aba já aberta no toque)
@@ -101,6 +103,15 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     );
   }
 
+  // O último registro vale: o deste aparelho (ainda na fila) ou o do servidor
+  const recusa = x.recusaLocal ?? r.aceite?.recusa ?? null;
+  async function naoAssinou(motivo: string) {
+    try { await registrar([{ tipo: "aceiteRecusado", atividadeId: x.atividade.id, dados: { motivo } }]); }
+    catch { toast(MSG_SEM_ESPACO, "erro"); return; }
+    setRecusando(false);
+    toast(semSinal ? "Registro guardado no celular: sobe quando houver sinal." : "Registrado: o escritório vê o motivo na OS.");
+  }
+
   async function enviarLink() {
     if (semSinal) { toast(MSG_ACEITE_SEM_SINAL, "info"); return; }
     const aba = abaPendente(); // abre já no toque: depois de esperar o servidor, o navegador bloquearia
@@ -115,7 +126,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     try {
       const res = await fetch(`/api/ordens/${x.os.id}/aceite/enviar`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
-      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link.", "erro"); return; }
+      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link. Tente de novo.", "erro"); return; }
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
       const recado = d.whatsappUrl || d.emailEnviado
         ? recadoDoPedido({ whatsapp: !!d.whatsappUrl, emailEnviado: d.emailEnviado, emailPara: d.emailPara, erroEmail: d.erroEmail })
@@ -143,9 +154,44 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
             <Send className="w-5 h-5" aria-hidden /> {aguardandoFila ? ROTULO_ENVIANDO_GRAVACOES : enviando ? "Enviando…" : "Enviar link ao cliente"}
           </button>
         </div>
+        {recusa
+          ? <p className="text-sm text-ink break-words" data-aceite-recusado><span className="font-semibold">Cliente não assinou:</span> {textoDaRecusa(recusa)}</p>
+          : <button type="button" onClick={() => setRecusando(true)} data-aceite-recusou className="w-full min-h-[44px] text-sm font-semibold text-primary-700">Cliente não assinou</button>}
         {pedido && <p role="status" className="text-xs text-ink-muted" data-aceite-pedido>{pedido}</p>}
       </section>
       {quadro}
+      {recusando && <FolhaNaoAssinou onFechar={() => setRecusando(false)} aoRegistrar={naoAssinou} />}
     </>
+  );
+}
+
+/** "Cliente não assinou": um motivo da lista e, se precisar, o detalhe (só o detalhe também vale) */
+function FolhaNaoAssinou({ onFechar, aoRegistrar }: { onFechar: () => void; aoRegistrar: (motivo: string) => Promise<void> }) {
+  const [motivo, setMotivo] = useState<string | null>(null);
+  const [detalhe, setDetalhe] = useState("");
+  const [gravando, setGravando] = useState(false);
+  const texto = motivoDaRecusa(motivo, detalhe);
+  const pronto = texto.length >= 3;
+  return (
+    <Modal aberto folha titulo="Cliente não assinou" onFechar={onFechar}>
+      <div className="space-y-4" data-modal-recusa>
+        <div className="grid gap-2" role="radiogroup" aria-label="Motivo">
+          {MOTIVOS_SEM_ASSINATURA.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={motivo === m} onClick={() => setMotivo(motivo === m ? null : m)} data-motivo-recusa={m}
+              className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium text-ink",
+                motivo === m ? "border-primary-500 bg-primary-50 ring-2 ring-primary-500/30" : "border-surface-border bg-white")}>{m}</button>
+          ))}
+        </div>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-ink">Detalhe (opcional)</span>
+          <textarea value={detalhe} onChange={(e) => setDetalhe(e.target.value)} rows={2} maxLength={RECUSA_MAX} data-detalhe-recusa
+            className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+        </label>
+        <button type="button" disabled={!pronto || gravando} data-confirmar-recusa
+          onClick={async () => { setGravando(true); try { await aoRegistrar(texto); } finally { setGravando(false); } }}
+          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 disabled:opacity-40 touch-target">Registrar</button>
+        {!pronto && <p className="text-sm text-ink-muted text-center">{MSG_MOTIVO_RECUSA}</p>}
+      </div>
+    </Modal>
   );
 }

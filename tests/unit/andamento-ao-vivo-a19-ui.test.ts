@@ -68,6 +68,10 @@ describe("a regra (lib/os/andamento-ao-vivo)", () => {
     expect(textoDecorrido(ha(45), AGORA)).toBe("há 45 min");
     expect(textoDecorrido(ha(120), AGORA)).toBe("há 2h");
     expect(textoDecorrido(ha(72), AGORA)).toBe(`há ${duracaoCurta(72 * MIN)}`); // a mesma conta da tela do app
+    // A partir de um dia, em dias (nunca "há 303h")
+    expect(textoDecorrido(ha(23 * 60), AGORA)).toBe("há 23h");
+    expect(textoDecorrido(ha(24 * 60), AGORA)).toBe("há 1 dia");
+    expect(textoDecorrido(ha(303 * 60), AGORA)).toBe("há 12 dias");
     expect(textoDecorrido(ha(0), AGORA)).toBe("há menos de 1 min");
     expect(textoDecorrido(new Date(AGORA.getTime() + 5 * MIN), AGORA)).toBe("há menos de 1 min");
   });
@@ -125,7 +129,7 @@ describe("lista de OS", () => {
       { ...LINHA, aoVivoDesde: null, pausa: { motivo: "Falta de peça/material", inicio: ha(30), impedimento: true } },
       { ...LINHA, id: "os3", numero: "OS-2026-0003", estagio: "CONCLUIDA", status: "CONCLUIDA", aoVivoDesde: ha(72) },
     ]);
-    expect(txt(status("os1"))).toContain("Pausada — Falta de peça/material — há 30 min");
+    expect(txt(status("os1"))).toContain("Pausada: Falta de peça/material, há 30 min");
     expect(status("os1")!.querySelector("[data-andamento-ao-vivo]")).toBeNull();
     expect(status("os3")!.querySelector("[data-andamento-ao-vivo]")).toBeNull();
   });

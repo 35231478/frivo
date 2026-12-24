@@ -10,9 +10,10 @@ export const FILTRO_AGUARDANDO_PEDIDO = "aguardando";
 /** PC-2: as OS cobertas por um pedido de compra do portal que o escritório ainda não conferiu: ?pedido=conferir */
 export const FILTRO_CONFERIR_PEDIDO = "conferir";
 
-/** A fatura já saiu: a OS/orçamento não espera mais pedido (inclusive a do jeito antigo, com o PC na própria fatura) */
+/** A fatura já saiu: a OS/orçamento não espera mais pedido (inclusive a do jeito antigo, com o PC na própria fatura, que
+ *  já seguiu para a nota; na que ainda espera, o número é só o da OS que já tem pedido) */
 export const FATURAS_EMITIDAS = ["NF_EMITIDA", "BOLETO_GERADO", "PAGO"] as const;
-const naFaturaEmitida = { medicao: { OR: [{ status: { in: [...FATURAS_EMITIDAS] } }, { pcNumero: { not: null }, status: { not: "CANCELADA" as const } }] } };
+const naFaturaEmitida = { medicao: { OR: [{ status: { in: [...FATURAS_EMITIDAS] } }, { pcNumero: { not: null }, status: "PC_RECEBIDO" as const }] } };
 
 /** O modo da unidade/cliente no `where` (os modos pedidos) */
 function whereModo(modos: ModoPedido[]) {
@@ -28,7 +29,8 @@ function whereModo(modos: ModoPedido[]) {
 /** OS "Aguardando pedido" (sem a empresa: quem chama junta) */
 export function whereOsAguardando(modos: ModoPedido[] = ["FATURAR", "EXECUTAR"]): Prisma.OrdemServicoWhereInput {
   return {
-    status: { not: "CANCELADA" }, pedidoClienteId: null, pedidoLiberadoEm: null,
+    // A OS de garantia não é cobrada: não espera o pedido (lib/garantia/regras)
+    status: { not: "CANCELADA" }, emGarantia: false, pedidoClienteId: null, pedidoLiberadoEm: null,
     medicaoItens: { none: naFaturaEmitida },
     AND: [whereModo(modos)],
   } as Prisma.OrdemServicoWhereInput;

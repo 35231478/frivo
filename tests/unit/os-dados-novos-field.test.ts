@@ -112,8 +112,11 @@ describe("Banco e rotas da parte 7", () => {
 
   it("marcadores e classificações: criar e marcar pedem Editar; só os da empresa contam; o Histórico guarda antes e depois", () => {
     const lista = fonte("app/api/os-marcadores/route.ts");
-    expect(lista).toContain('exigirPermissao("ordens", "visualizar")');
-    expect(lista).toContain('exigirPermissao("ordens", "editar")');
+    // 23/12: a lista é uma só para OS e clientes; entra quem tem a permissão num dos dois
+    expect(lista).toContain('exigirPermissao("ordens", acao)');
+    expect(lista).toContain('exigirPermissao("clientes", acao)');
+    expect(lista).toMatch(/function GET\(\) \{\s*const guard = await exigirOsOuCliente\("visualizar"\)/);
+    expect(lista).toMatch(/function POST\(req: NextRequest\) \{\s*const guard = await exigirOsOuCliente\("editar"\)/);
     expect(lista).toContain("bloqueioPainelTecnico");
     const os = fonte("app/api/ordens/[id]/marcadores/route.ts");
     expect(os).toContain('escopoBarra("ordem", id)');
@@ -353,7 +356,7 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     respostas["GET /api/classificacoes-atividade"] = { status: 200, corpo: [{ id: "c1", nome: "Instalação" }, { id: "c2", nome: "Manutenção" }] };
     respostas["PUT /api/ordens/os1/atividades/at1"] = { status: 200, corpo: {} };
     const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
-    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: ATIVIDADE, onFechar: () => {}, onSalvo: () => {} }));
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: ATIVIDADE, onSalvo: () => {} }));
     const sel = $<HTMLSelectElement>("[data-classificacao-atividade]")!;
     expect(sel.value).toBe("c1");
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Sem classificação", "Instalação", "Manutenção", "+ Nova classificação"]);
@@ -364,15 +367,82 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     expect(put?.corpo?.classificacaoId).toBe("c2");
   });
 
+  it("linha 162: concluída, o que o técnico escreveu no app aparece acima da Descrição da conclusão, só para leitura", async () => {
+    const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
+    const concluida = { ...ATIVIDADE, status: "CONCLUIDA", iniciadaEm: "2026-12-10T12:00:00.000Z", concluidaEm: "2026-12-10T13:00:00.000Z" };
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...concluida, resumo: "Gás completado." }, onSalvo: () => {} }));
+    const bloco = $("[data-resumo-do-tecnico]")!;
+    expect(bloco.textContent).toBe("Resumo do técnicoGás completado.");
+    expect(bloco.querySelector("input, textarea")).toBeNull();
+    expect(bloco.compareDocumentPosition($("[aria-label='Descrição da conclusão']")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($<HTMLTextAreaElement>("[aria-label='Descrição da conclusão']")!.value).toBe("");
+  });
+
+  it("linha 165: a faixa da garantia sai quando a OS já foi faturada como cobrança normal, e fica enquanto dá para marcar", async () => {
+    const { LinhaGarantiaOs } = await import("@/components/os/ficha/garantia-os");
+    const { MSG_GARANTIA_COM_FATURA } = await import("@/lib/garantia/regras");
+    const garantia = {
+      emGarantia: false, equipamentos: [], custo: null, motivoNaoMarcar: null as string | null, podeCortesia: false, cortesiaMotivo: null, comissaoSoDeOutro: false, orcamentosACobrar: [],
+      servico: { osId: "os0", rotulo: "OS-1", fim: "2027-03-09", situacao: "vigente", tecnicos: [{ id: "t1", nome: "Rui" }], pecas: [] },
+    };
+    const linha = (g: unknown) => createElement(LinhaGarantiaOs, { osId: "os1", garantia: g as never, abertaEm: "2026-12-10T12:00:00.000Z", podeEditar: true });
+    await montar(createElement("div", null, createElement("i", { id: "aberta" }, linha(garantia)), createElement("i", { id: "faturada" }, linha({ ...garantia, motivoNaoMarcar: MSG_GARANTIA_COM_FATURA }))));
+    expect($("#aberta [data-marcar-garantia]")).toBeTruthy();
+    expect($("#faturada")!.innerHTML).toBe("");
+  });
+
   it("+ Nova classificação cria e já escolhe", async () => {
     respostas["POST /api/classificacoes-atividade"] = { status: 201, corpo: { classificacao: { id: "c9", nome: "Vistoria" } } };
     const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
-    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...ATIVIDADE, classificacao: null, visualizadaEm: null }, onFechar: () => {}, onSalvo: () => {} }));
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...ATIVIDADE, classificacao: null, visualizadaEm: null }, onSalvo: () => {} }));
     expect(texto("[data-visualizado-em]")).toBe("Ainda não visualizado no app");
     await digitar($("[data-classificacao-atividade]"), "__nova__");
     await digitar($("[data-nova-classificacao] input"), "Vistoria");
     await clicar($("[data-criar-classificacao]"));
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ nome: "Vistoria" });
     expect($<HTMLSelectElement>("[data-classificacao-atividade]")!.value).toBe("c9");
+  });
+
+  it("linhas 64 a 69: o cartão do responsável com Trocar, os outros na lista, a competência atrás do link, a cor da situação e o rodapé sem Cancelar", async () => {
+    const colab = (id: string, nome: string, tipo = true) => ({ id, nome, telefone: "(62) 90000-0000", competencias: tipo ? [{ id: "tp1" }] : [], avatar: null });
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [colab("t1", "Rui"), colab("t2", "Bia"), colab("t3", "Leo"), colab("t4", "Nei", false)] };
+    respostas["PUT /api/ordens/os1/atividades/at1"] = { status: 200, corpo: {} };
+    const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", onSalvo: () => {}, atividade: {
+      ...ATIVIDADE, status: "EM_ANDAMENTO", tipoOs: { id: "tp1", nome: "Preventiva" }, tecnicosEquipe: [{ tecnicoId: "t2", tecnico: { nome: "Bia" } }],
+    } }));
+    expect(texto("[data-cartao-responsavel]")).toContain("Rui");
+    expect(texto("[data-cartao-responsavel]")).toContain("(62) 90000-0000");
+    expect(texto("[data-titulo-outros]")).toBe("Outros colaboradores (1)");
+    expect(texto("[data-outros-colaboradores]")).toContain("Bia");
+    // a competência não ocupa a tela enquanto ninguém trava o salvar
+    expect($("[data-ocultos-competencia]")).toBeNull();
+    await clicar($("[data-ver-competencias]"));
+    expect($("[data-ocultos-competencia]")).toBeTruthy();
+    // situação com a cor e o nome certo; Salvar no rodapé, sem Cancelar
+    expect($("[data-cor-situacao='EM_ANDAMENTO']")).toBeTruthy();
+    expect($<HTMLSelectElement>("[data-situacao-atividade]")!.selectedOptions[0].textContent).toBe("Em andamento");
+    expect($("[data-rodape-editar-atividade] [data-salvar-atividade]")).toBeTruthy();
+    expect(texto("[data-rodape-editar-atividade]")).toBe("Salvar e continuar");
+    // Trocar: o escolhido entra no lugar, e o de antes sai
+    await clicar($("[data-trocar-responsavel]"));
+    await clicar($("[data-opcao-colaborador='t3']"));
+    expect(texto("[data-cartao-responsavel]")).toContain("Leo");
+    await clicar($("[data-salvar-atividade]"));
+    const put = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(put.corpo).toMatchObject({ tecnicoIds: ["t3", "t2"], responsavelId: "t3" });
+  });
+
+  it("linha 67: enquanto a lista não chega, o nome que a atividade trouxe (nunca um provisório)", async () => {
+    const { SeletorExecucao, useOpcoesExecucao: _u, valorExecucaoDaAtividade } = await import("@/components/os/seletor-execucao");
+    const { conhecidosDaAtividade } = await import("@/components/os/seletor-tecnicos");
+    const opcoes: any = { tecnicos: [], equipes: [], veiculos: [], carregando: true, adicionarTecnico: () => {}, marcarCompetencia: () => {} };
+    const props = { opcoes, tipoOsId: "tp1", valor: valorExecucaoDaAtividade(ATIVIDADE), onChange: () => {} };
+    await montar(createElement(SeletorExecucao, { ...props, conhecidos: conhecidosDaAtividade(ATIVIDADE) }));
+    expect(texto("[data-tecnico-chip='t1']")).toContain("Rui");
+    expect($("[data-sem-competencia]")).toBeNull();
+    await montar(createElement(SeletorExecucao, props));
+    expect($("[data-tecnico-chip='t1'] [data-esqueleto-pessoa]")).toBeTruthy();
+    expect(texto("[data-tecnico-chip='t1']")).not.toContain("Técnico");
   });
 });

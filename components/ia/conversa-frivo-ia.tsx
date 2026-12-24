@@ -15,6 +15,7 @@ import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/compone
 import { guardarDocumento, hrefNovaDespesaComDocumento, temDocumento } from "@/components/financeiro/lancamento/documento-pendente";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import { useDitado } from "@/components/voz/use-ditado";
+import { pegarEntradaIA } from "@/lib/ia/entrada-inicio";
 import { falar, pararDeFalar, textoParaFalar } from "@/lib/ia/voz";
 
 /**
@@ -256,7 +257,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       const res = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMensagens((m) => [...m, { papel: "assistente", texto: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento.", erro: true }]);
+        setMensagens((m) => [...m, { papel: "assistente", texto: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo.", erro: true }]);
         return;
       }
       const resumo = resumoDaLeitura(d as LeituraCompleta, guardarDocumento(d as LeituraCompleta, arquivo));
@@ -267,6 +268,15 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       setEnviando(false); setLendoDocumento(false);
     }
   }
+
+  // A pergunta (ou o arquivo) que veio do campo do Início: perguntada uma vez, com a conversa guardada já na tela
+  const disponivel = estado?.disponivel === true;
+  useEffect(() => {
+    if (!pagina || !disponivel) return;
+    const e = pegarEntradaIA();
+    if (e?.arquivo) void lerDocumento(e.arquivo);
+    else if (e?.pergunta) void perguntar(e.pergunta);
+  }, [pagina, disponivel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

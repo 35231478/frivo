@@ -29,14 +29,17 @@ export const SUBROTAS_LISTA = new Set([
   "contratos/reajustes", "contratos/relatorio",
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",
   "equipamentos/conferir", "equipamentos/manuais",
+  "estoque/movimentacoes",
   "equipes/app-colaborador", "equipes/app-colaborador/metricas", "equipes/montador",
-  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao", "estoque/veiculos",
+  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/produtos", "estoque/separacao", "estoque/veiculos",
+  "estoque/categorias-produto", "estoque/marcas", "estoque/unidades", "estoque/locais", "estoque/tabelas-preco",
   // Frente E, item 12: os relatórios do estoque (tabelas largas, como as listas)
   "estoque/relatorios/giro-abc", "estoque/relatorios/movimentacoes",
+  "orcamentos/imprimir",
   "ordens/conferir-materiais", "ordens/cumprimento", "ordens/etapas",
   "qrcodes/imprimir",
   "retornos/confirmar",
-  "veiculos/checklist",
+  "veiculos/checklist", "veiculos/qrcode", "veiculos/viagens",
 ]);
 
 /** Sub-rotas fixas que são formulário ou configuração (1606px), além das que acabam em novo, nova ou editar */

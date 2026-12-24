@@ -19,6 +19,9 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   nome: "Nome",
   nomeFantasia: "Nome fantasia",
   cpfCnpj: "CPF/CNPJ",
+  codigo: "Código",
+  rg: "RG",
+  dataNascimento: "Data de nascimento ou de abertura",
   inscricaoEstadual: "Inscrição estadual",
   inscricaoMunicipal: "Inscrição municipal",
   segmento: "Segmento",
@@ -35,6 +38,7 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   estado: "Estado",
   observacoes: "Observações",
   etiquetas: "Etiquetas",
+  marcadores: "Marcadores",
   emailsFaturamento: "E-mails de cobrança",
   whatsappFaturamento: "WhatsApp de cobrança",
   condicaoPagamento: "Condição de pagamento",
@@ -57,6 +61,8 @@ export function textoDoValor(campo: string, v: unknown): string | null {
   if (campo === "perfilCliente" || campo === "perfilFornecedor") return v ? "Marcada" : "Desmarcada";
   if (campo === "logo") return typeof v === "string" && v.trim() ? "Imagem do cliente" : null;
   if (campo === "tipoPessoa") return TIPO_PESSOA[String(v)] ?? String(v);
+  // Coluna DATE: o dia, sem fuso
+  if (campo === "dataNascimento") return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10).split("-").reverse().join("/");
   if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   const s = String(v).trim();
@@ -78,12 +84,13 @@ export function diferencasDoCliente(antes: Record<string, unknown> | null, depoi
 }
 
 /** A frase do cartão, como no Field: "Elano Lau atualizou o cliente", "Cliente criado por Elano Lau" */
-export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null): string {
+export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null, alvo = "cliente"): string {
+  const Alvo = alvo[0].toUpperCase() + alvo.slice(1);
   const q = quem?.trim() || null;
   switch (acao) {
-    case "CRIADO": return q ? `Cliente criado por ${q}` : "Cliente criado";
-    case "ARQUIVADO": return q ? `${q} inativou o cliente` : "Cliente inativado";
-    case "DESARQUIVADO": return q ? `${q} reativou o cliente` : "Cliente reativado";
-    default: return q ? `${q} atualizou o cliente` : "Cliente atualizado";
+    case "CRIADO": return q ? `${Alvo} criado por ${q}` : `${Alvo} criado`;
+    case "ARQUIVADO": return q ? `${q} inativou o ${alvo}` : `${Alvo} inativado`;
+    case "DESARQUIVADO": return q ? `${q} reativou o ${alvo}` : `${Alvo} reativado`;
+    default: return q ? `${q} atualizou o ${alvo}` : `${Alvo} atualizado`;
   }
 }

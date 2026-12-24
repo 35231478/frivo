@@ -59,20 +59,19 @@ describe("D19 — equipes só na gaveta de Colaboradores", () => {
     expect(inicioDaGaveta(null)).toEqual({ buscaEquipe: "", buscaPessoa: "", inativas: false });
   });
 
-  it("a página /equipes só redireciona", async () => {
+  it("a página /equipes é a lista; só as abas antigas de pessoas redirecionam", async () => {
     const { default: Equipes } = await import("@/app/(dashboard)/equipes/page");
-    await expect(Equipes({ searchParams: Promise.resolve({ q: "Alfa" }) })).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaEquipe=Alfa");
-    await expect(Equipes({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /colaboradores?equipes=1");
+    await expect(Equipes({ searchParams: Promise.resolve({ aba: "campo", q: "Ana" }) })).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaPessoa=Ana");
   });
 
-  it("nenhum link interno leva à lista /equipes (fichas continuam); fora do menu", () => {
-    for (const f of ["components/equipes/gaveta-equipes.tsx", "components/equipes/montador-equipes.tsx", "components/layout/sidebar.tsx", "lib/listas/sugestoes.ts", "components/forms/equipe-form.tsx"]) {
+  it("Equipes tem item próprio no menu; a ficha sem origem volta para a lista", () => {
+    for (const f of ["components/equipes/gaveta-equipes.tsx", "components/equipes/montador-equipes.tsx"]) {
       expect(fonte(f), f).not.toMatch(/(href=\{?|href: |push\(|replace\()["'`]\/equipes["'`?]/);
     }
-    expect(fonte("components/layout/sidebar.tsx")).not.toMatch(/href: "\/equipes",/);
-    // A volta da ficha sem origem (`?de=`, #413) é a gaveta; "Nova equipe" é só no montador (EQ-07): /equipes/novo leva à gaveta
+    expect(fonte("components/layout/sidebar.tsx")).toMatch(/href: "\/equipes",/);
+    // A volta da ficha sem origem (`?de=`, #413) é a lista; "Nova equipe" é só no montador (EQ-07): /equipes/novo leva à gaveta
     const f = "app/(dashboard)/equipes/[id]/editar/page.tsx";
-    expect(fonte(f), f).toContain('rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1"');
+    expect(fonte(f), f).toContain('rotaInternaSegura((await searchParams)?.de) ?? "/equipes"');
     expect(fonte(f), f).toContain("backHref={voltar}");
     expect(fonte("app/(dashboard)/equipes/novo/page.tsx")).toContain('redirect("/colaboradores?equipes=1")');
   });

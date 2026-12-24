@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Undo2 } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades";
-import { CADASTROS_DO_LOTE, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
+import { CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
 import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const nomePlanilha = (e: string) => {
-  const p = e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
+  const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
   return p[0].toUpperCase() + p.slice(1);
 };
 const nomeCadastro = (e: string, n: number) =>
@@ -22,17 +23,21 @@ const nomeCadastro = (e: string, n: number) =>
 const DICA_LOTES = "Cada planilha importada vira um lote. Desfazer apaga só o que o lote criou e ainda não foi usado; o que ele só atualizou nunca é desfeito.";
 const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pela importação");
 /** O lote cujo desfazer EXCLUI (as receitas: conta lançada não se apaga) em vez de apagar */
-const excluiLogico = (e: string) => !!CADASTROS_DO_LOTE[e]?.exclusaoLogica;
+const excluiLogico = loteDeContas;
 
 /**
  * Importações (lotes) na tela de Implantação: quem, quando, arquivo, planilha e contagens.
  * "Ver / desfazer" abre a prévia — o que será APAGADO (criado pelo lote, sem uso), o que FICA (com o motivo),
  * o que o lote só ATUALIZOU (nunca é desfeito, só listado) — e só então confirma.
  */
-export function ImportacoesLotes({ lotes, compacto = false }: {
+export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semDesfazer = false }: {
   lotes: LoteLista[];
   /** Dentro de uma etapa da Implantação: sem cartão nem explicação (vai na dica), e nada quando não há lote */
   compacto?: boolean;
+  /** Os arquivos de uma tela só (Importar receitas e despesas): arquivo, usuário, data e situação em colunas */
+  tabela?: boolean;
+  /** Quem não configura a empresa vê a lista, sem o desfazer */
+  semDesfazer?: boolean;
 }) {
   const roteador = useRouter();
   const [aberto, setAberto] = useState<LoteLista | null>(null);
@@ -48,10 +53,10 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
     try {
       const r = await fetch(`/api/importacao/lotes/${l.id}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia.");
+      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia. Tente de novo.");
       setPrevia(j);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia.");
+      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia. Tente de novo.");
     } finally {
       setCarregando(false);
     }
@@ -90,6 +95,10 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
     }
   }
 
+  const janela = (
+    <JanelaDoLote aberto={aberto} previa={previa} carregando={carregando} desfazendo={desfazendo} faltam={faltam} erro={erro} fechar={fechar} desfazer={desfazer} />
+  );
+  if (tabela) return <TabelaDeArquivos lotes={lotes} onVer={semDesfazer ? undefined : abrir}>{janela}</TabelaDeArquivos>;
   if (compacto && lotes.length === 0) return null;
   return (
     <section className={cn(compacto ? "space-y-1" : "card-padded space-y-3")} data-lotes={lotes.length}>
@@ -106,7 +115,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
         </div>
       )}
       {lotes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-lotes-vazio>Nenhuma importação ainda.</p>
+        <PrimeiraVez frase="Nenhuma importação feita." data-lotes-vazio />
       ) : (
         <ul className="divide-y divide-surface-border -mx-1">
           {lotes.map((l) => {
@@ -138,6 +147,47 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
         </ul>
       )}
 
+      {janela}
+    </section>
+  );
+}
+
+const COLUNAS_ARQUIVOS = "md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_10rem_minmax(0,1.4fr)_7rem]";
+function TabelaDeArquivos({ lotes, onVer, children }: { lotes: LoteLista[]; onVer?: (l: LoteLista) => void; children: ReactNode }) {
+  return (
+    <section className="rounded-card border border-surface-border bg-white" data-lotes={lotes.length}>
+      <h2 className="card-title px-4 py-3 border-b border-surface-border">Arquivos importados</h2>
+      {lotes.length === 0 ? <PrimeiraVez compacto frase="Nenhum arquivo importado." data-lotes-vazio /> : (
+        <>
+          <div className={cn("hidden md:grid gap-4 px-4 py-2 bg-surface-alt text-xs font-medium text-ink-muted", COLUNAS_ARQUIVOS)}><span>Arquivo</span><span>Usuário</span><span>Data</span><span>Situação</span><span className="text-right">Ações</span></div>
+          <ul className="divide-y divide-surface-border">
+            {lotes.map((l) => {
+              const s = situacaoDoLote(l);
+              return (
+                <li key={l.id} className={cn("grid gap-x-4 gap-y-1 px-4 py-3 text-sm md:items-center", COLUNAS_ARQUIVOS)} data-lote={l.id} data-lote-situacao={s}>
+                  <span className="min-w-0"><span className="block text-ink font-medium break-words">{l.arquivo}</span><span className="block text-xs text-ink-muted">{nomePlanilha(l.entidade)}</span></span>
+                  <span className="text-ink-muted break-words">{l.quem ?? "usuário removido"}</span>
+                  <span className="text-ink-muted tabular-nums">{formatarDataHora(l.criadoEm)}</span>
+                  <span><span className={s === "parcial" ? "text-atencao-texto" : "text-ink"}>{l.criados === 0 && !l.atualizados ? "Nada importado" : ROTULO_SITUACAO[s] || "Importada"}</span><span className="block text-xs text-ink-muted tabular-nums">{resumoContagens(l)}</span></span>
+                  <span className="md:text-right">{onVer && (
+                    <Button variant="secondary" size="sm" onClick={() => onVer(l)} data-acao="ver-lote">{s === "ativo" || s === "parcial" ? <><Undo2 className="w-3.5 h-3.5" aria-hidden /> Desfazer</> : "Ver"}</Button>
+                  )}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** O que sai, o que fica e o motivo, antes de desfazer */
+function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fechar, desfazer }: {
+  aberto: LoteLista | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; faltam: number | null; erro: string; fechar: () => void; desfazer: () => void;
+}) {
+  return (
       <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade).toLowerCase()}` : ""} tamanho="lg">
         {aberto && (
           <div className="space-y-4" data-previa-lote={aberto.id}>
@@ -176,7 +226,6 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
           </div>
         )}
       </Modal>
-    </section>
   );
 }
 

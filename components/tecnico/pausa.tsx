@@ -15,6 +15,8 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { CampoRecado } from "@/components/tecnico/continuidade";
+import { colegasJuntos } from "@/lib/equipes/presentes";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { opsDoRecado } from "@/lib/tecnico/continuidade";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
@@ -171,9 +173,12 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
  * O modal do motivo da pausa. Também serve à pergunta das OS simultâneas ("Pausar e iniciar esta?"): aí pausa a OUTRA
  * OS (só o id dela e os motivos da empresa) e `aoPausar` segue com o toque que esperava.
  */
-export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
-  r: Pick<RetratoAtividade, "motivosPausa">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
+export function ModalPausar({ r, x, os, registrar, onFechar, aoPausar, textoSugerido }: {
+  /** OS simultâneas: a OS que para, quando não é a da tela (o número vai no título) */ os?: string;
+  r: Pick<RetratoAtividade, "motivosPausa" | "presentes">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
   aoPausar?: () => void;
+  /** OS simultâneas: o texto pronto do motivo que pede texto ("Atender a OS-0012"), para não digitar na pressa */
+  textoSugerido?: string;
 }) {
   const motivos = motivosDoRetrato(r);
   const [escolhido, setEscolhido] = useState<MotivoPausaTela | null>(null);
@@ -200,18 +205,22 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
       onFechar();
     } finally { setGravando(false); }
   }
+  const juntos = colegasJuntos(r.presentes);
   return (
     // g2-29: a folha de baixo, como o Concluir, o extra e o "Faltam N"
-    <Modal aberto folha titulo="Pausar atividade" onFechar={onFechar}>
+    <Modal aberto folha titulo={os ? `Pausar ${rotuloDaOs(os)}` : "Pausar atividade"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-pausar>
         <fieldset className="space-y-2">
+          {/* 23/12: a atividade é uma só para a dupla; quem pausa precisa saber que o colega também para */}
+          {juntos.length > 0 && <p className="text-base text-ink" data-pausa-da-equipe>A pausa vale também para {new Intl.ListFormat("pt-BR").format(juntos)}.</p>}
           <legend className="text-sm font-semibold text-ink mb-1">Motivo</legend>
+          <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-legenda-sino><Bell className="w-4 h-4 shrink-0" aria-hidden /> Avisa o escritório</p>
           <div className="grid gap-2" role="radiogroup" aria-label="Motivo da pausa">
             {motivos.map((m) => {
               const sel = escolhido?.id === m.id;
               const avisa = m.tipo !== "INTERVALO";
               return (
-                <button key={m.id} type="button" role="radio" aria-checked={sel} onClick={() => setEscolhido(m)} data-motivo-pausa={m.nome}
+                <button key={m.id} type="button" role="radio" aria-checked={sel} onClick={() => { setEscolhido(m); if (textoSugerido) setObservacao((t) => (m.pedeTexto ? t.trim() || textoSugerido : t === textoSugerido ? "" : t)); }} data-motivo-pausa={m.nome}
                   aria-label={avisa ? `${m.nome}, avisa o escritório` : m.nome}
                   className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium inline-flex items-center justify-between gap-2",
                     sel ? "border-primary-500 bg-primary-50 text-ink ring-2 ring-primary-500/30" : "border-surface-border bg-white text-ink")}>

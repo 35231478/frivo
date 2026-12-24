@@ -1,8 +1,10 @@
+import { temCentavo } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 import { DIAS_SEMANA, ESCALA_MAX, FAIXAS_MAX, problemasDaJornada } from "@/lib/colaborador/jornada";
 import { MAX_FOTOS_CHAMADO } from "@/lib/anexos";
+import { camposCompra } from "@/lib/compras/movimento";
 import {
   TipoServico, Prioridade, StatusOS,
   TipoEquipamento, TipoContrato, StatusContrato,
@@ -21,6 +23,7 @@ import {
   TipoComunicacao, CanalComunicacao,
 } from "@/lib/prisma/enums"; // os mesmos do Prisma, sem o cliente inteiro no navegador (lib/prisma/enums.ts)
 import { anoBR, mesBR } from "@/lib/fuso";
+import { hojeBR } from "@/lib/periodo";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
@@ -147,6 +150,21 @@ export const comunicacaoPreferenciasSchema = z.object({
 /** VO-30: o teto do nome e do nome fantasia do cliente (a tela usa o mesmo número no campo). */
 export const NOME_CLIENTE_MAX = 200;
 
+/** O código do cadastro cabe na coluna da lista e na etiqueta */
+export const CODIGO_CADASTRO_MAX = 20;
+/** Texto curto opcional: vazio grava sem valor; sem o campo no corpo, nada muda */
+export const textoCurtoOpcional = (max: number) => z.string().trim().max(max, `Use até ${max} caracteres`).nullish().transform((v) => (v === undefined ? undefined : v || null));
+/** Data do dia (aaaa-mm-dd) opcional, gravada em coluna DATE: vazia grava sem valor; no futuro, é recusada */
+export const dataCivilOpcional = z.string().trim().nullish().transform((v, ctx) => {
+  if (v === undefined) return undefined;
+  if (!v) return null;
+  const dia = v.slice(0, 10);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(`${dia}T00:00:00.000Z`) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dia || dia < "1500-01-01") { ctx.addIssue({ code: "custom", message: "Data inválida" }); return z.NEVER; }
+  if (dia > hojeBR()) { ctx.addIssue({ code: "custom", message: "A data não pode ser no futuro" }); return z.NEVER; }
+  return d;
+});
+
 export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
@@ -158,6 +176,10 @@ export const clienteSchema = z.object({
   // Tela única (22/12): não é obrigatório; vazio grava sem documento (a nota e o boleto pedem na hora de emitir)
   cpfCnpj: z.string().trim().max(40, "Documento longo demais").nullish().transform((v) => v || null),
   pais: z.string().trim().max(60).optional().nullable(),
+  // Novo cadastro (23/12, como no Conta Azul). Sem o campo no corpo, a edição não toca no valor gravado
+  codigo: textoCurtoOpcional(CODIGO_CADASTRO_MAX),
+  rg: textoCurtoOpcional(20),
+  dataNascimento: dataCivilOpcional,
   /** Frente F, item 5: o perfil Transportadora do cadastro único (o Fornecedor vem à parte: `perfilFornecedor`) */
   perfilTransportadora: z.boolean().optional(),
   inscricaoEstadual: z.string().optional(),
@@ -307,6 +329,8 @@ export const equipamentoSchema = z.object({
 
 /** Limite da descrição dos serviços do contrato (contador "x/1000" no formulário). */
 export const MAX_DESCRICAO_SERVICOS = 1000;
+/** O mesmo limite do Field */
+export const MAX_NOME_CONTRATO = 50;
 
 /**
  * Contrato. Campos que saíram do formulário (NFS-e, itens inclusos, visitas, "exibir RT na NFS-e")
@@ -412,6 +436,9 @@ export const contratoSchema = z.object({
   observacaoNota: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable()).optional(),
 
   // Escopo: só a descrição (itens inclusos e visitas saíram do formulário; o já gravado fica como está)
+  // Como no Field: o apelido do contrato e a descrição que vai para as OS do plano. Ausente = não mexe
+  nome: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().max(MAX_NOME_CONTRATO, `Nome do contrato: no máximo ${MAX_NOME_CONTRATO} caracteres.`).nullable()).optional(),
+  replicarDescricaoOs: z.boolean().optional(),
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
 
   // Responsabilidade técnica
@@ -580,6 +607,8 @@ export const veiculoManutencaoSchema = z.object({
   proximaData: z.string().optional().nullable(),
   proximaKm: kmOpcional,
   anexoUrl: z.string().optional().nullable(),
+  /** D-44: a oficina ou a loja (cadastro de fornecedores) */
+  fornecedorId: z.string().trim().max(50).optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
@@ -811,6 +840,10 @@ export const orcamentoSchema = z.object({
 
   // Nova venda (lib/orcamentos/venda): ausente = mantém o gravado; null = limpa
   dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").nullable()).optional(),
+  /** A data do orçamento (a venda usa a dataVenda); ausente ou vazia = mantém, e no novo o dia de hoje */
+  dataOrcamento: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data do orçamento inválida").optional()),
+  /** Natureza de operação da NF-e; vazia = a sugerida pelo cadastro do cliente */
+  naturezaId: z.string().max(40).nullable().optional(),
   categoriaId: z.string().max(40).nullable().optional(),
   centroCustoId: z.string().max(40).nullable().optional(),
   contaBancariaId: z.string().max(40).nullable().optional(),
@@ -818,11 +851,18 @@ export const orcamentoSchema = z.object({
   parcelasPlano: z.array(z.object({
     vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
     valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo"),
+    /** Vazia = a forma da venda */
+    forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
   })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
   observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
   observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
   /** Só ao criar, com Orçamentos › Trocar vendedor; sem ele, o vendedor é quem cria */
   vendedorId: z.string().max(40).nullable().optional(),
+  /** Frete da venda: ausente = mantém o gravado; vazio ou zero = tira */
+  frete: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nonnegative("Frete não pode ser negativo.").max(9_999_999.99, "Frete muito alto.").nullable()).optional(),
+  /** O número trocado à mão (só no novo e no rascunho); ausente = o automático ou o gravado */
+  codigo: z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v),
+    z.string().trim().max(50, "Número: até 50 caracteres.").regex(/^[\p{L}\d][\p{L}\d./-]*$/u, "Número: letras, números, ponto, barra e hífen.").optional()),
 });
 
 export const termoTemplateSchema = z.object({
@@ -933,7 +973,7 @@ export const acaoMedicaoSchema = z.object({
   boletoUrl: z.string().optional().nullable(),
   boletoCodigoBarras: z.string().optional().nullable(),
   // FX-20: a mesma data da baixa em Contas a Receber (dia que existe; o dia futuro é barrado na rota)
-  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida").optional().nullable(),
+  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   /** REGISTRAR_PAGAMENTO: a conta de recebimento; sem ela, vale a de cada cobrança */
   contaBancariaId: z.string().optional().nullable(),
@@ -957,7 +997,7 @@ export function diaDoCalendario(v: string): boolean {
   const dt = new Date(Date.UTC(a, mes - 1, d));
   return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
 }
-const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable();
+const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida. Confira o dia, o mês e o ano.").optional().nullable();
 
 /**
  * A data da baixa, da previsão ou do lote (VF-28): "AAAA-MM-DD" (com ou sem a hora) de um dia que existe e que se lê.
@@ -965,11 +1005,7 @@ const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de venci
  */
 export const diaQueExiste = (v: string) => DIA_ISO.test(v) && diaDoCalendario(v) && !Number.isNaN(Date.parse(v));
 
-/**
- * Valor que chega a um centavo (VF-30). O banco guarda duas casas: 0,004 passava no "maior que zero" e virava
- * uma conta ou um pagamento de R$ 0,00.
- */
-export const temCentavo = (v: number) => Number.isFinite(v) && Math.round(v * 100) > 0;
+export { temCentavo };
 
 export const contaReceberUpdateSchema = z.object({
   status: z.nativeEnum(StatusContaReceber).optional(),
@@ -992,7 +1028,7 @@ export const contaReceberUpdateSchema = z.object({
   /** Comentário da baixa: vai para a linha do tempo (não sobrescreve as observações da conta) */
   comentario: z.string().trim().max(500).optional().nullable(),
   /** Nova receita: data de competência, código de referência (até 60) e NSU (até 40) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
@@ -1031,7 +1067,7 @@ export const contaPagarSchema = z.object({
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
   parcelas: z.array(z.object({
@@ -1081,7 +1117,7 @@ export const recorrenciaUpdateSchema = recorrenciaSchema.partial();
 
 export const pagamentoContaPagarSchema = z.object({
   valor: valorObrigatorio,
-  dataPagamento: z.string().min(1, "Data é obrigatória").refine(diaQueExiste, "Data do pagamento inválida"),
+  dataPagamento: z.string().min(1, "Data é obrigatória").refine(diaQueExiste, "Data do pagamento inválida. Confira o dia, o mês e o ano."),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
   /** De qual conta bancária saiu (o nome vai para `banco`). Ausente = a conta de pagamento da conta */
@@ -1160,6 +1196,8 @@ const pedidoCompraCampos = {
   prazoNecessario: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   itens: z.array(pedidoCompraItemSchema).min(1, "Adicione ao menos um item"),
+  // Nova compra (tela da compra): tipo, movimento, datas, classificação, custos e pagamento. Sem `movimento`, nada muda
+  ...camposCompra,
 };
 
 export const pedidoCompraSchema = z.object({
@@ -1176,6 +1214,8 @@ export const pedidoCompraSchema = z.object({
 export const pedidoCompraEdicaoSchema = z.object({
   /** A versão que a tela abriu (outra pessoa pode ter mudado o pedido depois) */
   versao: z.string().optional().nullable(),
+  /** Confirmado na tela: substitui o que outra pessoa salvou no meio (lib/ao-mesmo-tempo/edicao) */
+  gravarPorCima: z.boolean().optional(),
   motivo: z.string().trim().max(200).optional().nullable(),
   ...pedidoCompraCampos,
 });
@@ -1256,6 +1296,8 @@ export type OsPrazoInput = z.infer<typeof osPrazoSchema>;
  */
 export const clienteContextoSchema = clienteSchema.pick({
   telefone: true, celular: true, email: true,
+  // 23/12: o que se edita direto na Geral do cliente aberto, como no Field (lib/clientes/dados-geral)
+  nome: true, nomeFantasia: true, observacoes: true,
   // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
   tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
 }).partial().strict();

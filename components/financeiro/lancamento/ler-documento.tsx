@@ -155,7 +155,7 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
     try {
       const r = await fetch(rota, { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
+      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo."); return; }
       setLinha(""); setColando(false); setAberto(false);
       onLido(d as T, arquivo);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
@@ -183,7 +183,7 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
         data-arquivo-foto onChange={(e) => { void lerFoto(e.target.files?.[0]); e.target.value = ""; }} />
       {aberto && (
         <div role="dialog" aria-label="Ler documento" data-painel-ler-documento
-          className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-surface-border bg-white p-2 shadow-card">
+          className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] max-sm:fixed max-sm:inset-x-4 max-sm:top-[calc(4.25rem+var(--area-segura-topo))] max-sm:mt-0 max-sm:w-auto rounded-card border border-surface-border bg-white p-2 shadow-card">
           <button type="button" className={OPCAO} onClick={() => arquivoRef.current?.click()} disabled={lendo} data-enviar-xml>
             <FileText className="w-4 h-4 text-acento" aria-hidden /> {rotuloXml}
           </button>

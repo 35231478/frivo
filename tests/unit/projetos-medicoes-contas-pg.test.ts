@@ -279,6 +279,67 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     expect((await ler(m3)).eventos[0]).toMatchObject({ acao: "Recebida", detalhes: "Nada a faturar: o desconto da entrada cobriu a medição." });
   });
 
+  /* ───────── o rascunho acompanha a obra (o valor da tela é o do boletim e o da conta) ───────── */
+
+  const gravado = async (id: string) => {
+    const m = await prisma.projetoMedicao.findUnique({ where: { id }, select: { valorBruto: true, descontoEntrada: true, retencaoValor: true, valorLiquido: true } });
+    return [m.valorBruto, m.descontoEntrada, m.retencaoValor, m.valorLiquido].map(Number);
+  };
+
+  it("mudar a retenção e a entrada depois de criar o rascunho: a conta a receber sai pelo valor da tela", async () => {
+    const id = await nova("2027-01-01", "2027-01-31");
+    expect(await gravado(id)).toEqual([46950, 14085, 1643.25, 31221.75]);
+    // Retenção de 10%: (46.950 − 14.085) × 10% = 3.286,50 → 29.578,50
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "MENSAL", diasVencimento: 10, retencao: true, retencaoPercentual: "10", assinatura: false } })).status).toBe(200);
+    expect(await gravado(id)).toEqual([46950, 14085, 3286.5, 29578.5]);
+    // Entrada de R$ 10.000,00 (10%): desconto 4.695,00; retenção 4.225,50 → 38.029,50
+    expect((await chamar("plano", "PUT", { id: obra, corpo: { plano: "MISTO", faturamento: "SERVICO", linhas: [{ tipo: "ENTRADA", vencimento: "2027-01-05", valor: 10000 }] } })).status).toBe(200);
+    expect(await gravado(id)).toEqual([46950, 4695, 4225.5, 38029.5]);
+    expect((await ler(id)).valores.valorLiquido).toBe(38029.5);
+    // O rascunho que ficou com o valor antigo antes desta correção é acertado na hora de aprovar
+    await prisma.projetoMedicao.update({ where: { id }, data: { retencaoPercentual: 5, retencaoValor: 1643.25, descontoEntrada: 14085, valorLiquido: 31221.75 } });
+    await aprovar(id);
+    expect((await contasDe(id)).reduce((t: number, c: any) => t + Number(c.valor), 0)).toBe(38029.5);
+  });
+
+  it("enviar o rascunho antigo: a mensagem e a medição enviada levam o valor da tela", async () => {
+    const id = await nova("2027-01-01", "2027-01-31");
+    await prisma.projetoMedicao.update({ where: { id }, data: { descontoEntrada: 0, retencaoValor: 0, valorLiquido: 46950 } });
+    const r = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(sp(decodeURIComponent(r.json.whatsappUrl))).toContain("31.221,75");
+    expect([await situacaoDe(id), ...(await gravado(id))]).toEqual(["ENVIADA", 46950, 14085, 1643.25, 31221.75]);
+  });
+
+  it("dois rascunhos (a recusada voltou): os dois acompanham; cancelar a anterior zera o acumulado da seguinte", async () => {
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    await situacao(m1, "ENVIADA");
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    expect(await gravado(m2)).toEqual([18000, 5400, 630, 11970]);
+    expect((await chamar("recusar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Conferir a grelha (fictício)" } })).status).toBe(200);
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "MENSAL", diasVencimento: 10, retencao: false, retencaoPercentual: "", assinatura: false } })).status).toBe(200);
+    expect([await gravado(m1), await gravado(m2)]).toEqual([[46950, 14085, 0, 32865], [18000, 5400, 0, 12600]]);
+    const anterior = async () => (await prisma.projetoMedicaoItem.findFirst({ where: { medicaoId: m2, itemId: A } })).quantidadeAnterior;
+    expect(Number(await anterior())).toBe(48);
+    expect((await chamar("cancelar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Lançada errada (fictício)" } })).status).toBe(200);
+    expect(Number(await anterior())).toBe(0);
+  });
+
+  it("aprovar e cancelar no mesmo instante: nunca sobra conta viva de medição cancelada", async () => {
+    for (let k = 0; k < 3; k++) {
+      const id = await nova("2027-01-01", "2027-01-31");
+      await situacao(id, "ENVIADA");
+      await Promise.all([
+        chamar("aprovar", "POST", { id: obra, medicaoId: id, form: formAprovacao({ nome: "Marta Lins (fictícia)" }) }),
+        chamar("cancelar", "POST", { id: obra, medicaoId: id, corpo: { motivo: "Lançada errada (fictício)" } }),
+      ]);
+      const vivas = (await contasDe(id)).filter((c: any) => c.status !== "CANCELADO").length;
+      const s = await situacaoDe(id);
+      expect([s, vivas > 0], `volta ${k}`).toEqual([s, s !== "CANCELADA"]);
+      if (s !== "CANCELADA") expect((await chamar("cancelar", "POST", { id: obra, medicaoId: id, corpo: { motivo: "Limpar (fictício)" } })).status).toBe(200);
+    }
+  });
+
   it("outra empresa não fatura nem libera; Projetos › Visualizar não libera a retenção", async () => {
     const m1 = await nova("2027-01-01", "2027-01-31");
     await aprovar(m1);

@@ -177,6 +177,62 @@ Conferido no banco ao fim do dia, OS por OS:
 - No iPhone simulado a câmera do app fica bloqueada e o teste usa uma foto antiga da pasta. O app trata como foto da
   galeria e carimba a data original dela, como deve. A correção do relógio foi conferida na câmera do app, no Android.
 
+## Um dia inteiro da equipe (23/12)
+
+5 equipes, 9 técnicos e 30 OS, das 7h às 18h, com os imprevistos. Números, tabela por OS e decisões:
+`docs/app-tecnico/um-dia-inteiro.md`. Prints: `docs/varredura/prints/app-tecnico/um-dia-inteiro/`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Meu dia | abrir com o servidor lento | corrigido | mostrava só o esqueleto; agora a lista guardada aparece em 1 segundo |
+| Meu dia | cartão parado | corrigido | sem o número da OS e com "Pausada por outro" |
+| OS | abrir quando a baixa falhou, com sinal | corrigido | "OS fora do celular" sem saída; agora "OS não baixada" com "Tentar de novo" |
+| OS | dois técnicos na mesma OS | corrigido | o que o colega fez aparece ao concluir, ao voltar à lista e ao voltar ao app |
+| OS | técnico trocado enquanto estava sem internet | corrigido | fotos, respostas e medições entram por até 3 dias; material, serviço extra e conclusão não |
+| Concluir | gravação anterior que falhou | corrigido | o "Concluir" espera; antes passava na frente e a outra era recusada |
+| Concluir | "Concluir mesmo assim" | corrigido | ficava fora da tela |
+| Concluir | "Concluir com menos equipamentos?" | corrigido | não aparece quando a quantidade prevista foi atendida |
+| Confirmação do cliente | "Cliente não assinou", com motivo | corrigido | não havia onde registrar |
+| Equipamento | aviso de erro da foto no rodapé | corrigido | espremia os botões |
+| Servidor | muitas OS abertas ao mesmo tempo | corrigido | a conta da comissão segurava a empresa inteira por 10 segundos |
+| Acesso encerrado | cópias das OS na memória do app | corrigido | ficavam até fechar o app |
+| Escritório | emergência concluída sem serviço na OS | fora | não é cobrada nem gera comissão, sem aviso |
+| Equipamento | nova OS urgente com o técnico dentro do equipamento | decisão | depende só da notificação do celular |
+
+## Primeira vez no app (23/12)
+
+O dia inteiro de quem nunca viu o app, com e sem sinal; dois técnicos na mesma OS; preventiva de 45 equipamentos.
+Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. Prints:
+`docs/varredura/prints/app-tecnico/equipe-e-retorno/` e `docs/varredura/prints/app-tecnico/primeira-vez/`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Retorno | abrir a OS reagendada | corrigido | já abria "No local" e deixava concluir sem fazer nada |
+| OS | "Encerrar visita" depois que o colega retomou | corrigido | travava as gravações seguintes da OS |
+| OS | dois técnicos: "Próximo equipamento" | corrigido | mandava os dois para a mesma sala; agora mostra "Com Bruno" |
+| Primeiro acesso | sinal cai antes de baixar o app | corrigido | prendia o técnico |
+| OS | "Cheguei" sem sinal | corrigido | o menu Mais ficava sem "Pausar atividade" |
+| Concluir | confirmar com a lista grande | corrigido | a assinatura do cliente ficava fora da tela |
+| OS | passada para outro técnico com ela aberta | corrigido | os botões seguiam valendo; agora "OS com outro técnico" |
+| Meu dia | visita encerrada sem sinal | corrigido | voltava como "Próxima" e o app perguntava "Chegou em…?" de novo |
+| Pausar | folha "Pausar atividade" | corrigido | diz o nº da OS, que vale para o colega, e o que é o sino |
+| Entrar | aviso de quem nunca entrou | corrigido | dizia "Sua sessão expirou" |
+| Entrar | senha recebida | corrigido | sem o olho para conferir |
+| Checklist do veículo | "Enviar checklist" com item em branco | corrigido | o item não era marcado; a tela agora vai até ele |
+| Primeiro acesso | "Instale o app" e foto de perfil | corrigido | sem o caminho escrito; foto acima de 2 MB era recusada |
+| QR | digitar "2277" ou "qr 2277" | corrigido | só aceitava "QR-2277"; a tela de erro não escaneava de novo |
+| Equipamento | foto já enviada, sem sinal | corrigido | parecia quebrada; agora diz "Enviada" |
+| Concluir | botão apagado | corrigido | diz o que falta ("Falta: materiais") e leva ao campo |
+| Concluir | conserto | corrigido | falava de "equipamentos do local sem registro" |
+| Material | OS com um equipamento | corrigido | caía em "Geral da OS" |
+| Chegada, chat, próxima parada, conflito de OS | nome do local | corrigido | "Principal" não dizia onde; agora o cliente |
+| Voltar do celular | depois de despesa ou pausa | corrigido | repetia a mesma tela |
+| Chat | texto e foto, com e sem sinal; resposta do escritório | ok | a resposta chegou em 3 segundos |
+| Preventiva de 45 em dupla | gravar sem sinal, subir, concluir e assinar | ok | 91 gravações subiram; nada faltou |
+| Fim do dia | "Nada mais agendado hoje" | ok | |
+| OS | "Tirar as fotos" | pendente | abre o equipamento, não a câmera |
+| Dupla | sem sinal nos dois | decisão | os dois começam pela mesma sala |
+
 ## Defeitos do teste de campo de 19/12, conferidos na master
 
 | Defeito | Resultado |
@@ -223,6 +279,7 @@ Conferido no banco ao fim do dia, OS por OS:
 - **Material previsto da OS e material padrão do tipo:** os dois entram na lista ao concluir; o que o padrão já prevê
   não repete. A trava ("Obrigatório") continua só a do tipo de OS: o previsto não obriga, porque pode não ter sido
   usado (decisão mais simples para o técnico: um toque em "Confirmar o previsto" ou "Não usei material").
+- **Primeira vez no app (23/12):** cinco decisões para o Edione em `docs/app-tecnico/primeira-vez.md`.
 - **Materiais da demonstração:** os tipos sem "materiais ao concluir" gravado valem como Opcional (regra de
   propósito). A regra "material obrigatório antes de concluir" depende do SQL de preenchimento dos tipos. Conferir em
   produção.
@@ -236,6 +293,7 @@ Conferido no banco ao fim do dia, OS por OS:
 - Estoque por veículo:
   - o capacitor saiu do veículo que não o tinha, e o saldo do veículo pode ficar negativo sem aviso;
   - o seed de demonstração tem uma SAIDA com quantidade positiva.
+- Escritório, OS › atividade: o selo "Pausada" fica por baixo dos ícones do cartão.
 - Servidor local (`next start`): o service worker não instala.
   - A lista do modo offline tem 1440 arquivos.
   - Os de rota com `[id]` e `(.)` vêm codificados (`%5B`) e dão 404 no `next start`.

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -34,17 +34,17 @@ export async function POST(_: NextRequest, { params }: Params) {
       relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, include: { medicao: { select: { tokenPublico: true, status: true } } } },
     },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   // Lote 8: a OS de garantia não gera cobrança, nem a de contrato (lib/garantia/regras)
   if (os.emGarantia) return NextResponse.json({ erro: MSG_OS_GARANTIA_NAO_COBRA }, { status: 409 });
   if (os.status !== "CONCLUIDA") {
     return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
   }
   // OS de CONTRATO não cobra a mensalidade por aqui (F2): 3 preventivas no mês viravam
-  // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Medições › Gerar mês).
+  // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Contas a receber › Faturar o mês).
   if (os.contratoId) {
     return NextResponse.json({
-      erro: "Esta OS pertence a um contrato: a mensalidade é faturada pelo faturamento mensal do contrato (Medições › Gerar mês). Itens e adicionais desta OS saem pelo botão \"Gerar medição\".",
+      erro: "Esta OS pertence a um contrato: a mensalidade é faturada em Contas a receber › Faturar o mês. Itens e adicionais desta OS saem pelo botão \"Gerar medição\".",
     }, { status: 409 });
   }
 
@@ -94,7 +94,11 @@ export async function POST(_: NextRequest, { params }: Params) {
     relatorioId = novo.id;
   }
 
-  const medicao = await criarMedicaoDeRelatorio(relatorioId);
+  const medicao = await criarMedicaoDeRelatorio(relatorioId).catch((e) => {
+    if (e instanceof ErroCobrancaMedicao) return { recusa: e.message };
+    throw e;
+  });
+  if (medicao && "recusa" in medicao) return NextResponse.json({ erro: medicao.recusa }, { status: 409 });
   if (!medicao) return NextResponse.json({ erro: "Não foi possível gerar a medição. Tente de novo." }, { status: 500 });
 
   return NextResponse.json({ ok: true, medicaoToken: medicao.tokenPublico, jaExistia: false }, { status: 201 });

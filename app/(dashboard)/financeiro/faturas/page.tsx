@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
@@ -29,6 +30,8 @@ import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** A situação na lista: "A emitir" (avulsa) e "Liberada" (cliente sem aprovação) como no detalhe */
 const situacao = (m: Parameters<typeof faturaSemAprovacao>[0] & { cliente: { tipoFaturamento: string | null } }) =>
@@ -50,7 +53,7 @@ export default async function MedicoesPage({
   // Período (pela data de criação): o seletor da lista; por padrão todo o período (como sempre foi).
   // Links antigos com dataInicio/dataFim valem como período personalizado.
   const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
-  const where = whereMedicoes(empresaId, sp, periodo);
+  const where = await ignorarAcento("Medicao", empresaId, whereMedicoes(empresaId, sp, periodo));
   // VF-13: ordenar pelas colunas (como Contas a receber); sem escolha, a mais nova primeiro
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_FATURAS), ORDEM_FATURAS, ORDEM_PADRAO_FATURAS) as Prisma.MedicaoOrderByWithRelationInput[];
   // Seleção para exportar (Relatórios › Exportar); sem a permissão, a lista não mostra os checkboxes
@@ -123,10 +126,9 @@ export default async function MedicoesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {medicoes.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm text-ink-subtle">Nenhuma fatura encontrada</p>
-              <AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />
-            </div>
+            temFiltro(sp, ["tipo"]) || periodo.tipo !== "todos"
+              ? <SemResultado filtros={["tipo"]} busca={busca} periodo={periodo.tipo !== "todos"} />
+              : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl
               tela="medicoes"

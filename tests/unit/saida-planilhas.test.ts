@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
-import { csvInadimplentes } from "@/lib/financeiro/inadimplentes";
-import { folhaDeEtiquetas } from "@/lib/qrcode-folha";
+import { gerarCsv } from "@/lib/folha/planilha";
+import { linhasDoCsv } from "@/lib/relatorios/tabela";
+import { tabelaInadimplentes } from "@/lib/financeiro/inadimplentes";
+import { folhaDeEtiquetas, linhasDoTexto } from "@/lib/qrcode-folha";
 
 const ler = (p: string) => readFileSync(p, "utf8");
 
@@ -39,7 +41,7 @@ describe("planilhas exportadas", () => {
   });
 
   it("nome que começa com = não vira fórmula nos inadimplentes", () => {
-    const csv = csvInadimplentes([{ nome: "=SOMA(A1)", parcelas: [{ numero: "CR-1", descricao: "Serviço; \"extra\"", vencimento: "2026-12-01", dias: 21, faixa: "ate30", saldo: 10 }] }] as unknown as Parameters<typeof csvInadimplentes>[0]);
+    const csv = gerarCsv(linhasDoCsv(tabelaInadimplentes([{ nome: "=SOMA(A1)", parcelas: [{ numero: "CR-1", descricao: "Serviço; \"extra\"", vencimento: "2026-12-01", dias: 21, faixa: "ate30", saldo: 10 }] }] as unknown as Parameters<typeof tabelaInadimplentes>[0], [], "2026-12-11")));
     expect(csv).toContain("'=SOMA(A1);CR-1;\"Serviço; \"\"extra\"\"\";01/12/2026;21;");
   });
 });
@@ -53,5 +55,10 @@ describe("folha de etiquetas", () => {
   it("cabendo, a folha leva o que foi pedido", () => {
     expect(folhaDeEtiquetas({ ...base, cm: 5, colunas: 3, porPagina: 9 })).toEqual({ colunas: 3, porFolha: 9, cabeOPedido: true });
     expect(folhaDeEtiquetas({ ...base, cm: 5, colunas: 1, porPagina: 1 }).porFolha).toBe(1);
+  });
+  it("a logo e o nome em duas linhas entram na conta da altura", () => {
+    const pedido = { ...base, cm: 5, colunas: 3, porPagina: 9, linhasDeTexto: 9 };
+    expect([folhaDeEtiquetas(pedido).porFolha, folhaDeEtiquetas({ ...pedido, logo: true }).porFolha]).toEqual([9, 6]);
+    expect([linhasDoTexto("", 5, 9), linhasDoTexto("Polar", 5, 9), linhasDoTexto("Nome bem comprido ".repeat(12), 5, 9)]).toEqual([0, 1, 2]);
   });
 });

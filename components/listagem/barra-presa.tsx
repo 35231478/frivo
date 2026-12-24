@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { gravarTamanhoPreferido } from "@/components/listagem/listagem-ui";
 import { faixa, TAMANHO_PADRAO, TAMANHOS_PAGINA } from "@/lib/listagem";
 import { ALTURA_BARRA_PRESA, ENCAIXE_CABECALHO, ID_ROLAGEM, mostraBarraPresa, VAR_TOPO_PRESO } from "@/lib/listagem/barra-presa";
@@ -15,6 +15,12 @@ const SemMarca = ({ className }: { className?: string }) => <span className={cla
  * As páginas no alto da lista, como no Conta Azul: ‹ [1 - 25 de 64 ▾] ›. As setas mudam de página e o meio abre a
  * escolha de quantas por página (a mesma, lembrada, do rodapé).
  */
+/** As páginas da lista do menu: todas ou, na lista muito longa, as 100 de cada lado da atual */
+export function paginasDoMenu(pagina: number, ultima: number): number[] {
+  const de = ultima <= 200 ? 1 : Math.max(1, pagina - 100), ate = ultima <= 200 ? ultima : Math.min(ultima, pagina + 100);
+  return Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+}
+
 export function PaginacaoTopo({ total, pagina, porPagina, onNavegar, padrao = TAMANHO_PADRAO, alta = false }: {
   total: number; pagina: number; porPagina: number; padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
@@ -30,15 +36,28 @@ export function PaginacaoTopo({ total, pagina, porPagina, onNavegar, padrao = TA
   return (
     <div className={cn("inline-flex items-stretch rounded-lg border border-surface-border bg-white overflow-hidden shrink-0", alta ? "h-9" : "h-7")} data-paginacao-topo>
       <button type="button" disabled={pagina <= 1} onClick={() => ir(pagina - 1)} className={seta} title="Página anterior" aria-label="Página anterior" data-topo-anterior><ChevronLeft className="w-4 h-4" /></button>
-      <MenuAcoes rotulo="Itens por página" largura="min-w-44" dadosGatilho={{ "data-topo-faixa": "" }}
+      <MenuAcoes rotulo="Páginas e itens por página" largura="min-w-44" dadosGatilho={{ "data-topo-faixa": "" }}
         classeGatilho={cn("h-full inline-flex items-center gap-1 px-2.5 border-x border-surface-border font-semibold text-primary-700 tabular-nums whitespace-nowrap hover:bg-primary-50", alta ? "text-sm" : "text-xs")}
         gatilho={<>{n(de)} - {n(ate)} de {n(total)} <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}>
-        {(f) => TAMANHOS_PAGINA.map((t) => (
-          <ItemMenu key={t} id={`topo-por-${t}`} icone={t === porPagina ? Check : SemMarca}
+        {(f) => <>
+          {/* Como no Conta Azul: um clique na faixa abre a lista de páginas; embaixo, os itens por página */}
+          {ultima > 1 && paginasDoMenu(pagina, ultima).map((p) => {
+            const x = faixa(p, porPagina, total);
+            return (
+              <ItemMenu key={p} id={`topo-pagina-${p}`} icone={p === pagina ? Check : SemMarca} dados={p === pagina ? { "data-pagina-atual": "" } : undefined}
+                onClick={() => { f(); if (p !== pagina) ir(p); }}>
+                {n(x.de)} - {n(x.ate)}
+              </ItemMenu>
+            );
+          })}
+          {ultima > 1 && <SeparadorMenu />}
+          {TAMANHOS_PAGINA.map((t) => (
+          <ItemMenu key={`por-${t}`} id={`topo-por-${t}`} icone={t === porPagina ? Check : SemMarca}
             onClick={() => { f(); if (t === porPagina) return; gravarTamanhoPreferido(t); onNavegar({ por: t === padrao ? null : String(t) }); }}>
             {t} por página
           </ItemMenu>
-        ))}
+          ))}
+        </>}
       </MenuAcoes>
       <button type="button" disabled={pagina >= ultima} onClick={() => ir(pagina + 1)} className={seta} title="Próxima página" aria-label="Próxima página" data-topo-proxima><ChevronRight className="w-4 h-4" /></button>
     </div>

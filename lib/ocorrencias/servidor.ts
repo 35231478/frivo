@@ -10,6 +10,7 @@
  * Fecha sozinha: a corretiva conclui com o equipamento em Normal = resolvida. Uma visita depois, com o equipamento em
  * Normal = "Resolvida? Confirmar". O impedimento resolve quando a mesma atividade é concluída.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -409,7 +410,7 @@ export async function editarOcorrencia(ator: Ator, id: string, e: { descricao: s
         where: { id: e.equipamentoId, empresaId: ator.empresaId, ...(atual.clienteId ? { unidade: { clienteId: atual.clienteId } } : {}) },
         select: { unidadeId: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } },
       });
-      if (!eq) throw new ErroOcorrencias(atual.clienteId ? "Equipamento não encontrado neste cliente." : "Equipamento não encontrado.", 400);
+      if (!eq) throw new ErroOcorrencias(atual.clienteId ? "Equipamento não encontrado neste cliente." : "Equipamento não encontrado. Atualize a página.", 400);
       data.equipamentoId = e.equipamentoId;
       data.unidadeId = eq.unidadeId;
       if (!atual.clienteId && eq.unidade?.clienteId) data.clienteId = eq.unidade.clienteId;
@@ -442,7 +443,7 @@ export interface FiltroPainel { tipos: TipoOcorrencia[]; situacao: "abertas" | "
 export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agora = new Date()) {
   const busca = f.busca?.trim();
   const linhas = await prisma.pmocOcorrencia.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.PmocOcorrenciaWhereInput>("PmocOcorrencia", empresaId, {
       empresaId, ...DO_A34, tipo: { in: f.tipos },
       ...(f.situacao === "abertas" ? { situacao: { not: "RESOLVIDA" }, dispensadaEm: null } : { OR: [{ situacao: "RESOLVIDA" }, { dispensadaEm: { not: null } }] }),
       ...(f.etapa ? { etapa: f.etapa } : {}),
@@ -452,7 +453,7 @@ export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agor
         { cliente: { OR: [{ nome: { contains: busca, mode: "insensitive" as const } }, { nomeFantasia: { contains: busca, mode: "insensitive" as const } }] } },
         { equipamento: { OR: [{ nome: { contains: busca, mode: "insensitive" as const } }, { patrimonio: { contains: busca, mode: "insensitive" as const } }] } },
       ] } : {}),
-    },
+    }),
     orderBy: [{ criadoEm: "asc" }],
     select: {
       id: true, tipo: true, origem: true, gravidade: true, descricao: true, criadoEm: true, etapa: true, etapaEm: true, resolvidaEm: true, dispensaMotivo: true,

@@ -188,6 +188,7 @@ describe("sino: NFS-e", () => {
     const sessao = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes } as any, createElement(Header, { session: sessao, avatarUrl: null } as any)));
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.querySelector("svg.lucide-bell"))!);
+    await clicar(caixa.querySelector<HTMLElement>("[data-aba-sino=pendencias]")!); // os totais ficam na aba Pendências
   }
   const link = (rotulo: string) => [...caixa.querySelectorAll("a")].find((a) => a.textContent?.includes(rotulo)) ?? null;
   const FISCAL = montarPermissoes({ financeiro: ["visualizar", "medicoes", "fiscal"] });

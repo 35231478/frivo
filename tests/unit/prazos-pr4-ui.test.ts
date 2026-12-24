@@ -70,7 +70,7 @@ async function escrever(el: Element | null, v: string) {
   await esperar();
 }
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET");
-const toasts = () => $$("[data-toast]").map((t) => txt(t));
+const toasts = () => $$("[data-toast] [data-toast-texto]").map((t) => txt(t));
 async function montar(elemento: React.ReactElement) {
   if (root) { act(() => root!.unmount()); caixa.remove(); }
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
@@ -366,6 +366,7 @@ describe("Sino: prazo de atendimento vencendo e estourado", () => {
     const sessao = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes } as any, createElement(Header, { session: sessao, avatarUrl: null } as any)));
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.querySelector("svg.lucide-bell"))!);
+    await clicar(caixa.querySelector<HTMLElement>("[data-aba-sino=pendencias]")!); // os totais ficam na aba Pendências
   }
   const links = () => [...caixa.querySelectorAll("[data-sino-menu] a")] as HTMLAnchorElement[];
   const link = (rotulo: string) => links().find((a) => a.textContent?.includes(rotulo)) ?? null;
@@ -393,12 +394,12 @@ describe("Sino: prazo de atendimento vencendo e estourado", () => {
     expect(link(VENCENDO)).toBeNull();
   });
 
-  it("QA-66: o leitor de tela ouve \"Alertas, 51 novos\" (não só o número); aberto/fechado anunciado", async () => {
+  it("QA-66: o leitor de tela ouve \"Notificações, 51 pendências\" (não só o número); aberto/fechado anunciado", async () => {
     await sino({ atendimentosAtraso: 51, total: 51 }, OS);
     const botao = caixa.querySelector("[data-botao-sino]")!;
-    expect(botao.getAttribute("aria-label")).toBe("Alertas, 51 novos");
+    expect(botao.getAttribute("aria-label")).toBe("Notificações, 51 pendências");
     expect(botao.getAttribute("aria-expanded")).toBe("true");
     const { rotuloDoSino } = await import("@/lib/ui/sino");
-    expect([rotuloDoSino(0), rotuloDoSino(1), rotuloDoSino(120)]).toEqual(["Alertas", "Alertas, 1 novo", "Alertas, 120 novos"]);
+    expect([rotuloDoSino(0), rotuloDoSino(1), rotuloDoSino(120, 1)]).toEqual(["Notificações", "Notificações, 1 não lida", "Notificações, 120 não lidas, 1 pendência"]);
   });
 });

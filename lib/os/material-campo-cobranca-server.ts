@@ -20,6 +20,7 @@ const brl = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
 import {
   deveCobrarUsoCampo, lerConferencia, MSG_JA_CONFERIDO, planoDoItemCampo, quantidadeDoItem, travaDoCampo, travaFaturarCampo,
 } from "@/lib/os/material-campo-cobranca";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 
@@ -65,7 +66,7 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
   await tx.osItemOrcamento.create({
     data: {
       ordemServicoId: uso.ordemServicoId, tipo: "PRODUTO", produtoId: uso.produtoId, descricao: uso.descricao, quantidade,
-      valorUnitario: cobranca.valorUnitario, valorTotal: Math.round(quantidade * cobranca.valorUnitario * 100) / 100,
+      valorUnitario: cobranca.valorUnitario, valorTotal: totalDaConta(quantidade, cobranca.valorUnitario),
       // usado em campo = executado (entra no faturamento assim que conferido)
       executado: true, executadoEm: new Date(), ordem: (ultimo?.ordem ?? -1) + 1,
       materialCampoId: uso.id, conferirCampo: true,
@@ -100,9 +101,9 @@ export async function conferirItemCampo(
   p: { empresaId: string; osId: string; itemId: string; usuarioId: string; user: { permissoes?: unknown; role?: string } },
   d: { acao?: unknown; quantidade?: unknown; valorUnitario?: unknown; motivoPrecoTabela?: unknown },
 ): Promise<Resultado> {
-  if (d.acao !== "confirmar" && d.acao !== "remover") return { ok: false, status: 400, erro: "Ação inválida." };
+  if (d.acao !== "confirmar" && d.acao !== "remover") return { ok: false, status: 400, erro: "Ação inválida. Atualize a página e tente de novo." };
   const os = await prisma.ordemServico.findFirst({ where: { id: p.osId, empresaId: p.empresaId }, select: { id: true } });
-  if (!os) return { ok: false, status: 404, erro: "OS não encontrada" };
+  if (!os) return { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: p.itemId, ordemServicoId: p.osId, materialCampoId: { not: null } }, select: { id: true, produtoId: true, descricao: true, quantidade: true, valorUnitario: true, conferirCampo: true } });
   if (!item) return { ok: false, status: 404, erro: "Material de campo não encontrado nesta OS." };
   if (!item.conferirCampo) return { ok: false, status: 409, erro: MSG_JA_CONFERIDO };

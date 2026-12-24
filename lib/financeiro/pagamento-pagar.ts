@@ -25,6 +25,23 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 /** Rótulo único da diferença acima do saldo (modal, histórico, ficha da conta) */
 export const ROTULO_JUROS_MULTA = "Juros ou multa";
 
+/** Os pagamentos de pé que mudaram o total da conta (para `valorLancadoPagar`) */
+export const PAGAMENTOS_COM_ENCARGO = {
+  where: { estornadoEm: null, OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }] }, select: { jurosMulta: true, desconto: true },
+};
+/**
+ * O valor que a despesa tinha antes de pagar: os juros, a multa e o desconto são daquele pagamento e não se repetem na
+ * cópia nem nas próximas ocorrências.
+ */
+export const valorLancadoPagar = (c: { valorTotal: unknown; pagamentos: readonly { jurosMulta: unknown; desconto: unknown }[] }): number =>
+  centavos(c.pagamentos.reduce((s, p) => s - Number(p.jurosMulta ?? 0) + Number(p.desconto ?? 0), Number(c.valorTotal)));
+
+/** O Editar da despesa paga em parte: o valor novo não fica abaixo do que já saiu do caixa */
+export function motivoValorAbaixoDoPago(valor: number, valorPago: number): string | null {
+  return valorPago > 0 && centavos(valor) < centavos(valorPago)
+    ? `Já foram pagos ${formatarMoeda(valorPago)}: o valor não pode ser menor. Para corrigir, estorne o pagamento.` : null;
+}
+
 /** D11: quanto do pagamento passa do saldo (0 quando paga até o saldo) */
 export function jurosMultaDoPagamento(valor: number, saldo: number): number {
   const v = centavos(Number(valor) || 0);
@@ -84,6 +101,8 @@ export const ROTULO_EVENTO_CP: Record<string, string> = {
   PAGAMENTO: "Pagamento informado", ESTORNO: "Pagamento estornado",
   // C5: "Não são duplicadas" (Despesas possivelmente duplicadas)
   DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",
+  // Lançar a folha no financeiro (docs/folha-no-financeiro.md)
+  FOLHA: "Lançada pela folha",
 };
 
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */
@@ -96,7 +115,7 @@ export function textoDoEstorno(p: { estornadoEm?: Date | string | null; estornad
 /** D10: por que este pagamento não pode ser estornado (null = pode) */
 export function motivoNaoEstornarPagamento(conta: { status: string }, p?: PagamentoEstorno | null): string | null {
   if (conta.status === "CANCELADO") return "Conta cancelada: o estorno não se aplica.";
-  if (!p) return "Pagamento não encontrado.";
+  if (!p) return "Pagamento não encontrado. Atualize a página.";
   if (p.estornadoEm) return "Este pagamento já foi estornado.";
   return null;
 }

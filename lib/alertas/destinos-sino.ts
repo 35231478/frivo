@@ -8,7 +8,7 @@ export const umOuLista = (valor: number | undefined, id: string | null | undefin
 
 /** Documentos de veículo vencidos ou vencendo em 30 dias: a ficha do veículo (aba Documentos) ou a frota com o aviso */
 export const hrefDocumentosVencendo = (valor: number | undefined, veiculoId: string | null | undefined) =>
-  umOuLista(valor, veiculoId, (id) => `/veiculos/${id}/editar?aba=documentos`, "/veiculos?aviso=documentos&status=todos");
+  umOuLista(valor, veiculoId, (id) => `/veiculos/${id}/editar?aba=documentos`, "/veiculos?aviso=documentos");
 
 /** Checklists com alertas de hoje: a ficha do veículo (aba Checklists) ou os preenchidos "Só com alertas" */
 export const hrefChecklistsComAlertas = (valor: number | undefined, veiculoId: string | null | undefined) =>

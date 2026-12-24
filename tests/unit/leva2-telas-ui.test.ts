@@ -87,7 +87,7 @@ describe("2. estoque: sem estoque não é OK", () => {
   it("a lista filtra por Sem estoque, e os contadores da faixa vêm da contagem de alertas (um por situação)", async () => {
     const { FILTROS_SITUACAO } = await import("@/lib/estoque/servidor");
     expect(FILTROS_SITUACAO).toEqual({ zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" });
-    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
+    expect(fonte("components/estoque/lista-estoque.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
   });
 });
 
@@ -99,7 +99,7 @@ describe("3. clientes: Segmento e Satisfação fora do padrão", () => {
     expect(pagina).toContain('{ id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true }');
     // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna. Cadastros iguais
     // ao Field: é a coluna "Média de avaliação" do Field; desde 23/12 o padrão é o do Conta Azul e ela fica em Colunas
-    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
+    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, ordenar: "satisfacao", oculta: true }');
     // sem preferência salva, a regra da tabela esconde exatamente as duas
     const ocultas = ocultasEfetivas(PREFERENCIA_VAZIA, [{ id: "nome" }, { id: "segmento", oculta: true }, { id: "satisfacao", oculta: true }, { id: "os" }] as any);
     expect([...ocultas].sort()).toEqual(["satisfacao", "segmento"]);
@@ -126,16 +126,17 @@ async function montarCliente(props: any, permissoes: Permissoes = permissoesTota
 }
 
 describe("4. ficha do cliente: consulta, com Editar como ação", () => {
-  it("em consulta o cadastro aparece como texto — nenhum campo de digitação em Dados gerais, nada de Salvar", async () => {
+  it("em consulta, só os seis campos da Geral do Field se editam ali; o resto é texto, e nada de Salvar sem mudança", async () => {
     await montarCliente({ consulta: true });
     const ficha = $("[data-ficha-cliente]")!;
     expect(ficha).not.toBeNull();
-    // (cadastros iguais ao Field) só a escolha da imagem do cliente, que grava na hora, como no Field; contatos e locais
-    // são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
-    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").length).toBe(0);
+    // (cadastros iguais ao Field) nome, documento, telefone, celular, e-mail e observações (linha 112), e a imagem, que
+    // grava na hora; contatos e locais são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
+    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").map((e) => e.getAttribute("data-campo-cliente")))
+      .toEqual(["nome", "cpfCnpj", "telefone", "celular", "email", "observacoes"]);
     // e o formulário de Dados gerais não está na página (nem escondido): nada de campo de nome ou documento
     expect(caixa.querySelector('input[name="nome"], input[name="cpfCnpj"], select[name="tipoPessoa"]')).toBeNull();
-    expect(txt(ficha)).toContain("11.222.333/0001-81");
+    expect(($('[data-campo-cliente="cpfCnpj"]') as HTMLInputElement).value).toBe("11.222.333/0001-81");
     // Leva H: o ENDEREÇO PRINCIPAL (o do cadastro, numa linha) fica nos dados. Cadastros iguais ao Field (mudança
     // intencional): os locais de atendimento voltaram para a Geral, no bloco "Dados da localização"
     expect(txt(ficha)).toContain("Av. Brasil, 900 · Jardim América · São Paulo/SP · CEP 01430-000");
@@ -154,7 +155,7 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     await act(async () => { [...caixa.querySelectorAll("[data-abas-cliente] button")].find((b) => txt(b) === "Histórico")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
     // (cadastros iguais ao Field) as observações ficam em Dados do cliente, na Geral
-    expect(txt($('[data-campo-cliente="observacoes"]'))).toBe("Portaria fecha às 18h.");
+    expect(($('[data-campo-cliente="observacoes"]') as HTMLTextAreaElement).value).toBe("Portaria fecha às 18h.");
   });
 
   it("sem permissão de editar, a ficha não oferece Editar; o status é só um selo", async () => {
@@ -237,7 +238,8 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
     expect($$("[data-historico-registro]").length).toBe(8);
     await act(async () => { $("[data-historico-todo]")!.click(); });
     expect($$("[data-historico-registro]").length).toBe(HISTORICO.length);
-    expect(txt(caixa)).toContain("AGENDADA → EM_ANDAMENTO");
+    expect(txt(caixa)).toContain("Agendada → Em execução");
+    expect(txt(caixa)).not.toContain("EM_ANDAMENTO");
   });
 
   it("sem registro: \"Nenhum registro.\"", async () => {

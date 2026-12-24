@@ -28,7 +28,7 @@ export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
-export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
+export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Inventário" };
 
 /**
  * QA-38: a venda de produto sem OS (lib/estoque/venda-server) é uma SAIDA reconhecida pelo ref_id com este prefixo, sem
@@ -216,9 +216,9 @@ export const valorDoLancamento = (l: LancamentoManual) =>
 
 export function mensagemLancamento(e: z.ZodError) {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída, ajuste ou custo médio.";
-  if (i.path.length === 0) return "Dados inválidos.";
+  if (i.path.length === 0) return "Dados inválidos. Confira os campos e tente de novo.";
   return i.message;
 }

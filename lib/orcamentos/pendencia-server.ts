@@ -26,7 +26,7 @@ import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { carregarGaleria, equipamentosDaOs } from "@/lib/os/galeria-server";
 import {
   DIAS_PENDENCIA_PADRAO, WHERE_OS_ORCAMENTO_A_FAZER, estadoDaPendencia, pedeOrcamento, textoDaOrigem, textoDoPrazo,
-  whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
+  type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { textoDoPedido } from "@/lib/tecnico/medidas";
@@ -163,12 +163,12 @@ export class ErroPendencia extends Error { constructor(msg: string, public statu
 export async function dispensarPendencia(empresaId: string, osId: string, usuarioId: string, motivo: string, agora = new Date()) {
   const p = await prisma.osPendenciaOrcamento.findFirst({ where: { empresaId, ordemServicoId: osId }, select: { id: true, situacao: true } });
   if (!p) throw new ErroPendencia("Esta OS não tem orçamento a fazer.", 404);
-  if (p.situacao !== "ABERTA") throw new ErroPendencia("A pendência já foi resolvida.", 409);
+  if (p.situacao !== "ABERTA") throw new ErroPendencia("A pendência já foi resolvida. Atualize a página.", 409);
   const r = await prisma.osPendenciaOrcamento.updateMany({
     where: { id: p.id, situacao: "ABERTA" },
     data: { situacao: "DISPENSADA", dispensadaPorId: usuarioId, dispensaMotivo: motivo, resolvidaEm: agora },
   });
-  if (!r.count) throw new ErroPendencia("A pendência já foi resolvida.", 409);
+  if (!r.count) throw new ErroPendencia("A pendência já foi resolvida. Atualize a página.", 409);
   await prisma.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Orçamento dispensado", detalhes: motivo } });
 }
 
@@ -411,26 +411,4 @@ export async function processarAvisosPendencias(agora = new Date()) {
     else r[campo] += (await semDerrubarPendencia(() => avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora))) ?? 0;
   }
   return r;
-}
-
-/* ───────── o indicador (Orçamentos, no período) ───────── */
-
-/**
- * Vistorias concluídas x orçamentos enviados x aprovados, no período: as OS concluídas no período (data de conclusão)
- * em que uma atividade pede orçamento (o tipo ou o técnico); delas, quantas têm orçamento nascido já enviado ao
- * cliente, e quantas têm um aprovado. Conta OS (o funil não passa de 100%). COM-1: no escopo das OS.
- */
-export async function indicadorVistorias(empresaId: string, periodo: { gte?: Date; lt?: Date }, eo: Prisma.OrdemServicoWhereInput = {}): Promise<IndicadorVistorias> {
-  const base = comEscopo({
-    empresaId, status: "CONCLUIDA",
-    ...((periodo.gte || periodo.lt) && { dataConclusao: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } }),
-    atividades: { some: whereAtividadePedeOrcamento() },
-  } as Prisma.OrdemServicoWhereInput, eo);
-  const [concluidas, enviados, aprovados] = await Promise.all([
-    prisma.ordemServico.count({ where: base }),
-    // Enviado: saiu para o cliente (ou o cliente já respondeu: aprovado/recusado sem registro de envio)
-    prisma.ordemServico.count({ where: { AND: [base, { orcamentosNascidos: { some: { OR: [{ enviadoEm: { not: null } }, { status: { in: ["APROVADO", "REPROVADO", "CONVERTIDA"] } }] } } }] } }),
-    prisma.ordemServico.count({ where: { AND: [base, { orcamentosNascidos: { some: { status: { in: ["APROVADO", "CONVERTIDA"] } } } }] } }),
-  ]);
-  return { concluidas, enviados, aprovados };
 }

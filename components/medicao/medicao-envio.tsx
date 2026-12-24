@@ -27,7 +27,7 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
   // Pelo portal, a impressão também diz Fatura (PC2-12)
   const printUrl = soImprimir ? `/medicao/${token}/imprimir?origem=${ORIGEM_PORTAL}` : `/medicao/${token}/imprimir`;
 
-  const assunto = `${referenciaNota({ numero, avulsa })} — ${empresaNome}`;
+  const assunto = `${referenciaNota({ numero, avulsa })} · ${empresaNome}`;
   const ola = saudacao();
   const corpo = avulsa
     ? `${ola}\n\nSegue a fatura nº ${numeroFatura(numero)}:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`
@@ -39,14 +39,14 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
+      <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
         <Printer className="w-4 h-4" /> Imprimir / PDF
       </a>
       {!soImprimir && comEnvio && <>
-      <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
+      <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
         <Mail className="w-4 h-4" /> Enviar por E-mail
       </a>
-      <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
+      <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors">
         <MessageCircle className="w-4 h-4" /> WhatsApp
       </a>
       </>}

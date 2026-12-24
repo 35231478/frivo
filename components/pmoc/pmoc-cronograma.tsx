@@ -24,6 +24,7 @@ import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/p
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
@@ -71,7 +72,13 @@ const AJUDA_TIPO_OS = (
  * Aba "Cronograma" do PMOC (Etapa 2): os itens que dizem o que fazer, em quem e de quanto em quanto
  * tempo — e as OS que o cronograma gerou. As regras ficam em lib/pmoc-cronograma.
  */
-export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmocId: string; dataExpiracao: string; somenteLeitura: boolean }) {
+export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtividades = false, onMudou }: {
+  pmocId: string; dataExpiracao: string; somenteLeitura: boolean;
+  /** Dentro do contrato: a lista das OS geradas já está em Agendamentos, e o Reagendar sobe para os itens */
+  semAtividades?: boolean;
+  /** O cronograma ou a agenda mudou (a página em volta relê o que mostra) */
+  onMudou?: () => void;
+}) {
   const { pode } = usePermissoes();
   const [dados, setDados] = useState<CronogramaTela | null>(null);
   const [erro, setErro] = useState("");
@@ -84,7 +91,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
     try {
       const res = await fetch(url, { cache: "no-store" });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar o cronograma."); return; }
+      if (!res.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar o cronograma. Tente de novo."); return; }
       setDados(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [url]);
@@ -96,12 +103,12 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
     try {
       const res = await fetch(`${url}/${item.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir o item.", "erro"); return; }
-      setDados(d.cronograma); toast("Item excluído do cronograma.");
+      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir o item. Tente de novo.", "erro"); return; }
+      setDados(d.cronograma); onMudou?.(); toast("Item excluído do cronograma.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
-  if (erro && !dados) return <p data-erro-cronograma className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>;
+  if (erro && !dados) return <ErroAoCarregar oque="o cronograma" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} data-erro-cronograma />;
   if (!dados) return <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando o cronograma…</p>;
 
   const pendente = temPendencia(dados.previa);
@@ -112,6 +119,19 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
       <button type="button" title="Editar item" aria-label="Editar item" disabled={ocupado} onClick={() => setEditando(i)} className="p-1.5 rounded-md text-ink-muted hover:text-acento hover:bg-surface-alt disabled:opacity-50"><Pencil className="w-4 h-4" /></button>
       <button type="button" title="Excluir item" aria-label="Excluir item" disabled={ocupado} onClick={() => excluir(i)} className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro disabled:opacity-50"><Trash2 className="w-4 h-4" /></button>
     </div>
+  );
+
+  const reagendar = !somenteLeitura && (
+    <Button type="button" size="sm" variant={pendente ? "primary" : "secondary"} disabled={!!dados.motivo || semItens && !pendente} onClick={() => setReagendando(true)} data-reagendar
+      title={dados.motivo ? TEXTO_SEM_GERAR[dados.motivo] : undefined}>
+      <RefreshCw className="w-4 h-4" /> Reagendar atividades
+    </Button>
+  );
+  const aviso = pendente && (
+    <p data-pendencias className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro px-4 py-2 border-b border-atencao/20">
+      <CalendarClock className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>A agenda está diferente do cronograma. {somenteLeitura ? "Falta reagendar as atividades." : "Use “Reagendar atividades” para acertar."}</span>
+    </p>
   );
 
   return (
@@ -130,10 +150,16 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
             <h2 className="font-semibold text-ink flex items-center gap-1.5">Itens do cronograma ({dados.itens.length}) <Dica texto={AJUDA_SUBSTITUICAO} rotulo="Itens do cronograma" lado="direita" /></h2>
             <p className="text-xs text-ink-muted" data-regra-substituicao>Uma OS por execução e por local. No mesmo mês, vale o item de maior intervalo.</p>
           </div>
-          {!somenteLeitura && <Button type="button" size="sm" onClick={() => setEditando("novo")} data-novo-item><Plus className="w-4 h-4" /> Novo item</Button>}
+          {!somenteLeitura && (
+            <div className="flex flex-wrap items-center gap-2">
+              {semAtividades && reagendar}
+              <Button type="button" size="sm" variant={semAtividades ? "secondary" : "primary"} onClick={() => setEditando("novo")} data-novo-item><Plus className="w-4 h-4" /> Novo item</Button>
+            </div>
+          )}
         </div>
+        {semAtividades && aviso}
         {semItens ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-itens>Nenhum item no cronograma.{!somenteLeitura && " Crie o primeiro em “Novo item”."}</p>
+          <PrimeiraVez compacto frase="Nenhum item no cronograma." texto={somenteLeitura ? undefined : "O primeiro sai em Novo item."} data-sem-itens />
         ) : (
           <>
             <div className="hidden md:block overflow-x-auto">
@@ -192,31 +218,21 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
       )}
 
       {/* OS geradas */}
-      <div className="bg-white border border-surface-border rounded-xl overflow-hidden" data-atividades-geradas>
+      {!semAtividades && <div className="bg-white border border-surface-border rounded-xl overflow-hidden" data-atividades-geradas>
         <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-semibold text-ink">Atividades geradas</h2>
             <p className="text-xs text-ink-muted" data-totais>{plural(dados.totais.futuras, "OS por vir", "OS por vir")} · {plural(dados.totais.passadas, "anterior", "anteriores")}</p>
           </div>
-          {!somenteLeitura && (
-            <Button type="button" size="sm" variant={pendente ? "primary" : "secondary"} disabled={!!dados.motivo || semItens && !pendente} onClick={() => setReagendando(true)} data-reagendar
-              title={dados.motivo ? TEXTO_SEM_GERAR[dados.motivo] : undefined}>
-              <RefreshCw className="w-4 h-4" /> Reagendar atividades
-            </Button>
-          )}
+          {reagendar}
         </div>
-        {pendente && (
-          <p data-pendencias className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro px-4 py-2 border-b border-atencao/20">
-            <CalendarClock className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>A agenda está diferente do cronograma. {somenteLeitura ? "Falta reagendar as atividades." : "Use “Reagendar atividades” para acertar."}</span>
-          </p>
-        )}
+        {aviso}
         {dados.ordens.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-os>Nenhuma OS gerada por este cronograma.</p>
+          <PrimeiraVez compacto frase="Nenhuma OS gerada por este cronograma." data-sem-os />
         ) : (
           <ListaDeOs ordens={dados.ordens} podeAbrir={pode("ordens", "visualizar")} />
         )}
-      </div>
+      </div>}
     </div>
 
       {/* Os diálogos ficam FORA de qualquer bloco com space-y (a margem entre blocos deslocaria a camada fixa) */}
@@ -224,14 +240,14 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
         <ModalItem
           item={editando === "novo" ? null : editando} dados={dados} dataExpiracao={dataExpiracao} url={url}
           onFechar={() => setEditando(null)}
-          onSalvo={(c, texto) => { setDados(c); setEditando(null); toast(texto); }}
+          onSalvo={(c, texto) => { setDados(c); setEditando(null); onMudou?.(); toast(texto); }}
         />
       )}
       {reagendando && (
         <ModalReagendar
           previa={dados.previa} url={url} podeCancelarOs={pode("ordens", "excluir")}
           onFechar={() => setReagendando(false)}
-          onFeito={(c, texto, tipo) => { setDados(c); setReagendando(false); toast(texto, tipo); }}
+          onFeito={(c, texto, tipo) => { setDados(c); setReagendando(false); onMudou?.(); toast(texto, tipo); }}
         />
       )}
     </div>
@@ -252,7 +268,7 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
           <thead className="bg-surface-alt text-xs uppercase tracking-wider text-ink-muted text-left sticky top-0">
             <tr>
               <th className="px-4 py-2.5 font-semibold">Data</th><th className="px-4 py-2.5 font-semibold">OS</th><th className="px-4 py-2.5 font-semibold">Tipo de OS</th>
-              <th className="px-4 py-2.5 font-semibold">Local</th><th className="px-4 py-2.5 font-semibold">Equipamentos</th><th className="px-4 py-2.5 font-semibold">Status</th>
+              <th className="px-4 py-2.5 font-semibold">Local</th><th className="px-4 py-2.5 font-semibold">Equipamentos</th><th className="px-4 py-2.5 font-semibold">Situação</th>
             </tr>
           </thead>
           <tbody>
@@ -343,7 +359,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item. Tente de novo."); return; }
       const geradas = d.gerado ? textoResultado(d.gerado) : "";
       onSalvo(d.cronograma, `Item ${item ? "salvo" : "criado"}.${geradas ? ` ${geradas}.` : ""}${d.osExecutor ?? ""}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -444,7 +460,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
     try {
       const res = await fetch(`${url}/reagendar`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível reagendar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível reagendar. Tente de novo."); return; }
       const texto = textoResultado(d.resultado);
       const n = Number(d.resultado.aCancelar) || 0;
       const resta = n ? ` ${plural(n, "OS ficou", "OS ficaram")} sem equipamento, à espera de quem pode cancelar OS.` : "";

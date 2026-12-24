@@ -34,9 +34,12 @@ import { sincronizarPenalidades } from "./penalidades-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { diasDoMes } from "@/lib/financeiro/relacao-contas";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
-export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
+export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado. Atualize a página.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
 export const MSG_NADA_A_FECHAR_COMISSAO = "Nenhuma comissão liberada até o fim deste mês: não há o que fechar.";
 export const MSG_COMISSOES_MUDARAM = "As comissões do mês mudaram enquanto você fechava. Atualize a tela e feche de novo.";
@@ -178,6 +181,12 @@ export function vencimentoDoFechamento(competencia: string, agora: Date, v: Venc
   return dia < hoje ? hoje : dia;
 }
 
+/**
+ * A competência da conta (D-36, decisão de 23/12): o mês do FECHAMENTO, e não o do vencimento. A comissão de novembro que
+ * vence em 05/12 entra na DRE de novembro. É o último dia do mês, como na folha lançada no financeiro.
+ */
+export const competenciaDaConta = (competencia: string): Date => new Date(`${diasDoMes(competencia).ate}T00:00:00.000Z`);
+
 /** A descrição da conta a pagar da pessoa: o que entrou nela (bônus, comissão ou os dois) e o mês */
 export function descricaoDaConta(l: Pick<LinhaFolha, "valor" | "comissao">, competencia: string): string {
   const mes = competenciaCurta(competencia);
@@ -191,7 +200,11 @@ export function descricaoDaConta(l: Pick<LinhaFolha, "valor" | "comissao">, comp
  * FECHA o mês: congela o painel (escore, faixa e valor de cada colaborador) e grava a folha. Os avisos
  * (itens sem revisão, mês em andamento) precisam ser confirmados. Um mês só tem um fechamento valendo.
  */
-export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
+export function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
+  return recusaComo((m) => new ErroDesempenho(m, 409), () => fecharMesSemTrava(autor, d, agora));
+}
+
+async function fecharMesSemTrava(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
   const { empresaId } = autor;
   const { competencia } = d;
   const [ativo, comissoes] = await Promise.all([desempenhoAtivo(empresaId), empresaUsaComissao(empresaId)]);
@@ -234,9 +247,11 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
       // Uma linha da folha e UMA conta a pagar por pessoa (bônus + comissão)
       const cfgVenc = await tx.configuracao.findUnique({ where: { empresaId }, select: { comissaoVencimentoTipo: true, comissaoVencimentoDia: true } });
       const vencimento = vencimentoDoFechamento(competencia, agora, lerVencimento(cfgVenc?.comissaoVencimentoTipo, cfgVenc?.comissaoVencimentoDia));
+      const dataCompetencia = competenciaDaConta(competencia);
       const contaBancariaId = temFinanceiro ? await contaPadraoDaEmpresa(empresaId, tx) : null;
       // P2 do contas a pagar: a categoria padrão "Fechamento de comissão" (sem configuração, sem categoria, como antes)
       const categoriaId = temFinanceiro ? await categoriaPadraoId(tx, empresaId, "COMISSAO") : null;
+      if (temFinanceiro && folha.linhas.some((l) => totalDaLinha(l) > 0)) await exigirMesAberto(tx, empresaId, [dataCompetencia]);
       for (const l of folha.linhas) {
         const linha = await tx.desempenhoFechamentoLinha.create({
           data: { fechamentoId: f.id, empresaId, tecnicoId: l.tecnicoId, nome: l.nome, perfil: l.perfil, posicao: l.posicao, escore: l.escore, faixa: l.faixa, valor: l.valor, usuarioId: l.usuarioId ?? null, comissao: l.comissao ?? 0 },
@@ -247,7 +262,7 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
         const conta = await tx.contaPagar.create({
           data: {
             empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: l.nome, tecnicoId: l.tecnicoId, descricao: descricaoDaConta(l, competencia),
-            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, contaBancariaId, categoriaId,
+            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, dataCompetencia, contaBancariaId, categoriaId,
           },
           select: { id: true },
         });
@@ -265,7 +280,11 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
 export const MSG_TETO_JA_FECHADO = "O excedente do teto deste mês já entrou no fechamento do mês seguinte. Reabra aquele mês primeiro.";
 
 /** REABRE o mês: o fechamento fica registrado como "REABERTO" (quem, quando, por quê) e o mês volta a ser calculado. */
-export async function reabrirMes(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
+export function reabrirMes(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
+  return recusaComo((m) => new ErroDesempenho(m, 409), () => reabrirMesSemTrava(autor, id, motivo, agora));
+}
+
+async function reabrirMesSemTrava(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
   const f = await prisma.desempenhoFechamento.findFirst({ where: { id, empresaId: autor.empresaId }, select: { id: true } });
   if (!f) throw new ErroDesempenho(MSG_FECHAMENTO_NAO_ENCONTRADO, 404);
   await prisma.$transaction(async (tx) => {
@@ -290,10 +309,15 @@ export async function reabrirMes(autor: Autor, id: string, motivo: string, agora
     if (!count) throw new ErroDesempenho(MSG_JA_REABERTO, 409);
     // As contas (sem pagamento) são canceladas; as comissões voltam a "liberada" e entram no próximo fechamento
     if (contas.length) {
-      await tx.contaPagar.updateMany({
-        where: { id: { in: contas.map((c) => c.id) }, empresaId: autor.empresaId, valorPago: 0 },
-        data: { status: "CANCELADO", observacao: `Cancelada: o fechamento do mês ${competenciaCurta((await tx.desempenhoFechamento.findUniqueOrThrow({ where: { id }, select: { competencia: true } })).competencia)} foi reaberto.` },
-      });
+      const ids = contas.map((c) => c.id);
+      const motivoCancelamento = `O fechamento do mês ${competenciaCurta(compReaberta)} foi reaberto.`;
+      await comMesAberto(tx, autor.empresaId, { pagar: { id: { in: ids } } }, () => tx.contaPagar.updateMany({
+        where: { id: { in: ids }, empresaId: autor.empresaId, valorPago: 0, status: { not: "CANCELADO" } }, data: { status: "CANCELADO", motivoCancelamento },
+      }));
+      // A que a pessoa já tinha cancelado tem o registro dela
+      for (const c of contas.filter((x) => x.status !== "CANCELADO")) {
+        await registrarEventoCP({ empresaId: autor.empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: motivoCancelamento, usuarioId: autor.usuarioId }, tx);
+      }
     }
     await tx.comissaoLancamento.updateMany({ where: { fechamentoId: id, empresaId: autor.empresaId }, data: { fechamentoId: null } });
   });

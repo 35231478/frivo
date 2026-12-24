@@ -13,7 +13,7 @@ import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
-import { descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
+import { STATUS_ENCERRADOS, caminhoValendo, descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
 import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
 import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
@@ -26,13 +26,15 @@ import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/co
 import { VideoDoChamado } from "@/components/portal/video-do-chamado";
 import { MARCA_VIDEO, enderecoDoVideo } from "@/lib/portal/video";
 import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
+import { AtualizarSozinha } from "@/components/portal/atualizar-sozinha";
 import { CancelarChamado } from "@/components/portal/cancelar-chamado";
 import { TextoComentario } from "@/components/portal/texto-comentario";
 import { dentroDoPrazoDoComentario } from "@/lib/portal/voltas";
 import { bloqueioDoChamado } from "@/lib/portal/voltas-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Chamado" };
+export const metadata: Metadata = { title: "Portal · Chamado" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalChamadoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ video?: string | string[] }> }) {
@@ -124,7 +126,8 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
     agendadoSemHorario: !temHoraMarcada(visita),
     visitaPassou: estado.rotulo === "A reagendar",
     tecnicoAgendado: visita?.tecnico?.nome ?? null,
-    aCaminho: caminhos[0] ?? null,
+    // O toque antigo, sem início, não vale: a visita remarcada não aparece "a caminho" (no serviço já iniciado, fica o registro)
+    aCaminho: caminhos[0] && (inicios.length || STATUS_ENCERRADOS.has(os.status) || caminhoValendo(caminhos[0].quando)) ? caminhos[0] : null,
     iniciadoEm: inicios[0] ?? os.dataInicio ?? null,
     concluidoEm: os.dataConclusao,
     tecnicos: tecnicos as string[],
@@ -140,6 +143,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
 
   return (
     <div className="space-y-6">
+      {!STATUS_ENCERRADOS.has(os.status) && <AtualizarSozinha />}
       <PortalTitulo
         voltar={{ href: "/portal/chamados", rotulo: "Chamados" }}
         titulo={servico ?? `Chamado ${numero}`}
@@ -184,6 +188,11 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6 min-w-0">
+          {/* Varredura 23/12: "quando vem?" é a primeira pergunta; no celular o passo atual ficava depois das fotos, do vídeo e dos comentários */}
+          <PortalSecao titulo="Acompanhamento" data-chamado-acompanhamento>
+            <LinhaDoTempoChamado marcos={marcosComCancelamento} />
+          </PortalSecao>
+
           <PortalSecao titulo="Descrição">
             <p className="text-sm text-ink whitespace-pre-wrap break-words" data-descricao-chamado>{descricaoParaOCliente(os.descricao, os.tipoProblema?.nome)}</p>
           </PortalSecao>
@@ -193,7 +202,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {fotos.map((f) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={f.id} src={enderecoFotoDoChamado(os.id, f.id)} alt={f.nome} loading="lazy" className="w-full h-28 object-cover rounded-lg border border-surface-border" data-foto-chamado />
+                  <a key={f.id} href={enderecoFotoDoChamado(os.id, f.id)} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${f.nome}`}><img src={enderecoFotoDoChamado(os.id, f.id)} alt={f.nome} loading="lazy" className="w-full h-28 object-cover rounded-lg border border-surface-border" data-foto-chamado /></a>
                 ))}
               </div>
             </PortalSecao>
@@ -215,11 +224,11 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
           {/* Parte 16: a seção fica sempre (menos na OS cancelada), com o "Responder" do cliente embaixo */}
           {(comentarios.length > 0 || os.status !== "CANCELADA") && (
             <PortalSecao titulo="Comentários" apoio={comentarios.length}>
-              {comentarios.length === 0 && <p className="text-sm text-ink-muted" data-comentarios-vazio>Nenhum comentário. Escreva para falar com a equipe sobre este chamado.</p>}
+              {comentarios.length === 0 && <PrimeiraVez compacto frase="Nenhum comentário." texto="Escreva para falar com a equipe sobre este chamado." data-comentarios-vazio />}
               <ol className="space-y-3" data-comentarios-chamado>
                 {comentarios.map((c) => (
                   <li key={c.id} className={c.doCliente ? "rounded-lg border border-acento/30 bg-acento-claro p-3 ml-6" : "rounded-lg border border-surface-border p-3 mr-6"} data-comentario-chamado data-de={c.doCliente ? "cliente" : "equipe"}>
-                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.meu ? "Você" : c.autor}</span>{!c.doCliente && " · Equipe"} · {formatarDataHora(c.criadoEm)}{c.editadoEm && " · Corrigido"}</p>
+                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.autor}</span>{!c.doCliente && " · Equipe"} · {formatarDataHora(c.criadoEm)}{c.editadoEm && " · Corrigido"}</p>
                     <TextoComentario osId={os.id} id={c.id} texto={c.texto} podeCorrigir={c.meu && os.status !== "CANCELADA" && dentroDoPrazoDoComentario(c.criadoEm)} />
                     {c.anexos.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-2">
@@ -238,10 +247,6 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
               {os.status !== "CANCELADA" && <ResponderChamado osId={os.id} />}
             </PortalSecao>
           )}
-
-          <PortalSecao titulo="Acompanhamento">
-            <LinhaDoTempoChamado marcos={marcosComCancelamento} />
-          </PortalSecao>
         </div>
 
         <PortalSecao titulo="Detalhes" className="self-start">
@@ -266,7 +271,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
               </dd></div>
             )}
             {os.previsaoConclusao && <div><dt className="text-xs text-ink-muted">Visita prevista</dt><dd className="text-ink mt-0.5 tabular-nums">{formatarData(os.previsaoConclusao)}</dd></div>}
-            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={linkDoRelatorioNoPortal(relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-relatorio-chamado>Ver</a></dd></div>}
+            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={linkDoRelatorioNoPortal(relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-acento hover:underline max-md:min-h-[44px] max-md:min-w-[44px]" data-relatorio-chamado>Ver</a></dd></div>}
           </dl>
         </PortalSecao>
       </div>

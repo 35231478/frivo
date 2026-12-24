@@ -23,6 +23,8 @@ import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import { excluirRegistro } from "@/lib/exclusao/servidor";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -147,6 +149,7 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
   const bloqueio = await verificarAtivoCadastro(entidade, r, ativo, ctx);
   if (bloqueio) return falha("bloqueado", bloqueio);
   await tabela.update({ where: { id }, data: { ativo } });
+  await REGRAS[entidade]?.depoisDoAtivo?.(r as Registro, ativo);
   // Login inativado: o convite aberto termina (o bloqueio pela ficha já fazia); reativar pede um convite novo
   if (entidade === "usuarios" && !ativo) {
     const { encerrarConvitesAbertos } = await import("@/lib/acesso/convite-acesso");
@@ -187,26 +190,35 @@ export async function definirAtivoCliente(id: string, ativo: boolean, ctx: Conte
 }
 
 /* ───────── Orçamento: inativar = CANCELADO (com bloqueios); reativar = RASCUNHO ───────── */
-export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+/** `ignorarOsId`: a OS que vira garantia no mesmo pedido (D-35) não segura o orçamento. `detalhe`: o que a linha do tempo diz */
+export async function cancelarOrcamento(id: string, ctx: ContextoItem, op: { ignorarOsId?: string; detalhe?: string } = {}): Promise<ResultadoItem> {
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, codigo: true } });
   if (!o) return NAO_ENCONTRADO;
   if (o.status === "CANCELADO") return ok("Já estava cancelado");
-  const impacto = await impactoOrcamento(id, ctx.empresaId);
+  const impacto = await impactoOrcamento(id, ctx.empresaId, { ignorarOsId: op.ignorarOsId });
   if (impacto?.bloqueio) return falha("bloqueado", impacto.bloqueio);
   // Opção A (P2): a previsão antiga (conta PREVISTO da aprovação) é cancelada junto, com motivo e evento
-  await prisma.$transaction(async (tx) => {
+  const recusa = await prisma.$transaction(async (tx) => {
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
     await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
     // Quem cancelou e quando, também em massa (a tela de Leads do site mostra isso)
-    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: "Cancelado" }, tx);
-  });
+    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: op.detalhe ?? "Cancelado" }, tx);
+  }).then(() => null, (e) => { if (e instanceof ErroMesFechado) return e.message; throw e; });
+  if (recusa) return falha("bloqueado", recusa);
   // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
   await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
   // Frivo IA, Fase 3: os documentos do "Elaborar com a IA" saem da Anthropic (no Frivo ficam, como os anexos)
   const { apagarCopiasIaDoOrcamento } = await import("@/lib/ia/orcamento/documentos-server");
   await apagarCopiasIaDoOrcamento(ctx.empresaId, id);
   return ok();
+}
+
+/** Excluir de vez, pela mesma regra do Excluir da linha (lib/exclusao/servidor): só o rascunho que nunca foi enviado */
+export async function excluirOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+  const r = await excluirRegistro("orcamento", id, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes });
+  if (r.ok) return ok("Excluído");
+  return falha(r.status === 404 ? "nao_encontrado" : r.status === 403 ? "sem_permissao" : "bloqueado", r.erro);
 }
 
 export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {

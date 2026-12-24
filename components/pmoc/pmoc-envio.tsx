@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Copy, ExternalLink, Mail, MessageCircle, Send, ShieldAlert, ShieldX } from "lucide-react";
+import { BadgeCheck, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Send, ShieldAlert, ShieldX } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -20,9 +20,10 @@ interface RespostaEnvio { erro?: string; publicUrl?: string; whatsappUrl?: strin
 /**
  * "Enviar ao cliente": o link público do documento por WhatsApp (wa.me), por e-mail ou copiado.
  * `bloqueio` é o motivo de não poder enviar agora (plano em rascunho ou inativo). Cada envio fica no
- * histórico do plano; `aoEnviar` avisa a tela para reler o histórico.
+ * histórico do plano; `aoEnviar` avisa a tela para reler o histórico. Enviar pede "PMOC › Editar"; quem só visualiza
+ * recebe `soVer`: o mesmo diálogo com ver e baixar o documento e o relatório do mês, sem os canais de envio.
  */
-export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, oculto, abrirAoMontar, onFechar, meses = [] }: {
+export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, oculto, abrirAoMontar, onFechar, meses = [], soVer }: {
   pmocId: string; bloqueio: string | null; destino?: DestinoEnvio; aoEnviar?: () => void;
   /** PMOC B-1: o plano expirou nesta data: envia, mas com o aviso "Vigência encerrada" bem à vista */
   encerradaEm?: string | null;
@@ -30,10 +31,13 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
   oculto?: boolean; abrirAoMontar?: boolean; onFechar?: () => void;
   /** PMOC C4: os meses com relatório ("AAAA-MM", do mais novo ao mais antigo); vazio = só o documento */
   meses?: string[];
+  /** Sem "PMOC › Editar": só ver e baixar */
+  soVer?: boolean;
 }) {
   /** "" = o documento do plano; "AAAA-MM" = o relatório daquele mês */
   const [oQue, setOQue] = useState("");
   const verPdf = oQue ? `/api/pmocs/${pmocId}/relatorio-mensal?mes=${oQue}&inline=1` : `/api/pmocs/${pmocId}/documento?inline=1`;
+  const baixarPdf = oQue ? `/api/pmocs/${pmocId}/relatorio-mensal?mes=${oQue}` : `/api/pmocs/${pmocId}/documento`;
   const [aberto, setAbertoBruto] = useState(!!abrirAoMontar);
   const setAberto = (v: boolean) => { setAbertoBruto(v); if (!v) onFechar?.(); };
   const [enviando, setEnviando] = useState<CanalEnvio | null>(null);
@@ -74,6 +78,42 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
     catch { setErro(`Copie o link: ${d.publicUrl}`); }
   }
 
+  const rotuloOQue = soVer ? "Documento" : "O que enviar";
+  const escolha = meses.length > 0 && (
+    <FormField label={rotuloOQue} name="oQue" hint={oQue ? "As manutenções do mês, as ocorrências e as pendências, gerado na hora." : undefined}>
+      <Select aria-label={rotuloOQue} value={oQue} onChange={(e) => setOQue(e.target.value)} data-o-que-enviar>
+        <option value="">Documento do plano</option>
+        {meses.map((m) => <option key={m} value={m}>Relatório de {tituloCompetencia(m)}</option>)}
+      </Select>
+    </FormField>
+  );
+
+  if (soVer) {
+    const classe = "inline-flex items-center justify-center gap-2 text-sm border border-surface-border rounded-lg px-4 py-2.5 bg-white text-ink hover:bg-surface-alt font-medium";
+    return (
+      <>
+        <button type="button" onClick={() => setAberto(true)} data-ver-documentos data-acao-principal="ver"
+          className="inline-flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold">
+          <FileText className="w-4 h-4" aria-hidden /> Ver documento
+        </button>
+        <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Documento do plano">
+          <div className="space-y-4" data-modal-ver>
+            {escolha}
+            {/* D-28: o responsável técnico aprova o mês com "Visualizar" */}
+            {oQue && <AprovacaoDoMes pmocId={pmocId} mes={oQue} aoMudar={aoEnviar} />}
+            <div className="grid gap-2">
+              <a href={verPdf} target="_blank" rel="noopener noreferrer" data-ver-pdf className={classe}><ExternalLink className="w-4 h-4" aria-hidden /> Ver PDF</a>
+              <a href={baixarPdf} data-baixar-pdf className={classe}><Download className="w-4 h-4" aria-hidden /> Baixar PDF</a>
+            </div>
+            <div className="flex justify-end pt-2 border-t border-surface-border">
+              <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Fechar</Button>
+            </div>
+          </div>
+        </Modal>
+      </>
+    );
+  }
+
   return (
     <>
       {!oculto && (
@@ -92,14 +132,7 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
                   <span>Vigência encerrada em {encerradaEm}. O cliente recebe o documento de um plano que já não está em vigor, e a mensagem diz isso.</span>
                 </p>
               )}
-              {meses.length > 0 && (
-                <FormField label="O que enviar" name="oQue" hint={oQue ? "As manutenções do mês, as ocorrências e as pendências, gerado na hora." : undefined}>
-                  <Select aria-label="O que enviar" value={oQue} onChange={(e) => setOQue(e.target.value)} data-o-que-enviar>
-                    <option value="">Documento do plano</option>
-                    {meses.map((m) => <option key={m} value={m}>Relatório de {tituloCompetencia(m)}</option>)}
-                  </Select>
-                </FormField>
-              )}
+              {escolha}
               {oQue && <AprovacaoDoMes pmocId={pmocId} mes={oQue} aoMudar={aoEnviar} />}
               <p className="text-sm text-ink-muted">
                 O cliente recebe um link para abrir {oQue ? "o relatório" : "o documento"} em PDF. Cada envio fica no histórico do plano.{" "}
@@ -151,11 +184,11 @@ function useAprovacoes(pmocId: string, aoMudar?: () => void) {
     try {
       const r = await fetch(`/api/pmocs/${pmocId}/aprovacao`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a aprovação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a aprovação. Tente de novo."); return; }
       toast(metodo === "POST" ? `Registro de ${tituloCompetencia(mes)} aprovado.` : `Aprovação de ${tituloCompetencia(mes)} desfeita.`);
       await carregar();
       aoMudar?.();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(""); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(""); }
   }
   return { estado, salvando, erro, mudar };
 }

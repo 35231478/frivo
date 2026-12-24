@@ -48,7 +48,7 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   servicos: { delegate: "servico", model: "Servico", singular: "serviço", plural: "serviços", ordem: 1, permissao: CADASTROS.servicos.permissoes.inativar, falta: "inativar serviços" },
   fornecedores: { delegate: "fornecedor", model: "Fornecedor", singular: "fornecedor", plural: "fornecedores", ordem: 1, permissao: CADASTROS.fornecedores.permissoes.inativar, falta: "inativar fornecedores" },
   contatos: { delegate: "contatoCliente", model: "ContatoCliente", singular: "contato", plural: "contatos", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes" },
-  unidades: { delegate: "unidade", model: "Unidade", singular: "unidade", plural: "unidades", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes" },
+  unidades: { delegate: "unidade", model: "Unidade", singular: "unidade", plural: "unidades", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes", ignorar: ["alteracoes", "anexos"] },
   colaboradores: { delegate: "tecnico", model: "Tecnico", singular: "colaborador", plural: "colaboradores", ordem: 2, permissao: [["equipes", "excluir"]] },
   tiposEquipamento: { delegate: "tipoEquipamentoCustom", model: "TipoEquipamentoCustom", singular: "tipo de equipamento", plural: "tipos de equipamento", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
@@ -85,11 +85,18 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   },
 };
 
+/** O lote da planilha única (lib/importacao/lancamentos): os itens são receitas e despesas, cada um com a regra dele */
+export const LOTE_LANCAMENTOS = "lancamentos";
+/** O lote cujo desfazer EXCLUI (conta lançada não se apaga) em vez de apagar */
+export const loteDeContas = (entidade: string) => entidade === LOTE_LANCAMENTOS || !!CADASTROS_DO_LOTE[entidade]?.exclusaoLogica;
+
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
 export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Transferência de estoque entre locais (Produto.transferenciasLocais)
+  transferenciasLocais: "transferências entre locais de estoque",
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
@@ -103,8 +110,12 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
   fornecedor: "cadastro como fornecedor",
   municipios: "impostos por cidade",
+  // Produto (lote 4 do Conta Azul): fotos e a conversão de unidade na compra postas depois da importação
+  fotos: "fotos", conversoesCompra: "conversões de unidade na compra",
   // Importações (#1291): o arquivo da fila que virou esta despesa
   documentosImportados: "arquivos importados",
+  // Os marcadores do cliente (field, linha 137): marcado depois da importação, o cadastro já está em uso
+  marcadores: "marcadores",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -124,16 +135,20 @@ export const NOMES_VINCULO: Record<string, string> = {
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
-  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
+  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos", kit: "itens do kit",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
   // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
-  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  variacoes: "variações do produto", produtos: "produtos", servicos: "serviços", recorrenciaCompraItens: "pedidos de compra recorrentes",
   cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
+  // Veículo no Financeiro (D-44): o fornecedor da manutenção segura o desfazer
+  manutencoesVeiculo: "manutenções de veículos",
+  // Checklist do veículo: a leitura do hodômetro segura o veículo e o colaborador
+  hodometros: "leituras do hodômetro",
   checklistsDiarios: "checklists diários", colaboradoresPadrao: "colaboradores com este veículo padrão", atividadesOs: "atividades de OS",
   clientesResponsavel: "clientes (responsável técnico)", contratosResponsavel: "contratos (responsável técnico)",
   atividadesEquipe: "atividades de OS", atividadesPresente: "atividades de OS (presente)", atividadesEquipes: "atividades de OS",
@@ -157,6 +172,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   ambientes: "ambientes climatizados do PMOC", aprovacoesMes: "aprovações do mês do PMOC",
   // C3 (cadastros iguais ao Field): o histórico do cadastro do cliente (de e para)
   alteracoesCadastro: "alterações do cadastro",
+  // O histórico do local: criar e editar pela tela (a edição já conta como "alterado depois desta importação")
+  alteracoes: "alterações do cadastro",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer
   comissoes: "comissões",
   // Retorno programado: a próxima manutenção combinada com o cliente, o local e os equipamentos
@@ -190,6 +207,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
+  folhaItem: "folha no financeiro",
   // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
   categoriasDoGrupo: "categorias do grupo",
   padroes: "padrões de lançamento",

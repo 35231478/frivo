@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { folhaColaboradorSchema } from "@/lib/folha/validacao";
 import { calcularCusto } from "@/lib/folha/calculo";
+import { horasParaGravar } from "@/lib/folha/horas-mes";
 import { dadosDoColaborador, garantirModelosPadrao, listarModelos, modeloAplicado } from "@/lib/folha/server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, type CampoTrilha } from "@/lib/auditoria/trilha";
@@ -96,7 +97,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const dados = {
     regime: d.regime,
     valorDiaria: d.valorDiaria ?? null, diasMes: d.diasMes ?? null,
-    horasMes: d.horasMes ?? 220,
+    // Vazio: a conta que a ficha mostra no campo (diarista = dias × 8 h; os demais, 220 h)
+    horasMes: horasParaGravar(d),
     adicionalTipo: d.adicionalTipo,
     adicionalPercent: d.adicionalTipo === "NENHUM" ? null : d.adicionalPercent ?? null,
     adicionalValor: d.adicionalTipo === "NENHUM" ? null : d.adicionalValor ?? null,

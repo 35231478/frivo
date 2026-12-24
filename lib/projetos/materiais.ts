@@ -180,11 +180,11 @@ export function linhaDaEtapa(l: LinhaMaterial, etapaId: string): LinhaMaterial |
 }
 
 /**
- * O pendente de um pedido de compra, item a item: a quantidade pedida − o que já chegou pela nota vinculada (nunca
- * negativo). É o que ainda está "a caminho".
+ * O pendente de um pedido de compra, item a item: a quantidade pedida − o que já chegou, com nota ou sem ela
+ * (nunca negativo). É o que ainda está "a caminho".
  */
-export function pendenteDoItem(quantidade: unknown, vinculado: unknown): number {
-  return Math.max(0, arred(n(quantidade) - n(vinculado)));
+export function pendenteDoItem(quantidade: unknown, chegou: unknown): number {
+  return Math.max(0, arred(n(quantidade) - n(chegou)));
 }
 
 /** Os status do pedido de compra: Solicitado (ainda não foi ao fornecedor) e Comprado (em cotação ou parcial) */

@@ -61,6 +61,17 @@ describe("Giro e curva ABC", () => {
     expect(r.total).toEqual({ produtos: 6, valorConsumo: 560, valorEstoque: 1184, giro: 0.6 });
   });
 
+  it("o que voltou ao fornecedor sai das entradas e não é consumo; saldo inicial + entradas − consumo + ajustes = saldo final", () => {
+    const g = giroEAbc([produto("P1", 10)], [
+      mov("P1", "2026-02-01", "ENTRADA", 3, 3), mov("P1", "2026-03-02", "ENTRADA", 10, 13), { ...mov("P1", "2026-03-02", "SAIDA", -10, 3), origem: "COMPRA" },
+      mov("P1", "2026-03-02", "ENTRADA", 10, 13), { ...mov("P1", "2026-03-04", "SAIDA", -2, 11), origem: "OS" }, mov("P1", "2026-03-05", "AJUSTE", -1, 10),
+    ], { de: "2026-03-01", ate: "2026-03-10" }, "2026-03-10").linhas[0];
+    expect([g.saldoInicial, g.entradas, g.consumo, g.ajustes, g.saldoFinal]).toEqual([3, 10, 2, -1, 10]);
+    const t = tabelaGiro(giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-10" }, "2026-03-10"), { rotuloPeriodo: "x", classe: null, visao: "giro", arquivo: "x" }).secoes[0];
+    const k = (n: string) => t.colunas.findIndex((c) => c.titulo === n);
+    expect(t.linhas.find((l) => l.celulas[0] === "P7")!.celulas[k("Ajustes")]).toBe(-2);
+  });
+
   it("o futuro não conta: o período que passa de hoje dá o mesmo; o movimento depois do fim fica fora", () => {
     const mes = giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-31" }, "2026-03-10");
     expect(mes.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura])).toEqual(r.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura]));
@@ -69,7 +80,13 @@ describe("Giro e curva ABC", () => {
   });
 
   it("o Exportar com o filtro da classe e o resumo da curva", () => {
-    const t = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: "A", arquivo: "x" });
+    const t = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: "A", visao: "abc", arquivo: "x" });
+    expect(t.titulo).toBe("Curva ABC");
+    const g = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: null, visao: "giro", arquivo: "x" });
+    expect([g.titulo, g.secoes.length]).toEqual(["Giro de estoque", 1]);
+    // O total embaixo da coluna certa
+    const col = (n: string) => g.secoes[0].colunas.findIndex((c) => c.titulo === n), total = g.secoes[0].linhas.at(-1)!.celulas;
+    expect([total[col("Giro")], total[col("Valor consumido")], total[col("Valor em estoque")]]).toEqual([0.6, 560, 1184]);
     expect(t.filtros).toEqual(["Período: março de 2026", "Classe A"]);
     expect(t.secoes[0].linhas.map((l) => l.celulas[0])).toEqual(["P1", "P2", "Total (2 produtos)"]);
     expect(t.secoes[1].linhas.map((l) => l.celulas)).toEqual([["Classe A", 2, 500, 1000], ["Classe B", 1, 60, 120], ["Classe C", 1, 0, 0], ["Sem saída", 2, 0, 64]]);
@@ -114,7 +131,7 @@ describe("Compras por categoria", () => {
     expect(c.total).toEqual({ valor: 7300.5, notas: 4, fornecedores: 2, mediaMes: 3650.25 });
     expect(seriesCompras(c).map((s) => s.nome)).toEqual(["Materiais", "Ferramentas", "Sem categoria"]);
     const t = tabelaCompras(c, { rotuloPeriodo: "2026", arquivo: "x" });
-    expect(t.secoes[0].colunas.map((x) => x.titulo)).toEqual(["Categoria", "jan/2026", "fev/2026", "mar/2026", "Total", "Notas", "%"]);
+    expect(t.secoes[0].colunas.map((x) => x.titulo)).toEqual(["Categoria", "jan/2026", "fev/2026", "mar/2026", "Total", "Compras", "%"]);
     expect(t.secoes[0].linhas.at(-1)!.celulas).toEqual(["Total", 6500.5, 0, 800, 7300.5, 4, 100]);
     expect(hrefCompras({ periodo: "ano" }, "xlsx")).toBe("/api/financeiro/relatorios/compras-categorias?formato=xlsx&periodo=ano");
     expect(arquivoCompras({ de: "2026-01-01", ate: "2026-12-31" })).toBe("compras-por-categoria-2026");

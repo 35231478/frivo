@@ -99,8 +99,8 @@ describe("Exportar (relatório em tabela)", () => {
     expect(hrefMargem({ visao: "os", mes: "2026-03" })).toBe("/financeiro/relatorios/margem?mes=2026-03");
   });
 
-  it("no catálogo, em Análise financeira, com a permissão da DRE", () => {
-    const g = catalogoRelatorios(2026).find((x) => x.id === "analise-financeira")!;
+  it("no catálogo, em Vendas, com a permissão da DRE", () => {
+    const g = catalogoRelatorios(2026).find((x) => x.id === "vendas")!;
     const r = g.relatorios.find((x) => x.id === "margem")!;
     expect([r.nome, r.href, r.modo, r.exige.permissao]).toEqual(["Margem por OS, obra e contrato", "/financeiro/relatorios/margem", "pagina", ["financeiro", "fluxoCaixa"]]);
   });
@@ -146,7 +146,7 @@ describe("a tela", () => {
     nav.busca = "periodo=ano&item=os2";
     await montar("os2");
     expect(txt($("[data-item-margem]"))).toBe("OS 0002");
-    expect($$("[data-mes-margem]").map((r) => txt(r.querySelector("[data-margem='lucro']")))).toEqual(["–", "-24,00", "4.000,00"]);
+    expect($$("[data-mes-margem]").map((r) => txt(r.querySelector("[data-margem='lucro']")))).toEqual(["0,00", "-24,00", "4.000,00"]);
     await act(async () => { $("[data-limpar-item]")!.click(); });
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/margem?periodo=ano");
     await act(async () => { $("[data-exportar-relatorio]")!.click(); });
@@ -155,7 +155,7 @@ describe("a tela", () => {
 
   it("sem valor no período, o aviso", async () => {
     await montar(null, { linhas: [], total: { receita: 0, material: 0, maoDeObra: 0, despesaCampo: 0, terceiros: 0, custo: 0, lucro: 0, margem: null } });
-    expect(txt($("[data-vazio]"))).toBe("Nenhuma receita nem custo neste período.");
+    expect(txt($("[data-vazio]"))).toBe("Nenhuma receita nem custo neste período.Escolha outro período.");
     expect($("[data-mes-a-mes]")).toBeNull();
   });
 });

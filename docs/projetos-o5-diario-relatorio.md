@@ -48,7 +48,7 @@ PDF, enviar por WhatsApp, e-mail ou link, e gerar novo link.
 - **Etapas:** as datas, o avanço e a situação (Concluída, Em andamento, Atrasada, A iniciar).
 - **Medições e recebimentos** (só com a opção ligada na obra): as medições enviadas, aprovadas, faturadas e recebidas
   do período, com o link do boletim; o total medido e o total recebido (os recebimentos não estornados das contas da
-  obra). O rascunho e a cancelada não aparecem.
+  obra, no período, também pela conta nova quando houve renegociação). O rascunho e a cancelada não aparecem.
 - **Todas as OS da obra** (do período, quando há período): o número da concluída é o link da versão do cliente do
   relatório da OS (o mesmo do PMOC e do boletim); a OS aberta sai sem link. A data é a da conclusão ou a agendada.
 

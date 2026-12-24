@@ -75,15 +75,16 @@ const erroDoCampo = (nome: string) => $(`[data-campo-nome="${nome}"]`)?.querySel
 const escritas = () => chamadas.filter((c) => c.metodo !== "GET");
 
 describe("Nova OS: cada erro no seu campo", () => {
-  it("sem cliente, sem quem executa e sem descrição: os três marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
+  it("sem cliente, sem tipo de OS, sem quem executa e sem descrição: os quatro marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
     await montar(createElement(NovaOrdemPage));
     await clicar(botao("Abrir ordem de serviço"));
     expect(escritas()).toEqual([]);
     expect(erroDoCampo("clienteId")).toBe("Selecione o cliente.");
+    expect(erroDoCampo("tipoOsId")).toBe("Selecione o tipo de OS."); // obrigatório, como no Field (23/12)
     expect(erroDoCampo("execucao")).toBe("Escolha quem executa: uma equipe ou um ou mais colaboradores.");
     expect(erroDoCampo("descricao")).toBe("Descreva o serviço ou problema.");
-    expect($("[data-resumo-erros]")!.textContent).toContain("3 campos para corrigir");
+    expect($("[data-resumo-erros]")!.textContent).toContain("4 campos para corrigir");
     const gatilho = $<HTMLElement>('[data-campo-nome="clienteId"] [aria-invalid="true"]')!;
     expect(gatilho).toBeTruthy();
     expect(document.activeElement).toBe(gatilho);
@@ -95,15 +96,15 @@ describe("Nova OS: cada erro no seu campo", () => {
     // digitou: o erro da descrição some na hora
     await digitar(desc, "Split pingando");
     expect(erroDoCampo("descricao")).toBeNull();
-    expect($("[data-resumo-erros]")!.textContent).toContain("2 campos para corrigir");
+    expect($("[data-resumo-erros]")!.textContent).toContain("3 campos para corrigir");
   });
 
   it("o erro do servidor cai no campo certo (cliente inválido → no cliente, com foco)", async () => {
     // o cliente vem pela URL (como o "Nova OS" da ficha do cliente): o servidor recusa mesmo assim
-    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1");
-    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }] };
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&tipoOsId=tp1");
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }] };
     respostas["GET /api/equipes"] = { status: 200, corpo: [{ id: "eq1", nome: "Alfa", liderId: "t1", membroIds: ["t1"] }] };
-    respostas["POST /api/ordens"] = { status: 400, corpo: { erro: "Cliente inválido.", campos: { clienteId: "Cliente inválido." } } };
+    respostas["POST /api/ordens"] = { status: 400, corpo: { erro: "Cliente inválido. Escolha outro.", campos: { clienteId: "Cliente inválido. Escolha outro." } } };
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
     await montar(createElement(NovaOrdemPage));
     await clicar($("[data-seletor-equipe] button"));
@@ -111,8 +112,8 @@ describe("Nova OS: cada erro no seu campo", () => {
     await digitar($('[data-campo-nome="descricao"] textarea'), "Split pingando na sala 3");
     await clicar(botao("Abrir ordem de serviço"));
     expect(escritas().filter((c) => c.url === "/api/ordens")).toHaveLength(1);
-    expect(erroDoCampo("clienteId")).toBe("Cliente inválido.");
-    expect($("[data-resumo-erros]")!.textContent).toBe("Cliente inválido.");
+    expect(erroDoCampo("clienteId")).toBe("Cliente inválido. Escolha outro.");
+    expect($("[data-resumo-erros]")!.textContent).toBe("Cliente inválido. Escolha outro.");
     expect(document.activeElement).toBe($('[data-campo-nome="clienteId"] button[aria-invalid="true"]'));
     window.history.replaceState(null, "", "/");
   });
@@ -136,13 +137,13 @@ describe("gaveta Editar a OS", () => {
   });
 
   it("a hora recusada pelo servidor (PATCH da visita) cai no campo da hora", async () => {
-    respostas["PATCH /api/ordens/a1"] = { status: 400, corpo: { erro: "Hora inválida.", campos: { visitaHora: "Hora inválida." } } };
+    respostas["PATCH /api/ordens/a1"] = { status: 400, corpo: { erro: "Hora inválida. Use o formato 00:00.", campos: { visitaHora: "Hora inválida. Use o formato 00:00." } } };
     const { EditarOs } = await import("@/components/os/central/editar-os");
     await montar(createElement(EditarOs, { os: OS, aberto: true, onFechar: () => {}, onAtualizado: () => {}, visita: { atividadeId: "at1", data: "2026-11-20", hora: "09:00" } }));
     await digitar($("[data-input-hora]"), "10:30");
     await clicar($("[data-salvar-os]"));
     expect(escritas().filter((c) => c.metodo === "PATCH")).toHaveLength(1);
-    expect(erroDoCampo("visitaHora")).toBe("Hora inválida.");
+    expect(erroDoCampo("visitaHora")).toBe("Hora inválida. Use o formato 00:00.");
     expect($<HTMLInputElement>("[data-input-hora]")!.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe($("[data-input-hora]"));
   });

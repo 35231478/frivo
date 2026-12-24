@@ -10,6 +10,7 @@
  * Entre várias atividades, vale a que está aberta (em andamento antes de agendada); concluída só se for a única.
  */
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { veiculoDoQr } from "@/lib/veiculos/qrcode";
 
 /** O que a etiqueta traz: a URL pública (…/qr/<token>), o token puro ou o código (QR-AAAA-NNNN). */
 export function lerValorQr(valorLido: string): { token: string; codigo: string } {
@@ -18,17 +19,31 @@ export function lerValorQr(valorLido: string): { token: string; codigo: string }
   return { token: m ? m[1] : valor, codigo: valor };
 }
 
+const soLetrasENumeros = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/**
+ * 23/12: o código digitado à mão é o desta etiqueta? "2277", "qr2277" e "QR 2277" valem por "QR-2277". Só o número vale
+ * quando o código tem um número só (com o ano no meio, "0001" serviria para mais de uma etiqueta).
+ */
+export function mesmoCodigo(codigo: string, digitado: string): boolean {
+  const d = soLetrasENumeros(digitado);
+  if (!d || digitado.includes("/")) return false;
+  const unico = /^\D*(\d+)$/.exec(codigo.trim());
+  return soLetrasENumeros(codigo) === d || (/^\d+$/.test(d) && !!unico && unico[1].replace(/^0+/, "") === d.replace(/^0+/, ""));
+}
+
 /** O QR lido é o deste equipamento? */
 export function qrConfere(qr: { tokenPublico: string; codigo: string } | null | undefined, valorLido: string): boolean {
   if (!qr) return false;
   const { token, codigo } = lerValorQr(valorLido);
-  return !!token && (qr.tokenPublico === token || qr.codigo === codigo);
+  return !!token && (qr.tokenPublico === token || mesmoCodigo(qr.codigo, codigo));
 }
 
 export type DestinoQr =
   | { tipo: "naAtividade"; atividadeId: string; equipamentoId: string; titulo: string }
   | { tipo: "naUnidade"; atividadeId: string; equipamentoId: string; titulo: string }
-  | { tipo: "ficha"; valor: string };
+  | { tipo: "ficha"; valor: string }
+  /** O QR de um veículo: abre o checklist dele */
+  | { tipo: "veiculo"; veiculoId: string };
 
 /** Prioridade da atividade quando o equipamento aparece em mais de uma (menor = preferida). */
 const PESO: Record<string, number> = { EM_ANDAMENTO: 0, AGENDADA: 1, CONCLUIDA: 2 };
@@ -44,6 +59,8 @@ export interface AtividadeDoDia {
 
 export function destinoDoQr(valorLido: string, dia: AtividadeDoDia[]): DestinoQr {
   const valor = valorLido.trim();
+  const veiculoId = veiculoDoQr(valor);
+  if (veiculoId) return { tipo: "veiculo", veiculoId };
   const ordem = [...dia].filter((a) => a.status !== "CANCELADA").sort((a, b) => (PESO[a.status] ?? 9) - (PESO[b.status] ?? 9));
   // O equipamento do QR (pela lista da unidade de cada OS guardada)
   const achar = (a: AtividadeDoDia) => a.retrato.equipamentosUnidade.find((u) => qrConfere(u.qr, valor)) ?? null;
@@ -86,6 +103,7 @@ export interface FichaEquipamento {
 export const LIMITE_HISTORICO_APP = 20;
 
 export const MSG_FICHA_SEM_SINAL = "Sem sinal: a ficha deste equipamento abre quando houver internet.";
+export const MSG_CHECKLIST_SEM_SINAL = "Sem sinal: o checklist do veículo abre quando houver internet.";
 export const MSG_QR_NAO_RECONHECIDO = "QR Code não reconhecido.";
 
 /**

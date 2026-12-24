@@ -23,6 +23,9 @@
  *
  * Empresa SEMPRE a da sessão (quem chama passa); nota/produto/pedido de outra empresa = recusado.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { fatorDoCadastro } from "@/lib/produtos/conversao-compra";
+import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { criarProdutoComCodigo } from "@/lib/cadastros/codigos-server";
 import { Prisma, type StatusNotaCompra } from "@prisma/client";
@@ -34,6 +37,7 @@ import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
+import { unidadeDaNota } from "@/lib/estoque/unidades";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, custosUnitariosDaNota, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
@@ -50,6 +54,7 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
+import { exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -71,7 +76,7 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   try { nfe = lerNfe(xml); } catch (e) { if (e instanceof ErroNfe) throw new ErroNota(e.message); throw e; }
 
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } });
-  if (!empresa) throw new ErroNota("Empresa não encontrada.", 404);
+  if (!empresa) throw new ErroNota("Empresa não encontrada. Atualize a página.", 404);
   if (!mesmaRaizCnpj(nfe.destinatario.documento, empresa.cnpj))
     throw new ErroNota(`Esta NF foi emitida para ${nfe.destinatario.documento ? `o CNPJ/CPF ${formatarCpfCnpj(nfe.destinatario.documento)}` : "outro destinatário"}${nfe.destinatario.nome ? ` (${nfe.destinatario.nome})` : ""}, não para a sua empresa.`);
 
@@ -97,13 +102,15 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   // Aprendizado: código do item neste fornecedor → produto (só produto ativo da empresa)
   const deParas = await prisma.deParaProdutoFornecedor.findMany({
     where: { empresaId, fornecedorId: fornecedor.id, codigoFornecedor: { in: nfe.itens.map((i) => chaveDePara(i.codigo)) }, produto: { ativo: true } },
-    select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true, fatorConversao: true },
+    select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true, fatorConversao: true, produto: { select: { unidade: true, conversoesCompra: SELECT_CONVERSOES } } },
   });
   const conhecido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
   const itens = nfe.itens.map((i) => {
     const dp = conhecido.get(chaveDePara(i.codigo));
     // O fator aprendido só vale se o fornecedor manda na mesma unidade de antes (UN → 13,6 kg não serve para CX)
-    const fator = dp && (dp.unidadeOrigem == null || mesmaUnidade(dp.unidadeOrigem, i.unidade)) ? Number(dp.fatorConversao) : 1;
+    // Em outra unidade, vale a conversão do cadastro do produto (deste fornecedor ou de qualquer um)
+    const fator = !dp ? 1 : dp.unidadeOrigem == null || mesmaUnidade(dp.unidadeOrigem, i.unidade) ? Number(dp.fatorConversao)
+      : mesmaUnidade(dp.produto.unidade, i.unidade) ? 1 : fatorDoCadastro(conversoesDe(dp.produto), i.unidade, fornecedor.id) ?? 1;
     return {
       numeroItem: i.numeroItem, codigoFornecedor: i.codigo, descricaoFornecedor: i.descricao, ncm: i.ncm, cfop: i.cfop,
       cest: i.cest, gtin: i.ean, origem: i.origem, unidadeTributavel: i.unidadeTributavel,
@@ -118,6 +125,12 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
     avisos.push(`As duplicatas somam R$ ${somaDup.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} e a nota R$ ${nfe.totais.nota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}: as contas a pagar seguem as duplicatas.`);
   if (!nfe.status) avisos.push("XML sem protocolo de autorização da SEFAZ (veio só a NF-e).");
 
+  // A NF-e já ligada a uma conta (Vincular): a compra nasce sem gerar conta, para a dívida não entrar duas vezes
+  const daSefaz = await prisma.notaRecebida.findFirst({
+    where: { empresaId, chave: nfe.chave, contaPagar: { status: { not: "CANCELADO" } } }, select: { contaPagar: { select: { numero: true } } },
+  });
+  if (daSefaz?.contaPagar) avisos.push(`Esta NF já está ligada à conta ${daSefaz.contaPagar.numero}. Gerar financeiro veio desligado para a conta não se repetir.`);
+
   try {
     const nota = await prisma.notaCompra.create({
       data: {
@@ -130,14 +143,19 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
         categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : await categoriaPadraoId(prisma, empresaId, "NOTA_COMPRA"),
         centroCustoId: fornecedor.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao.id : null,
         formaPagamento: formaDaNota(nfe.pagamentos),
+        ...(daSefaz?.contaPagar && { gerarFinanceiro: false }),
         itens: { create: itens },
       },
       select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
     // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
+    // A vinculada continua com a conta dela e ganha a compra; a conta excluída não vale mais como ligação
     await prisma.notaRecebida.updateMany({
-      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagarId: null },
-      data: { notaCompraId: nota.id, situacao: "IMPORTADA" },
+      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagar: { status: { not: "CANCELADO" } } }, data: { notaCompraId: nota.id },
+    });
+    await prisma.notaRecebida.updateMany({
+      where: { empresaId, chave: nfe.chave, notaCompraId: null },
+      data: { notaCompraId: nota.id, contaPagarId: null, situacao: "IMPORTADA" },
     });
     return { nota, fornecedor: { id: fornecedor.id, nome: fornecedor.nome }, preVinculados: itens.filter((i) => i.produtoId).length, totalItens: itens.length, avisos };
   } catch (e) {
@@ -182,29 +200,34 @@ export async function carregarNota(empresaId: string, id: string) {
       },
       pedidoCompra: { select: { id: true, numero: true } },
       usuario: { select: { nome: true } },
+      // A mesma NF-e que chegou da SEFAZ: cancelada pelo emitente ou já vinculada a uma conta
+      notasRecebidas: { select: { situacaoFiscal: true, contaPagar: { select: { id: true, numero: true, status: true } } } },
     },
   });
 }
 
 /** A lista de notas, com a busca e o filtro de situação da URL (lib/listas/filtros › whereNotasCompra). */
-export async function listarNotas(empresaId: string, { pagina = 1, porPagina = 25 } = {}, sp: Record<string, string | undefined> = {}) {
-  const where = whereNotasCompra(empresaId, sp);
+export async function filtroDasNotas(empresaId: string, sp: Record<string, string | undefined> = {}, agora = new Date()): Promise<Prisma.NotaCompraWhereInput> {
+  const where = await ignorarAcento("NotaCompra", empresaId, whereNotasCompra(empresaId, sp, agora));
   // Projetos O-3 (PR C): "sem obra" — as notas do aviso (últimos 30 dias, com o que não passa pelo estoque, sem obra)
   if (sp.semObra === "1") {
     const { notasSemObra } = await import("@/lib/projetos/orcado-realizado-server");
     where.id = { in: (await notasSemObra(empresaId)).map((n) => n.id) };
   }
-  const [total, brutas] = await Promise.all([
-    prisma.notaCompra.count({ where }),
-    prisma.notaCompra.findMany({
-      where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], skip: (pagina - 1) * porPagina, take: porPagina,
-      select: {
-        id: true, numero: true, serie: true, chaveAcesso: true, dataEmissao: true, lancadaEm: true, valorTotal: true, status: true,
-        emitenteNome: true, emitenteCnpj: true, criadoEm: true, xml: true, _count: { select: { itens: true } },
-        pedidoCompra: { select: { id: true, numero: true } },
-      },
-    }),
-  ]);
+  return where;
+}
+
+/** As linhas das notas de compra pedidas (ids da empresa), na ordem da emissão; a lista é lib/compras/notas-lista-server */
+export async function linhasDasNotas(empresaId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const brutas = await prisma.notaCompra.findMany({
+    where: { empresaId, id: { in: ids } }, orderBy: [{ dataEmissao: "desc" }, { id: "desc" }],
+    select: {
+      id: true, numero: true, serie: true, chaveAcesso: true, dataEmissao: true, lancadaEm: true, valorTotal: true, status: true,
+      emitenteNome: true, emitenteCnpj: true, criadoEm: true, xml: true, _count: { select: { itens: true } },
+      pedidoCompra: { select: { id: true, numero: true } },
+    },
+  });
   // Quem lançou: quem fez a entrada no estoque (a movimentação COMPRA da nota); a nota guarda quem importou
   const lancadas = brutas.filter((n) => n.status === "LANCADA").map((n) => n.id);
   const movs = lancadas.length
@@ -215,13 +238,12 @@ export async function listarNotas(empresaId: string, { pagina = 1, porPagina = 2
     : [];
   const lancouPor = new Map<string, string>();
   for (const m of movs) if (m.refId && m.usuario?.nome && !lancouPor.has(m.refId)) lancouPor.set(m.refId, m.usuario.nome);
-  const notas: NotaDaLista[] = brutas.map(({ xml, ...n }) => ({
+  return brutas.map(({ xml, ...n }): NotaDaLista => ({
     id: n.id, numero: n.numero, serie: n.serie, chave: n.chaveAcesso, emissao: n.dataEmissao.toISOString(),
     entrada: n.lancadaEm?.toISOString() ?? null, fornecedor: n.emitenteNome, cnpj: n.emitenteCnpj, itens: n._count.itens,
     valorTotal: Number(n.valorTotal), valores: valoresDaNota(xml), pedido: n.pedidoCompra, lancadoPor: lancouPor.get(n.id) ?? null,
     status: n.status,
   }));
-  return { total, notas };
 }
 
 /* ───────── Visualização rápida (a gaveta da lista) ───────── */
@@ -289,7 +311,7 @@ export async function impactoDescarteNota(empresaId: string, id: string) {
 export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empresaId: string; usuarioId: string | null; id: string; motivo: string }) {
   return prisma.$transaction(async (tx) => {
     const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: true } } } });
-    if (!n) throw new ErroNota("Nota não encontrada.", 404);
+    if (!n) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     const bloqueio = motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar });
     if (bloqueio) throw new ErroNota(bloqueio, 409);
     const registro = await tx.notaCompraDescarte.create({ data: {
@@ -340,7 +362,7 @@ export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId
   const d = await prisma.notaCompraDescarte.findFirst({
     where: { id: descarteId, empresaId }, select: { id: true, xml: true, restauradaEm: true, chaveAcesso: true, numero: true, serie: true },
   });
-  if (!d) throw new ErroNota("Nota descartada não encontrada.", 404);
+  if (!d) throw new ErroNota("Nota descartada não encontrada. Atualize a página.", 404);
   const motivo = motivoNaoRestaurarNota({ temXml: !!d.xml, restauradaEm: d.restauradaEm });
   if (motivo) throw new ErroNota(motivo, 409);
   const deNovo = await prisma.notaCompra.findFirst({ where: { empresaId, chaveAcesso: d.chaveAcesso }, select: { id: true, numero: true, serie: true, criadoEm: true } });
@@ -426,7 +448,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
     // Produto novo: unidade escolhida (ou a da nota) e os dados fiscais do XML
     const produtoId = "produtoId" in e ? e.produtoId
       : (await criarProdutoComCodigo(empresaId, (codigo, t) => t.produto.create({
-        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: (e.novo.unidade || item.unidade).trim().slice(0, 10) || "un", ...fiscalDoItem(item) },
+        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: unidadeDaNota(e.novo.unidade || item.unidade), ...fiscalDoItem(item) },
         select: { id: true },
       }), tx)).id;
     const fator = e.fator ?? 1;
@@ -451,6 +473,7 @@ async function salvarFinanceiro(tx: Prisma.TransactionClient, empresaId: string,
   if (f.categoriaId !== undefined) data.categoriaId = f.categoriaId;
   if (f.centroCustoId !== undefined) data.centroCustoId = f.centroCustoId;
   if (f.formaPagamento !== undefined) data.formaPagamento = f.formaPagamento;
+  if (f.gerarFinanceiro !== undefined) data.gerarFinanceiro = f.gerarFinanceiro;
   if (f.parcelas !== undefined) {
     // conferidas aqui também (quem chama a função direto não passa pela rota): boleto vira a linha digitável
     const ps = f.parcelas === null ? null : z.object({ parcelas: z.array(parcelaSchema).min(1, "A nota precisa de ao menos uma parcela.") }).safeParse({ parcelas: f.parcelas });
@@ -468,7 +491,7 @@ export async function conciliar({ empresaId, notaId, escolhas, financeiro, ...po
     // Trava a nota: um lançamento em curso termina antes, e o rascunho não a devolve para "Conciliada" (lançaria de novo)
     await tx.$queryRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, categoriaId: true, centroCustoId: true } });
-    if (!nota) throw new ErroNota("Nota não encontrada.", 404);
+    if (!nota) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     if (nota.status === "LANCADA") throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409);
     const faltam = await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
     if (financeiro) await salvarFinanceiro(tx, empresaId, nota, financeiro, poderes);
@@ -493,7 +516,12 @@ export function parcelasParaLancar(nota: { parcelas: unknown; duplicatas: unknow
 }
 
 /* ───────── Lançar ───────── */
-export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], pedidoCompraId = null, financeiro, podePrecificar = false, podeVincularPedido = false }: {
+/** Lança a nota: a conta de um mês fechado é recusada com o motivo, e nada fica gravado */
+export async function lancarNota(p: Parameters<typeof lancarNotaSemTrava>[0]) {
+  return recusaComo((m) => new ErroNota(m, 409), () => lancarNotaSemTrava(p));
+}
+
+async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [], pedidoCompraId = null, financeiro, podePrecificar = false, podeVincularPedido = false }: {
   empresaId: string; usuarioId: string | null; notaId: string; escolhas?: Escolha[]; pedidoCompraId?: string | null;
   /** o que estiver na tela na hora de confirmar (grava no rascunho antes de lançar) */
   financeiro?: FinanceiroRascunho;
@@ -527,7 +555,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     });
     if (!reservada.count) {
       const existe = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true } });
-      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada.", 404);
+      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada. Atualize a página.", 404);
     }
     if (escolhas.length) await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
     if (financeiro && temFinanceiroAqui) {
@@ -545,19 +573,24 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
         fornecedor: { select: { id: true, nome: true, documento: true } },
       },
     });
+    // O fornecedor cancelou a NF-e depois que ela virou compra: não há mercadoria nem dívida
+    if (await tx.notaRecebida.count({ where: { empresaId, chave: nota.chaveAcesso, situacaoFiscal: "CANCELADA" } }))
+      throw new ErroNota("A NF-e foi cancelada pelo emitente: não entra no estoque nem gera conta. Descarte a nota.", 409);
     const semProduto = nota.itens.filter((i) => !i.produtoId);
     if (semProduto.length) throw new ErroNota(`Falta escolher o produto de ${semProduto.length === 1 ? "1 item" : `${semProduto.length} itens`}: ${semProduto.map((i) => i.descricaoFornecedor).join("; ")}.`);
     // Preço de venda definido na linha (quem lança sem poder precificar já foi barrado lá em cima)
     const comPreco = nota.itens.filter((i) => i.precoVenda != null || i.margemVenda != null);
-    // sem Financeiro, nem as parcelas são conferidas (um rascunho antigo inválido não trava a entrada)
-    const parcelas = temFinanceiroAqui ? parcelasParaLancar(nota) : [];
+    // "Gerar financeiro" desmarcado na nota (como no Conta Azul): a mercadoria entra e nenhuma conta nasce
+    const geraContas = temFinanceiroAqui && nota.gerarFinanceiro !== false;
+    // sem contas a gerar, nem as parcelas são conferidas (um rascunho antigo inválido não trava a entrada)
+    const parcelas = geraContas ? parcelasParaLancar(nota) : [];
 
     // Pedido de compra (opcional): da empresa e sem conta a pagar lançada à mão (essa duplicaria a dívida).
     // Conta de OUTRA NF não trava: entrega parcial = uma NF (e uma dívida) por entrega.
     if (pedidoCompraId) {
       const pedido = await tx.pedidoCompraInterno.findFirst({ where: { id: pedidoCompraId, empresaId }, select: { id: true, numero: true, contasPagar: { where: { notaCompraId: null }, select: { numero: true }, take: 1 } } });
       if (!pedido) throw new ErroNota("Pedido de compra inválido.");
-      if (temFinanceiroAqui && pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
+      if (geraContas && pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
     }
 
     // Pedido idêntico (mesmo fornecedor, todos os itens, mesmas quantidades): vincula sozinho — reversível.
@@ -565,7 +598,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const automatico = pedidoCompraId ? null : (await sugestoesDaNota(empresaId, notaId, tx))?.automatico ?? null;
     const pedidoDaNota = pedidoCompraId ?? automatico?.pedidoId ?? null;
     // a conta a pagar aponta para o pedido (o escolhido; o idêntico só se não tiver conta lançada à mão)
-    const pedidoDaConta = !temFinanceiroAqui ? null : pedidoCompraId
+    const pedidoDaConta = !geraContas ? null : pedidoCompraId
       ?? (automatico && !(await tx.contaPagar.count({ where: { pedidoCompraId: automatico.pedidoId, notaCompraId: null } })) ? automatico.pedidoId : null);
 
     // Custo médio de cada produto antes desta nota (o custo de referência), para o aviso de custo
@@ -649,7 +682,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
         continue;
       }
       await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: { valorPadrao: preco, margemVenda: margem } });
-      const m = mudou("Valor padrão", it.produto!.valorPadrao, preco, "moeda");
+      const m = mudou("Valor de venda", it.produto!.valorPadrao, preco, "moeda");
       if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: it.produtoId!, mudancas: [m, "Pela nota de compra"] }] }, tx);
       precosAplicados.push({ produtoId: it.produtoId!, produto: it.produto!.nome, precoAnterior: it.produto!.valorPadrao == null ? null : Number(it.produto!.valorPadrao), preco, margem });
     }
@@ -658,6 +691,9 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     //    classificação, a forma de pagamento e o boleto do rascunho
     const ajustadas = nota.parcelas != null;
     // Uma sequência de números pelo contador da empresa, sob trava (nunca duplica)
+    // A competência é a emissão da nota (abaixo): é por ela que o mês fechado recusa
+    const dataCompetencia = diaCivilDeChave(chaveDiaBR(nota.dataEmissao));
+    if (parcelas.length) await exigirMesAberto(tx, empresaId, [dataCompetencia]);
     const numeros = parcelas.length ? await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length) : [];
     // Conta de pagamento: a conta padrão da empresa (a mesma do recebimento)
     const contaBancariaId = parcelas.length ? await contaPadraoDaEmpresa(empresaId, tx) : null;
@@ -675,7 +711,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
           ...(parcelas.length > 1 && { parcelaNumero: i + 1, parcelaTotal: parcelas.length }),
           valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: new Date(`${p.vencimento}T12:00:00.000Z`),
           // Competência: a emissão da nota (como no Conta Azul), não o vencimento de cada parcela
-          dataCompetencia: diaCivilDeChave(chaveDiaBR(nota.dataEmissao)),
+          dataCompetencia,
           notaCompraId: nota.id, pedidoCompraId: pedidoDaConta,
           categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, contaBancariaId,
           linhaDigitavel: boleto?.ok ? boleto.boleto.linhaDigitavel : null, codigoBarrasBoleto: boleto?.ok ? boleto.boleto.codigoBarras : null,

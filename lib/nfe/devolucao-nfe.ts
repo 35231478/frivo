@@ -6,6 +6,7 @@
  * abaixo só diz qual é o usual para o CFOP da venda. Só homologação nesta fase.
  */
 import { ratearPor } from "@/lib/nfe/nota-nfe";
+import { totalDaConta } from "@/lib/arredondar";
 
 export const NATUREZA_DEVOLUCAO = "Devolução de venda";
 export const ORIGEM_DEVOLUCAO = "DEVOLUCAO";
@@ -101,5 +102,5 @@ export function valoresDevolvidos(i: ItemOriginal, quantidade: number, jaDevolvi
     };
   }
   const parte = (v: number) => ratearPor([quantidade * 100, (i.quantidade - quantidade) * 100], v)[0];
-  return { valorTotal: r2(quantidade * i.valorUnitario), valorFrete: parte(i.valorFrete), valorDesconto: parte(i.valorDesconto) };
+  return { valorTotal: totalDaConta(quantidade, i.valorUnitario), valorFrete: parte(i.valorFrete), valorDesconto: parte(i.valorDesconto) };
 }

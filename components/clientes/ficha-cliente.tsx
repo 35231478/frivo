@@ -4,8 +4,10 @@ import { FormSection } from "@/components/ui/form-field";
 import { COR_SITUACAO_GARANTIA, LABELS_SITUACAO_GARANTIA, type SituacaoGarantia } from "@/lib/equipamento-garantia";
 import {
   emOrdem, meiosDoContato, secoesDaFicha,
-  type ClienteDaFicha, type ContatoDaFicha,
+  type ClienteDaFicha, type ContatoDaFicha, type EnderecoDaFicha,
 } from "@/lib/clientes/ficha";
+import { enderecosIguais } from "@/lib/clientes/endereco-principal";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const ICONE: Record<string, React.ReactNode> = {
   identificacao: <Building2 className="w-3.5 h-3.5" />,
@@ -25,11 +27,12 @@ export interface ObraEntregueDaFicha { id: string; numero: string; titulo: strin
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export function FichaCliente({ cliente, layoutField = false }: {
-  cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[]; obrasEntregues?: ObraEntregueDaFicha[] };
+  cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[]; obrasEntregues?: ObraEntregueDaFicha[]; unidades?: EnderecoDaFicha[] };
   /** Na Geral igual ao Field, os contatos (coluna da direita) e as observações (Dados do cliente) já estão à vista */
   layoutField?: boolean;
 }) {
-  const secoes = secoesDaFicha(cliente);
+  // Na Geral, o nome e o documento estão em Dados do cliente e o endereço, no local que tem o mesmo (linha 113)
+  const secoes = secoesDaFicha(cliente, layoutField ? { nomeEDocumento: true, endereco: (cliente.unidades ?? []).some((u) => enderecosIguais(u, cliente)) } : {});
   const contatos = emOrdem(cliente.contatosCliente ?? []);
   // Identificação e endereço principal primeiro; depois os contatos; depois o resto (fiscal, comercial, cobrança)
   const topo = secoes.filter((x) => x.id === "identificacao" || x.id === "endereco");
@@ -42,7 +45,7 @@ export function FichaCliente({ cliente, layoutField = false }: {
 
       {!layoutField && <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
         {contatos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-ficha-vazio="contatos">Nenhum contato cadastrado.</p>
+          <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-ficha-vazio="contatos" />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2" data-ficha-contatos>
             {contatos.map((c) => (

@@ -339,6 +339,88 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(await fase(e2)).toEqual({ fase: "EM_DIA", bloqueada: false });
   });
 
+  /* ── Isenção (10ª volta da caçada) ── */
+  it("isentar quem já assinou para a cobrança no Asaas; se o Asaas falhar, nada muda; tirar a isenção não cobra nem trava", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eIsentar");
+    expect((await assinarDo(e, PC, "CARTAO")).status).toBe(200);
+    const sub = await subDa(e);
+    const [mar] = asaas.cobrancasDa(sub);
+    asaas.pagar(mar.id, "2027-03-01", "CONFIRMED");
+    await aviso(asaas.aviso("PAYMENT_CONFIRMED", mar.id));
+    const abr = asaas.gerarProxima(sub);
+    await aviso(asaas.aviso("PAYMENT_CREATED", abr.id));
+
+    asaas.falhar(`DELETE /subscriptions/${sub}`);
+    expect((await dono(e, { acao: "isentar" })).status).toBe(502);
+    expect((await ass(e))!.situacao).toBe("ATIVA");
+
+    expect((await dono(e, { acao: "isentar" })).status).toBe(200);
+    expect(asaas.ativasDa(e)).toHaveLength(0);
+    expect(await ass(e)).toMatchObject({ situacao: "ISENTA", asaasAssinaturaId: null });
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PAGA", "CANCELADA"]);
+
+    dia("2027-06-01");
+    expect((await dono(e, { acao: "tirar-isencao" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    expect(asaas.ativasDa(e)).toHaveLength(0);
+  });
+
+  it("recebimento em dinheiro desfeito no Asaas: a fatura volta a ficar em aberto", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eDinheiro");
+    expect((await assinarDo(e, PC, "BOLETO")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(mar.id, "2027-03-01"); asaas.mudar(mar.id, "RECEIVED_IN_CASH");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await faturas(e))[0].situacao).toBe("PAGA");
+    asaas.mudar(mar.id, "PENDING");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED_IN_CASH_UNDONE", mar.id));
+    expect((await faturas(e))[0]).toMatchObject({ situacao: "PENDENTE", pagaEm: null });
+    dia("2027-03-20");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+  });
+
+  it("o pagamento que só chega depois do cancelamento devolve o mês pago", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eTardio");
+    expect((await assinarDo(e, PC, "BOLETO")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    dia("2027-03-02");
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    // O boleto pago no dia 1 compensa no dia 3
+    dia("2027-03-03");
+    asaas.pagar(mar.id, "2027-03-01"); asaas.cobrancas.get(mar.id)!.deleted = false;
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await ass(e))!.acessoAte.toISOString().slice(0, 10)).toBe("2027-03-31");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+  });
+
+  it("quem já pagou, cancelou e ganhou outro teste: a tela e os avisos dizem que é teste, e cancelar mantém os dias", async () => {
+    dia("2027-03-01");
+    await prisma.cupomFrivo.create({ data: { codigo: "VOLTA20", diasTeste: 20, primeiraContratacao: false } });
+    const e = await empresa("eOutroTeste");
+    expect((await assinarDo(e, PC, "PIX")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(mar.id, "2027-03-01");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    dia("2027-06-01");
+    expect((await dono(e, { acao: "aplicar-cupom", cupom: "VOLTA20" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "TESTE", bloqueada: false });
+    const tela = await srv.telaDaAssinatura(e, new Date());
+    expect(tela.resumo).toMatchObject({ noTeste: true, periodo: { ate: "2027-06-20" } });
+    const { avisarFimDoTeste } = await import("@/lib/assinatura/avisos-teste");
+    const enviados: string[] = [];
+    dia("2027-06-20");
+    await avisarFimDoTeste(new Date(), async (id) => { enviados.push(id); return { ok: true }; });
+    expect(enviados).toContain(e);
+    dia("2027-06-05");
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    expect((await ass(e))!.acessoAte.toISOString().slice(0, 10)).toBe("2027-06-20");
+  });
+
   /* ── Cupom vencido ── */
   it("cupom vencido: recusado com o motivo, nada vai ao Asaas; sem o cupom, assina normalmente", async () => {
     dia("2027-03-01");
@@ -613,7 +695,7 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     }
     const rotaNotas = await import("@/app/api/assinatura/notas/route");
     const notas = async (e: string, role = "ADMIN") => { como(`u_${e}`, e, role); return json(await rotaNotas.GET()); };
-    expect(await notas(e1)).toEqual({ status: 200, d: { notas: {} } });
+    expect(await notas(e1)).toEqual({ status: 200, d: { notas: {}, numeros: {}, emEmissao: [] } });
     const cus1 = (await ass(e1))!.asaasClienteId;
     const [p1] = asaas.cobrancasDa(await subDa(e1)); const [p2] = asaas.cobrancasDa(await subDa(e2));
     asaas.notas.push(
@@ -739,6 +821,121 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     asaas.pagar(p.id, "2027-04-02");
     await aviso(asaas.aviso("PAYMENT_RECEIVED", p.id));
     expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+  });
+
+  /* ── A 23ª volta da caçada de defeitos ── */
+  it("tirar a isenção: o teste que acabou durante a isenção não trava a empresa nem conta como assinante", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eIsencaoTeste");
+    expect((await dono(e, { acao: "iniciar-teste", planoId: PC })).status).toBe(200); // até 30/03
+    await dono(e, { acao: "isentar" });
+    dia("2027-06-01");
+    const antes = (await srv.painelDoDono(new Date())).resumo;
+    expect((await dono(e, { acao: "tirar-isencao" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    expect((await srv.painelDoDono(new Date())).resumo).toMatchObject({ mrrCentavos: antes.mrrCentavos, pagantes: antes.pagantes, emAtraso: antes.emAtraso });
+    // Sem assinar, não há o que cancelar: cancelar travaria a empresa na hora
+    const r = await dono(e, { acao: "cancelar" });
+    expect([r.status, r.d.erro]).toEqual([409, "A empresa ainda não assinou: não há o que cancelar. Para usar sem cobrança, isente a empresa."]);
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+
+    // Isenta no meio do teste e de volta antes do fim: o teste continua, com os avisos
+    dia("2027-06-02");
+    const t = await empresa("eIsencaoNoTeste");
+    await dono(t, { acao: "iniciar-teste", planoId: PC });
+    await dono(t, { acao: "isentar" });
+    dia("2027-06-10");
+    await dono(t, { acao: "tirar-isencao" });
+    expect((await ass(t))!.situacao).toBe("TESTE");
+    expect(await fase(t)).toEqual({ fase: "TESTE", bloqueada: false });
+    expect((await dono(t, { acao: "prorrogar", dias: 5 })).status).toBe(200);
+  });
+
+  it("quem assinou, foi isentada e voltou sem assinar não entra na receita; a cancelada não entra nos atrasados", async () => {
+    dia("2027-07-01");
+    const e = await empresa("eIsencaoAssinada");
+    const base = (await srv.painelDoDono(new Date())).resumo;
+    expect((await assinarDo(e, PC, "CARTAO")).status).toBe(200);
+    const [jul] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(jul.id, "2027-07-01", "CONFIRMED");
+    await aviso(asaas.aviso("PAYMENT_CONFIRMED", jul.id));
+    expect((await srv.painelDoDono(new Date())).resumo).toMatchObject({ mrrCentavos: base.mrrCentavos + 69700, pagantes: base.pagantes + 1 });
+    await dono(e, { acao: "isentar" });
+    await dono(e, { acao: "tirar-isencao" });
+    expect((await srv.painelDoDono(new Date())).resumo).toMatchObject({ mrrCentavos: base.mrrCentavos, pagantes: base.pagantes });
+
+    const c = await empresa("eCanceladaAtraso");
+    await assinarDo(c, PC, "PIX");
+    await dono(c, { acao: "cancelar" }); // nada pago: somente leitura na hora
+    expect(await fase(c)).toEqual({ fase: "LEITURA", bloqueada: true });
+    expect((await srv.painelDoDono(new Date())).resumo).toMatchObject({ emAtraso: base.emAtraso, somenteLeitura: base.somenteLeitura });
+  });
+
+  it("a conferência diária não regrava a fatura que não mudou: a data do estorno fica a do estorno", async () => {
+    dia("2027-08-01");
+    const e = await empresa("eEstornoData");
+    await assinarDo(e, PC, "CARTAO");
+    const [ago] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(ago.id, "2027-08-01", "CONFIRMED");
+    await aviso(asaas.aviso("PAYMENT_CONFIRMED", ago.id));
+    asaas.mudar(ago.id, "REFUNDED");
+    await aviso(asaas.aviso("PAYMENT_REFUNDED", ago.id));
+    const do_estorno = (await faturas(e))[0].atualizadoEm;
+    dia("2027-12-20"); // mais de 90 dias depois
+    expect((await cron()).status).toBe(200);
+    expect((await faturas(e))[0].atualizadoEm).toEqual(do_estorno);
+    expect((await faturas(e))[0].situacao).toBe("ESTORNADA");
+  });
+
+  it("a cobrança negativada que o cliente pagou (recuperada) destrava a empresa", async () => {
+    dia("2028-01-03");
+    const e = await empresa("eNegativada");
+    await assinarDo(e, PC, "BOLETO");
+    const [jan] = asaas.cobrancasDa(await subDa(e));
+    dia("2028-02-20");
+    asaas.mudar(jan.id, "DUNNING_REQUESTED");
+    await aviso(asaas.aviso("PAYMENT_DUNNING_REQUESTED", jan.id));
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    asaas.mudar(jan.id, "DUNNING_RECEIVED");
+    await aviso(asaas.aviso("PAYMENT_DUNNING_RECEIVED", jan.id));
+    expect((await faturas(e))[0].situacao).toBe("PAGA");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+  });
+
+  it("cupom só de dias de teste, depois de assinar: recusado, sem gastar a vaga nem o único cupom da empresa", async () => {
+    dia("2028-03-01");
+    const cup = await import("@/lib/assinatura/cupons-servidor");
+    await cup.salvarCupom(null, { codigo: "SODIAS", diasTeste: 90, limiteUsos: 5 });
+    const e = await empresa("eSoDias");
+    await assinarDo(e, PC, "PIX");
+    const r = await dono(e, { acao: "aplicar-cupom", cupom: "SODIAS" });
+    expect([r.status, r.d.erro]).toEqual([409, "Os dias de teste do cupom não valem: a forma de pagamento já foi escolhida."]);
+    expect((await prisma.cupomFrivo.findUnique({ where: { codigo: "SODIAS" } })).usos).toBe(0);
+    expect((await ass(e))!.cupomId).toBeNull();
+    // No teste, os dias valem
+    const t = await empresa("eSoDiasTeste");
+    await dono(t, { acao: "iniciar-teste", planoId: PC });
+    expect((await dono(t, { acao: "aplicar-cupom", cupom: "SODIAS" })).status).toBe(200);
+  });
+
+  it("reajuste com desconto sem prazo: a empresa vê o valor que vai pagar; a data mínima espera o fim do desconto", async () => {
+    dia("2028-04-03");
+    const cup = await import("@/lib/assinatura/cupons-servidor");
+    await cup.salvarCupom(null, { codigo: "SEMPRE20", tipoDesconto: "PERCENTUAL", valorDesconto: 20 });
+    await cup.salvarCupom(null, { codigo: "VINTE6", tipoDesconto: "PERCENTUAL", valorDesconto: 20, meses: 6 });
+    const e = await empresa("eReajusteDesc");
+    expect((await assinarDo(e, PC, "PIX", { cupom: "SEMPRE20" })).status).toBe(200);
+    expect((await dono(e, { acao: "reajustar", valor: "800,00", data: "2028-06-03" })).status).toBe(200);
+    como(`u_${e}`, e);
+    const tela = await json(await rota.GET());
+    expect(tela.d.assinatura.reajuste).toEqual({ data: "2028-06-03", valorCentavos: 64000 });
+    expect((await srv.estadoDaEmpresa(e, new Date())).reajuste).toEqual({ data: "2028-06-03", valorCentavos: 64000 });
+    const p = await srv.painelDoDono(new Date());
+    expect(p.linhas.find((l) => l.empresaId === e)).toMatchObject({ reajuste: { valorCentavos: 80000 }, descontoAte: null });
+
+    const seis = await empresa("eDescSeis");
+    expect((await assinarDo(seis, PC, "PIX", { cupom: "VINTE6" })).status).toBe(200);
+    expect((await srv.painelDoDono(new Date())).linhas.find((l) => l.empresaId === seis)!.descontoAte).toBe("2028-10-03");
   });
 
   it("no fim: nenhuma empresa com duas assinaturas ativas no Asaas nem fatura repetida", async () => {

@@ -19,6 +19,7 @@
  *    evento na linha do tempo.
  */
 
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
@@ -42,7 +43,7 @@ export class ErroDocumentacao extends Error {
   }
 }
 
-export const MSG_NAO_ENCONTRADO = "Envio não encontrado.";
+export const MSG_NAO_ENCONTRADO = "Envio não encontrado. Atualize a página.";
 /** Link que não existe: frase genérica — nada aqui confirma a quem chuta um endereço que ele quase acertou. */
 export const MSG_LINK_INDISPONIVEL = "Este link não está mais disponível. Peça um novo a quem enviou.";
 /**
@@ -101,7 +102,7 @@ async function conferirSelecao(empresaId: string, s: Selecao): Promise<SelecaoCo
   const cliente = await prisma.cliente.findFirst({
     where: { id: s.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true },
   });
-  if (!cliente) throw new ErroDocumentacao("Cliente não encontrado.", 404);
+  if (!cliente) throw new ErroDocumentacao("Cliente não encontrado. Atualize a página.", 404);
 
   let contratoId: string | null = null;
   if (s.contratoId) {
@@ -120,7 +121,7 @@ async function conferirSelecao(empresaId: string, s: Selecao): Promise<SelecaoCo
     where: { id: { in: s.colaboradorIds }, empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" },
   });
   // Um id que não é da empresa derruba o pedido inteiro: pacote não se monta "com o que deu".
-  if (colaboradores.length !== s.colaboradorIds.length) throw new ErroDocumentacao("Colaborador não encontrado.", 404);
+  if (colaboradores.length !== s.colaboradorIds.length) throw new ErroDocumentacao("Colaborador não encontrado. Atualize a página.", 404);
 
   if (!s.categorias.length) throw new ErroDocumentacao("Marque pelo menos um tipo de documento.", 400);
   const proibida = s.categorias.find((c) => CATEGORIAS_PROIBIDAS.includes(c));
@@ -128,10 +129,10 @@ async function conferirSelecao(empresaId: string, s: Selecao): Promise<SelecaoCo
     throw new ErroDocumentacao(`${rotuloCategoria({ categoria: proibida })} não pode ser enviado a cliente.`, 400);
   }
   const desconhecida = s.categorias.find((c) => !categoriaEnviavel(c));
-  if (desconhecida) throw new ErroDocumentacao("Tipo de documento inválido.", 400);
+  if (desconhecida) throw new ErroDocumentacao("Tipo de documento inválido. Escolha outro.", 400);
 
   const organizacao = s.organizacao === undefined ? ORGANIZACAO_PADRAO : s.organizacao;
-  if (!organizacaoValida(organizacao)) throw new ErroDocumentacao("Organização de pastas inválida.", 400);
+  if (!organizacaoValida(organizacao)) throw new ErroDocumentacao("Organização de pastas inválida. Atualize a página e tente de novo.", 400);
 
   return { cliente, contratoId, colaboradores, categorias: s.categorias, organizacao };
 }
@@ -174,7 +175,7 @@ export async function sugerirColaboradores(
 
   if (filtro.clienteId) {
     const cliente = await prisma.cliente.findFirst({ where: { id: filtro.clienteId, empresaId }, select: { id: true } });
-    if (!cliente) throw new ErroDocumentacao("Cliente não encontrado.", 404);
+    if (!cliente) throw new ErroDocumentacao("Cliente não encontrado. Atualize a página.", 404);
 
     const contratos = await prisma.contrato.findMany({
       where: { empresaId, clienteId: cliente.id, status: "ATIVO", ...(filtro.contratoId ? { id: filtro.contratoId } : {}) },
@@ -199,7 +200,7 @@ export async function sugerirColaboradores(
     const equipe = await prisma.equipe.findFirst({
       where: { id: filtro.equipeId, empresaId }, select: { liderId: true, membros: { select: { id: true } } },
     });
-    if (!equipe) throw new ErroDocumentacao("Equipe não encontrada.", 404);
+    if (!equipe) throw new ErroDocumentacao("Equipe não encontrada. Atualize a página.", 404);
     marcar(equipe.liderId, "EQUIPE");
     for (const m of equipe.membros) marcar(m.id, "EQUIPE");
   }
@@ -620,12 +621,12 @@ export async function listarEnvios(
   const porPagina = Math.min(Math.max(Math.trunc(filtro.porPagina ?? 50), 1), 100);
   const pagina = Math.max(Math.trunc(filtro.pagina ?? 1), 1);
   const busca = limpo(filtro.busca);
-  const where = {
+  const where = await ignorarAcento("DocumentacaoEnvio", empresaId, {
     empresaId,
     ...(filtro.clienteId ? { clienteId: filtro.clienteId } : {}),
     ...(busca ? { clienteNome: { contains: busca, mode: "insensitive" as const } } : {}),
     ...wherePorSituacao(filtro.situacao, agora),
-  };
+  });
   const [linhas, total] = await Promise.all([
     prisma.documentacaoEnvio.findMany({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], skip: (pagina - 1) * porPagina, take: porPagina, select: SELECT_DA_LISTA }),
     prisma.documentacaoEnvio.count({ where }),
@@ -824,10 +825,10 @@ export async function arquivoDaDocumentacao(
 ): Promise<ArquivoPublico> {
   const e = await linkVivo(token, agora);
   const item = e.itens.find((i) => i.id === limpo(itemId));
-  if (!item?.documentoId) throw new ErroDocumentacao("Arquivo não encontrado.", 404);
+  if (!item?.documentoId) throw new ErroDocumentacao("Arquivo não encontrado. Atualize a página.", 404);
   const doc = (await arquivosVivos(e)).get(item.documentoId);
   const bytes = doc?.arquivoUrl ? decodificarDataUrl(doc.arquivoUrl) : null;
-  if (!bytes) throw new ErroDocumentacao("Arquivo não encontrado.", 404);
+  if (!bytes) throw new ErroDocumentacao("Arquivo não encontrado. Atualize a página.", 404);
 
   const tipo = identificarTipo(bytes, item.nome) ?? "application/octet-stream";
   await registrar(e.id, "DOWNLOAD", agora, origem, { itemId: item.id, caminho: item.caminho });

@@ -31,8 +31,9 @@ describe("condição de pagamento da venda", () => {
   });
 
   it("o Tipo de venda não carrega mais a condição; ela tem campo próprio", () => {
-    expect(rotuloTipoDeVenda("COMUM")).toBe("Venda avulsa");
-    expect(rotuloTipoDeVenda("PROPOSTA_CONTRATO")).toMatch(/^Venda recorrente \(/);
+    expect(rotuloTipoDeVenda("COMUM", true)).toBe("Venda avulsa");
+    expect(rotuloTipoDeVenda("COMUM", false)).toBe("Orçamento");
+    expect(rotuloTipoDeVenda("PROPOSTA_CONTRATO", false)).toMatch(/^Venda recorrente \(/);
     expect(rotuloCondicaoPagamento("COMUM", 3)).toBe("3 parcelas mensais");
     expect(rotuloCondicaoPagamento("COMUM", 1)).toBe("À vista");
     expect(rotuloCondicaoPagamento("COMUM", null)).toBe("À vista");
@@ -41,7 +42,7 @@ describe("condição de pagamento da venda", () => {
 
   it("o detalhe do orçamento mostra Tipo de venda e Condição de pagamento separados", () => {
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
-    expect(p).toContain("rotuloTipoDeVenda(orcamento.tipo)");
+    expect(p).toContain("rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)");
     expect(p).toContain("rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)");
     expect(p).toContain("data-condicao-pagamento-detalhe");
   });
@@ -149,15 +150,12 @@ describe("OS concluída: Faturar, não Agendar visita", () => {
   });
 });
 
-describe("Novo contrato a 390: o cabeçalho fixo", () => {
-  it("encosta no topo da área que rola (o respiro do main) e é opaco", () => {
+describe("Novo contrato a 390: a tela cheia no lugar do cabeçalho fixo", () => {
+  it("a barra do título e o rodapé são da tela cheia: nada do formulário passa por trás ao rolar", () => {
     const f = ler("components/forms/contrato-form.tsx");
-    const cab = f.match(/<div className="(sticky[^"]*)" data-cabecalho-contrato>/)?.[1] ?? "";
-    expect(cab).toContain("-top-4 sm:-top-6");
-    expect(cab).toMatch(/\bbg-surface-page\b(?!\/)/);
-    expect(cab).not.toContain("backdrop-blur");
-    // o respiro que o -top compensa
-    expect(ler("app/(dashboard)/layout.tsx")).toMatch(/id="conteudo-scroll" className="[^"]*\bp-4 sm:p-6\b/);
+    expect(f).toContain("<RodapeTelaCheia>");
+    expect(f).not.toContain("data-cabecalho-contrato");
+    expect(f).not.toMatch(/\bsticky\b|backdrop-blur/);
   });
 });
 

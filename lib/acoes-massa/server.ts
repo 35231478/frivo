@@ -1,4 +1,4 @@
-import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
+import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { documentoCsv } from "@/lib/exportacao/arquivos";
@@ -10,9 +10,10 @@ import {
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
+import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, LABELS_STATUS_COLABORADOR, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
-import { whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
+import { spDaListaContratos, whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
@@ -28,9 +29,10 @@ import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/se
 import { aplicarFiscalServico } from "@/lib/acoes-massa/fiscal-servicos";
 import { definirCategoriaProduto } from "@/lib/acoes-massa/categoria-produtos";
 import { emitirNfseDaFatura } from "@/lib/nfse/emitir-lote-server";
+import { emitirNfseDoOrcamento } from "@/lib/nfse/emitir-orcamento-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
-  cancelarOrcamento, cancelarOs, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
+  cancelarOrcamento, cancelarOs, excluirOrcamento, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
   inativarVeiculo, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
   type ContextoItem, type ResultadoItem,
 } from "@/lib/acoes-massa/regras";
@@ -48,7 +50,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
     "gerar-qr": gerarQrEquipamento,
   },
   clientes: { inativar: (id, ctx) => definirAtivoDoCadastro(id, false, ctx), reativar: (id, ctx) => definirAtivoDoCadastro(id, true, ctx), excluir: excluirDoCadastro },
-  orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento },
+  orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento, "emitir-nfse": emitirNfseDoOrcamento, excluir: excluirOrcamento },
   contratos: { inativar: suspenderContrato, reativar: reativarContrato },
   veiculos: { inativar: inativarVeiculo, reativar: reativarVeiculo },
   colaboradores: { inativar: inativarColaborador, reativar: reativarColaborador },
@@ -65,6 +67,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   fornecedores: cadastro("fornecedores"),
   "centros-custo": cadastro("centros-custo"),
   "categorias-produto": cadastro("categorias-produto"),
+  marcas: cadastro("marcas"),
   "kits-material": cadastro("kits-material"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
   faturas: { "emitir-nfse": emitirNfseDaFatura },
@@ -114,7 +117,7 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       pares = (await prisma.tecnico.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
       break;
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       pares = await rotulosCadastro(entidade, ids, empresaId);
       break;
     case "qrcodes":
@@ -160,7 +163,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
       const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
       const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
-      const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? whereFornecedoresAvulsos(empresaId, sp) : null;
+      const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, sp)) : null;
       if (!whereAvulsos) return dosClientes;
       const [avulsos, nAvulsos] = await Promise.all([
         prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.fornecedor.count({ where: whereAvulsos }),
@@ -170,17 +173,19 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "orcamentos": {
       // "Vencendo" usa o prazo do aviso da empresa, como a lista e o painel de pendências
       const dias = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(empresaId) : undefined;
-      const where = comEscopo(whereOrcamentos(empresaId, sp, new Date(), dias), filtroOrcamentos(quem));
+      const where = comEscopo(await ignorarAcento("Orcamento", empresaId, whereOrcamentos(empresaId, sp, new Date(), dias)), filtroOrcamentos(quem));
       return pegar(prisma.orcamento.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.orcamento.count({ where }));
     }
     case "contratos": {
       // "Vencendo" usa os dias de aviso da empresa, como a lista
       const dias = sp.status === "VENCENDO" ? await diasAvisoContratoDaEmpresa(empresaId) : undefined;
-      const where = whereContratos(empresaId, sp, new Date(), dias);
+      const where = await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, spDaListaContratos(sp), new Date(), dias));
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {
-      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, undefined, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : []);
+      // Os mesmos avisos da lista: os dias da empresa e sem o documento já pago (D-43)
+      const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
+      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, dias, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : [], quitados);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "colaboradores": {
@@ -188,7 +193,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       return idsCadastro(entidade, sp, empresaId, MAX_SELECAO);
     case "qrcodes": {
       // A tela filtra a lista inteira no cliente: aqui, o MESMO filtro (lib/qrcodes/lista) sobre as mesmas linhas
@@ -199,7 +204,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "faturas": {
       // O mesmo período (pela criação, padrão "todos") e o mesmo where da lista de faturas
       const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
-      const where = whereMedicoes(empresaId, sp, periodo);
+      const where = await ignorarAcento("Medicao", empresaId, whereMedicoes(empresaId, sp, periodo));
       return pegar(prisma.medicao.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.medicao.count({ where }));
     }
   }
@@ -218,7 +223,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { numero: true, chamadoNumero: true, status: true, prioridade: true, descricao: true, criadoEm: true, previsaoConclusao: true, prazoExecucao: true, dataConclusao: true,
           cliente: { select: { nome: true } }, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, contrato: { select: { numero: true } } },
       });
-      return [["Número", "Chamado", "Cliente", "Local", "Status", "Prioridade", "Responsável", "Contrato", "Descrição", "Aberta em", "Data prevista", "Prazo", "Concluída em"],
+      return [["Identificador", "Chamado", "Cliente", "Local", "Status", "Prioridade", "Responsável", "Contrato", "Descrição", "Data de abertura", "Data prevista", "Prazo", "Data de conclusão"],
         ...rs.map((r) => [r.numero, r.chamadoNumero ?? "", r.cliente.nome, r.unidade?.nome ?? "", LABELS_STATUS_OS[r.status] ?? r.status, LABELS_PRIORIDADE[r.prioridade] ?? r.prioridade,
           r.responsavel?.nome ?? "", r.contrato?.numero ?? "", r.descricao, d(r.criadoEm), d(r.previsaoConclusao), d(prazoEfetivo(r)), d(r.dataConclusao)])];
     }
@@ -247,7 +252,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         where, orderBy: { criadoEm: "desc" },
         select: { codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, criadoEm: true, enviadoEm: true, assinadoEm: true, cliente: { select: { nome: true } } },
       });
-      return [["Código", "Nome", "Cliente", "Tipo", "Status", "Total (R$)", "Criado em", "Enviado em", "Validade", "Aprovado em"],
+      return [["Número", "Nome", "Cliente", "Tipo", "Situação", "Total (R$)", "Criado em", "Enviado em", "Validade", "Aprovado em"],
         ...rs.map((r) => [r.codigo, r.nome, r.cliente.nome, LABELS_TIPO_ORCAMENTO[r.tipo] ?? r.tipo, LABELS_STATUS_ORCAMENTO[r.status] ?? r.status, n(r.totalGeral), d(r.criadoEm), d(r.enviadoEm), d(r.validadeEm), d(r.assinadoEm)])];
     }
     case "contratos": {
@@ -255,7 +260,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         where, orderBy: { dataInicio: "desc" },
         select: { numero: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
       });
-      return [["Número", "Cliente", "Tipo", "Status", "Periodicidade", "Valor mensal (R$)", "Início", "Fim"],
+      return [["Número", "Cliente", "Tipo", "Situação", "Frequência", "Valor mensal (R$)", "Data de início", "Data de término"],
         ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, LABELS_PERIODICIDADE[r.periodicidade] ?? r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
     }
     case "veiculos": {
@@ -280,7 +285,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           r.especialidades.join(", "), d(r.dataAdmissao), LABELS_STATUS_COLABORADOR[r.ativo ? r.statusColaborador : "INATIVO"]])];
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       return linhasCadastro(entidade, ids, empresaId);
     case "qrcodes": {
       const rs = (await prisma.qrcode.findMany({ where, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);

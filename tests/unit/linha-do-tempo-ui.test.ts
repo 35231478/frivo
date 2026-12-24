@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * LINHA DO TEMPO — a tela num DOM de verdade (o arrastar com o mouse é conferido no navegador):
- *  - uma linha por técnico, inclusive quem não tem atividade; a linha "Sem técnico" só com atividade sem ninguém;
+ *  - uma linha por técnico, inclusive quem não tem atividade; a linha "Sem colaborador" só com atividade sem ninguém;
  *  - cada barra na cor da situação, com o nome do cliente; o deslocamento em cinza; a visita sem horário à parte;
  *  - a legenda com as 7 situações; os filtros (técnico, equipe, tipo, situação) e o "Limpar";
  *  - clicar abre a OS; sem "ordens › editar" não há a opção de arrastar; sem "criar" não há "+";
@@ -50,7 +50,7 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 const nomes = () => [...caixa.querySelectorAll("[data-nome-tecnico]")].map((e) => e.textContent);
 const barras = () => [...caixa.querySelectorAll("[data-atividade][data-situacao]")].map((e) => e.getAttribute("data-atividade"));
 async function escolher(rotulo: string, valor: string) {
-  const s = caixa.querySelector<HTMLSelectElement>(`[data-filtro="${rotulo}"]`)!;
+  const s = document.querySelector<HTMLSelectElement>(`[data-corpo-filtro] select[aria-label="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
@@ -58,9 +58,17 @@ beforeEach(() => { caixa = document.createElement("div"); document.body.appendCh
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
 describe("Linha do tempo — a tela", () => {
-  it("uma linha por técnico (Caio sem atividade também) e a linha Sem técnico no topo", async () => {
+  it("ponto verde só em quem está com o app aberto há no máximo 2 minutos", async () => {
+    await montar({ tecnicos: [{ ...TECNICOS[0], contatoEm: br("09:59") }, { ...TECNICOS[1], contatoEm: br("09:30") }, TECNICOS[2]] });
+    const pontos = [...caixa.querySelectorAll("[data-ponto-presenca]")];
+    expect(pontos).toHaveLength(1);
+    expect(pontos[0].closest("[data-linha]")!.getAttribute("data-linha")).toBe("tAna");
+    expect(pontos[0].getAttribute("aria-label")).toBe("No app agora");
+  });
+
+  it("uma linha por técnico (Caio sem atividade também) e a linha Sem colaborador no topo", async () => {
     await montar();
-    expect(nomes()).toEqual(["Sem técnico", "Ana Campo", "Bia Campo", "Caio Livre"]);
+    expect(nomes()).toEqual(["Sem colaborador", "Ana Campo", "Bia Campo", "Caio Livre"]);
     expect(caixa.querySelector('[data-linha-tecnico="tCaio"] [data-atividade]')).toBeNull();
   });
 
@@ -72,7 +80,7 @@ describe("Linha do tempo — a tela", () => {
     expect(caixa.querySelector('[data-deslocamento="1"]')).not.toBeNull();
     expect(caixa.querySelector('[data-sem-hora][data-atividade="3"]')?.textContent).toBe("Cliente 3");
     expect(caixa.querySelector('[data-atividade="4"]')?.getAttribute("data-situacao")).toBe("PENDENTE");
-    expect(caixa.querySelector("[data-legenda-situacoes]")!.textContent).toBe("PendenteAgendadaEm deslocamentoEm andamentoImpedidaConcluídaCanceladaDeslocamento");
+    expect(caixa.querySelector("[data-legenda-situacoes]")!.textContent).toBe("PendenteAgendadaEm deslocamentoEm andamentoPausadaImpedidaConcluídaCanceladaDeslocamento");
     expect(caixa.querySelector("[data-agora]")).not.toBeNull();
   });
 
@@ -88,7 +96,7 @@ describe("Linha do tempo — a tela", () => {
     await escolher("Tipo de OS", "");
     await escolher("Situação", "PENDENTE");
     expect(barras()).toEqual(["4"]);
-    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-limpar-filtros]")!.click(); });
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-limpar-gaveta]")!.click(); });
     expect(barras().sort()).toEqual(["1", "2", "4"]);
   });
 

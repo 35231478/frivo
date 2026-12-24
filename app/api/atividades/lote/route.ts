@@ -6,6 +6,8 @@ import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { prisma } from "@/lib/prisma";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { moverAtividade } from "@/lib/despacho/mover-server";
+import { agendarPush } from "@/lib/push/eventos";
+import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { avisarClienteRemarcacao } from "@/lib/despacho/aviso-cliente-server";
 import {
   ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO,
@@ -26,6 +28,8 @@ const corpoSchema = z.object({
   para: id.optional(),
   confirmarConflito: z.boolean().optional(),
   avisarClientes: z.boolean().optional(),
+  /** "Mover mesmo assim": as visitas já trocadas na primeira vez entram no mesmo aviso a quem saiu */
+  jaTrocadas: z.array(id).max(MAX_LOTE_ATIVIDADES).optional(),
 }).strict();
 
 /**
@@ -45,7 +49,7 @@ export async function POST(req: NextRequest) {
   const usuarioId = session.user!.id!;
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { acao, dia: diaTexto, hora, de, para, confirmarConflito, avisarClientes } = lido.data;
   const ids = [...new Set(lido.data.ids)];
 
@@ -55,7 +59,7 @@ export async function POST(req: NextRequest) {
     if (!dia) return NextResponse.json({ erro: "Informe o novo dia." }, { status: 400 });
     if (hora) {
       const [hh, mm] = hora.split(":").map(Number);
-      if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
+      if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida. Use o formato 00:00." }, { status: 400 });
     }
   } else {
     if (!de || !para) return NextResponse.json({ erro: "Escolha quem sai e quem entra." }, { status: 400 });
@@ -78,7 +82,7 @@ export async function POST(req: NextRequest) {
       atividadeId,
       dia: acao === "remarcar" ? dia : null,
       hora: acao === "remarcar" ? hora ?? null : null,
-      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA }),
+      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
       confirmarConflito,
       origem: "pela lista de Atividades",
     });
@@ -88,6 +92,9 @@ export async function POST(req: NextRequest) {
     if (avisarClientes && mudouHorario) avisos.push({ item, osId: r.visita.osId, quando: r.visita.quando });
     itens.push(item);
   }
+  // Quem saiu recebe um aviso só, com todas as visitas trocadas
+  const trocadas = acao === "trocar-tecnico" ? itens.filter((i) => i.ok).map((i) => i.id) : [];
+  if (trocadas.length) agendarPush(() => notificarSaidaDaVisita({ empresaId, tecnicoId: de!, atividadeIds: [...new Set([...(lido.data.jaTrocadas ?? []), ...trocadas])], trocou: true }));
   // Os e-mails só depois de todas as visitas gravadas (o envio lento não deixa visita sem remarcar), 5 de cada vez
   for (let i = 0; i < avisos.length; i += AVISOS_POR_VEZ) {
     await Promise.all(avisos.slice(i, i + AVISOS_POR_VEZ).map(async ({ item, osId, quando }) => {

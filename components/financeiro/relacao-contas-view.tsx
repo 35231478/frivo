@@ -17,6 +17,8 @@ import {
   type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type Ordem, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface RelacaoContasViewProps {
   relacao: Relacao;
@@ -133,6 +135,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
                 <ArrowLeft className="w-4 h-4" /> Relatórios
               </Link>
+              <AcessarOutroRelatorio atual="relacao-contas" />
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -195,9 +198,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {linhas.length === 0 && (
-                  <tr><td colSpan={niveis + COLUNAS_VALOR.length} className="px-4 py-10 text-center text-ink-muted" data-sem-contas>
-                    Nenhuma conta neste período.
-                  </td></tr>
+                  <tr><td colSpan={niveis + COLUNAS_VALOR.length} data-sem-contas><SemResultado periodo frase="Nenhuma conta neste período." /></td></tr>
                 )}
                 {linhas.map((l) => (
                   <tr key={l.chave} className="hover:bg-surface-alt/50" data-linha-relacao={l.chave}>
@@ -322,8 +323,8 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
           </div>
         )}
         <div className="max-h-60 overflow-auto">
-          {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
-          {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
+          {opcoes.length === 0 && <PrimeiraVez compacto frase="Nenhum valor no período." data-chip-vazio />}
+          {opcoes.length > 0 && visiveis.length === 0 && <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />}
           {visiveis.map((o) => (
             <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
               <input type="checkbox" className={caixa} checked={marcados.has(o.valor)} data-opcao={o.valor} {...dados.opcao?.(o.valor)}
@@ -341,7 +342,7 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
  * Um chip do CA (print r06): o título, o que está escolhido e a engrenagem; abre a lista (PainelLista). Usado pelo "A
  * pagar ou a receber" (sem o Pesquisar: são dois) e pelos chips Origem do lançamento, Categoria e Centro de custo.
  */
-function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoAplicar }: {
+export function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoAplicar }: {
   id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; rotulo: string; pesquisar?: boolean;
   aoAplicar: (valores: string[]) => void;
 }) {
@@ -381,8 +382,10 @@ const ALTURA_BARRA_CELULAR = 100;
  * ao mais novo ou o contrário) e a lista dos valores do nível para filtrar, com Cancelar e Aplicar. A lista abre por
  * cima da tabela (fixa na tela, para a rolagem da tabela não a cortar); rolar a página fecha sem aplicar.
  */
-function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
-  nivel: number; titulo: string; opcoes: OpcaoChip[]; ordem: Ordem; ocultos: string[];
+export function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, textoOrdem: textos, aoAplicar }: {
+  /** Os textos das duas ordens (padrão: de A a Z, ou pela data no nível 0); null = a ordem não muda */
+  textoOrdem?: readonly [string, string] | null;
+  nivel: number | string; titulo: string; opcoes: OpcaoChip[]; ordem: Ordem; ocultos: string[];
   aoAplicar: (r: { ordem: Ordem; ocultos: string[] }) => void;
 }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -407,7 +410,7 @@ function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
     setPos({ top, left: Math.max(8, Math.min((r?.left ?? 0) - 8, window.innerWidth - 400)) });
   };
   const filtrado = ocultos.some((v) => opcoes.some((o) => o.valor === v));
-  const textoOrdem = nivel === 0 ? (["Do mais antigo ao mais novo (A-Z)", "Do mais novo ao mais antigo (Z-A)"] as const) : (["De A a Z", "De Z a A"] as const);
+  const textoOrdem = textos !== undefined ? textos : nivel === 0 ? (["Do mais antigo ao mais novo (A-Z)", "Do mais novo ao mais antigo (Z-A)"] as const) : (["De A a Z", "De Z a A"] as const);
   return (
     <span className="relative inline-flex" ref={caixaRef}>
       <button ref={botao} type="button" onClick={() => (pos ? fechar() : abrir())} aria-expanded={!!pos} aria-label={`Ordenar e filtrar ${titulo}`}
@@ -418,7 +421,7 @@ function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
       {pos && (
         <PainelLista id={`nivel-${nivel}`} titulo={titulo} opcoes={opcoes} marcados={opcoes.map((o) => o.valor).filter((v) => !ocultos.includes(v))}
           className="fixed w-96 max-sm:w-[calc(100vw-1rem)] max-sm:max-h-[calc(100dvh-1rem)] max-sm:overflow-y-auto" style={{ top: pos.top, left: pos.left }}
-          topo={(
+          topo={textoOrdem && (
             <div className="flex gap-2" role="radiogroup" aria-label="Ordenar" data-ordem-nivel={nivel}>
               {(["az", "za"] as const).map((o, i) => (
                 <button key={o} type="button" role="radio" aria-checked={escolhida === o} onClick={() => setEscolhida(o)} data-ordem={o}

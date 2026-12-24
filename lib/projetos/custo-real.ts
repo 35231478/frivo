@@ -16,10 +16,10 @@
  *  - TERCEIROS E OUTROS: as contas a pagar ligadas à obra (campo Obra), não canceladas. A conta da nota de compra, do
  *    reembolso de despesa e do colaborador não leva obra: a nota, a despesa e as horas já contam.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { centavos } from "@/lib/folha/calculo";
 import { GRUPOS_CUSTO, LABEL_GRUPO, type GrupoCusto } from "@/lib/projetos/planilha";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 /** O custo das horas de uma pessoa numa atividade, em centavos: a mesma conta na obra, no apontamento e na Margem */
 export const custoDasHoras = (horas: number, custoHora: number | null) => centavos(horas * (custoHora ?? 0));
 const r3 = (n: number) => Math.round(n * 1000) / 1000;

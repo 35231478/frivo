@@ -1,5 +1,27 @@
 # Auditoria de padrão Conta Azul (22/12)
 
+<!-- placar:inicio -->
+## Placar das 666 linhas
+
+Conferido em 23/12/2026, 21:10 (Brasília), na tela e no código da `master` (#1612). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
+
+**554 iguais ao Conta Azul, 71 por corrigir e 41 que ficam como estão.**
+
+| Situação | Muda o trabalho | Incomoda | Detalhe | Total |
+|---|---:|---:|---:|---:|
+| Corrigida, conferida na tela da master | 119 | 232 | 200 | 551 |
+| Já estava igual ao Conta Azul | 0 | 1 | 2 | 3 |
+| Por corrigir | 19 | 31 | 21 | 71 |
+| Não corrigir: botões do topo à direita (Edione, 23/12) | 0 | 1 | 5 | 6 |
+| Fica, por decisão do Edione | 5 | 10 | 9 | 24 |
+| Fica, proposta da sessão a confirmar com o Edione | 2 | 2 | 7 | 11 |
+| **Total** | **145** | **277** | **244** | **666** |
+
+- **Corrigida** só quando a tela da `master` está igual ao Conta Azul: cada linha foi aberta no servidor local, com dados fictícios, ou lida no código quando depende de banco, prefeitura ou outro serviço.
+- **Por corrigir, por tela:** Contas a receber e a pagar (lista) (7); Ações em lote (receber e pagar) (35); Editar parcela e Editar lançamento (57); Avisos e confirmações (todas as telas) (99, 101); Relatório aberto (todos) (116, 117, 118); Relatório aberto (todos menos a Relação de contas) (119, 120); Relatório aberto (Categorias, Centros, Lançamentos por centro, Posição, Impostos por nota, Vendas, Contratos, Orçamentos, Compras) (121); Relatório aberto (tabelas) (123); DRE Gerencial (136, 137); Fluxo de caixa mensal (144); Análise por categorias (155, 156); Análise por centros de custo (159); Relatórios da Análise financeira (160, 161); Relatório personalizado (180, 181); Agendador de relatórios (184); Contas financeiras (lista) (201); Configuração da conciliação (237); Importações (documentos) (251); Excluir categoria (271); Centros de custo (284); Painel financeiro (Visão Geral) (295); Configurações (297, 298); Dados da empresa (303, 304, 307); Usuários (309); Novo usuário (312); Orçamentos e vendas (lista) (314, 317, 324, 330, 332); Nova venda e Novo orçamento (formulário) (339, 352); Contratos (lista) (361, 370); Contrato aberto (385); Novo contrato (formulário) (397, 398); Notas fiscais de serviço (423, 425); Notas fiscais de produto (431, 435); Fornecedores (468); Produtos (494, 497); Produto (cadastro) (507); Serviços (546, 553, 554); Locais de estoque (572); Situação de estoque (588); Inventários (605, 610); Compras (630, 633); Nova compra (636, 641); Detalhe da compra (653); Notas de compra (660, 663); Novo registro (666).
+- **A confirmar com o Edione:** 47, 78, 89, 110, 290, 300, 302, 311, 478, 481, 609.
+<!-- placar:fim -->
+
 O pedido do Edione: achar o que **já foi feito** diferente do Conta Azul (CA) e corrigir. A referência são os 20 prints do
 CA enviados no dia 22/12. Ficam só de referência, fora do repositório e do PR. O que o Frivo tem a mais e é útil continua,
 encaixado no desenho do CA, sem copiar cor, logo nem marca.
@@ -189,10 +211,10 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 
 | Tela | Dona | Diferenças |
 |---|---|---|
-| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) **Corrigido em 23/12:** topo com Nova venda, Exportar, Imprimir e Mais ações; faixa com a quantidade no rótulo; barra com Emitir notas fiscais (só as com falha voltam a sair); borda vermelha na linha com falha; botão Ações |
+| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) |
 | Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
-| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) **Corrigido em 23/12:** Imprimir, Mais filtros, Data de início, Data de término com o selo do tempo que resta, barra com Atualizar contratos e Outras ações no contrato aberto. Progresso foi para Colunas |
-| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha **Corrigido em 23/12:** os botões do topo, a faixa, a barra, as colunas e Ações na linha, na tela única Clientes e fornecedores. O Tipo é uma coluna só; visitas e avaliação foram para Colunas |
+| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
+| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
 | Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
 | Situação de estoque | Linha do tempo | CA: Novo inventário, Nova movimentação ▾, Cadastro de produto, Exportar ▾; faixa Disponível, Reservado, Esgotado, Todos; colunas com SKU, Reservado, Disponível, Custo total, Preço de venda; "Ações ▾" com Adicionar entrada, Adicionar saída, Ajuste de custo médio, Ver histórico. O Frivo tem o botão "Lançar" na linha e não tem a faixa |
 | Relatórios | Contratos | CA: Novo relatório personalizado, Agendador de relatórios; abas Favoritos, Padrão, Personalizados, Antigos; largura até o limite (o Frivo usa 1024 px) |

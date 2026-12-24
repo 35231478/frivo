@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
@@ -14,9 +14,12 @@ import {
   ADICIONAIS, ADICIONAL_LABEL, AVISO_GESTAO, REGIMES, REGIME_LABEL, calcularCusto, horasDoMes,
   type Adicional, type ItemEncargo, type Regime,
 } from "@/lib/folha/calculo";
+import { horasAutomaticas } from "@/lib/folha/horas-mes";
 import { nomeModelo } from "@/lib/folha/nome-modelo";
 import { lerValor } from "@/lib/folha/validacao";
+import { plural } from "@/lib/texto/plural";
 import { formatarMoeda } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Seção "Dados financeiros / Folha" do colaborador (aba do cadastro). Só é montada para quem tem
@@ -64,14 +67,23 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
     });
   }
 
-  useEffect(() => {
-    fetch(`/api/folha/colaboradores/${colaboradorId}`)
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.erro); aplicar(d); })
-      .catch((x) => setErro(x?.message || "Não foi possível carregar os dados financeiros."))
-      .finally(() => setCarregando(false));
+  const carregar = useCallback(async () => {
+    setCarregando(true); setErro("");
+    try {
+      const r = await fetch(`/api/folha/colaboradores/${colaboradorId}`, { cache: "no-store" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os dados financeiros. Tente de novo."); return; }
+      aplicar(d);
+    } catch { setErro("Sem conexão. Os dados financeiros não foram carregados."); } finally { setCarregando(false); }
   }, [colaboradorId]);
+  useEffect(() => { void carregar(); }, [carregar]);
 
   const set = <K extends keyof Estado>(k: K, v: Estado[K]) => setE((p) => (p ? { ...p, [k]: v } : p));
+
+  /** Trocar o contrato ou os dias: as horas que vieram da conta automática seguem a conta nova; as digitadas ficam */
+  const setComHoras = (p: Partial<Pick<Estado, "regime" | "diasMes" | "modeloEncargosId">>) => setE((x) => x && ({
+    ...x, ...p, horasMes: horasAutomaticas({ regime: x.regime, horasMes: valorNum(x.horasMes), diasMes: valorNum(x.diasMes) }) ? "" : x.horasMes,
+  }));
 
   const modelosDoRegime = useMemo(() => modelos.filter((m) => e && m.regime === e.regime), [modelos, e]);
   // Cálculo: só modelos ATIVOS (igual ao servidor); o escolhido inativo cai no padrão — e a tela avisa
@@ -121,14 +133,17 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
   }
 
   if (carregando) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando dados financeiros…</p>;
-  if (!e || !custo) return <p className="text-sm text-atrasado">{erro || "Não foi possível carregar os dados financeiros."}</p>;
+  if (!e || !custo) return <ErroAoCarregar oque="os dados financeiros" motivo={erro} onTentar={() => void carregar()} data-folha-nao-carregou />;
 
   const diarista = e.regime === "DIARISTA";
+  // Diarista: 8 h por dia. Com outro número digitado, a conta aparece embaixo do campo
+  const horasDosDias = horasDoMes({ regime: "DIARISTA", diasMes: valorNum(e.diasMes) });
+  const dicaHoras = valorNum(e.diasMes) && valorNum(e.horasMes) && valorNum(e.horasMes) !== horasDosDias ? `${plural(valorNum(e.diasMes)!, "dia", "dias")} × 8 h = ${horasDosDias} h` : undefined;
   const campo = (k: CampoValor, rotulo: string, opts: { hint?: string; prefixo?: string; placeholder?: string } = {}) => (
     <FormField label={rotulo} hint={opts.hint}>
       <div className="relative">
         {opts.prefixo && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-subtle">{opts.prefixo}</span>}
-        <Input inputMode="decimal" value={e[k]} onChange={(ev) => set(k, ev.target.value)} placeholder={opts.placeholder ?? "0,00"}
+        <Input inputMode="decimal" value={e[k]} onChange={(ev) => (k === "diasMes" ? setComHoras({ diasMes: ev.target.value }) : set(k, ev.target.value))} placeholder={opts.placeholder ?? "0,00"}
           aria-label={rotulo} data-campo={k} className={opts.prefixo ? "pl-9" : undefined} />
       </div>
     </FormField>
@@ -147,7 +162,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
           <FormSection title="Contrato e salário">
             <FormGrid>
               <FormField label="Tipo de contrato" required>
-                <Select value={e.regime} aria-label="Tipo de contrato" onChange={(ev) => { set("regime", ev.target.value as Regime); set("modeloEncargosId", ""); }}>
+                <Select value={e.regime} aria-label="Tipo de contrato" onChange={(ev) => setComHoras({ regime: ev.target.value as Regime, modeloEncargosId: "" })}>
                   {REGIMES.map((r) => <option key={r} value={r}>{REGIME_LABEL[r]}</option>)}
                 </Select>
               </FormField>
@@ -167,7 +182,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
               <FormGrid cols={3}>
                 {campo("valorDiaria", "Valor da diária", { prefixo: "R$" })}
                 {campo("diasMes", "Dias no mês", { placeholder: "22" })}
-                {campo("horasMes", "Horas no mês", { placeholder: String(horasDoMes({ regime: "DIARISTA", diasMes: valorNum(e.diasMes) })) })}
+                {campo("horasMes", "Horas no mês", { placeholder: String(horasDosDias), hint: dicaHoras })}
               </FormGrid>
             ) : (
               <FormGrid>

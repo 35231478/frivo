@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const soAlertas = searchParams.get("alertas") === "1";
   const limite = Math.min(Math.max(Number.parseInt(searchParams.get("limite") ?? "", 10) || PAGINA_CHECKLISTS, 1), 2000);
 
-  const where = {
+  const where = await ignorarAcento("ChecklistPreenchido", empresaId, {
     empresaId, inativadoEm: inativos ? { not: null } : null, ...(veiculoId && { veiculoId }),
     ...(soAlertas && { status: "COM_ALERTAS" as const }),
     ...(termos.length > 0 && {
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
         ],
       })),
     }),
-  };
+  });
   const [checklists, total] = await Promise.all([prisma.checklistPreenchido.findMany({
     where,
     select: {
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
   const colaboradorId = ((body as { colaboradorId?: string }).colaboradorId as string) || null;
 
   const veiculo = await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId } });
-  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
+  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado. Atualize a página." }, { status: 404 });
   if (veiculo.status === "INATIVO") return NextResponse.json({ erro: MSG_VEICULO_INATIVO }, { status: 400 });
   // Modelo de checklist e colaborador precisam ser da mesma empresa; os itens, do próprio modelo
   try {
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
   // Itens do próprio modelo e ATIVOS (item removido na edição não entra em checklist novo)
   const doModelo = await itensDoModeloVeiculo(empresaId, templateId);
   const porId = new Map(doModelo.map((i) => [i.id, i]));
-  if (itemIds.some((id) => !porId.has(id))) return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
+  if (itemIds.some((id) => !porId.has(id))) return NextResponse.json({ erro: "Item de checklist inválido. Atualize a página e tente de novo." }, { status: 400 });
 
   // Como na edição (PUT) e no app do técnico: obrigatórios e alertas conferidos aqui, não confiados à tela
   const respostas = Object.fromEntries(itens.map((i) => [i.itemTemplateId, { valor: i.valor ?? null, foto: i.foto ?? null }]));

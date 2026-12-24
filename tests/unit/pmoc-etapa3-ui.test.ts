@@ -99,11 +99,25 @@ describe("PMOC › cabeçalho do plano: baixar e enviar", () => {
     expect([texto(link), link.getAttribute("href")]).toEqual(["Baixar documento", "/api/pmocs/p1/documento"]);
     await abrirEditor({}, SO_VER);
     expect(await itemDoMais("baixar")).toBeTruthy();
-    expect($("[data-enviar-cliente]")).toBeTruthy(); // enviar também respeita "visualizar"
+    expect($("[data-item='enviar']")).toBeNull(); // enviar pede "editar"
+    expect($("[data-enviar-cliente]")).toBeNull();
     expect(botao("Salvar")).toBeUndefined();
     await abrirEditor({ inicial: undefined });
     expect($("[data-menu-mais]")).toBeNull();
     expect($("[data-enviar-cliente]")).toBeNull();
+  });
+
+  it("quem só visualiza: 'Ver documento' mostra o plano ou o relatório do mês para ver e baixar, sem canal de envio", async () => {
+    await abrirEditor({}, SO_VER);
+    await clicar($("[data-ver-documentos]"));
+    const links = () => [$("[data-ver-pdf]")!.getAttribute("href"), $("[data-baixar-pdf]")!.getAttribute("href")];
+    expect(texto($("[role=dialog] h3"))).toBe("Documento do plano");
+    expect(links()).toEqual(["/api/pmocs/p1/documento?inline=1", "/api/pmocs/p1/documento"]);
+    const mes = $("[data-o-que-enviar]") as HTMLSelectElement;
+    await act(async () => { mes.value = "2026-10"; mes.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(links()).toEqual(["/api/pmocs/p1/relatorio-mensal?mes=2026-10&inline=1", "/api/pmocs/p1/relatorio-mensal?mes=2026-10"]);
+    expect($$("[data-canal]")).toHaveLength(0);
+    expect(envios()).toHaveLength(0);
   });
 
   it("'Enviar ao cliente' mostra para quem vai e os três caminhos; nada é enviado só por abrir", async () => {
@@ -240,11 +254,11 @@ describe("PMOC › aviso de vencimento no plano", () => {
   });
 
   it("o servidor recusou a ciência: a faixa continua e o motivo aparece", async () => {
-    respostas[`POST ${URL_P}/aviso`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`POST ${URL_P}/aviso`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEditor();
     await clicar($("[data-ciente]"));
     expect(faixa()).toBeTruthy();
-    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 });
 
@@ -272,15 +286,15 @@ describe("PMOC › aba Histórico", () => {
     respostas[`POST ${URL_P}/aviso`] = { status: 200, corpo: { ok: true, tipo: "VENCENDO" } };
     await abrirEditor();
     await clicar($("[role=tab][data-aba='historico']"));
-    expect(texto($("[data-sem-historico]"))).toBe("Nada registrado ainda.");
+    expect(texto($("[data-sem-historico]"))).toBe("Nenhum registro.");
     const leituras = () => pedidos.filter((p) => p.url === `${URL_P}/historico`).length;
     expect(leituras()).toBe(1);
     await clicar($("[data-ciente]"));
     expect(leituras()).toBe(2);
-    respostas[`GET ${URL_P}/historico`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`GET ${URL_P}/historico`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEditor();
     await clicar($("[role=tab][data-aba='historico']"));
-    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para ver o histórico.O administrador da empresa libera o acesso em Configurações.");
   });
 });
 

@@ -26,14 +26,14 @@ export function CustoRealCartao({ custo, className, projetoId, podeRecalcular = 
     try {
       const r = await fetch(`/api/projetos/${projetoId}/custo-real/recalcular`, { method: "POST" }).catch(() => null);
       const j = r ? await r.json().catch(() => ({})) : {};
-      if (!r?.ok) { toast(j.erro ?? "Não foi possível recalcular.", "erro"); return; }
+      if (!r?.ok) { toast(j.erro ?? "Não foi possível recalcular. Tente de novo.", "erro"); return; }
       toast("Custo da mão de obra recalculado.");
       router.refresh();
     } finally { setRecalculando(false); }
   }
   const fontes = [
     ["estoque", "Material do estoque", m.estoque],
-    ["notas", "Notas de compra fora do estoque", m.notas],
+    ["notas", "Compras fora do estoque", m.notas],
     ["compras-campo", "Compras em campo", m.despesas],
     ["mao-de-obra", `Mão de obra · ${horasTexto(mo.horas)}`, mo.valor],
     ["despesas", "Despesas de campo", custo.despesas],

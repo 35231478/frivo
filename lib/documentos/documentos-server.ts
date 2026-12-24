@@ -14,6 +14,7 @@
  *    Documento com cara de final e sem assinatura é pior do que documento nenhum.
  */
 
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { formatarCep } from "@/lib/cep";
 import { prisma } from "@/lib/prisma";
 import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
@@ -37,8 +38,8 @@ export class ErroDocumento extends Error {
   }
 }
 
-export const MSG_NAO_ENCONTRADO = "Documento não encontrado";
-export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado";
+export const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
+export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_SEM_SELFIE = "Tire a foto para concluir a assinatura.";
 export const MSG_JA_ASSINADO = "Este documento já foi assinado.";
 export const MSG_CANCELADO = "Este documento foi cancelado.";
@@ -83,7 +84,7 @@ export async function dadosAutomaticos(
   colaboradorId: string, empresaId: string, agora: Date = new Date(),
 ): Promise<{ colaborador: Colaborador; valores: Record<string, string> }> {
   const c = await carregarColaborador(colaboradorId, empresaId);
-  if (!c) throw new ErroDocumento("Colaborador não encontrado", 404);
+  if (!c) throw new ErroDocumento("Colaborador não encontrado. Atualize a página.", 404);
 
   const contrato = await prisma.admissao.findFirst({
     where: { colaboradorId, empresaId, assinaturaEm: { not: null } },
@@ -217,7 +218,7 @@ const SELECT_EMITIDO = {
   canceladoEm: true, cancelamentoMotivo: true, criadoEm: true,
   criadoPor: { select: { nome: true } },
   modelo: { select: { exigeAssinatura: true, validadeDias: true, categoria: true, nome: true } },
-  colaborador: { select: { id: true, nome: true, cpf: true, empresa: { select: { nome: true, nomeFantasia: true, cnpj: true } } } },
+  colaborador: { select: { id: true, nome: true, cpf: true, empresa: { select: SELECT_EMPRESA_TIMBRE } } },
 } as const;
 
 type LinhaEmitido = NonNullable<Awaited<ReturnType<typeof carregarEmitido>>>;
@@ -252,7 +253,7 @@ export async function gerarDocumento(
 ): Promise<EmitidoResumo> {
   const pronto = await montarDocumento(colaboradorId, empresaId, dados, agora);
   if (ehSensivel(pronto.modelo.tipo) && !autor.podeDisciplinar) {
-    throw new ErroDocumento("Sem permissão para esta ação", 403);
+    throw new ErroDocumento("Sem permissão para esta ação. Fale com o administrador.", 403);
   }
   if (pronto.faltando.length) {
     throw new ErroDocumento(`Preencha: ${pronto.faltando.join(", ")}.`, 400);
@@ -378,9 +379,8 @@ export async function guardarNosAnexos(e: LinhaEmitido, agora: Date = new Date()
 /* ───────────────────────── o PDF ───────────────────────── */
 
 async function pdfDoEmitido(e: LinhaEmitido, agora: Date): Promise<ArquivoGerado & { paginas: number }> {
-  const empresa = limpo(e.colaborador.empresa.nomeFantasia) || e.colaborador.empresa.nome;
   return gerarDocumentoPdf({
-    empresa: { nome: empresa, cnpj: e.colaborador.empresa.cnpj },
+    empresa: e.colaborador.empresa,
     colaborador: { nome: e.colaborador.nome, cpf: e.colaborador.cpf ? formatarDocumento(e.colaborador.cpf) : "—" },
     titulo: e.titulo,
     geradoEm: formatarDataHora(agora),

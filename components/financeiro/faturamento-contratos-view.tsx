@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, CheckCircle2, FileSignature, Hourglass, RotateCw } from "lucide-react";
@@ -12,11 +14,12 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
-import { ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
+import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
 import type { ContratoManualDoMes, LinhaFaturamentoContrato, ResumoFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { chaveCompetencia } from "@/lib/faturamento/faturar-mes";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -45,14 +48,13 @@ function Boletos({ e }: { e: Exec }) {
   return (
     <span className="flex flex-col">
       {e.cobrancas.map((c) => (
-        <Link prefetch={false} key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted")}>
-          {varias ? `${c.numero.split("/").pop()}: ` : ""}{c.boleto ? BOLETO[c.boleto] ?? c.boleto : "Sem boleto"}
+        <Link prefetch={false} key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline", c.pedido ? "text-atencao-texto" : cn("whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted"))}>
+          {varias ? `${c.numero.split("/").pop()}: ` : ""}{c.pedido ?? (c.boleto ? BOLETO[c.boleto] ?? c.boleto : "Sem boleto")}
         </Link>
       ))}
     </span>
   );
 }
-const retentavel = (s: string) => ["FALHA", "PENDENCIA"].includes(s);
 
 /** As colunas da planilha (TabelaPro: largura, mostrar/esconder e ordem por usuário) */
 const COLUNAS: ColunaPro[] = [
@@ -159,20 +161,17 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
 
   return (
     <div className="space-y-5" data-tela-faturamento-contratos>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><CalendarClock className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Faturamento de contratos</h1>
-          <Dica rotulo="Faturamento de contratos" texto="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”." />
-        </div>
-        <div className="flex items-center gap-2">
+      {/* É item do menu, como Inadimplentes: sem a volta para Relatórios */}
+      <CabecalhoRelatorio id="faturamento-contratos" semVolta icone={<CalendarClock className="w-5 h-5 text-ink-muted" />} titulo="Faturamento de contratos"
+        ajuda="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”."
+        acoes={<>
+          <ExportarDaTela id="faturamento-contratos" />
           <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-medicoes>Ver faturas</Link>
           {/* Faturar o mês (docs/faturar-o-mes.md): na competência desta tela */}
           <Link prefetch={false} href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>
-        </div>
-      </div>
+        </>} />
 
-      <BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
+      <BarraPeriodo atualizar rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
       {/* Nenhum contrato automático: os 4 cards seriam zeros acima do vazio */}
       {resumo.contratos.q > 0 && <GradeCards colunas={4}>
         <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]} />
@@ -185,13 +184,11 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
 
       {/* Sem automático, mas com contratos manuais no mês: a lista deles basta (sem o vazio acima dela) */}
       {visiveis.length === 0 && !soAtencao && manuais.length > 0 ? null : visiveis.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-          <CalendarClock className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink inline-flex items-center gap-1">
-            {soAtencao ? "Nada parado neste mês" : "Nenhum contrato com faturamento automático"}
-            {!soAtencao && <Dica rotulo="Como ligar" texto="Ligue “Faturamento automático” no contrato (aba Contrato › Valores e faturamento)." />}
-          </p>
-          {!soAtencao && <Link href="/contratos" className="btn-secondary mt-1" data-abrir-contratos>Abrir contratos</Link>}
+        <div className="card">
+          {soAtencao
+            ? <SemResultado frase="Nada parado neste mês." />
+            : <PrimeiraVez frase="Nenhum contrato com faturamento automático." texto="Ligue Faturamento automático no contrato, em Valores e faturamento."
+                acao={<Link href="/contratos" className="btn-secondary" data-abrir-contratos>Abrir contratos</Link>} />}
         </div>
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>
@@ -215,9 +212,9 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                         <Situacao l={l} />
                         {e?.medicao && <Link prefetch={false} href={`/financeiro/faturas/${e.medicao.id}`} className="text-acento hover:underline">{rotuloFatura(e.medicao.numero)}</Link>}
                         {e?.nf && <span className="text-ink-muted" data-nf-cartao>NF <Nf e={e} /></span>}
-                        {e && e.cobrancas.some((c) => c.boleto) && (
-                          <span className="inline-flex flex-wrap gap-x-1 text-ink-muted" data-boleto-cartao>Boleto {e.cobrancas.filter((c) => c.boleto).map((c) => (
-                            <Link prefetch={false} key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{BOLETO[c.boleto!] ?? c.boleto}</Link>
+                        {e && e.cobrancas.some((c) => c.boleto || c.pedido) && (
+                          <span className="inline-flex flex-wrap gap-x-1 text-ink-muted" data-boleto-cartao>Boleto {e.cobrancas.filter((c) => c.boleto || c.pedido).map((c) => (
+                            <Link prefetch={false} key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{c.pedido ?? BOLETO[c.boleto!] ?? c.boleto}</Link>
                           ))}</span>
                         )}
                       </div>

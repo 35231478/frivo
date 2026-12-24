@@ -28,6 +28,14 @@ export function opcoesDoDocumento(o?: { mostrarMateriais?: boolean | null } | nu
   return { mostrarMateriais: o?.mostrarMateriais !== false };
 }
 
+// ───────────────────────── Modelo do documento ─────────────────────────
+
+/** O Modelo do orçamento aberto (Field): o do sistema ou o mesmo sem a lista de materiais dentro de cada serviço */
+export const MODELOS_DOCUMENTO = ["PADRAO", "SEM_MATERIAIS"] as const;
+export type ModeloDocumento = (typeof MODELOS_DOCUMENTO)[number];
+export const ROTULO_MODELO: Record<ModeloDocumento, string> = { PADRAO: "Padrão do sistema", SEM_MATERIAIS: "Sem a lista de materiais" };
+export const modeloDoDocumento = (o?: { mostrarMateriais?: boolean | null } | null): ModeloDocumento => (opcoesDoDocumento(o).mostrarMateriais ? "PADRAO" : "SEM_MATERIAIS");
+
 /** O material como vem do banco (o custo pode até vir junto: aqui ele é ignorado, nunca copiado). */
 export interface MaterialOrcamentoEntrada {
   descricao: string;

@@ -1,29 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, ChevronLeft, Pause, Pencil, Play, Plus, Send, Trash2 } from "lucide-react";
-import { cn, formatarData, formatarDataHora } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+import { CalendarClock, ChevronLeft, Copy, History, Pause, Pencil, Play, Plus, Send, Trash2, X } from "lucide-react";
+import { formatarData, formatarDataHora } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { EmailsInput } from "@/components/ui/emails-input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import {
-  DIAS_DA_SEMANA, FORMATOS_AGENDAMENTO, FREQUENCIAS, MAX_DESTINATARIOS, ROTULO_FORMATO_AGENDAMENTO, ROTULO_FREQUENCIA, ROTULO_SITUACAO_ENVIO,
-  nomeDoRelatorio, tamanhoLegivel, textoDoPeriodo, textoFrequencia,
-  type AgendamentoTela, type DadosAgendamento, type EnvioAgendadoTela, type RelatorioAgendavel, type SituacaoEnvioAgendado,
+  ROTULO_SITUACAO_ENVIO, relatoriosDosItens, tamanhoLegivel, textoFrequencia,
+  type AgendamentoTela, type EnvioAgendadoTela, type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
+import { nomeDoPeriodo } from "@/lib/relatorios/agendador-periodos";
+import { semAcento } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoEnvioAgendado, TomStatus> = { ENVIANDO: "previsto", ENVIADO: "ok", PARCIAL: "atencao", FALHOU: "atrasado" };
+export const URL_AGENDADOR = "/financeiro/agendador";
 
 interface Props {
   inicial: AgendamentoTela[];
-  /** Os relatórios que quem está vendo pode agendar (a mesma permissão da tela de cada um) */
-  agendaveis: RelatorioAgendavel[];
   /** Somente leitura (o Contador): vê, não mexe */
   somenteLeitura: boolean;
   emailConfigurado: boolean;
@@ -31,14 +32,12 @@ interface Props {
   hoje: string;
 }
 
-const VAZIO: DadosAgendamento = { nome: "", relatorios: [], formato: "PDF", frequencia: "MENSAL", diaSemana: 1, diaMes: 1, destinatarios: [] };
-
 /** "Hoje", "Amanhã" ou a data */
 function quando(dia: string, hoje: string): string {
   const amanha = new Date(`${hoje}T12:00:00Z`);
   amanha.setUTCDate(amanha.getUTCDate() + 1);
-  if (dia === hoje) return "hoje";
-  if (dia === amanha.toISOString().slice(0, 10)) return "amanhã";
+  if (dia === hoje) return "Hoje";
+  if (dia === amanha.toISOString().slice(0, 10)) return "Amanhã";
   return formatarData(`${dia}T12:00:00`);
 }
 
@@ -51,7 +50,7 @@ function detalheEnvio(e: EnvioAgendadoTela): string {
 }
 
 function Historico({ envios }: { envios: EnvioAgendadoTela[] }) {
-  if (!envios.length) return <p className="text-sm text-ink-muted px-4 py-3" data-historico-vazio>Nenhum envio ainda.</p>;
+  if (!envios.length) return <PrimeiraVez compacto frase="Nenhum envio feito." data-historico-vazio />;
   return (
     <ul className="divide-y divide-surface-border" data-historico>
       {envios.map((e) => (
@@ -69,181 +68,76 @@ function Historico({ envios }: { envios: EnvioAgendadoTela[] }) {
   );
 }
 
-function Cartao({ a, hoje, somenteLeitura, ocupado, onEnviar, onEditar, onAtivo, onExcluir }: {
-  a: AgendamentoTela; hoje: string; somenteLeitura: boolean; ocupado: boolean;
-  onEnviar: () => void; onEditar: () => void; onAtivo: () => void; onExcluir: () => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const ultimo = a.envios[0];
-  const mexe = !somenteLeitura && a.podeEditar;
-  return (
-    <section className="rounded-card border border-surface-border bg-white" data-agendamento={a.id}>
-      <div className="flex items-start gap-3 px-4 py-3">
-        <CalendarClock className={cn("w-5 h-5 mt-0.5 shrink-0", a.ativo ? "text-acento" : "text-ink-subtle")} aria-hidden />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-base font-semibold text-ink">{a.nome}</h2>
-            {!a.ativo && <StatusPill tom="previsto" tamanho="sm" data-pausado>Pausado</StatusPill>}
-          </div>
-          <p className="text-sm text-ink-muted mt-0.5" data-frequencia>
-            {textoFrequencia(a)} · {ROTULO_FORMATO_AGENDAMENTO[a.formato]} · {a.destinatarios.length} {a.destinatarios.length === 1 ? "destinatário" : "destinatários"}
-          </p>
-          <p className="text-sm text-ink mt-1" data-relatorios>{a.relatorios.map(nomeDoRelatorio).join(", ")}</p>
-          <p className="text-xs text-ink-subtle mt-1" data-proximo>
-            {a.proximo ? `Próximo envio: ${quando(a.proximo, hoje)}, com ${textoDoPeriodo(a.frequencia)}` : "Pausado: não sai sozinho"}
-            {ultimo ? ` · Último: ${formatarData(ultimo.criadoEm)}, ${ROTULO_SITUACAO_ENVIO[ultimo.situacao].toLowerCase()}` : ""}
-          </p>
-        </div>
-        {mexe && (
-          <div className="flex items-center gap-1 shrink-0">
-            <button type="button" onClick={onEnviar} disabled={ocupado} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-enviar-agora={a.id}>
-              <Send className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">{ocupado ? "Enviando…" : "Enviar agora"}</span>
-            </button>
-            <MenuAcoes ocupado={ocupado} dadosGatilho={{ "data-acoes-agendamento": a.id }}>
-              {(fechar) => (
-                <>
-                  <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); onEditar(); }}>Editar</ItemMenu>
-                  <ItemMenu id="ativo" icone={a.ativo ? Pause : Play} onClick={() => { fechar(); onAtivo(); }}>{a.ativo ? "Pausar" : "Ativar"}</ItemMenu>
-                  <SeparadorMenu />
-                  <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); onExcluir(); }}>Excluir</ItemMenu>
-                </>
-              )}
-            </MenuAcoes>
-          </div>
-        )}
-      </div>
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-abrir-historico={a.id}
-        className="w-full flex items-center justify-between gap-2 px-4 py-2 border-t border-surface-border text-sm text-ink-muted hover:bg-surface-alt rounded-b-card">
-        <span>Histórico de envios {a.envios.length ? `(${a.envios.length})` : ""}</span>
-        <ChevronDown className={cn("w-4 h-4 transition-transform", aberto && "rotate-180")} aria-hidden />
-      </button>
-      {aberto && <div className="border-t border-surface-border"><Historico envios={a.envios} /></div>}
-    </section>
-  );
+type Ordem = "nome" | "proximo" | "criadoEm";
+/** Os pausados (sem próximo envio) ficam no fim nos dois sentidos */
+export function ordenarAgendamentos(lista: AgendamentoTela[], por: Ordem, dir: "asc" | "desc"): AgendamentoTela[] {
+  const s = dir === "asc" ? 1 : -1;
+  return [...lista].sort((a, b) => {
+    if (por === "proximo" && (!a.proximo || !b.proximo)) return a.proximo ? -1 : b.proximo ? 1 : a.nome.localeCompare(b.nome, "pt-BR");
+    return s * (por === "nome" ? a.nome.localeCompare(b.nome, "pt-BR") : (a[por] ?? "").localeCompare(b[por] ?? "")) || a.nome.localeCompare(b.nome, "pt-BR");
+  });
 }
 
-function Editor({ aberto, inicial, agendaveis, onFechar, onSalvo, editandoId }: {
-  aberto: boolean; inicial: DadosAgendamento; agendaveis: RelatorioAgendavel[]; editandoId: string | null;
-  onFechar: () => void; onSalvo: (a: AgendamentoTela) => void;
-}) {
-  const [d, setD] = useState<DadosAgendamento>(inicial);
-  const [erros, setErros] = useState<Record<string, string>>({});
-  const [salvando, setSalvando] = useState(false);
-  const muda = <K extends keyof DadosAgendamento>(k: K, v: DadosAgendamento[K]) => setD((x) => ({ ...x, [k]: v }));
-  const alternar = (id: string) => muda("relatorios", d.relatorios.includes(id) ? d.relatorios.filter((r) => r !== id) : [...d.relatorios, id]);
-  const grupos = [...new Set(agendaveis.map((r) => r.grupo))];
+const COLUNAS: ColunaPro[] = [
+  { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 180, ordenar: "nome" },
+  { id: "relatorios", titulo: "Relatórios", largura: 300, minimo: 140, classe: "truncate" },
+  { id: "recorrencia", titulo: "Recorrência", largura: 210, minimo: 120, classe: "truncate" },
+  { id: "proximo", titulo: "Próximo envio em", largura: 140, minimo: 110, ordenar: "proximo" },
+  { id: "ultimo", titulo: "Último envio", largura: 190, minimo: 120 },
+  { id: "criado", titulo: "Criado em", largura: 110, minimo: 95, ordenar: "criadoEm" },
+];
 
-  async function salvar() {
-    setSalvando(true);
-    setErros({});
-    try {
-      const r = await fetch(editandoId ? `/api/relatorios/agendamentos/${editandoId}` : "/api/relatorios/agendamentos", {
-        method: editandoId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        if (j.campos) setErros(j.campos);
-        toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
-        return;
-      }
-      toast(editandoId ? "Agendamento salvo." : "Agendamento criado.");
-      onSalvo(j.agendamento);
-    } finally { setSalvando(false); }
-  }
-
+/** A barra de seleção: quantos estão marcados e Excluir de uma vez */
+function BarraSelecao({ onExcluir, ocupado }: { onExcluir: (ids: string[], limpar: () => void) => void; ocupado: boolean }) {
+  const { selecionados, limpar } = useSelecaoLinhas();
+  const n = selecionados.size;
+  if (!n) return null;
   return (
-    <Drawer aberto={aberto} onFechar={onFechar} titulo={editandoId ? "Editar agendamento" : "Novo agendamento"} largura="max-w-xl"
-      rodape={(
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onFechar} className="btn-secondary">Cancelar</button>
-          <button type="button" onClick={salvar} disabled={salvando} className="btn-primary" data-salvar-agendamento>{salvando ? "Salvando…" : "Salvar"}</button>
-        </div>
-      )}>
-      <div className="space-y-5" data-editor-agendamento>
-        <FormField label="Nome" error={erros.nome} required>
-          <Input value={d.nome} onChange={(e) => muda("nome", e.target.value)} placeholder="Ex.: Fechamento do mês" maxLength={80} data-campo="nome" />
-        </FormField>
-
-        <fieldset data-campo="relatorios">
-          <legend className="text-sm font-medium text-ink mb-2">Relatórios <span className="text-atrasado">*</span></legend>
-          <div className="space-y-3">
-            {grupos.map((g) => (
-              <div key={g}>
-                <p className="text-xs font-medium uppercase tracking-wide text-ink-subtle mb-1">{g}</p>
-                <div className="space-y-1">
-                  {agendaveis.filter((r) => r.grupo === g).map((r) => (
-                    <label key={r.id} className="flex items-center gap-2 text-sm text-ink min-h-[36px]">
-                      <input type="checkbox" checked={d.relatorios.includes(r.id)} onChange={() => alternar(r.id)} data-relatorio-opcao={r.id} className="w-4 h-4" />
-                      {r.nome}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          {erros.relatorios && <p className="text-sm text-atrasado-texto mt-1">{erros.relatorios}</p>}
-        </fieldset>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Frequência" error={erros.frequencia} required>
-            <Select value={d.frequencia} onChange={(e) => muda("frequencia", e.target.value as DadosAgendamento["frequencia"])} data-campo="frequencia">
-              {FREQUENCIAS.map((f) => <option key={f} value={f}>{ROTULO_FREQUENCIA[f]}</option>)}
-            </Select>
-          </FormField>
-          {d.frequencia === "SEMANAL" && (
-            <FormField label="Dia da semana" error={erros.diaSemana} required>
-              <Select value={String(d.diaSemana ?? 1)} onChange={(e) => muda("diaSemana", Number(e.target.value))} data-campo="diaSemana">
-                {DIAS_DA_SEMANA.map((n, i) => <option key={n} value={i}>{n}</option>)}
-              </Select>
-            </FormField>
-          )}
-          {d.frequencia === "MENSAL" && (
-            <FormField label="Dia do mês" error={erros.diaMes} required dica="De 1 a 28, para existir em todos os meses.">
-              <Select value={String(d.diaMes ?? 1)} onChange={(e) => muda("diaMes", Number(e.target.value))} data-campo="diaMes">
-                {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
-            </FormField>
-          )}
-        </div>
-        <p className="text-sm text-ink-muted -mt-2" data-texto-periodo>Cada envio leva {textoDoPeriodo(d.frequencia)}, de manhã cedo.</p>
-
-        <FormField label="Formato">
-          <Select value={d.formato} onChange={(e) => muda("formato", e.target.value as DadosAgendamento["formato"])} data-campo="formato">
-            {FORMATOS_AGENDAMENTO.map((f) => <option key={f} value={f}>{ROTULO_FORMATO_AGENDAMENTO[f]}</option>)}
-          </Select>
-        </FormField>
-
-        <FormField label="Destinatários" error={erros.destinatarios} required dica={`Até ${MAX_DESTINATARIOS} e-mails. Cada um recebe o próprio e-mail, sem ver os outros.`}>
-          <EmailsInput value={d.destinatarios} onChange={(v) => muda("destinatarios", v)} placeholder="nome@empresa.com.br" />
-        </FormField>
-      </div>
-    </Drawer>
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-acento/40 bg-acento-claro px-4 py-2.5 text-sm text-ink" data-barra-selecao>
+      <span className="font-medium">{n} {n === 1 ? "selecionado" : "selecionados"}</span>
+      <button type="button" disabled={ocupado} onClick={() => onExcluir([...selecionados], limpar)} className="btn-secondary inline-flex items-center gap-1.5 text-sm text-atrasado" data-excluir-selecionados>
+        <Trash2 className="w-4 h-4" aria-hidden /> Excluir
+      </button>
+      <button type="button" onClick={limpar} className="ml-auto inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-selecao><X className="w-4 h-4" aria-hidden /> Limpar seleção</button>
+    </div>
   );
 }
 
 /**
- * Relatórios › Agendador de relatórios (docs/financeiro/relatorios.md): como o do Conta Azul, escolher os relatórios,
- * a frequência e quem recebe por e-mail. "Enviar agora" manda já, com o período que a frequência leva.
+ * Relatórios › Agendador de relatórios (docs/financeiro/relatorios.md): os agendamentos em tabela, com pesquisa, ordem,
+ * seleção e o menu de cada linha. Criar, editar e clonar abrem o formulário em tela cheia (/novo e /[id]).
  */
-export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, emailConfigurado, hoje }: Props) {
+export function AgendadorRelatorios({ inicial, somenteLeitura, emailConfigurado, hoje }: Props) {
+  const router = useRouter();
   const [lista, setLista] = useState(inicial);
-  const [editor, setEditor] = useState<{ id: string | null; dados: DadosAgendamento; chave: number } | null>(null);
+  // A tela volta do formulário com a lista nova do servidor
+  const [veio, setVeio] = useState(inicial);
+  if (veio !== inicial) { setVeio(inicial); setLista(inicial); }
+  const [busca, setBusca] = useState("");
+  const [ordem, setOrdem] = useState<{ por: Ordem; dir: "asc" | "desc" }>({ por: "proximo", dir: "asc" });
+  const [historico, setHistorico] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const podeCriar = !somenteLeitura;
 
-  const trocar = (a: AgendamentoTela) => setLista((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
-  const novo = () => setEditor({ id: null, dados: VAZIO, chave: Date.now() });
+  const mexe = (a: AgendamentoTela) => !somenteLeitura && a.podeEditar;
+  const nomesDe = (a: AgendamentoTela) => relatoriosDosItens(a.itens).map((r) => a.nomes[r] ?? r).join(", ");
+  const visiveis = useMemo(() => {
+    const alvo = semAcento(busca.trim());
+    const nomes = (a: AgendamentoTela) => [a.nome, ...Object.values(a.nomes), ...a.destinatarios].join(" ");
+    return ordenarAgendamentos(alvo ? lista.filter((a) => semAcento(nomes(a)).includes(alvo)) : lista, ordem.por, ordem.dir);
+  }, [lista, busca, ordem]);
+  const idsMarcaveis = useMemo(() => (somenteLeitura ? [] : visiveis.filter((a) => a.podeEditar).map((a) => a.id)), [visiveis, somenteLeitura]);
+  const comHistorico = lista.find((a) => a.id === historico) ?? null;
+  const trocar = (a: AgendamentoTela) => setLista((l) => l.map((x) => (x.id === a.id ? a : x)));
 
   async function enviar(a: AgendamentoTela) {
     if (!emailConfigurado) { toast("O e-mail da empresa não está configurado (Configurações › E-mail).", "erro"); return; }
-    const n = a.destinatarios.length;
-    const para = `${n} ${n === 1 ? "destinatário" : "destinatários"}`;
-    if (!(await confirmar({ titulo: "Enviar agora", mensagem: `Enviar "${a.nome}" agora para ${para}, com ${textoDoPeriodo(a.frequencia)}?`, confirmarTexto: "Enviar" }))) return;
+    const n = a.destinatarios.length, para = `${n} ${n === 1 ? "destinatário" : "destinatários"}`;
+    if (!(await confirmar({ titulo: "Enviar agora", mensagem: `Enviar "${a.nome}" para ${para}? O período conta de hoje.`, confirmarTexto: "Enviar" }))) return;
     setOcupado(a.id);
     try {
       const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "enviar" }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Relatórios não enviados. Tente de novo.", "erro"); return; }
       const e = j.envio as EnvioAgendadoTela;
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, envios: [e, ...x.envios].slice(0, 10) } : x)));
       toast(e.situacao === "ENVIADO" ? "Relatórios enviados." : e.situacao === "PARCIAL" ? "Enviado em parte: veja o histórico." : e.erro ?? "Não enviado.", e.situacao === "FALHOU" ? "erro" : "sucesso");
@@ -253,19 +147,70 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
   async function alternarAtivo(a: AgendamentoTela) {
     const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !a.ativo }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Não foi possível alterar.", "erro"); return; }
+    if (!r.ok) { toast(j.erro ?? "Agendamento não alterado. Tente de novo. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
   }
 
-  async function excluir(a: AgendamentoTela) {
-    if (!(await confirmar({ titulo: "Excluir agendamento", mensagem: `Excluir "${a.nome}"? O histórico de envios vai junto.`, confirmarTexto: "Excluir", perigo: true }))) return;
-    const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "DELETE" });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
-    setLista((l) => l.filter((x) => x.id !== a.id));
-    toast("Agendamento excluído.");
+  async function excluir(ids: string[], limpar?: () => void) {
+    const um = ids.length === 1 ? lista.find((a) => a.id === ids[0]) : null;
+    if (!(await confirmar({
+      titulo: um ? "Excluir agendamento" : `Excluir ${ids.length} agendamentos`,
+      mensagem: um ? `Excluir "${um.nome}"? O histórico de envios vai junto.` : "Excluir os agendamentos selecionados? O histórico de envios vai junto.", confirmarTexto: "Excluir", perigo: true,
+    }))) return;
+    setOcupado(ids[0]);
+    try {
+      const r = await fetch("/api/relatorios/agendamentos", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.erro ?? "Agendamento não excluído. Tente de novo.", "erro"); return; }
+      setLista((l) => l.filter((x) => !ids.includes(x.id)));
+      limpar?.();
+      toast(ids.length === 1 ? "Agendamento excluído." : `${ids.length} agendamentos excluídos.`);
+    } finally { setOcupado(null); }
   }
+
+  const ultimo = (a: AgendamentoTela) => {
+    const e = a.envios[0];
+    return e ? <span className="inline-flex items-center gap-2">{formatarData(e.criadoEm)}<StatusPill tom={TOM[e.situacao]} tamanho="sm">{ROTULO_SITUACAO_ENVIO[e.situacao]}</StatusPill></span> : <span className="text-ink-subtle">Nenhum envio</span>;
+  };
+  const proximo = (a: AgendamentoTela) => (a.proximo ? quando(a.proximo, hoje) : a.ativo ? "Sem data" : <StatusPill tom="previsto" tamanho="sm">Pausado</StatusPill>);
+  const acoes = (a: AgendamentoTela) => (
+    <MenuAcoes ocupado={ocupado === a.id} rotulo={`Ações de ${a.nome}`} dadosGatilho={{ "data-acoes-agendamento": a.id }}>
+      {(fechar) => (
+        <>
+          {mexe(a) && <ItemMenu id="editar" icone={Pencil} href={`${URL_AGENDADOR}/${a.id}`}>Editar</ItemMenu>}
+          {mexe(a) && <ItemMenu id="clonar" icone={Copy} href={`${URL_AGENDADOR}/novo?copiar=${a.id}`}>Clonar</ItemMenu>}
+          {mexe(a) && <ItemMenu id="ativo" icone={a.ativo ? Pause : Play} onClick={() => { fechar(); alternarAtivo(a); }}>{a.ativo ? "Pausar" : "Ativar"}</ItemMenu>}
+          {mexe(a) && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); enviar(a); }}>Enviar agora</ItemMenu>}
+          <ItemMenu id="historico" icone={History} onClick={() => { fechar(); setHistorico(a.id); }}>Histórico de envios</ItemMenu>
+          {mexe(a) && <SeparadorMenu />}
+          {mexe(a) && <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); excluir([a.id]); }}>Excluir</ItemMenu>}
+        </>
+      )}
+    </MenuAcoes>
+  );
+
+  const comSelecao = !somenteLeitura && lista.some(mexe);
+  const colunas: ColunaPro[] = [
+    ...(comSelecao ? [{ id: "sel", titulo: "Selecionar", cabecalho: <CheckboxSelecaoPagina />, largura: 44, fixa: true }] : []),
+    ...COLUNAS,
+    { id: "acoes", titulo: "Ações", largura: 72, fixa: true, grudada: true, alinhar: "direita" },
+  ];
+  const linhas: LinhaPro[] = visiveis.map((a) => ({
+    id: a.id, atributos: { "data-agendamento": a.id }, ...(mexe(a) && { href: `${URL_AGENDADOR}/${a.id}` }),
+    titulos: { relatorios: a.itens.map((i) => `${a.nomes[i.relatorio] ?? i.relatorio}: ${nomeDoPeriodo(i.periodo).toLowerCase()}`).join("\n"), recorrencia: textoFrequencia(a) },
+    celulas: {
+      sel: mexe(a) ? <CheckboxSelecao id={a.id} rotulo={a.nome} /> : null,
+      nome: <span className="font-medium text-ink">{a.nome}</span>,
+      relatorios: nomesDe(a), recorrencia: textoFrequencia(a),
+      proximo: <span data-proximo>{proximo(a)}</span>, ultimo: ultimo(a), criado: formatarData(a.criadoEm), acoes: acoes(a),
+    },
+  }));
+  const novo = (
+    <Link href={`${URL_AGENDADOR}/novo`} className="btn-primary inline-flex items-center gap-1.5" data-novo-agendamento>
+      <Plus className="w-4 h-4" aria-hidden /> Novo agendamento
+    </Link>
+  );
 
   return (
     <div className="space-y-4" data-pagina-agendador>
@@ -274,11 +219,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Agendador de relatórios</h1>
-        {podeCriar && lista.length > 0 && (
-          <button type="button" onClick={novo} className="btn-primary inline-flex items-center gap-1.5" data-novo-agendamento>
-            <Plus className="w-4 h-4" aria-hidden /> Novo agendamento
-          </button>
-        )}
+        {!somenteLeitura && lista.length > 0 && novo}
       </div>
       {!emailConfigurado && (
         <p className="rounded-card border border-atencao/40 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-sem-email>
@@ -290,28 +231,41 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
         <div className="rounded-card border border-surface-border bg-white px-6 py-12 text-center" data-agendador-vazio>
           <CalendarClock className="w-10 h-10 mx-auto text-acento" aria-hidden />
           <h2 className="font-display text-lg font-semibold text-ink mt-3">Programe o envio automático de relatórios</h2>
-          <p className="text-sm text-ink-muted mt-1 max-w-md mx-auto">Escolha os relatórios, a frequência e quem deve recebê-los por e-mail.</p>
-          {podeCriar && (
-            <button type="button" onClick={novo} className="btn-primary inline-flex items-center gap-1.5 mt-5" data-novo-agendamento>
-              <Plus className="w-4 h-4" aria-hidden /> Novo agendamento
-            </button>
-          )}
+          <p className="text-sm text-ink-muted mt-1 max-w-md mx-auto">Escolha os relatórios, a recorrência e quem deve recebê-los por e-mail.</p>
+          {!somenteLeitura && <div className="mt-5">{novo}</div>}
         </div>
       ) : (
-        <div className="space-y-3" data-lista-agendamentos>
-          {lista.map((a) => (
-            <Cartao key={a.id} a={a} hoje={hoje} somenteLeitura={somenteLeitura} ocupado={ocupado === a.id}
-              onEnviar={() => enviar(a)} onAtivo={() => alternarAtivo(a)} onExcluir={() => excluir(a)}
-              onEditar={() => setEditor({ id: a.id, chave: Date.now(), dados: { nome: a.nome, relatorios: a.relatorios, formato: a.formato, frequencia: a.frequencia, diaSemana: a.diaSemana ?? 1, diaMes: a.diaMes ?? 1, destinatarios: a.destinatarios } })} />
-          ))}
-        </div>
+        <SelecaoLinhasProvider idsPagina={idsMarcaveis}>
+          <div className="max-w-md"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar agendamentos" /></div>
+          <BarraSelecao ocupado={ocupado !== null} onExcluir={excluir} />
+          {visiveis.length === 0
+            ? <div className="card"><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-pesquisa-vazia /></div>
+            : (
+              <TabelaPro tela="agendador-relatorios" colunas={colunas} linhas={linhas} atributos={{ "data-lista-agendamentos": true }}
+                ordenacao={{ ativa: ordem.por, dir: ordem.dir, onOrdenar: (k) => setOrdem((o) => ({ por: k as Ordem, dir: o.por === k && o.dir === "asc" ? "desc" : "asc" })) }}
+                cartoes={(
+                  <ul className="space-y-3">
+                    {visiveis.map((a) => (
+                      <li key={a.id} className="rounded-card border border-surface-border bg-white px-4 py-3 flex items-start gap-3" data-cartao-agendamento={a.id}>
+                        {mexe(a) && <CheckboxSelecao id={a.id} rotulo={a.nome} />}
+                        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => (mexe(a) ? router.push(`${URL_AGENDADOR}/${a.id}`) : setHistorico(a.id))}>
+                          <span className="block font-medium text-ink">{a.nome}</span>
+                          <span className="block text-sm text-ink-muted truncate">{nomesDe(a)}</span>
+                          <span className="block text-sm text-ink-muted">{textoFrequencia(a)}</span>
+                          <span className="block text-sm text-ink mt-1">Próximo envio: {proximo(a)}</span>
+                        </button>
+                        {acoes(a)}
+                      </li>
+                    ))}
+                  </ul>
+                )} />
+            )}
+        </SelecaoLinhasProvider>
       )}
 
-      {editor && (
-        <Editor key={editor.chave} aberto editandoId={editor.id} inicial={editor.dados}
-          agendaveis={agendaveis}
-          onFechar={() => setEditor(null)} onSalvo={(a) => { trocar(a); setEditor(null); }} />
-      )}
+      <Drawer aberto={!!comHistorico} onFechar={() => setHistorico(null)} titulo={`Histórico de envios: ${comHistorico?.nome ?? ""}`} largura="max-w-xl">
+        {comHistorico && <Historico envios={comHistorico.envios} />}
+      </Drawer>
     </div>
   );
 }

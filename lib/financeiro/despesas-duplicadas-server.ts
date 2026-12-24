@@ -68,10 +68,11 @@ export const SEM_DESPESAS_DUPLICADAS = { despesasDuplicadas: 0, despesasDuplicad
 
 /**
  * O sino e o painel: quantos GRUPOS a conferir. O toque abre a tela de conferência; com um grupo só de duas contas,
- * também a tela (é nela que está o "Não são duplicadas").
+ * também a tela (é nela que está o "Não são duplicadas"). `semFolha`: sem os grupos de folha, como a tela, para quem não
+ * tem a permissão (senão o aviso diz 1, a tela abre vazia e a pessoa fica sabendo que há folha lançada em dobro).
  */
-export async function contarDespesasDuplicadas(empresaId: string) {
-  const grupos = await gruposDuplicados(empresaId);
+export async function contarDespesasDuplicadas(empresaId: string, semFolha = false) {
+  const grupos = await telaDuplicadas(empresaId, semFolha);
   return { despesasDuplicadas: grupos.length, despesasDuplicadasHref: URL_DESPESAS_DUPLICADAS };
 }
 

@@ -58,11 +58,12 @@ interface MedicaoAcoesProps {
 
 
 /** O resultado da emissão na fatura em uma frase */
-export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]; emailNaoSaiu: string[] }): string {
+export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]; emailNaoSaiu: string[]; emEspera?: string[] }): string {
   const partes: string[] = [];
   if (r.emitidas.length) partes.push(r.emitidas.length === 1 ? `Boleto emitido: ${r.emitidas[0]}.` : `Boletos emitidos: ${r.emitidas.join(", ")}.`);
   if (r.jaTinham.length) partes.push(`Já tinham boleto: ${r.jaTinham.join(", ")}.`);
   if (r.emailNaoSaiu.length) partes.push(`O e-mail não saiu (${r.emailNaoSaiu.join("; ")}): mande pela conta a receber.`);
+  if (r.emEspera?.length) partes.push(`Ainda não saiu: ${r.emEspera.join("; ")}`);
   return partes.join(" ");
 }
 
@@ -141,8 +142,8 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
     try {
       const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto." }); return; }
-      toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length ? "info" : "sucesso");
+      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." }); return; }
+      toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length || d.emEspera?.length ? "info" : "sucesso");
       setPainel(null);
       router.refresh();
     } catch {
@@ -211,7 +212,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
       await navigator.clipboard.writeText(publicUrl());
       toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
     } catch {
-      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
+      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link. Tente de novo." });
     }
   }
 

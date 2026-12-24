@@ -95,10 +95,10 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
 
   it("multiempresa: a empresa que aparece é a do plano — nome, CNPJ, endereço e contato vêm do cadastro dela", () => {
     const m = montarDocumento(dados());
-    expect(m.empresa).toEqual({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
+    expect(m.empresa).toMatchObject({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
     expect(campo(m, "Empresa responsável")).toBe("Clima Total");
     const outra = montarDocumento(dados({ empresa: { nome: "Ar Puro Climatização", cnpj: null, logo: null } }));
-    expect(outra.empresa).toEqual({ nome: "Ar Puro Climatização", linhas: [], logo: null });
+    expect(outra.empresa).toMatchObject({ nome: "Ar Puro Climatização", linhas: [], logo: null });
     expect(JSON.stringify(outra)).not.toMatch(/Clima Total|Termofrio/i);
   });
 
@@ -278,15 +278,14 @@ describe("documento do PMOC: planejamento das atividades", () => {
 
 /* ───────── como ele é desenhado ───────── */
 describe("documento do PMOC: o PDF", () => {
-  it("é um PDF de verdade, leve (sem fonte nem imagem embutida), com capa em retrato e cronograma em paisagem", async () => {
+  it("é um PDF de verdade, leve (sem fonte nem imagem embutida), todas as folhas em A4 em pé", async () => {
     const pdf = await gerarPdfDocumento(montarDocumento(dados()));
     expect(Buffer.from(pdf.bytes.slice(0, 5)).toString("latin1")).toBe("%PDF-");
     expect(pdf).toMatchObject({ art: null, artFora: null, nomeArquivo: "PMOC 2027 — Hospital Santa Clara.pdf" });
     expect(pdf.bytes.length).toBeLessThan(60_000);
     const paginas = await paginasDe(pdf.bytes);
     expect(paginas).toHaveLength(pdf.paginas);
-    expect(paginas[0]).toEqual([595, 842]);              // capa: A4 em pé
-    expect(paginas).toContainEqual([842, 595]);          // cronograma: A4 deitado
+    expect(paginas.every(([w, h]) => w === 595 && h === 842)).toBe(true);
     const info = await PDFDocument.load(pdf.bytes);
     expect([info.getTitle(), info.getAuthor(), info.getCreator()]).toEqual(["PMOC 2027 — Hospital Santa Clara", "Clima Total", "Frivo"]);
   });
@@ -298,9 +297,9 @@ describe("documento do PMOC: o PDF", () => {
       "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Eng. Roberto Mendes", "5012345-D/SP", "28027230241234567",
       "1. Apresentação e base normativa", "2. Equipamentos cobertos", "3. Cronograma de manutenção", "4. Planejado × executado", "5. Planejamento das atividades",
       "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Térreo · Recepção", "Limpeza Química", "Manter na data original",
-      "NOV/26", "OUT/27", "25/04", "Limpar os filtros de ar", "Laudo de limpeza química", "Responsável pelo estabelecimento", "CREA 5012345-D/SP",
-      "Clima Total · Documento eletrônico", "Emitido em 12/11/2026", "Página 1 de",
-    ]) expect(texto, trecho).toContain(trecho);
+      "nov/26", "out/27", "25/04", "Limpar os filtros de ar", "Laudo de limpeza química", "Responsável pelo estabelecimento", "CREA 5012345-D/SP",
+      "PMOC 2027 — Hospital Santa Clara · Clima Total · CNPJ 12.345.678/0001-90", "Página 1 de",
+    ]) expect(texto.replace(/\n/g, " "), trecho).toContain(trecho);
     expect(texto).toMatch(/13\.589\/2018[\s\S]*3\.523\/GM\/MS[\s\S]*RE nº 09\/2003[\s\S]*NBR 13971[\s\S]*NBR 16401/);
     // No cronograma desenhado: 20 células da leve e 4 da química (2 equipamentos) — e nenhuma a mais
     const celulas = (codigo: string) => texto.split("\n").filter((l) => l === codigo).length;
@@ -319,7 +318,7 @@ describe("documento do PMOC: o PDF", () => {
 
     const comImagem = await gerarPdfDocumento(m, { nome: "art.png", bytes: PNG });
     expect(comImagem).toMatchObject({ art: "IMAGEM", artFora: null, paginas: sem.paginas + 1 });
-    expect(await textoDoPdf(comImagem.bytes)).toContain("Anexo — ART nº 28027230241234567");
+    expect(await textoDoPdf(comImagem.bytes)).toContain("Anexo: ART nº 28027230241234567");
   });
 
   it("ART que não cabe ou não pode ser lida: o documento sai mesmo assim e diz que o arquivo segue separado", async () => {
@@ -375,15 +374,15 @@ describe("documento do PMOC: o PDF", () => {
     expect(m.meses).toHaveLength(24);
     expect(m.totalExecucoes).toBe(60 * 24);
     const pdf = await gerarPdfDocumento(m);
-    expect(pdf.paginas).toBeGreaterThan(8);
+    expect(pdf.paginas).toBeGreaterThan(7); // eram 9: a última, quase vazia, coube nas outras com os espaços apertados
     expect(pdf.bytes.length).toBeLessThan(400_000);
     const texto = await textoDoPdf(pdf.bytes);
     expect(texto).toContain("AC-060");
     expect(texto).toContain("nov/26 a out/27");
     expect(texto).toContain("nov/27 a out/28");
     expect(MESES_POR_TABELA).toBe(12);
-    // o cabeçalho "EQUIPAMENTO" se repete em cada folha do cronograma
-    expect(texto.split("\n").filter((l) => l === "EQUIPAMENTO").length).toBeGreaterThan(4);
+    // o cabeçalho "Equipamento" se repete em cada folha do cronograma
+    expect(texto.split("\n").filter((l) => l === "Equipamento").length).toBeGreaterThan(4);
     expect(texto).toContain(`Página ${pdf.paginas} de ${pdf.paginas}`);
   });
 

@@ -72,7 +72,7 @@ async function fetchFalso(entrada: string | URL, init?: RequestInit) {
   if ((m = caminho.match(/^\/nfse\/consultar\/([^/]+)$/))) {
     if (pn.consulta === "erro500") return resposta(500, { error: { message: "Erro interno" } });
     const n = pn.notas.get(decodeURIComponent(m[1]));
-    return n ? resposta(200, [{ ...n, numeroNfse: n.numeroNfse, emissao: "29/10/2026" }]) : resposta(404, { error: { message: "Nota não encontrada" } });
+    return n ? resposta(200, [{ ...n, numeroNfse: n.numeroNfse, emissao: "29/10/2026" }]) : resposta(404, { error: { message: "Nota não encontrada. Atualize a página." } });
   }
   return resposta(404, { error: { message: "rota desconhecida" } });
 }
@@ -439,7 +439,7 @@ describe.skipIf(!URL_PG)("NFS-e: aviso automático do PlugNotas, reconciliação
       situar("pn0001", { situacao: "CONCLUIDO", numeroNfse: "6" });
       expect((await sino()).status).toBe(200);
       expect((await nota(n.id)).status).toBe("PROCESSANDO"); // ainda não: roda depois da resposta
-      expect(depois.fila).toHaveLength(1);
+      expect(depois.fila.length).toBeGreaterThan(0); // junto vão as conferências dos avisos (atividade esquecida e WhatsApp)
       await rodarDepois();
       expect((await nota(n.id)).status).toBe("CONCLUIDO");
       // segunda abertura do sino no mesmo minuto: não reconcilia de novo

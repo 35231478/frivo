@@ -27,6 +27,8 @@ vi.mock("@/lib/prisma", async () => {
   return {
     prisma: criarPrisma(db, {
       notaCompra: (n, T) => ({
+        // A tela da nota olha a nota recebida ligada (cancelada, conta vinculada); aqui não há nenhuma
+        notasRecebidas: [],
         criadoEm: n.criadoEm ?? new Date("2026-10-20T12:00:00Z"), // default(now()) do banco
         fornecedor: por(T, "fornecedor", n.fornecedorId),
         itens: T("notaCompraItem").filter((i) => i.notaId === n.id).map((i) => ({ ...i, produto: por(T, "produto", i.produtoId) })),
@@ -108,7 +110,10 @@ const notaApi = async (id: string) => {
   const nota = await (await import("@/lib/compras/notas")).carregarNota(sessao.atual.user.empresaId, id);
   return { status: nota ? 200 : 404, json: nota ? JSON.parse(JSON.stringify(nota)) : null };
 };
-const listaNotas = async () => (await import("@/lib/compras/notas")).listarNotas(sessao.atual.user.empresaId);
+const listaNotas = async () => {
+  const r = await (await import("@/lib/compras/notas-lista-server")).carregarListaNotas(sessao.atual.user.empresaId, { periodo: "todos" }, { comRecebidas: false });
+  return { total: r.total, notas: r.linhas.map((l) => l.nota) };
+};
 const itensDa = (notaId: string) => T("notaCompraItem").filter((i) => i.notaId === notaId).sort((a, b) => a.numeroItem - b.numeroItem);
 const prod = (id: string) => T("produto").find((p) => p.id === id);
 /** Importa a nota 1 e concilia: Gás → existente, Capacitor → existente, Tubo → produto novo */
@@ -175,7 +180,7 @@ describe("leitura da NF-e (layout 4.00)", () => {
 
   it("recusa com motivo: não é NF-e, layout/modelo errado, chave inválida, não autorizada, DOCTYPE, sem itens", () => {
     const erro = (x: string) => { try { lerNfe(x); return null; } catch (e) { expect(e).toBeInstanceOf(ErroNfe); return (e as Error).message; } };
-    expect(erro("")).toBe("Arquivo vazio.");
+    expect(erro("")).toBe("Arquivo vazio. Envie outro.");
     expect(erro("<html><body>oi</body></html>")).toMatch(/não é uma NF-e/);
     expect(erro("isso não é xml <<<")).toMatch(/não é uma NF-e|não é um XML válido/);
     expect(erro(XML1.replace('versao="4.00">\n      <ide>', 'versao="3.10">\n      <ide>'))).toBe("Layout 3.10 não suportado: só NF-e 4.00.");
@@ -298,7 +303,7 @@ describe("conciliação", () => {
     const r = await conciliarApi(id, [{ itemId: cap.id, produtoId: "pCap" }, { itemId: tubo.id, novo: { nome: "Tubo de cobre 1/4" } }]);
     expect(r).toEqual({ status: 200, json: { status: "CONCILIADA", faltam: 0 } });
     const novo = T("produto").find((p) => p.nome === "Tubo de cobre 1/4");
-    expect(novo).toMatchObject({ empresaId: "e1", unidade: "M" });
+    expect(novo).toMatchObject({ empresaId: "e1", unidade: "m" });
     expect(itensDa(id).map((i) => i.produtoId)).toEqual(["pGas", "pCap", novo.id]);
     expect(T("notaCompra")[0].status).toBe("CONCILIADA");
     // trocar um vínculo continua permitido antes de lançar
@@ -343,7 +348,7 @@ describe("lançar a nota", () => {
     expect(r.json.entradas).toEqual([
       { itemId: expect.any(String), produto: "Gás R410A 11,35 kg", unidade: "un", quantidade: 2, custoUnitario: 689.9, fator: 1, saldo: 3 },
       { itemId: expect.any(String), produto: "Capacitor 35uF", unidade: "un", quantidade: 10, custoUnitario: 18.45, fator: 1, saldo: 10 },
-      { itemId: expect.any(String), produto: "Tubo de cobre 1/4", unidade: "M", quantidade: 15, custoUnitario: 12.3333, fator: 1, saldo: 15 },
+      { itemId: expect.any(String), produto: "Tubo de cobre 1/4", unidade: "m", quantidade: 15, custoUnitario: 12.3333, fator: 1, saldo: 15 },
     ]);
     expect(T("movimentacaoEstoque").map((m) => [m.produtoId, m.tipo, m.origem, m.quantidade, m.saldoApos, m.custoUnitario, m.refId, m.usuarioId])).toEqual([
       ["pGas", "ENTRADA", "COMPRA", 2, 3, 689.9, id, "u1"],
@@ -490,7 +495,7 @@ describe("empresa e permissão", () => {
 });
 
 // ═════════════════════════ Telas ═════════════════════════
-const lista = async () => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/page"); return renderToStaticMarkup(await P({ searchParams: Promise.resolve({}) })); };
+const lista = async () => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/page"); return renderToStaticMarkup(await P({ searchParams: Promise.resolve({ periodo: "todos" }) })); };
 const detalhe = async (id: string) => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/[id]/page"); return renderToStaticMarkup(await P({ params: Promise.resolve({ id }) })); };
 const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)"`, "g"))].map((m) => m[1]);
 

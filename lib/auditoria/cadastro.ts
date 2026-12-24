@@ -12,7 +12,7 @@ export const grupoDoCadastro = (entidade: EntidadeCadastro): GrupoTrilha => GRUP
 
 /** O preço do produto e do serviço vai para a ficha dele; o resto, para o histórico do cadastro */
 export function separarPreco(entidade: EntidadeCadastro, mudancas: readonly string[]): { preco: string[]; resto: string[] } {
-  const ehPreco = (m: string) => (entidade === "produtos" || entidade === "servicos") && m.startsWith("Valor padrão:");
+  const ehPreco = (m: string) => (entidade === "produtos" || entidade === "servicos") && (m.startsWith("Valor de venda:") || m.startsWith("Valor padrão:"));
   return { preco: mudancas.filter(ehPreco), resto: mudancas.filter((m) => !ehPreco(m)) };
 }
 
@@ -22,8 +22,8 @@ const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: s
   { key: "exigirDoisFatores", label: "Exigir verificação em duas etapas", formato: "simnao" },
   { key: "regraPercentual", label: "Ajuste da tabela", formato: "percentual" },
   { key: "regraAplicaEm", label: "O ajuste vale para" },
-  { key: "vigenciaInicio", label: "Início da vigência", formato: "data" },
-  { key: "vigenciaFim", label: "Fim da vigência", formato: "data" },
+  { key: "vigenciaInicio", label: "Data de início", formato: "data" },
+  { key: "vigenciaFim", label: "Data de término", formato: "data" },
   { key: "rascunho", label: "Rascunho", formato: "simnao" },
   { key: "precosBloqueados", label: "Preços bloqueados", formato: "simnao" },
 ];
@@ -60,7 +60,7 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
       por(mudou(c.label, rot(antes[c.key]), rot(depois[c.key])));
       continue;
     }
-    // "Valor padrão (R$)" já sai com o R$ no valor
+    // "Valor de venda (R$)" já sai com o R$ no valor
     por(mudou(c.label.replace(" (R$)", ""), antes[c.key], depois[c.key], c.tipo === "moeda" ? "moeda" : c.tipo === "booleano" ? "simnao" : "texto"));
   }
   for (const c of EXTRAS) {
@@ -70,7 +70,7 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
     por(mudou(c.label, v(antes), v(depois), c.formato));
   }
   if (def.entidade === "perfis-acesso") { vistos.add("permissoes"); saida.push(...diferencaDePermissoes(antes.permissoes, depois.permissoes)); }
-  if (def.entidade === "tabelas-preco") { vistos.add("itens");
+  if (def.entidade === "tabelas-preco") { vistos.add("itens"); vistos.add("itensAntes");
     // O preço de cada item vai para a ficha dele (registrarPrecos); aqui, só quantos
     const n = precosDaTabela(antes.itens, depois.itens).length;
     if (n) saida.push(`Preços: ${n} ${n === 1 ? "item alterado" : "itens alterados"}`);

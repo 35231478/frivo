@@ -15,10 +15,11 @@ import type { TelaAssinatura } from "@/lib/assinatura/servidor";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => navegar,
   usePathname: () => "/configuracoes/assinatura", useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: any) => createElement("a", { href, ...p }, children) }));
+const navegar = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
 vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
 
@@ -135,7 +136,7 @@ describe("Plano e faturamento", () => {
     // A partir de 80% dos pedidos do teste: quanto resta; no fim, o que fazer
     for (const [ia, texto] of [
       [{ usados: 40, limite: 50, fase: "aviso" }, "Restam 10 dos 50 pedidos à Frivo IA do teste grátis."],
-      [{ usados: 50, limite: 50, fase: "acabou" }, "Os 50 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura."],
+      [{ usados: 50, limite: 50, fase: "acabou" }, "Os 50 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento."],
     ] as const) {
       const d = await montar(createElement(PlanoEAssinatura, { inicial: tela({
         rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: ia, vagas: { tecnicos: { usados: 1, limite: 5 }, usuarios: { usados: 1, limite: 3 } },
@@ -255,6 +256,25 @@ describe("Plano e faturamento em quatro abas", () => {
       cupom: { codigo: "VINTE", resumo: "20% de desconto por 1 mês", valorCheioCentavos: 14990, descontoAte: "2027-02-04", precoGarantidoAte: null },
       cancelar: { ate: "2027-02-04", noTeste: false, perdeCupom: "VINTE", garantia: false } } });
   const abrir = async (aba?: any) => { const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura"); return montar(createElement(PlanoEAssinatura, { inicial: emDia(), abaInicial: aba })); };
+
+  it("pagou na aba do Asaas e voltou: a tela e a faixa leem a situação de novo; sem mudança, nada muda", async () => {
+    const atraso = tela({ rotulo: "Fatura em aberto", cobrancas: [aberta], estado: estado({ fase: "CARENCIA", diasAteLeitura: 6, faturaVencidaEm: null }) as any, assinatura: emDia().assinatura });
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: atraso }));
+    expect(div.querySelector("[data-frase-situacao]")?.textContent).toBe("Primeira fatura em aberto. Somente leitura em 6 dias sem o pagamento.");
+    const voltar = async () => { await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+    navegar.refresh.mockClear();
+    resposta = { status: 200, corpo: atraso };
+    await voltar();
+    expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "GET", corpo: undefined }]);
+    expect(navegar.refresh).not.toHaveBeenCalled();
+    resposta = { status: 200, corpo: { ...emDia(), cobrancas: [paga] } };
+    await voltar();
+    expect(div.querySelector("[data-fase]")?.textContent).toBe("Em dia");
+    expect(navegar.refresh).toHaveBeenCalledTimes(1);
+    await voltar(); // nada em aberto: não consulta mais
+    expect(chamadas).toHaveLength(2);
+  });
 
   it("Resumo: plano, recorrência, período, valor pago e original, cupom, uso, renovação e a forma; Mudar de plano abre os planos", async () => {
     const div = await abrir();
@@ -380,6 +400,10 @@ describe("a faixa do topo", () => {
     // Cancelada: não há fatura a pagar; o atalho é assinar de novo
     const d4 = await montar(createElement(AvisoAssinatura, { fase: "LEITURA", texto: "Assinatura cancelada.", admin: true, cancelada: true }));
     expect(d4.querySelector("[data-aviso-assinatura-link]")?.textContent).toBe("Assinar");
+    act(() => root!.unmount());
+    // O teste acabou: também não há fatura a pagar, é escolher o plano
+    const d5 = await montar(createElement(AvisoAssinatura, { fase: "LEITURA", texto: "O teste grátis acabou.", admin: true, testeAcabou: true }));
+    expect(d5.querySelector("[data-aviso-assinatura-link]")?.textContent).toBe("Escolher plano");
   });
 });
 
@@ -404,7 +428,7 @@ describe("o painel do dono", () => {
     const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
     expect(div.querySelector("[data-modo-asaas]")?.textContent).toBe("Simulação");
     // Abas: Empresas primeiro (o que se olha todo dia); o resumo fica em cima, fora das abas
-    expect([...div.querySelectorAll("[data-aba]")].map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual(["Empresas", "Planos", "Cupons", "Custos"]);
+    expect([...div.querySelectorAll("[data-aba]")].map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual(["Empresas", "Planos", "Cupons", "Nota fiscal", "Custos"]);
     expect(div.querySelector("[data-empresas-assinatura]")).not.toBeNull();
     expect(div.querySelector("[data-planos-dono]")).toBeNull();
     expect(div.querySelector("[data-resumo]")).not.toBeNull();

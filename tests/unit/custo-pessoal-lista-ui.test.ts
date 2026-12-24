@@ -59,6 +59,12 @@ describe("a lista Por colaborador (página real)", () => {
     expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);
   });
 
+  it("D-42: demitido no mês aparece marcado na tabela e no cartão do celular", async () => {
+    const { folhaAtual } = await import("@/lib/folha/server");
+    vi.mocked(folhaAtual).mockResolvedValueOnce({ linhas: LINHAS.map((l) => ({ ...l, demitidoNoMes: l.id === "t2" })), modelos: [] } as any);
+    expect([...(await pagina()).matchAll(/demitido neste mês/g)]).toHaveLength(2);
+  });
+
   it("a busca (sem acento, por nome, função ou equipe) filtra a lista e renumera; a contagem diz \"N de 3\"; sem resultado, avisa", async () => {
     let html = await pagina("angela");
     expect(numeros(html, "tabela")).toEqual([1]);
@@ -78,7 +84,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(numeros(html, "tabela")).toEqual([1]);
 
     html = await pagina("ninguém");
-    expect(texto(html)).toContain("Nenhum colaborador com essa busca.");
+    expect(texto(html)).toContain("Nenhum resultado para “ninguém”.");
     expect(html).not.toContain("data-tabela-custo-pessoal");
   });
 

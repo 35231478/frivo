@@ -48,15 +48,15 @@ describe("a) orçamentos: a validade que passou se chama Vencido — em toda a �
     }
     const emails = fonte("lib/email-templates.ts");
     // Varredura EML-04: o assunto sem a pergunta de vendedor ("venceu — podemos renovar?"); o termo continua "vencido"
-    expect(emails).toContain('assunto: "Orçamento {{numero_orcamento}} vencido — {{empresa_nome}}"');
+    expect(emails).toContain('assunto: "Orçamento {{numero_orcamento}} vencido · {{empresa_nome}}"');
     expect(emails).toContain("venceu sem resposta");
     expect(emails).toContain("antes do vencimento");
     expect(emails).not.toMatch(/orçamento[^"]*expir/i);
   });
 
   it("card, filtro e selo usam a mesma palavra", () => {
-    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('rotulo: "Vencidos"');
-    expect(fonte("components/orcamento/painel-totais-orcamentos.tsx")).toContain('rotulo: "Vencidos"');
+    // Os quadros são os quatro do Conta Azul; o link antigo ?card=VENCIDO continua com o nome na etiqueta
+    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('VENCIDO: "Vencidos"');
     expect(fonte("app/(publico)/orcamento/[token]/page.tsx")).toContain('titulo="Orçamento vencido"');
   });
 });
@@ -90,9 +90,10 @@ describe("b) satisfação = média do aceite das OS", () => {
   });
 
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
-    expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
+    // A coluna ordena pela média do aceite, calculada na página (linha 111 do Field); nunca pelo campo antigo do banco
+    expect(fonte("lib/listas/ordenacao.ts")).toContain("satisfacao: () => ({ nome: \"asc\" })");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, ordenar: "satisfacao", oculta: true }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
     expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");
@@ -236,6 +237,8 @@ describe("f) trilha do topo: o nome do registro, não o id", () => {
     expect(gerarBreadcrumb("/clientes/novo", new Map([["novo", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Novo"]);
     // palavra sem rótulo fixo também não: só segmento com cara de id troca pelo nome
     expect(gerarBreadcrumb("/clientes/importados", new Map([["importados", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Importados"]);
+    // código que não existe: nunca o código como nome
+    expect(gerarBreadcrumb("/ordens/os-1270").map((i) => i.label)).toEqual(["Ordens de serviço", "Detalhes"]);
   });
 
   it("as três telas informam o nome; o registro do nome é só no navegador (efeito, não render)", () => {

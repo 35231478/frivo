@@ -39,10 +39,12 @@ describe("cliente por cima da lista (como no Field)", () => {
   it("topo: Atualizado, Mais ações (Imprimir, Inativar sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
-    expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
+    // um X só à vista: ao lado do nome no celular, no fim das ações no computador
+    expect(cab.match(/<BotaoFechar fechar=\{painel\.fechar\}/g)).toHaveLength(2);
+    expect(cab).toMatch(/onClick=\{fechar\}[^>]*data-fechar-cliente/);
     const mais = fonte("components/clientes/mais-acoes-cliente.tsx");
     // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
-    expect(mais).toMatch(/window\.print\(\)/);
+    expect(mais).toContain("href={`/clientes/${id}/ficha`}");
     expect(mais).toMatch(/Imprimir/);
     // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (rótulos padrão do botão)
     expect(mais).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
@@ -53,7 +55,7 @@ describe("cliente por cima da lista (como no Field)", () => {
 
   it("abas na consulta: Geral, Anexos e Histórico (com o antigo Atendimento, IN-20); depois Portal e Comunicação", () => {
     const form = fonte("components/forms/cliente-form.tsx");
-    const bloco = form.slice(form.indexOf("const ABAS = consulta ? ["), form.indexOf("] : [", form.indexOf("const ABAS = consulta ? [")));
+    const bloco = form.slice(form.indexOf("const ABAS = ["), form.indexOf("];", form.indexOf("const ABAS = [")));
     const ids = [...bloco.matchAll(/id: "(\w+)"/g)].map((m) => m[1]);
     expect(ids).toEqual(["geral", "documentos", "historico", "portal", "comunicacao"]);
     // o link antigo ?aba=atendimento abre o Histórico

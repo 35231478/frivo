@@ -50,6 +50,13 @@ describe("o salvar do rodapé e o formulário", () => {
   it("todo formulário salvo por um botão de fora usa useIdDoForm", () => {
     const arquivos = execFileSync("git", ["grep", "-lE", "type=\"submit\" form=\\{", "--", "components", "app"], { encoding: "utf8" }).trim().split("\n");
     expect(arquivos.length).toBeGreaterThan(0);
-    for (const a of arquivos) expect(readFileSync(a, "utf8"), a).toContain("useIdDoForm()");
+    for (const a of arquivos) {
+      const fonte = readFileSync(a, "utf8");
+      // O botão num componente à parte recebe o id de quem o usa: aí a regra vale para cada um que o chama
+      const recebe = /\bidForm: string \| undefined;/.test(fonte) && fonte.match(/export function (\w+)\(\{ idForm\b/)?.[1];
+      if (!recebe) { expect(fonte, a).toContain("useIdDoForm()"); continue; }
+      const donos = execFileSync("git", ["grep", "-l", `<${recebe} `, "--", "components", "app"], { encoding: "utf8" }).trim().split("\n");
+      for (const d of donos) expect(readFileSync(d, "utf8"), d).toContain("idForm = useIdDoForm()");
+    }
   });
 });

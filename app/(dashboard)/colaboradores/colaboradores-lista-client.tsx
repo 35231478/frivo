@@ -4,14 +4,10 @@ import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/compo
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  BellOff,
-  CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, HardHat, Pencil, Phone, Plane, Plus,
-  UserX, Users, UsersRound, Ban, Sheet,
-} from "lucide-react";
+import { BadgeCheck, BellOff, CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, Pencil, Phone, Plane, UserX, Users, UsersRound, Ban, Sheet } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
-import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { textoDemitido } from "@/lib/colaborador/demissao";
@@ -24,31 +20,40 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/componen
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { detalheDaLocalizacao, ROTULO_LOCALIZACAO, type SituacaoLocalizacao } from "@/lib/colaborador/localizacao";
 import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 
 export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
   telefone: string; email: string | null; ativo: boolean; status: string; demitidoEm?: string | null; especialidades: string[];
+  /** O login deste e-mail já entrou (lib/colaborador/email-confirmado) */
+  emailConfirmado?: boolean;
   /** Colunas opcionais do Field. O CPF vem nulo para quem não gerencia a equipe */
   cpf?: string | null; endereco?: string | null; admitidoEm?: string | null;
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
   semNotificacaoDias?: number | null;
+  /** O celular manda a posição? undefined = quem vê a lista não gerencia a equipe (a coluna some); null = não se aplica */
+  localizacao?: SituacaoLocalizacao | null;
 };
 
 interface Props {
   itens: ColaboradorLinha[];
   total: number;
   filtros: FiltrosColaboradores;
+  /** As vagas de técnico do plano; null = sem limite */
+  vagas?: { usados: number; limite: number } | null;
+  podeVerPlano?: boolean;
   opcoes: { funcoes: Opcao[]; cargos: Opcao[]; equipes: Opcao[] };
   resumo: { ativos: number; inativos: number; demitidos?: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
 }
@@ -71,10 +76,13 @@ function StatusColaboradorSelo({ status, demitidoEm, className }: { status: stri
   );
 }
 
+/** "8 de 10 técnicos de campo habilitados": o limite do plano conta quem é da equipe de campo */
+const textoVagas = (v: { usados: number; limite: number }) => `${v.usados} de ${v.limite} ${v.limite === 1 ? "técnico de campo habilitado" : "técnicos de campo habilitados"}`;
+
 /** "Técnico de campo · Eletricista" — função e cargo (o que houver). */
 const funcaoCargo = (c: ColaboradorLinha) => [c.cargo, c.funcaoLabel].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
 
-export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, resumo }: Props) {
+export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, resumo, vagas = null, podeVerPlano = false }: Props) {
   const massa = useAcoesMassaDisponiveis("colaboradores");
   const { pode } = usePermissoes();
   const podeGerenciar = pode("equipes", "gerenciar");
@@ -152,6 +160,14 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
       />
       {podeGerenciar && <GavetaImportacao entidade="colaboradores" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => roteador.refresh()} />}
 
+      {/* Como no Field: quantos colaboradores o plano comporta; no limite, a faixa de aviso */}
+      {vagas && (vagas.usados >= vagas.limite ? (
+        <p role="status" data-vagas-plano="limite" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card border border-atrasado/20 bg-atrasado-claro px-4 py-2.5 text-sm text-atrasado-texto">
+          <span><strong>{textoVagas(vagas)}.</strong> Limite do plano atingido.</span>
+          {podeVerPlano && <Link prefetch={false} href="/configuracoes/assinatura" className="font-semibold underline underline-offset-2">Ver plano e assinatura</Link>}
+        </p>
+      ) : <p data-vagas-plano="livre" className="text-sm text-ink-muted">{textoVagas(vagas)}</p>)}
+
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
 
       {/* ── Resultados ── */}
@@ -159,17 +175,9 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-            <HardHat className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : "Nenhum colaborador encontrado"}</p>
-            {filtrosAtivos > 0 && <p className="text-sm text-ink-muted mt-1">Ajuste a busca ou os filtros.</p>}
-            {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-            {filtrosAtivos === 0 && podeGerenciar && (
-              <Button type="button" className="mt-4" onClick={() => setNovoAberto(true)} data-vazio-novo>
-                <Plus className="w-4 h-4" /> Novo colaborador
-              </Button>
-            )}
-          </div>
+            {filtrosAtivos > 0
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum colaborador cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
           </div>
         ) : (
           <>
@@ -290,6 +298,18 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
   ];
 }
 
+/* ───────── Localização ───────── */
+/** "Ativa", "Inativa" ou "Desligada" (com o ponto, como no Field); passar o mouse mostra a última posição */
+function LocalizacaoSelo({ s, comNome }: { s: SituacaoLocalizacao | null | undefined; comNome?: boolean }) {
+  if (!s) return <span className="text-ink-subtle">—</span>;
+  return (
+    <span data-localizacao={s.estado} title={detalheDaLocalizacao(s, formatarDataHora)} className="inline-flex items-center gap-1.5 text-[13px] text-ink whitespace-nowrap">
+      <span aria-hidden className={cn("w-1.5 h-1.5 rounded-full", s.estado === "ATIVA" ? "bg-ok" : s.estado === "INATIVA" ? "bg-atencao" : "bg-ink-subtle")} />
+      {comNome ? `Localização ${ROTULO_LOCALIZACAO[s.estado].toLowerCase()}` : ROTULO_LOCALIZACAO[s.estado]}
+    </span>
+  );
+}
+
 /* ───────── Equipes / avisos ───────── */
 function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
   if (c.semEquipe) return <span data-sem-equipe className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-atencao-texto bg-atencao-claro"><UserX className="w-3 h-3" /> Sem equipe</span>;
@@ -336,16 +356,17 @@ const COLUNAS: ColunaPro[] = [
   { id: "colaborador", titulo: "Colaborador", ordenar: "nome", obrigatoria: true, minimo: 200 },
   { id: "cargo", titulo: "Cargo e função", ordenar: "cargo", largura: 168, classe: "truncate" },
   { id: "equipe", titulo: "Equipe", largura: 164 },
-  { id: "contato", titulo: "Contato", largura: 142, classe: "truncate" },
-  { id: "atividades", titulo: "Atividades", largura: 90, alinhar: "direita" },
-  { id: "avisos", titulo: "Avisos", largura: 132 },
-  { id: "status", titulo: "Situação", largura: 96 },
+  { id: "contato", titulo: "Telefone", largura: 124, classe: "truncate" },
+  { id: "email", titulo: "E-mail", ordenar: "email", largura: 176 },
+  { id: "avisos", titulo: "Avisos", largura: 148 },
+  { id: "status", titulo: "Situação", ordenar: "status", largura: 92 },
+  { id: "localizacao", titulo: "Localização", largura: 118 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
-  { id: "cpf", titulo: "CPF", largura: 130, classe: "truncate", oculta: true },
-  { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
+  { id: "cpf", titulo: "CPF", ordenar: "cpf", largura: 130, classe: "truncate", oculta: true },
   { id: "endereco", titulo: "Endereço", largura: 240, classe: "truncate", oculta: true },
-  { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
-  { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
+  { id: "admissao", titulo: "Admissão", ordenar: "admissao", largura: 104, oculta: true },
+  { id: "demissao", titulo: "Demissão", ordenar: "demissao", largura: 104, oculta: true },
+  { id: "atividades", titulo: "Atividades", ordenar: "atividades", largura: 104, alinhar: "direita", oculta: true },
   { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
 ];
 
@@ -364,11 +385,11 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
       barra={barra} barraDireita={barraDireita}
       colunas={[
         ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-        ...COLUNAS,
+        ...(itens.some((c) => c.localizacao !== undefined) ? COLUNAS : COLUNAS.filter((c) => c.id !== "localizacao")),
       ]}
       linhas={itens.map((c) => {
         const nome = <><AvatarTecnico nome={c.nome} fotoUrl={c.foto} size={26} /><span data-nome className={cn(PLANILHA.nome, "truncate")}>{c.nome}</span></>;
-        const contato = [formatarTelefone(c.telefone), c.email].filter(Boolean).join(" · ");
+        const contato = formatarTelefone(c.telefone);
         return {
           id: c.id, atributos: { "data-colaborador-id": c.id }, classe: c.ativo ? undefined : "opacity-60",
           href: podeGerenciar ? `/colaboradores/${c.id}/editar` : undefined,
@@ -386,8 +407,14 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
               ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
               : <span className="text-xs text-ink-subtle">—</span>,
             status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
+            localizacao: <LocalizacaoSelo s={c.localizacao} />,
             cpf: c.cpf ? <span className="tabular-nums" data-cpf>{formatarCpfCnpj(c.cpf)}</span> : <span className="text-ink-subtle">—</span>,
-            email: c.email ? <span className={PLANILHA.apagado} title={c.email}>{c.email}</span> : <span className="text-ink-subtle">—</span>,
+            email: c.email ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <span className={cn(PLANILHA.apagado, "truncate")} title={c.email}>{c.email}</span>
+                {c.emailConfirmado && <span role="img" aria-label="E-mail confirmado" title="E-mail confirmado: o acesso com este endereço já foi usado" data-email-confirmado className="shrink-0"><BadgeCheck className="w-3.5 h-3.5 text-ok-texto" aria-hidden /></span>}
+              </span>
+            ) : <span className="text-ink-subtle">—</span>,
             endereco: c.endereco ? <span className={PLANILHA.apagado} title={c.endereco}>{c.endereco}</span> : <span className="text-ink-subtle">—</span>,
             admissao: c.admitidoEm ? <span className={PLANILHA.data}>{formatarData(c.admitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
@@ -424,6 +451,7 @@ function LinhaMobile({ c, podeGerenciar }: { c: ColaboradorLinha; podeGerenciar:
           {c.status !== "ATIVO" && <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />}
           <Equipes c={c} max={1} />
           <DocSelo c={c} /><SemNotificacaoSelo c={c} />
+          {c.localizacao && <LocalizacaoSelo s={c.localizacao} comNome />}
         </div>
       </div>
     </Caixa>

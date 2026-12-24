@@ -5,17 +5,19 @@
  */
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
+import { lerParcelas, movimentoDoPedido, totaisDaCompra, type CustosCompra, type TipoCompra } from "@/lib/compras/movimento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
+import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
 import {
-  impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
-  type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
+  RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, pedidoSemValores, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras, veValoresDoPedido,
+  type CompraDoPedidoTela, type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
 type Tx = Prisma.TransactionClient | typeof prisma;
@@ -43,14 +45,19 @@ export function registrarEventoPedido(
  * o fornecedor e a data. Fontes, a mais recente vence:
  *  - entrada de estoque com custo, pela NF (traz o fornecedor e a data de emissão) ou manual (ES-03: ORIGENS_ENTRADA_COM_PRECO);
  *  - item de NF já vinculado ao produto (valor ÷ fator de conversão), mesmo antes de lançar.
+ * A compra recebida sem NF traz o fornecedor do pedido; a desfeita (alterada ou cancelada) não conta.
  * Sem histórico, o produto não aparece no mapa.
  */
 export async function ultimasCompras(empresaId: string, produtoIds: string[]): Promise<Record<string, UltimaCompra>> {
   const ids = [...new Set(produtoIds.filter(Boolean))];
   if (!ids.length) return {};
+  const desfeitos = await recebimentosDesfeitos(empresaId, ids);
   const [movs, itensNf] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 } },
+      where: {
+        empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 },
+        ...(desfeitos.length && { OR: [{ refId: null }, { refId: { notIn: desfeitos } }] }),
+      },
       orderBy: [{ produtoId: "asc" }, { data: "desc" }, { criadoEm: "desc" }],
       distinct: ["produtoId"],
       select: { produtoId: true, custoUnitario: true, data: true, refId: true },
@@ -62,10 +69,15 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
       select: { produtoId: true, valorUnitario: true, fatorConversao: true, nota: { select: { dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } } } },
     }),
   ]);
-  const notas = await prisma.notaCompra.findMany({
-    where: { empresaId, id: { in: movs.map((m) => m.refId).filter((x): x is string => !!x) } },
-    select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
-  });
+  const refs = movs.map((m) => m.refId).filter((x): x is string => !!x);
+  const [notas, semNota] = await Promise.all([
+    prisma.notaCompra.findMany({
+      where: { empresaId, id: { in: refs } },
+      select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
+    }),
+    prisma.pedidoCompraRecebimento.findMany({ where: { empresaId, id: { in: refs } }, select: { id: true, pedido: { select: { fornecedor: { select: { nome: true } } } } } }),
+  ]);
+  const fornecedorSemNota = new Map(semNota.map((r) => [r.id, r.pedido.fornecedor?.nome ?? null]));
   const notaPorId = new Map(notas.map((n) => [n.id, n]));
 
   const r: Record<string, UltimaCompra> = {};
@@ -77,7 +89,7 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
     ficar(m.produtoId, {
       valorUnitario: Number(m.custoUnitario),
-      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : null,
+      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : (m.refId && fornecedorSemNota.get(m.refId)) || null,
       data: nota?.dataEmissao ?? m.data,
     });
   }
@@ -116,6 +128,11 @@ export const INCLUDE_PEDIDO = {
       usuario: { select: { nome: true } },
     },
   },
+  categoria: { select: { id: true, nome: true } },
+  centroCusto: { select: { id: true, nome: true } },
+  contaBancaria: { select: { id: true, nome: true } },
+  recorrencia: { select: { id: true, nome: true } },
+  anexos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true } },
   comprador: { select: { id: true, nome: true, telefone: true } },
   solicitante: { select: { id: true, nome: true } },
   fornecedor: { select: { id: true, nome: true, email: true, telefone: true, ativo: true } },
@@ -173,8 +190,61 @@ export function origemDoPedidoCompleto(p: {
   });
 }
 
-/** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele */
+const custosDe = (r: Record<keyof CustosCompra, unknown>): CustosCompra => ({
+  frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos), outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto),
+});
+
+/** O único recebimento sem NF que vale (nada devolvido). Mais de um, ou com devolução: null */
+export function recebimentoUnico(p: Pick<PedidoCompleto, "recebimentos">) {
+  const valendo = p.recebimentos.filter((r) => r.itens.some((i) => Number(i.quantidade) - Number(i.quantidadeDevolvida) > 1e-6));
+  return valendo.length === 1 && valendo[0].itens.every((i) => Number(i.quantidadeDevolvida) === 0) ? valendo[0] : null;
+}
+
+/** Por que a compra não abre na edição (null = abre). A recebida sem NF de uma vez só abre: ao salvar, sai e entra de novo */
+export function impedimentoAlterar(p: PedidoCompleto): string | null {
+  if (pedidoEditavel(p.status)) return null;
+  if (p.status === "CANCELADO") return "Pedido cancelado. Reabra para editar.";
+  if (pedidoTemNf(p)) return "Concluído pela NF. Para editar, desvincule a NF.";
+  if (!p.recebimentos.length) return "Pedido concluído sem NF. Reabra para editar.";
+  if (!recebimentoUnico(p)) return "Compra recebida em partes ou com devolução. Para corrigir, use Devolver.";
+  return null;
+}
+
+/**
+ * O que a tela da compra mostra e edita. Na compra já recebida valem os números do RECEBIMENTO (preço, frete, desconto e
+ * parcelas de verdade); antes dele, os combinados no pedido.
+ */
+export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso = p): CompraDoPedidoTela {
+  const rec = p.status === "CONCLUIDO" ? recebimentoUnico(p) : null;
+  const custos = custosDe(rec ?? p);
+  const itens = p.itens.map((i) => ({ quantidade: Number(i.quantidade), valorEstimado: precoDaCompra(p, i) }));
+  const { itens: totalItens, total } = totaisDaCompra(itens, custos);
+  const contas = rec?.contasPagar.filter((c) => c.status !== "CANCELADO") ?? [];
+  const naoAlterar = impedimentoAlterar(p);
+  return {
+    tipoCompra: p.tipoCompra as TipoCompra, movimento: movimentoDoPedido(p),
+    dataCompra: p.dataCompra ? chaveDiaCivil(p.dataCompra) : null, codigoReferencia: p.codigoReferencia,
+    categoria: p.categoria, centroCusto: p.centroCusto, conta: p.contaBancaria, formaPagamento: p.formaPagamento, custos,
+    parcelas: rec ? contas.map((c) => ({ vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : "", valor: Number(c.valorTotal) })) : lerParcelas(p.parcelas),
+    gerarFinanceiro: rec ? contas.length > 0 || (total <= 0 && p.gerarFinanceiro) : p.gerarFinanceiro,
+    totalItens, total, recorrencia: p.recorrencia,
+    recebidaEm: rec ? { data: chaveDiaBR(rec.data), hora: horaBR(rec.data) } : null,
+    podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || podeVincularNf(u)), naoAlterar,
+    anexos: p.anexos.map((a) => ({ ...a, criadoEm: a.criadoEm.toISOString() })),
+  };
+}
+/** O preço do item na compra: o do recebimento sem NF que vale ou o estimado */
+function precoDaCompra(p: PedidoCompleto, i: PedidoCompleto["itens"][number]): number | null {
+  const doRec = p.status === "CONCLUIDO" ? recebimentoUnico(p)?.itens.find((x) => x.pedidoItemId === i.id) : undefined;
+  return doRec ? Number(doRec.valorUnitario) : i.valorEstimado == null ? null : Number(i.valorEstimado);
+}
+
+/** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele; sem os valores para quem não os vê */
 export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso = p): PedidoTela {
+  const tela = telaCompleta(p, u, acesso);
+  return veValoresDoPedido(u, acesso) ? tela : pedidoSemValores(tela);
+}
+function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso): PedidoTela {
   const recebido = new Map<string, number>();
   const notas = new Map<string, NotaDoPedidoTela>();
   for (const v of p.vinculos) {
@@ -198,9 +268,11 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
       id: i.id, produtoId: i.produtoId, produtoNome: i.produto?.nome ?? null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
       valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), valorReal: i.valorReal == null ? null : Number(i.valorReal),
       recebido: recebidoDoItem({ vinculos: [{ quantidade: recebido.get(i.id) ?? 0 }], recebimentos: i.recebimentos }),
+      valorCompra: precoDaCompra(p, i),
     })),
-    recebimentos: p.recebimentos.map((r) => ({
-      id: r.id, criadoEm: r.criadoEm.toISOString(), usuarioNome: r.usuario?.nome ?? null,
+    compra: compraDoPedido(p, u, acesso),
+    recebimentos: p.recebimentos.filter((r) => r.observacao !== RECEBIMENTO_DESFEITO).map((r) => ({
+      id: r.id, criadoEm: r.criadoEm.toISOString(), data: r.data.toISOString(), usuarioNome: r.usuario?.nome ?? null,
       valorProdutos: Number(r.valorProdutos), frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos),
       outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto), valorTotal: Number(r.valorTotal), observacao: r.observacao,
       itens: r.itens.map((it) => ({
@@ -220,12 +292,15 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
     podeReabrir: podeEditarPedido(u, acesso) && !pedidoEditavel(p.status),
-    naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p) }),
-    podeExcluir: podeEditarPedido(u, acesso),
+    naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p), recebida: temRecebimentoValendo(p) }),
+    podeExcluir: podeEditarPedido(u, acesso) && (podeVincularNf(u) || !temRecebimentoValendo(p)),
     podeDuplicar: podeVincularNf(u),
     podeConcluirSemNf: podeEditarPedido(u, acesso) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };
 }
+
+/** Algo recebido sem NF que não foi devolvido */
+export const temRecebimentoValendo = (p: Pick<PedidoCompleto, "itens">) => p.itens.some((i) => recebidoDoItem({ recebimentos: i.recebimentos }) > 1e-6);
 
 /** O pedido tem NF: algum vínculo por item ou uma nota apontando para ele (decisão D20) */
 export const pedidoTemNf = (p: { vinculos: unknown[]; _count?: { notasCompra: number } }) => p.vinculos.length > 0 || (p._count?.notasCompra ?? 0) > 0;

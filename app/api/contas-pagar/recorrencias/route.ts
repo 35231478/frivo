@@ -11,6 +11,7 @@ import { temRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa } from "@/lib/financeiro/rateio-pagar-server";
 import { ehRepeticaoDeFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /** A regra com o rateio que cada ocorrência repete (P4) */
 const schema = recorrenciaSchema.extend({ rateio: rateioSchema.optional().nullable() });
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const folha = await recusaVirarFolha(guard.session.user, d);
   if (folha) return folha;
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
     }, guard.session.user.id);
     return NextResponse.json({ ...regra, contasGeradas: contas }, { status: 201 });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

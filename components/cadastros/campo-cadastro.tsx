@@ -12,7 +12,7 @@
  *    número já acha. A rota só manda o número para o escritório, nunca para o técnico;
  *  - "Novo cliente" / "Novo fornecedor" no fim, para quem pode criar.
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cpfValido } from "@/lib/documento";
@@ -43,6 +43,18 @@ export function numeroDeTelefone(busca: string): string {
 /** O mínimo que a busca precisa de cada opção */
 export interface OpcaoBuscavel { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; telefones?: string[] }
 
+/** O nome sem acento e os números de cada opção, feitos uma vez só: a letra digitada não refaz milhares de cadastros */
+const TEXTOS = new WeakMap<OpcaoBuscavel, { rotulo: string; nome: string; fantasia: string; doc: string; fones: string[] }>();
+function textosDe(c: OpcaoBuscavel) {
+  let t = TEXTOS.get(c);
+  if (!t) {
+    const nome = semAcento(c.nome), fantasia = semAcento(c.nomeFantasia ?? "");
+    t = { nome, fantasia, rotulo: semAcento(nomeExibido(c)), doc: (c.cpfCnpj ?? "").replace(/\D/g, ""), fones: (c.telefones ?? []).map((f) => f.replace(/\D/g, "")) };
+    TEXTOS.set(c, t);
+  }
+  return t;
+}
+
 /**
  * O filtro da busca (anotação do Edione em Nova receita, "o filtro de busca não funciona"; 17/12):
  *  - filtra já da primeira letra;
@@ -56,10 +68,9 @@ export function filtrarClientes<T extends OpcaoBuscavel>(clientes: readonly T[],
   if (!palavras.length) return { lista: clientes.slice(0, CLIENTES_SEM_BUSCA), restantes: Math.max(0, clientes.length - CLIENTES_SEM_BUSCA) };
   const numero = numeroDeTelefone(busca);
   const achados = clientes.filter((c) => {
-    const fones = (c.telefones ?? []).map((f) => f.replace(/\D/g, ""));
+    const { nome, fantasia, doc, fones } = textosDe(c);
     if (numero && fones.some((f) => f.includes(numero))) return true;
-    const texto = semAcento(`${c.nomeFantasia ?? ""} ${c.nome}`);
-    const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
+    const texto = `${fantasia} ${nome}`;
     return palavras.every((p) => {
       if (texto.includes(p)) return true;
       const digitos = p.replace(/\D/g, "");
@@ -69,7 +80,7 @@ export function filtrarClientes<T extends OpcaoBuscavel>(clientes: readonly T[],
     });
   });
   const inicio = palavras.join(" ");
-  const comeca = (c: T) => semAcento(nomeExibido(c)).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
+  const comeca = (c: T) => { const t = textosDe(c); return t.rotulo.startsWith(inicio) || t.nome.startsWith(inicio); };
   const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }
@@ -88,6 +99,7 @@ function formatarDoc(doc?: string | null) {
   if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   return doc;
 }
+const NENHUMA: OpcaoEscolha[] = [];
 const rotuloDe = (o: OpcaoBuscavel) => o.nomeFantasia || o.nome;
 
 /** Opção extra, fora dos cadastros (ex.: os colaboradores na despesa), num grupo próprio no fim da lista */
@@ -121,12 +133,13 @@ export interface CampoCadastroProps {
 }
 
 /** O que o campo lê de /api/escolha-cadastro: a lista toda, uma vez por papel e por tela */
-function useOpcoes(papel: PapelEscolha, atual: string) {
+function useBuscaDeOpcoes(papel: PapelEscolha, atual: string, ligada: boolean) {
   const [opcoes, setOpcoes] = useState<OpcaoEscolha[]>([]);
   const [carregando, setCarregando] = useState(true);
   // O valor de quando a tela abriu (a conta editada pode ter um cadastro inativo: a rota manda ele junto)
   const inicial = useRef(atual);
   useEffect(() => {
+    if (!ligada) return;
     let vivo = true;
     const extra = inicial.current && !inicial.current.includes(":") ? `&atual=${encodeURIComponent(inicial.current)}` : "";
     fetch(`/api/escolha-cadastro?papel=${papel}${extra}`, { cache: "no-store" })
@@ -135,8 +148,36 @@ function useOpcoes(papel: PapelEscolha, atual: string) {
       .catch(() => {})
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [papel]);
+  }, [papel, ligada]);
   return { opcoes, setOpcoes, carregando };
+}
+
+type Lista = ReturnType<typeof useBuscaDeOpcoes>;
+const Compartilhados = createContext<(Record<PapelEscolha, Lista> & { pedir: (papel: PapelEscolha) => void }) | null>(null);
+
+/**
+ * Tela com muitos campos de cadastro ao mesmo tempo (a Conciliação tem um por lançamento do banco): a lista de cada
+ * papel é buscada uma vez, quando o primeiro campo dele aparece, e vale para todos. O criado num campo aparece nos outros.
+ */
+export function CadastrosCompartilhados({ children }: { children: ReactNode }) {
+  const [pedidos, setPedidos] = useState<Partial<Record<PapelEscolha, boolean>>>({});
+  const cliente = useBuscaDeOpcoes("cliente", "", !!pedidos.cliente);
+  const fornecedor = useBuscaDeOpcoes("fornecedor", "", !!pedidos.fornecedor);
+  const pedir = useCallback((p: PapelEscolha) => setPedidos((a) => (a[p] ? a : { ...a, [p]: true })), []);
+  const valor = useMemo(() => ({ cliente, fornecedor, pedir }), [cliente.opcoes, cliente.carregando, fornecedor.opcoes, fornecedor.carregando, pedir]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Compartilhados.Provider value={valor}>{children}</Compartilhados.Provider>;
+}
+
+function useOpcoes(papel: PapelEscolha, atual: string): Lista {
+  const tela = useContext(Compartilhados);
+  const daTela = tela?.[papel];
+  const pedir = tela?.pedir;
+  useEffect(() => { pedir?.(papel); }, [pedir, papel]);
+  // O campo que abriu com um cadastro inativo não o acha na lista da tela: busca a dele, que vem com esse cadastro
+  const inicial = useRef(atual).current;
+  const faltaOAtual = !!daTela && !daTela.carregando && !!inicial && !inicial.includes(":") && !daTela.opcoes.some((o) => o.valor === inicial);
+  const propria = useBuscaDeOpcoes(papel, atual, !daTela || faltaOAtual);
+  return daTela && !faltaOAtual ? daTela : propria;
 }
 
 export function CampoCadastro({ papel, value, onChange, initialLabel, error, disabled, excluirId, semCriar, soDoTipo, placeholder, adicionais, sugestaoCriar, editavel, nome }: CampoCadastroProps) {
@@ -157,10 +198,11 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   const [comSugestao, setComSugestao] = useState(false);
   const criado = useRef<CadastroEscolhido | null>(null);
 
-  const doTipo = useMemo(() => opcoes.filter((o) => (!soDoTipo || !o.falta) && o.valor !== excluirId), [opcoes, soDoTipo, excluirId]);
+  // Fechado, o campo não mostra lista nenhuma: não varre os milhares de cadastros (a Conciliação tem um campo por linha)
+  const doTipo = useMemo(() => (aberto ? opcoes.filter((o) => (!soDoTipo || !o.falta) && o.valor !== excluirId) : NENHUMA), [aberto, opcoes, soDoTipo, excluirId]);
   const extras: (OpcaoBuscavel & { valor: string; grupo: string; detalhe?: string })[] = useMemo(
     () => (adicionais ?? []).map((a) => ({ valor: a.valor, nome: a.nome, grupo: a.grupo, detalhe: a.detalhe })), [adicionais]);
-  const escolhida = opcoes.find((o) => o.valor === value);
+  const escolhida = useMemo(() => (value ? opcoes.find((o) => o.valor === value) : undefined), [opcoes, value]);
   const extraEscolhido = extras.find((o) => o.valor === value);
 
   // O rótulo do escolhido, quando a lista chega (ou o valor muda por fora)
@@ -259,7 +301,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
           onClick={() => { setAberto(true); setBusca(""); }}
           // w-0 min-w-full: o nome escolhido nunca alarga quem está em volta (coluna, cartão); não cabendo, corta com reticências
           className={cn(
-            "w-0 min-w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all disabled:bg-surface-linha disabled:cursor-not-allowed",
+            "w-0 min-w-full flex items-center justify-between gap-2 min-h-[42px] bg-white border rounded-lg px-3 py-1.5 text-sm text-left transition-all disabled:bg-surface-linha disabled:cursor-not-allowed",
             invalido ? "border-atrasado" : "border-surface-border hover:border-primary-400",
           )}
         >
@@ -360,7 +402,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             else {
               const r = await fetch("/api/cadastros/fornecedores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
               const d = await r.json().catch(() => null);
-              if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o fornecedor.");
+              if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o fornecedor. Tente de novo.");
               c = d;
             }
             const novo: OpcaoEscolha = { valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia ?? null, cpfCnpj: c.cpfCnpj ?? c.documento ?? null, tipo: ehCliente ? "Cliente" : "Fornecedor", falta: false, ...(ehCliente ? { telefones: telefonesDoCadastro(c) } : {}) };
@@ -409,7 +451,7 @@ function edicaoFornecedor(aoSalvar: (f: { id: string; nome: string; documento?: 
     valores: async (id) => {
       const r = await fetch(`/api/cadastros/fornecedores/${id}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível carregar o fornecedor.");
+      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível carregar o fornecedor. Tente de novo.");
       return valoresDoItem(def, d as ItemCadastro);
     },
     async salvar(id, v, alterados) {
@@ -417,7 +459,7 @@ function edicaoFornecedor(aoSalvar: (f: { id: string; nome: string; documento?: 
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(alterados.map((k) => [k, v[k]]))),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o fornecedor.");
+      if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o fornecedor. Tente de novo.");
       aoSalvar(d);
       return { value: d.id, label: d.nome };
     },

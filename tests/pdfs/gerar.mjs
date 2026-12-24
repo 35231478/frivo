@@ -35,6 +35,8 @@ if (htmls.length) {
 @font-face{font-family:Inter;src:url(${fonte("inter-latim.woff2")});font-weight:100 900} @font-face{font-family:Archivo;src:url(${fonte("archivo-latim.woff2")});font-weight:600 700}
 @font-face{font-family:Allura;src:url(data:font/ttf;base64,${rubrica})} .fonte-local-allura-latim{font-family:Allura}
 :root{--font-inter:Inter;--font-archivo:Archivo}`;
+  // A mesma medida da página (lib/documentos/folhas-impressao.ts), que ajusta a última folha antes de imprimir
+  const ajuste = createRequire(import.meta.url)("esbuild").buildSync({ stdin: { contents: 'export { ajustarFolhas } from "@/lib/documentos/folhas-impressao";', resolveDir: RAIZ, loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "folhas", tsconfig: path.join(RAIZ, "tsconfig.json") }).outputFiles[0].text;
   const { chromium } = createRequire(import.meta.url)("playwright");
   const b = await chromium.launch();
   const fila = [...htmls];
@@ -43,6 +45,7 @@ if (htmls.length) {
     for (let f; (f = fila.shift());) {
       await p.setContent(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${estilo}</style></head><body class="font-sans antialiased bg-surface-page text-ink">${fs.readFileSync(path.join(SAIDA, f), "utf8")}</body></html>`);
       await p.evaluate(async () => { for (const i of document.images) i.loading = "eager"; await document.fonts.ready; });
+      if (!process.argv.includes("--sem-ajuste")) await p.evaluate(`(async () => { ${ajuste}; await folhas.ajustarFolhas(); })()`);
       await p.pdf({ path: path.join(SAIDA, f.replace(/html$/, "pdf")), preferCSSPageSize: true, printBackground: true });
     }
   }));
@@ -68,7 +71,7 @@ const folhas = (pdf) => execFileSync("pdftotext", ["-bbox-layout", pdf, "-"], { 
 });
 /** Os títulos de seção e o cabeçalho das tabelas: nunca a última coisa da folha */
 const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
-const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^\d{2}\/\d{2}\/\d{4}$/i;
+const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^Medição \d+$|^Sala \d+|^\d{2}\/\d{2}\/\d{4}$/i;
 let achados = 0;
 for (const f of daVez(".pdf")) {
   const pgs = folhas(path.join(SAIDA, f)), avisos = [];
@@ -77,12 +80,16 @@ for (const f of daVez(".pdf")) {
     const fim = Math.max(0, ...corpo.map((l) => l.y1));
     if (corpo.length <= 1) avisos.push(`folha ${i + 1} vazia ou só com uma linha`);
     else if (i === pgs.length - 1 && pgs.length > 1 && fim < p.h * 0.16) avisos.push(`folha ${i + 1} quase vazia (${corpo.length} linhas)`);
-    else if (i < pgs.length - 1 && fim < p.h * 0.6) avisos.push(`folha ${i + 1} para em ${Math.round((fim / p.h) * 100)}%`);
+    // A regra do último terço: a folha final com menos de um terço da área útil (margens de 1,5 cm)
+    else if (i === pgs.length - 1 && i > 0 && fim - 42 < (p.h - 84) * 0.325) avisos.push(`última folha com ${Math.round(((fim - 42) / (p.h - 84)) * 100)}%`);
+    else if (i < pgs.length - 1 && fim < p.h * 0.45) avisos.push(`folha ${i + 1} para em ${Math.round((fim / p.h) * 100)}%`);
     const ordem = [...corpo].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), ultima = ordem.at(-1);
     if (ultima && i < pgs.length - 1) { const mesma = ordem.filter((l) => Math.abs(l.y0 - ultima.y0) < 3); if (TITULO.test(mesma[0].texto)) avisos.push(`folha ${i + 1} termina no título "${mesma[0].texto}"`); }
     if (i > 0 && i === pgs.length - 1 && /^[^\d]+\/[A-Z]{2}, \d+ de |^Para clareza/.test(ordem[0]?.texto ?? "")) avisos.push(`folha ${i + 1} só com a assinatura`);
-    const total = ordem.findIndex((l) => TOTAL.test(l.texto));
-    if (i > 0 && total >= 0 && !ordem.slice(0, total).some((l) => LINHA.test(l.texto) && l.x0 < 90)) avisos.push(`folha ${i + 1} com o total separado da última linha`);
+    const total = ordem.findIndex((l) => TOTAL.test(l.texto) && !(p.w > p.h && l.texto === "Total"));
+    // Na folha deitada (relatório em tabela), a linha é a que tem um valor
+    const ehLinha = (l) => (p.w > p.h ? /^-?[\d.]+,\d{2}$/.test(l.texto) && l.y0 < ordem[total].y0 - 3 : LINHA.test(l.texto) && l.x0 < 90);
+    if (i > 0 && total >= 0 && !ordem.slice(0, total).some(ehLinha)) avisos.push(`folha ${i + 1} com o total separado da última linha`);
     if (!p.linhas.some((l) => new RegExp(`Página ${i + 1} de ${pgs.length}`).test(l.texto))) avisos.push(`folha ${i + 1} sem "Página ${i + 1} de ${pgs.length}"`);
     if (p.linhas.some((l) => l.x0 < 0 || l.x1 > p.w + 0.5 || l.y1 > p.h)) avisos.push(`folha ${i + 1} com texto fora`);
   });

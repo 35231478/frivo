@@ -8,8 +8,10 @@
  *
  * Limites: até 3 atributos, até 20 valores por atributo e até 100 variações por produto.
  */
+import { SKU_MAX } from "@/lib/produtos/codigo";
 import { z } from "zod";
 import { normalizarGtin } from "@/lib/nfe/fiscal-produto";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export const MAX_ATRIBUTOS = 3;
 export const MAX_VALORES = 20;
@@ -84,7 +86,7 @@ export function valoresGravados(json: unknown): ValoresVariacao {
 }
 
 const preco = z.preprocess(
-  (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.replace(/\./g, "").replace(",", ".")) : v),
+  (v) => (v === "" || v == null ? null : typeof v === "string" ? numeroDigitado(v) ?? NaN : v),
   z.number({ invalid_type_error: "Preço inválido." }).min(0, "Preço não pode ser negativo.").max(99_999_999, "Preço muito alto.").nullable(),
 );
 
@@ -95,6 +97,10 @@ export const variacoesSchema = z.object({
     chave: z.string().max(2000),
     valorPadrao: preco.optional(),
     gtin: z.string().max(40).nullable().optional(),
+    sku: z.string().max(SKU_MAX).nullable().optional(),
+    // Só vale para a variação que nasce agora: a quantidade que já existe e o custo dela (depois, o saldo muda pelo Estoque)
+    quantidade: preco.optional(),
+    custo: preco.optional(),
   })).max(MAX_VARIACOES * 2).default([]),
 });
 export type EntradaVariacoes = z.infer<typeof variacoesSchema>;

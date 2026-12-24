@@ -16,9 +16,12 @@ import { formatarMoeda } from "@/lib/utils";
 import { aguardandoNfe } from "@/lib/nfe/nota-nfe";
 import { erroDoCfop } from "@/lib/nfe/devolucao-nfe";
 import type { PropostaDevolucao } from "@/lib/nfe/devolucao-nfe-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { totalDaConta } from "@/lib/arredondar";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
-const lerQtd = (t: string) => (t.trim() === "" ? 0 : Number(t.trim().replace(/\./g, "").replace(",", ".")));
+const lerQtd = (t: string) => (t.trim() === "" ? 0 : numeroDigitado(t) ?? NaN);
 const CONSULTAS = 4;
 const ESPERA_MS = 2000;
 
@@ -27,24 +30,27 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
   const [textos, setTextos] = useState<Record<number, string>>({});
   const [cfops, setCfops] = useState<Record<number, string>>({});
   const [erro, setErro] = useState("");
+  const [erroCarga, setErroCarga] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const url = `/api/fiscal/nfe/${encodeURIComponent(notaId)}/devolucao`;
 
   useEffect(() => {
     let vivo = true;
+    setErroCarga("");
     fetch(url, { cache: "no-store" }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível abrir a nota."); return; }
+      if (!r.ok) { setErroCarga(d.erro ?? "Não foi possível abrir a nota. Tente de novo."); return; }
       setDados(d);
       setTextos(Object.fromEntries((d as PropostaDevolucao).itens.map((i) => [i.ordem, qtd(i.disponivel)])));
-    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
+    }).catch(() => { if (vivo) setErroCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [url]);
+  }, [url, tentativa]);
 
   const itens = dados?.itens ?? [];
   const passa = (i: PropostaDevolucao["itens"][number]) => { const v = lerQtd(textos[i.ordem] ?? ""); return !Number.isFinite(v) || v < 0 || v > i.disponivel; };
-  const total = itens.reduce((s, i) => { const v = lerQtd(textos[i.ordem] ?? ""); return s + (Number.isFinite(v) ? Math.round(v * i.valorUnitario * 100) / 100 : 0); }, 0);
+  const total = itens.reduce((s, i) => { const v = lerQtd(textos[i.ordem] ?? ""); return s + (Number.isFinite(v) ? totalDaConta(v, i.valorUnitario) : 0); }, 0);
   const semCfop = (i: PropostaDevolucao["itens"][number]) => lerQtd(textos[i.ordem] ?? "") > 0 && !!erroDoCfop(i.cfopVenda, cfops[i.ordem]);
   const pronto = !!dados && !dados.pendencias.length && total > 0 && !itens.some(passa) && !itens.some(semCfop);
 
@@ -75,7 +81,8 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
     <Modal aberto onFechar={enviando ? () => {} : onFechar} titulo={`NF-e de devolução da ${rotulo}`} tamanho="lg">
       <div className="space-y-4" data-devolver-nfe>
         <span className="inline-flex rounded-full bg-atencao-claro text-atencao-texto text-xs font-semibold px-2.5 py-1">Homologação: sem valor fiscal</span>
-        {!dados && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Abrindo a nota</p>}
+        {!dados && erroCarga && <ErroAoCarregar compacto oque="a nota" motivo={erroCarga} onTentar={() => setTentativa((n) => n + 1)} data-erro-devolucao />}
+        {!dados && !erroCarga && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Abrindo a nota</p>}
         {dados && (
           <>
             {dados.pendencias.length > 0 && (

@@ -11,9 +11,12 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { MAX_DIAS_TESTE, dataBR, type PlanoTela } from "@/lib/assinatura/regras";
 import { ROTULO_TIPO_DESCONTO, TIPOS_DESCONTO, resumoDoCupom, type CupomTela, type TipoDesconto } from "@/lib/assinatura/cupons";
 import type { UsoTela } from "@/lib/assinatura/cupons-servidor";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** A situação do cupom hoje (pausado, vencido, esgotado ou ativo). */
 export function situacaoDoCupom(c: CupomTela, hoje: string): { rotulo: string; tom: TomStatus } {
@@ -58,7 +61,7 @@ function FormCupom({ cupom, planos, aoSalvar, aoFechar }: { cupom: CupomTela | n
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       aoSalvar(d.cupom);
       toast("Cupom salvo.");
     } finally {
@@ -121,26 +124,27 @@ function FormCupom({ cupom, planos, aoSalvar, aoFechar }: { cupom: CupomTela | n
 /** Quem usou o cupom, com os termos do dia em que usou. */
 function UsosDoCupom({ cupom }: { cupom: CupomTela }) {
   const [usos, setUsos] = useState<UsoTela[] | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch(`/api/admin/assinaturas/cupons/${cupom.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setUsos(d.usos ?? []);
-    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setUsos(d.usos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [cupom.id]);
-  if (erro) return <p className="text-sm text-atrasado" data-usos-erro>{erro}</p>;
+  }, [cupom.id, tentativa]);
+  if (erro) return <ErroAoCarregar compacto oque="os usos" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} data-usos-erro />;
   if (usos === null) return <p className="text-sm text-ink-muted">Carregando...</p>;
-  if (usos.length === 0) return <p className="text-sm text-ink-muted" data-sem-usos>Nenhuma empresa usou este cupom.</p>;
+  if (usos.length === 0) return <PrimeiraVez compacto frase="Nenhuma empresa usou este cupom." data-sem-usos />;
   return (
     <ul className="divide-y divide-surface-border" data-usos>
       {usos.map((u) => (
         <li key={u.id} className="py-2 text-sm" data-uso={u.empresaId}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="font-medium text-ink">{u.empresa}</span>
-            <span className="text-xs text-ink-muted tabular-nums">{dataBR(u.criadoEm.slice(0, 10))}</span>
+            <span className="text-xs text-ink-muted tabular-nums">{dataBR(chaveDiaCivil(u.criadoEm))}</span>
           </div>
           <div className="text-xs text-ink-muted">{u.cnpj} · {u.origem === "DONO" ? "Aplicado pelo Frivo" : "Usado pela empresa"}</div>
           <div className="text-xs text-ink-muted">{u.resumo}</div>
@@ -161,7 +165,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
   async function pausar(c: CupomTela) {
     const r = await fetch(`/api/admin/assinaturas/cupons/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pausado: !c.pausado }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+    if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
     trocar(d.cupom);
     toast(d.cupom.pausado ? "Cupom pausado." : "Cupom retomado.");
   }
@@ -170,7 +174,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
     if (!(await confirmar({ titulo: `Excluir o cupom ${c.codigo}?`, mensagem: "Ninguém usou este cupom. Ele sai da lista de vez.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/admin/assinaturas/cupons/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     aoMudar(cupons.filter((x) => x.id !== c.id));
     toast("Cupom excluído.");
   }
@@ -191,7 +195,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
       </div>
       <div className="bg-white border border-surface-border rounded-card shadow-card">
         {cupons.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-ink-muted" data-sem-cupons>Nenhum cupom.</p>
+          <PrimeiraVez frase="Nenhum cupom cadastrado." acao={<AcaoVazio rotulo="Novo cupom" onClick={() => setEditando("novo")} />} data-sem-cupons />
         ) : (
           <ul className="divide-y divide-surface-border">
             {cupons.map((c) => {

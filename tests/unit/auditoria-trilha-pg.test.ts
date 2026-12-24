@@ -156,10 +156,10 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     await desfazerReajuste("e1", "uA", lote.reajusteId!);
     const ls = await precos("produtos", "p1");
     expect(ls.map((l: any) => [l.acao, l.mudancas[0], l.usuario])).toEqual([
-      ["Desfez o reajuste de preço", "Valor padrão: R$ 165,00 → R$ 150,00", "Ana Fictícia"],
-      ["Reajustou o preço em lote", "Valor padrão: R$ 150,00 → R$ 165,00", "Ana Fictícia"],
-      ["Alterou o preço", "Valor padrão: R$ 120,00 → R$ 150,00", "Ana Fictícia"],
-      ["Alterou o preço", "Valor padrão: R$ 100,00 → R$ 120,00", "Ana Fictícia"],
+      ["Desfez o reajuste de preço", "Valor de venda: R$ 165,00 → R$ 150,00", "Ana Fictícia"],
+      ["Reajustou o preço em lote", "Valor de venda: R$ 150,00 → R$ 165,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor de venda: R$ 120,00 → R$ 150,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor de venda: R$ 100,00 → R$ 120,00", "Ana Fictícia"],
     ]);
     expect(ls[1].mudancas).toEqual(expect.arrayContaining(["Motivo: Fornecedor", expect.stringMatching(/^Reajuste desfeito em /)]));
     expect(JSON.stringify(ls)).not.toMatch(/argem/);
@@ -236,7 +236,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     const { excluirSemUso } = await import("@/lib/cadastros/excluir-sem-uso");
     expect((await excluirSemUso("produtos", c.json.id, "e1", "uA")).ok).toBe(true);
     expect((await trilha()).map((l) => l.acao)).toEqual(["Excluiu o produto “Produto passageiro”", "Criou o produto “Produto passageiro”"]);
-    expect((await prisma.empresaEvento.findFirst({ where: { tipo: `TRILHA_PRECO:${c.json.id}` } })).detalhe.split("\n").map(plano)).toEqual(["Criou o produto", "Valor padrão: R$ 9,00"]);
+    expect((await prisma.empresaEvento.findFirst({ where: { tipo: `TRILHA_PRECO:${c.json.id}` } })).detalhe.split("\n").map(plano)).toEqual(["Criou o produto", "Valor de venda: R$ 9,00"]);
   });
 
   it("comissão: a regra e o teto", async () => {
@@ -330,7 +330,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect((await unica()).acao).toBe("Excluiu a conta bancária “Banco errado”");
   });
 
-  it("contrato: a vigência e o cliente com o antes e o depois; salvar igual não grava", async () => {
+  it("contrato: a vigência com o antes e o depois; salvar igual não grava; o cliente não muda", async () => {
     await prisma.cliente.create({ data: { id: "c9", empresaId: "e1", nome: "Clínica Fictícia", cpfCnpj: "22.222.222/0001-22" } });
     const corpo = {
       numero: "CT-1", clienteId: "c1", tipo: "LOCACAO", status: "ATIVO", dataInicio: "2030-01-01", dataFim: "2030-12-31", diaVencimento: 28,
@@ -342,9 +342,12 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     const antes = (await historico()).length;
     expect((await chamar("contratos/[id]", "PUT", corpo, { id: c.json.id })).status).toBe(200);
     expect(await historico()).toHaveLength(antes);
-    const r = await chamar("contratos/[id]", "PUT", { ...corpo, clienteId: "c9", dataFim: "2031-12-31" }, { id: c.json.id });
+    // O cliente do contrato não muda (o caminho é duplicar e encerrar): recusado, e nada vai para o histórico
+    expect((await chamar("contratos/[id]", "PUT", { ...corpo, clienteId: "c9" }, { id: c.json.id })).status).toBe(400);
+    expect(await historico()).toHaveLength(antes);
+    const r = await chamar("contratos/[id]", "PUT", { ...corpo, dataFim: "2031-12-31" }, { id: c.json.id });
     expect(r.status, r.texto).toBe(200);
-    expect((await historico()).at(-1)).toEqual(["Data de término: 31/12/2030 → 31/12/2031; Cliente: Colégio Fictício → Clínica Fictícia", "uA"]);
+    expect((await historico()).at(-1)).toEqual(["Data de término: 31/12/2030 → 31/12/2031", "uA"]);
   });
 
   it("uma empresa não vê a trilha da outra, nem pelo id do usuário", async () => {

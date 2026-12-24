@@ -16,6 +16,10 @@ import { POST as lembreteRota } from "@/app/api/financeiro/inadimplentes/lembret
 import { POST as faturarMesRota } from "@/app/api/faturar-mes/route";
 import { executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { executarContas } from "@/app/api/ia/acoes/executar-contas";
+import { executarOs } from "@/app/api/ia/acoes/executar-os";
+import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
+import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
+import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
@@ -35,21 +39,59 @@ import { abrirValido } from "@/lib/ia/proposta";
  * pelo mesmo Confirmar; a permissão é a de lib/ia/requisitos-acao e o nível de autonomia da empresa tem de ser 2 ou 3.
  */
 
-export const maxDuration = 30;
+/** O pacote do contador e o boleto (que espera o banco) levam mais que uma gravação comum: o limite das rotas deles */
+export const maxDuration = 300;
 
-const corpoSchema = z.object({ token: z.string().min(10).max(8000) }).strict();
+/** O arquivo (data URL) que a pessoa anexou no cartão: foto do cupom, comprovante ou extrato. Só entra no cartão que o pede; a rota da tela confere os bytes */
+const corpoSchema = z.object({
+  token: z.string().min(10).max(8000),
+  comprovante: z.string().regex(/^data:(image\/|application\/pdf|application\/x-ofx)/).max(6_000_000).optional(),
+  arquivoNome: z.string().trim().max(200).optional(),
+}).strict();
+const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
+  despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
+};
 
 const ROTULO: Record<TipoAcao, string> = {
   criar_os: "Nova OS", agendar_visita: "Agendar visita", criar_cobranca: "Nova cobrança",
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
+  despesa_os: "Despesa da OS", novo_orcamento: "Novo orçamento", aprovar_orcamento: "Cliente aprovou", os_do_orcamento: "OS do orçamento", faturar_os: "Faturar OS",
+  novo_cliente: "Novo cliente", novo_local: "Novo local", novo_equipamento: "Novo equipamento",
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
   vencimento_pagar: "Editar vencimento (a pagar)", vencimento_receber: "Editar vencimento (a receber)",
+  trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Editar prioridade ou prazo", comentar_os: "Novo comentário na OS",
+  transferir: "Transferência entre contas",
+  importar_extrato: "Importar extrato",
+  conciliar: "Conciliar",
+  lancar_extrato: "Nova despesa do extrato",
+  desfazer_conciliacao: "Desfazer conciliação",
+  gerar_boleto: "Emitir boleto",
+  enviar_boleto: "Enviar boleto por e-mail",
+  emitir_nota: "Emitir NFS-e",
+  renegociar: "Renegociar",
+  trocar_conta_pagar: "Editar conta (a pagar)",
+  trocar_conta_receber: "Editar conta (a receber)",
+  excluir_pagar: "Excluir conta a pagar",
+  excluir_receber: "Excluir conta a receber",
+  anexar_pagar: "Anexar comprovante (a pagar)",
+  anexar_receber: "Anexar comprovante (a receber)",
+  enviar_contador: "Enviar o mês ao contador",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
 const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
 
 const pedido = (base: string, caminho: string, metodo: string, dados: unknown) =>
   new NextRequest(new URL(caminho, base), { method: metodo, body: JSON.stringify(dados), headers: { "content-type": "application/json" } });
+
+/** O formulário da tela, com o arquivo do cartão (null: sem arquivo) */
+function pedidoComArquivo(base: string, caminho: string, campos: Record<string, string>, dataUrl?: string, nome?: string): NextRequest | null {
+  const m = /^data:([^;,]+);base64,([\s\S]+)$/.exec(dataUrl ?? "");
+  if (!m) return null;
+  const form = new FormData();
+  for (const [k, v] of Object.entries(campos)) form.append(k, v);
+  form.append("arquivo", new File([Buffer.from(m[2], "base64")], nome || "comprovante", { type: m[1] }));
+  return new NextRequest(new URL(caminho, base), { method: "POST", body: form });
+}
 
 /** A frase do erro da rota da tela (a geral ou a do primeiro campo) */
 async function erroDa(r: Response) {
@@ -115,11 +157,19 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
   if (contas) return contas;
+  const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
+  if (os) return os;
+  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante });
+  if (comercial) return comercial;
+  // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
+  const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, nomeArquivo), erroDa };
+  const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
+  if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
   if (c.tipo === "criar_os") {
     const r = await criarOs(pedido(base, "/api/ordens", "POST", d));
@@ -130,7 +180,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
   }
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
-    if (!os) return { ok: false, erro: "OS não encontrada.", status: 404 };
+    if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
     const corpo = { dataAgendada: d.dataAgendada, ...(d.tecnicoId && { tecnicoId: d.tecnicoId }) };
     const r = await salvarAtividade(pedido(base, `/api/ordens/${os.id}/atividades/${d.atividadeId}`, "PUT", corpo), {
       params: Promise.resolve({ id: os.id, atividadeId: String(d.atividadeId) }),
@@ -159,14 +209,15 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
 
 export async function POST(req: NextRequest) {
   const ctx = await contextoDaSessao();
-  if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!ctx) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Proposta inválida." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Proposta inválida. Atualize a página e tente de novo." }, { status: 400 });
   const lida = lerProposta(corpo.data.token);
   if (!lida.ok) return NextResponse.json({ erro: lida.erro, ...(lida.vencida && { vencida: true }) }, { status: lida.vencida ? 410 : 400 });
   const c = lida.conteudo;
+  if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
   if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
@@ -203,7 +254,7 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   let r: Execucao;
   try {
-    r = await executar(c, ctx, req.url);
+    r = await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome);
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };

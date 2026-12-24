@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LABELS_STATUS_OS, LABELS_PRIORIDADE, formatarData, cn } from "@/lib/utils";
@@ -8,7 +9,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { instanteNoPeriodo, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O cabeçalho com que GET /api/ordens avisa que a lista passou do teto (app/api/ordens/route.ts) */
 const CABECALHO_LISTA_CORTADA = "X-Lista-Cortada";
@@ -36,10 +37,10 @@ const COR_STATUS_OS: Record<string, string> = {
   CANCELADA: "bg-atrasado-claro text-atrasado-texto",
 };
 
-const texto = (os: OsCard) => [
+const texto = (os: OsCard) => semAcento([
   os.numero, os.descricao, os.unidade?.nome, os.responsavel?.nome,
   LABELS_STATUS_OS[os.status] ?? os.status, LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade,
-].filter(Boolean).join(" ").toLowerCase();
+].filter(Boolean).join(" "));
 
 /** Histórico de ordens de serviço do cliente, com link para cada OS. Filtra por período (abertura) e
  *  por busca (número, descrição, unidade, responsável, status). Só busca quando a aba está ativa. */
@@ -63,7 +64,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
         const r = await fetch(`/api/ordens?clienteId=${clienteId}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente."); return; }
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente. Tente de novo."); return; }
         const corte = Number(r.headers.get(CABECALHO_LISTA_CORTADA));
         setCortadaEm(corte > 0 ? corte : null);
         setOrdens(d);
@@ -89,7 +90,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
     // A abertura da OS é um INSTANTE: vale o período no fuso de Brasília (não a faixa de dia civil, que é em UTC e
     // punha a OS aberta às 22 h do último dia do mês no mês seguinte). Todo o período = sem gte/lt
     const p = periodo as Periodo;
-    const q = busca.trim().toLowerCase();
+    const q = semAcento(busca);
     return (ordens ?? []).filter((os) => {
       if (!instanteNoPeriodo(p, os.criadoEm)) return false;
       if (q && !texto(os).includes(q)) return false;
@@ -104,7 +105,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
     </Link>
   ) : null;
 
-  if (erro !== null) return <ErroAoCarregar mensagem={erro} onTentar={tentarDeNovo} />;
+  if (erro !== null) return <ErroAoCarregar oque="as ordens de serviço" motivo={erro} onTentar={tentarDeNovo} />;
 
   if (ordens === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando atendimentos…</div>;
@@ -112,11 +113,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
 
   if (ordens.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-        <ClipboardList className="w-8 h-8 text-ink-subtle" />
-        <p className="text-sm text-ink-muted">Nenhuma ordem de serviço para este cliente ainda.</p>
-        {botaoNova}
-      </div>
+      <PrimeiraVez icone={ClipboardList} frase="Nenhuma ordem de serviço para este cliente." acao={botaoNova} />
     );
   }
 
@@ -145,7 +142,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
       )}
 
       {filtradas.length === 0 ? (
-        <p className="text-sm text-ink-muted py-6 text-center">Nenhuma OS no período ou busca selecionados.</p>
+        <SemResultado busca={busca.trim()} frase={busca.trim() ? undefined : "Nenhuma OS no período."} onLimpar={() => { setBusca(""); setPeriodoSp({}); }} />
       ) : (
         <div className="space-y-3">
           {filtradas.map((os) => (

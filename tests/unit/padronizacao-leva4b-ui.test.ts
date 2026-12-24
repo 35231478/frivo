@@ -230,7 +230,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     expect(txt($("[data-contagem-checklists]"))).toBe("1 checklist");
     await digitar($('[data-checklists-preenchidos] input[aria-label="Pesquisar checklists"]'), "kombi");
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-checklists-preenchidos]"))).toContain("Nenhum checklist encontrado");
+    expect(txt($("[data-checklists-preenchidos]"))).toContain("Nenhum resultado para “kombi”.Limpar filtros");
   });
 
   it("na ficha do veículo lista só os dele (sem a coluna Veículo) e avisa a ficha quando muda", async () => {
@@ -383,7 +383,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     const { ChecklistsPreenchidos } = await import("@/components/veiculos/checklists-preenchidos");
     respostas["GET /api/checklists"] = RECUSA;
     await montar(createElement(ChecklistsPreenchidos, { colaboradores: [] }), V([]));
-    expect(txt($("[data-erro-checklists]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-checklists]"))).toBe("Sem permissão para ver os checklists.O administrador da empresa libera o acesso em Configurações.");
   });
 });
 
@@ -638,7 +638,7 @@ describe("lista de veículos", () => {
     status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, checklistHoje: null, ...extra,
   });
   const FILTROS = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
   async function abrir(permissoes: Permissoes) {
     const { VeiculosListaClient } = await import("@/app/(dashboard)/veiculos/veiculos-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -650,11 +650,12 @@ describe("lista de veículos", () => {
   it("é a tabela da casa (colunas, ordenação) e, no celular, cartões — sem tabela própria", async () => {
     await abrir(V(["visualizar"]));
     expect($("[data-tabela-veiculos]")).toBeTruthy();
-    expect($$("[data-tabela-veiculos] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["placa", "ano"]);
+    expect($$("[data-tabela-veiculos] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["placa", "modelo", "marca", "tipo", "ano", "responsavel", "status"]);
     expect($("[data-colunas-menu]")).toBeTruthy();
     expect($$('[data-visao="mobile"] [data-veiculo-id]')).toHaveLength(2);
     expect(txt($('tr[data-veiculo-id="1"] [data-placa]'))).toBe("FRV1");
-    expect(txt($('tr[data-veiculo-id="1"] [data-marca-modelo]'))).toBe("Fiat Fiorino · Branco");
+    // Como no Field: marca e modelo em colunas próprias
+    expect([txt($('tr[data-veiculo-id="1"] [data-modelo]')), txt($('tr[data-veiculo-id="1"] [data-marca]'))]).toEqual(["Fiorino", "Fiat"]);
     const src = fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx");
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
   });
@@ -669,9 +670,9 @@ describe("lista de veículos", () => {
     expect($<HTMLAnchorElement>("[data-novo-veiculo]", topo)!.getAttribute("href")).toBe("/veiculos/novo");
     expect($("[data-atualizar-lista]")).toBeNull();
     expect($("[data-indicadores]")).toBeNull();
-    // Em uso sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
+    // Frota sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
-    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
+    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "disponiveis", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
     // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais ações
     expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
@@ -773,7 +774,7 @@ describe("visão de cartões: sem Inativar no cartão (como no Field, fica no to
       const veic = (id: string, extra: object = {}) => ({ id, placa: `FRV${id}`, marca: "Fiat", modelo: "Fiorino", ano: "2022", anoModelo: "2023", combustivel: "Flex", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro",
         status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: null, documento: null, revisao: null, checklistHoje: null, ...extra });
       const FV = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-      const RV = { ativos: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+      const RV = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
       await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["1", "2"], total: 2, children: createElement(VeiculosListaClient, { itens: [veic("1"), veic("2", { status: "INATIVO" })] as any, total: 2, filtros: FV as any, tipos: [], resumo: RV }) }),
         V(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();
@@ -820,7 +821,7 @@ describe("lista de colaboradores", () => {
   it("é a tabela da casa e, no celular, cartões — sem tabela própria", async () => {
     await abrir(E(["visualizar", "gerenciar"]));
     expect($("[data-tabela-colaboradores]")).toBeTruthy();
-    expect($$("[data-tabela-colaboradores] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["nome", "cargo"]);
+    expect($$("[data-tabela-colaboradores] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["nome", "cargo", "email", "status"]);
     expect($$('[data-visao="mobile"] [data-colaborador-id]')).toHaveLength(2);
     expect(fonte("app/(dashboard)/colaboradores/colaboradores-lista-client.tsx")).not.toMatch(/<table|<thead|ThOrd/);
   });
@@ -883,7 +884,7 @@ describe("formulário da equipe", () => {
     respostas["PUT /api/equipes/eqA"] = { status: 200, corpo: { id: "eqA" } };
     await clicar($("[data-salvar-equipe]"));
     expect(await toasts()).toEqual([["Equipe salva.", "sucesso"]]);
-    expect(nav.push).toHaveBeenCalledWith("/colaboradores?equipes=1"); // anotações 01/12 (C): volta para a gaveta Equipes
+    expect(nav.push).toHaveBeenCalledWith("/equipes"); // anotações 01/12 (C): volta para a gaveta Equipes
   });
 
   it("foto da equipe (anotação do Edione): salvar sem mexer não reenvia a foto; Excluir manda vazio para tirar", async () => {

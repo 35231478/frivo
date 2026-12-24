@@ -259,10 +259,11 @@ describe("andamento da proposta", () => {
     expect(marco(d, "ENVIADO").getAttribute("aria-current")).toBeNull();
     const ev = [...d.querySelectorAll("[data-evento]")];
     expect(ev.map((x) => x.getAttribute("data-evento"))).toEqual(["APROVADO", "ENVIADO_EMAIL"]);
-    expect(ev[0].textContent).toContain("Aprovado pelo cliente — Juliana Ramos");
-    expect(ev[0].textContent).toContain("04/10/2026 às 12:30 · cliente pelo link · IP 200.1.2.3");
-    expect(ev[1].textContent).toContain("Enviado por e-mail — compras@hsc.com.br");
-    expect(ev[1].textContent).toContain("· Ana");
+    expect(ev[0].textContent).toContain("Aprovado pelo cliente: Juliana Ramos");
+    expect(ev[0].textContent).toContain("04/10/2026 12:30");
+    expect(ev[0].querySelector("[data-quem]")?.textContent).toBe("Cliente, pelo linkIP 200.1.2.3");
+    expect(ev[1].textContent).toContain("Enviado por e-mail: compras@hsc.com.br");
+    expect(ev[1].querySelector("[data-quem]")?.textContent).toBe("Ana");
     expect(ev[1].textContent).not.toContain("IP");
     expect(d.querySelector("[data-etapa='APROVADO']")).toBeTruthy();
   });
@@ -288,6 +289,23 @@ describe("andamento da proposta", () => {
     expect(marco(d, "ENVIADO").getAttribute("aria-current")).toBe("step");
     expect(marco(d, "VISUALIZADO").className).toContain("border-dashed");
     expect(marco(d, "APROVADO").textContent).toContain("—");
+  });
+
+  it("histórico de alterações: quem mudou cada campo, com o antes e o depois, também nos eventos antigos", async () => {
+    const d = await html({ status: "RASCUNHO", criadoEm: "2026-10-01T12:00:00Z" }, [
+      { id: "e3", tipo: "CAMPOS", detalhe: "Validade\t10/11/2026\t30/11/2026\nDescrição\t\tInstalação no térreo", ip: null, criadoEm: "2026-10-04T15:30:00Z", usuario: { nome: "Ana" } },
+      { id: "e2", tipo: "VENDEDOR", detalhe: "Ana → Bruno. Motivo: férias", ip: null, criadoEm: "2026-10-03T15:30:00Z", usuario: { nome: "Carla" } },
+    ]);
+    const linhas = [...d.querySelectorAll("[data-evento]")].map((e) => [
+      e.querySelector("[data-quem]")!.textContent,
+      [...e.querySelectorAll("[data-mudanca]")].map((m) => [m.getAttribute("data-mudanca"), ...[...m.querySelectorAll("[data-valor-historico]")].map((v) => v.lastChild!.textContent)]),
+    ]);
+    expect(linhas).toEqual([
+      ["Ana", [["Validade", "10/11/2026", "30/11/2026"], ["Descrição", "—", "Instalação no térreo"]]],
+      ["Carla", [["Vendedor", "Ana", "Bruno"]]],
+    ]);
+    expect(d.querySelector("[data-motivo-historico]")?.textContent).toBe("Motivo: férias");
+    expect([...d.querySelectorAll("[data-cabecalho-historico] span")].filter((x) => !x.children.length).map((x) => x.textContent)).toEqual(["Data", "Quem", "O que mudou", "Antes", "Depois"]);
   });
 
   it("pílula da etapa com 'desde' (lista)", async () => {
@@ -316,8 +334,9 @@ describe("sino: respostas do cliente", () => {
     const session = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await renderizar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(Header as any, { session, avatarUrl: null }) }));
     const sino = $$("button").find((b) => b.querySelector("svg.lucide-bell"));
-    expect(sino?.textContent).toContain("3");
+    expect(sino?.getAttribute("aria-label")).toBe("Notificações, 3 pendências");
     await clicar(sino);
+    await clicar($$("[data-aba-sino=pendencias]")[0]);
   };
 
   it("quem vê orçamentos: atalho com o número, para a lista filtrada nas respostas novas", async () => {

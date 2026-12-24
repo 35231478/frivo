@@ -9,10 +9,12 @@
  *    contas fecham ao centavo.
  */
 
+import { round2 } from "@/lib/arredondar";
+
 export type TipoDesconto = "VALOR" | "PERCENTUAL";
 
-/** Centavos com o meio centavo para cima: 0,5 × 4,27 = 2,135 vale 2,14 (em ponto flutuante a conta dá 213,4999…) */
-export const round2 = (v: number) => Math.round(Number((v * 100).toFixed(6))) / 100;
+/** Centavos com o meio centavo para cima: 0,5 × 4,27 = 2,135 vale 2,14 (a conta é a de lib/arredondar) */
+export { round2 };
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
@@ -137,6 +139,32 @@ export function repartir(alvo: number, pesos: number[]): number[] {
     resto -= 1;
   }
   return base.map((c) => c / 100);
+}
+
+/**
+ * Reparte `alvo` entre as partes, proporcional aos pesos: cada uma no seu centavo e a diferença do arredondamento inteira
+ * na maior. É a regra do preço aprovado na cobrança (lib/faturamento/fatura): a OS e a fatura direta do orçamento dão as
+ * mesmas linhas.
+ */
+export function repartirNoMaior(alvo: number, pesos: number[]): number[] {
+  const alvoC = Math.round(alvo * 100);
+  const soma = pesos.reduce((s, p) => s + p, 0);
+  if (!pesos.length) return [];
+  const maior = pesos.reduce((m, p, i) => (p > pesos[m] ? i : m), 0);
+  const partes = pesos.map((p) => (soma > 0 ? Math.round((alvoC * p) / soma) : 0));
+  partes[maior] += alvoC - partes.reduce((s, c) => s + c, 0);
+  // Muitas linhas de centavos: a diferença não cabe na maior sem deixá-la negativa
+  if (partes[maior] < 0) return repartir(alvo, pesos);
+  return partes.map((c) => c / 100);
+}
+
+/** A linha como está gravada na fatura (o total aprovado pode diferir de quantidade × unitário por centavos) */
+export interface LinhaGravada { quantidade: number; valorUnitario: number; valorTotal: number }
+/** O total da linha da fatura: o gravado enquanto a quantidade e o unitário são os mesmos; mudou um deles, a conta nova */
+export function totalDaLinhaDaFatura(it: { quantidade: number; valorUnitario: number; gravada?: LinhaGravada | null }): number {
+  const g = it.gravada;
+  const igual = !!g && round2(Number(it.quantidade)) === round2(g.quantidade) && round2(Number(it.valorUnitario)) === round2(g.valorUnitario);
+  return igual ? g.valorTotal : totalDoUnitario(it.quantidade, it.valorUnitario);
 }
 
 export interface ItemCliente { quantidade: number; valorUnitario: number; valorTotal: number }

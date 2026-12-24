@@ -69,10 +69,10 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador", "Histórico"]]]);
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
-      ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Regras da OS", "Conferência e estoque do veículo", "Impressão da OS", "Envio do relatório", "Pendências técnicas", "Retorno programado"]],
-      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços"]],
+      ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Regras da OS", "Conferência e estoque", "Impressão da OS", "Envio do relatório", "Pendências técnicas", "Retorno programado"]],
+      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Unidades de medida", "Locais de estoque"]],
       ["Equipamentos e frota", false, ["Tipos de equipamento", "Conferir cadastro", "Checklists de veículo"]],
-      ["Avançado", true, ["Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Kits de material", "Categorias de produto"]],
+      ["Avançado", true, ["Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Kits de produtos", "Categorias de produto", "Marcas"]],
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
@@ -251,7 +251,7 @@ describe("menu lateral: Configurações é um item único, sem submenu", () => {
   it("em Configurações o item fica ativo e o menu continua no módulo (sem trocar para outro 'mundo')", async () => {
     const h = await menu(permissoesTotais(), "ADMIN", "/configuracoes");
     expect(h).toMatch(/aria-current="page"[^>]*data-acao="rodape-configuracoes"|data-acao="rodape-configuracoes"[^>]*aria-current="page"/);
-    expect(h).toContain(">Painel<"); // o menu do módulo continua (não vira um menu de configurações)
+    expect(h).toContain(">Início<"); // o menu do módulo continua (não vira um menu de configurações)
   });
 
   it("quem não pode ver nenhuma configuração não vê o item", async () => {

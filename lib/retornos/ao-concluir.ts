@@ -73,7 +73,7 @@ export async function ofertaAoConcluir(empresaId: string, osId: string, atividad
 /** Confere a escolha antes de gravar a conclusão: data não passada, cliente sem contrato, OS sem retorno combinado */
 export async function conferirAoConcluir(empresaId: string, osId: string, p: ProximaManutencao, hoje = hojeISO()): Promise<Falha | { ok: true; dataPrevista: string }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { clienteId: true } });
-  if (!os) return falha(404, "OS não encontrada.");
+  if (!os) return falha(404, "OS não encontrada. Atualize a página.");
   const dataPrevista = dataDaEscolha(p, hoje);
   if (dataPrevista < hoje) return falha(400, MSG_DATA_PASSADA);
   if (await clienteTemContratoAtivo(empresaId, os.clienteId)) return falha(409, MSG_CLIENTE_COM_CONTRATO);
@@ -89,11 +89,15 @@ export async function combinarAoConcluir(
   const c = await conferirAoConcluir(empresaId, osId, p, hoje);
   if (!c.ok) return c;
   const os = await daOs(empresaId, osId);
-  if (!os) return falha(404, "OS não encontrada.");
+  if (!os) return falha(404, "OS não encontrada. Atualize a página.");
   const atividade = os.atividades.find((a) => a.id === atividadeId);
   const equipamentos = await atendidos(empresaId, os);
   const valor = (await valoresDasOs([osId])).get(osId) ?? 0;
-  const r = await prisma.retornoProgramado.create({
+  const r = await prisma.$transaction(async (tx) => {
+    // Um retorno por OS, mesmo com o Concluir enviado duas vezes
+    await tx.$queryRaw`SELECT "id" FROM "ordens_servico" WHERE "id" = ${osId} FOR UPDATE`;
+    if (await tx.retornoProgramado.count({ where: { empresaId, osOrigemId: osId } })) return null;
+    return tx.retornoProgramado.create({
     data: {
       empresaId, clienteId: os.clienteId, unidadeId: os.unidadeId, tipoOsId: atividade?.tipoOsId ?? null,
       dataPrevista: new Date(`${c.dataPrevista}T00:00:00.000Z`), valorEstimado: valor > 0 ? valor : null,
@@ -101,6 +105,8 @@ export async function combinarAoConcluir(
       equipamentos: { create: equipamentos.map((e) => ({ equipamentoId: e.id })) },
     },
     select: { id: true },
+    });
   });
+  if (!r) return falha(409, MSG_RETORNO_JA_COMBINADO);
   return { ok: true, id: r.id, dataPrevista: c.dataPrevista };
 }

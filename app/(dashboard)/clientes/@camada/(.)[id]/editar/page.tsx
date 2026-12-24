@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
 import EditarClientePage from "../../../[id]/editar/page";
-import { PainelSobreLista, SobreLista } from "@/components/listagem/painel-sobre-lista";
+import { PaginaFixaNoLugarDaLista } from "@/components/listagem/painel-sobre-lista";
 
-export const metadata: Metadata = { title: "Editar cliente" };
+export const metadata: Metadata = { title: "Editar cadastro" };
 
-/** "Editar" no painel do cliente: a edição abre no mesmo painel, com a lista por baixo; salvar volta à ficha no painel */
+/** "Editar" pela lista ou pela ficha: a mesma tela cheia do cadastro novo (23/12, como no Conta Azul); salvar volta para onde a pessoa estava */
 export default function EditarClienteSobreListaPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; perfil?: string }> }) {
-  return (
-    <SobreLista>
-      <PainelSobreLista titulo="Editar cliente" rotaLista="/clientes">
-        <EditarClientePage {...props} />
-      </PainelSobreLista>
-    </SobreLista>
-  );
+  return <PaginaFixaNoLugarDaLista><EditarClientePage {...props} /></PaginaFixaNoLugarDaLista>;
 }

@@ -4,7 +4,7 @@
  * aparelho = history.back(), que dispara o popstate como no celular):
  *  - modal, gaveta, modal dentro da gaveta, confirmação, dica (ⓘ), menu de ações, foto ampliada, câmera em sequência,
  *    câmera rápida e assinatura em tela cheia: o voltar fecha SÓ a camada de cima e o endereço/vista não mudam;
- *  - com alteração não salva dentro da camada, pergunta ("Sair sem salvar?"); voltar de novo com a pergunta = continuar;
+ *  - com alteração não salva dentro da camada, pergunta ("Descartar edições?"); voltar de novo com a pergunta = continuar;
  *  - fechar pelo X tira a entrada do histórico sem mexer na vista; trocar de vista logo depois não é desfeito;
  *  - na raiz (Meu dia): o 1º voltar avisa "Toque em voltar de novo para sair do app"; o 2º, em até 2,5 s, sai; depois
  *    de 2,5 s, avisa de novo; abrir o app direto numa OS: voltar cai no Meu dia, não fora do app;
@@ -283,7 +283,7 @@ describe("T1 (19): 'Meu dia' de qualquer tela, o gesto de voltar, a posição da
     // a entrada da OS voltou para o topo (e, por cima, a da pergunta) e a tela continua na OS
     expect(h.url).toMatch(/\/tecnico\?ver=os&a=a1$/);
     expect($("[data-vista-atual]")!.getAttribute("data-vista-atual")).toContain("\"a\":\"a1\"");
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     await clicar($("[data-confirmar-sim]"));
     await esperar();
     expect(h.url).toBe("/tecnico");
@@ -345,13 +345,13 @@ describe("D15 — o voltar fecha só a camada de cima", () => {
     expect(h.i).toBe(0);
   });
 
-  it("ALTERAÇÃO NÃO SALVA: o voltar pergunta; voltar de novo = continuar; 'Sair sem salvar' fecha", async () => {
+  it("ALTERAÇÃO NÃO SALVA: o voltar pergunta; voltar de novo = continuar; 'Descartar edições' fecha", async () => {
     await montar(createElement(Tela));
     await clicar($("[data-abrir-modal]"));
     await digitar($<HTMLInputElement>("[data-campo]"), "3");
     await voltar();
     expect($("[data-modal]")).toBeTruthy();
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     expect(h.i).toBe(1); // a entrada do modal voltou: o próximo voltar ainda é dele
     await voltar(); // com a pergunta na tela: continuar editando
     expect($("[data-confirmacao]")).toBeNull();
@@ -534,5 +534,66 @@ describe("D15 — a raiz do app nunca sai sem querer", () => {
     expect(h.entradas.map((e) => e.url)).toEqual(["/tecnico", "/tecnico", "/tecnico?ver=os&a=a1"]);
     await voltar();
     expect([h.url, h.saiu]).toEqual(["/tecnico", false]);
+  });
+});
+
+/** Primeira vez (23/12): "Mais ações › Lançar despesa": a folha do menu e a janela aberta por ela fecham no MESMO toque */
+describe("D15 — duas camadas que fecham juntas não deixam entrada sobrando no histórico", () => {
+  const vista = () => { h.pushState({ frivoDe: "/tecnico", frivoPilha: ["/tecnico"] }, "", "/tecnico?ver=os&a=x"); };
+  const abrir = async (n: number) => {
+    const soltar: (() => void)[] = [];
+    for (let k = 0; k < n; k++) { soltar.push(camadas.registrarVoltar({ fechar: () => {} })); await esperar(); }
+    return soltar;
+  };
+
+  for (const alvoNaChamada of [false, true]) {
+    for (const [nome, ordem] of [["a de baixo primeiro", [0, 1]], ["a de cima primeiro", [1, 0]]] as const) {
+      it(`${nome}${alvoNaChamada ? " (Chrome)" : ""}: o histórico volta para a vista`, async () => {
+        h.alvoNaChamada = alvoNaChamada;
+        vista();
+        const s = await abrir(2);
+        expect(h.i).toBe(3);
+        for (const k of ordem) s[k]();
+        await esperar();
+        expect(h.i).toBe(1);
+        expect(h.state.frivoVoltar).toBeUndefined();
+      });
+    }
+  }
+
+  it("três de uma vez (menu, despesa e câmera): volta para a vista", async () => {
+    vista();
+    const s = await abrir(3);
+    s.forEach((f) => f());
+    await esperar(10);
+    expect(h.i).toBe(1);
+  });
+
+  it("fechar só a de baixo: quando a de cima fecha pelo voltar, a entrada morta sai junto", async () => {
+    vista();
+    const [baixo] = await abrir(2);
+    baixo();
+    await esperar();
+    await voltar();
+    expect(h.i).toBe(1);
+  });
+
+  it("trocar de vista logo depois espera o histórico ficar livre", async () => {
+    vista();
+    const s = await abrir(2);
+    s.forEach((f) => f());
+    let em = -1;
+    camadas.quandoHistoricoLivre(() => { em = h.i; });
+    await esperar();
+    expect(em).toBe(1);
+  });
+
+  it("uma janela que continua aberta não perde a entrada dela", async () => {
+    vista();
+    const s = await abrir(3);
+    s[2]();
+    await esperar();
+    expect(h.i).toBe(3);
+    expect(camadas.camadasNoVoltar()).toBe(2);
   });
 });

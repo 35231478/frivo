@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, MSG_MOTIVO, ROTULO_ESTADO_PENDENCIA, ROTULO_FILTRO_ORCAMENTO,
   WHERE_OS_ORCAMENTO_A_FAZER, camposDoPedidoDoTecnico, descricaoDosEquipamentos, dispensaSchema, estadoDaPendencia, pedeOrcamento,
-  pedidoDoTecnicoSchema, percentual, textoDaOrigem, textoDoPrazo, textoPedeOrcamento, whereAtividadePedeOrcamento,
+  pedidoDoTecnicoSchema, textoDaOrigem, textoDoPrazo, textoPedeOrcamento,
 } from "@/lib/orcamentos/pendencia";
 import { fimDoDiaUtil, JORNADA_PADRAO, type Jornada } from "@/lib/atendimento/prazo";
 import { escopoDoSino } from "@/lib/alertas/sino";
@@ -41,15 +41,6 @@ describe("quem pede orçamento ao concluir", () => {
     expect(textoPedeOrcamento({ pedirOrcamento: null })).toBe("Não pede");
   });
 
-  it("no banco: o técnico marcou ou o tipo marcado Sim (atividade cancelada fora)", () => {
-    expect(whereAtividadePedeOrcamento()).toEqual({
-      status: { not: "CANCELADA" },
-      OR: [
-        { precisaOrcamento: true },
-        { tipoOs: { pedirOrcamento: true } },
-      ],
-    });
-  });
 });
 
 describe("o prazo: dias úteis no horário comercial da empresa", () => {
@@ -113,12 +104,6 @@ describe("a situação da pendência", () => {
     expect(descricaoDosEquipamentos("OS-2027-0042", [{ titulo: "Split Sala 1", detalhe: "Daikin · TAG 12" }, { titulo: "Cassete Recepção", detalhe: null }]))
       .toBe("Equipamentos da OS-2027-0042:\n- Split Sala 1 (Daikin · TAG 12)\n- Cassete Recepção");
     expect(descricaoDosEquipamentos("OS-1", [])).toBeNull();
-  });
-
-  it("o indicador: percentual sobre as vistorias concluídas (sem base, nada)", () => {
-    expect(percentual(2, 3)).toBe("67%");
-    expect(percentual(0, 5)).toBe("0%");
-    expect(percentual(1, 0)).toBeNull();
   });
 });
 
