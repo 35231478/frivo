@@ -108,6 +108,14 @@ describe.skipIf(!URL_PG)("Relatórios › Veículos: o custo por veículo (Postg
     expect([p.aprovar, p.semConta]).toEqual([{ quantas: 1, valor: 71.4 }, { quantas: 2, valor: 140 }]);
   });
 
+  it("o veículo gravado na despesa vale mais que o da atividade, o do checklist e o padrão", async () => {
+    const placas = async () => Object.fromEntries((await lista()).linhas.map((l: any) => [l.id, l.placa]));
+    expect(await placas()).toMatchObject({ g1: "FIC1A01", g3: "FIC1A02", g4: "FIC1A02" });
+    const gravar = (veiculoId: string | null) => prisma.despesaCampo.updateMany({ where: { id: { in: ["g1", "g3", "g4"] } }, data: { veiculoId } });
+    await gravar("v3");
+    try { expect(await placas()).toMatchObject({ g1: "FIC1A03", g3: "FIC1A03", g4: "FIC1A03" }); } finally { await gravar(null); }
+  });
+
   it("todo valor é o total da lista que ele abre", async () => {
     const p = (await custo.painelCustos(ctx(), null))!;
     const todos = await lista();
