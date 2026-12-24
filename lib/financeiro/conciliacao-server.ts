@@ -14,7 +14,7 @@
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
 import { semAcento } from "@/lib/listagem";
-import { lotesDeIds } from "@/lib/lotes-ids";
+import { emLotesDeIds, lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
@@ -39,7 +39,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
-import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
+import { lerOfx, MAX_BYTES_OFX, MSG_OFX, separarCodigoRepetido, textoDoOfx } from "@/lib/financeiro/ofx";
 import {
   avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
   automacoesEmOrdem, paresSugeridos, PREFERENCIAS_AUTOMATICA_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
@@ -101,7 +101,7 @@ export interface ResultadoImportacao {
 }
 
 /**
- * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo; a que
+ * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador, data e valor) não entra de novo; a que
  * veio com outro identificador, mas com a mesma data, descrição e valor de uma linha de outra importação, entra já
  * arquivada (lib/financeiro/conciliacao-automatica, linhasRepetidas), e volta pelo Restaurar.
  */
@@ -112,9 +112,9 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
   if (!leitura.ok) return falha(400, leitura.erro);
-  const { linhas, inicio, fim, saldo } = leitura.extrato;
-  if (!linhas.length) return falha(400, MSG_OFX.vazio);
-  const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
+  const { inicio, fim, saldo } = leitura.extrato;
+  if (!leitura.extrato.linhas.length) return falha(400, MSG_OFX.vazio);
+  const de = inicio ?? leitura.extrato.linhas[0].data, ate = fim ?? leitura.extrato.linhas.at(-1)!.data;
   const r = await db.$transaction(async (tx) => {
     const imp = await tx.extratoImportacao.create({
       data: {
@@ -125,6 +125,14 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       },
       select: { id: true },
     });
+    // Duas importações da mesma conta ao mesmo tempo entram em fila: a segunda já vê as linhas da primeira
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extrato:${conta.id}`}))`;
+    // O banco que recomeça a contagem a cada arquivo usa o mesmo identificador em linhas diferentes: elas ganham outro
+    const doBanco = leitura.extrato.linhas;
+    const comOId = (await emLotesDeIds(doBanco.map((l) => l.idBanco), (idBanco) => tx.extratoItem.findMany({
+      where: { empresaId: p.empresaId, contaBancariaId: conta.id, idBanco: { in: idBanco } }, select: { idBanco: true, data: true, valor: true },
+    }))).map((i) => ({ idBanco: i.idBanco, data: chaveDiaCivil(i.data), valor: Number(i.valor) }));
+    const linhas = separarCodigoRepetido(doBanco, comOId);
     // As que a conta já tinha nesses dias, fora as que vieram agora com o mesmo identificador (lidas antes de gravar)
     const ids = new Set(linhas.map((l) => l.idBanco));
     const existentes = (await tx.extratoItem.findMany({
