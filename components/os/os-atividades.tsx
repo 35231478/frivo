@@ -17,6 +17,7 @@ import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
+import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
@@ -589,6 +590,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               />
             </FormField>
           </FormGrid>
+          {editando && <AvisoTrocaTipo osId={osId} atividadeId={editando.id} trocou={formEdicao.tipoOsId !== (editando.tipoOs?.id ?? editando.tipoOsId ?? "")} />}
           {atividadeSemExecutor(editando) && (
             <p data-aviso-sem-executor className="flex items-start gap-1.5 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Atividade antiga sem executor: para salvar, escolha a equipe ou os colaboradores.
