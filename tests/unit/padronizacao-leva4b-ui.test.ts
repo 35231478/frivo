@@ -1075,13 +1075,13 @@ describe("montador de equipes e app do colaborador", () => {
     await abrir(E(["visualizar", "gerenciar"]), true);
     expect($("[data-somente-leitura]")).toBeNull();
     // muda o nome da equipe para haver o que salvar
-    await digitar($('[data-montador] input[value="Alfa"]'), "Alfa Norte");
+    await digitar($('[data-montador] [data-nome-equipe="eqA"]'), "Alfa Norte");
     await clicar(salvarComposicao());
     expect(gravacoes()).toHaveLength(1);
     expect(gravacoes()[0].corpo.equipes[0]).toMatchObject({ id: "eqA", nome: "Alfa Norte", liderId: "t1", membroIds: ["t1"] });
     expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
     expect(txt($("[data-status-montador]"))).toContain("Sem permissão para esta ação");
-    expect($<HTMLInputElement>('[data-montador] input[value="Alfa Norte"]')).toBeTruthy();
+    expect($<HTMLTextAreaElement>('[data-montador] [data-nome-equipe="eqA"]')?.value).toBe("Alfa Norte");
     expect(nav.refresh).not.toHaveBeenCalled();
 
     respostas["POST /api/equipes/montador"] = { status: 200, corpo: { criadas: {} } };
