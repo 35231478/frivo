@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
 import { escopoDoLocal } from "@/lib/portal/escopo-local";
@@ -96,12 +97,13 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
       )}
 
       <PortalSecao titulo="Próximas visitas" apoio={proximas.length || undefined} corpo="lista" data-agenda-proximas>
-        {proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita agendada." /> : proximas.map((o) => linha(o, <span className="font-medium text-ink tabular-nums">{formatarData(o.previsaoConclusao)}</span>))}
+        {proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita agendada." texto="A visita aparece aqui quando a data for marcada."
+          acao={exigePermissao(sessao, "abrirChamados") ? <Link href={`/portal/chamados/novo${local ? `?local=${local}` : ""}`} className="btn-secondary">Abrir chamado</Link> : undefined} /> : proximas.map((o) => linha(o, <span className="font-medium text-ink tabular-nums">{formatarData(o.previsaoConclusao)}</span>))}
         {proximas.length >= LIMITE_PROXIMAS && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_PROXIMAS} próximas.</p>}
       </PortalSecao>
 
       <PortalSecao titulo="Visitas realizadas" corpo="lista" data-agenda-realizadas>
-        {historico.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita registrada." /> : historico.map((o) => linha(o, <span className="text-xs text-ink-muted tabular-nums">{formatarDataHora(o.dataConclusao)}</span>))}
+        {historico.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita registrada." texto="Cada visita concluída fica guardada aqui." /> : historico.map((o) => linha(o, <span className="text-xs text-ink-muted tabular-nums">{formatarDataHora(o.dataConclusao)}</span>))}
         {historico.length >= LIMITE_HISTORICO && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_HISTORICO} últimas. As anteriores estão em Chamados, aba Concluídos.</p>}
       </PortalSecao>
     </div>

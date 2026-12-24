@@ -95,7 +95,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
-        {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} /> : relatorios.map((r) => {
+        {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} texto="O relatório de cada serviço concluído aparece aqui." /> : relatorios.map((r) => {
           const os = r.ordemServico;
           // PC-16: o título é o serviço (o mesmo dos Chamados); o número, o local e o dia ficam de apoio, sem "·"
           const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
@@ -135,7 +135,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         )}
 
         <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
-          {contratos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contrato disponível." /> : contratos.map((c) => (
+          {contratos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contrato disponível." texto="O contrato de manutenção aparece aqui quando houver." /> : contratos.map((c) => (
             <PortalLinha key={c.id} principal={`Contrato ${c.numero}`} apoio={`Vigência ${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`}
               href={c.documento || undefined} externo data-status-contrato={c.status}
               direita={<>

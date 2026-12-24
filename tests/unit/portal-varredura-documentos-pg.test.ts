@@ -168,4 +168,18 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(norte).toContain("OS-203");
     for (const n of ["OS-204", "OS-205", "OS-202"]) expect(norte).not.toContain(n);
   });
+
+  it("cliente novo, sem nada: cada tela diz o que vai aparecer, e a Agenda oferece Abrir chamado só a quem pode", async () => {
+    await prisma.cliente.create({ data: { id: "c9", empresaId: "e1", nome: "Padaria nova", cpfCnpj: "11222333000343" } });
+    const novo = (permissoes: Record<string, boolean>) => { sessao.portal = { user: { id: "ct9", empresaId: "e1", clienteId: "c9", email: null, permissoes } }; };
+    novo(TUDO);
+    const docs = await documentos();
+    expect(docs).toContain("O relatório de cada serviço concluído aparece aqui.");
+    expect(docs).toContain("O contrato de manutenção aparece aqui quando houver.");
+    const vazia = await agenda();
+    expect(vazia).toContain("A visita aparece aqui quando a data for marcada.");
+    expect(vazia).toContain('href="/portal/chamados/novo"');
+    novo({ ...TUDO, abrirChamados: false });
+    expect(await agenda()).not.toContain('href="/portal/chamados/novo"');
+  });
 });
