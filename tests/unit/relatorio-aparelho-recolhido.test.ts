@@ -10,7 +10,7 @@ import { montarRelatorioOs, type AtividadeParaBlocos, type OsParaRelatorio } fro
 import { CONFIG_RELATORIO_PADRAO } from "@/lib/relatorio-os/config";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { createRoot, type Root } from "react-dom/client";
-import { AparelhoRecolhivel } from "@/components/relatorio/aparelho-recolhivel";
+import { AparelhoRecolhivel, FotosRecolhiveis } from "@/components/relatorio/aparelho-recolhivel";
 import { conteudoDoBloco } from "@/lib/relatorio-os/bloco-na-tela";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,6 +42,25 @@ describe("equipamento recolhido na tela", () => {
     expect(n(h, "Ver 5 itens")).toBeGreaterThanOrEqual(16);
     const parado = h.slice(h.indexOf('id="equipamento-eq18"'));
     expect(parado.slice(0, parado.indexOf("resposta 5"))).not.toContain("hidden print:block");
+  });
+
+  it("em atenção: o formulário e as observações à vista; só as fotos no botão, com a contagem", () => {
+    const o = grande(); const comFotos = montarRelatorioOs(o, null);
+    comFotos.secoes[0].equipamentos.forEach((b) => { b.fotos = [1, 2, 3].map((i) => ({ url: `/f/${b.id}-${i}.jpg`, legenda: "" })); });
+    const html = (recolher: boolean) => renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: comFotos, config: CONFIG_RELATORIO_PADRAO, recolher }));
+    const h = html(true);
+    expect(n(h, 'data-fotos-recolhiveis="fechado"')).toBe(2);
+    const parado = h.slice(h.indexOf('id="equipamento-eq18"'));
+    const [antes, depois] = [parado.slice(0, parado.indexOf("data-fotos-recolhiveis")), parado.slice(parado.indexOf("data-fotos-recolhiveis"))];
+    expect(antes).toContain("resposta 5");
+    expect(antes).not.toContain("hidden print:block");
+    expect(depois).toMatch(/aria-label="Ver 3 fotos: Sala 18"/);
+    expect(depois).toMatch(/hidden print:block" data-fotos-conteudo/);
+    expect(depois).toContain("/f/eq18-3.jpg");
+    expect(html(false)).not.toContain("data-fotos-recolhiveis");
+    // OS com um equipamento só: como antes, com as fotos à vista
+    const um = montarRelatorioOs(os([atividade("1", [{ n: 1, sit: "PARADO" }])]), null); um.secoes[0].equipamentos[0].fotos = [{ url: "/f/a.jpg", legenda: "" }];
+    expect(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: um, config: CONFIG_RELATORIO_PADRAO, recolher: true }))).not.toContain("data-fotos-recolhiveis");
   });
 
   it("o recolhido sai inteiro no papel: escondido só na tela, e o botão só na tela", () => {
@@ -97,6 +116,17 @@ describe("abrir e recolher", () => {
     expect([estado(), botao().getAttribute("aria-expanded"), botao().textContent]).toEqual(["aberto", "true", "Recolher"]);
     act(() => botao().click());
     expect(estado()).toBe("fechado");
+  });
+
+  it("as fotos abrem e fecham no botão delas", () => {
+    document.body.innerHTML = '<div id="raiz"></div>'; raiz = createRoot(document.getElementById("raiz")!);
+    act(() => raiz!.render(createElement(FotosRecolhiveis, { abrir: "Ver 3 fotos", fechar: "Recolher", nome: "Sala A" } as never, "fotos")));
+    const b = () => document.querySelector<HTMLButtonElement>("[data-fotos-botao]")!, c = () => document.querySelector("[data-fotos-conteudo]")!.className;
+    expect([b().textContent, c()]).toEqual(["Ver 3 fotos", "hidden print:block"]);
+    act(() => b().click());
+    expect([b().textContent, b().getAttribute("aria-expanded"), c()]).toEqual(["Recolher", "true", ""]);
+    act(() => b().click());
+    expect(b().textContent).toBe("Ver 3 fotos");
   });
 
   it("no toque do índice, também na segunda vez", () => {

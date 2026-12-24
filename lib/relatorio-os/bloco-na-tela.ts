@@ -2,7 +2,7 @@
  * O bloco de cada equipamento NA TELA do relatório da OS (24/12, OS com 18 equipamentos: mais de 40 telas no celular).
  * Puro. O conteúdo é sempre o mesmo e a impressão e o PDF saem inteiros; aqui só se decide o que vem aberto:
  *  - OS com mais de um equipamento: o Normal vem recolhido, com a contagem de itens e fotos no botão; Atenção e Parado
- *    vêm abertos por inteiro (o item fora do normal não pode ficar atrás de um botão);
+ *    vêm com o formulário e as observações abertos e só as fotos atrás do botão ("Ver 16 fotos");
  *  - OS com um equipamento só: como antes (o começo do formulário, o resto no "Ver mais" e as fotos), inteiro quando há
  *    algo fora do normal.
  */
@@ -11,13 +11,15 @@ import { comDefeito } from "@/lib/relatorio-os/situacao";
 import type { BlocoEquipamento, SecaoAtividadeRelatorio } from "@/lib/relatorio-os/dados";
 import type { IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
-export type ModoDoBloco = "recolhido" | "verMais" | "aberto";
+export type ModoDoBloco = "recolhido" | "fotosRecolhidas" | "verMais" | "aberto";
 type Secoes = readonly Pick<SecaoAtividadeRelatorio, "numero" | "equipamentos">[];
 
 /** `recolher`: a página é de leitura na tela (a de impressão manda false: tudo aberto) */
 export function modoDoBloco(b: BlocoEquipamento, secoes: Secoes, recolher: boolean): ModoDoBloco {
-  if (!recolher || comDefeito(situacaoDoBloco(b))) return "aberto";
-  return secoes.reduce((n, s) => n + s.equipamentos.length, 0) > 1 ? "recolhido" : "verMais";
+  if (!recolher) return "aberto";
+  const varios = secoes.reduce((n, s) => n + s.equipamentos.length, 0) > 1;
+  if (comDefeito(situacaoDoBloco(b))) return varios ? "fotosRecolhidas" : "aberto";
+  return varios ? "recolhido" : "verMais";
 }
 
 /**
