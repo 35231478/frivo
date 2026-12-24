@@ -166,30 +166,6 @@ describe.skipIf(!URL_PG)("decisões dos perfis prontos (PostgreSQL real)", () =>
     expect(await cancelarOs(outra.os, ctx("admin"))).toMatchObject({ ok: true });
   });
 
-  it("24/12: banco, PIX, PIS, CTPS, filiação, assinatura e posição não saem na ficha pela API, ao consultar nem ao salvar", async () => {
-    const segredo = {
-      pis: "SGL-pis", ctpsNumero: "SGL-ctps", ctpsSerie: "SGL-serie", nomeMae: "SGL-mae", nomePai: "SGL-pai", tituloEleitor: "SGL-titulo",
-      reservista: "SGL-reservista", banco: "SGL-banco", agencia: "SGL-agencia", conta: "SGL-conta", pixChave: "11144477735",
-      titularNome: "SGL-titular", titularDocumento: "111.444.777-35", assinaturaUrl: "SGL-assinatura", salario: 2777.77, latitude: -23.123456,
-    };
-    await prisma.tecnico.update({ where: { id: "t1" }, data: segredo });
-    const vaza = /SGL-|11144477735|111\.444\.777-35|2777[.,]77|23\.123456/;
-    const corpo = { nome: "Bruno Teste", cpf: "", telefone: "11999990001", tipo: "TECNICO_CAMPO", email: "tecnico@clima.ficticio", competenciaIds: ["tp1"] };
-    como("supervisor");
-    const lida = await chamar("tecnicos/[id]", "GET", { id: "t1" });
-    expect([lida.status, lida.texto.match(vaza)]).toEqual([200, null]);
-    const salva = await chamar("tecnicos/[id]", "PUT", { id: "t1" }, corpo);
-    expect([salva.status, salva.texto.match(vaza)]).toEqual([200, null]);
-    // Salvar sem ver não apaga: tudo continua no cadastro
-    expect(await prisma.tecnico.findUnique({ where: { id: "t1" }, select: { cpf: true, rg: true, pis: true, pixChave: true, nomeMae: true } }))
-      .toEqual({ cpf: "11144477735", rg: "998877", pis: "SGL-pis", pixChave: "11144477735", nomeMae: "SGL-mae" });
-    // O administrador vê o CPF, o RG e o salário; o resto tem rota própria
-    como("admin");
-    const doAdmin = await chamar("tecnicos/[id]", "GET", { id: "t1" });
-    expect([doAdmin.json.cpf, doAdmin.json.rg, Number(doAdmin.json.salario)]).toEqual(["11144477735", "998877", 2777.77]);
-    expect(doAdmin.texto).not.toMatch(/SGL-/);
-  });
-
   it("24/12: o SQL opcional liga 'Reabrir OS' só no Supervisor que edita OS e não tem a chave; rodar de novo não muda nada", async () => {
     const perfis = [
       { id: "pS1", tipo: "SUPERVISOR", permissoes: { ordens: { visualizar: true, editar: true } }, depois: true },

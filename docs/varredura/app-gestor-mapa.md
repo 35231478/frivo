@@ -459,7 +459,7 @@ Prints em 390: `docs/prints/app-gestor-celular/60-` a `66-`.
 |---|---|---|---|
 | Reabrir OS concluída não existia para o Supervisor | OS, Mais opções | permissão "Reabrir OS" no perfil padrão | corrigido |
 | Despesa de campo sem quem aprovasse na equipe | sino, Despesas de campo, OS | permissão nova "Aprovar despesas de campo", sem o resto do financeiro | corrigido |
-| PIX, banco, PIS, CTPS e filiação na resposta da API | ficha do colaborador | só para quem vê dados pessoais | corrigido |
+| PIX, banco, PIS, CTPS e filiação na resposta da API | ficha do colaborador | corrigido no #1770, que atende também o Supervisor | corrigido no #1770 |
 | Volta "Relatórios" caía em "sem permissão" | Giro ABC e Movimentações do estoque | leva à lista de relatórios que o perfil abre | corrigido |
 | Exportar para o Excel respondia 403 | Colaboradores, Mais ações | some para quem não vê CPF, RG e documentos | corrigido |
 | Lista de categorias vazia ao aprovar | Despesas de campo | some para quem não vê o financeiro | corrigido |
@@ -467,4 +467,4 @@ Prints em 390: `docs/prints/app-gestor-celular/60-` a `66-`.
 Prints em 390: `docs/prints/app-gestor-celular/67-` e `68-`.
 
 Conferido como Supervisor em 390: 124 telas, 1.087 cliques e 490 links, sem nenhuma resposta "sem permissão" depois das duas
-últimas correções. Pela API, 1.972 leituras sem CPF, RG, documento, PIX nem conta bancária de colaborador.
+últimas correções. Pela API, 1.972 leituras sem CPF, RG nem documento de colaborador, e com a correção do #1770 também sem PIX e conta bancária.
