@@ -105,11 +105,11 @@ export interface DadosDocumento {
   };
   /** `endereco` (numa linha) e `contato` (telefone e e-mail): o proprietário, locatário ou preposto da Portaria 3.523, Anexo I, item 2 */
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null; endereco?: string | null; contato?: string | null };
-  unidade: { id?: string; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  unidade: { id?: string; contatoResponsavel?: { nome: string; cargo?: string | null; ativo: boolean } | null; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
   /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
   locais?: DadosDocumento["unidade"][];
   /** Só um dos locais do plano (lib/pmoc-local); ausente = o plano inteiro */
-  recorte?: { local: string; total: number };
+  recorte?: { local: string; n: number; total: number };
   equipamentos: EquipamentoDoDocumento[];
   /** O que saiu do plano e tem manutenção registrada nele: continua no registro com a TAG e o nome */
   retirados?: EquipamentoDoDocumento[];
@@ -244,6 +244,8 @@ export interface ModeloDocumento {
   cumprimento: CumprimentoDoc | null;
   /** A assinatura do cliente no sistema (ausente = só a linha em branco para assinar no papel) */
   assinaturaCliente?: AssinaturaClienteDoc;
+  /** O responsável pelo local, no documento de um local só */
+  responsavelLocal?: string;
   geradoEm: string;
   nomeArquivo: string;
 }
@@ -395,7 +397,13 @@ const aplicaSe = (item: ItemCronograma, nomes: ItemDoDocumento | undefined) =>
   item.equipamentoId ? nomes?.equipamentoRotulo || "Um equipamento" : item.tipoEquipamentoId ? nomes?.tipoEquipamentoNome || "Um tipo de equipamento" : "Todos os equipamentos";
 
 /** "Unidade Norte, 1 dos 5 locais do plano" (vazio = o plano inteiro) */
-export const campoDoRecorte = (d: Pick<DadosDocumento, "recorte">): CampoDoc[] => (d.recorte ? [{ rotulo: "Abrangência", valor: `${d.recorte.local}, 1 dos ${d.recorte.total} locais do plano` }] : []);
+export const campoDoRecorte = (d: Pick<DadosDocumento, "recorte">): CampoDoc[] => (d.recorte ? [{ rotulo: "Abrangência", valor: `${d.recorte.local}, ${d.recorte.n} dos ${d.recorte.total} locais do plano` }] : []);
+/** O responsável pelo local (cadastro do local), no documento de um local só: na identificação e na linha de assinatura */
+export function responsavelDoLocal(d: Pick<DadosDocumento, "recorte" | "unidade">): string {
+  const c = d.recorte?.n === 1 ? d.unidade.contatoResponsavel : null;
+  return c?.ativo ? [txt(c.nome), txt(c.cargo)].filter(Boolean).join(" · ") : "";
+}
+const campoDoResponsavel = (d: Pick<DadosDocumento, "recorte" | "unidade">): CampoDoc[] => { const valor = responsavelDoLocal(d); return valor ? [{ rotulo: "Responsável pelo local", valor }] : []; };
 /** O nome do plano no arquivo, com o local quando é o documento dele */
 export const nomeComLocal = (d: Pick<DadosDocumento, "pmoc" | "recorte">) => (d.recorte ? `${d.pmoc.nome} - ${d.recorte.local}` : d.pmoc.nome);
 
@@ -661,7 +669,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
         ...camposDoCliente(d),
-        ...camposDoLocal(d),
+        ...camposDoLocal(d), ...campoDoResponsavel(d),
         ...telefoneDosLocais(d),
       ] },
       { grupo: "Plano", campos: [
@@ -691,6 +699,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
     ...(d.assinaturaCliente ? { assinaturaCliente: assinaturaNoDocumento(d.assinaturaCliente) } : {}),
+    ...(responsavelDoLocal(d) ? { responsavelLocal: responsavelDoLocal(d) } : {}),
     laudos: linhasDosLaudos(d),
     ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),

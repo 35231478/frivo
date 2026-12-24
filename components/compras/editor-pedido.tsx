@@ -3,6 +3,7 @@
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -145,14 +146,17 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
     });
   }
 
+  /** O erro leva o foco ao campo dele */
+  const falha = (texto: string, id: string) => { setErro(texto); document.getElementById(id)?.focus(); };
+
   async function salvar() {
     setErro("");
     const validos = itens.filter((i) => i.descricao.trim());
-    if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
+    if (!validos.length) return falha("Adicione ao menos um item com descrição.", `item-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
-    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `item-${validos[qtdRuim]._k}-quantidade`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
-    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
+    if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `item-${validos[valorRuim]._k}-estimado`);
     const corpo = {
       ...(editando ? { versao: pedido.versao } : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
       compradorId: compradorId || null,
@@ -193,7 +197,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-2" {...LINHAS_TECLADO}>
         <SugestoesCompra
           itens={sugestoes}
           jaNaLista={(sg) => itens.some((it) => it.produtoId === sg.produtoId)}
@@ -202,7 +206,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
         {itens.map((it) => {
           const u = it.produtoId ? ultimas[it.produtoId] : undefined;
           return (
-            <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-editor>
+            <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-editor {...linhaDoTeclado(!!it.produtoId || !!it.descricao.trim())}>
               {/* min-w-0: o nome longo do produto não invade a Descrição (VO-22) */}
               <div className="col-span-12 md:col-span-4 min-w-0">
                 <label className="text-[11px] text-ink-muted">Produto</label>
@@ -242,7 +246,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
             </div>
           );
         })}
-        <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item>
+        <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item data-nova-linha>
           <Plus className="w-4 h-4" /> Adicionar item
         </button>
       </div>

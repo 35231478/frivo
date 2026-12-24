@@ -32,6 +32,12 @@ export function conteudoDoBanco(v: unknown): ConteudoDoMes | null {
   return c && typeof c === "object" && c.v === 1 && Array.isArray(c.linhas) && Array.isArray(c.ocorrencias) && !!c.respostas && typeof c.respostas === "object" ? (c as ConteudoDoMes) : null;
 }
 
+/** Só o que é dos equipamentos dados (o relatório de um local). A ocorrência sem equipamento vai em todos, como no documento */
+export const soDosEquipamentos = (c: ConteudoDoMes, ids: ReadonlySet<string>, equipamentoDaOcorrencia: ReadonlyMap<string, string | null>): ConteudoDoMes => ({
+  ...c, linhas: c.linhas.filter((l) => ids.has(l.k.split("|")[1])),
+  ocorrencias: c.ocorrencias.filter((o) => { const e = equipamentoDaOcorrencia.get(o.id); return e === null || (!!e && ids.has(e)); }),
+});
+
 const ABERTAS = ["Prevista", "Atrasada"];
 const mesmaSituacao = (a: string, b: string) => a === b || (ABERTAS.includes(a) && ABERTAS.includes(b));
 const txt = (v: string | null | undefined) => (v ?? "").trim();

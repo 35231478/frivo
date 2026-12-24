@@ -1,3 +1,5 @@
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { mesesDaTroca } from "@/lib/contratos/troca-repeticao";
@@ -5,6 +7,7 @@ import { contasDaTroca } from "@/lib/contratos/troca-repeticao-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
 import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
@@ -806,17 +809,18 @@ export async function rolarHorizonteDePrevisoes(o: { empresaId?: string } = {}) 
   });
   // Loja de Módulos: a previsão é do CONTRATO no FINANCEIRO — empresa com qualquer um dos dois desligado fica de
   // fora da rodada. Religando, a rodada seguinte gera só o horizonte que falta (é idempotente), sem retroativo.
-  const empresas = [...new Set(todosContratos.map((c) => c.empresaId))];
+  const empresas = await soEmUso(todosContratos.map((c) => c.empresaId));
   const ligadas = new Set(await empresasComModulo(await empresasComModulo(empresas, "contratos"), "financeiro"));
   const contratos = todosContratos.filter((c) => ligadas.has(c.empresaId));
   let previsoes = 0;
   let falhas = 0;
-  for (const c of contratos) {
+  for (const c of enquantoDerTempo(contratos)) {
     try {
       previsoes += await gerarPrevisaoContratoContasReceber(c.id, null);
     } catch (e) {
       falhas++;
       console.error("[horizonte] contrato", c.id, (e as Error)?.message);
+      await falhaNaRotina(c.empresaId, e);
     }
   }
   return { contratos: contratos.length, previsoes, falhas };

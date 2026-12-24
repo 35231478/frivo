@@ -50,6 +50,8 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
+import { voltarAoInicio } from "@/components/ui/padrao-janela";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -1176,6 +1178,7 @@ export function FormularioCadastro({
         setAbertura((n) => n + 1);
         setForm({ ...Object.fromEntries(def.campos.map((c) => [c.key, vazioParaForm(def, c)])), ...(form.formato && { formato: form.formato }) });
         document.querySelector("[data-form-cadastro]")?.scrollIntoView?.({ block: "start" });
+        voltarAoInicio("[data-form-cadastro]");
         return;
       }
       onSalvo(d);
@@ -1226,6 +1229,7 @@ export function FormularioCadastro({
   const corpo = (
     <ErrosDoFormulario valor={erros}>
     <div ref={erros.ref} data-form-cadastro>
+    {!item && onSalvoContinuar && <SalvarENovo onSalvar={() => void salvar(true)} desabilitado={salvando} />}
     <ResumoDeErros className="mb-4" />
     {item && telaCheia && podeSituacao?.(item) && (
       <div className="max-w-xs mb-2" data-situacao-no-formulario>

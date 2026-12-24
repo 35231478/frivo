@@ -20,6 +20,7 @@ export interface OrcamentoDosItens {
   tipoDescontoServicos?: string | null;
   descontoProdutos?: unknown;
   tipoDescontoProdutos?: string | null;
+  descontosPavimento?: unknown;
   issAliquota?: unknown;
   mostrarMateriais?: boolean | null;
   cobrancaMateriais?: string | null;
@@ -77,7 +78,7 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
     <div className="space-y-2" data-itens-orcamento>
       {agrupado && (
         <div className="border-b border-surface-border pb-2 [&>section:first-child]:pt-0" data-grupo-itens="pavimentos">
-          <TabelaGrupo titulo="Itens" rotulo="itens" tipoCatalogo="produto" {...juntarPorPavimento(o.servicos, o.produtos, grupos.servicos, grupos.produtos)}
+          <TabelaGrupo titulo="Itens" rotulo="itens" tipoCatalogo="produto" {...juntarPorPavimento(o.servicos, o.produtos, grupos.servicos, grupos.produtos, o.descontosPavimento)}
             opcoes={opcoesDoDocumento(o)} regraMateriais={o.cobrancaMateriais}
             cabecalho={cabecalho("Itens", o.servicos.length + o.produtos.length, linkFormulario("Editar itens", "pavimentos"))} />
         </div>

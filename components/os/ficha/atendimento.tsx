@@ -30,6 +30,8 @@ export const visitaComAtendimento = (a: { status: string }) => a.status === "EM_
  */
 export const AtendimentoOs = forwardRef<HTMLElement, {
   os: any;
+  /** A versão da OS (lib/os/versao-server): ao mudar, o atendimento das visitas é lido de novo */
+  versao?: string;
   destacado?: boolean;
   onMudou: () => void;
   onVerRelatorio: () => void;
@@ -41,7 +43,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   onEditarAtividade?: (a: any) => void;
   /** "Agendar visita" da OS sem atividade: abre o formulário da nova (o número muda a cada pedido) */
   abrirNova?: number;
-}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade, abrirNova }, ref) {
+}>(function AtendimentoOs({ os, versao = "", destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade, abrirNova }, ref) {
   const { pode } = usePermissoes();
   const resumo = resumoDoPainel(os.atividades ?? []);
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
@@ -51,7 +53,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   // Parte 6: o atendimento de todas as visitas que começaram (o Precisa de você e o "N de M feitos" das recolhidas)
   const comecadas = useMemo(() => ordenarParaPainel(atividades).filter(visitaComAtendimento), [atividades]);
   const [tentativa, setTentativa] = useState(0);
-  const atendimentos = useAtendimentoDasVisitas(os.id, comecadas, tentativa);
+  const atendimentos = useAtendimentoDasVisitas(os.id, comecadas, `${tentativa}:${versao}`);
   const grande = ehOsGrande(atividades);
   const pendentes = grande
     ? pendentesDaOs(comecadas.flatMap((a) => { const l = atendimentos[a.id]; return Array.isArray(l) ? [{ atividadeId: a.id, linhas: l }] : []; }), adicionais)
@@ -82,6 +84,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
         tipoOsPadrao={os.tipoOsId ?? ""}
         semNova={os.status === "CONCLUIDA" && !os.statusManual && !pode("ordens", "reabrir")}
+        osCancelada={os.status === "CANCELADA"}
         novaNoTopo
         field
         onCompartilhar={() => onVerRelatorio()}

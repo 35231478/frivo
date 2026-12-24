@@ -7,7 +7,7 @@
  * destino do toque — e o sino lê daqui o rótulo e o destino dos mesmos itens, para não haver dois.
  *
  * O toque leva para onde o item se resolve: com um registro só (e o id dele), abre o registro; com vários,
- * a lista já filtrada. As contas do dia não entram no número do sino (são rotina de todo dia).
+ * a lista já filtrada. O total (o número do sino, a aba e a tela) é o de lib/alertas/resumo.
  */
 import { urlConversaEscritorio } from "@/lib/chat/regras";
 import type { EscopoDoSino } from "@/lib/alertas/sino";

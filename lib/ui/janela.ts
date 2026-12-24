@@ -135,11 +135,14 @@ export function marcarRodape(rodape: HTMLElement | null): HTMLElement | null {
   return rodape;
 }
 
-/** O botão da ação do rodapé (o que o Enter e o Ctrl+Enter confirmam): o de enviar, ou o último que não é Cancelar */
+/**
+ * O botão da ação do rodapé (o que o Enter e o Ctrl+Enter confirmam): o de enviar, ou o último que não é Cancelar. A seta
+ * do Salvar ▾ só abre um menu: contava como o último botão, e o Ctrl+Enter abria o menu em vez de salvar.
+ */
 export function acaoDoRodape(rodape: HTMLElement | null): HTMLElement | null {
   if (!rodape) return null;
   const botoes = [...rodape.querySelectorAll<HTMLElement>("button, a[href], [role=button]")]
-    .filter((b) => !(b as HTMLButtonElement).disabled && b.getAttribute("aria-disabled") !== "true" && !b.closest("[data-cancelar-janela]"));
+    .filter((b) => !(b as HTMLButtonElement).disabled && b.getAttribute("aria-disabled") !== "true" && b.getAttribute("aria-haspopup") !== "menu" && !b.hidden && !b.closest("[data-cancelar-janela]"));
   const enviar = botoes.find(ehEnviar);
   if (enviar) return enviar;
   const acoes = botoes.filter((b) => !ROTULO_ACAO_SECUNDARIA.test((b.textContent ?? "").trim()));

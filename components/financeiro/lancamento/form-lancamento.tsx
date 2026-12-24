@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
+import { avisoVencimentoSemBanco } from "@/lib/financeiro/vencimento-banco";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
@@ -17,6 +18,8 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
+import { voltarAoInicio } from "@/components/ui/padrao-janela";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -238,6 +241,8 @@ export interface EdicaoLancamento {
   contraparteTravada?: string | null;
   /** Por que o valor não muda aqui (a despesa de campo manda nele); null = muda */
   valorTravado?: string | null;
+  /** A despesa paga: só estes campos do corpo mudam e vão no Salvar; os outros aparecem travados */
+  soClassificacao?: readonly string[] | null;
   /** O bloco do alto do Conta Azul: "Recorrente" (Sim ou Não) e o "Valor total" grande */
   recorrente?: boolean;
   /** Os nomes da categoria e do centro de custo: no Editar aparecem como texto, com o lápis (CampoLapis) */
@@ -537,7 +542,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
   if (edicao && !antesDaEdicao.current) antesDaEdicao.current = { ...corpoDaEdicao(edicao), rateio: temRateio(edicao.conta.rateio ?? []) ? edicao.conta.rateio : null };
 
   async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
-    const res = await gravarConferindoMudanca(`${cfg.rota}/${e.id}`, { ...corpoDaEdicao(e), antes: antesDaEdicao.current });
+    const corpo = Object.entries(corpoDaEdicao(e)).filter(([campo]) => !e.soClassificacao || e.soClassificacao.includes(campo));
+    const res = await gravarConferindoMudanca(`${cfg.rota}/${e.id}`, { ...Object.fromEntries(corpo), antes: antesDaEdicao.current });
     if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta. Tente de novo."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();
@@ -611,12 +617,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
       if (depois === "nova") { setF(vazio(contaInicialId ?? contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
+      voltarAoInicio("[data-form-lancamento]");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   // ── Os campos do primeiro bloco: a Nova e o Editar os arrumam em linhas diferentes (como no Conta Azul) ──
   // No painel estreito (documento de Importações) não há linha de várias colunas no computador
   const largo = estreito ? "col-span-2" : "col-span-2 lg:col-span-1";
+  /** Na despesa paga, o que não é a classificação fica travado (o fieldset trava o campo e os botões dele) */
+  const travar = (campo: ReactNode) => (edicao?.soClassificacao ? <fieldset disabled className="contents [&>*]:opacity-65 [&_[data-lapis]]:hidden" data-travado-paga>{campo}</fieldset> : campo);
   const noLapis = (rotulo: string, texto: string | null | undefined, nome: string, campo: ReactElement<{ id?: string }>) =>
     (edicao ? <CampoLapis rotulo={rotulo} texto={texto} forcar={!!erros.erroDe(nome)}>{campo}</CampoLapis> : campo);
   const campoContraparte = (className?: string) => (
@@ -696,6 +705,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
             ) : (
             <div className="inline-flex" data-salvar-dividido>
+              <SalvarENovo onSalvar={() => void salvar("nova")} desabilitado={salvando} />
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
               <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false} desabilitado={salvando}
                 gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
@@ -740,15 +750,14 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
             // categoria, o centro de custo e a descrição como texto, com o lápis que abre o campo
             <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
               <div className={cn("flex-1 min-w-0 grid grid-cols-2 gap-4", !estreito && (aceitaRateio ? "lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))]"))} data-linhas-editar>
-                {campoContraparte(largo)}
-                {campoCodigo()}
+                {travar(<>{campoContraparte(largo)}{campoCodigo()}</>)}
                 {campoCompetencia()}
                 {/* A chave antes da categoria, como na Nova; com o rateio, ela ocupa o lugar das duas e a descrição desce */}
                 {aceitaRateio && <div className={cn("col-span-2", !estreito && !comRateio && "lg:col-span-1")}><ChaveRateio ligada={f.rateio} onChange={ligarRateio} /></div>}
                 {!comRateio && campoCategoria(largo)}
-                {campoDescricao(largo)}
+                {travar(campoDescricao(largo))}
                 {!comRateio && campoCentro()}
-                {campoValor()}
+                {travar(campoValor())}
                 {edicao.recorrente !== undefined && <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>}
               </div>
               {edicao.recorrente !== undefined && <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />}
@@ -778,7 +787,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
             </div>
           )}
           {!edicao && blocoRateio}
-          {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{mostrar(encaixes.fimDasInformacoes, estado)}</div>}
+          {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{travar(mostrar(encaixes.fimDasInformacoes, estado))}</div>}
         </section>
 
         {/* No Editar, o rateio é um cartão próprio, como na receita e no Conta Azul */}
@@ -842,7 +851,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
             </div>
           )}
           <h2 id="titulo-condicao" className={tituloCartao}>Condição de pagamento</h2>
-          <div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : cn("lg:justify-start", parcelado ? "lg:grid-cols-[150px_190px_190px_minmax(0,25%)_minmax(0,25%)]" : comDia ? "lg:grid-cols-[190px_190px_minmax(0,25%)_minmax(0,25%)]" : repetir || edicao || umaConta ? "lg:grid-cols-[190px_minmax(0,25%)_minmax(0,25%)]" : "lg:grid-cols-[150px_190px_minmax(0,25%)_minmax(0,25%)]"))}>
+          {travar(<div className={cn("grid gap-4", aoLadoDoVencimento ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", estreito ? "" : aoLadoDoVencimento ? "lg:grid-cols-4" : cn("lg:justify-start", parcelado ? "lg:grid-cols-[150px_190px_190px_minmax(0,25%)_minmax(0,25%)]" : comDia ? "lg:grid-cols-[190px_190px_minmax(0,25%)_minmax(0,25%)]" : repetir || edicao || umaConta ? "lg:grid-cols-[190px_minmax(0,25%)_minmax(0,25%)]" : "lg:grid-cols-[150px_190px_minmax(0,25%)_minmax(0,25%)]"))}>
             {edicao || umaConta || repetir ? null : (
               <FormField label="Parcelamento" required>
                 <Select value={String(f.parcelamento)} data-parcelamento
@@ -861,6 +870,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
             <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento}
               hint={destaque("dataVencimento").hint ?? (faturaDoVencimento ? `Fatura de ${rotuloMesFatura(faturaDoVencimento)}` : undefined)} className={destaque("dataVencimento").className}>
               <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
+              {tipo === "despesa" && avisoVencimentoSemBanco(vencimento) && <p className="mt-1 text-xs text-ink-muted" data-vencimento-sem-banco>{avisoVencimentoSemBanco(vencimento)}</p>}
             </FormField>
             {aoLadoDoVencimento}
             {parcelado && (
@@ -891,9 +901,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} aoConhecer={(c) => setDiasCartao(diasDoCartao(c))} nome="contaBancariaId" />
             </FormField>
-          </div>
+          </div>)}
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
-          {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
+          {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{travar(mostrar(encaixes.abaixoDaForma, estado))}</div>}
           {aceitaBaixa && (
             <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
               <div className="w-fit" data-baixa-ao-lancar>
@@ -941,7 +951,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
           {cfg.temAnexo ? (
             <div className="pt-1" data-bloco="observacoes">
               <AbasObservacoesAnexo qtdAnexos={edicao ? qtdAnexosConta : anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
-                observacoes={campoObservacoes}
+                observacoes={travar(campoObservacoes)}
                 anexo={edicao
                   ? <div data-aba-anexo><AnexosDaConta contaId={edicao.id} rota={cfg.rota} onQuantidade={setQtdAnexosConta} /></div>
                   : (
