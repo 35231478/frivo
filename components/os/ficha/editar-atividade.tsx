@@ -33,6 +33,7 @@ import { chaveDiaCivil } from "@/lib/os/prazos";
 import { CONCLUSAO_MAX, OBSERVACAO_MAX, horariosForaDoPrevisto, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
+import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
 import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 /** Cada situação com a cor dela, a mesma dos cartões da atividade */
@@ -266,6 +267,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
               <InputData value={f.prazo} onChange={(v) => mudar({ prazo: v })} aria-label="Prazo da atividade" />
             </FormField>
+            <AvisoTrocaTipo osId={osId} atividadeId={a.id} trocou={f.tipoOsId !== inicialF.tipoOsId} />
           </div>
         </div>
         {/* Parte 7: no pé, como no Field, quando o colaborador abriu a atividade no app pela primeira vez */}
