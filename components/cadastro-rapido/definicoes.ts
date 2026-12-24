@@ -45,18 +45,28 @@ const soOQueMudou = (v: Record<string, string>, alterados: string[]) => Object.f
 const valoresDe = (registro: Record<string, unknown>, campos: readonly CampoRapido[]) => Object.fromEntries(campos.map((c) => [c.nome, registro?.[c.nome] == null ? "" : String(registro[c.nome])]));
 
 /* ───────── Cliente ───────── */
+/** O documento completo decide o tipo: 11 dígitos é CPF (pessoa física), 14 é CNPJ (empresa). Incompleto não decide. */
+const tipoPeloDocumento = (doc: unknown): "FISICA" | "JURIDICA" | null => {
+  const n = digitosDoDocumento(doc).length;
+  return n === 11 ? "FISICA" : n === 14 ? "JURIDICA" : null;
+};
+
 export const CLIENTE = {
   entidade: { singular: "cliente", plural: "clientes" },
   permissao: { modulo: "clientes", acao: "criar" } as PermissaoCriar,
   link: "/clientes/novo",
   valoresIniciais: { tipoPessoa: "JURIDICA" },
   campos: [
-    { nome: "tipoPessoa", label: "Tipo", tipo: "select", obrigatorio: true, colunas: 2,
-      opcoes: [{ value: "JURIDICA", label: "Empresa (PJ)" }, { value: "FISICA", label: "Pessoa (PF)" }] },
+    // Sem documento, um toque escolhe; com o CPF ou o CNPJ completo, o documento decide
+    { nome: "tipoPessoa", label: "Tipo", tipo: "escolha", obrigatorio: true, colunas: 3,
+      opcoes: [{ value: "FISICA", label: "Pessoa" }, { value: "JURIDICA", label: "Empresa" }],
+      decidido: (v) => ({ FISICA: "O CPF digitado é de pessoa física.", JURIDICA: "O CNPJ digitado é de empresa." } as Record<string, string>)[tipoPeloDocumento(v.cpfCnpj) ?? ""] ?? null },
     // Empresa: "Consultar" puxa razão social, fantasia, telefone, e-mail e endereço da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
     // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
-    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
+    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 3, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
+      // Passou de 11 dígitos só pode ser CNPJ: a escolha acompanha enquanto a pessoa digita
+      aoMudar: (valor): Record<string, string> => { const n = digitosDoDocumento(valor).length; return n === 11 ? { tipoPessoa: "FISICA" } : n > 11 ? { tipoPessoa: "JURIDICA" } : {}; },
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
@@ -79,10 +89,10 @@ export const CLIENTE = {
   /** Cria o cliente (POST /api/clientes). Devolve o registro bruto. */
   async criar(v: Record<string, string>) {
     const digitos = (v.cpfCnpj ?? "").replace(/\D/g, "");
-    const esperado = v.tipoPessoa === "FISICA" ? 11 : 14;
-    if (digitos && digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
+    const tipoPessoa = tipoPeloDocumento(digitos) ?? (v.tipoPessoa || "JURIDICA");
+    if (digitos && !tipoPeloDocumento(digitos)) throw new Error("O CPF tem 11 dígitos e o CNPJ, 14.");
     return postar("/api/clientes", {
-      tipoPessoa: v.tipoPessoa || "JURIDICA",
+      tipoPessoa,
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
       cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
