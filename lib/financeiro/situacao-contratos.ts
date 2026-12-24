@@ -61,7 +61,9 @@ export function vigenciaDoContrato(inicio: string | null | undefined, termino: s
   // Do primeiro dia ao dia seguinte ao último: 01/01 a 31/12 são 12 meses
   const [a, m, d] = inicio.split("-").map(Number);
   const fim = new Date(Date.parse(`${termino}T00:00:00Z`) + DIA);
-  const meses = (fim.getUTCFullYear() - a) * 12 + fim.getUTCMonth() + 1 - m + (fim.getUTCDate() >= d ? 0 : -1);
+  // Início no dia 31 e término em mês curto: o mês fecha no último dia dele (31/08 a 27/02 são 6 meses)
+  const ultimo = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth() + 1, 0)).getUTCDate();
+  const meses = (fim.getUTCFullYear() - a) * 12 + fim.getUTCMonth() + 1 - m + (fim.getUTCDate() >= Math.min(d, ultimo) ? 0 : -1);
   if (meses >= 1) return `${meses} ${meses === 1 ? "mês" : "meses"}`;
   const dias = Math.max(1, diasEntre(inicio, termino) + 1);
   return `${dias} ${dias === 1 ? "dia" : "dias"}`;
