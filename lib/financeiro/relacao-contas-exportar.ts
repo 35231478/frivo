@@ -7,6 +7,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { filtrosDoRelatorio } from "@/lib/relatorios/tabela-exportar";
 import { formatarData } from "@/lib/utils";
@@ -87,11 +88,11 @@ export function linhasImpressao(r: Relacao): { nivel: number; rotulo: string; no
   return out;
 }
 
-export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: Uint8Array; folhas: number }> {
+async function folhasDaRelacao(m: ModeloImpressao, ajustes: AjustesFolhas) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(TITULO_RELACAO_CONTAS);
   pdf.setCreator("Frivo");
-  const doc = await documentoPadrao(pdf, m.empresa, TITULO_RELACAO_CONTAS, m.geradoEm), { d } = doc;
+  const doc = await documentoPadrao(pdf, m.empresa, TITULO_RELACAO_CONTAS, m.geradoEm, ajustes), { d } = doc;
   d.novaPagina(true);
   timbre(doc, TITULO_RELACAO_CONTAS);
   filtrosDoRelatorio(d, textoDoFiltro(m.params, m.relacao.opcoes));
@@ -122,5 +123,9 @@ export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: 
     );
   }
   d.rodapes(d.paginas.length);
-  return { pdf: await pdf.save(), folhas: d.paginas.length };
+  return { d, salvar: async () => ({ pdf: await pdf.save(), folhas: d.paginas.length }) };
+}
+
+export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: Uint8Array; folhas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDaRelacao(m, ajustes));
 }
