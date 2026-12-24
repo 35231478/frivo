@@ -43,7 +43,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 const TX = { timeout: 20_000, maxWait: 45_000 };
 const DIA_MS = 86_400_000;
 const incluir = {
-  cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
+  cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } },
 } as const;
 type Conta = Prisma.ContaReceberGetPayload<{ include: typeof incluir }>;
 
