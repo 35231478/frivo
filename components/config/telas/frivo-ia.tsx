@@ -5,6 +5,7 @@ import { formatarUsd } from "@/lib/ia/uso";
 import { formatarDataHora } from "@/lib/utils";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const CARTAO = "bg-white rounded-card border border-surface-border";
 
@@ -100,7 +101,7 @@ export async function TelaFrivoIa() {
       <section className={CARTAO} aria-label="Últimas perguntas">
         <h2 className="px-4 pt-4 pb-2 text-sm font-semibold text-ink">Últimas perguntas do mês</h2>
         {uso.ultimas.length === 0 ? (
-          <p className="px-4 pb-4 text-sm text-ink-muted">Nenhuma pergunta neste mês.</p>
+          <PrimeiraVez compacto frase="Nenhuma pergunta neste mês." />
         ) : (
           <ul className="divide-y divide-surface-border" data-ultimas-perguntas>
             {uso.ultimas.map((p, i) => (

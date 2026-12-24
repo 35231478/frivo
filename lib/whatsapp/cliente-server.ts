@@ -100,7 +100,7 @@ export async function vincularCliente(
   empresaId: string, p: PapelAtendimento, perm: PermissoesCliente, id: string, pedido: PedidoVinculo, nomeDeQuem: string, agora: Date = new Date(),
 ): Promise<ResultadoVinculo> {
   const c = await conversaDoPainel(empresaId, id);
-  if (!c || !podeVer(p, c)) return { ok: false, status: 404, erro: "Conversa não encontrada." };
+  if (!c || !podeVer(p, c)) return { ok: false, status: 404, erro: "Conversa não encontrada. Atualize a página." };
   const acoes = acoesDoCliente(p.atender, perm);
   if (!acoes.vincular) return { ok: false, status: 403, erro: "Sem permissão para vincular o cliente (precisa atender e ver clientes)." };
   const nomeAntes = c.cliente ? c.cliente.nomeFantasia?.trim() || c.cliente.nome : null;
@@ -114,7 +114,7 @@ export async function vincularCliente(
 
   // Só cliente ATIVO da MESMA empresa; o contato, só do mesmo cliente
   const cliente = await prisma.cliente.findFirst({ where: { id: pedido.clienteId, empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true } });
-  if (!cliente) return { ok: false, status: 400, erro: "Cliente não encontrado." };
+  if (!cliente) return { ok: false, status: 400, erro: "Cliente não encontrado. Atualize a página." };
   let contatoId: string | null = null;
   if (pedido.contatoClienteId) {
     const k = await prisma.contatoCliente.findFirst({ where: { id: pedido.contatoClienteId, clienteId: cliente.id, empresaId, ativo: true }, select: { id: true } });

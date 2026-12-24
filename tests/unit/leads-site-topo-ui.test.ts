@@ -41,17 +41,15 @@ async function montar(el: (m: typeof import("@/components/orcamento/topo-lista-l
 }
 
 describe("Leads do site: o alto da lista", () => {
-  it("título, total e Filtros; o Status vira etiqueta e o X tira", async () => {
+  it("título, total e a Situação à vista (um filtro só: sem botão nem etiqueta)", async () => {
     nav.qs = "status=descartados";
     await montar((m) => createElement(m.TopoListaLeads, { total: 4, status: STATUS }));
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Leads do site");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("4");
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Descartados"]);
-    await clicar($("[data-tirar-etiqueta='status']"));
-    expect(ultimaUrl()).not.toContain("status");
-    await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='status'] select")).toBeTruthy();
+    expect($("[data-etiqueta-filtro]")).toBeNull();
+    expect(topo.querySelector("[data-mais-filtros]")).toBeNull();
+    expect((topo.querySelector("[data-filtro-unico='status'] select") as HTMLSelectElement).value).toBe("descartados");
   });
 
   it("o contador dos novos em 24h filtra por eles; ativo, tocar de novo tira", async () => {

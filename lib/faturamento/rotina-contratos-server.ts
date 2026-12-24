@@ -288,7 +288,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
     return false;
   }
   if (naoSaiu.length) {
-    await pendencia(ex, `Boleto emitido, mas o e-mail não saiu (${naoSaiu.join("; ")}). Mande pela conta a receber ou use "Tentar de novo".`);
+    await pendencia(ex, `Boleto emitido, mas o e-mail não saiu (${naoSaiu.join("; ")}). Envie pela conta a receber ou use "Tentar de novo".`);
     return false;
   }
   // A rotina dos boletos (de 15 em 15 minutos) segue o pedido e avança a execução quando ele sair

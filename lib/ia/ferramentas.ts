@@ -516,6 +516,6 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
     return { ok: true, dados: await f.executar(parsed.data, ctx) };
   } catch (e) {
     console.error(`[frivo-ia] ferramenta ${nome} falhou:`, e);
-    return { ok: false, erro: "Não foi possível consultar esta informação agora." };
+    return { ok: false, erro: "Não foi possível consultar esta informação agora. Tente de novo em instantes." };
   }
 }

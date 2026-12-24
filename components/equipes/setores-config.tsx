@@ -12,6 +12,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { NOME_SETOR_MAX, SETORES_MAX, type SetorEdicao, type SetoresConfig } from "@/lib/chat/setores";
 import { prepararImagemConversa } from "@/lib/chat/imagem-conversa-cliente";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 let seq = 0;
 const novaChave = () => `novo-${++seq}`;
@@ -42,7 +43,7 @@ export function SetoresConfigSecao({ valor, onValor, onErro }: { valor: SetoresC
       <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" data-arquivo-setor
         aria-label="Imagem do setor" tabIndex={-1}
         onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
-      {!valor.setores.length && <p className="text-sm text-ink-muted" data-sem-setores>Nenhum setor. Sem setores, o Chat do app tem só a conversa com o escritório.</p>}
+      {!valor.setores.length && <PrimeiraVez compacto frase="Nenhum setor cadastrado." texto="Sem setores, o Chat do app tem só a conversa com o escritório." data-sem-setores />}
       <ul className="space-y-3">
         {valor.setores.map((s, i) => {
           const livres = valor.pessoas.filter((p) => !s.atendentes.includes(p.id));

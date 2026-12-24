@@ -194,7 +194,7 @@ describe("salvar", () => {
   });
 
   it("o erro do servidor vai para a célula certa, mesmo com linha vazia no meio", async () => {
-    respostas[`PUT ${BASE}`] = { status: 404, corpo: { erro: "Etapa não encontrada.", campos: { "capitulos.1.itens.1.etapaId": "Etapa não encontrada." } } };
+    respostas[`PUT ${BASE}`] = { status: 404, corpo: { erro: "Etapa não encontrada. Atualize a página.", campos: { "capitulos.1.itens.1.etapaId": "Etapa não encontrada. Atualize a página." } } };
     await montar();
     await tecla(cel(1, 0, "codigo"), "Enter"); // linha 2 vazia
     await tecla(cel(1, 1, "codigo"), "Enter"); // linha 3
@@ -202,7 +202,7 @@ describe("salvar", () => {
     await clicar($("[data-salvar-planilha]"));
     expect(cel(1, 2, "etapaId")!.getAttribute("aria-invalid")).toBe("true");
     expect(cel(1, 1, "etapaId")!.getAttribute("aria-invalid")).toBeNull();
-    expect(texto($("[data-erros-planilha] p"))).toBe("Etapa não encontrada.");
+    expect(texto($("[data-erros-planilha] p"))).toBe("Etapa não encontrada. Atualize a página.");
     expect(document.activeElement).toBe(cel(1, 2, "etapaId"));
   });
 

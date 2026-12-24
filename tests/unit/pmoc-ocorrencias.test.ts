@@ -47,15 +47,15 @@ describe("ocorrência do PMOC: validação do que chega", () => {
     expect(erroDe(ocorrenciaSchema, { ...VALIDA, descricao: "x".repeat(2001) })).toBe("A descrição vai até 2.000 caracteres.");
     for (const gravidade of [undefined, "", "URGENTE", "alta", null]) expect(erroDe(ocorrenciaSchema, { ...VALIDA, gravidade }), String(gravidade)).toBe("Escolha a gravidade.");
     for (const g of GRAVIDADES) expect(erroDe(ocorrenciaSchema, { ...VALIDA, gravidade: g })).toBeNull();
-    expect(erroDe(ocorrenciaSchema, { ...VALIDA, situacao: "FECHADA" })).toBe("Situação inválida.");
+    expect(erroDe(ocorrenciaSchema, { ...VALIDA, situacao: "FECHADA" })).toBe("Situação inválida. Atualize a página e tente de novo.");
     expect(erroDe(ocorrenciaSchema, { ...VALIDA, resolucao: "x".repeat(2001) })).toBe("A observação da resolução vai até 2.000 caracteres.");
   });
 
   it("mudança rápida de situação (Resolver, Reabrir): só a situação e a resolução", () => {
     expect(situacaoSchema.parse({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-12", resolucao: " Filtro trocado " })).toEqual({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-12", resolucao: "Filtro trocado" });
     expect(situacaoSchema.parse({ situacao: "ABERTA" })).toEqual({ situacao: "ABERTA", resolvidaEm: null, resolucao: null });
-    expect(erroDe(situacaoSchema, {})).toBe("Situação inválida.");
-    expect(erroDe(situacaoSchema, { situacao: "EXCLUIDA" })).toBe("Situação inválida.");
+    expect(erroDe(situacaoSchema, {})).toBe("Situação inválida. Atualize a página e tente de novo.");
+    expect(erroDe(situacaoSchema, { situacao: "EXCLUIDA" })).toBe("Situação inválida. Atualize a página e tente de novo.");
   });
 
   it("anexo: foto (JPG ou PNG) ou PDF, até 3 MB — cabe no pedido de 4,5 MB da hospedagem mesmo em base64", () => {

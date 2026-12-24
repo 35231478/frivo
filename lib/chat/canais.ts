@@ -136,7 +136,7 @@ export function textoDoAviso(a: AvisoTransferencia, conversaAtual: string, escri
 
 export const NOME_ENCARREGADO = "Meu encarregado";
 export const MSG_SETOR_INATIVO = "Setor inativo: a conversa fica só para leitura.";
-export const MSG_SETOR_NAO_ENCONTRADO = "Setor não encontrado.";
+export const MSG_SETOR_NAO_ENCONTRADO = "Setor não encontrado. Atualize a página.";
 export const MSG_NAO_ATENDE = "Esta conversa é de um setor que esta pessoa não atende.";
 export const MSG_SEM_ENCARREGADO = "Sem encarregado: a equipe deste técnico não tem líder (ou ele não está numa equipe ativa).";
 export const MSG_FORA_DA_EQUIPE = "Esta pessoa não está numa equipe liderada por este técnico.";

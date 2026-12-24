@@ -511,7 +511,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     await rodar();
     let ex = await execucao(g.id);
     const [conta] = await contasDo(g.id);
-    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", `Boleto emitido, mas o e-mail não saiu (${conta.numero}: Destinatário sem e-mail.). Mande pela conta a receber ou use "Tentar de novo".`]);
+    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", `Boleto emitido, mas o e-mail não saiu (${conta.numero}: Destinatário sem e-mail.). Envie pela conta a receber ou use "Tentar de novo".`]);
     expect(inter.n - nInter).toBe(1);
     // A rodada seguinte não reenvia sozinha, e a pendência continua (não vira "Concluída" sem o e-mail)
     em("2026-11-11T11:23:00.000Z"); await rodar();

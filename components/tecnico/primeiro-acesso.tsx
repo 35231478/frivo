@@ -29,6 +29,7 @@ import { exigeNoAparelho, modoNoAparelho } from "@/lib/tecnico/localizacao-modo"
 import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
 import { chaveDiaBR } from "@/lib/fuso";
 import { CHAVE_PRIMEIRO_ACESSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, contadorDoGuia, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 

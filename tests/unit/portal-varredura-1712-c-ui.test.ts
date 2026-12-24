@@ -53,7 +53,7 @@ describe("PC2-07: urgência do chamado no detalhe", () => {
 
 describe("PC2-08 e PC2-09: títulos e textos da entrada", () => {
   it("a aba de Abrir chamado e o texto da entrada", () => {
-    expect(fonte("app/(portal)/portal/(protegido)/chamados/novo/page.tsx")).toContain('title: "Portal — Abrir chamado"');
+    expect(fonte("app/(portal)/portal/(protegido)/chamados/novo/page.tsx")).toContain('title: "Portal · Abrir chamado"');
     const login = fonte("app/(portal)/portal/login/page.tsx");
     expect(login).not.toContain("fornecidos pela empresa");
     expect(login).toContain("Entre com o e-mail de acesso e a senha.");
@@ -85,7 +85,7 @@ describe("PC2-10: convite e recuperação de senha", () => {
     expect(pagina).toContain("v?.ok && v.convite ? { nome: v.contato.nome } : undefined");
     expect(pagina).toContain("convite={convite}");
     // G5: o título vai pela prévia com a empresa (metadataDaEmpresa)
-    expect(pagina).toContain('"Portal do cliente — Criar senha"');
+    expect(pagina).toContain('"Portal do cliente · Criar senha"');
     expect(pagina).toContain("metadataDaEmpresa(");
   });
 });

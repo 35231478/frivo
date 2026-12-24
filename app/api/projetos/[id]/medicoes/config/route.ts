@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "medicoes");
   if (guard.erro) return guard.resposta;
   const parsed = configMedicaoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratarMedicao(async () => NextResponse.json(await salvarConfigMedicao(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session))));
 }

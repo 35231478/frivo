@@ -22,7 +22,7 @@ export async function formaDeConfirmar(usuarioId: string): Promise<FormaDeConfir
 
 export async function confirmarIdentidade(usuarioId: string, digitado: unknown): Promise<ResultadoConfirmar> {
   const u = await prisma.usuario.findFirst({ where: { id: usuarioId, ativo: true }, select: SELECT });
-  if (!u) return { ok: false, status: 401, erro: "Não autorizado" };
+  if (!u) return { ok: false, status: 401, erro: "Sessão encerrada. Entre de novo." };
   const porCodigo = exigeSegundoFator(u);
   const texto = typeof digitado === "string" ? digitado : "";
   if (!texto.trim()) return { ok: false, status: 400, campo: "confirmacao", erro: porCodigo ? "Informe o código de verificação." : "Informe a senha." };

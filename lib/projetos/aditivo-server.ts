@@ -43,7 +43,7 @@ const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dataBR = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const novoToken = () => randomBytes(24).toString("base64url");
 
-export const MSG_ADITIVO_NAO_ENCONTRADO = "Aditivo não encontrado.";
+export const MSG_ADITIVO_NAO_ENCONTRADO = "Aditivo não encontrado. Atualize a página.";
 export const MSG_SO_RASCUNHO_ADITIVO = "Só o aditivo em rascunho pode ser alterado.";
 export const MSG_SO_RASCUNHO_EXCLUI_ADITIVO = "Só o aditivo em rascunho pode ser excluído. Cancele o aditivo.";
 export const MSG_ADITIVO_MUDOU = "O aditivo foi alterado enquanto estava aberto. Recarregue para ver a versão atual.";
@@ -152,7 +152,7 @@ async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linh
     // Sem Ver custo e margem, o custo que já estava gravado fica (a tela nem mostra a coluna)
     const custoUnitario = verCusto ? l.custoUnitario : custoAntes(l, i);
     if (l.tipo === "NOVO") {
-      if (l.etapaId && !etapaOk.has(l.etapaId)) erros[`linhas.${i}.etapaId`] = "Etapa não encontrada.";
+      if (l.etapaId && !etapaOk.has(l.etapaId)) erros[`linhas.${i}.etapaId`] = "Etapa não encontrada. Atualize a página.";
       const linha = { tipo: "NOVO" as const, itemId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao ?? "", unidade: l.unidade, quantidadeAnterior: 0, quantidade: l.quantidade, valorUnitario: l.valorUnitario, custoUnitario, etapaId: l.etapaId };
       return { ...linha, valor: valorLinhaAditivo(linha) };
     }
@@ -532,7 +532,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
         variaveis: { cliente_nome: nomeExibido(obra.cliente), aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;
     } else detalhe = email ? `pelo e-mail de quem enviou, para ${email}` : "pelo e-mail de quem enviou";
   }
@@ -548,7 +548,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
   return {
     canal, publicUrl, emailEnviado, erroEmail, para: canal === "EMAIL" ? email : canal === "WHATSAPP" ? telefone : null,
     whatsappUrl: telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`,
-    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloAditivo(a.numero)} — obra ${nomeObra}`)}&body=${encodeURIComponent(mensagem)}`,
+    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloAditivo(a.numero)} da obra ${nomeObra}`)}&body=${encodeURIComponent(mensagem)}`,
   };
 }
 

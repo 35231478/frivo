@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
 import { ROTULO_FALTA, ROTULO_FONTE, type ConfigPreco } from "@/lib/ia/orcamento/preco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
@@ -29,7 +30,7 @@ const FORA = "";
 
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.");
+  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.");
   return d;
 }
 
@@ -56,12 +57,13 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
   const podeCadastrar = usePodeCriar(PRODUTO.permissao);
 
   const carregar = useCallback(async () => {
+    setErro(null);
     try {
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens`));
       setItens(d.itens ?? []);
       setResumo(d.preco ?? null);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista. Tente de novo.");
     }
   }, [orcamentoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -76,7 +78,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       setResumo(d.preco ?? null);
       setCortada(!!d.cortada);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista. Tente de novo.");
     } finally {
       setMontando(false);
     }
@@ -90,7 +92,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       }));
       setItens((prev) => (prev ?? []).map((i) => (i.id === item.id ? d.item : i)));
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }
@@ -102,7 +104,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens/deslocamento`, { method: "POST" }));
       setItens((prev) => [...(prev ?? []).filter((i) => i.id !== d.item.id), d.item]);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }
@@ -144,7 +146,8 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Lendo os documentos. Projeto grande leva alguns minutos.
         </p>
       )}
-      {erro && (
+      {erro && itens === null && <ErroAoCarregar compacto oque="a lista" motivo={erro} onTentar={() => void carregar()} />}
+      {erro && itens !== null && (
         <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert" data-erro-lista>
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {erro}
         </p>

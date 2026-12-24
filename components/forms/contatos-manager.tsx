@@ -12,6 +12,7 @@ import type { ContatoCliente } from "@prisma/client";
 import type { ContatoSeguro } from "@/lib/contato-cliente";
 import { Plus, Pencil, X, Check, UserCircle, ChevronDown, ChevronRight, Star, Phone, Mail } from "lucide-react";
 import { comparaNatural } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Contato como vem da API: sem hash/senha do portal. */
 type Contato = ContatoSeguro<ContatoCliente>;
@@ -132,7 +133,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal. Tente de novo."); return; }
       setContatos((prev) => prev.map((c) => ({ ...c, principal: c.id === id })));
     } catch { setErro("Sem conexão. Tente de novo."); }
   }
@@ -196,7 +197,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {ordenados.length === 0 && !editando && (
-        <p className={titulo ? "text-sm text-ink-muted" : "text-sm text-ink-muted py-2"} data-sem-contatos>Nenhum contato cadastrado.</p>
+        <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-sem-contatos />
       )}
 
       {ordenados.map((c) => {

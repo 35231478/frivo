@@ -79,7 +79,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra. Tente de novo."); return; }
       onFechar();
       if (editando) { toast(d?.mudou === false ? "Nada mudou." : "Obra salva."); router.refresh(); }
       else { toast(`Obra ${d.numero} criada.`); router.push(`/projetos/${d.id}`); }
