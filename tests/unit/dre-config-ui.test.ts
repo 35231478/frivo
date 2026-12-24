@@ -122,7 +122,7 @@ describe("Configurar DRE: a tela", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(txt($("[data-erro-configurar]"))).toBe("Há linhas ou totais com o mesmo nome.");
     await clicar($("[data-restaurar-padrao]"));
-    expect(itens()).toHaveLength(14);
+    expect(itens()).toHaveLength(16);
     await enviar();
     expect(txt($("[data-erro-configurar]"))).toBe("Sem permissão.");
     expect(nav.push).not.toHaveBeenCalled();
