@@ -3,7 +3,7 @@
  * da largura disponível.
  */
 import { describe, expect, it } from "vitest";
-import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna, folgaParaQuemCorta } from "@/lib/listagem/caber";
+import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna, folgaParaQuemCorta, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
 
 const COLUNAS = [
   { id: "numero", largura: 176 },
@@ -171,5 +171,19 @@ describe("folgaParaQuemCorta: a coluna com folga cede para a que corta (24/12)",
       expect(soma(cs, n)).toBe(soma(cs, new Map()));
       for (const c of cs) { const l = n.get(c.id) ?? c.largura; expect(l).toBeGreaterThanOrEqual(Math.min(c.largura, Math.max(c.natural, c.piso))); expect(l).toBeLessThanOrEqual(Math.max(c.largura, c.natural)); }
     }
+  });
+});
+
+describe("o piso do título medido na tela (24/12)", () => {
+  // A célula com 40 px de seta e respiro e 10 px por letra
+  const medir = (t: string) => ({ linha: 40 + t.length * 10, palavra: 40 + Math.max(...t.split(" ").map((p) => p.length)) * 10 });
+  it("uma ou duas palavras: a mais longa, inteira", () => {
+    for (const t of ["Recebimento", "Total (R$)"]) { const m = medir(t); expect(pisoMedidoDoTitulo(t, m.linha, m.palavra)).toBe(m.palavra); }
+  });
+  it("três ou mais: a melhor quebra em duas linhas, nunca abaixo da palavra mais longa", () => {
+    const m = medir("Forma de recebimento");
+    expect(pisoMedidoDoTitulo("Forma de recebimento", m.linha, m.palavra)).toBe(m.palavra + 4); // "Forma de" / "recebimento"
+    const c = medir("Data de pagto em dia");
+    expect(pisoMedidoDoTitulo("Data de pagto em dia", c.linha, c.palavra)).toBe(40 + 12 * 10 + 4); // "Data de" / "pagto em dia"
   });
 });
