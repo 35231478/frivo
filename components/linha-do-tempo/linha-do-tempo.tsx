@@ -15,6 +15,7 @@ import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
+import { EmpurrarSeguintes } from "@/components/linha-do-tempo/empurrar-seguintes";
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -269,6 +270,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       </div>
 
       <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />
+
+      {podeMover && dia === hoje && <EmpurrarSeguintes vez={`${versao}|${agoraIso}|${Math.floor(agora.getTime() / 300_000)}`} onMudou={atualizar} />}
 
       {/* Opções */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
