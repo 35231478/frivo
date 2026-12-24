@@ -365,16 +365,18 @@ function assinantes(m: ModeloDocumento, assinatura?: PDFImage | null) {
 
 /** A ART numa página do documento, quando o arquivo é imagem */
 function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
+  d.comecarAnexos();
   d.novaPagina();
   d.titulo(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART");
   const alturaLivre = d.fim - d.y;
   const escala = Math.min(d.util / imagem.width, alturaLivre / imagem.height, 1.5);
   const w = imagem.width * escala, h = imagem.height * escala;
   d.pagina.drawImage(imagem, { x: MARGEM + (d.util - w) / 2, y: d.altura - d.y - h, width: w, height: h });
-  d.y += h; d.marcar(d.y);
+  d.y += h;
 }
 
 function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIVEL") {
+  d.comecarAnexos();
   d.novaPagina();
   d.titulo(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART");
   d.paragrafo(motivo === "GRANDE"

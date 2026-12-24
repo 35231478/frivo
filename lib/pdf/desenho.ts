@@ -118,7 +118,7 @@ export class Desenho {
   /** Até onde cada folha tem conteúdo desenhado (o espaço depois do último bloco não conta) */
   private fins: number[] = [];
   private fechado = false;
-  marcar(y: number) { if (this.fechado) return; const i = this.paginas.length - 1; this.fins[i] = Math.max(this.fins[i] ?? 0, y); }
+  private marcar(y: number) { if (this.fechado) return; const i = this.paginas.length - 1; this.fins[i] = Math.max(this.fins[i] ?? 0, y); }
   /** Os pontos em que a folha poderia acabar antes: começo de bloco ou de linha de tabela, sem separar o que anda junto */
   private pontos: { folha: number; n: number; y: number }[] = [];
   private chamadas = 0;
@@ -133,11 +133,15 @@ export class Desenho {
   /** Desce o espaço entre dois blocos */
   espaco(pt: number) { this.y += this.vao(pt); }
 
+  private corpo: number | null = null;
+  /** Daqui em diante são anexos (a ART), cada um na sua folha: a regra da última folha vale para a do documento */
+  comecarAnexos() { this.corpo ??= this.paginas.length; }
+
   /** Quanto cada parte ocupa das folhas dela: o que lib/pdf/folhas usa para decidir o ajuste */
   medidas(): MedidaDaParte[] {
     const inicios = this.partes.length ? this.partes.map((p) => p.inicio) : [0];
     return inicios.map((inicio, i) => {
-      const ultima = (inicios[i + 1] ?? this.paginas.length) - 1, cheio = (folha: number, y: number) => {
+      const ultima = (inicios[i + 1] ?? this.corpo ?? this.paginas.length) - 1, cheio = (folha: number, y: number) => {
         const altura = this.paginas[folha].getHeight() - MARGEM - 4 - this.topo;
         return Math.max(0, Math.min(1, (y - this.topo) / altura));
       };

@@ -5,7 +5,7 @@
  * Com o diário escolhido no envio, a seção "Diário de obra" no fim (lib/projetos/diario-pdf).
  */
 import { C, type Desenho } from "@/lib/pdf/desenho";
-import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { semCifrao } from "@/lib/pdf/timbre";
 import { abrirPdfDaObra, dataBR } from "@/lib/projetos/pdf-comum";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
@@ -58,24 +58,26 @@ function ordens(d: Desenho, r: RelatorioObra) {
   );
 }
 
-export async function gerarPdfRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario } = {}): Promise<RelatorioPdf> {
-  return comUltimaFolhaCheia(async (ajustes) => {
-    const { doc, d } = await abrirPdfDaObra({
-      ajustes,
-      empresa: r.empresa, obra: r.obra, nome: "Relatório", titulo: "Relatório da obra", emitidoEm: r.emitidoEm, direita: [["Período", r.periodoTexto]],
-      campos: [
-        ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
-        ...(r.obra.dataInicio && r.obra.dataFim ? [{ rotulo: "Período previsto", valor: `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` }]
-          : r.obra.dataInicio ? [{ rotulo: "Início previsto", valor: dataBR(r.obra.dataInicio) }] : r.obra.dataFim ? [{ rotulo: "Fim previsto", valor: dataBR(r.obra.dataFim) }] : []),
-        { rotulo: "Situação", valor: r.obra.situacao + (r.obra.dataEntrega ? ` em ${dataBR(r.obra.dataEntrega)}` : "") },
-      ],
-    });
-    resumo(d, r);
-    etapas(d, r);
-    if (r.financeiro) financeiro(d, r);
-    ordens(d, r);
-    if (r.diario) await secaoDiarioPdf(d, 5, r.diario, op.lerFoto ?? ((id) => imagemFotoDiario(r.empresaId, id)));
-    d.rodapes(d.paginas.length);
-    return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo }) };
+async function folhasDoRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario }, ajustes: AjustesFolhas) {
+  const { doc, d } = await abrirPdfDaObra({
+    ajustes,
+    empresa: r.empresa, obra: r.obra, nome: "Relatório", titulo: "Relatório da obra", emitidoEm: r.emitidoEm, direita: [["Período", r.periodoTexto]],
+    campos: [
+      ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
+      ...(r.obra.dataInicio && r.obra.dataFim ? [{ rotulo: "Período previsto", valor: `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` }]
+        : r.obra.dataInicio ? [{ rotulo: "Início previsto", valor: dataBR(r.obra.dataInicio) }] : r.obra.dataFim ? [{ rotulo: "Fim previsto", valor: dataBR(r.obra.dataFim) }] : []),
+      { rotulo: "Situação", valor: r.obra.situacao + (r.obra.dataEntrega ? ` em ${dataBR(r.obra.dataEntrega)}` : "") },
+    ],
   });
+  resumo(d, r);
+  etapas(d, r);
+  if (r.financeiro) financeiro(d, r);
+  ordens(d, r);
+  if (r.diario) await secaoDiarioPdf(d, 5, r.diario, op.lerFoto ?? ((id) => imagemFotoDiario(r.empresaId, id)));
+  d.rodapes(d.paginas.length);
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo }) };
+}
+
+export async function gerarPdfRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario } = {}): Promise<RelatorioPdf> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoRelatorio(r, op, ajustes));
 }

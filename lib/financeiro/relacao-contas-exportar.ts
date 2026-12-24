@@ -7,7 +7,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C } from "@/lib/pdf/desenho";
-import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { filtrosDoRelatorio } from "@/lib/relatorios/tabela-exportar";
 import { formatarData } from "@/lib/utils";
@@ -88,42 +88,44 @@ export function linhasImpressao(r: Relacao): { nivel: number; rotulo: string; no
   return out;
 }
 
-export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: Uint8Array; folhas: number }> {
-  return comUltimaFolhaCheia(async (ajustes) => {
-    const pdf = await PDFDocument.create();
-    pdf.setTitle(TITULO_RELACAO_CONTAS);
-    pdf.setCreator("Frivo");
-    const doc = await documentoPadrao(pdf, m.empresa, TITULO_RELACAO_CONTAS, m.geradoEm, ajustes), { d } = doc;
-    d.novaPagina(true);
-    timbre(doc, TITULO_RELACAO_CONTAS);
-    filtrosDoRelatorio(d, textoDoFiltro(m.params, m.relacao.opcoes));
+async function folhasDaRelacao(m: ModeloImpressao, ajustes: AjustesFolhas) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(TITULO_RELACAO_CONTAS);
+  pdf.setCreator("Frivo");
+  const doc = await documentoPadrao(pdf, m.empresa, TITULO_RELACAO_CONTAS, m.geradoEm, ajustes), { d } = doc;
+  d.novaPagina(true);
+  timbre(doc, TITULO_RELACAO_CONTAS);
+  filtrosDoRelatorio(d, textoDoFiltro(m.params, m.relacao.opcoes));
 
-    const linhas = linhasImpressao(m.relacao);
-    if (!linhas.length) d.paragrafo("Nenhuma conta neste período.", { tamanho: 9, cor: C.apoio });
-    else {
-      const valores = (v: NoRelacao["valores"]) => COLUNAS_VALOR.map((c) => valorBr(v[c.chave]));
-      const total = linhas.length;
-      d.tabela(
-        [
-          { titulo: `${TITULO_NIVEL_DATA[m.params.filtro]}, descrição e cliente ou fornecedor`, largura: d.util - LARG_VALOR * COLUNAS_VALOR.length },
-          ...COLUNAS_VALOR.map((c) => ({ titulo: `${c.titulo} (R$)`, largura: LARG_VALOR, direita: true })),
-        ],
-        [...linhas.map((l) => [l.rotulo, ...valores(l.no.valores)]), ["Total geral", ...valores(m.relacao.total)]],
-        {
-          folga: 5,
-          estilo: (i) => {
-            const nivel = linhas[i]?.nivel ?? 0, v = linhas[i]?.no.valores ?? m.relacao.total;
-            return {
-              recuo: nivel * RECUO_NIVEL, negrito: nivel === 0, fundo: i === total || nivel === 0 ? C.acentoClaro : C.branco,
-              tinta: (c) => (COLUNAS_VALOR[c - 1]?.chave === "vencido" && v.vencido !== 0 ? C.atrasado : undefined),
-            };
-          },
-          // A data com a primeira descrição, a descrição com o primeiro nome, e o total com a última linha
-          junto: (i) => i === total - 1 || (linhas[i + 1]?.nivel ?? 0) > (linhas[i]?.nivel ?? 0),
+  const linhas = linhasImpressao(m.relacao);
+  if (!linhas.length) d.paragrafo("Nenhuma conta neste período.", { tamanho: 9, cor: C.apoio });
+  else {
+    const valores = (v: NoRelacao["valores"]) => COLUNAS_VALOR.map((c) => valorBr(v[c.chave]));
+    const total = linhas.length;
+    d.tabela(
+      [
+        { titulo: `${TITULO_NIVEL_DATA[m.params.filtro]}, descrição e cliente ou fornecedor`, largura: d.util - LARG_VALOR * COLUNAS_VALOR.length },
+        ...COLUNAS_VALOR.map((c) => ({ titulo: `${c.titulo} (R$)`, largura: LARG_VALOR, direita: true })),
+      ],
+      [...linhas.map((l) => [l.rotulo, ...valores(l.no.valores)]), ["Total geral", ...valores(m.relacao.total)]],
+      {
+        folga: 5,
+        estilo: (i) => {
+          const nivel = linhas[i]?.nivel ?? 0, v = linhas[i]?.no.valores ?? m.relacao.total;
+          return {
+            recuo: nivel * RECUO_NIVEL, negrito: nivel === 0, fundo: i === total || nivel === 0 ? C.acentoClaro : C.branco,
+            tinta: (c) => (COLUNAS_VALOR[c - 1]?.chave === "vencido" && v.vencido !== 0 ? C.atrasado : undefined),
+          };
         },
-      );
-    }
-    d.rodapes(d.paginas.length);
-    return { d, salvar: async () => ({ pdf: await pdf.save(), folhas: d.paginas.length }) };
-  });
+        // A data com a primeira descrição, a descrição com o primeiro nome, e o total com a última linha
+        junto: (i) => i === total - 1 || (linhas[i + 1]?.nivel ?? 0) > (linhas[i]?.nivel ?? 0),
+      },
+    );
+  }
+  d.rodapes(d.paginas.length);
+  return { d, salvar: async () => ({ pdf: await pdf.save(), folhas: d.paginas.length }) };
+}
+
+export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: Uint8Array; folhas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDaRelacao(m, ajustes));
 }

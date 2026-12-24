@@ -5,7 +5,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM } from "@/lib/pdf/desenho";
-import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, nomeECnpj, semCifrao, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { textoCompetencia, textoPercentual, type Competencia } from "@/lib/contratos/reajuste";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
@@ -72,13 +72,15 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
   d.y += altura; d.espaco(12);
 }
 
+async function folhasDasCartas(empresa: EmpresaDaCarta, cartas: readonly CartaReajuste[], agora: Date, ajustes: AjustesFolhas) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(cartas.length === 1 ? `Reajuste do contrato ${cartas[0].numero}` : "Reajuste de contratos");
+  const doc = await documentoPadrao(pdf, empresa, "Reajuste do contrato", formatarDataHora(agora), ajustes);
+  for (const c of cartas) carta(doc, c, agora);
+  doc.d.rodapes(doc.d.paginas.length);
+  return { d: doc.d, salvar: () => pdf.save() };
+}
+
 export async function cartasDeReajustePdf(empresa: EmpresaDaCarta, cartas: readonly CartaReajuste[], agora = new Date()): Promise<Uint8Array> {
-  return comUltimaFolhaCheia(async (ajustes) => {
-    const pdf = await PDFDocument.create();
-    pdf.setTitle(cartas.length === 1 ? `Reajuste do contrato ${cartas[0].numero}` : "Reajuste de contratos");
-    const doc = await documentoPadrao(pdf, empresa, "Reajuste do contrato", formatarDataHora(agora), ajustes);
-    for (const c of cartas) carta(doc, c, agora);
-    doc.d.rodapes(doc.d.paginas.length);
-    return { d: doc.d, salvar: () => pdf.save() };
-  });
+  return comUltimaFolhaCheia((ajustes) => folhasDasCartas(empresa, cartas, agora, ajustes));
 }
