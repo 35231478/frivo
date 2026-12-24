@@ -19,6 +19,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
+import { Prisma } from "@prisma/client";
 import { diaDoReembolso, REEMBOLSO_PADRAO, somarDias, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 
 // Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
@@ -169,6 +170,27 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     const p = await chamar("despesas-campo/[id]/previa", "GET", { id: d3 });
     expect(p.json).toMatchObject({ quando: "SALARIO", dia, agrupa: true, grupo: { id: c.id, valor: 150.25, despesas: 2 }, semDadosPagamento: false });
     expect(p.json.destino).toBe("PIX (CPF) ***.982.247-** · titular Ana Lima");
+  });
+
+  it("(a2) com a Folha no financeiro configurada, vence no dia do salário dela; salário fora das contas, vale o dia do reembolso", async () => {
+    comoEscritorio();
+    const { previaDoReembolso } = await import("@/lib/reembolso/servidor");
+    const folha = (folhaFinanceiro: unknown) => prisma.configuracao.update({ where: { empresaId: "e1" }, data: { folhaFinanceiro } });
+    const vencimento = { mes: "SEGUINTE", tipo: "DIA", dia: 20 } as const;
+    const daFolha = diaDoReembolso(REEMBOLSO_PADRAO, HOJE, vencimento), proprio = diaDoReembolso(REEMBOLSO_PADRAO, HOJE);
+    expect(daFolha).not.toBe(proprio);
+    try {
+      await folha({ itens: { SALARIO: { conta: true, vencimento } } });
+      expect((await previaDoReembolso("e1", "tB", HOJE))!.dia).toBe(daFolha);
+      const id = await nova({ tecnicoId: "tB", valor: 12 });
+      const r = await aprovar(id);
+      expect(r.json.reembolso).toMatchObject({ tipo: "AGRUPADO", dia: daFolha });
+      expect((await prisma.contaPagar.findUnique({ where: { id: r.json.reembolso.contaPagarId } })).dataVencimento.toISOString().slice(0, 10)).toBe(daFolha);
+      await prisma.despesaCampo.delete({ where: { id } });
+      await prisma.contaPagar.delete({ where: { id: r.json.reembolso.contaPagarId } });
+      await folha({ itens: { SALARIO: { conta: false, vencimento } } });
+      expect((await previaDoReembolso("e1", "tB", HOJE))!.dia).toBe(proprio);
+    } finally { await folha(Prisma.DbNull); }
   });
 
   it("(b) três aprovações ao mesmo tempo do mesmo colaborador: um grupo só, com o total certo e a competência do gasto", async () => {
