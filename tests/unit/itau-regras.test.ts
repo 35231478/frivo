@@ -100,7 +100,15 @@ describe("leitura da consulta", () => {
   it("situação por palavra, sem acento", () => {
     expect(situacaoDaRespostaItau(consulta("Em Aberto"))).toBe("EM ABERTO");
     expect(["Em Aberto", "Paga", "Liquidada", "Baixada", "Vencida", ""].map((s) => conferenciaItau(situacaoDaRespostaItau(consulta(s)))))
-      .toEqual(["EM_ABERTO", "PAGO", "PAGO", "CANCELADO", "VENCIDO", "DESCONHECIDA"]);
+      .toEqual(["EM_ABERTO", "PAGO", "PAGO", "CANCELADO", "EM_ABERTO", "DESCONHECIDA"]);
+  });
+  it("só dinheiro que entrou é pago: aguardando, em pagamento e não pago seguem em aberto", () => {
+    const lida = (s: string) => conferenciaItau(situacaoDaRespostaItau({ data: [{ dado_boleto: { dados_individuais_boleto: [{ situacao_geral_boleto: s }] } }] }));
+    expect(["aberto", "emPagamento", "pago", "cancelado"].map(lida)).toEqual(["EM_ABERTO", "EM_ABERTO", "PAGO", "CANCELADO"]);
+    expect(["Aguardando Pagamento", "Em pagamento", "EM_PAGAMENTO", "Não pago", "Não liquidado", "A pagar", "Vencido"].map(lida)).toEqual(Array(7).fill("EM_ABERTO"));
+    expect(["Pagamento efetuado", "Baixado por liquidação", "Liquidado"].map(lida)).toEqual(["PAGO", "PAGO", "PAGO"]);
+    // Situação que ninguém documentou: nada muda na conta
+    expect(["Pagamento devolvido", "Em análise"].map(lida)).toEqual(["DESCONHECIDA", "DESCONHECIDA"]);
   });
   it("valor pago e dia do pagamento do último lançamento; sem pagamento, a data de reserva", () => {
     const c = consulta("Paga", [{ valor_pago_total_cobranca: "707.00", data_inclusao_pagamento: "2026-12-18" }]);

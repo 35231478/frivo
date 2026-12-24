@@ -123,9 +123,10 @@ No Frivo:
   `numero_linha_digitavel`, `codigo_barras`, `numero_nosso_numero`, `situacao_geral_boleto`; `pagamentos_cobranca`)
   e os da listagem (camelCase). A linha digitável e o código de barras saem um do outro quando só um vem. A situação
   é lida por palavra:
-  - "PAGA" ou "LIQUIDADA" = pago;
+  - "PAGO", "PAGA" ou "LIQUIDADA" = pago;
+  - "AGUARDANDO PAGAMENTO" ou "emPagamento" = em aberto (o dinheiro ainda não entrou);
   - "BAIXADA" = cancelado;
-  - "VENCIDA" = vencido;
+  - "VENCIDA" = em aberto (o cliente ainda paga, com multa e juros, e a conferência segue);
   - "EM ABERTO" = em aberto.
 
   Confirmar com o primeiro boleto de teste (Validação) e o primeiro de produção.
