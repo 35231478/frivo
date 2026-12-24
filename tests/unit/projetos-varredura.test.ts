@@ -30,7 +30,8 @@ vi.mock("@/lib/prisma", () => ({
     usuario: { findMany: vi.fn(async () => marca("usuarios", [{ id: "u1", nome: "Gabriela (fictícia)" }])) },
     projeto: {
       count: vi.fn(async () => marca("count", 0)),
-      findMany: vi.fn(async () => marca("projetos", [])),
+      // A faixa lê só os ids das obras com alerta; a página lê a obra
+      findMany: vi.fn(async (a: { select?: Record<string, unknown> }) => marca(Object.keys(a.select ?? {}).join() === "id" ? "faixa" : "projetos", [])),
     },
     projetoPendencia: { groupBy: vi.fn(async () => []) },
     projetoOs: { findMany: vi.fn(async (a: unknown) => { h.args.projetoOs = a; return []; }) },
@@ -71,6 +72,8 @@ describe("PRJ-01: a lista de obras", () => {
     expect(h.args.alertas).toMatchObject({ verCusto: true, medicoes: expect.any(Promise) });
     // a página pedida e a contagem saem juntas (sem ler de novo: a página 1 é válida)
     expect(h.chamadas.filter((c) => c === "projetos")).toHaveLength(1);
+    // os números da faixa acompanham a pesquisa: uma leitura curta, só dos ids
+    expect(h.chamadas.filter((c) => c === "faixa")).toHaveLength(1);
   });
 
   it("sem filtro, os alertas saem junto da contagem e da página (e sem ler as medições à parte)", async () => {
