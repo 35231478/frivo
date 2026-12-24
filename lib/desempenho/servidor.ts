@@ -311,7 +311,7 @@ export async function painelAoVivo(empresaId: string, competencia: string, comVa
  * O painel do mês com as premiações. MÊS FECHADO = o painel guardado no fechamento, como estava: dado
  * novo (atividade, avaliação, mudança de perfil ou de equipe) não muda mais nada. Mês aberto = ao vivo.
  */
-async function painelDoPeriodo(empresaId: string, competencia: string, comValores: boolean): Promise<{ painel: PainelCongelado; fechamento: FechamentoVigente | null }> {
+export async function painelDoPeriodo(empresaId: string, competencia: string, comValores: boolean): Promise<{ painel: PainelCongelado; fechamento: FechamentoVigente | null }> {
   const fechamento = await fechamentoVigente(empresaId, competencia);
   if (fechamento) return { painel: comValores ? fechamento.painel : semValores(fechamento.painel), fechamento };
   const [p, premiacoes] = await Promise.all([painelAoVivo(empresaId, competencia, comValores), premiacoesDoMes(empresaId, competencia)]);

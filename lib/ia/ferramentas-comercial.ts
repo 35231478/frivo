@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { diaBR, ehTecnico, lista, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
+import { acharVendedorIA } from "@/lib/ia/achar-vendedor-server";
 import { citados, type Pendencia } from "@/lib/ia/achar-conta-server";
 import { acharOs, executores, linhaDaOs, quandoVisita, registroDaOs, semOs, type VisitaAchada } from "@/lib/ia/achar-visita-server";
 import { acharOrcamento, escopoOrcamentos, itemDoOrcamento, linhaDoOrcamento, quemVe, registroDoOrcamento } from "@/lib/ia/achar-orcamento-server";
@@ -291,10 +292,12 @@ async function prepararRenovacao(i: z.infer<typeof entradaRenovar>, ctx: Context
 
 /* ───────── orçamentos esperando resposta ───────── */
 
-async function orcamentosAguardando(ctx: ContextoIA) {
+async function orcamentosAguardando(i: { vendedor?: string }, ctx: ContextoIA) {
   const agora = agoraDe(ctx);
+  const v = i.vendedor ? await acharVendedorIA(i.vendedor, ctx) : null;
+  if (v && !("nome" in v)) return v;
   // O mesmo recorte do cartão "Em aberto" da tela Orçamentos; o vencido fica à parte
-  const de = (card: string) => comEscopo({ empresaId: ctx.empresaId, ...(condCardPeriodoOrcamentos(card, agora) as object) }, escopoOrcamentos(ctx));
+  const de = (card: string) => comEscopo({ empresaId: ctx.empresaId, ...(v && { vendedorId: v.id }), ...(condCardPeriodoOrcamentos(card, agora) as object) }, escopoOrcamentos(ctx));
   const [soma, linhas, vencidos] = await Promise.all([
     prisma.orcamento.aggregate({ where: de("EM_ABERTO"), _count: true, _sum: { totalGeral: true } }),
     prisma.orcamento.findMany({
@@ -304,8 +307,8 @@ async function orcamentosAguardando(ctx: ContextoIA) {
     prisma.orcamento.count({ where: de("VENCIDO") }),
   ]);
   const nota = vencidos ? { vencidosSemResposta: vencidos } : {};
-  if (!soma._count) return { encontrado: false, mensagem: "Nenhum orçamento esperando resposta.", ...nota };
-  return { ...lista("Em aberto", "/orcamentos?card=EM_ABERTO&periodo=todos", soma._count, linhas.map((o) => itemDoOrcamento(o, agora)), 15, Number(soma._sum.totalGeral ?? 0), ["orçamento", "orçamentos"]), ...nota };
+  if (!soma._count) return { encontrado: false, mensagem: `Nenhum orçamento${v ? ` de ${v.nome}` : ""} esperando resposta.`, ...nota };
+  return { ...lista(v ? `Em aberto, de ${v.nome}` : "Em aberto", `/orcamentos?card=EM_ABERTO&periodo=todos${v ? `&vendedorId=${v.id}` : ""}`, soma._count, linhas.map((o) => itemDoOrcamento(o, agora)), 15, Number(soma._sum.totalGeral ?? 0), ["orçamento", "orçamentos"]), ...nota };
 }
 
 /* ───────── as ferramentas ───────── */
@@ -378,10 +381,10 @@ export const FERRAMENTAS_COMERCIAL: Ferramenta[] = [
   },
   {
     nome: "orcamentos_aguardando",
-    descricao: "Orçamentos enviados que o cliente ainda não aprovou nem recusou, com o total. Os que passaram da validade vêm contados à parte.",
-    entrada: z.object({}).strict(),
-    schema: objeto({}, []),
+    descricao: "Orçamentos enviados que o cliente ainda não aprovou nem recusou, com o total. Os que passaram da validade vêm contados à parte. `vendedor`: o nome, ou \"eu\" (\"meus orçamentos\").",
+    entrada: z.object({ vendedor: textoCurto(80).optional() }).strict(),
+    schema: objeto({ vendedor: { type: "string" } }, []),
     exige: [["orcamentos", "visualizar"]], mostraValores: true,
-    executar: (_i, ctx) => orcamentosAguardando(ctx),
+    executar: orcamentosAguardando,
   },
 ];
