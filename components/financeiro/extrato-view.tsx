@@ -138,9 +138,9 @@ const SITUACOES = (Object.keys(ROTULO_SITUACAO_EXTRATO) as SituacaoExtrato[]).fi
 
 /** A faixa de resumo comum (components/listagem/faixa-resumo), como no Conta Azul: o rótulo em "(R$)" e o valor na cor */
 const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; cor: string }[] = [
-  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto (R$)", cor: "text-acento" },
+  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto (R$)", cor: "text-ok-texto" },
   { key: "RECEITAS_REALIZADAS", rotulo: "Receitas realizadas (R$)", cor: "text-ok-texto" },
-  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto (R$)", cor: "text-atencao-texto" },
+  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto (R$)", cor: "text-atrasado-texto" },
   { key: "DESPESAS_REALIZADAS", rotulo: "Despesas realizadas (R$)", cor: "text-atrasado-texto" },
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento" },
 ];

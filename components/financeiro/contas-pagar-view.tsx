@@ -158,13 +158,13 @@ export function ContasPagarView(props: PropsPagar) {
   return <SelecaoLinhasProvider idsPagina={props.contas.map((c) => c.id)}><ContasPagarCorpo {...props} /></SelecaoLinhasProvider>;
 }
 
-/** A faixa do resumo (Parte 5): o valor na cor do significado; um ⓘ só, no Total */
+/** A faixa do resumo (Parte 5): o valor na cor do significado; a quantidade de cada quadro fica no ⓘ */
 const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCIDO", rotulo: "Vencidos (R$)", cor: "text-atrasado-texto" },
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "PAGO", rotulo: "Pagos (R$)", cor: "text-ok-texto" },
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
 ];
 
 /** Os parâmetros da tela que não são filtro: o painel aberto (PR C) */
@@ -443,7 +443,7 @@ function ContasPagarCorpo({
       </div>
       <BarraPresa filtros="[data-barra-filtros-pagar]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
-      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
+      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card || "TOTAL"} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">

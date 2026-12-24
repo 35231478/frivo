@@ -14,10 +14,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet,
+  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, ShoppingCart, Undo2, Wallet,
 } from "lucide-react";
 import { useState } from "react";
-import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -74,7 +75,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const [email, setEmail] = useState<NfeLinha | null>(null);
   const [devolver, setDevolver] = useState<NfeLinha | null>(null);
   const [evento, setEvento] = useState<{ tipo: "cancelar" | "corrigir"; nota: NotaNfeTela } | null>(null);
-  const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
   const aoEvento = (n: NotaNfeTela, fechar: boolean) => { if (fechar) setEvento(null); else setEvento((e) => (e ? { ...e, nota: n } : e)); router.refresh(); };
   // Caçada NF-e N-5: a nota em transmissão (ou o cancelamento e a carta pendentes) só se atualizava na tela da origem,
@@ -134,15 +134,16 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
         extras={<AcoesCentral />}
       />
 
-      <GradeCards colunas={4}>
-        <CardResumo id="canceladas" rotulo="Canceladas" icone={Ban} cor="text-ink-muted" q={resumo.canceladas.q} v={resumo.canceladas.v} {...cartao("canceladas")} />
-        <CardResumo id="pendentes" rotulo="Pendentes" icone={Clock3} cor="text-atencao-texto" q={resumo.pendentes.q} v={resumo.pendentes.v}
-          legenda={resumo.falha.q ? `${plural(resumo.pendentes.q, "nota", "notas")} · ${resumo.falha.q} com falha` : undefined}
-          dica="Em transmissão para a SEFAZ ou com falha: ainda não autorizadas." {...cartao("pendentes")} />
-        <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cartao("emitidas")} />
-        <CardResumo id="total" rotulo="Total do período" icone={Sigma} cor="text-acento" q={resumo.total.q} v={resumo.total.v}
-          dica="Todas as notas do período, canceladas inclusive." ativo={false} onClick={filtros.situacao ? () => navegar({ situacao: null }) : undefined} />
-      </GradeCards>
+      {/* A mesma faixa da nota de serviço, sem ícones, como no Conta Azul: a quantidade no rótulo e o valor embaixo */}
+      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "total"}
+        onEscolher={(id) => navegar({ situacao: id === "total" || filtros.situacao === id ? null : id })}
+        partes={[
+          { id: "canceladas", rotulo: "Canceladas", cor: "text-ink-muted", ...resumo.canceladas },
+          { id: "pendentes", rotulo: "Pendentes", cor: "text-atencao-texto", ...resumo.pendentes,
+            dica: `Em transmissão para a SEFAZ ou com falha: ainda não autorizadas.${resumo.falha.q ? ` ${resumo.falha.q} com falha.` : ""}` },
+          { id: "emitidas", rotulo: "Emitidas", cor: "text-ok-texto", ...resumo.emitidas },
+          { id: "total", rotulo: "Total do período", cor: "text-acento", q: resumo.total.q, v: resumo.total.v, dica: "Todas as notas do período, canceladas inclusive." },
+        ]} />
 
       {dados.semNcm > 0 && (
         <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>

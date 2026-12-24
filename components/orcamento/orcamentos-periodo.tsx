@@ -21,7 +21,7 @@ const QUADROS: { key: CardKey; rotulo: string; cor: string; dica: string }[] = [
   { key: "CANCELADO", rotulo: "Cancelados", cor: "text-atrasado", dica: "Cancelados e recusados pelo cliente." },
   { key: "PREVISTO", rotulo: "Previstos", cor: "text-atencao-texto", dica: "Rascunhos e enviados, ainda sem aprovação." },
   { key: "APROVADO", rotulo: "Aprovados", cor: "text-success-600", dica: "Aprovados, inclusive os que já viraram contrato." },
-  { key: "TOTAL", rotulo: "Total do período", cor: "text-ink", dica: "Previstos e aprovados. Cancelados e recusados ficam fora." },
+  { key: "TOTAL", rotulo: "Total do período", cor: "text-acento", dica: "Previstos e aprovados. Cancelados e recusados ficam fora." },
 ];
 /** O nome do filtro na etiqueta: os quadros de agora e os de antes (links de outras telas) */
 export const ROTULO_CARD_ORCAMENTOS: Record<string, string> = {
@@ -72,7 +72,7 @@ export function QuadrosOrcamentos({ resumo }: { resumo: ResumoOrcamentos }) {
   const card = useSearchParams().get("card") ?? "";
   return (
     <div className={cn("border-b border-surface-border px-3 py-2", DOIS_POR_LINHA)} data-quadros-orcamentos>
-      <FaixaQuantidade rotuloAcessivel="Resumo do período" ativa={card} onEscolher={(id) => navegar({ card: card === id ? null : id })}
+      <FaixaQuantidade rotuloAcessivel="Resumo do período" ativa={card || "TOTAL"} onEscolher={(id) => navegar({ card: id === "TOTAL" || card === id ? null : id })}
         partes={QUADROS.map((c) => ({ id: c.key, rotulo: c.rotulo, q: resumo[c.key].q, v: resumo[c.key].v, cor: c.cor, dica: c.dica }))} />
     </div>
   );

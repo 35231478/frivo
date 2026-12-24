@@ -38,7 +38,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 const AJUDA = "Cotações, pedidos e compras, os da OS e do orçamento também. A Compra entra no estoque e gera as contas a pagar.";
 const TOM: Record<MovimentoTela, TomStatus> = { COTACAO: "atencao", PEDIDO: "acento", COMPRA: "ok", CANCELADA: "previsto" };
 const COR_FAIXA: Record<FaixaCompra, string> = {
-  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-ink",
+  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-acento",
 };
 const STATUS = CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }));
 const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }];
