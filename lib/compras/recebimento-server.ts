@@ -241,9 +241,10 @@ export const recebimentosValendo = <R extends { itens: { quantidade: unknown; qu
  * DESFAZ o recebimento sem NF (editar a compra já lançada, ou voltar a Pedido): a mercadoria sai do estoque na mesma data
  * em que entrou e as contas a pagar dele são canceladas. Com alguma parcela paga, ou com parte já devolvida, recusa.
  * `refaz`: a compra entra de novo logo em seguida; o "Bloquear saída sem estoque" não vale para esse vaivém.
+ * `acao`: o que aconteceu com a compra, como fica escrito nas movimentações do estoque.
  */
-export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; motivo: string; refaz: boolean }): Promise<void> {
-  const { empresaId, usuarioId, pedidoId, motivo, refaz } = p;
+export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; motivo: string; refaz: boolean; acao?: "alterada" | "cancelada" | "excluída" }): Promise<void> {
+  const { empresaId, usuarioId, pedidoId, motivo, refaz, acao = "alterada" } = p;
   const recs = recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({
     where: { empresaId, pedidoId }, orderBy: { criadoEm: "asc" },
     select: {
@@ -264,7 +265,7 @@ export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuar
       if (i.produtoId && entrou.has(i.produtoId)) {
         await movimentar({
           empresaId, produtoId: i.produtoId, operacao: "DEVOLUCAO_COMPRA", valor: Number(i.quantidade), usuarioId, custoUnitario: Number(i.custoUnitario), refId: rec.id,
-          bloquearNegativo: bloquear, data: entrou.get(i.produtoId), observacao: `Compra ${rec.pedido.numero} alterada · ${rec.pedido.fornecedor?.nome ?? ""}`.slice(0, 500),
+          bloquearNegativo: bloquear, data: entrou.get(i.produtoId), observacao: `Compra ${rec.pedido.numero} ${acao} · ${rec.pedido.fornecedor?.nome ?? ""}`.slice(0, 500),
         }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroRecebimento(400, `${i.pedidoItem.descricao}: ${e.message}`) : e; });
       }
       await tx.pedidoCompraRecebimentoItem.update({ where: { id: i.id }, data: { quantidadeDevolvida: i.quantidade } });

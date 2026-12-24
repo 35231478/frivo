@@ -103,7 +103,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
         if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
         if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
-        if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false, acao: "cancelada" });
         await tx.pedidoCompraInterno.update({ where: { id }, data: { status: "CANCELADO", statusEm: new Date() } });
         await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "CANCELADO", detalhe: motivoCancelamento, usuarioId: u.id }, tx);
       }, { timeout: 30_000 });

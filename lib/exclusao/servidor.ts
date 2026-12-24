@@ -128,7 +128,7 @@ const DEFS: Record<TipoExcluivel, Def> = {
     antes: async (id, tx, ator) => {
       const numero = (await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { numero: true } })).numero;
       await desfazerNotasDaCompra(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída` });
-      await desfazerRecebimentos(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída`, refaz: false });
+      await desfazerRecebimentos(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída`, refaz: false, acao: "excluída" });
     },
   },
 };
