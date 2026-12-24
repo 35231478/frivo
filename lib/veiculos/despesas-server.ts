@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { TIPOS_DOC_RENOVAVEIS, documentoSubstituido } from "@/lib/veiculos/despesas";
 import { TIPOS_DOC_QUITAVEIS, VEICULO_AVISO_DIAS_MAX, competenciaDaDespesa, contaAcompanhaDocumento, documentoQuitado, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
@@ -26,7 +27,7 @@ export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<numb
 }
 
 /** D-43: os ids dos documentos da empresa cuja conta já foi paga (documentoQuitado): ficam fora dos avisos da frota. Só os que já podem avisar (o prazo máximo da empresa) */
-export async function documentosQuitados(empresaId: string): Promise<string[]> {
+async function documentosPagos(empresaId: string): Promise<string[]> {
   const docs = await prisma.veiculoDocumento.findMany({
     where: { veiculo: { empresaId }, tipo: { in: [...TIPOS_DOC_QUITAVEIS] }, contaPagarId: { not: null }, dataVencimento: { lte: hojeDiaCivil(new Date(), VEICULO_AVISO_DIAS_MAX) } },
     select: { id: true, tipo: true, dataVencimento: true, contaPagarId: true },
@@ -40,6 +41,20 @@ export async function documentosQuitados(empresaId: string): Promise<string[]> {
   const maisTarde = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b);
   const porId = new Map(contas.map((c) => [c.id, { status: c.status, vencimento: maisTarde(c.dataVencimento, c.vencimentoOriginal), parcelas: c.parcelas }]));
   return docs.filter((d) => documentoQuitado(d, porId.get(d.contaPagarId!))).map((d) => d.id);
+}
+
+/** Os documentos que não avisam mais, em todas as telas: a conta paga (D-43) e o que já foi renovado (documentoSubstituido) */
+export async function documentosQuitados(empresaId: string): Promise<string[]> {
+  const [pagos, docs] = await Promise.all([
+    documentosPagos(empresaId),
+    prisma.veiculoDocumento.findMany({
+      where: { veiculo: { empresaId }, tipo: { in: [...TIPOS_DOC_RENOVAVEIS] }, dataVencimento: { not: null } },
+      select: { id: true, veiculoId: true, tipo: true, dataVencimento: true, veiculo: { select: { seguroVencimento: true } } },
+    }),
+  ]);
+  const porVeiculo = new Map<string, typeof docs>();
+  for (const d of docs) porVeiculo.set(d.veiculoId, [...(porVeiculo.get(d.veiculoId) ?? []), d]);
+  return [...new Set([...pagos, ...docs.filter((d) => documentoSubstituido(d, porVeiculo.get(d.veiculoId)!, d.veiculo.seguroVencimento)).map((d) => d.id)])];
 }
 
 /**

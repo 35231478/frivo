@@ -141,6 +141,29 @@ export function documentoQuitado(
 }
 
 /**
+ * RENOVAÇÃO: a apólice e o licenciamento de antes param de avisar quando já há um mais novo no mesmo veículo. Com menos de
+ * 180 dias entre os dois não é renovação (duas apólices do mesmo período). A CNH não entra: pode ser a de outro motorista.
+ */
+const DIAS_DA_RENOVACAO = 180;
+export const TIPOS_DOC_RENOVAVEIS = ["SEGURO", "CRLV"] as const;
+const diaDe = (d: Date | string | null | undefined) => (d ? new Date(typeof d === "string" ? `${d.slice(0, 10)}T00:00:00.000Z` : d).getTime() : NaN);
+/** `seguro`: o campo Vencimento do seguro do veículo, que também conta como apólice */
+export function documentoSubstituido(
+  doc: { tipo: string; dataVencimento: Date | string | null }, doVeiculo: readonly { tipo: string; dataVencimento: Date | string | null }[], seguro: Date | string | null | undefined,
+): boolean {
+  if (!(TIPOS_DOC_RENOVAVEIS as readonly string[]).includes(doc.tipo) || !doc.dataVencimento) return false;
+  const datas = [...doVeiculo.filter((d) => d.tipo === doc.tipo).map((d) => d.dataVencimento), ...(doc.tipo === "SEGURO" ? [seguro] : [])];
+  return datas.some((d) => (diaDe(d) - diaDe(doc.dataVencimento)) / 86_400_000 >= DIAS_DA_RENOVACAO);
+}
+
+/** O vencimento do seguro do veículo é o da apólice que vence por último: a do campo ou a de um documento */
+export function vencimentoDoSeguro(campo: string | null | undefined, docs: readonly { tipo: string; dataVencimento?: Date | string | null }[]): string | null {
+  const dia = (d: Date | string) => (typeof d === "string" ? d : d.toISOString()).slice(0, 10);
+  const datas = [campo, ...docs.filter((d) => d.tipo === "SEGURO").map((d) => d.dataVencimento)].filter((d): d is string | Date => !!d).map(dia);
+  return datas.sort().at(-1) ?? null;
+}
+
+/**
  * A competência da conta que nasce do documento: o mês do início da validade (D-36). O documento renovado em que só o
  * vencimento andou ainda guarda o início do período anterior: aí não há início novo, e vale o vencimento.
  */

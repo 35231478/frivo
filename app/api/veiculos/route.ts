@@ -9,7 +9,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { temModulo } from "@/lib/modulos/servidor";
-import { extrasDocumentoSchema, extrasDoDocumento } from "@/lib/veiculos/despesas";
+import { extrasDocumentoSchema, extrasDoDocumento, vencimentoDoSeguro } from "@/lib/veiculos/despesas";
 import { sincronizarDespesasDoVeiculo } from "@/lib/veiculos/despesas-server";
 
 /**
@@ -91,6 +91,7 @@ export async function POST(req: NextRequest) {
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
 
+  const dataDoSeguro = vencimentoDoSeguro(seguroVencimento, docsValidados);
   const veiculo = await prisma.veiculo.create({
     data: {
       ...rest,
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
       responsavelId: responsavelId || null,
       equipeId: equipeId || null,
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
-      seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
+      seguroVencimento: dataDoSeguro ? new Date(dataDoSeguro) : null,
       documentos: {
         // Despesa do documento (PR 6): o valor; veículo novo não tem conta a manter
         create: docsValidados.map((d, i) => ({
