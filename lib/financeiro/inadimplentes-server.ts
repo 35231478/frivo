@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { enviarLembreteContasVencidas } from "@/lib/email";
+import { enviarLembreteContasVencidas, linkDoBoletoEmAberto } from "@/lib/email";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -41,7 +41,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
     where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
-      previsaoRecebimento: true, boletoStatus: true,
+      previsaoRecebimento: true, boletoStatus: true, boletoId: true, boletoPdfUrl: true, boletoUrl: true,
       cliente: { select: SELECT_CONTATO },
       // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
       ...SELECT_SERIE_RECEBER,
@@ -60,7 +60,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
-    ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus,
+    ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, linkBoleto: linkDoBoletoEmAberto(c) || null,
   }));
 }
 

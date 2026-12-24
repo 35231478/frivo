@@ -52,6 +52,7 @@ export interface ContaInadimplencia {
   boletoStatus?: string | null;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
+  linkBoleto?: string | null;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
@@ -74,6 +75,8 @@ export interface ParcelaVencida {
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
+  /** O link do boleto em aberto, para a mensagem ao cliente */
+  linkBoleto?: string | null;
 }
 
 export interface ClienteInadimplente {
@@ -122,7 +125,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     g.parcelas.push({
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null,
+      boletoStatus: c.boletoStatus ?? null, ...(c.linkBoleto && { linkBoleto: c.linkBoleto }),
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);
@@ -354,11 +357,11 @@ export function filtrarResolvidas(lista: ContaResolvida[], busca: string): Conta
 
 /**
  * O lembrete do cliente (Enviar lembrete): uma mensagem só com as vencidas escolhidas, formal como a cobrança da
- * conta (lib/financeiro/mensagem-cobranca.ts): o que está em aberto, o total, como pagar sem boleto (a chave PIX da
- * empresa) e quem cobra.
+ * conta (lib/financeiro/mensagem-cobranca.ts): o que está em aberto, o total, como pagar (o link do boleto de cada
+ * conta; sem boleto, a chave PIX da empresa) e quem cobra.
  */
 export function mensagemLembreteCliente(d: {
-  parcelas: Pick<ParcelaVencida, "numero" | "descricao" | "vencimento" | "saldo">[];
+  parcelas: Pick<ParcelaVencida, "numero" | "descricao" | "vencimento" | "saldo" | "linkBoleto">[];
   formatar: (v: number) => string; pix?: string | null; empresa?: string | null;
 }): string {
   const total = d.parcelas.reduce((s, p) => s + cent(p.saldo), 0) / 100;
@@ -368,11 +371,12 @@ export function mensagemLembreteCliente(d: {
     "",
     um ? "Consta em aberto a cobrança abaixo, já vencida:" : `Constam em aberto as ${d.parcelas.length} cobranças abaixo, já vencidas:`,
     "",
-    ...d.parcelas.map((p) => `- ${p.descricao.trim()} (${p.numero}): ${d.formatar(p.saldo)}, venceu em ${diaBR(p.vencimento)}`),
+    ...d.parcelas.map((p) => `- ${p.descricao.trim()} (${p.numero}): ${d.formatar(p.saldo)}, venceu em ${diaBR(p.vencimento)}${p.linkBoleto ? `\n  Boleto: ${p.linkBoleto}` : ""}`),
   ];
   if (!um) linhas.push("", `Total em aberto: ${d.formatar(total)}`);
   const pix = d.pix?.trim();
-  if (pix) linhas.push("", `Chave PIX: ${pix}`);
+  // Com boleto em aberto, um Pix na chave da empresa não daria baixa nele: a chave só quando alguma conta não tem boleto
+  if (pix && d.parcelas.some((p) => !p.linkBoleto)) linhas.push("", `Chave PIX${d.parcelas.some((p) => p.linkBoleto) ? " (contas sem boleto)" : ""}: ${pix}`);
   linhas.push("", "Se o pagamento já foi feito, desconsidere esta mensagem.");
   const empresa = d.empresa?.trim();
   if (empresa) linhas.push("", empresa);

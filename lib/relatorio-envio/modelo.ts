@@ -20,7 +20,17 @@ const fabrica = (tipo: string) => TEMPLATES_PADRAO.find((t) => t.tipo === tipo)!
 /** O mesmo texto de fábrica depois da revisão de linguagem de 22/12/2026, ainda sem a mensagem da empresa */
 export const CORPO_ANTIGO_OS_CONCLUIDA_REVISADO =
   "<p>Olá, <strong>{{cliente_nome}}</strong>.</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>";
-const CORPOS_ANTIGOS: readonly string[] = [CORPO_ANTIGO_OS_CONCLUIDA, CORPO_ANTIGO_OS_CONCLUIDA_REVISADO];
+/**
+ * Os lembretes de cobrança sem a chave Pix: quem paga por Pix recebia o aviso sem saber como pagar, e a cobrança em atraso
+ * citava um botão que só existe com boleto. O texto antigo é o de hoje sem a chave.
+ */
+const FRASE_DO_BOTAO = " O pagamento pode ser feito pelo botão abaixo.</p>";
+export const corpoSemPix = (tipo: "LEMBRETE_VENCIMENTO" | "COBRANCA_ATRASO") => fabrica(tipo).corpo.replace(tipo === "COBRANCA_ATRASO" ? "</p>{{pix_empresa}}" : "{{pix_empresa}}", tipo === "COBRANCA_ATRASO" ? FRASE_DO_BOTAO : "");
+const CORPOS_ANTIGOS: Readonly<Record<string, readonly string[]>> = {
+  [TEMPLATE_AUTOMATICO]: [CORPO_ANTIGO_OS_CONCLUIDA, CORPO_ANTIGO_OS_CONCLUIDA_REVISADO],
+  LEMBRETE_VENCIMENTO: [corpoSemPix("LEMBRETE_VENCIMENTO")],
+  COBRANCA_ATRASO: [corpoSemPix("COBRANCA_ATRASO"), corpoSemPix("COBRANCA_ATRASO").replace(FRASE_DO_BOTAO, "</p>")],
+};
 
 /** Os assuntos de fábrica de antes de dizerem qual é a cobrança ou a OS: três parcelas chegavam com o mesmo assunto */
 const ASSUNTOS_ANTIGOS: Readonly<Record<string, string>> = {
@@ -34,7 +44,7 @@ const assuntoAntigo = (t: { tipo: string; assunto?: string }) => !!t.assunto && 
 /** A cópia nunca editada do texto antigo vale como o texto de fábrica de hoje, na tela e no envio. O editado fica como está. */
 export function modeloAtual<T extends { tipo: string; corpo: string; assunto?: string }>(t: T): T {
   const m = assuntoAntigo(t) ? { ...t, assunto: fabrica(t.tipo).assunto } : t;
-  return m.tipo === TEMPLATE_AUTOMATICO && CORPOS_ANTIGOS.includes(m.corpo) ? { ...m, corpo: fabrica(m.tipo).corpo } : m;
+  return CORPOS_ANTIGOS[m.tipo]?.includes(m.corpo) ? { ...m, corpo: fabrica(m.tipo).corpo } : m;
 }
 
 const editado = (t: ModeloSalvo) => { const a = modeloAtual(t), f = fabrica(t.tipo); return a.assunto !== f.assunto || a.corpo !== f.corpo; };

@@ -384,6 +384,20 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
 }
 
 /**
+ * Como o cliente paga a cobrança do lembrete: o botão do boleto; sem boleto, a chave Pix da empresa (a mesma do portal).
+ * Nunca os dois: com boleto em aberto, um Pix na chave da empresa não daria baixa nele.
+ */
+async function comoPagar(c: Parameters<typeof linkBoletoDaConta>[0] & { empresaId: string }) {
+  const link = linkBoletoDaConta(c);
+  if (link) return { link_boleto: link, pix_empresa: "" };
+  const empresa = await prisma.empresa.findUnique({ where: { id: c.empresaId }, select: { pixChave: true } });
+  return { link_boleto: "", pix_empresa: blocoPixDaEmpresa(empresa?.pixChave) };
+}
+
+/** O link do boleto que ainda vale no banco ("" = a conta não tem): o lembrete dos Inadimplentes leva o de cada conta */
+export const linkDoBoletoEmAberto = (c: Parameters<typeof linkBoletoDaConta>[0]): string => (c.boletoStatus === "EMITIDO" ? linkBoletoDaConta(c) : "");
+
+/**
  * O boleto ao cliente, com o PDF do banco em anexo e a linha digitável no corpo. Automático (depois da
  * emissão): só com "Boleto emitido" ligado nas configurações de e-mail. Manual (o botão da janela do
  * boleto): não depende dessa chave. Nos dois, vale a preferência do cliente. Sem PDF nem linha
@@ -434,7 +448,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: faltam < 0 ? "COBRANCA_ATRASO" : "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), ...(await comoPagar(c)) },
   });
 }
 
@@ -459,7 +473,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
-      descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
+      descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), ...(await comoPagar(c)),
     },
   });
   // Para quem foi (o histórico da parcela mostra)
@@ -483,8 +497,8 @@ export function etapaDaCobrancaManual(vencimento: Date | null): number {
 }
 
 /**
- * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e a chave PIX da
- * empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
+ * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e como pagar: o link do
+ * boleto de cada conta e, na que não tem boleto, a chave PIX da empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
  */
 export async function enviarLembreteContasVencidas(empresaId: string, clienteId: string, contas: string[]): Promise<ResultadoEmail> {
   const [cliente, empresa, abertas] = await Promise.all([
@@ -503,10 +517,13 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
   const r = await enviarEmail(empresaId, {
     tipo: "LEMBRETE_CONTAS_VENCIDAS", para: dest.para, cc: dest.cc, referenciaId: abertas[0].id, referenciaTipo: "ContaReceber",
     variaveis: {
-      cliente_nome: nomeExibido(cliente), total_pendente: formatarMoeda(total), pix_empresa: blocoPixDaEmpresa(empresa?.pixChave),
+      cliente_nome: nomeExibido(cliente), total_pendente: formatarMoeda(total),
+      // A chave Pix só quando alguma das contas não tem boleto
+      pix_empresa: abertas.every(linkDoBoletoEmAberto) ? "" : blocoPixDaEmpresa(empresa?.pixChave),
       lista_pendencias: listaDeCobrancas(abertas.map((c) => ({
         descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), numero: c.numero,
         valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+        ...(linkDoBoletoEmAberto(c) && { link: linkDoBoletoEmAberto(c) }),
       }))),
     },
   });
