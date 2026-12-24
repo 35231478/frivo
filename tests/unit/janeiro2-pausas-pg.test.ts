@@ -105,21 +105,16 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     expect(r.execucao.pausa).toBeNull();
   });
 
-  it("24/12: a empresa que já tinha a lista recebe 'Retirado para a oficina' uma vez; renomeou, inativou ou excluiu: não volta", async () => {
+  it("24/12: a empresa que já tinha a lista fica com a dela; o 'Retirado para a oficina' não entra sozinho", async () => {
     const { motivosDaEmpresa } = await import("@/lib/pausas/servidor");
     await prisma.empresa.create({ data: { id: "eOf", nome: "Antiga", cnpj: "77", email: "of@x.com" } });
     await prisma.motivoPausa.createMany({ data: [{ empresaId: "eOf", nome: "Chuva", ordem: 1 }, { empresaId: "eOf", nome: "Outro", pedeTexto: true, ordem: 7 }] });
-    const nomes = async () => (await motivosDaEmpresa("eOf")).map((m) => m.nome);
-    expect(await nomes()).toEqual(["Chuva", "Retirado para a oficina", "Outro"]);
-    const m = await prisma.motivoPausa.findFirst({ where: { empresaId: "eOf", nome: "Retirado para a oficina" } });
-    expect(m).toMatchObject({ tipo: "IMPEDIMENTO", pedeTexto: false, ativo: true });
-    await prisma.motivoPausa.update({ where: { id: m.id }, data: { ativo: false } });
-    expect(await nomes()).toEqual(["Chuva", "Outro"]);
-    await prisma.motivoPausa.update({ where: { id: m.id }, data: { ativo: true, nome: "Levado" } });
-    expect(await nomes()).toEqual(["Chuva", "Levado", "Outro"]);
-    await prisma.motivoPausa.delete({ where: { id: m.id } });
-    expect(await nomes()).toEqual(["Chuva", "Outro"]);
-    expect(await prisma.empresaEvento.count({ where: { empresaId: "eOf" } })).toBe(1);
+    expect((await motivosDaEmpresa("eOf")).map((m) => m.nome)).toEqual(["Chuva", "Outro"]);
+    expect((await motivosDaEmpresa("eOf", { inativos: true })).map((m) => m.nome)).toEqual(["Chuva", "Outro"]);
+    // nem quando a lista inteira está inativa
+    await prisma.motivoPausa.updateMany({ where: { empresaId: "eOf" }, data: { ativo: false } });
+    expect(await motivosDaEmpresa("eOf")).toEqual([]);
+    expect(await prisma.motivoPausa.count({ where: { empresaId: "eOf" } })).toBe(2);
   });
 
   it("pausar por impedimento: grava (hora do toque), o mesmo envio de novo não duplica, outra pausa com ela aberta é recusada", async () => {

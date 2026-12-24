@@ -49,7 +49,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | OS | Cheguei com 1 equipamento abre o equipamento | ok | |
 | OS | pergunta "Chegou em…?" do GPS com outra OS em andamento | corrigido | cobria a OS e o chat enquanto o técnico trabalhava |
 | OS | Mais ações › Pausar (motivo, observação) | ok | atividade_pausas com motivo e observação |
-| OS | Mais ações › Pausar › Retirado para a oficina | corrigido | motivo pronto, sem digitar; o cartão diz "Pausada: retirado para a oficina" |
+| OS | Mais ações › Pausar › Retirado para a oficina | corrigido | motivo pronto na empresa nova; na que já tem a lista, sugestão de um toque em Configurações › Motivos de pausa; o cartão diz "Pausada: retirado para a oficina" |
 | OS | Retomar | ok | a pausa anterior ganhou fim |
 | OS | voltar do Android com folha aberta | ok | fecha a folha e fica na OS |
 | Equipamento | câmera do app, várias fotos, Pronto (N) | ok | |

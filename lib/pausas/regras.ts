@@ -25,7 +25,7 @@ export const MOTIVOS_PADRAO: readonly { nome: string; tipo: TipoMotivo; pedeText
   { nome: "Outro", tipo: "IMPEDIMENTO", pedeTexto: true, ordem: 8 },
 ];
 
-/** 24/12: pronto depois dos outros; a empresa que já tinha a lista o recebe uma vez só (lib/pausas/servidor) */
+/** 24/12: pronto depois dos outros. A empresa nova nasce com ele; na que já tem a lista, é a sugestão de Configurações › Motivos de pausa */
 export const MOTIVO_OFICINA = MOTIVOS_PADRAO.find((m) => m.nome === "Retirado para a oficina")!;
 
 /**

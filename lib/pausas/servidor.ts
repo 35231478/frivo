@@ -8,10 +8,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
-import { textoDaTrilha, tipoDoGrupo } from "@/lib/auditoria/trilha";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  MOTIVOS_PADRAO, MOTIVO_OFICINA, ordemDoMotivoOficina, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
+  MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
   textoNaoConcluida, type MotivoPausaTela, type TipoMotivo,
 } from "@/lib/pausas/regras";
 
@@ -20,35 +19,16 @@ const ok = (dados: Record<string, unknown>, status = 200): Resultado => ({ ok: t
 const erro = (status: number, mensagem: string): Resultado => ({ ok: false, status, erro: mensagem });
 const ehDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-/** O registro (Configurações › Histórico) de que o motivo já foi incluído nesta empresa: existe, não se inclui de novo */
-const EVENTO_OFICINA = { tipo: tipoDoGrupo("CADASTRO"), detalhe: textoDaTrilha("Incluído pelo sistema: motivo de pausa", MOTIVO_OFICINA.nome) };
-
-/**
- * 24/12: a empresa que já usava os motivos recebe o "Retirado para a oficina" UMA vez. Se ela já tem um motivo de
- * oficina, ou se renomear, inativar ou excluir este depois, vale o que ela fez: nada volta.
- */
-async function incluirMotivoOficina(empresaId: string, todos: { nome: string; pedeTexto: boolean; ordem: number }[]) {
-  const ordem = ordemDoMotivoOficina(todos);
-  if (ordem === null || await prisma.empresaEvento.findFirst({ where: { empresaId, ...EVENTO_OFICINA }, select: { id: true } })) return;
-  await prisma.$transaction([
-    prisma.motivoPausa.createMany({ data: [{ empresaId, ...MOTIVO_OFICINA, ordem }], skipDuplicates: true }),
-    prisma.empresaEvento.create({ data: { empresaId, ...EVENTO_OFICINA } }),
-  ]);
-}
-
 /** Os motivos da empresa, na ordem; a 1ª leitura cria os padrões (a empresa edita, inativa e cria outros depois) */
 export async function motivosDaEmpresa(empresaId: string, o: { inativos?: boolean } = {}): Promise<(MotivoPausaTela & { ativo: boolean; ordem: number })[]> {
   const ler = () => prisma.motivoPausa.findMany({
     where: { empresaId, ...(o.inativos ? {} : { ativo: true }) }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
     select: { id: true, nome: true, tipo: true, pedeTexto: true, ativo: true, ordem: true },
   });
-  const todos = await prisma.motivoPausa.findMany({ where: { empresaId }, select: { nome: true, pedeTexto: true, ordem: true } });
-  if (!todos.length) {
-    await prisma.$transaction([
-      prisma.motivoPausa.createMany({ data: MOTIVOS_PADRAO.map((m) => ({ empresaId, ...m })), skipDuplicates: true }),
-      prisma.empresaEvento.create({ data: { empresaId, ...EVENTO_OFICINA } }),
-    ]);
-  } else await incluirMotivoOficina(empresaId, todos);
+  // A lista que a empresa já tem é dela: motivo pronto novo (24/12: "Retirado para a oficina") só entra pelo toque em Configurações
+  if (!(await prisma.motivoPausa.count({ where: { empresaId } }))) {
+    await prisma.motivoPausa.createMany({ data: MOTIVOS_PADRAO.map((m) => ({ empresaId, ...m })), skipDuplicates: true });
+  }
   return (await ler()).map((m) => ({ ...m, tipo: m.tipo as TipoMotivo }));
 }
 
