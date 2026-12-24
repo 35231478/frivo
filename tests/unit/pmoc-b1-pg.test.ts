@@ -320,9 +320,11 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(r.json.pmoc).toBe("Saiu de 2 OS futuras do PMOC 2027 — Clínica.");
     expect(await prisma.atividadeEquipamento.count({ where: { equipamentoId: "q2" } })).toBe(0);
-    // Mudar de unidade DENTRO do mesmo cliente não mexe no PMOC
+    // Mudar de unidade DENTRO do mesmo cliente: as OS futuras do plano vão com ele para o local novo
     const r2 = await chamar("equipamento", "PUT", { id: "q1", corpo: { tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "teSplit", marca: "LG", modelo: "S4", nome: "Split recepção", unidadeId: "u1b" } });
-    expect(r2.json.pmoc).toBeNull();
+    expect(r2.json.pmoc).toBe("2 OS futuras do PMOC 2027 — Clínica no novo local.");
+    const dele = await prisma.ordemServico.findMany({ where: { status: { not: "CANCELADA" }, atividades: { some: { equipamentos: { some: { equipamentoId: "q1" } } } } }, select: { unidadeId: true } });
+    expect(dele.map((o: { unidadeId: string }) => o.unidadeId)).toEqual(["u1b", "u1b"]);
   });
 
   /* ───────── B3: um plano vigente por equipamento; contrato ───────── */
