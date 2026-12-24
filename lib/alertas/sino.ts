@@ -36,6 +36,8 @@ export interface QuemPergunta {
 export interface EscopoDoSino {
   prazos: boolean; comprasPendentes: boolean; veiculos: boolean; boletos: boolean; orcamentos: boolean;
   fiscal: boolean; medicoes: boolean; reajustes: boolean; separacao: boolean; pmoc: boolean; admissoes: boolean;
+  /** Mesa do RT: os meses devolvidos ao escritório, para quem edita o PMOC; só no painel */
+  pmocEditar: boolean;
   /** Aceites (confirmados e com ressalva): no modo técnico, só das OS dele */
   aceites: boolean;
   /** Nota baixa do aceite: só o escritório (quem gere a OS), nunca o técnico */
@@ -143,6 +145,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     reajustes: daEmpresa && p("contratos", "editar"),
     separacao: daEmpresa && p("estoque", "separar"),
     pmoc: daEmpresa && p("pmoc", "visualizar"),
+    pmocEditar: daEmpresa && p("pmoc", "editar"),
     admissoes: daEmpresa && p("admissao", "gerenciar"),
     aceites: verOrdens,
     notaBaixa: daEmpresa && verOrdens,

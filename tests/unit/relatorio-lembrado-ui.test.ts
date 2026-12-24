@@ -59,15 +59,16 @@ describe("o relatório lembra o que a pessoa escolheu", () => {
     expect(nav.replace.mock.calls[0][0]).toBe(`${R}/margem?de=2026-01-01&ate=2026-06-30&cliente=c1&cliente=c2`);
   });
 
-  it("o ano do link é o padrão: 2025 escolhido na DRE volta, e só o centro de custo volta sem prender o ano", async () => {
-    await abrir("dre", `${R}/dre?ano=2026`);
+  it("o ano do link é o padrão: 2025 escolhido na Visão de caixa volta, e só o centro de custo volta sem prender o ano", async () => {
+    await abrir("visao-de-caixa", link("visao-de-caixa"));
     expect(nav.replace).not.toHaveBeenCalled();
-    await mudar("dre", "ano=2025");
-    await abrir("dre", `${R}/dre?ano=2026`);
-    expect(nav.replace.mock.calls[0][0]).toBe(`${R}/dre?ano=2025`);
-    await mudar("dre", "ano=2026&centro=cc1");
-    await abrir("dre", `${R}/dre?ano=2026`);
-    expect(nav.replace.mock.calls[0][0]).toBe(`${R}/dre?centro=cc1`);
+    await mudar("visao-de-caixa", "ano=2025");
+    await abrir("visao-de-caixa", link("visao-de-caixa"));
+    expect(nav.replace.mock.calls[0][0]).toBe(link("visao-de-caixa").replace("2026", "2025"));
+    await mudar("visao-de-caixa", "ano=2026&centro=cc1");
+    await abrir("visao-de-caixa", link("visao-de-caixa"));
+    expect(nav.replace.mock.calls[0][0]).toContain("centro=cc1");
+    expect(nav.replace.mock.calls[0][0]).not.toContain("ano=");
   });
 
   it("Recebimentos e Pagamentos dividem a tela e guardam cada um o seu", async () => {

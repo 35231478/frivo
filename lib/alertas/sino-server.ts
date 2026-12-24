@@ -38,7 +38,6 @@ import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
-import { pode } from "@/lib/permissoes";
 import { pendenciasDaMesa } from "@/lib/pmoc-mesa-rt-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
@@ -401,7 +400,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Mesa do RT: os meses devolvidos ao escritório e os que esperam o RT (só o painel; nunca derruba o painel)
   const mesaRt = painel && e.pmoc && temPmoc
-    ? await pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, pode(quem?.permissoes ?? null, "pmoc", "editar", quem?.role ?? undefined), agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
+    ? await pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, e.pmocEditar, agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
     : {};
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
   const avisosChegada = painel && e.avisosChegada
