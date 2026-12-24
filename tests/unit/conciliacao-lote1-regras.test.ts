@@ -4,7 +4,7 @@ import {
   aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, textoSelecionados, type ItemSelecao,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { baixaRevisada, contaDaRevisao, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
-import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
+import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, foraPelaPesquisa, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
 import type { CandidatoFrivo, LinhaBanco } from "@/lib/financeiro/conciliacao";
 
 const linha = (valor: number, x: Partial<LinhaBanco> = {}): LinhaBanco => ({ id: "i1", dia: "2026-12-05", valor, descricao: "PIX RECEBIDO JOAO", documento: null, ...x });
@@ -85,6 +85,13 @@ describe("Pesquisar lançamento", () => {
     expect(foraDoPeriodo(linha(100), todos, [vista]).map((c) => c.chave)).toEqual(["cr:velha"]);
     expect(avisoForaDoPeriodo(1)).toBe("1 conta em aberto com o mesmo valor, fora do período.");
     expect(avisoForaDoPeriodo(2)).toBe("2 contas em aberto com o mesmo valor, fora do período.");
+  });
+  it("fora do período pela pesquisa: a conta em aberto do nome procurado, de qualquer valor (o adiantamento)", () => {
+    const todos = [cand({ chave: "cp:nota", origem: "PAGAR_ABERTA", tipo: "SAIDA", valor: 1500, descricao: "Conserto do compressor", dia: "2026-12-21" }),
+      cand({ chave: "cp:gas", origem: "PAGAR_ABERTA", tipo: "SAIDA", valor: 600 }), cand({ chave: "p:paga", origem: "PAGAMENTO", tipo: "SAIDA", descricao: "Conserto antigo" }),
+      cand({ chave: "cr:rec", descricao: "Conserto do cliente" })];
+    expect(foraPelaPesquisa(linha(-600), todos, "conserto").map((c) => c.chave)).toEqual(["cp:nota"]);
+    expect(avisoForaDoPeriodo(1, true)).toBe("1 conta em aberto com esta pesquisa, fora do período.");
   });
   it("a ordem por coluna: o vazio no fim nos dois sentidos; o terceiro clique volta", () => {
     const l = [cand({ chave: "a", vencimento: null }), cand({ chave: "b", vencimento: "2026-12-09" }), cand({ chave: "c", vencimento: "2026-12-01" })];

@@ -78,9 +78,9 @@ describe("faixa de resumo e listas no zoom", () => {
     }
   });
   it("o rótulo da faixa de resumo quebra linha em vez de sair com reticências", () => {
-    const f = ler("components/listagem/faixa-resumo.tsx");
-    expect(f).toMatch(/"block text-\[11px\] text-ink-muted leading-tight \[overflow-wrap:anywhere\]"/);
-    expect(f).not.toMatch(/text-\[11px\] text-ink-muted truncate/);
+    const f = ler("components/listagem/quadro-faixa.tsx");
+    expect(f).toMatch(/"block text-xs text-ink-muted leading-tight \[overflow-wrap:anywhere\]"/);
+    expect(f).not.toMatch(/truncate/);
   });
   it("cada lista diz o que sai primeiro quando nem encolhendo cabe", () => {
     expect(ler("components/financeiro/contas-receber-view.tsx")).toMatch(/id: "forma", titulo: "Forma de recebimento", largura: 184, ordenar: "forma", saiSemEspaco: 1/);

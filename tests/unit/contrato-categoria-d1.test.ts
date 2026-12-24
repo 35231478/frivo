@@ -40,9 +40,9 @@ describe("a tela de categorias abre a janela das categorias padrão pelo atalho"
     vi.doMock("@/components/financeiro/plano-categorias", () => ({ PlanoCategorias: (p: unknown) => { recebido.props = p; return null; } }));
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/categorias/page");
     renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({ padrao: "1" }) }) as never);
-    expect(recebido.props).toEqual({ abrirPadrao: true });
+    expect(recebido.props).toEqual({ abrirPadrao: true, noTopo: true });
     renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }) as never);
-    expect(recebido.props).toEqual({ abrirPadrao: false });
+    expect(recebido.props).toEqual({ abrirPadrao: false, noTopo: true });
     void createElement;
   });
 });

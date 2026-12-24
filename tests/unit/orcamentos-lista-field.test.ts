@@ -85,9 +85,10 @@ describe("alto da lista", () => {
     expect(f).toContain("/api/orcamentos/exportar");
   });
 
-  it("período e contadores na faixa de cima, a barra da seleção na tabela; os sete filtros do Field no painel, na mesma ordem", () => {
+  it("período, Pesquisar, tipo e atalhos na linha dos filtros, a barra da seleção na tabela; os sete filtros do Field no painel, na mesma ordem", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
-    expect(p).toContain("<BarraDaLista esquerda={faixa} />");
+    expect(p).toContain("periodo={periodoTela(periodo)}");
+    expect(p).toContain("atalhos={<AtalhosOrcamentos");
     expect(p).toContain("barra={barraSelecao}");
     expect(p).not.toContain("slotColunas");
     const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "catalogo"].map((param) => p.indexOf(`param: "${param}"`));
