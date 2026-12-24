@@ -519,7 +519,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   // Produtos e Serviços: os três quadros de Clientes, com o número grande (auditoria do Conta Azul, linha 704)
   const abasDoAlto = contaAzul && !def.faixas ? (
     <FaixaQuantidade rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
-      partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-ink" }))} />
+      partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-acento" }))} />
   ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />;
   // Página no padrão do Conta Azul: filtros, quadros, barra de seleção e tabela num painel só (auditoria, linha 682)
   const noPainel = !!titulo && contaAzul;
@@ -624,7 +624,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}
           </div>
         ) : (
-          <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
+          <div className={cn("transition-opacity", !noPainel && "space-y-3", carregando && "opacity-60")} aria-busy={carregando}>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3", noPainel && "p-3")} data-cartoes>
@@ -704,7 +704,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 },
               }))}
             />
-            <div className={noPainel ? "px-4 pb-3" : undefined}>
+            <div className={noPainel ? "px-4 py-3" : undefined}>
               <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
             </div>
           </div>

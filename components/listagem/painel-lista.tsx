@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 
 /** As peças de dentro sem moldura própria: a faixa de quadros e o cartão da tabela encostam nas bordas do painel */
 const SEM_MOLDURA = [
-  "[&>.card]:border-x-0 [&>.card]:border-b-0 [&>.card]:shadow-none [&>.card]:rounded-none [&>.card:last-child]:rounded-b-card",
+  "[&>.card]:border-x-0 [&>.card]:border-b-0 [&>.card]:shadow-none [&>.card]:rounded-none [&>.card:last-child]:rounded-b-card [&>.card:first-child]:rounded-t-card",
   "[&>.card[data-barra-filtros]]:border-t-0 [&>[data-barra-filtros]]:p-3 [&>[data-cards]]:p-3",
-  "[&_[data-faixa-resumo]]:border-0 [&_[data-faixa-resumo]]:rounded-none [&_[data-faixa-quantidade]]:border-0 [&_[data-faixa-quantidade]]:rounded-none",
+  "[&_[data-faixa-resumo]]:border-0 [&_[data-faixa-resumo]]:rounded-none [&_[data-faixa-quantidade]]:border-0 [&_[data-faixa-quantidade]]:rounded-none [&>[data-faixa-resumo]:first-child]:!rounded-t-card [&>[data-faixa-quantidade]:first-child]:!rounded-t-card",
 ].join(" ");
 
 /**
