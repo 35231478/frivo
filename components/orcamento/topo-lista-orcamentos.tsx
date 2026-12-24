@@ -87,8 +87,10 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
  * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
  * O período fica na faixa da tabela (FaixaOrcamentos) e os totais nos quadros (QuadrosOrcamentos).
  */
-export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false }: {
+export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false }: {
   total: number; podeCriar: boolean; chips: ChipDef[];
+  /** A venda já nasce aprovada: sem Orçamentos › Aprovar, a pessoa vê só Novo orçamento */
+  podeVender?: boolean;
   /** Os tipos do filtro Tipo; vazio (empresa sem proposta de contrato) tira o filtro */
   tipos: Opcao[];
   /** O ⓘ ao lado do título (Dica) */
@@ -142,12 +144,12 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
         maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
         larguraBusca="sm:w-44 xl:w-48"
         maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
-        novo={podeCriar ? (
+        novo={podeCriar ? (podeVender ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />
             <BotoesTopo botoes={[VENDA_DE_SERVICO, novoOrcamento]} />
           </>
-        ) : null}
+        ) : <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} />) : null}
       />
       {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
     </div>
