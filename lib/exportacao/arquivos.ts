@@ -134,7 +134,7 @@ export const COLUNAS: Record<ArquivoProprio, readonly string[]> = {
   os_atividades: ["os_numero", "titulo", "situacao", "tecnico", "data_agendada", "prazo", "iniciada_em", "concluida_em", "duracao_min", "observacao", "resumo", "id_sistema"],
   orcamentos: ["codigo", "nome", "cliente_cnpj_cpf", "cliente", "unidade", "tipo", "situacao", "validade", "total_servicos", "total_produtos", "total_despesas", "desconto",
     "valor_iss", "total_geral", "forma_pagamento", "condicao_pagamento", "garantia_servico", "garantia_pecas", "enviado_em", "aprovado_em", "aprovado_por", "criado_em", "id_sistema"],
-  orcamentos_itens: ["orcamento_codigo", "ordem", "tipo", "descricao", "quantidade", "valor_unitario", "valor_total", "observacao", "id_sistema"],
+  orcamentos_itens: ["orcamento_codigo", "ordem", "tipo", "pavimento", "ambiente", "descricao", "quantidade", "valor_unitario", "valor_total", "observacao", "id_sistema"],
   contas_receber: ["numero", "cliente_cnpj_cpf", "cliente", "descricao", "valor", "valor_recebido", "situacao", "vencimento", "recebido_em", "forma_pagamento",
     "parcela", "categoria", "referencia", "contrato", "orcamento", "observacao", "criada_em",
     "centro_custo", "rateio", "conta_financeira", "competencia", "id_sistema"],

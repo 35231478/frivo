@@ -5,7 +5,9 @@ import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   aplicarVariaveis,
 } from "@/lib/utils";
-import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { Fragment } from "react";
+import { FaixaDoDocumento, TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { linhasComFaixas } from "@/lib/orcamentos/grupos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloRt } from "@/lib/rt/registro";
 import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
@@ -168,11 +170,14 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
               </tr>
             </thead>
             <tbody>
-              {o.servicos.map((s, i) => (
-                <tr key={i} className={`${DOC.linha} ${DOC.zebra(i)} ${quebraDaLinha(s.descricao, s.observacao)}`}>
+              {linhasComFaixas(o.servicos, () => 0).map(({ item: s, faixas }, i) => (
+                <Fragment key={i}>
+                {faixas.map((f) => <FaixaDoDocumento key={f.nivel} faixa={f} colunas={2} semValor />)}
+                <tr className={`${DOC.linha} ${DOC.zebra(i)} ${quebraDaLinha(s.descricao, s.observacao)}`}>
                   <td className={`${DOC.td} text-ink [overflow-wrap:anywhere]`}><TextoItemDocumento item={s} /></td>
-                  <td className={`${DOC.td} ${DOC.numero} text-ink-muted`}>{qtds[i]}</td>
+                  <td className={`${DOC.td} ${DOC.numero} text-ink-muted`}>{qtds[o.servicos.indexOf(s)]}</td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

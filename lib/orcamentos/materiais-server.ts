@@ -68,7 +68,7 @@ export async function produtoComoMaterial(empresaId: string, produtoId: string, 
 }
 
 type Tx = Prisma.TransactionClient;
-export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number }
+export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number; pavimento?: string | null; ambiente?: string | null }
 export interface ServicoParaGravar extends ItemParaGravar {
   valorBase: number | null; ajusteMateriais: number; valorManual: boolean;
   materiais: (MaterialOrcamento & { ordem: number })[];

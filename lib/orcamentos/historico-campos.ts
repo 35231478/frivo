@@ -9,7 +9,7 @@ export const TIPO_CAMPOS = "CAMPOS";
 export interface MudancaDeCampo { campo: string; antes: string; depois: string }
 
 /** Uma linha de item como o histórico a conta: "2 × R$ 980,00" */
-export interface ItemDoRetrato { grupo: "Produto" | "Serviço" | "Despesa"; descricao: string; valor: string; observacao?: string | null; materiais?: string | null }
+export interface ItemDoRetrato { grupo: "Produto" | "Serviço" | "Despesa"; descricao: string; valor: string; observacao?: string | null; materiais?: string | null; /** "Térreo · Recepção" */ pavimento?: string | null }
 export interface RetratoDoOrcamento { campos: [rotulo: string, valor: string | null | undefined][]; itens: ItemDoRetrato[] }
 
 const MAX_LINHAS = 60;
@@ -58,6 +58,7 @@ function mudancasDosItens(antes: ItemDoRetrato[], depois: ItemDoRetrato[]): Muda
         ...mudanca(`${grupo}: ${nome}`, a[k].valor, item.valor),
         ...mudanca(`Observação: ${nome}`, a[k].observacao, item.observacao),
         ...mudanca(`Materiais: ${nome}`, a[k].materiais, item.materiais),
+        ...mudanca(`Pavimento: ${nome}`, a[k].pavimento, item.pavimento),
       );
     });
     const inteiro = (x: ItemDoRetrato) => `${limpo(x.descricao)} · ${x.valor}`;

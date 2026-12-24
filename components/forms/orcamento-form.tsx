@@ -44,6 +44,7 @@ import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
+import { grupoDaLinha, linhasNaTela, temGrupos } from "@/lib/orcamentos/grupos";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
@@ -554,7 +555,7 @@ export function OrcamentoForm({
   const regraMateriais = regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais);
   const pecasDerivadas = useMemo<ItemTabela[]>(() => servicos.flatMap((s) => pecasDosMateriais(s.materiais, regraMateriais).map((p, i) => ({
     id: `peca:${s.id}:${i}`, catalogoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade,
-    valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
+    valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, pavimento: s.pavimento, ambiente: s.ambiente, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
     ...("custoUnit" in p.material ? { custoUnit: p.material.custoUnit } : {}),
   }))), [servicos, regraMateriais]);
 
@@ -763,6 +764,9 @@ export function OrcamentoForm({
       faltando.motivoPrecoTabela = "Informe o motivo da alteração do preço de tabela.";
     }
     if (!erros.validar(faltando)) return;
+    // Com pavimento, cada linha leva a posição que tem na tela (serviços e produtos juntos)
+    const naTela = linhasNaTela(servicos.filter((s) => s.descricao.trim()), produtos.filter((p) => p.descricao.trim() && !p.derivada));
+    const posicoes = temGrupos(naTela) ? new Map(naTela.map((l, i) => [l.id, i])) : null;
     const limpar = (it: ItemTabela) => ({
       catalogoId: it.catalogoId ?? null,
       descricao: it.descricao.trim(),
@@ -771,6 +775,7 @@ export function OrcamentoForm({
       // O total que vale para a linha (o digitado manda; o servidor confere com unitário × qtd)
       valorTotal: totalDoItem(it),
       observacao: it.observacao?.trim() || null,
+      ...(posicoes && { ...grupoDaLinha(it), ordem: posicoes.get(it.id) }),
     });
     // E3.3: o serviço leva o snapshot dos materiais (unitário = base; o servidor recalcula o total = base + ajuste, ou o manual)
     const servPayload = servicos.filter((s) => s.descricao.trim()).map((s) => ({

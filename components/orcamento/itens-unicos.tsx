@@ -1,8 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import { PavimentosProvider, usePavimentos } from "@/components/orcamento/pavimentos";
+import { totalDoItem } from "@/lib/orcamentos/calculo";
 import { ItensTabela, type CadastroCatalogo, type CatalogoItem, type ItemTabela, type TabelaPrecoCliente } from "@/components/orcamento/itens-tabela";
-import type { CobrancaMateriais } from "@/lib/orcamentos/materiais";
+import { valorDaLinha, type CobrancaMateriais } from "@/lib/orcamentos/materiais";
+
+const deProduto = (x: ItemTabela) => x.grupo === "PRODUTO";
 
 /**
  * Uma tabela só, com serviços e produtos na mesma lista (como no Conta Azul). Por trás continuam as duas listas, porque
@@ -28,22 +32,28 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
   const itens = useMemo<ItemTabela[]>(() => [
     ...servicos.map((s) => ({ ...s, grupo: "SERVICO" as const })), ...[...produtos, ...pecasDerivadas].map((p) => ({ ...p, grupo: "PRODUTO" as const })),
   ], [servicos, produtos, pecasDerivadas]);
+  const valor = useCallback((it: ItemTabela) => (it.materiais?.length ? valorDaLinha(it, regraMateriais).valorTotal : totalDoItem(it)), [regraMateriais]);
+  const [doServico, dosProdutos] = useMemo(() => [itens.filter((x) => !deProduto(x)), itens.filter(deProduto)], [itens]);
+  const { linhas, aoMudar, ctx } = usePavimentos(doServico, dosProdutos, valor, (l) => {
+    onServicos(l.filter((x) => !deProduto(x)));
+    onProdutos(l.filter((x) => deProduto(x) && !x.derivada));
+  });
+  const doServidor = new Map([...servicos.map((s, i) => [s.id, `servicos.${i}`] as const), ...[...produtos, ...pecasDerivadas].map((p, i) => [p.id, `produtos.${i}`] as const)]);
   return (
+    <PavimentosProvider value={ctx}>
     <ItensTabela
       titulo={titulo} dica={dica} nome="servicos" comGrupo
       rotuloBusca="Selecione ou crie um item"
       labelAdicionar="Pesquisar serviço ou produto por nome ou código..."
-      chaveDaLinha={(i) => (i < servicos.length ? `servicos.${i}` : `produtos.${i - servicos.length}`)}
-      catalogo={catalogo} itens={itens} cadastros={cadastros}
-      onChange={(l) => {
-        onServicos(l.filter((x) => x.grupo !== "PRODUTO"));
-        onProdutos(l.filter((x) => x.grupo === "PRODUTO" && !x.derivada));
-      }}
+      chaveDaLinha={(i) => doServidor.get(linhas[i]?.id) ?? `servicos.${i}`}
+      catalogo={catalogo} itens={linhas} cadastros={cadastros}
+      onChange={aoMudar}
       tabela={tabela} tabelaDoClienteId={tabelaDoClienteId} podeAlterarPrecoTabela={podeAlterarPrecoTabela}
       totalEditavel regraMateriais={regraMateriais}
       onAdicionadoDoCatalogo={(it, c) => { if (c.grupo === "SERVICO") onServicoDoCatalogo?.(it, c); }}
       extraLinha={extraServico && ((it) => (it.grupo === "SERVICO" ? extraServico(it) : null))}
       infoLinha={infoProduto && ((it, total) => (it.grupo === "PRODUTO" ? infoProduto(it, total) : null))}
     />
+    </PavimentosProvider>
   );
 }

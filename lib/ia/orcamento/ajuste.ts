@@ -25,6 +25,8 @@ export interface LinhaRetrato {
   /** Só quando o total manda (serviço com valor manual) */
   valorTotal?: number; observacao: string | null; valorManual?: boolean; materiais?: MaterialRetrato[];
   metrosLinha?: number | null; metrosPadrao?: number | null; valorMetroAdicional?: number | null;
+  /** Só com pavimento (lib/orcamentos/grupos) */
+  pavimento?: string | null; ambiente?: string | null; ordem?: number;
 }
 export interface RetratoOrcamento {
   servicos: LinhaRetrato[]; produtos: LinhaRetrato[];
