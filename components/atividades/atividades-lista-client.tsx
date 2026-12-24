@@ -280,21 +280,22 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                   ))}
                 </div>
               }
+              // A soma cabe em 1366 com a barra de rolagem do navegador (1239 px): sem rolar para o lado por poucos pixels
               colunas={[
                 ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxSelecaoPaginaComMenu />, classe: "pl-3" }] : []),
                 { id: "identificador", titulo: "Identificador", largura: 130, ordenar: "identificador", obrigatoria: true },
-                { id: "agendamento", titulo: "Data do agendamento", largura: 215, ordenar: "agendamento" },
+                { id: "agendamento", titulo: "Data do agendamento", largura: 208, ordenar: "agendamento" },
                 { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente", obrigatoria: true },
                 { id: "localizacao", titulo: "Localização", largura: 200 },
                 // Quem distribui o dia precisa ver em que pé está e com quem: à vista (no Field, na rolagem para o lado)
-                { id: "situacao", titulo: "Situação", largura: 140 },
-                { id: "colaborador", titulo: "Colaborador", largura: 190 },
+                { id: "situacao", titulo: "Situação", largura: 130 },
+                { id: "colaborador", titulo: "Colaborador", largura: 180 },
                 // Escondidas por padrão; ligam em "Colunas"
                 { id: "atividade", titulo: "Atividade", largura: 220, oculta: true, classe: "truncate" },
                 { id: "descricao", titulo: "Descrição", largura: 260, oculta: true, classe: "truncate" },
                 { id: "tipo", titulo: "Tipo de OS", largura: 160, oculta: true, classe: "truncate" },
                 { id: "endereco", titulo: "Endereço", largura: 260, oculta: true, classe: "truncate" },
-                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, grudada: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, grudada: true, largura: 64, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,
