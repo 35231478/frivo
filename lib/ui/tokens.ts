@@ -87,6 +87,9 @@ export const serieGrafico = { serie1: "#0E7FA0", serie2: "#C2410C" } as const;
 export const seriesCategorias: readonly string[] = [serieGrafico.serie1, serieGrafico.serie2, "#6A4CE2", "#F2A600", "#EE7FAC", "#257DE0"];
 export const serieOutros = neutro.suave;
 
+/** O mapa de calor, de poucas a muitas atividades: azul, verde, amarelo e vermelho, como no Field. É intensidade, não status. */
+export const escalaCalor = ["#2563EB", "#16A34A", "#FACC15", "#DC2626"] as const;
+
 /** As cores oferecidas no seletor (equipe, perfil…): a mesma lista em toda tela, na ordem de uso. */
 export const paletaSelecao: readonly string[] = [corDado.azul, corDado.verde, corDado.roxo, corDado.ambar, corDado.vermelho, corDado.rosa, corDado.ciano, corDado.indigo];
 
