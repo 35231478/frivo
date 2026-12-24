@@ -62,6 +62,7 @@ export const EXPLICACAO_ACAO: Record<string, string> = {
   "compras.lancarNotas": "Lança a nota de compra, que dá entrada no estoque e gera a conta a pagar, sem abrir o Financeiro.",
   "compras.gerenciar": "Cria, edita e cancela pedidos de compra.",
   "orcamentos.aprovar": "Registra a aprovação que o cliente deu por telefone ou mensagem.",
+  "orcamentos.aprovarDesconto": "Libera ou recusa o orçamento que passou do limite de desconto do perfil.",
   "orcamentos.verCusto": "Mostra o custo, o lucro e a margem. Nunca aparece para o cliente.",
   "orcamentos.alterarPrecoTabela": "Muda o preço que vem da tabela do cliente. Pede o motivo.",
   "orcamentos.trocarVendedor": "Passa o orçamento para outro vendedor. Pede o motivo.",

@@ -15,7 +15,7 @@ type Solto = Record<string, unknown>;
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
 /** O que os editores próprios gravam fora de `campos` */
 const FORA_DOS_CAMPOS: Record<string, string> = {
-  permissoes: "Permissões", exigirDoisFatores: "Verificação em duas etapas", itens: "Itens", etapas: "Etapas", icone: "Ícone", perfilAcessoId: "Perfil de acesso",
+  permissoes: "Permissões", exigirDoisFatores: "Verificação em duas etapas", limiteDesconto: "Limite de desconto", itens: "Itens", etapas: "Etapas", icone: "Ícone", perfilAcessoId: "Perfil de acesso",
   tipo: "Tipo", modalidade: "Modalidade", cartaoFinal: "Final do cartão", cartaoBandeira: "Bandeira", contaPagamentoId: "Conta de pagamento",
   diaFechamento: "Dia de fechamento", diaVencimento: "Dia de vencimento", regraPercentual: "Ajuste de preços", vigenciaInicio: "Início", vigenciaFim: "Término",
 };

@@ -14,6 +14,7 @@ import { modeloParaDuplicar } from "@/lib/contratos/duplicar-server";
 import { dadosDoNovoContrato } from "@/lib/contratos/novo-server";
 import { dadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { limiteDeDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { contratoDaLicitacaoNaTela } from "@/lib/licitacoes/contrato-server";
 
 export const metadata: Metadata = { title: "Novo contrato" };
@@ -47,5 +48,5 @@ export default async function NovoContratoPage({ searchParams }: { searchParams:
     ? await Promise.all([dadosNovoOrcamento(empresaId, { clienteId }), vendaParaOFormulario(empresaId, { vendedorId: u.id ?? null, podeTrocar: pode(u.permissoes, "orcamentos", "trocarVendedor", u.role) })])
     : [{ clientes: [], catalogoServicos: [], catalogoProdutos: [], clienteIdInicial: clienteId }, undefined];
   const soContrato = podeVender ? undefined : temOrcamentos ? "Pede a permissão Orçamentos › Criar." : "O módulo Orçamentos está desligado.";
-  return <Suspense><ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" vendaInicial="RECORRENTE" venda={venda} contrato={contrato} soContrato={soContrato} {...dados} /></ProtegerSaida></Suspense>;
+  return <Suspense><ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" vendaInicial="RECORRENTE" venda={venda} contrato={contrato} soContrato={soContrato} {...dados} limiteDesconto={await limiteDeDesconto(u.id, u.role)} /></ProtegerSaida></Suspense>;
 }

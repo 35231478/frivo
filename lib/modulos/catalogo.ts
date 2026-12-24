@@ -190,7 +190,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/orcamentos", "/orcamento", "/calculadora", "/api/orcamentos", "/configuracoes/orcamento", "/configuracoes/termos", "/api/termo-templates"],
     // SÓ as ações da proposta. "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" são do RBAC de
     // Orçamentos, mas a OS, a medição, o estoque e o contrato também as usam: ficam fora, valendo sempre.
-    permissoes: [["orcamentos", "visualizar"], ["orcamentos", "criar"], ["orcamentos", "editar"], ["orcamentos", "aprovar"], ["orcamentos", "excluir"], ["orcamentos", "verSoProprios"]],
+    permissoes: [["orcamentos", "visualizar"], ["orcamentos", "criar"], ["orcamentos", "editar"], ["orcamentos", "aprovar"], ["orcamentos", "aprovarDesconto"], ["orcamentos", "excluir"], ["orcamentos", "verSoProprios"]],
   },
   {
     id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial", gateAtivo: true,

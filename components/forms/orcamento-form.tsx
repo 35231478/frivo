@@ -28,6 +28,7 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco } from "@/components/orcamento/totais-bloco";
+import { AvisoLimiteDesconto, contaDaTela } from "@/components/orcamento/aviso-limite-desconto";
 import { soDeProdutos } from "@/lib/financeiro/plano-categorias";
 import { lerDescontosPorPavimento, repartirPorPavimento, type DescontoDoPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
@@ -88,6 +89,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
@@ -259,6 +261,8 @@ interface OrcamentoFormProps {
   copiaDe?: { id: string; codigo: string };
   /** A empresa manda e-mail pelo Frivo (Configurações › E-mail)? Sem isso, "Enviar por e-mail ao salvar" fica desligado */
   emailAtivo?: boolean;
+  /** Limite de desconto do perfil de quem está na tela (ou o já aprovado neste orçamento, se maior); null = sem limite */
+  limiteDesconto?: number | null;
 }
 
 export interface PadroesOrcamentoForm {
@@ -388,6 +392,7 @@ function Formulario({
   retornoProgramado,
   copiaDe,
   emailAtivo = false,
+  limiteDesconto = null,
 }: OrcamentoFormProps & { guardado: GuardadoNoAparelho }) {
   const r = guardado.rascunho?.dados;
   const router = useRouter();
@@ -672,6 +677,11 @@ function Formulario({
     ...itensDoCalculo, ...descontos, issAliquota,
     despesas: despesasDoTotal > 0 ? [{ quantidade: 1, valorUnitario: despesasDoTotal, valorTotal: despesasDoTotal }] : [],
   });
+
+  // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
+  const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
+    servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
+  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos]);
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
@@ -1039,7 +1049,16 @@ function Formulario({
       }
       // As fotos das medidas, antes do envio (depois de enviado, os anexos não mudam); a que falhar é avisada
       const semFoto = saved?.id && fotosMedidas.length ? await enviarFotosDasMedidas(saved.id, fotosMedidas) : 0;
-      if (semFoto) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` });
+      const avisoFotos = semFoto ? `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` : "";
+      if (avisoFotos) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: avisoFotos });
+      // Desconto acima do limite: salvou e espera aprovação. Não envia, não imprime e não registra a venda
+      if (saved?.id && saved.descontoAprovacao && travaDoDesconto(saved)) {
+        const msg = `${avisoFotos || "Salvo."} ${travaDoDesconto(saved)}`;
+        if (embutido) { toast(msg, avisoFotos ? "erro" : "info"); embutido.onSalvo(saved); return; }
+        guardarAvisoDoEnvio(saved.id, { tipo: avisoFotos ? "erro" : "info", msg });
+        seguir(`/orcamentos/${saved.id}`, true);
+        return;
+      }
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
       if (!semFoto && podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
@@ -1088,6 +1107,7 @@ function Formulario({
       rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
       desconto={desconto}
       onDesconto={setDesconto}
+      aviso={contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />}
       descontoPavimentos={round2(comPavimento.partes.reduce((s, p) => s + p.valor, 0))}
       frete={comFrete ? { valor: frete, onChange: setFrete } : undefined}
       issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}

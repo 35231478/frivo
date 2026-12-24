@@ -314,6 +314,10 @@ const numero = (o: { inteiro?: boolean; min?: number; max?: number } = {}) => z.
 }, (o.inteiro ? z.number({ invalid_type_error: "Informe um número." }).int("Use um número inteiro.") : z.number({ invalid_type_error: "Informe um número." }))
   .min(o.min ?? 0, "Não pode ser negativo.").max(o.max ?? (o.inteiro ? MAX_INTEIRO : MAX_DECIMAL), "Número alto demais: confira o que foi digitado.").nullable());
 
+/** De 0 a 100%, com até 2 casas; vazio = sem limite */
+const limitePercentual = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? numeroDigitado(v) ?? v : v),
+  z.number({ invalid_type_error: "Informe um percentual." }).min(0, "Não pode ser negativo.").max(100, "O limite vai até 100%.").transform((n) => Math.round(n * 100) / 100).nullable());
+
 /** Medida ou peso: vazio = não informado; o que passa das casas da coluna é arredondado */
 const medida = (max: number, casas: number) => numero().refine((n) => n == null || n < max, "Valor muito alto.").transform((n) => (n == null ? null : Math.round(n * 10 ** casas) / 10 ** casas));
 /** Unidade: vazia ("Selecione") vira "un" na criação. */
@@ -907,7 +911,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
       exigirDoisFatores: z.boolean(),
-    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
+      // Vazio = sem limite. Duas casas, como a coluna
+      limiteDesconto: limitePercentual,
+    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false, limiteDesconto: null }),
   },
   "modelos-encargos": {
     clonavel: true, padraoContaAzul: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
