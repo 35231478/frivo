@@ -173,6 +173,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Itens vendidos | `components/financeiro/itens-vendidos-view.tsx` | a mesma do período | sim | página | página |
 | Nota fiscal de serviço e Notas fiscais · Cancelar NFS-e | `components/fiscal/cancelar-nfse.tsx` | não se aplica: a janela é de uma nota | sem pesquisa | sim | sim |
 | Notas fiscais · Devolver NF-e | `components/fiscal/devolver-nfe.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | sim | sim |
+| Notas fiscais · nota | `components/fiscal/nfe-avulsa.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Notas fiscais · Nota | `components/fiscal/notas-central.tsx` | a mesma do período | sim | página | página |
 | Notas fiscais · Produtos (NF-e) | `components/fiscal/nfe-central.tsx` | sim: “Nenhum orçamento aprovado com produtos sem NF-e.” | sim | página | página |
 | Notas fiscais e Orçamento · Eventos da NF-e | `components/fiscal/eventos-nfe.tsx` | não se aplica: a janela é de uma nota | sem pesquisa | página | não se aplica: avisa que o cancelamento sai só da nota |
