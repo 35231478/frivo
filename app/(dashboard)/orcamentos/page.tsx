@@ -29,7 +29,7 @@ import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
+import { chaveCatalogo, MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -131,7 +131,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -146,6 +146,9 @@ export default async function OrcamentosPage({
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
+    // Filtro Produto/Serviço: só os itens do catálogo que estão em algum orçamento
+    prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -201,6 +204,10 @@ export default async function OrcamentosPage({
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
+          { param: "catalogo", rotulo: "Produto/Serviço", busca: true, vazio: "Nenhum produto ou serviço em orçamento.", opcoes: [
+            ...produtosUsados.map((p) => ({ value: chaveCatalogo("PRODUTO", p.id), label: p.nome })),
+            ...servicosUsados.map((s) => ({ value: chaveCatalogo("SERVICO", s.id), label: s.nome })),
+          ] },
         ]}
       />
 
