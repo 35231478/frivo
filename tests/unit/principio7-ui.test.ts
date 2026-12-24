@@ -71,6 +71,21 @@ describe("cadastro padrão", () => {
     await montar(createElement(CadastroPadrao, { entidade: "centros-custo" }));
     expect(caixa.querySelector('[data-dica][aria-label^="Ajuda: Sobre"]')).toBeNull();
   });
+
+  it("caçada V30: o cadastro no feminino diz Ativas, Inativas e \"Criar primeira\"; o masculino continua no masculino", async () => {
+    const vazio = { itens: [], total: 0, pagina: 1, porPagina: 50, contagens: { ativos: 0, inativos: 0, todos: 0, todas: 0 } };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(vazio), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
+    await montar(createElement(CadastroPadrao, { entidade: "marcas" }));
+    expect(txt(caixa)).toContain("Inativas");
+    expect(txt(caixa)).not.toContain("Inativos");
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(CadastroPadrao, { entidade: "tabelas-preco" }));
+    expect(txt(caixa)).toContain("Criar primeira tabela de preços");
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(CadastroPadrao, { entidade: "centros-custo" }));
+    expect(txt(caixa)).toContain("Inativos");
+  });
 });
 
 describe("interruptor com dica", () => {
