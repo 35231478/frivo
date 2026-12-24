@@ -56,7 +56,7 @@ export function tipoDocumento(bytes: Uint8Array, nome: string): { ok: true; mime
 export function conferirAnuncio(nome: string, tamanho: number): string | null {
   if (/\.dwg$/i.test(nome)) return MSG_DWG;
   if (!/\.(pdf|xlsx|csv)$/i.test(nome)) return MSG_TIPO;
-  if (!Number.isInteger(tamanho) || tamanho <= 0) return "Arquivo vazio.";
+  if (!Number.isInteger(tamanho) || tamanho <= 0) return "Arquivo vazio. Envie outro.";
   if (tamanho > DOCUMENTO_MAX_BYTES) return MSG_TAMANHO;
   if (/\.(xlsx|csv)$/i.test(nome) && tamanho > PLANILHA_MAX_BYTES) return `Planilha maior que ${PLANILHA_MAX_BYTES / 1024 / 1024} MB.`;
   return null;

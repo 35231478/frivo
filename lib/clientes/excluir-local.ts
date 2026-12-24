@@ -23,7 +23,7 @@ export async function previaExcluirLocal(id: string, empresaId: string): Promise
 
 export async function excluirLocal(id: string, empresaId: string): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
   const p = await previaExcluirLocal(id, empresaId);
-  if (!p) return { ok: false, status: 404, erro: "Local não encontrado." };
+  if (!p) return { ok: false, status: 404, erro: "Local não encontrado. Atualize a página." };
   if (!p.podeExcluir) return { ok: false, status: 409, erro: `${p.motivo ?? "Em uso."}${p.podeInativar ? ` ${CAMINHO_INATIVAR}` : ""}` };
   try {
     await prisma.unidade.deleteMany({ where: { id, empresaId, principal: false } });

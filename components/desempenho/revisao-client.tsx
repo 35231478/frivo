@@ -11,7 +11,6 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +22,7 @@ import {
 import type { ListaDePenalidades, PenalidadeNaLista } from "@/lib/desempenho/penalidades-server";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const TOM_TIPO: Record<TipoPenalidade, TomStatus> = { RETORNO: "acento", RESSALVA: "atencao", RECLAMACAO: "previsto" };
@@ -47,7 +47,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades${situacao ? `?situacao=${situacao}` : ""}`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a lista."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a lista. Tente de novo."); return; }
       setDados(d);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
@@ -59,7 +59,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}/decisao`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ situacao: "A_REVISAR" }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível rever a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível rever a decisão. Tente de novo."); return; }
       toast("Decisão desfeita: o item voltou para a revisão.");
       await carregar(filtro);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
@@ -77,7 +77,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a reclamação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a reclamação. Tente de novo."); return; }
       toast("Reclamação excluída.");
       await carregar(filtro);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
@@ -100,10 +100,10 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
             <option value="">Todas</option>
           </Select>
         </div>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-revisao>{erro}</p>}
-        {!dados ? (!erro && <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
-          : !dados.ativo ? <ListaVazia mensagem="O Desempenho ainda não foi configurado nesta empresa." />
-          : dados.itens.length === 0 ? <ListaVazia mensagem={filtro === "A_REVISAR" ? "Nada esperando revisão." : "Nenhum item nesta situação."} />
+        {dados && erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-revisao>{erro}</p>}
+        {!dados ? (erro ? <ErroAoCarregar oque="a revisão" motivo={erro} onTentar={() => void carregar(filtro)} data-erro-revisao /> : <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
+          : !dados.ativo ? <PrimeiraVez frase="Desempenho não configurado nesta empresa." texto="A configuração fica em Desempenho › Configuração." />
+          : dados.itens.length === 0 ? filtro === "A_REVISAR" ? <PrimeiraVez icone={CheckCircle2} frase="Nada esperando revisão." /> : filtro === "" ? <PrimeiraVez frase="Nenhum item registrado." /> : <SemResultado frase="Nenhum item nesta situação." onLimpar={() => setFiltro("")} rotulo="Ver todas" />
           : (
             <ul className="divide-y divide-surface-border" data-lista-revisao>
               {visiveis.map((p) => (
@@ -180,7 +180,7 @@ function Decisao({ item, situacao, aoFechar, aoSalvar }: PropsDialogo & { item: 
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}/decisao`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ situacao, motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar a decisão. Tente de novo."); return; }
       toast(conta ? "Decisão registrada: conta no escore." : "Decisão registrada: não conta no escore.");
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -226,7 +226,7 @@ function Reclamacao({ item, colaboradores, aoFechar, aoSalvar }: PropsDialogo & 
         method: item ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify({ ...form, osNumero: form.osNumero || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a reclamação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a reclamação. Tente de novo."); return; }
       toast(item ? "Reclamação salva." : "Reclamação registrada: entra como item a revisar.");
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

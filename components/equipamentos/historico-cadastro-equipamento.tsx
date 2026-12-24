@@ -6,6 +6,7 @@ import { ArrowRight, Pencil, Plus, Wrench } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia } from "@/lib/clientes/atendimentos";
 import { fraseDaAlteracaoEquipamento, type AcaoEquipamento, type AlteracaoCampo } from "@/lib/equipamento/historico-cadastro";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Registro { id: string; acao: AcaoEquipamento; quem: string | null; em: string; alteracoes: AlteracaoCampo[]; os?: { id: string; numero: string } | null }
 
@@ -30,9 +31,10 @@ export function HistoricoCadastroEquipamento({ equipamentoId, ativo }: { equipam
   }, [ativo, registros, equipamentoId, tentativa]);
 
   if (erro) return (
-    <p className="text-sm text-perigo-texto" data-historico-erro>Não foi possível carregar o histórico. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></p>
+    <ErroAoCarregar compacto oque="o histórico" onTentar={() => setTentativa((t) => t + 1)} data-historico-erro />
   );
   if (!registros) return <p className="text-sm text-ink-muted">Carregando o histórico…</p>;
+  if (!registros.length) return <PrimeiraVez compacto frase="Nenhuma alteração registrada." />;
   return (
     <div className="space-y-5" data-historico-equipamento>
       {porDia(registros.map((r) => ({ ...r, quando: r.em })), (iso) => formatarData(iso)).map((d) => (

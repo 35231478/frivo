@@ -38,7 +38,7 @@ export async function bloqueioDoChamado(contato: Pick<ContatoDoPortal, "id" | "e
 /** O cliente cancela o chamado que abriu, enquanto ninguém saiu para atender. A OS fica "Cancelada", com o motivo. */
 export async function cancelarChamadoDoPortal(contato: ContatoDoPortal, osId: string, motivoBruto: unknown): Promise<Falha | { ok: true }> {
   const { existe, bloqueio } = await bloqueioDoChamado(contato, osId);
-  if (!existe) return falha(404, "Chamado não encontrado.");
+  if (!existe) return falha(404, "Chamado não encontrado. Atualize a página.");
   if (bloqueio) return falha(409, bloqueio);
   const autor = await autorDoSistema(contato.empresaId);
   if (!autor) return falha(409, SEM_AUTOR);
@@ -95,7 +95,7 @@ export async function retirarPedidoDoPortal(contato: Omit<ContatoDoPortal, "esco
     where: { id: pedidoId, empresaId: contato.empresaId, clienteId: contato.clienteId, origem: "PORTAL" },
     select: { id: true, numero: true, situacao: true, osPropostas: true, orcamentosPropostos: true },
   });
-  if (!p) return falha(404, "Pedido não encontrado.");
+  if (!p) return falha(404, "Pedido não encontrado. Atualize a página.");
   if (p.situacao === "RETIRADO") return { ok: true };
   const autor = await autorDoSistema(contato.empresaId);
   const retirou = await prisma.$transaction(async (tx) => {

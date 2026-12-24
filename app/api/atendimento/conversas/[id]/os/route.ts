@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const opcoes = new URL(req.url).searchParams.get("opcoes") === "1";
   const r = opcoes ? await opcoesOs(g, id) : await painelOs(g, id);
-  return r ? NextResponse.json(r) : NextResponse.json({ erro: "Conversa não encontrada." }, { status: 404 });
+  return r ? NextResponse.json(r) : NextResponse.json({ erro: "Conversa não encontrada. Atualize a página." }, { status: 404 });
 }
 
 const id = z.string().min(1).max(40);

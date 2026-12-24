@@ -300,7 +300,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     await montar();
     await clicar($('[data-excluir-local="pendente"]'));
     expect($("[data-local-pendente]")).toBeNull();
-    expect(bloco("atendimento").textContent).toContain("Nenhum local coberto ainda.");
+    expect(bloco("atendimento").textContent).toContain("Nenhum local coberto.");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/unidades")).toBe(false);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo.unidadeIds).toEqual([]);

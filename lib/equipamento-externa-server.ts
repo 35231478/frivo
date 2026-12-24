@@ -91,7 +91,7 @@ export const MSG_SO_NA_CONDENSADORA = "Evaporadoras se ligam numa condensadora (
 /** Ligar ou Trocar (`ligadaAId`) e Desligar (null) a condensadora de uma unidade interna */
 export async function ligarUnidadeExterna(empresaId: string, id: string, ligadaAId: string | null): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
   const eq = await carregar(empresaId, id);
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   if (ligadaAId) {
     const valido = await condensadoraDoCliente(empresaId, eq.unidade.clienteId, ligadaAId, id);
     const alvo = valido ? await carregar(empresaId, valido) : null;
@@ -104,7 +104,7 @@ export async function ligarUnidadeExterna(empresaId: string, id: string, ligadaA
 /** Na condensadora: ligar evaporadoras (do mesmo cliente, internas; a que estava noutra condensadora passa para esta) e desligar */
 export async function ligarEvaporadoras(empresaId: string, condensadoraId: string, p: { adicionar?: string[]; remover?: string[] }): Promise<{ ok: true; ligadas: number; desligadas: number } | { ok: false; status: number; erro: string }> {
   const cond = await carregar(empresaId, condensadoraId);
-  if (!cond) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!cond) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   if (!externo(cond)) return { ok: false, status: 400, erro: MSG_SO_NA_CONDENSADORA };
   const adicionar = [...new Set(p.adicionar ?? [])].filter((x) => x !== condensadoraId);
   if (adicionar.length) {

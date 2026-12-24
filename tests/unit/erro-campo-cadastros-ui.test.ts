@@ -104,9 +104,9 @@ describe("gaveta genérica de cadastro", () => {
   it("o erro geral do servidor (sem campo) fica só na faixa", async () => {
     await abrirNovo("fornecedores");
     digitar(controle("nome"), "Frigelar");
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar(botao(/^\s*Salvar\s*$/));
-    expect(document.querySelector("[data-resumo-erros]")!.textContent).toBe("Sem permissão para esta ação");
+    expect(document.querySelector("[data-resumo-erros]")!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(document.querySelector("[data-campo-com-erro]")).toBeNull();
   });
 

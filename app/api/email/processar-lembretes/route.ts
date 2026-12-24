@@ -78,11 +78,11 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
 export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
-  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   return responderRotina("email-lembretes", processar);
 }
 
 export async function POST(req: NextRequest) {
-  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   return responderRotina("email-lembretes", processar);
 }

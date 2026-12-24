@@ -348,7 +348,7 @@ describe("API /api/configuracoes/impressao-os", () => {
     const { fotos: _f, ...semFotos } = CONFIG_RELATORIO_PADRAO;
     for (const corpo of [semFotos, { ...CONFIG_RELATORIO_PADRAO, empresaId: "e2" }, null, "x"]) {
       const r = await chamar("PUT", corpo);
-      expect([r.status, r.json.erro]).toEqual([400, "Configuração inválida."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Configuração inválida. Confira os campos e tente de novo."]);
     }
     expect(db.escritas).toEqual([]);
   });

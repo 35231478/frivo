@@ -386,7 +386,7 @@ export function chaveDoVencimento(d: Date | string | null | undefined): string |
 /** "2026-11-20" + 30 → "2026-12-20" (no calendário, sem fuso) */
 export function empurrarDiaCivil(chave: string, dias: number): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(chave);
-  if (!m) throw new Error("Data inválida");
+  if (!m) throw new Error("Data inválida. Confira o campo.");
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + dias));
   return `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}`;
 }

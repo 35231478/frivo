@@ -11,7 +11,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const ambientes = await ambientesDoPlano(id, guard.session.user!.empresaId);
-  if (!ambientes) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!ambientes) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ambientes });
 }
 
@@ -28,6 +28,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const corpo = await req.json().catch(() => ({}));
   if (corpo?.sugeridos === true) return responderAmbiente(() => incluirSugeridos(id, ator));
   const parsed = ambienteSchema.safeParse(corpo);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderAmbiente(() => criarAmbiente(id, ator, parsed.data), 201);
 }

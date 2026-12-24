@@ -3,21 +3,22 @@
  * aprovação só com a chave da empresa ligada (Configurações › Orçamentos); depois de aprovado, quem cria é o Faturar.
  */
 type Orcamento = { tipo: string; status: string };
+export interface AbaVazia { frase: string; texto?: string }
 const ENCERRADOS = ["CANCELADO", "REPROVADO"];
 
-export function textoSemCobranca(o: Orcamento, ctx: { geraCobranca: boolean; financeiro: boolean; podeFaturar: boolean }): string {
-  if (o.tipo === "PROPOSTA_CONTRATO" || o.status === "CONVERTIDA") return "Nenhuma cobrança aqui. A cobrança sai pelo contrato.";
-  if (ENCERRADOS.includes(o.status) || !ctx.financeiro) return "Este orçamento não tem cobrança.";
+export function semCobranca(o: Orcamento, ctx: { geraCobranca: boolean; financeiro: boolean; podeFaturar: boolean }): AbaVazia {
+  const frase = "Nenhuma cobrança gerada.";
+  if (o.tipo === "PROPOSTA_CONTRATO" || o.status === "CONVERTIDA") return { frase, texto: "A cobrança sai pelo contrato." };
+  if (ENCERRADOS.includes(o.status) || !ctx.financeiro) return { frase };
   if (o.status === "APROVADO") {
-    return ctx.podeFaturar ? "Nenhuma cobrança ainda. Fature o orçamento para criar a conta a receber."
-      : "Nenhuma cobrança ainda. A conta a receber é criada quando o orçamento é faturado.";
+    return { frase, texto: ctx.podeFaturar ? "Fature o orçamento para criar a conta a receber." : "A conta a receber é criada quando o orçamento é faturado." };
   }
-  return ctx.geraCobranca ? "Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação."
-    : "Nenhuma cobrança ainda. Depois da aprovação, fature o orçamento para criar a conta a receber.";
+  return { frase, texto: ctx.geraCobranca ? "A conta a receber nasce na aprovação do orçamento." : "Depois da aprovação, fature o orçamento para criar a conta a receber." };
 }
 
-export function textoSemOs(o: Orcamento, ctx: { geraOs: boolean }): string {
-  if (o.tipo === "PROPOSTA_CONTRATO" || o.status === "CONVERTIDA") return "Nenhuma OS aqui. As OS saem do contrato.";
-  if (ENCERRADOS.includes(o.status)) return "Este orçamento não tem OS.";
-  return ctx.geraOs ? "Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado." : "Nenhuma OS ainda. Depois da aprovação, use Gerar OS.";
+export function semOs(o: Orcamento, ctx: { geraOs: boolean }): AbaVazia {
+  const frase = "Nenhuma OS gerada.";
+  if (o.tipo === "PROPOSTA_CONTRATO" || o.status === "CONVERTIDA") return { frase, texto: "As OS saem do contrato." };
+  if (ENCERRADOS.includes(o.status)) return { frase };
+  return { frase, texto: ctx.geraOs ? "A OS nasce na aprovação do orçamento." : "Depois da aprovação, use Gerar OS." };
 }

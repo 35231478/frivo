@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FilePlus2 } from "lucide-react";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { LimparBuscaUrl } from "@/components/listagem/lista-url";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import type { VistoriaSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
 import { PLANILHA } from "@/lib/planilha";
@@ -16,12 +16,7 @@ const FazerOrcamento = ({ v }: { v: VistoriaSemOrcamento }) => (
 /** A lista de Orçamentos com o filtro "Vistorias sem orçamento" ligado: as OS que esperam orçamento, com o prazo */
 export function VistoriasSemOrcamento({ linhas, busca, podeCriar }: { linhas: VistoriaSemOrcamento[]; busca: string; podeCriar: boolean }) {
   if (!linhas.length) {
-    return (
-      <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-        <p className="text-sm font-medium text-ink">{busca ? "Nenhum resultado encontrado" : "Nenhuma vistoria sem orçamento"}</p>
-        {busca && <LimparBuscaUrl />}
-      </div>
-    );
+    return busca ? <SemResultado busca={busca} rotulo="Limpar pesquisa" /> : <PrimeiraVez frase="Nenhuma vistoria sem orçamento." />;
   }
   return (
     <div data-vistorias-sem-orcamento>

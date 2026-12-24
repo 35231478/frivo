@@ -31,6 +31,7 @@ import {
 } from "@/lib/ocorrencias/regras";
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -90,7 +91,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       const r = await fetch(`/api/ocorrencias?${qs}`);
       const j = await r.json().catch(() => ({}));
       if (pedido !== ultimoPedido.current) return;
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências."); setLinhas([]); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências. Tente de novo."); setLinhas([]); return; }
       setLinhas(j.linhas);
     } catch { if (pedido === ultimoPedido.current) { setErro("Sem conexão. Tente de novo."); setLinhas([]); } }
   }, [aba, situacao, etapa, busca, minhas]);
@@ -187,13 +188,13 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
               </div>
             )}
 
-            {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+            {erro && <ErroAoCarregar oque="as pendências" motivo={erro} onTentar={() => void carregar()} />}
             {linhas === null ? (
               <p className="text-sm text-ink-muted py-8 text-center">Carregando…</p>
             ) : !lista.length ? (
-              <p className="text-sm text-ink-muted py-8 text-center" data-ocorrencias-vazio>
-                {situacao === "abertas" ? "Nenhuma pendência aberta aqui." : "Nenhuma pendência encerrada aqui."}
-              </p>
+              erro ? null : etapa || busca.trim() || minhas
+                ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); router.replace(situacao === "encerradas" ? `${caminho}?situacao=encerradas` : caminho, { scroll: false }); }} data-ocorrencias-vazio />
+                : <PrimeiraVez icone={CheckCircle2} frase={situacao === "abertas" ? "Nenhuma pendência aberta." : "Nenhuma pendência encerrada."} data-ocorrencias-vazio />
             ) : (
               <>
                 <TabelaPro
@@ -446,7 +447,7 @@ function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: (
     try {
       const r = await fetch("/api/ocorrencias/lote", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ acao: "dispensar", ids, motivo }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar."); return; }
+      if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar. Tente de novo."); return; }
       await aoMudar(`${j.dispensadas} ${j.dispensadas === 1 ? "pendência dispensada" : "pendências dispensadas"}.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -486,7 +487,7 @@ function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; 
         body: JSON.stringify({ acao: "corretiva", ids: linhas.map((l) => l.id), execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível agendar."); if (j.campos?.execucao) setFaltaExecutor(true); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível agendar. Tente de novo."); if (j.campos?.execucao) setFaltaExecutor(true); return; }
       const ordens = (j.ordens ?? []) as { numero: string }[];
       await aoMudar(`Corretiva agendada: ${ordens.map((o) => o.numero).join(", ")}.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -565,7 +566,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
     try {
       const r = await fetch("/api/ocorrencias", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ tipo, clienteId, equipamentoId: equipamentoId || null, descricao }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar. Tente de novo."); return; }
       // Cobertura do operacional VO-19: a pendência nova aparece na aba do tipo dela (antes a lista ficava na aba
       // em que estava e, com uma reclamação registrada em "Equipamentos parados", mostrava 0).
       const rotulo = aoRegistrar?.(tipo) ?? null;

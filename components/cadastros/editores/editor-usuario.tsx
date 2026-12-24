@@ -16,6 +16,7 @@ import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros
 import { PermissoesDoPerfil } from "@/components/cadastros/permissoes-do-perfil";
 import type { Permissoes } from "@/lib/permissoes";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * O acesso de um usuário num modal: o MESMO componente do Acesso ao app do colaborador (components/acesso) — enviar
@@ -31,18 +32,19 @@ export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null
 }) {
   const [estado, setEstado] = useState<EstadoAcesso | null>(inicial);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     setEstado(inicial); setErro("");
     if (!usuario || inicial) return;
     let vivo = true;
     fetch(`/api/usuarios/${usuario.id}/acesso`)
-      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso."); })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso. Tente de novo."); })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [usuario?.id, inicial]);
+  }, [usuario?.id, inicial, tentativa]);
   return (
     <Modal aberto={!!usuario} onFechar={onFechar} titulo={usuario ? `Acesso de ${usuario.nome}` : "Acesso"} tamanho="md">
-      {erro ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>
+      {erro ? <ErroAoCarregar oque="o acesso" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} />
         : !estado || !usuario ? <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
         : <>
             <AcessoPorConvite endpoint={`/api/usuarios/${usuario.id}/acesso`} nome={usuario.nome} email={usuario.email}
@@ -81,7 +83,7 @@ function DoisFatoresDoUsuario({ usuarioId, nome, inicial }: { usuarioId: string;
     try {
       const r = await fetch(`/api/usuarios/${usuarioId}/acesso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "zerar-2fa" }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível zerar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível zerar. Tente de novo.", "erro"); return; }
       if (d.doisFatores) setDf(d.doisFatores);
       toast("Verificação em duas etapas zerada.");
     } catch { toast("Sem conexão: nada foi alterado. Tente de novo.", "erro"); }

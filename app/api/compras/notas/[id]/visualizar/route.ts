@@ -12,6 +12,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const guard = await exigirNotaRecebida(); // a nota recebida também é do fiscal (o contador); o módulo é o Estoque
   if (guard.erro) return guard.resposta;
   const v = await visualizacaoDaNota(guard.session.user!.empresaId, (await params).id);
-  if (!v) return NextResponse.json({ erro: "Nota não encontrada" }, { status: 404 });
+  if (!v) return NextResponse.json({ erro: "Nota não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(v);
 }

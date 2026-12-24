@@ -1,4 +1,4 @@
-import { textoSemCobranca, textoSemOs } from "@/lib/orcamentos/aba-vazia";
+import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -56,6 +56,7 @@ import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -210,7 +211,7 @@ export default async function OrcamentoDetalhePage({
             )}
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
-            <Campo rotulo="Código"><span className="font-mono">{orcamento.codigo}</span></Campo>
+            <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
@@ -385,10 +386,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <div className="card-padded space-y-3 text-sm text-ink-muted" data-os-vazio>
-          <p>{textoSemOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })}</p>
-          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
-        </div>
+        <PrimeiraVez compacto {...semOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })} acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
       )}
     </div>
   );
@@ -433,10 +431,8 @@ export default async function OrcamentoDetalhePage({
           </p>
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
-        <div className="card-padded space-y-3 text-sm text-ink-muted" data-cobranca-vazio>
-          <p>{textoSemCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}</p>
-          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
-        </div>
+        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}
+          acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
   );

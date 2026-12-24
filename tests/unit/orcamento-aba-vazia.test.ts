@@ -5,33 +5,35 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { textoSemCobranca, textoSemOs } from "@/lib/orcamentos/aba-vazia";
+import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
 
 const ligado = { geraCobranca: true, financeiro: true, podeFaturar: true };
 const comum = (status: string) => ({ tipo: "COMUM", status });
 const RAIZ = path.resolve(__dirname, "../..");
 
 describe("aba Cobrança do orçamento, vazia", () => {
+  const frase = "Nenhuma cobrança gerada.";
   it("antes da aprovação segue a chave da empresa; aprovado manda faturar", () => {
     for (const s of ["RASCUNHO", "ENVIADO"]) {
-      expect(textoSemCobranca(comum(s), ligado)).toBe("Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.");
-      expect(textoSemCobranca(comum(s), { ...ligado, geraCobranca: false })).toBe("Nenhuma cobrança ainda. Depois da aprovação, fature o orçamento para criar a conta a receber.");
+      expect(semCobranca(comum(s), ligado)).toEqual({ frase, texto: "A conta a receber nasce na aprovação do orçamento." });
+      expect(semCobranca(comum(s), { ...ligado, geraCobranca: false })).toEqual({ frase, texto: "Depois da aprovação, fature o orçamento para criar a conta a receber." });
     }
-    expect(textoSemCobranca(comum("APROVADO"), ligado)).toBe("Nenhuma cobrança ainda. Fature o orçamento para criar a conta a receber.");
-    expect(textoSemCobranca(comum("APROVADO"), { ...ligado, podeFaturar: false })).toBe("Nenhuma cobrança ainda. A conta a receber é criada quando o orçamento é faturado.");
+    expect(semCobranca(comum("APROVADO"), ligado)).toEqual({ frase, texto: "Fature o orçamento para criar a conta a receber." });
+    expect(semCobranca(comum("APROVADO"), { ...ligado, podeFaturar: false })).toEqual({ frase, texto: "A conta a receber é criada quando o orçamento é faturado." });
   });
 
   it("cancelado, recusado, sem o Financeiro ou proposta de contrato: não promete conta nenhuma", () => {
-    for (const s of ["CANCELADO", "REPROVADO"]) expect(textoSemCobranca(comum(s), ligado)).toBe("Este orçamento não tem cobrança.");
-    expect(textoSemCobranca(comum("ENVIADO"), { ...ligado, financeiro: false })).toBe("Este orçamento não tem cobrança.");
-    expect(textoSemCobranca({ tipo: "PROPOSTA_CONTRATO", status: "APROVADO" }, ligado)).toBe("Nenhuma cobrança aqui. A cobrança sai pelo contrato.");
+    for (const s of ["CANCELADO", "REPROVADO"]) expect(semCobranca(comum(s), ligado)).toEqual({ frase });
+    expect(semCobranca(comum("ENVIADO"), { ...ligado, financeiro: false })).toEqual({ frase });
+    expect(semCobranca({ tipo: "PROPOSTA_CONTRATO", status: "APROVADO" }, ligado)).toEqual({ frase, texto: "A cobrança sai pelo contrato." });
   });
 
   it("aba OS: a mesma regra", () => {
-    expect(textoSemOs(comum("ENVIADO"), { geraOs: true })).toBe("Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.");
-    expect(textoSemOs(comum("ENVIADO"), { geraOs: false })).toBe("Nenhuma OS ainda. Depois da aprovação, use Gerar OS.");
-    expect(textoSemOs(comum("CANCELADO"), { geraOs: true })).toBe("Este orçamento não tem OS.");
-    expect(textoSemOs({ tipo: "PROPOSTA_CONTRATO", status: "ENVIADO" }, { geraOs: true })).toBe("Nenhuma OS aqui. As OS saem do contrato.");
+    const os = "Nenhuma OS gerada.";
+    expect(semOs(comum("ENVIADO"), { geraOs: true })).toEqual({ frase: os, texto: "A OS nasce na aprovação do orçamento." });
+    expect(semOs(comum("ENVIADO"), { geraOs: false })).toEqual({ frase: os, texto: "Depois da aprovação, use Gerar OS." });
+    expect(semOs(comum("CANCELADO"), { geraOs: true })).toEqual({ frase: os });
+    expect(semOs({ tipo: "PROPOSTA_CONTRATO", status: "ENVIADO" }, { geraOs: true })).toEqual({ frase: os, texto: "As OS saem do contrato." });
   });
 });
 

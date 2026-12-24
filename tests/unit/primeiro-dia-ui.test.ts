@@ -87,15 +87,15 @@ describe("Nova receita sem nenhum cliente", () => {
 });
 
 describe("lista vazia", () => {
-  it("mostra o primeiro passo; na busca sem resultado, só o Limpar busca", async () => {
-    const [{ ListaVazia }, { AcaoVazio }] = await Promise.all([import("@/components/listagem/listagem-ui"), import("@/components/listagem/acao-vazio")]);
+  it("mostra o primeiro passo; na busca sem resultado, só o Limpar pesquisa", async () => {
+    const [{ PrimeiraVez, SemResultado }, { AcaoVazio }] = await Promise.all([import("@/components/ui/sem-dado"), import("@/components/listagem/acao-vazio")]);
     const acao = createElement(AcaoVazio, { rotulo: "Novo contrato", href: "/contratos/novo" });
-    await montar(createElement(ListaVazia, { mensagem: "Nenhum contrato cadastrado.", acao }));
+    await montar(createElement(PrimeiraVez, { frase: "Nenhum contrato cadastrado.", acao }));
     expect($("[data-acao-vazio]")!.getAttribute("href")).toBe("/contratos/novo");
     await act(async () => root!.unmount()); caixa.remove();
-    await montar(createElement(ListaVazia, { mensagem: "Nenhum contrato", busca: "abc", onLimpar: () => {}, acao }));
+    await montar(createElement(SemResultado, { busca: "abc", rotulo: "Limpar pesquisa", onLimpar: () => {} }));
     expect($("[data-acao-vazio]")).toBeNull();
-    expect(botao("Limpar busca")).toBeTruthy();
+    expect(botao("Limpar pesquisa")).toBeTruthy();
   });
 });
 

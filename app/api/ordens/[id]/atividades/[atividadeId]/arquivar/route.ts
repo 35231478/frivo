@@ -20,10 +20,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { empresaId, id: usuarioId } = guard.session.user;
   const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id, empresaId }, select: { id: true, titulo: true, arquivadaEm: true } });
-  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   const { arquivar } = corpo.data;
   // já está como pedido: responde o que está gravado, sem histórico repetido
   if (arquivar === !!atividade.arquivadaEm) return NextResponse.json({ id: atividade.id, arquivadaEm: atividade.arquivadaEm });

@@ -11,6 +11,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { erro, resposta, session } = await exigirPermissao("configuracoes", "visualizar");
   if (erro) return resposta;
   const q = await quantidadesDoProduto(session.user.empresaId, (await params).id, usuarioVeCustoDeCompra(session.user));
-  if (!q) return NextResponse.json({ erro: "Produto não encontrado." }, { status: 404 });
+  if (!q) return NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(q, { headers: { "Cache-Control": "private, no-store" } });
 }

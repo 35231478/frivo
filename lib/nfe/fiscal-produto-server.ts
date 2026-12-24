@@ -39,8 +39,8 @@ export async function conferirRegra(empresaId: string, produtoId: string, nature
     prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: { id: true, nome: true, ncm: true } }),
     prisma.naturezaOperacao.findFirst({ where: { id: naturezaId, empresaId }, select: { id: true, nome: true, cfopDentroEstado: true, cfopForaEstado: true } }),
   ]);
-  if (!produto) return { ok: false, status: 404, erro: "Produto não encontrado." };
-  if (!natureza) return { ok: false, status: 404, erro: "Natureza de operação não encontrada." };
+  if (!produto) return { ok: false, status: 404, erro: "Produto não encontrado. Atualize a página." };
+  if (!natureza) return { ok: false, status: 404, erro: "Natureza de operação não encontrada. Atualize a página." };
   const r = tributacaoDoItem(await regrasDaEmpresa(empresaId), produto, natureza, dentroDoEstado);
   if (!r.ok) return { ok: false, status: 422, erro: r.motivo, corrigir: r.corrigir, produtoNome: produto.nome };
   return { ok: true, produto, natureza, tributacao: r.tributacao };
