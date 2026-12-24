@@ -317,7 +317,7 @@ export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onM
 
 /** O diálogo Devolver ao fornecedor: da compra sem NF e da nota lançada (components/compras/devolver-nota) */
 export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito }: {
-  url: string; compra: Acrescimos & { itens: Omit<ItemADevolver, "devolver">[] & { descricao: string; unidade: string }[]; contas: { status: string }[] }; onFechar: () => void; onFeito: () => void;
+  url: string; compra: Acrescimos & { itens: (Omit<ItemADevolver, "devolver"> & { descricao: string; unidade: string })[]; contas: { status: string }[] }; onFechar: () => void; onFeito: () => void;
 }) {
   const [qtds, setQtds] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState("");
