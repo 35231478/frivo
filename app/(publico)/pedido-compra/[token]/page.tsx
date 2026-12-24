@@ -52,7 +52,7 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
     <>
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
-        <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
+        <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
           <PedidoCompraDocumento
             empresa={p.empresa}
             pedido={{

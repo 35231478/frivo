@@ -204,7 +204,9 @@ describe("consultas do dashboard", () => {
     const emCurso = (l: (typeof listas)[number]) => l.alvo === "atividadeOs.findMany" && (l.args?.where?.status === "EM_ANDAMENTO" && !!l.args.where.pausas
       || !!l.args?.where?.AND?.some?.((w: any) => w?.avisosCliente?.some?.evento === "CHEGOU" && w.dataAgendada?.lt));
     expect(listas.filter((l) => !(l.args?.take > 0) && !emCurso(l)).map((l) => l.alvo).sort()).toEqual([
-      "atividadeOs.findMany", "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany", "veiculoDocumento.findMany",
+      "atividadeOs.findMany", "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany",
+      // Os que vencem e os já pagos (D-43, documentosQuitados), os dois com recorte de datas
+      "veiculoDocumento.findMany", "veiculoDocumento.findMany",
     ]);
   });
 

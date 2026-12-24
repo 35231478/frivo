@@ -9,6 +9,7 @@
  * Administrador (role ADMIN/SUPER_ADMIN) sempre pode — `pode` já cuida disso.
  */
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 
 export type FuncaoPode = (modulo: string, acao: Acao) => boolean;
 
@@ -23,4 +24,28 @@ export function podeVerCustoDeCompra(pode: FuncaoPode): boolean {
 export function usuarioVeCustoDeCompra(user: { permissoes?: unknown; role?: string | null } | null | undefined): boolean {
   if (!user || user.role === "TECNICO") return false;
   return podeVerCustoDeCompra((m, a) => pode(user.permissoes as Permissoes, m, a, user.role ?? undefined));
+}
+
+/** As telas que mostram o preço de venda do catálogo: basta uma */
+const PORTAS_PRECO: [string, Acao][] = [
+  ["orcamentos", "visualizar"], ["orcamentos", "criar"], ["contratos", "visualizar"], ["estoque", "visualizar"], ["compras", "visualizar"], ["projetos", "visualizar"], ["licitacao", "visualizar"],
+  ["configuracoes", "visualizar"], ["financeiro", "visualizar"], ["financeiro", "medicoes"], ["ordens", "editar"], ["ordens", "conferirMateriais"],
+];
+/**
+ * Quem recebe o PREÇO DE VENDA de produtos, serviços, kits e tabelas de preço. Os cadastros são lidos por todo login (os
+ * seletores usam o nome); o preço só vai para quem abre alguma tela que o mostra. O perfil técnico nunca recebe valor.
+ */
+export function usuarioVePrecoDeVenda(user: { permissoes?: unknown; role?: string | null } | null | undefined): boolean {
+  if (!user) return false;
+  const p = user.permissoes as Permissoes, role = user.role ?? undefined;
+  return !ehTecnicoPuro(role, p) && PORTAS_PRECO.some(([m, a]) => pode(p, m, a, role));
+}
+
+/** Os campos de preço de venda do catálogo, no registro e nos itens dentro dele (o kit, a composição, os itens da tabela) */
+const CAMPOS_PRECO = new Set(["valorPadrao", "valorUnitario", "valorMetroAdicional", "margemVenda", "valorFixo", "valorFinal", "descontoPercent", "regraValor", "regraPercentual"]);
+/** O registro sem os preços; número decimal do banco e data passam inteiros */
+export function semPrecoDeVenda<T>(dado: T): T {
+  if (Array.isArray(dado)) return dado.map(semPrecoDeVenda) as T;
+  if (!dado || typeof dado !== "object" || Object.getPrototypeOf(dado) !== Object.prototype) return dado;
+  return Object.fromEntries(Object.entries(dado).filter(([k]) => !CAMPOS_PRECO.has(k)).map(([k, v]) => [k, semPrecoDeVenda(v)])) as T;
 }
