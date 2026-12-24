@@ -22,8 +22,8 @@ describe("o motivo da recusa no app", () => {
     expect(motivoDaRecusa(404, MSG_SETOR_NAO_ENCONTRADO, false)).toBe(MSG_SETOR_NAO_ENCONTRADO);
     expect(motivoDaRecusa(409, MSG_SETOR_INATIVO, true)).toBe(MSG_SETOR_INATIVO);
     // a da OS, como sempre
-    expect(motivoDaRecusa(403, "Sem permissão para esta ação", true)).toBe("Esta OS é de outro colaborador.");
-    expect(motivoDaRecusa(404, "Atividade não encontrada", true)).toBe("OS não encontrada. Envie sem OS ou troque a OS.");
+    expect(motivoDaRecusa(403, "Sem permissão para esta ação. Fale com o administrador.", true)).toBe("Esta OS é de outro colaborador.");
+    expect(motivoDaRecusa(404, "Atividade não encontrada. Atualize a página.", true)).toBe("OS não encontrada. Envie sem OS ou troque a OS.");
   });
 });
 

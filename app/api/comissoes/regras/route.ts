@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("desempenho", "gerenciar");
   if (guard.erro) return guard.resposta;
   const parsed = regraSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const r = await salvarRegra(u.empresaId, normalizarRegra(parsed.data), { criadoPorId: u.id });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

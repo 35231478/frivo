@@ -112,7 +112,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
       const corpo = modo === "margem" ? { modo, margem: margemDigitada, custoBase: custo } : { modo, preco: precoNovo };
       const r = await fetch(`/api/estoque/${produtoId}/preco`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível salvar o preço." }); return; }
+      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível salvar o preço. Tente de novo." }); return; }
       setSalvo({ preco: j.preco, margemVenda: j.margemVenda });
       setEditado(false);
       // Sucesso é toast (padrão da casa); o que fica na tela é erro de validação

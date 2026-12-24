@@ -67,9 +67,9 @@ describe("tempo de execução sem as pausas", () => {
 });
 
 describe("o que o escritório e o técnico leem", () => {
-  it("'Pausada — motivo — há X'", () => {
-    expect(textoPausada({ motivo: "Falta de peça/material", inicio: t(0) }, t(125))).toBe("Pausada — Falta de peça/material — há 2 h 5 min");
-    expect(textoPausada({ motivo: "Almoço/intervalo", inicio: t(0).toISOString() }, t(12).toISOString())).toBe("Pausada — Almoço/intervalo — há 12 min");
+  it("'Pausada: motivo, há X'", () => {
+    expect(textoPausada({ motivo: "Falta de peça/material", inicio: t(0) }, t(125))).toBe("Pausada: Falta de peça/material, há 2 h 5 min");
+    expect(textoPausada({ motivo: "Almoço/intervalo", inicio: t(0).toISOString() }, t(12).toISOString())).toBe("Pausada: Almoço/intervalo, há 12 min");
   });
   it("a pausa aberta: a mais recente sem fim", () => {
     expect(pausaAberta([])).toBeNull();

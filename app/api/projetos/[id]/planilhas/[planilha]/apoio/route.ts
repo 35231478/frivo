@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id, planilha: p } = await params;
   const guard = await exigirPlanilha(p, "visualizar");
   if (guard.erro) return guard.resposta;
-  if (guard.planilha !== "CUSTO") return NextResponse.json({ erro: "Planilha não encontrada." }, { status: 404 });
+  if (guard.planilha !== "CUSTO") return NextResponse.json({ erro: "Planilha não encontrada. Atualize a página." }, { status: 404 });
   const empresaId = guard.session.user!.empresaId;
   if (!(await prisma.projeto.count({ where: { id, empresaId } }))) return NextResponse.json({ erro: MSG_PROJETO_NAO_ENCONTRADO }, { status: 404 });
   const ids = req.nextUrl.searchParams.get("custos");

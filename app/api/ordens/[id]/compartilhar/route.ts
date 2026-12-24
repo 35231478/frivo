@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { ator, resposta } = await guardaDoAceite(id, "visualizar");
   if (!ator) return resposta;
   if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId: ator.empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
   const link = await linkDaOsNoServidor(ator.empresaId, id);
   const corpo = link.tipo === "nenhum" ? { link: null, tipo: null, motivo: link.motivo } : { link: urlDoLink(new URL(req.url).origin, link), tipo: link.tipo, motivo: null };

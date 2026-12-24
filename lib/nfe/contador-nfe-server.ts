@@ -69,7 +69,7 @@ export async function enviarNfeAoContador(empresaId: string, sp: ParamsUrl, agor
   if (r.impede) throw new ErroPacote(r.impede, 409);
   const { notas, periodo } = await notasDoPeriodo(empresaId, sp, agora);
   const { arquivos, faltam } = await baixar(empresaId, notas);
-  if (faltam.length) throw new ErroPacote(`Não deu para baixar os arquivos de ${faltam.slice(0, 5).join(", ")}${faltam.length > 5 ? ` e mais ${faltam.length - 5}` : ""}. Nada foi enviado. Tente de novo.`, 502);
+  if (faltam.length) throw new ErroPacote(`Não foi possível baixar os arquivos de ${faltam.slice(0, 5).join(", ")}${faltam.length > 5 ? ` e mais ${faltam.length - 5}` : ""}. Nada foi enviado. Tente de novo.`, 502);
   const zip = montarZip(arquivos, agora);
   if (zip.length > LIMITE_ANEXO_BYTES) throw new ErroPacote(`O arquivo ficou com ${tamanhoLegivel(zip.length)}, acima do que vai por e-mail. Escolha um período menor.`, 413);
 

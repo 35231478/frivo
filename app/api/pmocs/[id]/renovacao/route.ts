@@ -11,7 +11,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const previa = await previaDaRenovacao(id, guard.session.user!.empresaId);
-  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(previa);
 }
 
@@ -26,9 +26,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { session } = guard;
   const { id } = await params;
   const parsed = renovacaoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await renovarPmoc(id, { empresaId: session.user!.empresaId, usuarioId: session.user!.id }, parsed.data);
-  if (!r) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({
     id: r.id, equipamentos: r.plano.equipamentoIds.length, itens: r.plano.itens.length,
     equipamentosFora: r.plano.equipamentosFora.length, itensFora: r.plano.itensFora.length,

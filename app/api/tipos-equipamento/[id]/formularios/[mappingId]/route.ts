@@ -41,10 +41,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true, ...SELECT_VINCULO_HISTORICO } });
-  if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
 
   if (d.tipoOsId) {
@@ -89,7 +89,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true, ...SELECT_VINCULO_HISTORICO } });
-  if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.$transaction(async (tx) => {
     await tx.formTypeMapping.delete({ where: { id: mappingId } });

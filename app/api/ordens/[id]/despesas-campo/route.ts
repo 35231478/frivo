@@ -17,7 +17,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = guard.session.user.empresaId;
-  if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ despesas: await listarDespesas(empresaId, { status: "TODAS", osId: id }) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = guard.session.user.empresaId;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, status: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   if (os.status === "CANCELADA") return NextResponse.json({ erro: "A OS está cancelada: reabra antes de lançar despesa." }, { status: 409 });
   const parsed = despesaOsEscritorioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Confira os campos da despesa." }, { status: 400 });

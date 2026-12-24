@@ -17,6 +17,7 @@ import { lerNumero, textoNumero } from "@/lib/projetos/planilha";
 import { HORIZONTES, LABEL_HORIZONTE, linhaDaEtapa, MSG_QUANTIDADE_RESERVA, type Horizonte, type LinhaMaterial } from "@/lib/projetos/materiais";
 import type { MateriaisDaObra } from "@/lib/projetos/materiais-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const q = (n: number) => textoNumero(Math.round(n * 1000) / 1000, 3);
 const dataCurta = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : null);
@@ -41,7 +42,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     setErro("");
     const r = await fetch(`/api/projetos/${projeto.id}/materiais?horizonte=${h}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os materiais."); return; }
+    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os materiais. Tente de novo."); return; }
     setDados(d);
   }, [projeto.id]);
   useEffect(() => { void carregar(horizonte); }, [carregar, horizonte]);
@@ -63,7 +64,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     try {
       const r = await fetch(`/api/projetos/${projeto.id}/materiais/compra`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ horizonte }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível solicitar a compra.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível solicitar a compra. Tente de novo.", "erro"); return; }
       const n = d.pedido?.numero ?? "";
       toast(d.acao === "criado" ? `Pedido ${n} solicitado.` : d.acao === "acrescentado" ? `Faltantes acrescentados ao pedido ${n}.` : `Já está tudo pedido${n ? ` (${n})` : ""}.`, d.acao === "nada" ? "info" : undefined);
       setVersaoPedidos((v) => v + 1);
@@ -71,7 +72,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setComprando(false); }
   }
 
-  if (erro) return <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>;
+  if (erro) return <ErroAoCarregar oque="os materiais" motivo={erro} onTentar={() => void carregar(horizonte)} />;
   if (!dados) return <p className="text-sm text-ink-muted">Carregando…</p>;
 
   return (
@@ -103,7 +104,9 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
       </div>
 
       {linhas.length === 0 ? (
-        <p className="text-sm text-ink-subtle text-center py-8 card" data-materiais-vazio>{horizonte ? "Nada falta para as etapas deste período." : "Nenhum material previsto nesta etapa."}</p>
+        horizonte
+          ? <SemResultado compacto frase="Nada falta para as etapas deste período." data-materiais-vazio />
+          : <PrimeiraVez compacto frase="Nenhum material previsto nesta etapa." data-materiais-vazio />
       ) : (
         <>
           {/* Computador: a tabela */}
@@ -211,7 +214,7 @@ function DevolverSobras({ projetoId, sobras, etapas, onFechar, onDevolvido }: {
     try {
       const r = await fetch(`/api/projetos/${projetoId}/materiais/sobras`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materiais: [...marcados] }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível devolver."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível devolver. Tente de novo."); return; }
       toast(d.devolvidos === 1 ? "1 sobra devolvida ao estoque." : `${d.devolvidos} sobras devolvidas ao estoque.`);
       for (const a of d.avisos ?? []) toast(a, "info");
       onDevolvido();
@@ -292,7 +295,7 @@ function Reservar({ projetoId, linha, etapa, osAbertas, etapas, onFechar, onRese
     try {
       const r = await fetch(`/api/projetos/${projetoId}/materiais/reserva`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ produtoId: linha.produtoId, ordemServicoId: osId, quantidade }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reservar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reservar. Tente de novo."); return; }
       toast(`Reservado para a OS ${d.os.numero}.`);
       for (const a of d.avisos ?? []) toast(a, "info");
       onReservado();

@@ -9,7 +9,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const q = await quemPersonaliza();
   if (q.resposta) return q.resposta;
   const p = schemaAlterarPersonalizado.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await alterarPersonalizado(q.u, (await params).id, p.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ ok: true });

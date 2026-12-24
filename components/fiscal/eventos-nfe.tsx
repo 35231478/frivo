@@ -125,7 +125,7 @@ export function CancelarNfe({ nota, aberto, onFechar, onPronto }: { nota: NotaNf
             disabled={!pode.ok} placeholder="Ex.: nota emitida com o cliente errado" data-campo="justificativa" />
         </FormField>
         <p className={`text-xs ${tamanho && !valido ? "text-atencao-texto" : "text-ink-muted"}`} data-contador>{tamanho} de {JUSTIFICATIVA_MIN} a {JUSTIFICATIVA_MAX} caracteres</p>
-        {pode.ok && semResposta && <p className="text-xs text-ink-muted">Não deu para conferir a venda. Aqui sai só a nota.</p>}
+        {pode.ok && semResposta && <p className="text-xs text-ink-muted">Não foi possível conferir a venda. O cancelamento sai só da nota.</p>}
         {pode.ok && opcoes?.venda && (
           <fieldset className="space-y-2" data-escolha-venda>
             <legend className="text-sm font-medium text-ink mb-1">O que cancelar</legend>
