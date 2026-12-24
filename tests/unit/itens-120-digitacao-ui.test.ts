@@ -32,7 +32,7 @@ const linhas = () => [...caixa.querySelectorAll("[data-item-linha]")];
 const campo = (i: number, sel: string) => linhas()[i].querySelector(sel) as HTMLInputElement;
 async function digitar(el: HTMLInputElement, v: string) {
   desenhadas = [];
-  await act(async () => { el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { el.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 async function abrir() {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
