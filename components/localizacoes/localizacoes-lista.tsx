@@ -14,6 +14,7 @@ import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, use
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao, OpcoesLocalizacoes } from "@/lib/localizacoes/lista-server";
+import { etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -31,7 +32,7 @@ function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizaco
   const [juntando, setJuntando] = useState(false);
   const deEscolhas = (id: string, label: string, lista: OpcoesLocalizacoes["clientes"]): FiltroDef => ({
     id, label, params: [id],
-    etiqueta: () => `${label}: ${(sp.get(id) ?? "").split(",").filter(Boolean).map((v) => lista.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+    etiqueta: () => etiquetaDeCadastro(label, sp.get(id), lista),
     render: () => <FiltroEscolhas opcoes={lista} valor={sp.get(id) ?? ""} onChange={(v) => navegar({ [id]: v })} rotulo={label} />,
   });
   const filtros: FiltroDef[] = [deEscolhas("cliente", "Cliente", opcoes.clientes), deEscolhas("cidade", "Cidade", opcoes.cidades), {
