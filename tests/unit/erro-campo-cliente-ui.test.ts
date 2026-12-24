@@ -117,7 +117,7 @@ describe("salvar com erro", () => {
     expect(dados.className).not.toContain("hidden");
     expect(document.activeElement).toBe(campo("cpfCnpj"));
     expect(campo("nomeFantasia").getAttribute("aria-invalid")).toBe("true");
-    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+    expect(chamadas.some((c) => c.metodo === "POST" && !c.url.includes("/parecidos"))).toBe(false); // o aviso de cadastro parecido só lê
   });
 
   it("o print do Zé no Salvar: CNPJ incompleto digitado (sem sair do campo) é acusado no CNPJ, com foco, e não envia", async () => {
@@ -129,7 +129,7 @@ describe("salvar com erro", () => {
     expect(mensagemDe(campo("cpfCnpj"))).toBe("Informe os 14 dígitos do CNPJ.");
     expect(document.activeElement).toBe(campo("cpfCnpj"));
     expect(txt($("[data-resumo-erros]"))).toBe("Informe os 14 dígitos do CNPJ.");
-    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+    expect(chamadas.some((c) => c.metodo === "POST" && !c.url.includes("/parecidos"))).toBe(false); // o aviso de cadastro parecido só lê
     // completou certo: some, e o salvar segue
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
     expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBeNull();

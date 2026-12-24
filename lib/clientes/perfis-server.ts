@@ -48,7 +48,7 @@ async function clienteComMesmoDocumentoTx(db: Tx, empresaId: string, doc: string
  * cliente. Só acrescenta (o contato de mesmo nome e o marcador que o cliente já tem ficam como estão); os do fornecedor
  * não são apagados. No formulário, os contatos já vêm no corpo do cliente: lá não passa por aqui.
  */
-async function levarContatosEMarcadores(db: Db, empresaId: string, fornecedorId: string, clienteId: string) {
+export async function levarContatosEMarcadores(db: Db, empresaId: string, fornecedorId: string, clienteId: string) {
   const [contatos, jaTem, marcadores] = await Promise.all([
     db.fornecedorContato.findMany({ where: { fornecedorId, empresaId }, orderBy: { criadoEm: "asc" } }),
     db.contatoCliente.findMany({ where: { clienteId, empresaId }, select: { nome: true, principal: true, ativo: true } }),

@@ -21,7 +21,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   });
   const registros = linhas.map((l) => ({
     id: l.id, acao: l.acao as AcaoCliente, quem: l.usuarioNome, em: l.criadoEm.toISOString(),
-    alteracoes: (Array.isArray(l.alteracoes) ? l.alteracoes : []) as unknown as AlteracaoCampo[],
+    // "ids": os registros trazidos na junção de cadastros, guardados só para conferência
+    alteracoes: ((Array.isArray(l.alteracoes) ? l.alteracoes : []) as unknown as AlteracaoCampo[]).filter((a) => a?.campo !== "ids"),
   }));
   // Sem a linha da criação (cliente de antes do histórico): a criação entra pela data do cadastro, sem autor
   if (!registros.some((r) => r.acao === "CRIADO")) {

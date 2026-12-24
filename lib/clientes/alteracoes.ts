@@ -4,7 +4,7 @@
  * Só leitura na tela: vem do que foi gravado.
  */
 // IN-20: na tela o cliente se inativa e se reativa; os códigos gravados em cliente_alteracoes ficam como estão
-export type AcaoCliente = "CRIADO" | "ATUALIZADO" | "ARQUIVADO" | "DESARQUIVADO";
+export type AcaoCliente = "CRIADO" | "ATUALIZADO" | "ARQUIVADO" | "DESARQUIVADO" | "JUNTADO" | "JUNTADO_A_OUTRO";
 
 export interface AlteracaoCampo {
   campo: string;
@@ -91,6 +91,9 @@ export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null, alvo = 
     case "CRIADO": return q ? `${Alvo} criado por ${q}` : `${Alvo} criado`;
     case "ARQUIVADO": return q ? `${q} inativou o ${alvo}` : `${Alvo} inativado`;
     case "DESARQUIVADO": return q ? `${q} reativou o ${alvo}` : `${Alvo} reativado`;
+    // Juntar dois cadastros (lib/clientes/juntar-server): o que fica e o que saiu
+    case "JUNTADO": return q ? `${q} juntou outro cadastro a este` : "Outro cadastro juntado a este";
+    case "JUNTADO_A_OUTRO": return q ? `${q} juntou este cadastro a outro` : "Cadastro juntado a outro";
     default: return q ? `${q} atualizou o ${alvo}` : `${Alvo} atualizado`;
   }
 }

@@ -56,7 +56,7 @@ export const CLIENTE = {
     // Empresa: "Consultar" puxa razão social, fantasia, telefone, e-mail e endereço da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
     // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
-    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
+    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.", avisoParecidos: true,
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
@@ -101,7 +101,7 @@ export const CLIENTE = {
   get camposCompletar(): CampoRapido[] {
     const [tipo, documento] = CLIENTE.campos;
     return [
-      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined },
+      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined, avisoParecidos: undefined },
       { nome: "cep", label: "CEP", tipo: "cep", colunas: 3 },
       { nome: "numero", label: "Número", colunas: 3 },
       { nome: "logradouro", label: "Endereço" },
