@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag } from "lucide-react";
+import { Copy, Download, ExternalLink, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag, Undo2 } from "lucide-react";
 import { BarraFiltros, FiltroCanceladosUrl, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
@@ -179,7 +179,20 @@ function Corpo(props: ListaComprasProps) {
   const recorrente = useRecorrente(hoje);
   const comSelecao = ativa && podeCriar;
 
-  const acoes = (l: LinhaCompra) => (
+  /** A nota sem pedido: as ações da nota (o que ela não tem de pedido, como Editar e Clonar, não aparece) */
+  const acoesDaNota = (l: LinhaCompra) => (
+    <MenuAcoes rotulo={`Ações da ${etiquetaNota(l.notas[0])}`} largura="min-w-48">
+      {(fechar) => (
+        <>
+          <ItemMenu id="abrir" icone={ExternalLink} href={hrefDa(l)}>Abrir a nota</ItemMenu>
+          {l.podeDevolver && <ItemMenu id="devolver" icone={Undo2} href={`${hrefDa(l)}?devolver=1`}>Devolver ao fornecedor</ItemMenu>}
+          <ItemMenu id="pdf" icone={Download} href={`/api/compras/notas/${l.id}/danfe`} novaAba onClick={fechar}>Baixar PDF</ItemMenu>
+          <ItemMenu id="xml" icone={Download} href={`/api/compras/notas/${l.id}/xml`} download onClick={fechar}>Baixar XML</ItemMenu>
+        </>
+      )}
+    </MenuAcoes>
+  );
+  const acoes = (l: LinhaCompra) => (l.avulsa ? acoesDaNota(l) :
     <MenuAcoes rotulo={`Ações de ${l.numero}`} largura="min-w-48">
       {(fechar) => (
         <>
@@ -191,7 +204,7 @@ function Corpo(props: ListaComprasProps) {
       )}
     </MenuAcoes>
   );
-  const temAcoes = (l: LinhaCompra) => l.podeAlterar || l.podeReceber || l.podeDuplicar || l.podeExcluir;
+  const temAcoes = (l: LinhaCompra) => l.avulsa || l.podeAlterar || l.podeReceber || l.podeDuplicar || l.podeExcluir;
   const enviar = (l: LinhaCompra) => l.podeEnviar && <EnviarNaLinha compra={l} aoEnviar={() => router.refresh()} />;
   const barra = (celular = false) => (
     <BarraSelecao n={lote.n} onLimpar={lote.limpar} celular={celular}>

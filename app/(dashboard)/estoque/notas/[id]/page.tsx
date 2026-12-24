@@ -44,8 +44,8 @@ const moeda4 = (n: number) => n.toLocaleString("pt-BR", { style: "currency", cur
  * financeiro); depois = resultado (estoque + contas a pagar). `?de=contas-pagar`: veio do atalho
  * "Lançar a partir de NF" do Financeiro (o "voltar" leva para lá).
  */
-export default async function NotaCompraPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
-  const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string })]);
+export default async function NotaCompraPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string; devolver?: string }> }) {
+  const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string; devolver?: string })]);
   const doFinanceiro = sp.de === "contas-pagar";
   const u = session.user;
   // Estoque › Visualizar OU Financeiro › Fiscal (o contador): o portão do middleware deixa a página conferir
@@ -94,7 +94,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
             <p className="text-xl font-bold tabular-nums text-ink">{formatarMoeda(Number(nota.valorTotal))}</p>
             <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[nota.status])} data-status-nota={nota.status}>{LABEL_STATUS_NOTA[nota.status]}</span>
             {/* Importada por engano: descarta (a lançada segue pelo estorno) */}
-            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} /></div>}
+            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} jaAberto={sp.devolver === "1"} /></div>}
             {!lancada && gerencia && <div><DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} /></div>}
           </div>
         </div>

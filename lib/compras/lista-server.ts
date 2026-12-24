@@ -8,10 +8,12 @@ import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma, type StatusPedidoCompra } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
-import { podeVerNotasRecebidas, type Permissoes } from "@/lib/permissoes";
+import { pode, podeVerNotasRecebidas, type Permissoes } from "@/lib/permissoes";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { wherePedidosCompra } from "@/lib/listas/filtros";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
+import { temModulo } from "@/lib/modulos/servidor";
+import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { INCLUDE_PEDIDO, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { listarRecorrencias, type RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 import { FAIXAS_COMPRA, faixaDaUrl, movimentoDoPedido, totaisDaCompra, valorDigitado, SEM_CUSTOS, type FaixaCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
@@ -28,6 +30,8 @@ export interface LinhaCompra {
   avulsa?: boolean;
   valor: number | null; itens: string; origem: PedidoTela["origem"]; motivo: string | null; comprador: string | null; tokenPublico: string;
   podeAlterar: boolean; podeReceber: boolean; podeEnviar: boolean; podeDuplicar: boolean; podeExcluir: boolean;
+  /** A nota sem pedido com algo que ainda pode voltar ao fornecedor */
+  podeDevolver?: boolean;
 }
 
 /** Aberto pelo sino, por um aviso ou pelo filtro de situação: sem mês escolhido, procura em todo o período */
@@ -125,15 +129,24 @@ const SELECT_AVULSA = {
 } satisfies Prisma.NotaCompraSelect;
 
 /** A nota lançada sem pedido, como linha da lista: compra concluída, que se abre em Notas de compras */
-function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>): LinhaCompra {
+function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>, podeDevolver: boolean): LinhaCompra {
   return {
     id: n.id, avulsa: true, numero: "", status: "CONCLUIDO", statusEm: (n.lancadaEm ?? n.criadoEm).toISOString(), movimento: "COMPRA", tipoCompra: "PRODUTO",
     data: chaveDiaBR(n.dataEmissao), previsao: null, notas: [{ id: n.id, numero: n.numero, serie: n.serie }],
     fornecedor: { nome: n.fornecedor?.nome ?? n.emitenteNome, email: null, telefone: null }, valor: Number(n.valorTotal),
     itens: n.itens.map((i) => `${i.descricaoFornecedor} (${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
     origem: { tipo: "AVULSO", os: null, orcamento: null }, motivo: null, comprador: null, tokenPublico: "",
-    podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false,
+    podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false, podeDevolver,
   };
+}
+
+/** As notas da página que esta pessoa pode devolver ao fornecedor, com as regras do botão da nota: Estoque › gerenciar, o fluxo de caixa e saldo a devolver */
+async function notasQueDevolvem(u: UsuarioPedido & { empresaId: string; somenteLeitura?: boolean }, notas: readonly { id: string; valorTotal: unknown }[]): Promise<Set<string>> {
+  const p = u.permissoes as Permissoes;
+  if (!notas.length || u.somenteLeitura || !pode(p, "estoque", "gerenciar", u.role)) return new Set();
+  if (!pode(p, "financeiro", "fluxoCaixa", u.role) && (await temModulo(u.empresaId, "financeiro"))) return new Set();
+  const devolucoes = await devolucoesDasNotas(u.empresaId, notas);
+  return new Set(notas.filter((n) => devolucoes.get(n.id)?.itens.some((i) => i.quantidade - i.devolvido > 1e-6)).map((n) => n.id));
 }
 
 /** Os pedidos e as notas, já em ordem cada um, numa lista só pela data (a mais nova primeiro; pedido sem data, no fim) */
@@ -145,7 +158,7 @@ function intercalar(pedidos: { id: string; dataCompra: Date | null }[], notas: {
   return linhas.sort((a, b) => (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0)).map((l) => l.id);
 }
 
-export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, sp: SP, agora = new Date()) {
+export async function carregarCompras(u: UsuarioPedido & { empresaId: string; somenteLeitura?: boolean }, sp: SP, agora = new Date()) {
   const { empresaId } = u;
   const periodo = periodoCompras(sp, agora);
   const valor = valorDigitado(sp.q);
@@ -207,7 +220,8 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
       podeAlterar: t.compra!.podeAlterar, podeReceber: !!t.podeReceber, podeEnviar: !!t.podeEnviar, podeDuplicar: !!t.podeDuplicar, podeExcluir: !!t.podeExcluir,
     };
   });
+  const devolvem = await notasQueDevolvem(u, notas);
   const lugar = new Map(chaves?.map((id, k) => [id, k]));
-  const linhas = chaves ? [...dosPedidos, ...notas.map(linhaDaNota)].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
+  const linhas = chaves ? [...dosPedidos, ...notas.map((n) => linhaDaNota(n, devolvem.has(n.id)))].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
   return { linhas, regras: daPagina, faixas, faixa, total, pagina, porPagina, periodo };
 }
