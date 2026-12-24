@@ -7,7 +7,7 @@ export const MSG_COBRANCA_EMAIL = {
   semSaldo: "Conta sem saldo a cobrar.",
   falhou: "O e-mail não saiu. Tente de novo ou use Abrir e-mail.",
   enviado: (para: string) => `Cobrança enviada para ${para}.`,
-  modelo: (vencida: boolean) => `Vai o modelo "${vencida ? "Cobrança em atraso" : "Lembrete de vencimento"}" das configurações de e-mail, com o link da cobrança.`,
+  modelo: (vencida: boolean) => `Vai o modelo "${vencida ? "Cobrança em atraso" : "Lembrete de vencimento"}" das configurações de e-mail, com o link do boleto ou a chave Pix da empresa.`,
 } as const;
 
 /** Só a conta em aberto recebe cobrança (a recebida, a cancelada, a perdida, a renegociada e a parcelada, não) */
