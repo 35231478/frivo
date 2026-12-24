@@ -291,6 +291,13 @@ describe("o modal Emitir NFS-e", () => {
     expect(confirmar().disabled).toBe(false);
   });
 
+  it("cliente do exterior: o aviso sem o atalho de completar cadastro", async () => {
+    previa.tomador = { ...previa.tomador, tipoPessoa: "ESTRANGEIRA", cpfCnpj: "AR30712345678" };
+    previa.pendencias = [{ area: "tomador", texto: "Cliente estrangeiro.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a fatura" }];
+    await abrirModal();
+    expect(texto(modal()!.querySelector('[data-pendencia="tomador"]'))).toBe("• Cliente estrangeiro.");
+  });
+
   it("o que falta: lista com o link para corrigir; item sem serviço → escolher o serviço liga e recarrega", async () => {
     previa.pendencias = [
       { area: "tomador", texto: "Endereço do cliente: CEP.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" },

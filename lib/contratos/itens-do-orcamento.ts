@@ -41,6 +41,15 @@ export function itensDoOrcamentoNoContrato(o: OrcamentoComItens): ItensDoOrcamen
   return { itens, desconto: round2(soma - total) || null };
 }
 
+/**
+ * Os itens da proposta de contrato no contrato que nasce dela, só quando eles somam exatamente o valor da cobrança
+ * combinado (senão o valor mensal foi outro, e os itens não explicam a cobrança). null = item único, como antes.
+ */
+export function itensDaPropostaNoContrato(o: OrcamentoComItens & { valorMensal: unknown }): ItemContrato[] | null {
+  const { itens, desconto } = itensDoOrcamentoNoContrato(o);
+  return itens.length && !desconto && round2(Number(o.valorMensal) || 0) === round2(Number(o.totalGeral) || 0) ? itens : null;
+}
+
 /** O nome e a descrição do orçamento, sem repetir o nome quando a descrição já começa com ele */
 export function descricaoDoOrcamento(nome: string | null | undefined, descricao: string | null | undefined): string {
   const [n, d] = [nome?.trim() ?? "", descricao?.trim() ?? ""];

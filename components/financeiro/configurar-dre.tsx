@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
@@ -284,7 +285,7 @@ function Editor({ base, config, plano }: ConfigurarDreProps) {
             <Button type="button" variant="ghost" onClick={() => mudar(configPadrao())} data-restaurar-padrao><RotateCcw className="w-4 h-4" /> Restaurar padrão</Button>
           </div>
           <div className="flex items-center gap-3 max-sm:ml-auto">
-            {erro && <p className="text-sm text-atrasado" role="alert" data-erro-configurar>{erro}</p>}
+            {erro && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-configurar>{erro}</p>}
             <Button type="submit" form="configurar-dre" disabled={salvando} data-salvar-configuracao>{salvando ? "Salvando…" : "Salvar"}</Button>
           </div>
         </div>

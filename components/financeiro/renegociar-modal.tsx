@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { FileText, Handshake } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -238,7 +239,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
           )}
         </>
       )}>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
 
       {passo === 0 && (
         <>

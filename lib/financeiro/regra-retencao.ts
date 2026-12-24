@@ -11,12 +11,16 @@
  *  - IRRF: acima do limite = quando o imposto passa de R$ 10,00.
  * A caixinha "reter" do serviço (e da cidade) continua valendo como exceção manual: o que ela marca é retido com a
  * alíquota do serviço, mesmo que a regra diga que não. ISS e INSS não entram aqui (seguem o serviço e a cidade).
+ *
+ * Pessoa física e estrangeiro (mês de quem emite nota, 24/12): quem retém na fonte é a empresa ou o órgão que paga. Para
+ * eles a fatura nasce sem retenção nenhuma, mesmo com o serviço marcado (a marca vale para os clientes empresa) e a nota
+ * segue a fatura. Uma exceção se marca à mão na própria fatura.
  */
 import { numeroDigitado } from "@/lib/forms/erros";
 import type { Retencoes } from "@/lib/financeiro/retencoes";
 
 export type ModoRetencao = "SEMPRE" | "ACIMA_LIMITE" | "NUNCA";
-export type RegimeCliente = "SIMPLES" | "NORMAL" | "ORGAO_PUBLICO";
+export type RegimeCliente = "SIMPLES" | "NORMAL" | "ORGAO_PUBLICO" | "NAO_RETEM";
 
 export interface RegraRetencao {
   ativa: boolean;
@@ -48,7 +52,11 @@ export const REGIMES: { id: RegimeCliente; rotulo: string }[] = [
   { id: "ORGAO_PUBLICO", rotulo: "Órgão público" },
 ];
 
-export function regimeDoCliente(c: { optanteSimples?: boolean | null; orgaoPublico?: boolean | null } | null | undefined): RegimeCliente {
+/** Pessoa física e estrangeiro não retêm imposto na fonte */
+export const clienteRetem = (c: { tipoPessoa?: string | null } | null | undefined) => c?.tipoPessoa !== "FISICA" && c?.tipoPessoa !== "ESTRANGEIRA";
+
+export function regimeDoCliente(c: { tipoPessoa?: string | null; optanteSimples?: boolean | null; orgaoPublico?: boolean | null } | null | undefined): RegimeCliente {
+  if (!clienteRetem(c)) return "NAO_RETEM";
   if (c?.orgaoPublico) return "ORGAO_PUBLICO";
   return c?.optanteSimples ? "SIMPLES" : "NORMAL";
 }
@@ -104,6 +112,8 @@ export function validarRegra(e: unknown): { ok: true; regra: RegraRetencao } | {
 const centavos = (v: number) => Math.round(v * 100);
 const valorDe = (base: number, aliquota: number) => Math.round((centavos(base) * aliquota) / 100) / 100;
 
+export const MOTIVO_NAO_RETEM = "Pessoa física e estrangeiro não retêm imposto na fonte.";
+
 export interface Automatica {
   retencoes: Retencoes;
   /** Uma frase por imposto que a regra decidiu (para a tela explicar) */
@@ -117,6 +127,7 @@ export interface Automatica {
 export function retencoesAutomaticas(base: number, regime: RegimeCliente, regra: RegraRetencao, aliquotasServico: Retencoes = {}): Automatica {
   const out: Automatica = { retencoes: {}, motivos: [] };
   if (!regra.ativa || !(base > 0)) return out;
+  if (regime === "NAO_RETEM") return { ...out, motivos: [MOTIVO_NAO_RETEM] };
   // R$ 5.000,00: com o ponto de milhar, como na tela
   const reais = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const al = (k: "pis" | "cofins" | "csll" | "ir") => (aliquotasServico[k] != null && aliquotasServico[k]! > 0 ? aliquotasServico[k]! : regra.aliquotas[k]);
@@ -165,5 +176,6 @@ export function sugestaoComRegra<S extends { retencoes: Retencoes; aliquotas: Re
   const auto = retencoesAutomaticas(base, regime, regra, sugestao.aliquotas);
   const aliquotas = { ...sugestao.aliquotas };
   for (const [k, v] of Object.entries(auto.retencoes) as [keyof Retencoes, number][]) if (aliquotas[k] == null) aliquotas[k] = v;
+  if (regime === "NAO_RETEM") return { ...sugestao, retencoes: {}, aliquotas, motivos: [MOTIVO_NAO_RETEM], automaticas: {} };
   return { ...sugestao, retencoes: combinarRetencoes(sugestao.retencoes, auto.retencoes), aliquotas, motivos: auto.motivos, automaticas: auto.retencoes };
 }

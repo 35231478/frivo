@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { avisoDoModoNaOs, cobraAParte, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * PJ4.2 (item 17) — na OS de contrato, junto do material de campo: onde o material conferido vai ser cobrado (a opção
@@ -48,7 +48,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
           <Receipt className="w-4 h-4" aria-hidden /> {enviando ? "Faturando…" : "Faturar materiais"}
         </Button>
       )}
-      {fatura && <Link href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {fatura.numero}</Link>}
+      {fatura && <LinkSePode semAcesso={null} href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {fatura.numero}</LinkSePode>}
     </div>
   );
 }

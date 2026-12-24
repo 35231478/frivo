@@ -87,10 +87,10 @@ describe("o cabeçalho do plano: a ação principal e o menu 'Mais'", () => {
     expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor();
     expect(principal()).toBe("enviar");
-    expect(await itensDoMais()).toEqual(["baixar", "rascunho", "renovar", "copiar", "inativar", "excluir"]);
+    expect(await itensDoMais()).toEqual(["baixar", "rascunho", "prorrogar", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ dataInicio: "2025-11-01", dataExpiracao: "2026-10-31" }) });
     expect(principal()).toBe("renovar");
-    expect(await itensDoMais()).toEqual(["baixar", "enviar", "rascunho", "copiar", "inativar", "excluir"]);
+    expect(await itensDoMais()).toEqual(["baixar", "enviar", "rascunho", "prorrogar", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ ativo: false }) });
     expect(principal()).toBe("reativar");
     expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "excluir"]);
@@ -207,6 +207,19 @@ describe("as OS futuras: o impacto e o cancelamento em lote", () => {
     await itensDoMais(); await clicar($("[data-item='rascunho']"));
     expect($("[data-sem-permissao-cancelar]")).toBeTruthy();
     expect($("[data-cancelar-futuras]")).toBeNull();
+  });
+
+  it("inativar: a pergunta das OS futuras aparece antes de a página reler (reler troca o editor e apagava a pergunta)", async () => {
+    respostas[`GET ${URL_P}/futuras`] = { status: 200, corpo: FUTURAS };
+    respostas[`POST ${URL_P}/futuras`] = { status: 200, corpo: { canceladas: ["OS-30", "OS-31"], travadas: [] } };
+    respostas[`DELETE ${URL_P}`] = { status: 200, corpo: { ok: true } };
+    await abrirEditor();
+    await itensDoMais(); await clicar($("[data-item='inativar']"));
+    await clicar($$("button").find((b) => texto(b) === "Sim, inativar"));
+    expect($("[data-modal-futuras='inativado']")).toBeTruthy();
+    expect(navegacao.refresh).not.toHaveBeenCalled();
+    await clicar($$("[data-modal-futuras] button").find((b) => texto(b) === "Manter na agenda"));
+    expect(navegacao.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -14,7 +14,7 @@
 import { ratearDesconto } from "@/lib/nfse/nota";
 import { retencoesPorItem, somarRetencoes, type ChaveFederal } from "@/lib/nfse/retencoes-nota";
 import { totaisDaNota } from "@/lib/nfse/totais-nota";
-import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { detalharRetencoes, type FaturaComRetencao, type ItemComRetencao } from "@/lib/financeiro/retencao-por-servico";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_IMPOSTOS_NOTAS = "Impostos por nota fiscal";
@@ -46,7 +46,9 @@ const cent = (v: number) => Math.round(v * 100);
 export interface FaturaDaNota {
   valorTotal: number;
   valorLiquido: number;
-  itens: { id: string; tipo: string | null; valorTotal: number }[];
+  itens: (ItemComRetencao & { id: string; tipo: string | null; valorTotal: number })[];
+  /** A soma do que a fatura retém: diz se cada serviço retém o seu (retencao-por-servico) */
+  valorRetencoes?: unknown;
   retencoes: Partial<Record<string, number | null>>;
 }
 
@@ -58,7 +60,7 @@ export function federaisPorItem(f: FaturaDaNota): Map<string, Federais> {
   const valores = f.itens.map((i) => i.valorTotal);
   const descontos = ratearDesconto(valores, f.valorTotal - f.valorLiquido);
   const bases = f.itens.map((i, k) => ((i.tipo ?? "SERVICO") === "SERVICO" && i.valorTotal > 0 ? Math.max(cent(i.valorTotal - descontos[k]), 0) / 100 : 0));
-  const fatura = calcularRetencoes(baseRetencoes({ valorTotal: f.valorTotal, valorLiquido: f.valorLiquido, itens: f.itens }), retencoesDaMedicao(f.retencoes));
+  const fatura = detalharRetencoes({ valorTotal: f.valorTotal, valorLiquido: f.valorLiquido, itens: f.itens, valorRetencoes: f.valorRetencoes, ...f.retencoes } as FaturaComRetencao);
   const porItem = retencoesPorItem(bases, fatura);
   return new Map(f.itens.map((it, k) => {
     const v = zeradas();

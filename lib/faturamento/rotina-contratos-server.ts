@@ -14,11 +14,13 @@ import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau"
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
 import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
+import { somarMeses } from "@/lib/financeiro/contrato-previsao";
 import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import {
-  aposFalha, competenciaAtrasada, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposBoleto, etapaAposNf, LEASE_MS, medicaoComNf,
+  aposFalha, competenciaAtrasada, competenciaDevida, DIAS_PARA_RECUPERAR, emailDesligado, etapaAposAprovacao, etapaAposBoleto, etapaAposNf, LEASE_MS, medicaoComNf,
   medicaoJaAprovada, mensagemDeErro, nfseQuandoPago, textoPendenciaNfse,
 } from "@/lib/faturamento/rotina-contratos";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
@@ -66,7 +68,9 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       // QA-32: a mensalidade já está numa conta lançada sem medição (recebida direto ou lançada à mão): não cobra de novo
       const conta = await contaLancadaDoContrato(prisma, ct.id, ano, mes);
       if (conta) { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${conta.numero}.`); return false; }
-      const r = await gerarMedicaoDeContratos({ empresaId: ct.empresaId, cliente: ct.cliente, contratos: [ct], ano, mes, porContrato: true });
+      const [naCompetencia] = await contratosNaCompetencia(prisma, [ct], ano, mes);
+      if (!naCompetencia) { await encerrar(ex.id, "CANCELADA", "O mês já está numa cobrança anterior do contrato."); return false; }
+      const r = await gerarMedicaoDeContratos({ empresaId: ct.empresaId, cliente: ct.cliente, contratos: [naCompetencia], ano, mes, porContrato: true });
       if (r.status === "sem-itens") { await encerrar(ex.id, "CANCELADA", "O contrato está sem valor de cobrança."); return false; }
       if (r.status === "conta-lancada") { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${r.conta.numero}.`); return false; }
       if (r.status === "mes-fechado") { await pendencia(ex, r.erro); return false; }
@@ -384,11 +388,14 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // Loja de Módulos: o faturamento é DO CONTRATO — com Contratos desligado a empresa também fica de fora (sem retroativo)
   const comContratos = new Set(await empresasComModulo([...comFinanceiro], "contratos"));
   const contratos = todos.filter((c) => comFinanceiro.has(c.empresaId) && comContratos.has(c.empresaId));
-  const devidas = contratos
+  // Trocou a repetição no meio da vigência: o mês já coberto não sai de novo, e o que ficou no vão sai como antes
+  const doMes = await contratosNaCompetencia(prisma, contratos, hoje.ano, hoje.mes);
+  const devidas = doMes
     .map((c) => ({ c, comp: competenciaDevida(c, hoje, c.cliente.diaFaturamento) }))
     .filter((x): x is { c: typeof x.c; comp: { ano: number; mes: number } } => !!x.comp);
   // FX-23: o que venceu nos últimos dias do mês passado e a rotina não viu. A parcela tem de continuar prevista (sem fatura)
-  const atrasadas = contratos
+  const passado = somarMeses(hoje.ano, hoje.mes, -1);
+  const atrasadas = (hoje.dia > DIAS_PARA_RECUPERAR ? [] : await contratosNaCompetencia(prisma, contratos, passado.ano, passado.mes))
     .map((c) => ({ c, comp: competenciaAtrasada(c, hoje, c.cliente.diaFaturamento) }))
     .filter((x): x is { c: typeof x.c; comp: { ano: number; mes: number } } => !!x.comp);
   if (atrasadas.length) {

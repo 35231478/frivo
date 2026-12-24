@@ -8,6 +8,7 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
@@ -183,7 +184,7 @@ export default async function MedicoesPage({
                       const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
                       if (!o) return tipo;
                       return <span className="inline-flex flex-col">{tipo}{verObras
-                        ? <Link prefetch={false} href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
+                        ? <LinkSePode prefetch={false} href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</LinkSePode>
                         : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
                     })(),
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,

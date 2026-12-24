@@ -38,7 +38,7 @@ import {
 import { ProcurarBoleto, SeloPedido } from "@/components/financeiro/pedido-boleto";
 import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
-import type { Detalhamento } from "@/lib/financeiro/retencoes";
+import { textoAliquota, type Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO, motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
@@ -49,6 +49,7 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -284,9 +285,9 @@ function Documento({ d }: { d: DetalheConta }) {
       {vinculos.length > 0 && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1" data-detalhe-origem={d.origem}>
           {vinculos.map((v) => (
-            <Link key={v.href} href={v.href} className="inline-flex items-center gap-1 font-semibold text-acento hover:underline" data-vinculo={v.href}>
-              {v.rotulo} <ExternalLink className="w-3 h-3" aria-hidden />
-            </Link>
+            <LinkSePode key={v.href} href={v.href} className="inline-flex items-center gap-1 font-semibold text-acento hover:underline" data-vinculo={v.href}>
+              {v.rotulo} <ExternalLink className="w-3 h-3 [[data-sem-link]_&]:hidden" aria-hidden />
+            </LinkSePode>
           ))}
           {d.medicao?.relatorios?.map((r) => <span key={r.id} className="text-xs px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted" data-relatorio>Relatório {r.numero}</span>)}
         </span>
@@ -429,7 +430,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
       onSalvar={podeLapis ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
-  const cliente = d.cliente.id ? <Link href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</Link> : d.cliente.nome;
+  const cliente = d.cliente.id ? <LinkSePode href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</LinkSePode> : d.cliente.nome;
 
   const quadro = useMemo(() => {
     if (d.status === "PARCELADO") {
@@ -630,7 +631,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
         <dl className="rounded-lg bg-surface-alt p-3 text-sm space-y-1" data-detalhe-retencoes>
           <div className="flex justify-between"><dt className="text-ink-muted">Valor da nota</dt><dd>{formatarMoeda(d.retencoes.bruto)}</dd></div>
           {d.retencoes.linhas.map((l) => (
-            <div key={l.chave} className="flex justify-between"><dt className="text-ink-muted">{l.rotulo} ({String(l.aliquota).replace(".", ",")}%)</dt><dd>− {formatarMoeda(l.valor)}</dd></div>
+            <div key={l.chave} className="flex justify-between"><dt className="text-ink-muted">{l.rotulo} ({textoAliquota(l)})</dt><dd>− {formatarMoeda(l.valor)}</dd></div>
           ))}
           <div className="flex justify-between font-semibold border-t border-surface-border pt-1"><dt>Líquido</dt><dd>{formatarMoeda(d.retencoes.liquido)}</dd></div>
         </dl>

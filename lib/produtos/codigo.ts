@@ -4,7 +4,8 @@
  */
 export const SKU_MAX = 60;
 
-export const codigoDoProduto = (p: { sku?: string | null; codigo?: number | null } | null | undefined): string | number | null =>
+export type CodigoVisto = string | number | null;
+export const codigoDoProduto = (p: { sku?: string | null; codigo?: number | null } | null | undefined): CodigoVisto =>
   p?.sku?.trim() || (p?.codigo ?? null);
 
 /** Espaços das pontas e repetidos saem; vazio = null */

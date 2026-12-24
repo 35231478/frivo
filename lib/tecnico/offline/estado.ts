@@ -574,6 +574,15 @@ export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): str
 }
 
 /**
+ * 24/12, o retorno com a peça: ao chegar, o que ficou pela metade na visita anterior abre primeiro (o técnico voltou por
+ * causa dele). O começado pelo colega, em dupla, não conta. Sem nenhum pela metade, vale o próximo de sempre.
+ */
+export function primeiroAoChegar(x: ExecucaoTela): string | null {
+  const pelaMetade = ordemNoApp(x.equipamentos).find((e) => aFazer(e) && e.feito && !e.completo && !e.comColega);
+  return pelaMetade?.equipamento.id ?? proximoEquipamento(x, null);
+}
+
+/**
  * A18: sobra outro equipamento a fazer além de `atualId` (nem atendido e completo, nem marcado como não atendido)?
  * No último da lista, o botão só diz "Concluir atividade" quando não sobra; sobrando (um pulado, sem tocar), diz
  * "Concluir equipamento" e volta à lista da OS — concluir a atividade com ele por fazer é decisão do técnico, lá.

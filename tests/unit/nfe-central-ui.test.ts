@@ -85,7 +85,7 @@ const DADOS = (o: Partial<DadosCentralNfe> = {}): DadosCentralNfe => ({
   filtros: { q: "", situacao: "", periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, ref: null, dias: { de: "2026-12-01", ate: "2026-12-31" }, rotulo: "Dezembro de 2026" } },
   ...o,
 });
-async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" | "admin" = "emitir") {
+async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" | "admin" | "vendas" = "emitir") {
   const { NfeCentralView } = await import("@/components/fiscal/nfe-central");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div");
@@ -94,6 +94,7 @@ async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" | "a
   const permissoes = montarPermissoes({
     financeiro: quem === "fiscal" ? ["visualizar", "fiscal"] : ["visualizar", "fiscal", "emitirNfe"],
     ...(quem === "admin" ? { configuracoes: ["visualizar", "gerenciar"] } : {}),
+    ...(quem === "vendas" ? { orcamentos: ["visualizar"] } : {}),
   });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, usuarioId: "u1", empresaId: "e1" } as any, createElement(NfeCentralView, { dados: d }))); });
   await esperar();
@@ -325,7 +326,7 @@ describe("aba NF-e", () => {
 
   it("Em aberto (Nova › Venda): os orçamentos sem NF-e com Emitir NF-e e a volta para as notas", async () => {
     await tela(DADOS({ notas: [], total: 2, filtros: { ...DADOS().filtros, situacao: "aberto" },
-      pendentes: [{ id: "o9", codigo: "ORC-2417", nome: "Venda de compressores", cliente: "Clínica Vitta (fictícia)", valorProdutos: 500, atualizadoEm: "2026-12-10T12:00:00.000Z", link: "/orcamentos/o9?aba=cobranca" }] }));
+      pendentes: [{ id: "o9", codigo: "ORC-2417", nome: "Venda de compressores", cliente: "Clínica Vitta (fictícia)", valorProdutos: 500, atualizadoEm: "2026-12-10T12:00:00.000Z", link: "/orcamentos/o9?aba=cobranca" }] }), "vendas");
     expect(txt($("[data-pendente=o9]"))).toMatch(/ORC-2417 · Clínica Vitta/);
     expect($("[data-pendente=o9] [data-previa-pendente]")?.getAttribute("href")).toBe("/api/fiscal/nfe/previa?orcamento=o9");
     expect($("[data-pendente=o9] [data-emitir-pendente]")?.getAttribute("href")).toBe("/orcamentos/o9?aba=cobranca");
@@ -396,7 +397,11 @@ describe("produtos sem NCM (PR6)", () => {
     await tela();
     expect($("[data-sem-ncm]")).toBeNull();
     act(() => root.unmount());
+    // Quem não abre Configurações › Produtos vê o aviso, sem um link que terminaria em "sem permissão"
     await tela(DADOS({ semNcm: 2 }));
+    expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos sem NF-e estão sem NCM.");
+    act(() => root.unmount());
+    await tela(DADOS({ semNcm: 2 }), "admin");
     expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos sem NF-e estão sem NCM. Preencher o NCM");
     expect($("[data-acao=produtos-sem-ncm]")?.getAttribute("href")).toMatch(/^\/configuracoes\?aba=\w+&secao=produtos&ncm=sem$/);
   });

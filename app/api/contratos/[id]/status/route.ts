@@ -5,8 +5,7 @@ import { acaoDoStatusContrato } from "@/lib/cadastros/regras-arquivar";
 import { StatusContrato } from "@prisma/client";
 import { mudarStatusContrato, statusHttp } from "@/lib/acoes-massa/regras";
 import { prisma } from "@/lib/prisma";
-import { formatarMoeda } from "@/lib/utils";
-import { valorConfirmado } from "@/lib/contratos/encerramento";
+import { textoCobradoAoEncerrar, valorConfirmado } from "@/lib/contratos/encerramento";
 import { ErroEncerramento, aplicarProporcional, lancarMultaDeRescisao } from "@/lib/contratos/encerramento-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -68,9 +67,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (multa) {
     const m = await lancarMultaDeRescisao({ empresaId, contratoId: id, valor: multa.valor!, vencimento: multa.vencimento, usuarioId });
     multaLancada = { id: m.id, numero: m.numero };
-    // A multa é uma conta avulsa do cliente: o histórico do contrato diz qual é
-    const texto = `Multa de rescisão de ${formatarMoeda(multa.valor!)} lançada: ${m.numero}.`;
-    historico.motivo = historico.motivo ? `${historico.motivo} · ${texto}` : texto;
+  }
+  // O que o Encerrar cobrou fica no Histórico do contrato, junto do motivo que a pessoa digitou
+  const cobrado = textoCobradoAoEncerrar({ proporcional: prop?.valor ?? null, multa: multaLancada && multa ? { valor: multa.valor!, numero: multaLancada.numero } : null });
+  if (cobrado) {
+    historico.motivo = [historico.motivo?.trim(), cobrado].filter(Boolean).join(" · ").slice(0, 500);
     await prisma.contratoHistoricoStatus.update({ where: { id: historico.id }, data: { motivo: historico.motivo } });
   }
 
