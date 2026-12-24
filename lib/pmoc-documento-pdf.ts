@@ -14,6 +14,7 @@ import type { SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 import { C, MARGEM, cor, type Desenho } from "@/lib/pdf/desenho";
 import { embutirLogo } from "@/lib/pdf/imagem";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao } from "@/lib/pdf/timbre";
 import { registroCompletoRt } from "@/lib/rt/registro";
 
@@ -55,7 +56,7 @@ function capa(padrao: DocumentoPadrao, m: ModeloDocumento) {
   const rotulo = d.limpo(`${m.statusRotulo} · ${m.vigencia}`);
   d.caixa(MARGEM, d.y, d.negrito.widthOfTextAtSize(rotulo, 9) + 16, 18, tom.f);
   d.escrever(rotulo, MARGEM + 8, d.y + 5, { tamanho: 9, fonte: d.negrito, cor: tom.l });
-  d.y += 28;
+  d.y += 18; d.espaco(10);
   for (const grupo of m.identificacao) {
     d.titulo(grupo.grupo, d.alturaCampos(grupo.campos));
     d.campos(grupo.campos);
@@ -126,7 +127,7 @@ function grade(d: Desenho, meses: string[], linhas: LinhaGrade[], op: { total?: 
       d.escrever(total.geral, centro(total.geral, xPct, colPct, 9), d.y + 4.5, { tamanho: 9, fonte: d.negrito, cor: C.acento });
       d.y += 18;
     }
-    d.y += 12;
+    d.espaco(12);
   }
 }
 
@@ -142,7 +143,7 @@ function legenda(d: Desenho, itens: { sigla: string; rotulo: string; tom: { fund
     d.escrever(texto, x + w + 5, d.y + 2.5, { tamanho: 8.25, cor: C.texto });
     x += w + d.normal.widthOfTextAtSize(texto, 8.25) + 22;
   }
-  d.y += 22;
+  d.y += 13; d.espaco(9);
 }
 
 function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
@@ -227,7 +228,7 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.paragrafo("Nenhum equipamento ativo no plano.", { cor: C.apoio });
     return;
   }
-  d.y += 2; // DOC-80: sem o parágrafo que explica a seção
+  d.espaco(2); // DOC-80: sem o parágrafo que explica a seção
   for (const p of m.planejamento) {
     // O tipo com as primeiras atividades
     d.garantir(28 + Math.min(ITENS_NA_QUEBRA, p.atividades.length || 1) * 16);
@@ -235,7 +236,7 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.escrever(d.caber(p.tipo, d.util - 130, 9.5, d.negrito), MARGEM + 8, d.y + 5.5, { tamanho: 9.5, fonte: d.negrito, cor: cor(acento.hover) });
     const n = p.equipamentos === 1 ? "1 equipamento" : `${p.equipamentos} equipamentos`;
     d.escrever(n, d.largura - MARGEM - 8 - d.normal.widthOfTextAtSize(n, 8.25), d.y + 6, { tamanho: 8.25, cor: cor(acento.hover) });
-    d.y += 28;
+    d.y += 20; d.espaco(8);
     if (!p.atividades.length && !p.formularios.length) d.paragrafo("Checklist deste tipo de equipamento ainda não cadastrado.", { tamanho: 9, cor: C.apoio, x: MARGEM + 8, depois: 4 });
     const alturas = p.atividades.map((a) => d.linhas(a, d.util - 34, 9).length * 12.5 + 3);
     p.atividades.forEach((a, i) => {
@@ -248,12 +249,12 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
       d.y += linhas.length * 12.5 + 3;
     });
     for (const f of p.formularios) {
-      d.y += 4;
+      d.espaco(4);
       d.garantir(30);
       d.paragrafo(`Formulário "${f.nome}", em ${f.servico}`, { tamanho: 9, fonte: d.negrito, x: MARGEM + 8, depois: 1 });
       if (f.campos.length) d.paragrafo(f.campos.join(" · "), { tamanho: 8.25, cor: C.apoio, x: MARGEM + 8, depois: 2 });
     }
-    d.y += 12;
+    d.espaco(12);
   }
 }
 
@@ -348,7 +349,7 @@ function recomendacoes(d: Desenho, m: ModeloDocumento, numero: number, assinatur
   d.manterJunto(23 + itens.reduce((t, r) => t + d.linhas(r, d.util, 9.5).length * 13.5 + 4, 0) + (assinatura ? 72 : 58) + Math.max(...quem.map((q) => d.linhas(q.nome, 240, 9, d.negrito).length + d.linhas(q.apoio, 240, 9).length)) * 12);
   d.titulo(`${numero}. Recomendações em falha e emergência`);
   for (const r of itens) d.paragrafo(r, { tamanho: 9.5, entrelinha: 13.5, depois: 4 });
-  d.y += 12;
+  d.espaco(12);
   d.assinaturas(quem);
 }
 
@@ -364,6 +365,7 @@ function assinantes(m: ModeloDocumento, assinatura?: PDFImage | null) {
 
 /** A ART numa página do documento, quando o arquivo é imagem */
 function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
+  d.comecarAnexos();
   d.novaPagina();
   d.titulo(m.art.numero ? `Anexo: ${rotuloArt(m.art.numero)}` : "Anexo: ART");
   const alturaLivre = d.fim - d.y;
@@ -374,6 +376,7 @@ function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
 }
 
 function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIVEL") {
+  d.comecarAnexos();
   d.novaPagina();
   d.titulo(m.art.numero ? `Anexo: ${rotuloArt(m.art.numero)}` : "Anexo: ART");
   d.paragrafo(motivo === "GRANDE"
@@ -382,11 +385,12 @@ function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIV
 }
 
 /** `semArt`: o motivo de o arquivo da ART ficar de fora desta vez (null = tenta incluir) */
-async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRANDE" | "ILEGIVEL" | null): Promise<Omit<DocumentoPdf, "nomeArquivo">> {
+type DocumentoDesenhado = { d: Desenho; salvar: () => Promise<Omit<DocumentoPdf, "nomeArquivo">> };
+async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRANDE" | "ILEGIVEL" | null, ajustes: AjustesFolhas): Promise<DocumentoDesenhado> {
   const doc = await PDFDocument.create();
   doc.setTitle(nomeComPmoc(m.nome)); doc.setAuthor(m.empresa.nome); doc.setSubject("Plano de Manutenção, Operação e Controle");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
-  const padrao = await documentoPadrao(doc, { ...m.empresa.timbre, logo: m.empresa.logo }, nomeComPmoc(m.nome), m.geradoEm), { d } = padrao;
+  const padrao = await documentoPadrao(doc, { ...m.empresa.timbre, logo: m.empresa.logo }, nomeComPmoc(m.nome), m.geradoEm, ajustes), { d } = padrao;
   capa(padrao, m);
 
   d.titulo("1. Apresentação e base normativa");
@@ -431,9 +435,9 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   d.rodapes(d.paginas.length);
   if (pdfDaArt) {
     try { for (const p of await doc.copyPages(pdfDaArt, pdfDaArt.getPageIndices())) doc.addPage(p); }
-    catch { return desenhar(m, art, "ILEGIVEL"); } // o PDF da ART não pôde ser copiado: sai o aviso no lugar
+    catch { return desenhar(m, art, "ILEGIVEL", ajustes); } // o PDF da ART não pôde ser copiado: sai o aviso no lugar
   }
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), art: entrou, artFora: fora };
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), art: entrou, artFora: fora }) };
 }
 
 /**
@@ -441,7 +445,7 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
  * `limite` (ou o arquivo não puder ser lido), o documento sai sem o anexo e diz isso numa página.
  */
 export async function gerarPdfDocumento(m: ModeloDocumento, art: ArquivoArt | null = null, limite = TAMANHO_MAX_DOCUMENTO): Promise<DocumentoPdf> {
-  let r = await desenhar(m, art, null);
-  if (art && r.bytes.length > limite) r = await desenhar(m, art, "GRANDE");
+  let r = await comUltimaFolhaCheia((ajustes) => desenhar(m, art, null, ajustes));
+  if (art && r.bytes.length > limite) r = await comUltimaFolhaCheia((ajustes) => desenhar(m, art, "GRANDE", ajustes));
   return { ...r, nomeArquivo: m.nomeArquivo };
 }
