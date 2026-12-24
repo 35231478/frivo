@@ -81,9 +81,9 @@ export function secoesColaboradores(p: PainelColaboradores): SecaoTabela[] {
     titulo: "Colaboradores", vazio: VAZIO,
     colunas: [
       { titulo: "Nome" }, { titulo: "Média de avaliação", tipo: "numero" }, { titulo: "Avaliações", tipo: "numero" },
-      { titulo: "Atividades concluídas", tipo: "numero" }, { titulo: "Tempo das atividades" }, { titulo: "Tempo em horas", tipo: "numero" },
+      { titulo: "Atividades concluídas", tipo: "numero" }, { titulo: "OS atendidas", tipo: "numero" }, { titulo: "Tempo das atividades" }, { titulo: "Tempo em horas", tipo: "numero" },
     ],
-    linhas: p.linhas.map((l) => ({ celulas: [l.nome, l.media, l.avaliacoes, l.atividades, textoHorasMin(l.horas), horas(l.horas)] })),
+    linhas: p.linhas.map((l) => ({ celulas: [l.nome, l.media, l.avaliacoes, l.atividades, l.ordens, textoHorasMin(l.horas), horas(l.horas)] })),
   }];
 }
 
@@ -327,7 +327,7 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
   }];
 }
 
-const ROTULO_LISTA_OS: Record<ListaOs, string> = { "os-abertas": "OS abertas", "os-concluidas": "OS concluídas", "os-atrasadas": "OS atrasadas" };
+const ROTULO_LISTA_OS: Record<ListaOs, string> = { "os-abertas": "OS abertas", "os-concluidas": "OS concluídas", "os-atrasadas": "OS atrasadas", "os-atendidas": "OS atendidas" };
 const ROTULO_LISTA_ORCAMENTO: Record<ListaOrcamento, string> = {
   "orc-aprovados": "Orçamentos aprovados", "orc-recusados": "Orçamentos recusados", "orc-produtos": "Orçamentos aprovados com produtos", "orc-servicos": "Orçamentos aprovados com serviços",
   "orc-despesas": "Orçamentos aprovados com despesas",
@@ -346,7 +346,7 @@ export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; t
     const prazo = lerPrazo(r.prazo), sit = lerSituacaoPrazo(r.sit);
     return [prazo ? TITULO_PRAZO[prazo] : "OS com prazo", sit && ROTULO_RECORTE_SITUACAO[sit], r.motivo && (r.motivo === SEM_MOTIVO ? "Sem justificativa" : rotuloMotivoAtraso(r.motivo))].filter(Boolean).join(" · ");
   }
-  if (ehListaOs(r.lista)) return [ROTULO_LISTA_OS[r.lista], nomes.tipo, em].filter(Boolean).join(" · ");
+  if (ehListaOs(r.lista)) return [ROTULO_LISTA_OS[r.lista], nomes.tipo, nomes.colab, em].filter(Boolean).join(" · ");
   if (ehListaOrcamento(r.lista)) return [ROTULO_LISTA_ORCAMENTO[r.lista], em].filter(Boolean).join(" · ");
   if (ehListaVeiculo(r.lista)) return [ROTULO_LISTA_VEICULO[r.lista], nomes.veiculo, em].filter(Boolean).join(" · ");
   if (ehListaDespesa(r.lista)) return [ROTULO_LISTA_DESPESA[r.lista], nomes.categoria, nomes.colab].filter(Boolean).join(" · ");

@@ -27,7 +27,7 @@ import { listaDeDespesas, type LinhaDespesaRelatorio } from "./despesas-server";
 import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
-import { listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
+import { detalharOrdens, listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
 import { listaDePrazos } from "./prazos-server";
 import { listaDeUsos, listaDeVeiculos, type LinhaUsoRelatorio, type LinhaVeiculoRelatorio } from "./veiculos-server";
 
@@ -166,14 +166,14 @@ export async function painelAvaliacoes(ctx: ContextoRelatorio): Promise<PainelAv
 
 /* ───────── Colaboradores ───────── */
 
-export interface LinhaColaborador { id: string; nome: string; foto: string | null; media: number | null; avaliacoes: number; atividades: number; horas: number }
+export interface LinhaColaborador { id: string; nome: string; foto: string | null; media: number | null; avaliacoes: number; atividades: number; /** As OS dessas atividades, sem repetir */ ordens: number; horas: number }
 export interface PainelColaboradores {
   linhas: LinhaColaborador[];
   /** Os três destaques do alto (null = ninguém no período) */
   melhorAvaliado: LinhaColaborador | null; maisAtividades: LinhaColaborador | null; maisTempo: LinhaColaborador | null;
 }
 
-const SELECT_HORAS = { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } } as const;
+const SELECT_HORAS = { id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } } as const;
 
 /** As concluídas da tela, com quem estava e as horas de cada pessoa (`atividadeId|tecnicoId`) */
 async function concluidasComHoras(ctx: ContextoRelatorio, colab: string | null) {
@@ -188,13 +188,16 @@ export async function painelColaboradores(ctx: ContextoRelatorio): Promise<Paine
   const linhas = new Map<string, LinhaColaborador>();
   const linha = (id: string) => {
     let l = linhas.get(id);
-    if (!l) linhas.set(id, (l = { id, nome: "", foto: null, media: null, avaliacoes: 0, atividades: 0, horas: 0 }));
+    if (!l) linhas.set(id, (l = { id, nome: "", foto: null, media: null, avaliacoes: 0, atividades: 0, ordens: 0, horas: 0 }));
     return l;
   };
+  const ordens = new Map<string, Set<string>>();
   for (const a of atividades) for (const t of quemConta(a)) {
     if (so && t !== so) continue;
     const l = linha(t);
     l.atividades++;
+    ordens.set(t, (ordens.get(t) ?? new Set()).add(a.ordemServicoId));
+    l.ordens = ordens.get(t)!.size;
     l.horas += horas.get(`${a.id}|${t}`) ?? 0;
   }
   for (const t of agruparPorTecnico(avaliadas)) if (!so || t.tecnicoId === so) Object.assign(linha(t.tecnicoId), { media: t.media, avaliacoes: t.avaliacoes });
@@ -298,6 +301,16 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
     const { todas, detalhar, ...resumo } = await listaDeFormularios(ctx, r);
     const { linhas, ...resto } = cortar(todas);
     return { tipo: "formularios", ...resto, ...resumo, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "os-atendidas") {
+    // As mesmas atividades concluídas da linha do colaborador; uma OS por linha, da conclusão mais nova para a mais antiga
+    const lidas = await prisma.atividadeOs.groupBy({
+      by: ["ordemServicoId"], where: whereAtividadesRelatorio(ctx, { ...r, lista: "concluidas" }), _max: { concluidaEm: true },
+    });
+    const ids = lidas.map((x) => ({ id: x.ordemServicoId, em: x._max.concluidaEm })).sort((a, b) => (b.em?.getTime() ?? 0) - (a.em?.getTime() ?? 0) || a.id.localeCompare(b.id));
+    const { linhas, ...resto } = cortar(ids);
+    return { tipo: "ordens", ...resto, linhas: await detalharOrdens(ctx.empresaId, linhas) };
   }
 
   if (ehListaOs(r.lista)) {

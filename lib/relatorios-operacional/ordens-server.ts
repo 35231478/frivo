@@ -36,7 +36,7 @@ function whereOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em
   };
 }
 
-interface OsLida { id: string; em: Date | null; tipo: string }
+export interface OsLida { id: string; em: Date | null; tipo: string }
 
 /** As OS de uma lista, da mais nova para a mais antiga, com o tipo de cada uma */
 async function lerOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em">): Promise<OsLida[]> {
@@ -88,7 +88,7 @@ export async function listaDeOrdens(ctx: ContextoRelatorio, r: RecorteLista): Pr
   return { ids: r.tipo ? lidas.filter((o) => o.tipo === r.tipo) : lidas, detalhar: (l) => detalharOrdens(ctx.empresaId, l) };
 }
 
-async function detalharOrdens(empresaId: string, ordens: OsLida[]): Promise<LinhaOsRelatorio[]> {
+export async function detalharOrdens(empresaId: string, ordens: Pick<OsLida, "id">[]): Promise<LinhaOsRelatorio[]> {
   const de = new Map<string, LinhaOsRelatorio>();
   for (let i = 0; i < ordens.length; i += 2000) {
     for (const o of await prisma.ordemServico.findMany({
