@@ -341,16 +341,20 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     </>
   );
   // O Mais ações do registro aberto (cabeçalho de lista): Clonar, Inativar ou Reativar e Excluir; sem nenhuma, nada
-  const maisAcoes = (item: Item, daLinha = false, nome?: string) => {
+  const maisAcoes = (item: Item, daLinha = false, nome?: string, noCartao = false) => {
+    const podeEditarAqui = noCartao && podeCad("editar");
     const podeClonar = !!def.clonavel && podeCad("criar");
     const podeSituacao = podeCad(item.ativo ? "inativar" : "reativar");
     const podeExcluir = !!def.excluivel && podeCad("inativar");
-    if (!podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
+    if (!podeEditarAqui && !podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
     return (
       <MenuAcoes rotulo={daLinha ? `Ações de ${item.nome}` : nome ?? "Mais ações"} dadosGatilho={{ "data-mais-acoes-registro": item.id }}
         {...(nome && { gatilho: <>{nome}<ChevronDown className="w-4 h-4" aria-hidden /></>, classeGatilho: "btn-secondary h-9 py-0" })}>
         {(fecharMenu) => (
           <>
+            {podeEditarAqui && (
+              <ItemMenu id="editar-registro" icone={Pencil} onClick={() => { fecharMenu(); setEditando(item); }} dados={{ "data-editar-cadastro": item.id }}>Editar</ItemMenu>
+            )}
             {daLinha && menuLinha?.(item, fecharMenu).antes}
             {podeClonar && (
               <ItemMenu id="clonar-registro" icone={Copy} onClick={() => { fecharMenu(); clonar(item); }} dados={{ "data-clonar-cadastro": item.id }}>Clonar</ItemMenu>
@@ -371,7 +375,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       </MenuAcoes>
     );
   };
-  // Como no Conta Azul: o Editar e o botão Ações com o menu; no cartão do celular, só o ⋮ (o toque no título edita)
+  // Como no Conta Azul: o Editar e o botão Ações com o menu; no cartão do celular, só o ⋮, com o Editar dentro
   const acoesContaAzul = (item: Item, cartao: boolean) => (
     <div className="flex items-center justify-end gap-1">
       {!cartao && podeCad("editar") && (
@@ -379,7 +383,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           <Pencil className="w-4 h-4" />
         </button>
       )}
-      {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
+      {cartao ? maisAcoes(item, true, undefined, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
   // Cadastros curtos (Categorias, Marcas): Editar e Excluir com o nome à vista; o resto, no menu
