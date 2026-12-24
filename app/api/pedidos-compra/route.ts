@@ -150,8 +150,7 @@ export async function POST(req: NextRequest) {
   const compra = daTelaDaCompra(data) ? data : null;
   const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
   if (compra) {
-    if (compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Uma compra nova não nasce cancelada.");
-    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId }, { modulos });
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId }, { modulos, nova: true });
     if (recusa) return recusa;
   }
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
@@ -169,16 +168,18 @@ export async function POST(req: NextRequest) {
     data.fornecedorId = g.id;
   }
 
+  // Cancelada desde o começo (o registro do que não se comprou): sem estoque, conta, repetição nem aviso ao comprador
+  const cancelada = compra?.movimento === "CANCELADA";
   const criar = () => prisma.$transaction(async (tx) => {
     const numero = await proximoNumeroPedido(empresaId, tx);
-    if (compra && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
+    if (compra && !cancelada && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
         empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
-        status: compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
-        ...(compra && colunasDaCompra(compra)),
+        status: cancelada ? "CANCELADO" : compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
+        ...(compra && colunasDaCompra(compra)), ...(cancelada && { movimento: "PEDIDO" }),
         motivo: avulso ? data.motivo?.trim() || MOTIVO_AVULSO_PADRAO : null,
         prazoNecessario: diaCivilDeChave(data.prazoNecessario),
         observacao: data.observacao?.trim() || null,
@@ -201,8 +202,9 @@ export async function POST(req: NextRequest) {
       empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: u.id,
       detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}${compra ? ` · ${LABEL_MOVIMENTO[compra.movimento]}` : ""}`,
     }, tx);
+    if (cancelada) await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CANCELADO", detalhe: compra!.motivoCancelamento!.trim(), usuarioId: u.id }, tx);
     let avisos: string[] = [];
-    if (compra) {
+    if (compra && !cancelada) {
       await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, numero, dados: compra, fornecedorId: data.fornecedorId || null });
       // Compra: entra no estoque e no financeiro junto (ou grava tudo, ou nada)
       if (compra.movimento === "COMPRA") avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
@@ -231,7 +233,7 @@ export async function POST(req: NextRequest) {
     (pedido.prazoNecessario ? `Prazo: ${formatarData(pedido.prazoNecessario)}\n` : "") +
     (pedido.observacao ? `Observação: ${pedido.observacao}\n` : "") +
     `Ver detalhes: ${link}`;
-  const whatsappUrl = pedido.comprador?.telefone ? whatsappLink(pedido.comprador.telefone, mensagem) : null;
+  const whatsappUrl = pedido.comprador?.telefone && !cancelada ? whatsappLink(pedido.comprador.telefone, mensagem) : null;
 
   return NextResponse.json({ ...pedido, whatsappUrl, mensagem }, { status: 201 });
 }

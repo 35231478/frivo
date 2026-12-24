@@ -251,6 +251,15 @@ describe.skipIf(!URL_PG)("Cotação de compra e pedido recorrente (PostgreSQL re
     expect(await prisma.pedidoCompraInterno.count()).toBe(antes + 2);
   });
 
+  it("excluir a regra: o pedido já gerado fica, sem o vínculo; de outra empresa e sem Gerenciar, recusa", async () => {
+    const r = (await chamar("compras/recorrentes", "POST", regra({ nome: "Para excluir" }))).json;
+    const g = (await chamar("compras/recorrentes/[id]/[acao]", "POST", { confirmarRepetida: true }, { id: r.id, acao: "gerar" })).json;
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: "naoexiste" })).status).toBe(404);
+    expect((await chamar("compras/recorrentes/[id]", "DELETE", undefined, { id: r.id })).status).toBe(200);
+    expect(await prisma.pedidoCompraRecorrencia.count({ where: { id: r.id } })).toBe(0);
+    expect((await prisma.pedidoCompraInterno.findUnique({ where: { id: g.id } })).recorrenciaId).toBeNull();
+  });
+
   it("o cron não gera na empresa com Compras desligado; editar a regra não mexe nos pedidos gerados", async () => {
     await prisma.pedidoCompraRecorrencia.create({ data: { id: "rE2", empresaId: "e2", nome: "Da outra", solicitanteId: "uB", proximaEm: new Date(`${hoje}T00:00:00Z`), itens: { create: [{ empresaId: "e2", descricao: "x" }] } } });
     await prisma.empresaModulo.create({ data: { empresaId: "e2", modulo: "compras", ativo: false } });

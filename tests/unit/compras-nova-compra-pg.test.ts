@@ -242,6 +242,20 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     await prisma.notaCompra.createMany({ data: [{ ...nota, id: "n1", chaveAcesso: "1".repeat(44), numero: "10", status: "LANCADA" }, { ...nota, id: "n2", chaveAcesso: "2".repeat(44), numero: "11" }] });
     const p = await nova({ movimento: "PEDIDO", prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
     expect((await chamar("pedidos-compra/[id]/notas-disponiveis", "GET", undefined, { id: p.id })).json.map((n: any) => n.numero)).toEqual(["10"]);
+    // antes de salvar, pelo fornecedor; o de outra empresa não traz nada
+    expect((await chamar("compras/notas/disponiveis", "GET", undefined, {}, "?fornecedorId=f1")).json.map((n: any) => n.numero)).toEqual(["10"]);
+    logar(permissoesTotais(), "uOutra", "e2");
+    expect((await chamar("compras/notas/disponiveis", "GET", undefined, {}, "?fornecedorId=f1")).json).toEqual([]);
+    logar();
+  });
+
+  it("a compra nova nasce Cancelada: com o motivo no histórico, sem estoque, conta nem repetição", async () => {
+    expect((await chamar("pedidos-compra", "POST", corpo({ movimento: "CANCELADA" }))).json.campos).toMatchObject({ motivoCancelamento: "Informe o motivo." });
+    const p = await nova({ movimento: "CANCELADA", motivoCancelamento: "Preço fora do combinado", repetir: { frequencia: "MENSAL", intervalo: 1, proximaEm: somarDias(HOJE, 30), fimEm: null } });
+    expect([p.status, p.compra.movimento, p.compra.recorrencia]).toEqual(["CANCELADO", "CANCELADA", null]);
+    expect((await saldo())[0]).toBe(0);
+    expect(await vivas()).toHaveLength(0);
+    expect((await prisma.pedidoCompraEvento.findMany({ where: { pedidoId: p.id, tipo: "CANCELADO" } })).map((e: any) => e.detalhe)).toEqual(["Preço fora do combinado"]);
   });
 
   it("Receber com data, forma, conta, categoria e parcelas próprias; sem financeiro, nenhuma conta", async () => {

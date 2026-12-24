@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-
-interface NotaDisponivel { id: string; numero: string; serie: string; dataEmissao: string; valorTotal: number }
+import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
 
 /** Vincular a nota pela compra: as notas do fornecedor já lançadas e sem pedido. O vínculo é o mesmo da tela da nota */
 export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string; onFeito: () => void; disabled?: boolean }) {

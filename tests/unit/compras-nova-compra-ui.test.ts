@@ -77,8 +77,38 @@ async function preencher() {
 describe("Nova compra", () => {
   it("a ordem do Conta Azul e as opções do Tipo de movimento", async () => {
     await abrir();
-    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "outras"]);
-    expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra"]);
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "documento-fiscal", "outras"]);
+    expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra", "Cancelada"]);
+  });
+
+  it("Cancelada na compra nova: pede o motivo e os itens, e grava sem pagamento", async () => {
+    await abrir();
+    await selecionar($("[data-tipo-movimento]"), "CANCELADA");
+    expect($("[data-bloco='itens']")).toBeTruthy();
+    expect($("[data-bloco='pagamento']")).toBeNull();
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto(document.body)).toContain("Informe o motivo.");
+    expect(texto(document.body)).toContain("Informe o item.");
+    await digitar($("[data-motivo-cancelamento]"), "Preço fora do combinado");
+    await digitar($('[data-campo="descricao"]'), "Filtro");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "CANCELADA", motivoCancelamento: "Preço fora do combinado", parcelas: [] });
+    expect(avisos.toasts).toEqual(["Compra cancelada."]);
+  });
+
+  it("a nota lançada do fornecedor se vincula ao salvar o Pedido; na Compra, o campo fica apagado", async () => {
+    respostas["GET /api/compras/notas/disponiveis?fornecedorId=f1"] = { status: 200, corpo: [{ id: "n1", numero: "10", serie: "1", dataEmissao: chaveHojeBR(), valorTotal: 99 }] };
+    respostas["POST /api/compras/notas/n1/vinculos"] = { status: 201, corpo: { criados: 1 } };
+    await abrir();
+    await preencher();
+    expect($<HTMLSelectElement>('[data-campo="nota"]')!.disabled).toBe(true);
+    await selecionar($("[data-tipo-movimento]"), "PEDIDO");
+    await digitar($('input[aria-label="Data prevista para recebimento"]'), chaveHojeBR().split("-").reverse().join("/"));
+    await selecionar($('[data-campo="nota"]'), "n1");
+    await clicar($("[data-salvar-pedido]"));
+    const posts = chamadas.filter((c) => c.metodo === "POST");
+    expect(posts.map((c) => c.url), texto($("[data-resumo-erros]"))).toEqual(["/api/pedidos-compra", "/api/compras/notas/n1/vinculos"]);
+    expect(posts[1].corpo).toEqual({ pedidoId: expect.any(String) });
   });
 
   it("sem Gerenciar, não oferece Compra; sem o módulo Financeiro, não há categoria nem pagamento", async () => {

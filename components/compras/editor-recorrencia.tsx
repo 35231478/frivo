@@ -26,23 +26,24 @@ const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "
  * de quanto em quanto tempo, a próxima data e o fim (opcional), fornecedor, comprador, motivo e observação.
  * Mostra as próximas três datas para conferir antes de salvar.
  */
-export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
-  regra?: RecorrenciaTela; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
+export function EditorRecorrencia({ regra: base, copia = false, hoje, onSalvo, onCancelar }: {
+  regra?: RecorrenciaTela; /** Clonar: começa com os dados da regra e cria outra */ copia?: boolean; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
 }) {
+  const regra = copia ? undefined : base;
   const { itens: produtos, carregando: carregandoProdutos } = useCadastro("produtos");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
-  const [nome, setNome] = useState(regra?.nome ?? "");
-  const [itens, setItens] = useState<ItemForm[]>(() => regra?.itens.length
-    ? regra.itens.map((i) => ({ _k: `r${++seq}`, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ",") }))
+  const [nome, setNome] = useState(base?.nome ? (copia ? `${base.nome} (cópia)`.slice(0, 120) : base.nome) : "");
+  const [itens, setItens] = useState<ItemForm[]>(() => base?.itens.length
+    ? base.itens.map((i) => ({ _k: `r${++seq}`, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ",") }))
     : [novoItem()]);
-  const [frequencia, setFrequencia] = useState<Frequencia>(regra?.frequencia ?? "MENSAL");
-  const [intervalo, setIntervalo] = useState(String(regra?.intervalo ?? 1));
-  const [proximaEm, setProximaEm] = useState(regra?.proximaEm ?? hoje);
-  const [fimEm, setFimEm] = useState(regra?.fimEm ?? "");
-  const [fornecedorId, setFornecedorId] = useState(regra?.fornecedor?.id ?? "");
-  const [compradorId, setCompradorId] = useState(regra?.compradorId ?? "");
-  const [motivo, setMotivo] = useState(regra?.motivo ?? "");
-  const [observacao, setObservacao] = useState(regra?.observacao ?? "");
+  const [frequencia, setFrequencia] = useState<Frequencia>(base?.frequencia ?? "MENSAL");
+  const [intervalo, setIntervalo] = useState(String(base?.intervalo ?? 1));
+  const [proximaEm, setProximaEm] = useState(copia && base && base.proximaEm < hoje ? hoje : base?.proximaEm ?? hoje);
+  const [fimEm, setFimEm] = useState(base?.fimEm && !(copia && base.fimEm < hoje) ? base.fimEm : "");
+  const [fornecedorId, setFornecedorId] = useState(base?.fornecedor?.id ?? "");
+  const [compradorId, setCompradorId] = useState(base?.compradorId ?? "");
+  const [motivo, setMotivo] = useState(base?.motivo ?? "");
+  const [observacao, setObservacao] = useState(base?.observacao ?? "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 

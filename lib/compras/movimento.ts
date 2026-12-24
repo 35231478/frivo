@@ -136,13 +136,15 @@ export function faltaNaCompra(d: {
   dataRecebimento?: string | null; categoriaId?: string | null; gerarFinanceiro: boolean; parcelas: readonly ParcelaPlano[]; custos: CustosCompra;
   motivoCancelamento?: string | null; repetir?: { proximaEm: string; fimEm?: string | null } | null;
   itens: readonly { produtoId?: string | null; descricao: string; quantidade: number; valorEstimado?: number | null }[];
+  /** Compra nova: a cancelada também precisa dos itens (na edição, eles já estão gravados) */
+  nova?: boolean;
 }, hoje: string, temFinanceiro = true): Record<string, string> {
   const e: Record<string, string> = {};
   if (d.movimento === "CANCELADA") {
     if ((d.motivoCancelamento ?? "").trim().length < 3) e.motivoCancelamento = "Informe o motivo.";
-    return e;
+    if (!d.nova) return e;
   }
-  const cotacao = d.movimento === "COTACAO", compra = d.movimento === "COMPRA";
+  const cotacao = d.movimento === "COTACAO" || d.movimento === "CANCELADA", compra = d.movimento === "COMPRA";
   if (!d.itens.length) e.itens = "Inclua ao menos um item.";
   d.itens.forEach((i, k) => {
     if (!i.descricao.trim()) e[`itens.${k}.descricao`] = "Informe o item.";

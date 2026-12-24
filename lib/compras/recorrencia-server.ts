@@ -97,6 +97,12 @@ export async function ativarRecorrencia(empresaId: string, id: string, ativo: bo
   if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
 }
 
+/** Excluir a regra: nada mais é gerado. Os pedidos que ela já gerou ficam, sem o vínculo */
+export async function excluirRecorrencia(empresaId: string, id: string) {
+  const r = await prisma.pedidoCompraRecorrencia.deleteMany({ where: { id, empresaId } });
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+}
+
 type RegraParaGerar = Pick<RegraDb, "id" | "nome" | "fornecedorId" | "compradorId" | "solicitanteId" | "motivo" | "observacao" | "itens">;
 
 /**
