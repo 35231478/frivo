@@ -183,7 +183,7 @@ describe.skipIf(!URL_PG)("Situação do equipamento pelo app (PostgreSQL real)",
     expect((await prisma.atividadeEquipamento.findMany({ where: { situacao: { not: null } } })).length).toBe(0);
   });
 
-  it("recusada não trava a atividade; a seguinte do MESMO equipamento espera; concluída: recusa dizendo quem concluiu", async () => {
+  it("recusada não trava a atividade; a seguinte do MESMO equipamento espera; concluída: a que estava vazia entra, a já registrada não muda", async () => {
     comoTecnico();
     const res = await sync([
       sit("aA", "eq3", { situacao: "PARADO", antes: NADA }), // fora da atividade: recusada
@@ -194,10 +194,12 @@ describe.skipIf(!URL_PG)("Situação do equipamento pelo app (PostgreSQL real)",
     expect(res.map((r) => [r.ok, r.status, !!r.adiada])).toEqual([[false, 404, false], [false, 0, true], [true, 200, false], [true, 200, false]]);
     expect((await vinculo("aA", "eq2"))!.situacao).toBe("COM_RESTRICAO");
     const [fim] = await sync([sit("aFim", "eq1", { situacao: "PARADO", antes: NADA })]);
-    expect([fim.ok, fim.status]).toEqual([false, 410]);
-    expect(fim.erro).toMatch(/a situação do equipamento não entra mais/);
-    expect((await vinculo("aFim", "eq1"))!.situacao).toBeNull();
-    // a mesma recusa da observação do equipamento
+    expect([fim.ok, fim.status]).toEqual([true, 200]);
+    expect((await vinculo("aFim", "eq1"))!.situacao).toBe("PARADO");
+    // o que o cliente pode ter assinado fica: outra gravação atrasada, feita sem ver a situação, não troca a que está lá
+    await sync([sit("aFim", "eq1", { situacao: "FUNCIONANDO", antes: NADA })]);
+    expect((await vinculo("aFim", "eq1"))!.situacao).toBe("PARADO");
+    // a observação do equipamento continua recusada
     const [obs] = await sync([op("equipamento", "aFim", { equipamentoId: "eq1", dados: { observacao: "x" } })]);
     expect(obs.status).toBe(410);
   });
