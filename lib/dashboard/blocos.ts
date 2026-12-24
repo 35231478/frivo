@@ -120,6 +120,19 @@ export function soFinanceiro(p: Permissoes | undefined, role?: string, desligado
   return blocosPermitidos("operacional", p, role, desligados).length === 0 && blocosPermitidos("financeiro", p, role, desligados).length > 0;
 }
 
+/** Quem trata as solicitações: a mesma regra da caixa de solicitações (edita ou exclui a OS) */
+export const trataSolicitacoes = (p: Permissoes | undefined, role?: string) => pode(p, "ordens", "editar", role) || pode(p, "ordens", "excluir", role);
+
+/**
+ * Quem atende o cliente e não tem o financeiro (24/12) vê primeiro as solicitações pendentes e as visitas do dia: "Sua
+ * semana" vem depois das seções e, no celular, a lista do dia vem antes da equipe. Quem gerencia a equipe continua com a
+ * ordem de sempre (no celular, primeiro quem está em campo).
+ */
+export function diaPrimeiro(p: Permissoes | undefined, role?: string): boolean {
+  return pode(p, "ordens", "visualizar", role) && trataSolicitacoes(p, role)
+    && !pode(p, "financeiro", "visualizar", role) && !pode(p, "equipes", "gerenciar", role);
+}
+
 /** Preferência do usuário (por navegador, em cookie, um por painel): ordem e seções ocultas. */
 export interface PreferenciaDashboard { ordem: BlocoId[]; ocultos: BlocoId[] }
 

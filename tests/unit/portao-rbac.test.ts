@@ -215,3 +215,13 @@ describe("Configurações: quem tem a permissão de um item chega ao item dele",
     expect(ids(ENVIA), "enviar documentação ao cliente não é configurar nada").toEqual([]);
   });
 });
+
+describe("Situação dos orçamentos (24/12): é de quem vê Orçamentos, mesmo sem o Financeiro", () => {
+  const URL_REL = "/financeiro/relatorios/situacao-orcamentos";
+  it("o vendedor entra nela e em nenhuma outra tela do Financeiro; quem só tem o Financeiro não entra", () => {
+    const vendas = montarPermissoes({ orcamentos: ["visualizar"] });
+    expect(portaoBarra(URL_REL, vendas, "OPERADOR")).toBe(false);
+    for (const u of ["/financeiro", "/financeiro/relatorios", "/financeiro/relatorios/dre", "/financeiro/contas-receber"]) expect(portaoBarra(u, vendas, "OPERADOR"), u).toBe(true);
+    expect(portaoBarra(URL_REL, montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR"), "a página já pedia Orçamentos").toBe(true);
+  });
+});

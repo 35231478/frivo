@@ -28,6 +28,7 @@ import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 import { baixasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { categoriasDeFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { LISTA_PAGAR, LISTA_RECEBER } from "@/lib/financeiro/painel-links";
+import { recebimentoRecente, semImportadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 type ResultadoAcao = Proposta | Pendencia;
 
@@ -223,10 +224,11 @@ export function separar(contas: ContaAchada[], motivo: (c: ContaAchada) => strin
 }
 
 /** O cliente recebe a confirmação por e-mail quando a conta é quitada (configuração da empresa e do cliente) */
-async function avisaCliente(ids: string[], ctx: ContextoIA) {
+async function avisaCliente(ids: string[], data: string, ctx: ContextoIA) {
+  if (!recebimentoRecente(data)) return false;
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: ctx.empresaId }, select: { notifConfirmacaoPagamento: true } });
   if (!cfg?.notifConfirmacaoPagamento) return false;
-  return !!(await prisma.contaReceber.findFirst({ where: { empresaId: ctx.empresaId, id: { in: ids }, cliente: { emailReceberConfirmacoes: true } }, select: { id: true } }));
+  return !!(await prisma.contaReceber.findFirst({ where: { empresaId: ctx.empresaId, id: { in: await semImportadas(ids) }, cliente: { emailReceberConfirmacoes: true } }, select: { id: true } }));
 }
 
 async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): Promise<ResultadoAcao> {
@@ -260,7 +262,7 @@ async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): 
   if (contas.length > 1) {
     const total = contas.reduce((x, c) => x + cent(c.saldo), 0) / 100;
     if (i.valor && cent(i.valor) !== cent(total)) return { erro: `As ${contas.length} contas somam ${formatarMoeda(total)}, e o valor dito é ${formatarMoeda(i.valor)}. Informe uma conta por vez.`, listas: [listaDeContas("Contas citadas", contas)] };
-    if (lado === "receber" && await avisaCliente(contas.map((c) => c.id), ctx)) avisos.push("Os clientes recebem o e-mail de confirmação do pagamento.");
+    if (lado === "receber" && await avisaCliente(contas.map((c) => c.id), data, ctx)) avisos.push("Os clientes recebem o e-mail de confirmação do pagamento.");
     return selar(ctx, tipo, { total, lote: { acao: "baixar", ids: contas.map((c) => c.id), data, ...(i.forma && { formaPagamento: i.forma }), ...(banco && { contaBancariaId: banco.id }) } },
       `${titulo} de ${contas.length} contas`, [
         ...dividir(contas, (c) => `${c.numero}, ${t(c.quem || c.descricao, 60)}: ${formatarMoeda(c.saldo)}`),
@@ -277,7 +279,7 @@ async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): 
   const parcial = passa < 0;
   const comBoleto = parcial && lado === "receber" ? motivoParcialComBoleto(c.regra as Parameters<typeof motivoParcialComBoleto>[0], valor) : null;
   if (comBoleto) return { erro: comBoleto, listas: [listaDeContas("Conta citada", [c])] };
-  if (!parcial && lado === "receber" && await avisaCliente([c.id], ctx)) avisos.push("O cliente recebe o e-mail de confirmação do pagamento.");
+  if (!parcial && lado === "receber" && await avisaCliente([c.id], data, ctx)) avisos.push("O cliente recebe o e-mail de confirmação do pagamento.");
   const forma = i.forma ?? c.formaPagamento;
   const bancoId = banco?.id ?? c.contaBancariaId!;
   const corpo = lado === "pagar"

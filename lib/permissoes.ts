@@ -203,8 +203,9 @@ export const SECOES: SecaoDef[] = [
       // colaborador (`veDadosPessoais`). Ligada só no Supervisor pronto; perfil gravado antes não a tem (nenhum UPDATE em
       // perfis) e continua vendo; o administrador vê sempre.
       // aprovarDespesas (24/12): ver, aprovar e recusar as despesas de campo sem o resto do financeiro
-      // (lib/despesas-campo/acesso). Do módulo Financeiro. Nenhum perfil pronto nasce com ela, nem o Supervisor: o dono
-      // liga em Perfis de acesso. Quem aprova só por ela não aprova a própria despesa.
+      // (lib/despesas-campo/acesso). Do módulo Financeiro. O Supervisor pronto nasce com ela (decisão do Edione, 24/12);
+      // perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em Perfis de acesso. Quem aprova só por
+      // ela não aprova a própria despesa.
       { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "aprovarDespesas", "ocultarDadosPessoais"] },
       { id: "veiculos", label: "Veículos", icone: "Truck", acoes: ["visualizar", "checklist", "gerenciar", "excluir"] },
       // Desempenho (manutenção): ver = painel, ranking e fichas; revisar = decidir "conta / não conta" na
@@ -491,6 +492,9 @@ export function moduloDaRota(pathname: string): string | null {
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)
   if (seg === "estoque" && segs[1] === "notas") return null;
+  // Exceção (24/12): Situação dos orçamentos mora nos relatórios do Financeiro, mas é de quem tem "Orçamentos › Visualizar"
+  // (com "Ver só os próprios"): o vendedor vê os motivos dos perdidos dele sem ver o financeiro. A página confere o mesmo.
+  if (seg === "financeiro" && segs[1] === "relatorios" && segs[2] === "situacao-orcamentos") return "orcamentos";
   // Exceção: Equipes › App do colaborador é de quem tem "Configurações › Gerenciar" — o endereço
   // mora em /equipes, mas não pede "Equipes › Visualizar". A página confere a ação sozinha.
   if (seg === "equipes" && segs[1] === "app-colaborador") return null;
@@ -596,7 +600,7 @@ export const PRESETS: Record<string, Permissoes> = {
     retornos: ["visualizar", "gerenciar"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
-    equipes: ["visualizar", "gerenciar", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos
+    equipes: ["visualizar", "gerenciar", "aprovarDespesas", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos; 24/12: aprova despesa de campo, menos a própria
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],

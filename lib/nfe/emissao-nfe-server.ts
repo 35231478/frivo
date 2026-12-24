@@ -367,6 +367,10 @@ const SELECT_NOTA = {
 } as const;
 export { SELECT_NOTA };
 
+/** No histórico do envio: o texto complementar não foi editado. Sem a marca, o "Enviar de novo" mantém o que está na nota */
+const TEXTO_PADRAO = "Texto complementar da natureza";
+const comMarca = (mensagem: string, padrao: boolean) => (padrao ? `${mensagem}. ${TEXTO_PADRAO}` : mensagem);
+
 export async function emitirNfeProduto(empresaId: string, usuarioId: string | null, e: EntradaNfe) {
   const ocupante = await notaOcupante(empresaId, e.origem);
   if (ocupante) {
@@ -416,7 +420,7 @@ export async function emitirNfeProduto(empresaId: string, usuarioId: string | nu
           unidadeTributavel: i.unidadeTributavel, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
           valorTotal: m.valores.itens[k].valorTotal, valorFrete: m.valores.itens[k].valorFrete, valorDesconto: m.valores.itens[k].valorDesconto,
         })) },
-        eventos: { create: { usuarioId, tipo: "ENVIO", status: "ENVIANDO", mensagem: `Série ${r.serie}, nº ${r.numero}` } },
+        eventos: { create: { usuarioId, tipo: "ENVIO", status: "ENVIANDO", mensagem: comMarca(`Série ${r.serie}, nº ${r.numero}`, e.informacoesComplementares == null) } },
       },
       select: { id: true },
     });
@@ -538,7 +542,9 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
       id: true, status: true, origem: true, contaReceberId: true, orcamentoId: true, serieId: true, naturezaId: true,
       valorFrete: true, valorDesconto: true, modalidadeFrete: true, transpNome: true, transpCpfCnpj: true, transpInscricaoEstadual: true,
       transpEndereco: true, transpCidade: true, transpUf: true, volumesQuantidade: true, volumesEspecie: true, pesoLiquido: true, pesoBruto: true,
+      informacoesComplementares: true,
       itens: { select: { produtoId: true, quantidade: true, valorUnitario: true }, orderBy: { ordem: "asc" } },
+      eventos: { where: { tipo: "ENVIO", status: "ENVIANDO" }, select: { mensagem: true }, orderBy: { criadoEm: "desc" }, take: 1 },
     },
   });
   if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
@@ -551,6 +557,8 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
   if (outra) throw new ErroNfe("Esta origem já tem outra NF-e em transmissão ou emitida.", 409);
   // O que a tela não mandou fica como estava na nota (o "Enviar de novo" só refaz a partir dos cadastros corrigidos)
   const num = (v: unknown) => (v == null ? null : Number(v));
+  // O texto editado na emissão vale como foi, vazio inclusive; o que não foi editado acompanha a natureza de agora
+  const textoPadrao = e.informacoesComplementares == null && !!n.eventos[0]?.mensagem?.endsWith(TEXTO_PADRAO);
   const m = await montar(empresaId, {
     origem, serieId: n.serieId,
     naturezaId: e.naturezaId ?? n.naturezaId,
@@ -562,7 +570,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
       transpEndereco: n.transpEndereco, transpCidade: n.transpCidade, transpUf: n.transpUf, volumesQuantidade: n.volumesQuantidade,
       volumesEspecie: n.volumesEspecie, pesoLiquido: num(n.pesoLiquido), pesoBruto: num(n.pesoBruto),
     },
-    informacoesComplementares: e.informacoesComplementares,
+    informacoesComplementares: e.informacoesComplementares ?? (textoPadrao ? null : n.informacoesComplementares ?? ""),
   });
   // a série já está escolhida (o número é desta nota): a falta de série padrão não impede
   const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link === hrefAbaNfeProduto("series")));
@@ -595,7 +603,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
           unidadeTributavel: i.unidadeTributavel, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
           valorTotal: m.valores.itens[k].valorTotal, valorFrete: m.valores.itens[k].valorFrete, valorDesconto: m.valores.itens[k].valorDesconto,
         })) },
-        eventos: { create: { usuarioId, tipo: "ENVIO", status: "ENVIANDO", mensagem: "Enviada de novo" } },
+        eventos: { create: { usuarioId, tipo: "ENVIO", status: "ENVIANDO", mensagem: comMarca("Enviada de novo", textoPadrao) } },
       },
     });
   });

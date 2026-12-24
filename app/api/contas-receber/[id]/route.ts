@@ -30,6 +30,7 @@ import { ErroRateio, camposDoPrincipal, conferirRateio, gravarRateio, lerRateio,
 import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from "@/lib/financeiro/recorrencia-receber-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 /**
  * O corpo da edição + o rateio (PR 3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -373,10 +374,7 @@ async function editar(req: NextRequest, { params }: Params) {
     await evento("CANCELADA", d.motivoCancelamento!);
   }
   // Confirmação de pagamento por e-mail (a função verifica toggle + preferência do cliente)
-  if (recebendo) {
-    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    await enviarConfirmacaoPagamento(id).catch(() => {});
-  }
+  if (recebendo) await confirmarQuitadas([id]);
 
   const { categoriaFinanceira: _c, centroCusto: _cc, contaBancaria: _cb, cliente: _cl, ...corpo } = atualizada;
   // Com alcance: quantas das próximas mudaram junto

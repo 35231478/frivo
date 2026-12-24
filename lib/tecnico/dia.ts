@@ -7,7 +7,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
-import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { chaveDiaBR, inicioDoDiaBR, inicioHojeBR, meioDiaBR } from "@/lib/fuso";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { statusNoApp } from "@/lib/tecnico/somente-leitura";
 import { enderecoEmLinha, horaMarcada, linkRota, localDoAtendimento, ordenarDoDia } from "@/lib/tecnico/cartao";
@@ -20,6 +20,7 @@ import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import { whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { prazoDefinido } from "@/lib/os/prazo-execucao";
+import { diaDeSemanaAntes } from "@/lib/tecnico/agenda";
 
 const SELECT_CARTAO = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true,
@@ -202,17 +203,30 @@ export const ondeMeuDia = async (empresaId: string, tecnicoId: string, agora = n
   };
 };
 
+/**
+ * 24/12: a OS que ninguém iniciou sumia do Hoje na virada do dia e só era achada em Agenda, "Dias anteriores". Volta em
+ * uma linha discreta: as agendadas desde o último dia de semana (na segunda, desde a sexta) até ontem. Fica fora de
+ * `ondeMeuDia` (o chat usa a mesma regra) e fora do contador e do "O que levar".
+ */
+const ondeNaoIniciadas = (empresaId: string, tecnicoId: string, agora: Date): Prisma.AtividadeOsWhereInput => ({
+  empresaId, status: "AGENDADA", ordemServico: { status: { notIn: ["CANCELADA", "CONCLUIDA"] } }, ...atividadesDoTecnico(tecnicoId),
+  dataAgendada: { gte: inicioDoDiaBR(meioDiaBR(diaDeSemanaAntes(chaveDiaBR(agora)))), lt: inicioHojeBR(agora) },
+});
+
 export async function meuDia(empresaId: string, tecnicoId: string, agora = new Date()) {
-  const atividades = await prisma.atividadeOs.findMany({
-    where: await ondeMeuDia(empresaId, tecnicoId, agora),
-    select: SELECT_CARTAO,
-  });
+  const [atividades, deAntes] = await Promise.all([
+    prisma.atividadeOs.findMany({ where: await ondeMeuDia(empresaId, tecnicoId, agora), select: SELECT_CARTAO }),
+    prisma.atividadeOs.findMany({ where: ondeNaoIniciadas(empresaId, tecnicoId, agora), select: SELECT_CARTAO, orderBy: { dataAgendada: "asc" }, take: 20 }),
+  ]);
   const cartoes = await comAvisosDeHoje(await cartoesDe(atividades), agora);
   const hoje = chaveDiaBR(agora);
+  const noDia = new Set(atividades.map((a) => a.id));
+  const paradas = deAntes.filter((a) => !noDia.has(a.id));
   return {
     dia: hoje,
     atividades: ordenarDoDia(cartoes.filter((c) => c.dia === hoje)),
     anteriores: ordenarDoDia(cartoes.filter((c) => c.dia !== hoje)),
+    naoIniciadas: paradas.length ? await cartoesDe(paradas) : [],
   };
 }
 

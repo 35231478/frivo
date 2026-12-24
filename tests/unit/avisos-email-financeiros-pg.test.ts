@@ -34,7 +34,7 @@ describe("avisos novos: regra", () => {
   });
 
   it("Meu perfil oferece os novos só a quem tem o financeiro (resumo) ou o fiscal (nota rejeitada)", () => {
-    const ids = (p: ReturnType<typeof montarPermissoes>) => tiposEmailDoUsuario(p, "OPERADOR").map((t) => t.id).filter((t) => t === "RESUMO_FINANCEIRO" || t === "NFSE_REJEITADA");
+    const ids = (p: ReturnType<typeof montarPermissoes>) => tiposEmailDoUsuario(p, "OPERADOR", new Set()).map((t) => t.id).filter((t) => t === "RESUMO_FINANCEIRO" || t === "NFSE_REJEITADA");
     expect(ids(montarPermissoes({ financeiro: ["visualizar", "fiscal"] }))).toEqual(["RESUMO_FINANCEIRO", "NFSE_REJEITADA"]);
     expect(ids(montarPermissoes({ financeiro: ["contasReceber"] }))).toEqual(["RESUMO_FINANCEIRO"]);
     expect(ids(montarPermissoes({ ordens: ["visualizar"] }))).toEqual([]);

@@ -133,7 +133,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
     {(lancada || !gerencia) && (
       <RodapeTelaCheia>
         <RodapeAcoes>
-          {devolucao && gerencia && financeiro && !u.somenteLeitura && <DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} jaAberto={sp.devolver === "1"} />}
+          {devolucao && gerencia && financeiro && !u.somenteLeitura && <DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status, saldoRestante: Number(c.saldoRestante) }))} jaAberto={sp.devolver === "1"} />}
         </RodapeAcoes>
       </RodapeTelaCheia>
     )}

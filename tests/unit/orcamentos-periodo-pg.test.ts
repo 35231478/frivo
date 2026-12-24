@@ -174,4 +174,19 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     // sino: /orcamentos?resposta=nova&periodo=todos — a resposta de outubro aparece
     expect((await tela({ resposta: "nova", periodo: "todos" })).linhas).toEqual(["oN0", "oN4", "oN6"]);
   });
+
+  it("sem resposta há 7 e 15 dias (24/12): conta do último envio, em dias de Brasília, inclui o vencido e deixa fora quem respondeu", async () => {
+    // hoje = 15/11: 7 dias = enviado até 08/11 23:59 em Brasília; 15 dias = até 31/10
+    const env = (id: string, quando: string) => prisma.orcamento.update({ where: { id }, data: { enviadoEm: new Date(quando) } });
+    await env("oOut", "2026-10-31T15:00:00Z");
+    await env("oN2", "2026-11-09T02:59:00Z"); // 08/11 23:59 em Brasília: 7 dias
+    await env("oN3", "2026-11-09T03:00:00Z"); // 09/11 00:00: 6 dias
+    await env("oN7", "2026-11-05T15:00:00Z"); // venceu sem resposta: conta
+    await env("oN4", "2026-10-01T15:00:00Z"); // aprovado: já respondeu
+    const sete = await tela({ semResposta: "7", periodo: "todos" });
+    expect(sete.linhas).toEqual(["oN2", "oN7", "oOut"]);
+    expect(sete.h).toContain("Sem resposta há 7 dias");
+    expect((await tela({ semResposta: "15", periodo: "todos" })).linhas).toEqual(["oOut"]);
+    expect((await tela({ semResposta: "8", periodo: "todos" })).linhas).toHaveLength(11); // prazo que não existe: sem filtro
+  });
 });

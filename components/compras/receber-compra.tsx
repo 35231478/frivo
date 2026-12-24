@@ -328,7 +328,7 @@ export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onM
 
 /** O diálogo Devolver ao fornecedor: da compra sem NF e da nota lançada (components/compras/devolver-nota) */
 export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito }: {
-  url: string; compra: Acrescimos & { itens: (Omit<ItemADevolver, "devolver"> & { descricao: string; unidade: string })[]; contas: { status: string }[] }; onFechar: () => void; onFeito: () => void;
+  url: string; compra: Acrescimos & { itens: (Omit<ItemADevolver, "devolver"> & { descricao: string; unidade: string })[]; contas: { status: string; saldoRestante: number }[] }; onFechar: () => void; onFeito: () => void;
 }) {
   const [qtds, setQtds] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState("");
@@ -338,6 +338,9 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
   // A conta cancelada não tem o que abater (28ª volta)
   const temConta = recebimento.contas.some((c) => c.status !== "CANCELADO");
   const semAbate = recebimento.contas.length ? "A conta a pagar desta compra foi cancelada: não há o que abater" : "Esta compra não gerou conta a pagar";
+
+  const emAberto = recebimento.contas.filter((c) => c.status !== "CANCELADO").reduce((t, c) => t + c.saldoRestante, 0);
+  const credito = temConta ? Math.max(0, Math.round((valor - emAberto) * 100) / 100) : 0;
 
   async function confirmar() {
     const itens = recebimento.itens.map((i) => ({ itemId: i.id, quantidade: num(qtds[i.id] ?? "") })).filter((i) => i.quantidade !== 0);
@@ -352,7 +355,8 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver. Tente de novo."); return; }
       const abatido = d.abatimentos?.length ? ", abatido das parcelas em aberto" : "";
-      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${abatido}.`, "sucesso");
+      const aReceber = d.credito ? `, com crédito de ${formatarMoeda(d.credito.valor)} em ${d.credito.numero}` : "";
+      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${abatido}${aReceber}.`, "sucesso");
       onFeito();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
@@ -360,7 +364,9 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
   return (
     <Modal aberto onFechar={onFechar} titulo="Devolver ao fornecedor" tamanho="md">
       <div className="p-5 space-y-3" data-modal-devolver-fornecedor>
-        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra{temConta ? "; o valor abate as parcelas em aberto" : `. ${semAbate}`}.</p>
+        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra{temConta ? "; o valor abate as parcelas em aberto" : `. ${semAbate}`}.
+          {temConta && <>{" "}<Dica rotulo="Devolução" texto="A parte já paga vira uma receita em aberto em Contas a receber, com o fornecedor na descrição." /></>}
+        </p>
         <ul className="space-y-2">
           {recebimento.itens.map((i) => {
             const pode = Math.round((i.quantidade - i.devolvido) * 10_000) / 10_000;
@@ -377,6 +383,7 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
           <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} placeholder="Ex.: peça com defeito" data-motivo-devolver />
         </FormField>
         <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(valor)}</span></p>
+        {credito > 0 && <p className="text-sm text-ink" data-credito-devolver>Crédito a receber do fornecedor: <span className="font-semibold tabular-nums">{formatarMoeda(credito)}</span></p>}
         {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado">{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>

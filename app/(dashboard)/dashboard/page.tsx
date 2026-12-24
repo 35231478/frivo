@@ -6,7 +6,7 @@ import { ConviteNotificacoes } from "@/components/push/convite-notificacoes";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import {
-  aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, type BlocoId,
+  aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, trataSolicitacoes, type BlocoId,
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
@@ -41,6 +41,8 @@ export const metadata: Metadata = { title: "Início" };
 /** A largura na grade de 6 colunas do computador (classes escritas por inteiro, para o Tailwind achá-las) */
 /** No celular, quem está em campo e quem atrasou vêm antes da lista do dia; no computador, a ordem de sempre */
 const ORDEM_CELULAR: Partial<Record<BlocoId, string>> = { atencao: "max-lg:order-1", equipe: "max-lg:order-2", operacao: "max-lg:order-3", vencimentos: "max-lg:order-4" };
+/** Quem atende e não tem o financeiro: a lista do dia vem antes da equipe */
+const ORDEM_CELULAR_DIA: typeof ORDEM_CELULAR = { ...ORDEM_CELULAR, operacao: "max-lg:order-2", equipe: "max-lg:order-3" };
 const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "lg:col-span-6" } as const;
 
 /**
@@ -88,7 +90,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const comIA = iaNoTopo(!!process.env.ANTHROPIC_API_KEY, { empresaId: user.empresaId, usuarioId: user.id!, permissoes: permissoes ?? {}, role: user.role, desligados });
 
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
-  const verSolicitacoes = podeVer("ordens", "editar") || podeVer("ordens", "excluir");
+  const verSolicitacoes = trataSolicitacoes(permissoes, user.role);
+  const primeiroODia = diaPrimeiro(permissoes, user.role);
+  const ordemCelular = primeiroODia ? ORDEM_CELULAR_DIA : ORDEM_CELULAR;
   const verCalendario = temModulo("calendario") && podeVer("calendario") && podeVer("ordens");
   const largura = larguraNaGrade(visiveis);
 
@@ -104,6 +108,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       default: return null;
     }
   }
+
+  // Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some)
+  const suaSemana = temModulo(MODULO_IA) ? <SuaSemana className="max-lg:order-last" /> : null;
 
   return (
     <div className="max-lg:flex max-lg:flex-col max-lg:gap-6 lg:space-y-6" data-visao-geral data-painel="operacional">
@@ -134,8 +141,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")}
         perguntas={temModulo("ordens") && podeVer("ordens", "visualizar") && !Object.keys(filtroOrdens(session.user)).length ? PERGUNTAS_INICIO : []} />}
 
-      {/* Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some) */}
-      {temModulo(MODULO_IA) && <SuaSemana className="max-lg:order-last" />}
+      {!primeiroODia && suaSemana}
 
       {visiveis.length === 0 ? (
         <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
@@ -146,10 +152,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-7" data-dashboard-blocos>
           {visiveis.map((b) => (
-            <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]} ${ORDEM_CELULAR[b.id] ?? ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
+            <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]} ${ordemCelular[b.id] ?? ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
           ))}
         </div>
       )}
+
+      {primeiroODia && suaSemana}
 
       {recentes.length > 0 && (
         <section aria-labelledby="secao-recentes" data-secao-recentes>

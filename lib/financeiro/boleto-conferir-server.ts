@@ -6,11 +6,12 @@
  *  - pago no banco: baixa pelo caminho único (registrarRecebimento), na data que o banco informou;
  *  - pago no banco numa conta encerrada (cancelada, renegociada ou em perda): a conta não muda, o boleto passa a Pago, o
  *    histórico registra e o sino avisa uma vez. Reaberta, a conferência dá a baixa;
+ *  - pago no banco com a conta já recebida à mão: idem (o cliente pode ter pago duas vezes);
  *  - cancelado/expirado no banco: o boleto passa a Cancelado/Vencido;
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
-import { agendarPush, comLoteDePush } from "@/lib/push/eventos";
-import { notificarBoletoDeContaEncerrada, notificarRecebimento } from "@/lib/push/eventos-financeiro";
+import { agendarJunto, agendarPush, comLoteDePush } from "@/lib/push/eventos";
+import { notificarBoletoSemBaixa, notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
@@ -23,6 +24,7 @@ import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
@@ -80,7 +82,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
 
   // Conta encerrada não é mexida pelo banco: o dinheiro que entrou fica à vista, com um aviso só
   if (contaEncerrada(conta.status)) {
-    if (conferencia === "PAGO") mudou = (await boletoPagoDeContaEncerrada(empresaId, conta.id, leitura.valorRecebido ?? Number(conta.valor), leitura.dataPagamento(reservaData))) || mudou;
+    if (conferencia === "PAGO") mudou = (await boletoPagoSemBaixa(empresaId, conta.id, leitura.valorRecebido ?? Number(conta.valor), leitura.dataPagamento(reservaData))) || mudou;
     return { conferencia, situacaoBanco, mudou };
   }
 
@@ -95,11 +97,13 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
         empresaId, contaId: conta.id, data: leitura.dataPagamento(reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
         valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
+      // O aviso do escritório e, se a conta ficou quitada, a confirmação ao cliente (Confirmação de pagamento)
       agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
+      if (r.quitou) agendarJunto("confirmacao-pagamento", [conta.id], confirmarQuitadas);
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
-      // Já recebida à mão (ou travada por outra regra): só o boleto passa a pago
-      await prisma.contaReceber.updateMany({ where: { id: conta.id, empresaId, boletoStatus: { not: "PAGO" } }, data: { boletoStatus: "PAGO" } });
+      // Já recebida à mão (ou travada por outra regra): só o boleto passa a pago, com registro e aviso (pode ser pagamento em dobro)
+      await boletoPagoSemBaixa(empresaId, conta.id, leitura.valorRecebido ?? Number(conta.valor), leitura.dataPagamento(reservaData));
     }
     mudou = true;
   } else if ((conferencia === "CANCELADO" || conferencia === "VENCIDO") && conta.boletoStatus === "EMITIDO") {
@@ -111,13 +115,13 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
 }
 
 /** Uma vez por boleto: dois avisos do banco ao mesmo tempo não registram nem avisam em dobro */
-async function boletoPagoDeContaEncerrada(empresaId: string, contaId: string, valor: number, dia: Date): Promise<boolean> {
+async function boletoPagoSemBaixa(empresaId: string, contaId: string, valor: number, dia: Date): Promise<boolean> {
   const { count } = await prisma.contaReceber.updateMany({
     where: { id: contaId, empresaId, OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }] }, data: { boletoStatus: "PAGO" },
   });
   if (!count) return false;
   await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "BOLETO_PAGO_ENCERRADA", detalhe: `${formatarMoeda(valor)} em ${formatarData(dia)}` });
-  agendarPush(() => notificarBoletoDeContaEncerrada(empresaId, contaId, valor));
+  agendarPush(() => notificarBoletoSemBaixa(empresaId, contaId, valor));
   return true;
 }
 

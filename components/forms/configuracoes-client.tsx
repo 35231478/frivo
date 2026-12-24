@@ -379,7 +379,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           {/* Como no Conta Azul: Produto mostra a inscrição estadual, e Serviço, a municipal */}
-          <FormField label="Minha empresa vende" name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
+          <FormField label="Minha empresa vende" dica="Produto mostra a inscrição estadual, e Serviço, a municipal, aqui e no cabeçalho dos documentos. Não muda as notas fiscais nem o menu." name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
             <div className="flex flex-wrap gap-x-6 min-h-[42px] items-center" data-empresa-vende>
               {([["vendeProduto", "Produto"], ["vendeServico", "Serviço"]] as const).map(([k, rotulo]) => (
                 <label key={k} className="inline-flex items-center gap-2 text-sm text-ink">

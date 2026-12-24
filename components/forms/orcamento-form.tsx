@@ -73,6 +73,10 @@ import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/p
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
+import { enviarArquivo, prepararArquivo } from "@/lib/anexos-enviar";
+import { textoDaMedida } from "@/lib/tecnico/medidas";
+import { FotosDasMedidas, MedirAmbiente, type AmbienteMedido, type FotoDoAmbiente } from "@/components/orcamento/medir-ambiente";
+import { FaixaEsperandoSinal, useSalvarComSinal } from "@/components/orcamento/salvar-com-sinal";
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -654,7 +658,9 @@ function Formulario({
   const [descontosPavimento, setDescontosPavimento] = useState<DescontoDoPavimento[]>(() => (r ? r.descontosPavimento : lerDescontosPorPavimento(inicial?.descontosPavimento)?.pavimentos) ?? []);
   const comPavimento = useMemo(() => repartirPorPavimento({ pavimentos: descontosPavimento, geral: desconto ?? { valor: 0, tipo: "VALOR" } }, itensDoCalculo.servicos, itensDoCalculo.produtos), [descontosPavimento, desconto, itensDoCalculo]);
   const descontos = comPavimento.gravar ? comPavimento.colunas : desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
-  const descontosDosPavimentos = useMemo(() => ({ lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
+  const destinoAtual = useRef<{ pavimento: string | null; ambiente: string | null } | null>(null);
+  const noDestino = (l: ItemTabela): ItemTabela => ({ ...l, ...destinoAtual.current });
+  const descontosDosPavimentos = useMemo(() => ({ destinoAtual, lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
     setDescontosPavimento(l);
     // Registro antigo com um desconto em cada lista: ao usar o do pavimento, os dois viram um só, com a mesma soma
     if (!desconto) setDesconto({ valor: round2(calcularOrcamento({ ...itensDoCalculo, ...descontoGravado }).descontoTotal), tipo: "VALOR" });
@@ -712,8 +718,19 @@ function Formulario({
   };
 
   // Serviço do catálogo com composição (E3.2): materializa os materiais/peças com os preços deste cliente
+  // Sem sinal (24/12): os materiais do kit entram quando ele volta, e o salvar espera por eles (os metros a mais têm preço)
+  const semMateriais = useRef(new Map<string, [ItemTabela, CatalogoItem]>());
+  const materiaisACaminho = useRef<Promise<void> | null>(null);
+  function trazerMateriais() {
+    const faltam = [...semMateriais.current.values()].filter(([i]) => servicos.some((s) => s.id === i.id));
+    semMateriais.current.clear();
+    if (faltam.length) materiaisACaminho.current = Promise.all(faltam.map(([i, c]) => materializarServico(i, c))).then(() => { materiaisACaminho.current = null; });
+    return materiaisACaminho.current;
+  }
+  useEffect(() => { window.addEventListener("online", trazerMateriais); return () => window.removeEventListener("online", trazerMateriais); });
   async function materializarServico(item: ItemTabela, c: CatalogoItem) {
     if (!c.temMateriais) return;
+    if (navigator.onLine === false) { semMateriais.current.set(item.id, [item, c]); toast("Sem conexão: os materiais do serviço entram quando o sinal voltar.", "info"); return; }
     try {
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
@@ -725,7 +742,7 @@ function Formulario({
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
       const metros = d.metros ? { metrosLinha: medidos ?? d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
-    } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
+    } catch { semMateriais.current.set(item.id, [item, c]); toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
   const materializouSugeridos = useRef(!!r);
@@ -748,6 +765,30 @@ function Formulario({
       ordensIds, motivoPrecoTabela, desconto, descontosPavimento, querDetalhar, tipoPedido, venda: venda.paraGuardar,
     },
   });
+
+  // Medir ambiente (24/12): o aparelho, a instalação com os metros medidos e a tubulação entram como linhas comuns
+  const [fotosMedidas, setFotosMedidas] = useState<FotoDoAmbiente[]>([]);
+  function adicionarAmbiente({ aparelho, instalacao, tubulacao, medida }: AmbienteMedido) {
+    const linha = (c: CatalogoItem, quantidade: number, observacao: string | null): ItemTabela => {
+      const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
+      const l: ItemTabela = { id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, observacao };
+      const t = tabelaPreco?.itens[c.id];
+      return noDestino(t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l);
+    };
+    const texto = textoDaMedida(medida);
+    const semVazias = (l: ItemTabela[]) => l.filter((x) => x.descricao.trim() || x.valorUnitario || x.catalogoId);
+    if (instalacao) {
+      const l = { ...linha(instalacao, medida.aparelhos, texto), metrosMedidos: medida.metros };
+      setServicos((prev) => [...semVazias(prev), l]);
+      void materializarServico(l, instalacao);
+    }
+    const novos = [
+      ...(aparelho ? [linha(aparelho, medida.aparelhos, instalacao ? medida.ambiente : texto)] : []),
+      ...(tubulacao ? [linha(tubulacao.item, tubulacao.metros, medida.ambiente)] : []),
+    ];
+    if (novos.length) setProdutos((prev) => [...semVazias(prev), ...novos]);
+  }
+  const doCliente = (l: CatalogoItem[]) => l.filter((c) => itemDisponivelParaCliente(c, tabelaDoClienteId));
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
@@ -810,6 +851,14 @@ function Formulario({
 
   // O que vem depois de salvar: abrir o registro (padrão), a emissão da nota, a impressão ou outra venda em branco
   const depois = useRef<DepoisDeSalvar>(null);
+  // Sem sinal: o salvar espera e sai quando ele volta
+  const esperaSinal = useSalvarComSinal(idForm, depois);
+  const [salvarDepois, setSalvarDepois] = useState<{ seguinte: typeof depois.current } | null>(null);
+  useEffect(() => {
+    if (!salvarDepois || !idForm) return;
+    depois.current = salvarDepois.seguinte;
+    (document.getElementById(idForm) as HTMLFormElement | null)?.requestSubmit();
+  }, [salvarDepois, idForm]);
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const { current: seguinte } = depois;
@@ -950,6 +999,9 @@ function Formulario({
       });
     }
 
+    if (esperaSinal.esperar(seguinte)) return;
+    const materiais = trazerMateriais();
+    if (materiais) { await materiais; if (!semMateriais.current.size) setSalvarDepois({ seguinte }); return; }
     if (!comecar()) return;
     let aoImprimir: string | null = null;
     /** Para onde ir: a impressão, outra em branco ou o registro. Com aviso do que faltou, sempre o registro */
@@ -985,9 +1037,12 @@ function Formulario({
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: levadas }),
         }).catch(() => null);
       }
+      // As fotos das medidas, antes do envio (depois de enviado, os anexos não mudam); a que falhar é avisada
+      const semFoto = saved?.id && fotosMedidas.length ? await enviarFotosDasMedidas(saved.id, fotosMedidas) : 0;
+      if (semFoto) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` });
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
-      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
+      if (!semFoto && podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
           const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail. Tente de novo." };
@@ -1343,12 +1398,17 @@ function Formulario({
       {!simples && <fieldset disabled={!!aprovada?.travaItens} className="card-padded min-w-0" data-itens-da-venda>
         <SugestoesItens
           tipo="SERVICO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(servicos)}
-          onUsar={(s) => setServicos((prev) => [...prev, linhaDaSugestao(s)])}
+          onUsar={(s) => { const l = noDestino(linhaDaSugestao(s)); setServicos((prev) => [...prev, l]); }}
         />
         <SugestoesItens
           tipo="PRODUTO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(produtos)}
-          onUsar={(s) => setProdutos((prev) => [...prev, linhaDaSugestao(s)])}
+          onUsar={(s) => { const l = noDestino(linhaDaSugestao(s)); setProdutos((prev) => [...prev, l]); }}
         />
+        {modoVenda === "ORCAMENTO" && (
+          <div className="mb-3 flex justify-end" data-faixa-medir>
+            <MedirAmbiente servicos={doCliente(catalogoServicos)} produtos={doCliente(catalogoProdutos)} fotos={fotosMedidas} onFotos={setFotosMedidas} onAdicionar={adicionarAmbiente} />
+          </div>
+        )}
         <DescontosDosPavimentosProvider value={descontosDosPavimentos}>
         <ItensUnicos
           titulo={tipo === "PROPOSTA_CONTRATO" ? "Itens inclusos no contrato" : "Itens"}
@@ -1376,6 +1436,7 @@ function Formulario({
           )}
         />
         </DescontosDosPavimentosProvider>
+        <FotosDasMedidas fotos={fotosMedidas} onFotos={setFotosMedidas} />
       </fieldset>}
 
       {pedirMotivo && <MotivoPrecoTabela alterados={precosDeTabelaAlterados} valor={motivoPrecoTabela} onChange={setMotivoPrecoTabela} />}
@@ -1416,13 +1477,15 @@ function Formulario({
       <BlocoRecolhido titulo="Ordens de serviço vinculadas" aberto={ordensIds.length > 0} dado="os-vinculadas">{blocoOs}</BlocoRecolhido>
 
       {/* Como no Conta Azul: o Cancelar à esquerda, longe do Salvar */}
-      <RodapeTelaCheia fora={
+      <RodapeTelaCheia fora={<>
+        {esperaSinal.esperando && <FaixaEsperandoSinal />}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-4">
           <Button type="button" variant="secondary" onClick={() => (embutido ? embutido.onCancelar() : router.back())}>Cancelar</Button>
           {enviarPorEmail}
           {botoesSalvar}
         </div>
-      }>
+      </>}>
+        {esperaSinal.esperando && <FaixaEsperandoSinal />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-rodape-orcamento="tela-cheia">
           <div className="order-2 sm:order-1"><CancelarDaTela /></div>
           <div className="order-1 w-full sm:order-2 sm:ml-auto sm:w-auto">{enviarPorEmail}</div>
@@ -1515,4 +1578,15 @@ async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string
   } catch {
     return { aviso: "Orçamento salvo, mas a venda não foi registrada: erro de conexão." };
   }
+}
+
+/** As fotos dos ambientes medidos viram anexos do orçamento, com o ambiente na legenda. Devolve quantas não foram */
+async function enviarFotosDasMedidas(id: string, fotos: FotoDoAmbiente[]): Promise<number> {
+  let falhas = 0;
+  for (const f of fotos) {
+    const p = await prepararArquivo(f.arquivo, { imagemPrecisaAbrir: true, fotoLeve: true });
+    const r = p.ok ? await enviarArquivo(`/api/orcamentos/${id}/anexos`, p.arquivo, { legenda: f.legenda }) : p;
+    if (!r.ok) falhas++;
+  }
+  return falhas;
 }

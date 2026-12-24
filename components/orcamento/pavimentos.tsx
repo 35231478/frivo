@@ -61,7 +61,11 @@ const mesmo = (a: Destino, b: Destino) => mesmoNome(a.pavimento, b.pavimento) &&
 const SEM: Destino = { pavimento: null, ambiente: null };
 
 /** O desconto de cada pavimento (o formulário guarda; lib/orcamentos/desconto-pavimento) */
-export interface DescontosDosPavimentos { lista: DescontoDoPavimento[]; partes: ParteDoDesconto[]; onChange: (l: DescontoDoPavimento[]) => void }
+export interface DescontosDosPavimentos {
+  lista: DescontoDoPavimento[]; partes: ParteDoDesconto[]; onChange: (l: DescontoDoPavimento[]) => void;
+  /** Onde entra o item que o formulário põe por fora da tabela (Medir ambiente e as sugestões): o "Adicionar em" de agora */
+  destinoAtual?: { current: Destino | null };
+}
 const DescontosCtx = createContext<DescontosDosPavimentos | null>(null);
 export const DescontosDosPavimentosProvider = DescontosCtx.Provider;
 
@@ -179,6 +183,8 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       passo: (id, n) => { const l = passoDaLinha(linhas, id, n); if (l) salvar(l); },
     };
   }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor, descontos, descontando]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (descontos?.destinoAtual) descontos.destinoAtual.current = ativo ? ctx.destino : null;
 
   /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido, se não veio com o dela */
   const aoMudar = (lista: T[]) => {
