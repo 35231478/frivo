@@ -156,7 +156,7 @@ describe("motor: chave que precisa existir, conflito e mensagens", () => {
   });
   it("fornecedores sem CNPJ com o MESMO nome: cada um pelo seu id_sistema (não é linha repetida)", () => {
     const cab = IMPORTACOES.fornecedores.colunas.map((c) => c.titulo);
-    const l = (nome: string, id: string) => [nome, "", "", "", "", id];
+    const l = (nome: string, id: string) => cab.map((t) => (t === "nome" ? nome : t === "id_sistema" ? id : ""));
     const a = analisar([cab, l("Posto", "f1"), l("Posto", "f2")], IMPORTACOES.fornecedores, ctx({ "id:f1": "f1", "id:f2": "f2", "nome:posto": "f1" }));
     expect(a.linhas.map((x) => [x.status, x.existenteId, x.erros])).toEqual([["atualizar", "f1", []], ["atualizar", "f2", []]]);
   });
@@ -179,7 +179,7 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
     ],
     servicos: [{ id: "cmservicoaaaaaaaaaa1", codigo: "LIMP01", nome: "Limpeza", descricao: "", unidade: "hora", valorPadrao: 80, tipo: "PRESTADO", valorCusto: 45, codigoMunicipal: "1401", codigoLc116: "14.01", aliquotaISS: 2.5, ativo: true }],
     fornecedores: [
-      { id: "cmfornaaaaaaaaaaaaa1", nome: "Frigelar", documento: "11444777000161", telefone: "1133334444", email: "v@f.com", observacoes: null },
+      { id: "cmfornaaaaaaaaaaaaa1", nome: "Frigelar", documento: "11444777000161", telefone: "1133334444", email: "v@f.com", razaoSocial: "Frigelar Comércio S.A.", cep: "01310-100", cidade: "São Paulo", estado: "SP", observacoes: null },
       { id: "cmfornbbbbbbbbbbbbb2", nome: "Posto sem CNPJ", documento: null, telefone: null, email: null, observacoes: "x" },
     ],
     clientes: [{
@@ -223,7 +223,7 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
     const vc = Object.fromEntries(cc.map((k, i) => [k, c[i]]));
     expect(vc).toMatchObject({ tipo_pessoa: "Jurídica", segmento: "Saúde", origem: "Indicação", tabela_preco: "Tabela VIP", id_sistema: "cmclienteaaaaaaaaaa1", cnpj_cpf: "11.222.333/0001-81" });
     const [, f1, f2] = linhasExportacao(IMPORTACOES.fornecedores, REG.fornecedores as any);
-    expect(f1).toEqual(["Frigelar", "11.444.777/0001-61", "1133334444", "v@f.com", "", "cmfornaaaaaaaaaaaaa1"]);
+    expect(f1).toEqual(["Frigelar", "11.444.777/0001-61", "1133334444", "v@f.com", "Frigelar Comércio S.A.", "", "01310-100", "", "", "", "", "São Paulo", "SP", "", "cmfornaaaaaaaaaaaaa1"]);
     expect(f2[1]).toBe("");
   });
 

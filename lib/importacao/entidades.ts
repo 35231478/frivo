@@ -357,6 +357,7 @@ const clientes: DefImportacao = {
       ok: true, rotulo, chaves,
       ...(avisos.length && { avisos }),
       dados: {
+        ...(fornecedor && { jaFornecedor: true }),
         nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
         email: email ? padronizarEmail(email) : undefined, telefone: fones.telefone, celular: fones.celular, contato: pNome(texto(v.contato)),
@@ -723,14 +724,26 @@ const equipamentos: DefImportacao = {
   },
 };
 
+/** O que o cadastro do fornecedor guarda além do formulário curto (lib/cadastros/registro): a gravação copia só estes */
+export const CAMPOS_FISCAIS_FORNECEDOR = ["razaoSocial", "inscricaoEstadual", "cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"] as const;
+
 /* ───────── Fornecedores (dedup por id_sistema, CNPJ/CPF; sem nenhum dos dois, pelo nome) ───────── */
 const fornecedores: DefImportacao = {
   entidade: "fornecedores", singular: "fornecedor", plural: "fornecedores", chaveDescricao: "id_sistema ou CNPJ/CPF; sem documento, o nome",
   colunas: [
-    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome / razão social", exemplo: "Frigelar Distribuidora", apelidos: ["razao_social", "fornecedor", "nome_do_fornecedor", "nome_fornecedor"] },
+    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome / razão social", exemplo: "Frigelar Distribuidora", apelidos: ["fornecedor", "nome_do_fornecedor", "nome_fornecedor", "nome_razao_social", "razao_social"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF (chave para não duplicar; sem ele, vale o nome)", exemplo: "11.444.777/0001-61", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
     { chave: "telefone", titulo: "telefone", ajuda: "Telefone", exemplo: "(11) 3333-4444", apelidos: ["fone", "telefone_comercial", "telefone_fixo", "telefone_1", "celular", "telefone_celular"] },
     { chave: "email", titulo: "email", ajuda: "E-mail", exemplo: "vendas@frigelar.com.br", apelidos: ["e_mail"] },
+    { chave: "razao_social", titulo: "razao_social", ajuda: "Razão social, quando é diferente do nome. Vazio = não muda.", exemplo: "" },
+    { chave: "inscricao_estadual", titulo: "inscricao_estadual", ajuda: "Inscrição estadual", exemplo: "", apelidos: ["ie"] },
+    { chave: "cep", titulo: "cep", ajuda: "CEP (8 dígitos)", exemplo: "01310-100" },
+    { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "Avenida das Indústrias", apelidos: ["logradouro", "rua"] },
+    { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "500", apelidos: ["n", "num"] },
+    { chave: "complemento", titulo: "complemento", ajuda: "Complemento", exemplo: "" },
+    { chave: "bairro", titulo: "bairro", ajuda: "Bairro", exemplo: "Centro" },
+    { chave: "cidade", titulo: "cidade", ajuda: "Cidade", exemplo: "São Paulo", apelidos: ["municipio"] },
+    { chave: "estado", titulo: "estado", ajuda: "UF (sigla)", exemplo: "SP", opcoes: UFS, apelidos: ["uf"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "Fluido refrigerante e peças", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
@@ -739,7 +752,8 @@ const fornecedores: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("fornecedor")],
   exportar: (f) => ({
     nome: txt(f.nome), cnpj_cpf: f.documento ? formatarDocumento(String(f.documento)) : "", telefone: txt(f.telefone), email: txt(f.email),
-    observacoes: txt(f.observacoes), id_sistema: txt(f.id),
+    razao_social: txt(f.razaoSocial), inscricao_estadual: txt(f.inscricaoEstadual), cep: txt(f.cep), endereco: txt(f.endereco), numero: txt(f.numero),
+    complemento: txt(f.complemento), bairro: txt(f.bairro), cidade: txt(f.cidade), estado: txt(f.estado), observacoes: txt(f.observacoes), id_sistema: txt(f.id),
   }),
   validar(v, ctx) {
     const erros: string[] = [];
@@ -752,6 +766,9 @@ const fornecedores: DefImportacao = {
     const id = lerId(v.id_sistema, erros);
     const doc = lerDocumento(v.cnpj_cpf, erros, false);
     const { email, outros } = lerEmails(v.email, erros);
+    const uf = opcao(v.estado, OPCOES_UF, "estado");
+    const cep = lerCep(v.cep, uf.valor, erros);
+    if (uf.erro) erros.push(uf.erro);
     // Sem id nem documento, o nome é a chave (como sempre foi)
     const chaves = [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(!id && !doc ? [`nome:${chaveNome(rotulo)}`] : [])];
     const existe = chaves.some((k) => ctx.existentes.has(k));
@@ -764,7 +781,17 @@ const fornecedores: DefImportacao = {
     const r = validarPeloCadastro(CADASTROS.fornecedores, {
       nome: rotulo || undefined, documento: doc, telefone, email: email?.toLowerCase(), observacoes,
     }, erros, rotulo, chaves, ctx);
-    return r.ok && avisos.length ? { ...r, avisos } : r;
+    if (!r.ok) return r;
+    // O mesmo CNPJ/CPF já é cliente: fica um cadastro só, com as duas etiquetas
+    const clienteId = !existe && doc ? ctx.mapas?.clientesPorDoc?.get(doc) : undefined;
+    if (clienteId) avisos.push(`Já é o cliente “${ctx.mapas?.nomesPorCliente?.get(clienteId)}”: fica um cadastro só, como Cliente e fornecedor.`);
+    const razao = texto(v.razao_social);
+    // Igual ao nome não é outra informação: a razão social fica vazia, como na tela
+    const endereco = {
+      razaoSocial: razao && chaveNome(razao) !== chaveNome(rotulo) ? padronizarNome(razao) : undefined, inscricaoEstadual: texto(v.inscricao_estadual), cep, endereco: pEnd(texto(v.endereco)),
+      numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)), cidade: pEnd(texto(v.cidade)), estado: uf.valor,
+    };
+    return { ...r, dados: { ...r.dados, ...endereco, clienteId }, ...(avisos.length > 0 && { avisos }) };
   },
 };
 
