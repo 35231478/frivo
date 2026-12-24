@@ -76,9 +76,9 @@ export function ListasProntasEmTodos({ onFechar, onAplicado }: { onFechar: () =>
                 <Dica rotulo="Lista por tipo de OS" texto="Cada lista vira um modelo de checklist, que pode ser ajustado depois. A OS já iniciada segue com o checklist dela." /></h3>
               <ul className="divide-y divide-surface-border rounded-card border border-surface-border">
                 {dados.tiposOs.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                  <li key={t.id} className="flex max-sm:flex-col sm:items-center justify-between gap-1 sm:gap-3 px-3 py-2 sm:py-1.5">
                     <span className="min-w-0 text-sm text-ink break-words">{t.nome}</span>
-                    <Select aria-label={`Lista de ${t.nome}`} value={escolhas[t.id] ?? ""} onChange={(e) => escolher(t.id, e.target.value)} className="w-48 sm:w-56 shrink-0" data-lista-do-tipo-os={t.id}>
+                    <Select aria-label={`Lista de ${t.nome}`} value={escolhas[t.id] ?? ""} onChange={(e) => escolher(t.id, e.target.value)} className="w-full sm:w-56 shrink-0" data-lista-do-tipo-os={t.id}>
                       <option value="">Checklist atual</option>
                       {SERVICOS_PRONTOS.map((s) => <option key={s} value={s}>{NOME_SERVICO_PRONTO[s]}</option>)}
                     </Select>
