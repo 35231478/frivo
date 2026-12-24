@@ -53,6 +53,8 @@ export interface ExtratoDaEmpresa extends Extrato {
   /** As linhas que passam nos filtros da lista, na ordem pedida (o saldo de cada uma é o da conta) */
   visiveis: Extrato["linhas"];
   filtros: FiltrosExtrato;
+  /** As linhas já vêm com parcela, conciliação, comprovante e rateio? Só falta com `marcasDepois` */
+  marcadas: boolean;
   ordem: "asc" | "desc";
   /** Os clientes e fornecedores das linhas do período (o filtro Cliente/Fornecedor) */
   pessoas: string[];
@@ -69,7 +71,7 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
  * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
  * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; /** Só o Fluxo de caixa: as parcelas dos Pedidos de compra em aberto como previsão */ comPedidosDeCompra?: boolean } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; /** Só o Fluxo de caixa: as parcelas dos Pedidos de compra em aberto como previsão */ comPedidosDeCompra?: boolean; /** Quem chama não usa as marcas das linhas, ou marca só as que mostra (marcarLinhas) */ marcasDepois?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -126,13 +128,29 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
     : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas, anteriores, aberturaEmBranco });
-  const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
-  const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
+  const filtros = filtrosDaUrl(sp);
+  // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
+  // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
+  if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
+  // As marcas de cada linha: de todas quando quem chama usa todas ou o filtro depende delas; a página marca só as que mostra
+  const marcadas = !opts.marcasDepois || !!filtros.conciliacao || temFiltroDeClassificacao(filtros);
+  if (marcadas) await marcarLinhas(empresaId, extrato.linhas, filtros, db);
+  const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
+  const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
+  if (ordem === "desc") visiveis.reverse();
+  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort(compararTexto);
+  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas: contasDb, escolhidas, visiveis, filtros, ordem, pessoas, marcadas };
+}
+
+/** O número da parcela, a conciliação, o comprovante e o rateio das linhas (com filtro de categoria ou centro, a parte filtrada) */
+export async function marcarLinhas(empresaId: string, linhas: Extrato["linhas"], filtros: FiltrosExtrato, db: Db = prisma): Promise<void> {
+  const contasDasLinhas = linhas.map((l) => contaDaLinha(l));
+  const idsPagamento = linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
   const [, conciliados, comComprovante, rateios] = await Promise.all([
     // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
-    numerarDespesas(empresaId, extrato.linhas, db),
+    numerarDespesas(empresaId, linhas, db),
     // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
-    movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db),
+    movimentosConciliados(empresaId, linhas.filter((l) => l.realizada).map((l) => l.id), db),
     // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
     emLotesDeIds(idsPagamento, (lote) => db.pagamentoContaPagar.findMany({
       where: { id: { in: lote }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
@@ -141,29 +159,20 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db),
   ]);
   const idsComComprovante = new Set(comComprovante.map((p) => `p-${p.id}`));
-  for (const l of extrato.linhas) {
+  for (const l of linhas) {
     const tipo = conciliados.get(l.id);
     if (tipo) { l.conciliada = true; l.conciliacao = tipo; }
     if (idsComComprovante.has(l.id)) l.comprovante = true;
   }
-  const filtros = filtrosDaUrl(sp);
-  // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
-  // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
-  if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
   // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
   const comParte = temFiltroDeClassificacao(filtros);
-  extrato.linhas.forEach((l, i) => {
+  linhas.forEach((l, i) => {
     const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
     if (!r) return;
     l.rateio = classificacaoDoRateio(r);
     const parte = comParte ? parteFiltrada(l.valor, r, filtros) : l.valor;
     if (parte !== l.valor) l.parte = parte;
   });
-  const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
-  const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
-  if (ordem === "desc") visiveis.reverse();
-  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort(compararTexto);
-  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas: contasDb, escolhidas, visiveis, filtros, ordem, pessoas };
 }
 
 /**

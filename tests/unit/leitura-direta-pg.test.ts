@@ -141,6 +141,26 @@ describe.skipIf(!URL_PG)("leitura direta: o mesmo do select do Prisma", () => {
       .toEqual(Object.fromEntries(pp.filter((c: any) => c.parcelas.length).map((c: any) => [c.id, ordenar(c.parcelas.map(valorDoLancamentoPagar))])));
   });
 
+  it("o Extrato que marca só a página mostra o mesmo que marcando todas as linhas", async () => {
+    const { extratoDaEmpresa, marcarLinhas } = await import("@/lib/financeiro/extrato-server");
+    const ler = (sp: Record<string, string>, marcasDepois: boolean) => extratoDaEmpresa("e1", { periodo: "ano", ...sp }, AGORA, p, { marcasDepois });
+    // Um pagamento com comprovante e conciliado: a base não traz nenhum
+    const conta = await p.contaBancaria.findFirst({ where: { empresaId: "e1" } });
+    await p.pagamentoContaPagar.update({ where: { id: "ld-g2" }, data: { comprovante: "data:image/png;base64,AA==", contaBancariaId: conta.id } });
+    await p.extratoImportacao.create({ data: { id: "ld-imp", empresaId: "e1", contaBancariaId: conta.id, arquivoNome: "ago.ofx" } });
+    await p.extratoItem.create({ data: { id: "ld-item", empresaId: "e1", contaBancariaId: conta.id, importacaoId: "ld-imp", data: new Date("2026-08-21"), valor: -100.1, descricao: "PIX", idBanco: "ld-1", situacao: "CONCILIADO" } });
+    await p.conciliacao.create({ data: { empresaId: "e1", extratoItemId: "ld-item", pagamentoId: "ld-g2" } });
+    const [todas, depois] = [await ler({}, false), await ler({}, true)];
+    expect([todas.marcadas, depois.marcadas]).toEqual([true, false]);
+    expect(depois.totais).toEqual(todas.totais);
+    for (const marca of ["parcela", "conciliada", "comprovante", "rateio"] as const) expect(todas.visiveis.some((l) => l[marca]), marca).toBe(true);
+    // Página por página, como a tela
+    for (let i = 0; i < depois.visiveis.length; i += 10) await marcarLinhas("e1", depois.visiveis.slice(i, i + 10), depois.filtros, p);
+    expect(depois.visiveis).toEqual(todas.visiveis);
+    // O filtro que depende da marca não espera a página
+    for (const sp of [{ categoria: "ld-cat-1" }, { centro: "ld-cc-1" }, { conciliacao: "CONCILIADO" }]) expect(await ler(sp, true)).toEqual(await ler(sp, false));
+  });
+
   it("o rateio com os centros, na ordem da tela", async () => {
     const { SELECT_RATEIO_PARTE, linhasDoRateio } = await import("@/lib/financeiro/rateio-parte");
     for (const [modelo, lista] of [["contaReceber", "receber"], ["contaPagar", "pagar"]] as const) {

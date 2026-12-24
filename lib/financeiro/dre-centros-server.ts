@@ -97,7 +97,7 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
 export async function movimentosDoCaixa(empresaId: string, faixa: { de: string; ate: string }, agora: Date, db: Db = prisma) {
   // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
-  const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
+  const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { marcasDepois: true });
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
     .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
   return dividirPelosRateios(empresaId, itens, db);

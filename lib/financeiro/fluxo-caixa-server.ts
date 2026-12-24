@@ -45,7 +45,7 @@ export interface FluxoDiarioDaEmpresa extends FluxoDiario {
 export async function fluxoDiarioDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<FluxoDiarioDaEmpresa> {
   const mes = mesDoFluxo({ mes: um(sp.mes), ano: um(sp.ano) }, mesAtual(agora));
   const contasParam = um(sp.contas);
-  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true });
+  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true, marcasDepois: true });
   const hoje = hojeBR(agora);
   const fluxo = montarFluxoDiario(e, { de: e.periodo.dias!.de!, ate: e.periodo.dias!.ate! }, hoje);
   const comprasPrevistas = Math.round(e.linhas.filter((l) => ehCompraPrevista(l) && l.movimentaSaldo).reduce((s, l) => s + l.valor, 0) * 100) / 100;
@@ -81,7 +81,7 @@ export type MovimentoMensal = MovimentoComOrigem & { linha: string; categoria?: 
 export async function movimentosDoMensal(empresaId: string, ano: number, contasParam: string, agora: Date, db: Db) {
   const dias = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
   const [e, { previstos: todosPrevistos, receber, pagar }] = await Promise.all([
-    extratoDaEmpresa(empresaId, { ...dias, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true }), lerPrevistos(empresaId, dias, db),
+    extratoDaEmpresa(empresaId, { ...dias, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true, marcasDepois: true }), lerPrevistos(empresaId, dias, db),
   ]);
   const previstos = daContas(todosPrevistos, e.escolhidas);
   const origens = origensDasContas(receber, pagar);
@@ -209,7 +209,7 @@ export async function lancamentosDaAnalise(empresaId: string, sp: ParamsUrl, ago
   const lado = lerLado(um(sp.lado));
   // Sem período na URL, o mês de hoje
   const params = { de: um(sp.de), ate: um(sp.ate), mes: um(sp.mes), periodo: um(sp.periodo), ref: um(sp.ref), contas: contasParam || undefined };
-  const e = await extratoDaEmpresa(empresaId, params, agora, db);
+  const e = await extratoDaEmpresa(empresaId, params, agora, db, { marcasDepois: true });
   const dias = { de: e.periodo.dias?.de ?? `${mesAtual(agora)}-01`, ate: e.periodo.dias?.ate ?? hojeBR(agora) };
   const [previstos, categorias] = await Promise.all([
     lado === "previsto" ? previstosDaEmpresa(empresaId, dias, db) : Promise.resolve([]),
