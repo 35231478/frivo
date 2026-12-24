@@ -112,6 +112,22 @@ describe.skipIf(!URL_PG)("versões do orçamento sem o módulo Frivo IA (Postgre
     expect((await prisma.orcamento.findUnique({ where: { id: "oLink" } })).status).toBe("RASCUNHO");
   });
 
+  it("o desconto que passa de um pavimento para outro é diferença, mesmo com a mesma soma; restaurar devolve o de antes", async () => {
+    const desconto = (pavimento: string) => ({ pavimentos: [{ pavimento, valor: 100, tipo: "VALOR" }], geral: { valor: 0, tipo: "VALOR" } });
+    await prisma.orcamento.create({ data: { id: "oPav", empresaId: "e1", codigo: "ORC-oPav", nome: "Clínica", clienteId: "c1", criadoPorId: "uAna", tokenPublico: "t-oPav", status: "RASCUNHO",
+      totalServicos: 2000, totalGeral: 1900, descontoServicos: 100, tipoDescontoServicos: "VALOR", descontosPavimento: desconto("Térreo") } });
+    await prisma.orcamentoServico.createMany({ data: ["Térreo", "1º andar"].map((pavimento, ordem) => ({ orcamentoId: "oPav", descricao: `Instalação ${ordem + 1}`, quantidade: 1, valorUnitario: 1000, valorTotal: 1000, pavimento, ordem })) });
+    expect((await guardar("Primeira", "oPav")).status).toBe(200);
+    const [v] = await versoes("oPav");
+    expect(await lado(v.id, "atual", "oPav")).toMatchObject({ diferencas: 0, totalDe: 1900 });
+    await prisma.orcamento.update({ where: { id: "oPav" }, data: { descontosPavimento: desconto("1º andar") } });
+    const c = await lado(v.id, "atual", "oPav");
+    expect(c).toMatchObject({ diferencas: 2, totalDe: 1900, totalPara: 1900 });
+    expect(c.resumo.filter((r: any) => /^Desconto/.test(r.rotulo))).toEqual([{ rotulo: "Desconto · 1º andar", de: 0, para: -100 }, { rotulo: "Desconto · Térreo", de: -100, para: 0 }]);
+    expect((await uma.POST(req("/", "POST", {}), p({ id: "oPav", versaoId: v.id }))).status).toBe(200);
+    expect((await prisma.orcamento.findUnique({ where: { id: "oPav" } })).descontosPavimento).toEqual(desconto("Térreo"));
+  });
+
   it("a porta: outra empresa não vê; quem só vê lista e compara, mas não guarda; versão de outro orçamento não serve", async () => {
     const [deOutro] = await versoes("oEnv");
     expect((await comparar.GET(req(`/?de=${deOutro.id}`), p({ id: "o1" }))).status).toBe(404);

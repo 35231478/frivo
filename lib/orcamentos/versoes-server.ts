@@ -5,6 +5,7 @@
  */
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
+import { round2 } from "@/lib/arredondar";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -12,6 +13,7 @@ import { ErroIA } from "@/lib/ia/assistente";
 import { ErroAjuste, MSG_VERSAO_NAO_ENCONTRADA, criarVersao, lerOrcamento, retratoDe, valoresDe, type VersaoNaTela } from "@/lib/ia/orcamento/ajuste-server";
 import type { RetratoOrcamento } from "@/lib/ia/orcamento/ajuste";
 import { compararVersoes, type Comparacao, type LadoDaVersao, type LinhaDaVersao } from "@/lib/orcamentos/comparar-versoes";
+import { lerDescontosPorPavimento, repartirPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { formatarData } from "@/lib/utils";
 
 export type PortaVersoes = { erro: NextResponse } | { erro?: undefined; empresaId: string; usuarioId: string; permissoes?: unknown; role?: string };
@@ -65,10 +67,14 @@ export function ladoDaVersao(r: RetratoOrcamento, o: Lido): LadoDaVersao {
     tipo, catalogoId: l.servicoId ?? l.produtoId ?? null, descricao: l.descricao, quantidade: n(l.quantidade), valorUnitario: n(l.valorUnitario), valorTotal: n(l.valorTotal),
     observacao: l.observacao ?? null, grupo: [l.pavimento, l.ambiente].filter(Boolean).join(" · ") || null,
   });
+  // O desconto de cada pavimento numa linha própria: passar o desconto de um pavimento para outro é diferença, com a mesma soma
+  const porPavimento = lerDescontosPorPavimento(r.descontosPavimento);
+  const partes = porPavimento ? repartirPorPavimento(porPavimento, v.servicos, [...v.produtos, ...v.pecas]).partes : [];
+  const dosPavimentos = round2(partes.reduce((soma, p) => soma + p.valor, 0));
   return {
     linhas: [...v.servicos.map(linha("SERVICO")), ...[...v.produtos, ...v.pecas].map(linha("PRODUTO"))],
     resumo: [
-      { rotulo: "Serviços", valor: t.subtotalServicos }, { rotulo: "Produtos", valor: t.subtotalProdutos }, { rotulo: "Desconto", valor: -t.descontoTotal },
+      { rotulo: "Serviços", valor: t.subtotalServicos }, { rotulo: "Produtos", valor: t.subtotalProdutos }, ...partes.map((p) => ({ rotulo: `Desconto · ${p.pavimento}`, valor: -p.valor })), { rotulo: "Desconto", valor: -round2(t.descontoTotal - dosPavimentos) },
       { rotulo: "ISS", valor: t.valorIss }, { rotulo: "Frete e despesas", valor: t.totalDespesas },
     ].map((x) => ({ ...x, valor: x.valor || 0 })),
     total: t.totalGeral,
