@@ -44,7 +44,9 @@ vi.mock("next/navigation", () => ({
 }));
 const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false }));
 vi.mock("@/lib/nfse/webhook-server", async (orig) => ({ ...(await orig<object>()), reconciliarEmpresa: vi.fn(async () => {}) }));
-vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (fn: () => void) => { void fn; } }));
+// O que a rota deixa para depois da resposta (after): roda quando ela já respondeu, como no Next. O do sino, não
+const depois = vi.hoisted(() => ({ fila: [] as (() => unknown)[] }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (fn: () => unknown) => { depois.fila.push(fn); } }));
 vi.mock("resend", () => ({
   Resend: class {
     emails = { send: async (m: any) => { resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
@@ -57,10 +59,15 @@ const comoEscritorio = (permissoes: Permissoes = permissoesTotais(), empresaId =
 const com = (parcial: Record<string, Acao[]>) => comoEscritorio(montarPermissoes(parcial));
 const comoTecnico = () => { sessao.atual = { user: { id: "uT", name: "João", email: "uT@x.com", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1" } }; };
 
+/** Quantos e-mails já tinham saído quando a última rota respondeu */
+let enviadosNaResposta = 0;
 async function chamar(rota: string, metodo: string, params: Record<string, string>, corpo?: unknown, cabecalhos: Record<string, string> = {}, busca = "") {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(`${ORIGEM}/api/x${busca}`, { method: metodo, headers: { "Content-Type": "application/json", ...cabecalhos }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  depois.fila.length = 0;
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
+  enviadosNaResposta = resend.enviados.length;
+  if (rota !== "alertas") while (depois.fila.length) await depois.fila.shift()!();
   const tipo = res.headers.get("content-type") ?? "";
   return { status: res.status, tipo, json: tipo.includes("json") ? await res.json() : null, bytes: tipo.startsWith("image/") ? Buffer.from(await res.arrayBuffer()) : null };
 }
@@ -468,6 +475,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(await relatorioConcluido("e1", x.a, "uA")).toEqual({ enviados: 0, motivo: "OS ainda não concluída" });
       expect(resend.enviados).toHaveLength(0);
       expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" })).status).toBe(200);
+      expect(enviadosNaResposta).toBe(0); // quem conclui não espera o provedor de e-mail
       expect(resend.enviados).toHaveLength(1);
       expect(JSON.stringify(resend.enviados[0].to)).toContain("manutencao@hospital.exemplo");
       expect(await prisma.relatorioEnvio.findMany({ select: { canal: true, contatoId: true, automatico: true, enviadoPorId: true, situacao: true } }))

@@ -34,7 +34,9 @@ vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => portal
 const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false }));
 // O sino (/api/alertas) agenda tarefas com after(), que só existe numa requisição do Next: aqui não faz nada
 vi.mock("@/lib/nfse/webhook-server", async (orig) => ({ ...(await orig<object>()), reconciliarEmpresa: vi.fn(async () => {}) }));
-vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (fn: () => void) => { void fn; } }));
+// O que a rota deixa para depois da resposta (after): roda quando ela já respondeu, como no Next. O do sino, não
+const depois = vi.hoisted(() => ({ fila: [] as (() => unknown)[] }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (fn: () => unknown) => { depois.fila.push(fn); } }));
 vi.mock("resend", () => ({
   Resend: class {
     emails = { send: async (m: any) => { resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
@@ -52,10 +54,15 @@ const comoContato = (id = "kPrincipal", clienteId = "c1", empresaId = "e1", perm
   portal.sessao = { user: { id, name: "Dra. Paula", clienteId, clienteNome: "Hospital", empresaId, permissoes } };
 };
 
+/** Quantos e-mails já tinham saído quando a última rota respondeu */
+let enviadosNaResposta = 0;
 async function chamar(rota: string, metodo: string, params: Record<string, string>, corpo?: unknown, cabecalhos: Record<string, string> = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(`${ORIGEM}/api/x`, { method: metodo, headers: { "Content-Type": "application/json", ...cabecalhos }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  depois.fila.length = 0;
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
+  enviadosNaResposta = resend.enviados.length;
+  if (rota !== "alertas") while (depois.fila.length) await depois.fila.shift()!();
   return { status: res.status, json: (res.headers.get("content-type") ?? "").includes("json") ? await res.json() : null };
 }
 const APARELHO = { "x-forwarded-for": "189.10.20.30, 10.0.0.1", "user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile" };
