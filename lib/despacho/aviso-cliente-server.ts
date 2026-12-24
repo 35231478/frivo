@@ -5,7 +5,9 @@
  * de não avisar (cliente sem e-mail, e-mail da empresa desligado, falha no envio).
  */
 import { prisma } from "@/lib/prisma";
-import { enviarEmail } from "@/lib/email";
+import { baseUrl, enviarEmail } from "@/lib/email";
+import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
+import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { destinatariosDaOs } from "@/lib/execucao/aviso-cliente";
 import { MOTIVO_EMPRESA_SEM_EMAIL, PREFIXO_FALHA_ENVIO } from "@/lib/os/aviso-chegada";
 import { ACAO_HISTORICO_AVISO, ACAO_HISTORICO_SEM_AVISO, TEMPLATE_VISITA_REMARCADA, textoDataVisita } from "@/lib/despacho/regras";
@@ -19,7 +21,7 @@ export async function avisarClienteRemarcacao(
   const os = await prisma.ordemServico.findFirst({
     where: { id: visita.osId, empresaId },
     select: {
-      id: true, numero: true, unidadeId: true,
+      id: true, numero: true, unidadeId: true, unidade: { select: { nome: true } },
       cliente: { select: { id: true, nome: true, nomeFantasia: true, emailReceberOs: true, emailsCopia: true } },
       contatoOrigem: { select: { email: true, ativo: true } },
     },
@@ -31,11 +33,13 @@ export async function avisarClienteRemarcacao(
   if ("motivo" in dest) {
     resultado = { ok: false, motivo: dest.motivo };
   } else {
+    const portal = await clienteDaOsEntraNoPortal(empresaId, os.id).catch(() => false);
     let envio: { ok: boolean; erro?: string };
     try {
       envio = await enviarEmail(empresaId, {
         tipo: TEMPLATE_VISITA_REMARCADA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, data_visita: data },
+        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+        dados: [{ rotulo: "Local", valor: os.unidade?.nome }],
       });
     } catch (e) {
       console.error("[visita remarcada] falha ao enviar o e-mail", e);

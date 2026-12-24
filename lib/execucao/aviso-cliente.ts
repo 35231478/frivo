@@ -15,8 +15,10 @@ import { CanalComunicacao, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
-import { emailConfigAtiva, enviarEmail, getContatosComunicacao, getEmailsComunicacao, montarDestinatarios } from "@/lib/email";
+import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao, getEmailsComunicacao, montarDestinatarios } from "@/lib/email";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
+import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
   type AvisoCliente, type AvisoClienteRetrato, type AvisosTela, type EventoAviso, type StatusAviso,
@@ -38,6 +40,7 @@ export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | 
 
 const SELECT_OS = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
+  unidade: { select: { nome: true } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
 } as const;
@@ -180,10 +183,13 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   // import() tardio: acoes → sincronizar-status → aceite-server → este arquivo; importar acoes no topo fecharia o ciclo
   if (d.evento === "CHEGOU") await (await import("@/lib/execucao/acoes")).iniciarAtividade(ctx, relogio);
 
-  const [config, os, chegada] = await Promise.all([
+  const [config, os, chegada, tecnico, portal] = await Promise.all([
     carregarConfigApp(empresaId),
     prisma.ordemServico.findFirst({ where: { id: atividade.ordemServico.id, empresaId }, select: SELECT_OS }),
     d.evento === "A_CAMINHO" ? prisma.atividadeAviso.findUnique({ where: { atividadeId_evento_dia: { atividadeId: atividade.id, evento: "CHEGOU", dia } }, select: { id: true } }) : null,
+    // Varredura 23/12: a portaria precisa do nome de quem chega e o síndico, de qual local; o botão, só com acesso ao portal
+    atividade.tecnicoId ? prisma.tecnico.findFirst({ where: { id: atividade.tecnicoId, empresaId }, select: { nome: true } }) : null,
+    clienteDaOsEntraNoPortal(empresaId, atividade.ordemServico.id).catch(() => false),
   ]);
 
   let status: StatusAviso;
@@ -201,7 +207,8 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
       try {
         envio = await enviarEmail(empresaId, {
           tipo: TEMPLATE_AVISO[d.evento], para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero },
+          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+          dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Técnico", valor: tecnico?.nome }],
         });
       } catch (e) {
         console.error("[aviso ao cliente] falha ao enviar o e-mail", e);
