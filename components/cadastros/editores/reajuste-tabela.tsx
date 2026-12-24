@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { numeroDoCampo } from "@/lib/edicao-contexto";
 import { formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -70,41 +71,45 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
   const [valor, setValor] = useState("");
   const [motivo, setMotivo] = useState("");
   const [previa, setPrevia] = useState<LinhaReajuste[] | null>(null);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
   const [ocupado, setOcupado] = useState(false);
 
   const corpo = (comPrevia: boolean) => ({ tipo, valor: numeroDoValor(valor), motivo, previa: comPrevia, ...(itemIds.length ? { itemIds } : {}) });
   // Mexeu no pedido: a prévia mostrada deixa de valer
-  const mudar = (f: () => void) => { f(); setPrevia(null); setErro(""); };
+  const mudar = (f: () => void) => { f(); setPrevia(null); erros.definirGeral(null); };
 
+  const erroDoValor = (): Record<string, string> => { const e = erroDoPedido({ tipo, valor: valor.trim() === "" ? "" : numeroDoValor(valor) }); return e ? { valor: e } : {}; };
   async function verPrevia() {
-    const e = erroDoPedido({ tipo, valor: valor.trim() === "" ? "" : numeroDoValor(valor) });
-    if (e) { setErro(e); return; }
-    setOcupado(true); setErro("");
+    if (!erros.validar(erroDoValor())) return;
+    setOcupado(true);
     const r = await postar(url(tabelaId), corpo(true));
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível calcular a prévia. Tente de novo."); return; }
+    if (!r.ok) { erros.erroDaApi(r.d, "Não foi possível calcular a prévia. Tente de novo."); return; }
     setPrevia(r.d.linhas);
   }
   async function aplicar() {
-    if (motivo.trim().length < MOTIVO_MIN) { setErro(`Informe o motivo do reajuste (ao menos ${MOTIVO_MIN} caracteres).`); return; }
-    setOcupado(true); setErro("");
+    if (!erros.validar({
+      ...erroDoValor(),
+      ...(motivo.trim().length < MOTIVO_MIN && { motivo: `Informe o motivo do reajuste (ao menos ${MOTIVO_MIN} caracteres).` }),
+    })) return;
+    setOcupado(true);
     const r = await postar(url(tabelaId), corpo(false));
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível aplicar o reajuste. Tente de novo."); return; }
+    if (!r.ok) { erros.erroDaApi(r.d, "Não foi possível aplicar o reajuste. Tente de novo."); return; }
     toast(textoAplicado(Array.isArray(r.d?.linhas) ? r.d.linhas.length : previa?.length ?? 0));
     setValor(""); setMotivo(""); setPrevia(null);
     onAplicado();
   }
-  const fechar = () => { setPrevia(null); setErro(""); onFechar(); };
+  const fechar = () => { setPrevia(null); erros.limparTudo(); onFechar(); };
 
   return (
     <Modal aberto={aberto} onFechar={fechar} titulo="Reajustar preços" tamanho="lg">
-      <div className="space-y-4" data-modal-reajuste>
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-4" data-modal-reajuste>
         <p className="text-sm text-ink-muted" data-abrangencia>
           {itemIds.length ? `${itemIds.length} ${itemIds.length > 1 ? "itens selecionados" : "item selecionado"}.` : "Todos os itens da tabela."}
         </p>
-        <Erro texto={erro} />
+        <ResumoDeErros />
         <FormGrid cols={2}>
           <FormField label="Tipo de reajuste" dica="O reajuste vale sobre o preço atual de cada item. Item com desconto percentual passa a valor fixo com o preço novo; desfazer o reajuste devolve o desconto.">
             <Select value={tipo} onChange={(e) => mudar(() => setTipo(e.target.value as TipoReajuste))} data-tipo-reajuste>
@@ -112,12 +117,12 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
               <option value="VALOR">Valor (R$)</option>
             </Select>
           </FormField>
-          <FormField label={tipo === "PERCENTUAL" ? "Percentual (%)" : "Valor (R$)"} required dica="Positivo aumenta, negativo reduz. Arredonda em centavos.">
+          <FormField label={tipo === "PERCENTUAL" ? "Percentual (%)" : "Valor (R$)"} name="valor" valor={tipo} required dica="Positivo aumenta, negativo reduz. Arredonda em centavos.">
             {/* Texto com vírgula (pt-BR), não type=number: "8,5" e o sinal de menos passam */}
             <Input inputMode="text" autoComplete="off" value={valor} onChange={(e) => { const v = e.target.value.replace(/[^\d.,-]/g, ""); mudar(() => setValor(v)); }} placeholder={tipo === "PERCENTUAL" ? "Ex.: 8,5" : "Ex.: 10,00"} data-valor-reajuste />
           </FormField>
         </FormGrid>
-        <FormField label="Motivo" required>
+        <FormField label="Motivo" name="motivo" required>
           <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_MAX} placeholder="Ex.: reajuste anual do contrato (IPCA)" data-motivo-reajuste />
         </FormField>
 
@@ -135,6 +140,7 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
             : <Button type="button" loading={ocupado} onClick={verPrevia} data-ver-previa>Ver prévia</Button>}
         </div>
       </div>
+      </ErrosDoFormulario>
     </Modal>
   );
 }

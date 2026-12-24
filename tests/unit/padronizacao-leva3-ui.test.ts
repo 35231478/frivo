@@ -326,7 +326,8 @@ describe("Checklists de veículo", () => {
     await clicar($("[data-novo-modelo]"));
     const g = gaveta()!;
     await clicar($("[data-salvar-modelo]", g));
-    expect(txt($("[data-erro-modelo]", g))).toBe("Informe o nome do modelo.");
+    // tudo o que falta de uma vez, cada erro no seu campo
+    expect($$("[data-erro-campo]", g).map(txt)).toEqual(["Informe o nome do modelo.", "Informe a categoria.", "Informe o item."]);
     await digitar($("[data-nome-modelo]", g), "Checklist mensal");
     await digitar($("[aria-label='Categoria do item 1']", g), "Pneus");
     await digitar($("[aria-label='Descrição do item 1']", g), "Calibragem");
