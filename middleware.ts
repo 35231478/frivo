@@ -61,6 +61,7 @@ const rotasPublicas = [
   "/r/",             // link curto do relatório ao cliente (código aleatório; cancelado = 404)
   "/api/publico/",
   "/boleto/",        // a página do boleto que o cliente abre (link assinado; a barra final não libera outra rota)
+  "/avisos/",        // "Parar de receber" do rodapé dos e-mails (link assinado; a barra final não libera outra rota)
   "/art/",           // link da renovação da ART que o RT abre (a barra final não libera "/arts", do escritório)
   "/admissao/",      // link da admissão digital (a barra final não libera "/admissoes", do RH)
   "/documentacao/",  // link da documentação da equipe, que o cliente abre (não libera "/documentacao-equipe", da empresa)
