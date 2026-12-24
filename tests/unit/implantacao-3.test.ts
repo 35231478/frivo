@@ -338,12 +338,12 @@ describe("tela: assistente das planilhas novas", () => {
     expect($("[data-acao='baixar-cadastrados']")!.textContent).toMatch(/Baixar o estoque atual/);
     expect($("[data-dica-exportar]")).toBeNull(); // não há "Baixar planilha" na lista para indicar
     await escolherArquivo();
-    expect($$("[data-ligacao]").map((s) => s.dataset.ligacao)).toEqual(["codigo", "produto", "quantidade", "custo_unitario", "sku"]);
+    expect($$("[data-ligacao]").map((s) => s.dataset.ligacao)).toEqual(["codigo", "produto", "quantidade", "custo_unitario", "sku", "estoque_reservado"]);
     act(() => root?.unmount()); caixa.remove(); document.body.innerHTML = "";
 
     await abrirImportacao("estoque", montarPermissoes({ estoque: ["gerenciar"] }));
     await escolherArquivo();
-    expect($$("[data-ligacao]").map((s) => s.dataset.ligacao)).toEqual(["codigo", "produto", "quantidade", "sku"]);
+    expect($$("[data-ligacao]").map((s) => s.dataset.ligacao)).toEqual(["codigo", "produto", "quantidade", "sku", "estoque_reservado"]);
     expect($("[data-importacao='estoque']")!.textContent).not.toContain("custo_unitario");
     act(() => root?.unmount()); caixa.remove(); document.body.innerHTML = "";
 
