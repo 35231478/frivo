@@ -40,12 +40,14 @@ describe("editar a venda aprovada", () => {
 describe("ações da lista", () => {
   const linha = (x: Partial<LinhaNegociacao>): LinhaNegociacao => ({ id: "o1", codigo: "ORC-1", tokenPublico: "t", status: "RASCUNHO", etapa: "RASCUNHO", venda: false, proposta: false, ...x });
   const P = { editar: true, aprovar: true };
-  it("Editar: rascunho e venda aprovada abrem; os outros dizem o caminho", () => {
+  it("Editar: rascunho, já enviado e venda aprovada abrem; os outros dizem o caminho", () => {
     expect(motivoEditarNaLista(linha({}), P)).toBeNull();
     expect(motivoEditarNaLista(linha({ etapa: "APROVADO", venda: true }), P)).toBeNull();
     expect(motivoEditarNaLista(linha({ etapa: "APROVADO", venda: true }), { ...P, aprovar: false })).toContain("Aprovar");
     expect(motivoEditarNaLista(linha({ etapa: "APROVADO" }), P)).toContain("Criar venda");
-    expect(motivoEditarNaLista(linha({ etapa: "ENVIADO" }), P)).toContain("Reabrir");
+    for (const etapa of ["ENVIADO", "VISUALIZADO", "EXPIRADO", "RECUSADO"] as const) expect(motivoEditarNaLista(linha({ etapa }), P), etapa).toBeNull();
+    expect(motivoEditarNaLista(linha({ etapa: "CANCELADO" }), P)).toContain("Reabrir");
+    expect(motivoEditarNaLista(linha({ etapa: "CONVERTIDO" }), P)).toContain("contrato");
     expect(motivoEditarNaLista(linha({}), { ...P, editar: false })).toContain("permissão");
   });
   it("Criar venda: do rascunho e do aprovado; o enviado espera a aprovação e a proposta vira contrato", () => {

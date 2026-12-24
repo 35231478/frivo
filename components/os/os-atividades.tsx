@@ -361,7 +361,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           <Input type="number" value={form.duracaoMin} onChange={(e) => setForm((f) => ({ ...f, duracaoMin: e.target.value }))} placeholder="120" />
         </FormField>
       </FormGrid>
-      <FormField label="Observação">
+      <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
         <Textarea value={form.observacao} onChange={(e) => setForm((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
       </FormField>
       {erroForm && <ErroModal texto={erroForm} />}
@@ -609,7 +609,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               <Input type="number" value={formEdicao.duracaoMin} onChange={(e) => setFormEdicao((f) => ({ ...f, duracaoMin: e.target.value }))} />
             </FormField>
           </FormGrid>
-          <FormField label="Observação">
+          <FormField label="Observação" dica="Aparece no relatório que o cliente recebe.">
             <Textarea value={formEdicao.observacao} onChange={(e) => setFormEdicao((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
           </FormField>
           {erroModal && <ErroModal texto={erroModal} />}

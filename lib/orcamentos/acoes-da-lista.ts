@@ -1,4 +1,5 @@
 /** Regras das ações da linha na lista de Orçamentos e vendas (puras: a tela mostra o motivo, o servidor confere de novo) */
+import { editaReabrindo } from "@/lib/orcamentos/reabrir";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
 
 export interface LinhaNegociacao {
@@ -15,9 +16,9 @@ const SEM_EDITAR = "Sem permissão para editar orçamentos.";
 /** Por que o Editar não abre (null = abre). A venda com nota ou recebimento abre e diz o motivo na própria tela */
 export function motivoEditarNaLista(l: LinhaNegociacao, p: Pode): string | null {
   if (!p.editar) return SEM_EDITAR;
-  if (l.etapa === "RASCUNHO") return null;
+  if (l.etapa === "RASCUNHO" || editaReabrindo(l.etapa)) return null;
   if (l.etapa === "APROVADO") return !l.venda ? "Orçamento aprovado: use Criar venda ou Clonar." : p.aprovar ? null : "Editar a venda aprovada pede a permissão Orçamentos › Aprovar.";
-  return "Só o rascunho e a venda aprovada se editam. Abra o registro e use Reabrir.";
+  return l.etapa === "CONVERTIDO" ? "Convertido em contrato: a edição é no contrato." : "Orçamento cancelado: abra o registro e use Reabrir.";
 }
 
 /** Por que o orçamento ainda não vira venda (null = vira): o rascunho e o aprovado abrem na venda, já preenchidos */

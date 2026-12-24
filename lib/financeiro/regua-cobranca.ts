@@ -60,7 +60,7 @@ export const MSG_REGUA = {
   titulo: "Régua de cobrança",
   descricao: "Lembretes automáticos antes e depois do vencimento de cada parcela",
   emailDesligado: "O e-mail da régua está desligado",
-  dica: "Ligada, todo dia de manhã o Frivo manda por e-mail os lembretes das parcelas em aberto nos dias escolhidos. O WhatsApp da régua liga à parte, com os mesmos dias. Cada lembrete sai uma vez só por canal e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
+  dica: "Ligada, de segunda a sábado, pela manhã, o Frivo manda por e-mail os lembretes das parcelas em aberto nos dias escolhidos. O WhatsApp da régua liga à parte, com os mesmos dias. Cada lembrete sai uma vez só por canal e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
   diasInvalidos: `Escolha de 1 a ${MAX_ETAPAS} dias, entre ${-DIA_MIN} dias antes e ${DIA_MAX} dias depois do vencimento, sem repetir.`,
   maxInvalido: `O limite de lembretes por parcela vai de 1 a ${MAX_ENVIOS_LIMITE}.`,
   limiteMenorQueEtapas: "O limite é menor que o número de dias da régua: as últimas etapas não vão sair.",
@@ -167,6 +167,19 @@ export function decidirLembrete(p: { regua: readonly number[]; maxEnvios: number
   if (p.enviadas.includes(etapa)) return { motivo: "JA_ENVIADA", etapa };
   if (p.enviadas.length >= p.maxEnvios) return { motivo: "LIMITE", etapa };
   return { etapa };
+}
+
+/**
+ * A mesma decisão com a régua parada no domingo (lib/mensagens/horario). `diaSemana`: 0 = domingo … 6 = sábado.
+ *  - sábado, parcela que vence no domingo: sai o lembrete do dia do vencimento (o texto diz "amanhã"), menos quando a
+ *    régua já tem a etapa de um dia antes;
+ *  - passado o domingo, o lembrete do dia não sai mais: quem paga na segunda não recebe "em atraso".
+ */
+export function decidirSemDomingo(p: Parameters<typeof decidirLembrete>[0] & { diaSemana: number }): ReturnType<typeof decidirLembrete> {
+  const venceNoDomingo = (((p.diaSemana - p.atraso) % 7) + 7) % 7 === 0;
+  if (venceNoDomingo && p.atraso === -1 && p.regua.includes(0) && !p.regua.includes(-1)) return decidirLembrete({ ...p, atraso: 0 });
+  const d = decidirLembrete(p);
+  return venceNoDomingo && p.atraso > 0 && d.etapa === 0 ? { motivo: "FORA_DA_ETAPA" } : d;
 }
 
 /**

@@ -30,8 +30,8 @@ export function CabecalhoColaborador({ id, nome, ativo, dataDemissao, motivoDemi
   const demitido = !!dataDemissao;
 
   return (
-    <header className="flex items-start justify-between mb-6 gap-4 flex-wrap" data-cabecalho-colaborador>
-      <div className="flex items-start gap-3 min-w-0">
+    <header className="flex items-start justify-between mb-6 gap-x-3 gap-y-3 flex-wrap" data-cabecalho-colaborador>
+      <div className="flex items-start gap-3 min-w-0 flex-1">
         {!painel && (
           <Link href="/colaboradores" aria-label="Voltar" data-voltar className="mt-1 p-2 rounded-lg text-ink-muted hover:text-acento hover:bg-white transition-colors">
             <ChevronLeft className="w-5 h-5" />
@@ -50,7 +50,8 @@ export function CabecalhoColaborador({ id, nome, ativo, dataDemissao, motivoDemi
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2 flex-wrap" data-acoes-colaborador-topo>
+      {/* No celular as ações descem para a linha de baixo e o X continua no alto, à direita */}
+      <div className="flex items-center gap-2 flex-wrap order-3 w-full sm:order-2 sm:w-auto" data-acoes-colaborador-topo>
         <InativarRegistro url={`/api/tecnicos/${id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={ativo} nome={nome} entidade="colaborador"
           className="min-h-[44px]"
           {...(demitido && { rotuloReativar: "Readmitir", textoReativar: "Reativar um demitido é readmitir: a data e o motivo da demissão saem, e ele volta às listas e aos seletores.", avisoConcluido: "Colaborador readmitido." })} />
@@ -61,13 +62,13 @@ export function CabecalhoColaborador({ id, nome, ativo, dataDemissao, motivoDemi
           </button>
         )}
         <ExcluirRegistro tipo="colaborador" id={id} nome={nome} variante="botao" voltarPara="/colaboradores" />
-        {painel && (
-          <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-colaborador
-            className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
-            <X className="w-5 h-5" aria-hidden />
-          </button>
-        )}
       </div>
+      {painel && (
+        <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-colaborador
+          className="order-2 sm:order-3 shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+          <X className="w-5 h-5" aria-hidden />
+        </button>
+      )}
       <DemitirColaborador id={id} nome={nome} aberto={demitindo} onFechar={() => setDemitindo(false)} />
     </header>
   );

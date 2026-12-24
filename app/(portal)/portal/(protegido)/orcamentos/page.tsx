@@ -52,7 +52,7 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
       <PortalTitulo titulo="Orçamentos" acoes={<FiltroLocalPortal locais={locais} valor={local ?? ""} />} />
       {total === 0 ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-orcamentos-vazio>
-          {local ? <SemResultado frase="Nenhum orçamento neste local." /> : <PrimeiraVez icone={FileText} frase="Nenhum orçamento." />}
+          {local ? <SemResultado frase="Nenhum orçamento neste local." /> : <PrimeiraVez icone={FileText} frase="Nenhum orçamento." texto="O orçamento enviado aparece aqui, para aprovar ou recusar." />}
         </div>
       ) : GRUPOS_HISTORICO.filter((g) => grupos[g.id].length > 0).map((g) => (
         <PortalSecao key={g.id} titulo={g.titulo} apoio={grupos[g.id].length} corpo="lista" data-grupo-orcamentos={g.id}>

@@ -26,6 +26,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ORIGEM = "https://app.exemplo.com";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const portal = vi.hoisted(() => ({ sessao: null as any }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => portal.sessao) }));
@@ -71,14 +73,14 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
    * Uma OS em andamento, com a atividade do técnico t1 e o equipamento já atendido (falta só concluir).
    * `extra`: campos da OS; `atividades`: outras atividades da mesma OS.
    */
-  async function os(extra: Record<string, unknown> = {}, atividades: { status?: string; tecnicoId?: string | null }[] = [{}]) {
+  async function os(extra: Record<string, unknown> = {}, atividades: { status?: string; tecnicoId?: string | null; concluidaEm?: Date }[] = [{}]) {
     const id = `os${++n}`;
     const { empresaId = "e1", clienteId = "c1", ...resto } = extra as { empresaId?: string; clienteId?: string };
     await prisma.ordemServico.create({ data: { id, empresaId, numero: `OS-${1000 + n}`, clienteId, criadoPorId: empresaId === "e1" ? "uA" : "uB", descricao: "Manutenção preventiva dos splits", status: "EM_ANDAMENTO", ...resto } });
     const ids: string[] = [];
     for (const [i, a] of atividades.entries()) {
       const aid = `${id}a${i + 1}`; ids.push(aid);
-      await prisma.atividadeOs.create({ data: { id: aid, empresaId, ordemServicoId: id, titulo: "Manutenção Preventiva", tipoOsId: empresaId === "e1" ? "toPrev" : null, tecnicoId: a.tecnicoId === undefined ? "t1" : a.tecnicoId, status: a.status ?? "EM_ANDAMENTO" } });
+      await prisma.atividadeOs.create({ data: { id: aid, empresaId, ordemServicoId: id, titulo: "Manutenção Preventiva", tipoOsId: empresaId === "e1" ? "toPrev" : null, tecnicoId: a.tecnicoId === undefined ? "t1" : a.tecnicoId, status: a.status ?? "EM_ANDAMENTO", concluidaEm: a.concluidaEm } });
       if (empresaId === "e1") await prisma.atividadeEquipamento.create({ data: { atividadeId: aid, equipamentoId: "q1", feito: true, feitoEm: new Date() } });
     }
     return { id, a: ids[0], atividades: ids };
@@ -206,6 +208,21 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
     expect(resend.enviados).toHaveLength(1);
   });
 
+  it("OS com três atividades: um relatório por contato, não um por atividade; atividade nova depois de reabrir manda de novo", async () => {
+    await modo("AUTOMATICO");
+    const x = await os({}, [{ status: "CONCLUIDA", concluidaEm: new Date(Date.now() - 60_000) }, { status: "CONCLUIDA", concluidaEm: new Date(Date.now() - 30_000) }, { status: "CONCLUIDA" }]);
+    const situar = (status: string) => chamar("ordens/[id]", "PUT", { id: x.id }, { status });
+    expect((await situar("CONCLUIDA")).status).toBe(200);
+    expect(resend.enviados).toHaveLength(1);
+    // Reabrir e concluir sem atividade nova: nada de novo para o cliente
+    await situar("EM_ANDAMENTO"); await situar("CONCLUIDA");
+    expect(resend.enviados).toHaveLength(1);
+    await situar("EM_ANDAMENTO");
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: x.id, titulo: "Retorno", tecnicoId: "t1", status: "CONCLUIDA", concluidaEm: new Date(Date.now() + 1000) } });
+    await situar("CONCLUIDA");
+    expect(resend.enviados).toHaveLength(2);
+  });
+
   it("as duas ligadas (chave antiga e Automático): um e-mail por contato por atividade, sem duplicar", async () => {
     await chaveAntiga();
     await modo("AUTOMATICO");
@@ -272,7 +289,7 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
       expect(resend.enviados[1].html).toMatch(/Seu Jorge, a OS-\d+ terminou\./);
       await gravar({ ativo: false });
       await concluida();
-      expect(resend.enviados[2].subject).toBe("Relatório de serviço · Clima Total");
+      expect(resend.enviados[2].subject).toMatch(/^Relatório de serviço da OS\S+ · Clima Total$/);
     } finally { await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: "OS_CONCLUIDA" } }); }
   });
 

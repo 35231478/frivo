@@ -17,25 +17,30 @@ import { caixaNome, caixaEndereco, caixaEmail } from "@/lib/texto/zod";
  * própria (lib/alertas via /api/alertas).
  */
 
+/** Tetos do pedido público: sobram para quem calcula de verdade; o pedido desmedido não vira cadastro */
+export const AMBIENTES_MAX_LEAD = 50;
+const texto = (max: number) => z.string().max(max, `Texto longo: até ${max} caracteres.`);
+const numero = z.number().nonnegative().max(100_000_000, "Valor acima do limite.");
+
 export const ambienteLeadSchema = z.object({
-  nome: z.string().min(1),
-  areaM2: z.number().nonnegative(),
-  btuCalculado: z.number().nonnegative(),
-  btuRecomendado: z.number().nonnegative(),
-  tipoEquipamento: z.string().min(1),
-  justificativa: z.string().default(""),
+  nome: texto(120).min(1),
+  areaM2: numero,
+  btuCalculado: numero,
+  btuRecomendado: numero,
+  tipoEquipamento: texto(200).min(1),
+  justificativa: texto(2000).default(""),
 });
 
 export const leadSiteSchema = z.object({
-  nome: z.string().trim().min(3, "Informe o nome completo.").transform(caixaNome),
-  whatsapp: z.string().trim().min(10, "Informe um WhatsApp/telefone válido com DDD."),
-  email: z.string().trim().email("Informe um e-mail válido.").transform(caixaEmail),
-  cidade: z.string().trim().min(1, "Informe a cidade.").optional().default("").transform(caixaEndereco),
-  tipoUso: z.string().trim().min(1).default("Residencial"),
-  mensagemAdicional: z.string().trim().optional(),
-  recomendacao: z.string().trim().optional(),
-  ambientes: z.array(ambienteLeadSchema).min(1, "Calcule ao menos um ambiente."),
-  preOrcamento: z.object({ totalMin: z.number().nonnegative(), totalMax: z.number().nonnegative() }).default({ totalMin: 0, totalMax: 0 }),
+  nome: texto(200).trim().min(3, "Informe o nome completo.").transform(caixaNome),
+  whatsapp: texto(40).trim().min(10, "Informe um WhatsApp/telefone válido com DDD."),
+  email: texto(200).trim().email("Informe um e-mail válido.").transform(caixaEmail),
+  cidade: texto(120).trim().min(1, "Informe a cidade.").optional().default("").transform(caixaEndereco),
+  tipoUso: texto(80).trim().min(1).default("Residencial"),
+  mensagemAdicional: texto(5000).trim().optional(),
+  recomendacao: texto(5000).trim().optional(),
+  ambientes: z.array(ambienteLeadSchema).min(1, "Calcule ao menos um ambiente.").max(AMBIENTES_MAX_LEAD, `O pedido vai até ${AMBIENTES_MAX_LEAD} ambientes.`),
+  preOrcamento: z.object({ totalMin: numero, totalMax: numero }).default({ totalMin: 0, totalMax: 0 }),
 });
 
 export type DadosLeadSite = z.infer<typeof leadSiteSchema>;

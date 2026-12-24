@@ -28,6 +28,7 @@ import { fixarCustosDosMateriais, podeVerCusto } from "@/lib/orcamentos/estoque-
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { pode } from "@/lib/permissoes";
 import { cancelarPrevistasDoOrcamento, impactoOrcamento } from "@/lib/inativacao-server";
+import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
@@ -135,9 +136,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     return NextResponse.json(atualizado);
   }
 
-  // Edição completa: o rascunho e a venda aprovada sem nota e sem recebimento (lib/orcamentos/editar-venda-server)
+  // Edição completa: o rascunho, o já enviado ou recusado (`reabrir`: volta a Rascunho junto) e a venda aprovada sem nota e sem recebimento (lib/orcamentos/editar-venda-server)
   const aprovada = existente.status === "APROVADO";
-  if (existente.status !== "RASCUNHO" && !aprovada) {
+  const reabre = body.reabrir === true && statusReabreAoSalvar(existente.status);
+  if (existente.status !== "RASCUNHO" && !aprovada && !reabre) {
     return NextResponse.json({ erro: "Só o rascunho ou a venda aprovada se edita." }, { status: 400 });
   }
   // Refaz a cobrança: pede também a permissão de quem registra a venda
@@ -283,7 +285,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${id} FOR UPDATE`;
     const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
-    if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
+    if (agora.status !== existente.status || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
     const antes = await retratoDoOrcamento(tx, id);
     await apagarItensOrcamento(tx, id);
@@ -294,6 +296,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       data: {
         ...dados,
         codigo,
+        // O mesmo que o Reabrir: o ciclo recomeça, e a linha do tempo guarda o histórico
+        ...(reabre && { status: "RASCUNHO" as const, enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
         clienteId: data.clienteId,
         unidadeId: destino(data.unidadeId, existente.unidadeId),
         contatoClienteId: destino(data.contatoClienteId, existente.contatoClienteId),
@@ -303,6 +307,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       },
     });
     await gravarItensOrcamento(tx, id, valores);
+    if (reabre) await registrarEvento({
+      empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: session.user!.id,
+      detalhe: `${LABELS_STATUS_ORCAMENTO[existente.status] ?? existente.status} → ${LABELS_STATUS_ORCAMENTO.RASCUNHO}`,
+    }, tx);
     await registrarPreco(tx);
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
     const comCampos = await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
@@ -314,7 +322,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   if (!atualizado) {
     // Saiu de Rascunho no meio (enviado, aprovado): não há o que gravar por cima. Só outra edição: diz quem e pergunta
     const agora = await prisma.orcamento.findUnique({ where: { id }, select: { status: true } });
-    if (agora?.status !== "RASCUNHO") return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
+    if (agora?.status !== existente.status) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
     const { quem, oque } = await quemEditouOrcamento(id);
     return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
   }

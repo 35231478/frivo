@@ -1,12 +1,13 @@
 "use client";
 
 import { numeroDigitado } from "@/lib/forms/erros";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, FileText, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
@@ -59,7 +60,9 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
   const [abertos, setAbertos] = useState<ItemEdit[]>([]);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
+  const { limparTudo, definirGeral, focar } = erros;
+  const setErro = useCallback((m: string) => { definirGeral(m); if (m) focar(); }, [definirGeral, focar]);
   const [salvando, setSalvando] = useState(false);
 
   const [carregando, setCarregando] = useState(false);
@@ -179,11 +182,11 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
 
   /** `rascunho`: true = guarda sem valer; false = publica; undefined = não mexe (tabela já publicada) */
   async function salvar(rascunho?: boolean) {
-    if (!nome.trim()) { setErro("Informe o nome da tabela."); return; }
+    if (!erros.validar(nome.trim() ? {} : { nome: "Informe o nome da tabela." })) return;
     const erroRegra = erroRegraVigencia(regra);
     if (erroRegra) { setErro(erroRegra); return; }
     if (!itensOk) { setErro("Os itens da tabela não carregaram: feche e abra de novo antes de salvar."); return; }
-    setSalvando(true); setErro("");
+    setSalvando(true); limparTudo();
     // `criada`: a tabela nova já foi gravada numa tentativa em que os clientes falharam; salvar de novo edita ela
     const r = await salvarCadastro("tabelas-preco", item?.id ?? criada, {
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
@@ -193,7 +196,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       // Como a lista estava ao abrir: o preço que outra pessoa mudou enquanto isso continua (lib/precos/juntar-itens)
       ...(item && { itensAntes: abertos.map(paraGravar) }),
     });
-    if (!r.ok) { setSalvando(false); setErro(r.erro); return; }
+    if (!r.ok) { setSalvando(false); erros.erroDaApi(r); return; }
     // Os clientes depois da tabela (a tabela nova só tem id agora). Falhou: a tabela ficou salva e o editor
     // continua aberto com a lista, para tentar de novo
     if (podeEditarClientes && clientesOk && (mudouClientes || (!item && clientes.length))) {
@@ -232,14 +235,15 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
         )}
       </>}
     >
-      <div className="space-y-4">
-        {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-4">
+        <ResumoDeErros />
         {item && item.rascunho === true && item.ativo !== false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-aviso-rascunho>Rascunho: a tabela ainda não vale para os clientes e contratos ligados. Ative quando estiver pronta.</p>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam os preços do catálogo até ela ser reativada.</p>}
 
         <SecaoRecolhivel titulo="Identificação">
           <div className="space-y-4">
-            <FormField label="Nome da tabela de preços" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Varejo" maxLength={120} /></FormField>
+            <FormField label="Nome da tabela de preços" name="nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Varejo" maxLength={120} /></FormField>
             <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
           </div>
         </SecaoRecolhivel>
@@ -269,6 +273,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
           />
         </SecaoRecolhivel>
       </div>
+      </ErrosDoFormulario>
       {podeReajustar && item && (
         <ModalReajuste aberto={reajustando} tabelaId={item.id} itemIds={idsReajuste} onFechar={() => setReajustando(false)} onAplicado={() => { setSelReajuste(new Set()); aposReajuste(); }} />
       )}
