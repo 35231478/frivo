@@ -72,7 +72,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               {p.classe ? ROTULO_CLASSE[p.classe] : "Produtos"}
-              <Dica rotulo="Como a curva é feita" texto={AJUDA_ABC} />
+              <Dica rotulo="Como a curva é feita" texto={`${AJUDA_ABC} ${AJUDA_VALOR_ESTOQUE}`} />
             </h2>
             <span className="text-xs text-ink-muted">{linhas.length} {linhas.length === 1 ? "produto" : "produtos"}</span>
           </div>
@@ -93,7 +93,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                   <th className={th}>Valor consumido</th>
                   {abc && <th className={th}>% do consumo</th>}
                   {abc && <th className={th}>% acumulado</th>}
-                  <th className={th}><span className="inline-flex items-center gap-1">Valor em estoque <Dica rotulo="O valor em estoque" texto={AJUDA_VALOR_ESTOQUE} /></span></th>
+                  <th className={th}>Valor em estoque</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">

@@ -32,7 +32,7 @@ export const URL_GIRO = "/estoque/relatorios/giro-abc";
 export const API_GIRO = "/api/estoque/relatorios/giro-abc";
 export const AJUDA_GIRO =
   "Consumo: as saídas e as separações para a OS, menos as devoluções. Estoque médio: a média do saldo de cada dia do período. Giro: consumo ÷ estoque médio.";
-export const AJUDA_VALOR_ESTOQUE = "O disponível mais o separado para OS, pelo custo médio.";
+export const AJUDA_VALOR_ESTOQUE = "Valor em estoque: o disponível mais o separado para OS, pelo custo médio.";
 export const AJUDA_ENTRADAS = "O que entrou no período, menos o que voltou ao fornecedor.";
 export const AJUDA_ABC =
   "Os produtos com consumo, do maior valor consumido (consumo × custo médio) ao menor: A até 80% do valor acumulado, B até 95%, C o resto.";
