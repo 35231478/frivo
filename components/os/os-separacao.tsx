@@ -212,7 +212,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
               <li key={m.id} data-material-estado={m.id} data-situacao-material={sit} data-pendente-devolucao={sobra > 0 ? sobra : undefined} className={cn("px-3 py-2 text-sm sm:flex sm:flex-wrap sm:items-center sm:gap-3", aMais && "bg-atencao-claro/40")}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink truncate">{m.descricao}</p>
-                  {origemDoMaterial(m) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m)}</p>}
+                  {origemDoMaterial(m.item, m.kitNome, m.descricao) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m.item, m.kitNome, m.descricao)}</p>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 shrink-0">
                   {temEstoque ? (

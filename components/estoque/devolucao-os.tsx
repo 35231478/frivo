@@ -64,7 +64,7 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           ) : <span className="mt-1 h-4 w-4" />}
           <div className="min-w-0">
             <p className="font-semibold text-ink">{m.descricao}</p>
-            {origemDoMaterial(m) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m)}</p>}
+            {origemDoMaterial(m.item, m.kitNome, m.descricao) && <p className="text-xs text-ink-subtle truncate" data-origem-material>{origemDoMaterial(m.item, m.kitNome, m.descricao)}</p>}
           </div>
         </div>
         <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 text-sm", celular ? "pl-7" : "shrink-0 sm:justify-end")}>

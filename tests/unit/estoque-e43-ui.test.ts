@@ -141,9 +141,9 @@ describe("E4.3 — o vazio da separação", () => {
   });
   it("produto lançado sozinho: o nome não aparece duas vezes; kit e serviço, sim", async () => {
     const { origemDoMaterial } = await import("@/lib/estoque/separacao");
-    expect(origemDoMaterial({ descricao: "Filtro secador", item: "Filtro secador" })).toBe("");
-    expect(origemDoMaterial({ descricao: "Filtro secador", item: "Filtro secador", kitNome: "Kit 9 mil" })).toBe("Kit 9 mil");
-    expect(origemDoMaterial({ descricao: "Tubo", item: "Instalação split", kitNome: "Instalação" })).toBe("Instalação split · Kit Instalação");
+    expect(origemDoMaterial("Filtro secador", null, "Filtro secador")).toBe("");
+    expect(origemDoMaterial("Filtro secador", "Kit 9 mil", "Filtro secador")).toBe("Kit 9 mil");
+    expect(origemDoMaterial("Instalação split", "Instalação", "Tubo")).toBe("Instalação split · Kit Instalação");
   });
 });
 
