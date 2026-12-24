@@ -149,10 +149,10 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
     };
   }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido */
+  /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido, se não veio com o dela */
   const aoMudar = (lista: T[]) => {
     const conhecidas = new Set(todas.map((l) => l.id));
-    salvar(ativo ? lista.map((l) => (conhecidas.has(l.id) ? l : { ...l, ...ctx.destino })) : lista);
+    salvar(ativo ? lista.map((l) => (conhecidas.has(l.id) || l.pavimento ? l : { ...l, ...ctx.destino })) : lista);
   };
   return { linhas, aoMudar, ctx };
 }

@@ -1,17 +1,20 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { ColarPlanilha } from "@/components/orcamento/colar-planilha";
+import type { ItemColado } from "@/lib/orcamentos/colar-itens";
 import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
-import { useState, useRef, useEffect, useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useState, useRef, useEffect, useId, useMemo, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
+import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { memo } from "react";
 import { numeroDigitado } from "@/lib/forms/erros";
-import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
@@ -399,7 +402,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     focar.current = { id, campo: descricao ? "unitario" : "descricao" };
     onChange([...itens, { id, descricao, quantidade: 1, valorUnitario: 0, ...(comGrupo && { grupo: "SERVICO" as const }) }]);
   }
-  function adicionarDoCatalogo(c: CatalogoItem) {
+  /** A linha que o item do cadastro vira, com o preço da tabela do cliente quando há */
+  function doCadastro(c: CatalogoItem): ItemTabela {
     const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
     const tItem = tabela?.itens[c.id];
     let valorUnitario = padrao;
@@ -413,7 +417,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       bloqueado = !podeAlterarPrecoTabela;
       origemPreco = "contrato";
     }
-    const novo: ItemTabela = {
+    return {
       id: novoId(),
       catalogoId: c.id,
       descricao: descricaoDoCatalogo(c.nome, c.descricao),
@@ -425,8 +429,36 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       ...(tItem ? { valorTabela: tItem.valorFinal } : {}),
       ...(c.grupo && { grupo: c.grupo }),
     };
+  }
+  function adicionarDoCatalogo(c: CatalogoItem) {
+    const novo = doCadastro(c);
     onChange([...itens, novo]);
     onAdicionadoDoCatalogo?.(novo, c);
+  }
+
+  // Colar de planilha: null = fechado; o texto = o que foi colado na busca
+  const [colando, setColando] = useState<string | null>(null);
+  const cadastroVisivel = useMemo(() => { const v = catalogoDoCliente(catalogo, tabelaDoClienteId ?? tabela?.id ?? null, tabela?.itens); return [...v.daTabela, ...v.geral]; }, [catalogo, tabela, tabelaDoClienteId]);
+  /** O preço da planilha vale; o travado pela tabela do cliente, não. Sem preço na planilha, o do cadastro */
+  function linhaColada(i: ItemColado): ItemTabela {
+    const c = i.cadastroId ? cadastroVisivel.find((x) => x.id === i.cadastroId) : undefined;
+    const base: ItemTabela = c ? doCadastro(c) : { id: novoId(), descricao: i.descricao, quantidade: 1, valorUnitario: 0, grupo: i.tipo };
+    const doTexto = i.valorUnitario !== null && !base.bloqueado;
+    return {
+      ...base, quantidade: i.quantidade, observacao: i.observacao, pavimento: i.pavimento, ambiente: i.ambiente,
+      ...(c && semAcento(c.nome) !== semAcento(i.descricao) && { descricao: i.descricao }),
+      ...(doTexto && { valorUnitario: i.valorUnitario!, valorTotal: i.valorTotal ?? undefined }),
+    };
+  }
+  function adicionarColados(lista: { linha: ItemTabela; item: ItemColado }[]) {
+    setColando(null);
+    onChange([...itens, ...lista.map((x) => x.linha)]);
+    // Os materiais padrão entram com o serviço sem preço na planilha; com preço, o da planilha já é o fechado
+    for (const { linha, item } of lista) {
+      const c = item.valorUnitario === null && linha.catalogoId ? cadastroVisivel.find((x) => x.id === linha.catalogoId) : undefined;
+      if (c) onAdicionadoDoCatalogo?.(linha, c);
+    }
+    toast(lista.length === 1 ? "1 item adicionado." : `${lista.length} itens adicionados.`);
   }
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
@@ -623,8 +655,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
       {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
       <DestinoDoItem />
-      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
-        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
+      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-5xl")}>
+        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} onColar={comGrupo ? setColando : undefined} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
           onClick={() => adicionarLivre()}
@@ -632,8 +664,15 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         >
           <Plus className="w-4 h-4" /> Linha em branco
         </button>
+        {comGrupo && (
+          <button type="button" onClick={() => setColando("")} data-colar-de-planilha
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-700 max-sm:min-h-11">
+            <ClipboardPaste className="w-4 h-4" aria-hidden /> Colar de planilha
+          </button>
+        )}
         <AdicionarPavimento />
       </div>
+      {colando !== null && <ColarPlanilha inicial={colando} cadastro={cadastroVisivel} linhaDe={linhaColada} totalDe={totalLinha} onAdicionar={adicionarColados} onFechar={() => setColando(null)} />}
       {erroLista && <p id={`${idErro}-lista`} className="text-xs text-atrasado-texto font-medium" data-erro-campo>{erroLista}</p>}
       </div>
     </div>
@@ -644,6 +683,7 @@ function BuscaCatalogo({
   catalogo,
   onSelect,
   onLivre,
+  onColar,
   placeholder,
   tabela,
   tabelaDoClienteId,
@@ -654,6 +694,8 @@ function BuscaCatalogo({
   onSelect: (c: CatalogoItem) => void;
   /** O que não está no cadastro entra como linha comum, com o texto já digitado */
   onLivre: (descricao: string) => void;
+  /** Linhas de planilha coladas na busca */
+  onColar?: (texto: string) => void;
   placeholder: string;
   tabela?: TabelaPrecoCliente | null;
   tabelaDoClienteId: string | null;
@@ -706,6 +748,7 @@ function BuscaCatalogo({
           // Com erro, o foco que o salvar põe aqui não abre a lista: ela cobria a mensagem. O toque e a digitação abrem
           onFocus={() => { if (!erroId) setAberto(true); }}
           onClick={() => setAberto(true)}
+          onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (onColar && /[\t\n]/.test(t.trim())) { e.preventDefault(); setAberto(false); onColar(t); } }}
           onKeyDown={(e) => {
             // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
             if (e.key === "Enter") {
