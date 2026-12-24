@@ -180,9 +180,10 @@ export function planilhaDaTabela(r: RelatorioTabela, geradoEm: string): Buffer {
       nome: nomeDaAba(s.titulo),
       linhas: linhasDaPlanilha(s),
       larguras: s.colunas.map((c, i) => c.largura ?? (i === 0 ? 44 : 16)),
-      // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF
+      // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF; o dia na coluna de texto vai como data
       formatos: s.colunas.map((c) => {
-        const codigo = c.tipo && c.tipo !== "texto" ? codigoDaPlanilha(c.tipo, c.formato) : null;
+        if (!c.tipo || c.tipo === "texto") return "data";
+        const codigo = codigoDaPlanilha(c.tipo, c.formato);
         return codigo ? { codigo } : c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined;
       }),
     })),

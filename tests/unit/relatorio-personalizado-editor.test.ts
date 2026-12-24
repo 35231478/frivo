@@ -105,7 +105,7 @@ describe("o Formatar", () => {
     expect(linhasDoCsv(t)[1][1]).toBe("1234,56");
     const xlsx = planilhaDaTabela(t, "hoje").toString("latin1");
     expect(xlsx).toContain('formatCode="&quot;R$ &quot;#,##0;-&quot;R$ &quot;#,##0"');
-    expect(xlsx).toContain('<c r="B2" s="4"><v>1234.56</v></c>');
+    expect(xlsx).toContain('<c r="B2" s="6"><v>1234.56</v></c>');
     expect((await PDFDocument.load((await desenharTabela({ relatorio: t, empresa: { nome: "Empresa", cnpj: "" } as any, geradoEm: "hoje" })).pdf)).getPageCount()).toBe(1);
   });
 

@@ -100,7 +100,6 @@ export const dataBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.
 
 /** O Exportar: o resumo por etapa (com a taxa de aprovação) e os orçamentos */
 export function tabelaSituacaoOrcamentos(s: SituacaoOrcamentos, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
-  const taxa = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
   return {
     titulo: TITULO_SITUACAO_ORCAMENTOS,
     filtros: [
@@ -119,10 +118,10 @@ export function tabelaSituacaoOrcamentos(s: SituacaoOrcamentos, o: { rotuloPerio
       },
       {
         titulo: "Taxa de aprovação",
-        colunas: [{ titulo: "Taxa de aprovação", largura: 24 }, { titulo: "Aprovados e convertidos", largura: 24 }],
+        colunas: [{ titulo: "Taxa de aprovação", largura: 24 }, { titulo: "Aprovados e convertidos", largura: 24, tipo: "percentual" }],
         linhas: [
-          { celulas: ["Em quantidade", taxa(s.aprovacao.quantidade)] },
-          { celulas: ["Em valor", taxa(s.aprovacao.valor)] },
+          { celulas: ["Em quantidade", s.aprovacao.quantidade] },
+          { celulas: ["Em valor", s.aprovacao.valor] },
         ],
       },
       {
