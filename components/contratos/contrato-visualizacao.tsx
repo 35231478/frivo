@@ -49,6 +49,8 @@ import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { ProximoVencimento } from "@/components/contratos/proximo-vencimento";
+import { type VencimentosDoContrato } from "@/lib/contratos/proximo-vencimento";
 
 type Data = Date | string;
 
@@ -108,6 +110,8 @@ export interface ContratoVisualizacaoProps {
   /** Os equipamentos dos locais passam de `limiteEquipamentos`: o "Ver todos" leva à lista filtrada */
   limiteEquipamentos: number;
   /** As cobranças (contas a receber) do contrato: null = a pessoa não vê o financeiro (os valores nem saem do servidor) */
+  /** O próximo vencimento e as vencidas, pela regra da lista; null = não vê as cobranças */
+  vencimentos?: VencimentosDoContrato | null;
   cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
@@ -263,18 +267,16 @@ function Parte({ id, children }: { id: string; children: ReactNode }) {
   return <div className="space-y-8" data-secao={id}>{children}</div>;
 }
 
-function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, proximaParcela, cobrancas }: ContratoVisualizacaoProps) {
+function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, podeCancelar, vendedor, vencimentos }: ContratoVisualizacaoProps) {
   const vig = vigencia(c, diasAviso);
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const cliente = veClientes ? <Link href={`/clientes/${c.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{nomeCliente}</Link> : nomeCliente;
-  // A cobrança em aberto mais antiga, como na lista de contratos (a já faturada e não recebida também conta)
-  const proximo = cobrancas?.proximas[0]?.dataVencimento ?? proximaParcela?.vencimento ?? null;
   return (
     <Secao id="dados" titulo="Informações da venda" icone={<FileSignature className="w-3.5 h-3.5" />} colunas={4} linhas={[
       ["Cliente", cliente],
       ["Data de início", formatarData(c.dataInicio)],
       ["Dia da geração das vendas", rotuloDiaCurto(c.diaFaturamento) ?? "O dia de faturamento do cliente"],
-      ["Próximo vencimento", proximo ? <span key="prox" data-proximo-vencimento>{formatarData(proximo)}</span> : null],
+      ["Próximo vencimento", vencimentos ? <ProximoVencimento key="prox" v={vencimentos} /> : null],
       ["Situação do contrato", (
         <span key="sit" className="flex flex-wrap items-center gap-1.5 pt-0.5" data-sinais-contrato>
           <MudarStatusContrato key={c.status} contratoId={c.id} status={c.status} podeMudar={podeEditar} podeCancelar={podeCancelar} atalhoPausar />
