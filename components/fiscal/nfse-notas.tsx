@@ -455,7 +455,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                 {previa.pendencias.filter((p) => p.area !== "item").map((p, i) => (
                   <li key={i} className="flex flex-wrap items-baseline gap-x-2" data-pendencia={p.area}>
                     <span className="text-atrasado-texto">• {p.texto}</span>
-                    {p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
+                    {/* Do exterior: o cadastro está certo, e a fatura que registra a nota é esta */}
+                    {exterior && p.area === "tomador" ? null : p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
                       : p.link && <a href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></a>}
                   </li>
                 ))}
