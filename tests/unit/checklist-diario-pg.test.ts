@@ -470,6 +470,76 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     });
   });
 
+  describe("a quilometragem do painel no checklist diário", () => {
+    const leituras = () => prisma.veiculoHodometro.findMany({ orderBy: { lidoEm: "asc" }, select: { veiculoId: true, tecnicoId: true, quilometragem: true, foto: true } });
+    const kmDoVeiculo = async () => (await prisma.veiculo.findUnique({ where: { id: "v1" } })).quilometragemAtual;
+    const detalhe = async (metodo: "GET" | "PUT", id: string, corpo?: unknown) => {
+      const mod: any = await import("@/app/api/checklists/[id]/route");
+      const res = await mod[metodo](new NextRequest("http://localhost/api/checklists/x", { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo) }), { params: Promise.resolve({ id }) });
+      return { status: res.status, json: await res.json() };
+    };
+    beforeEach(async () => { await prisma.veiculo.update({ where: { id: "v1" }, data: { quilometragemAtual: 45000 } }); });
+
+    it("o SQL é aditivo, roda mais de uma vez e deixa a tabela igual à do sistema", () => {
+      const arquivo = path.join(RAIZ, "prisma/sql/2027-07-13_veiculo_hodometros.sql");
+      expect(fs.readFileSync(arquivo, "utf8").replace(/--.*$/gm, "")).not.toMatch(/\b(DROP|INSERT|UPDATE "|DELETE FROM|TRUNCATE|RENAME)\b/i);
+      const foto = () => psql(["-c", `SELECT column_name || udt_name || is_nullable FROM information_schema.columns WHERE table_schema = '${SCHEMA}' AND table_name = 'veiculo_hodometros' ORDER BY 1`,
+        "-c", `SELECT indexdef FROM pg_indexes WHERE schemaname = '${SCHEMA}' AND tablename = 'veiculo_hodometros' ORDER BY 1`,
+        "-c", `SELECT conname || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = '${SCHEMA}.veiculo_hodometros'::regclass ORDER BY 1`], SCHEMA);
+      const doPrisma = foto();
+      psql(["-c", "DROP TABLE veiculo_hodometros"], SCHEMA);
+      psql(["-f", arquivo], SCHEMA); psql(["-f", arquivo], SCHEMA);
+      expect(foto()).toBe(doPrisma);
+    });
+
+    it("grava a leitura e a foto, vira a quilometragem atual do veículo; o reenvio não duplica", async () => {
+      TECNICO();
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000 });
+      const envio = feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,KKKK" } });
+      expect((await enviar(envio)).status).toBe(200);
+      expect((await enviar(envio)).json.acao).toBe("repetido");
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45230, foto: "data:image/jpeg;base64,KKKK" }]);
+      expect(await kmDoVeiculo()).toBe(45230);
+      const r = (await resumoPorteiro("e1", "t1"))!;
+      expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null }]);
+      expect(JSON.stringify(r)).not.toContain("base64");
+    });
+
+    it("sem a quilometragem (aplicativo antigo ou painel sem leitura) o checklist entra igual e nada muda no veículo", async () => {
+      TECNICO();
+      expect((await enviar(feito())).json.acao).toBe("criar");
+      expect([await leituras(), await kmDoVeiculo()]).toEqual([[], 45000]);
+    });
+
+    it("a leitura menor entra; a de um dia anterior, enviada depois, não volta a quilometragem atual", async () => {
+      TECNICO();
+      await enviar(feito({ hodometro: { km: 44000 } }));
+      expect(await kmDoVeiculo()).toBe(44000);
+      await enviar(feito({ dia: ontem, feitoEm: new Date(Date.now() - 24 * 3_600_000).toISOString(), hodometro: { km: 43900 } }));
+      expect((await leituras()).map((l: any) => l.quilometragem)).toEqual([43900, 44000]);
+      expect(await kmDoVeiculo()).toBe(44000);
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 43900 });
+    });
+
+    it("a correção do dia troca a mesma leitura, mantém a foto e fica na trilha; o escritório vê e corrige", async () => {
+      TECNICO();
+      await enviar(feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,KKKK" } }));
+      await enviar(feito({ correcao: true, hodometro: { km: 45320 } }));
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45320, foto: "data:image/jpeg;base64,KKKK" }]);
+      expect(await kmDoVeiculo()).toBe(45320);
+      const id = (await registros())[0].checklistId;
+      GESTOR();
+      const d = await detalhe("GET", id);
+      expect(d.json.hodometro).toEqual({ quilometragem: 45320, foto: "data:image/jpeg;base64,KKKK", anterior: null });
+      expect(d.json.correcoes[0].detalhes).toContain("Quilometragem: 45.230 km → 45.320 km");
+      const r = await detalhe("PUT", id, { itens: [], quilometragem: 45300 });
+      expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45300, 45300]);
+      expect((await detalhe("PUT", id, { itens: [], quilometragem: -1 })).status).toBe(400);
+      GESTOR("e2");
+      expect([(await detalhe("GET", id)).status, (await detalhe("PUT", id, { itens: [], quilometragem: 1 })).status, await kmDoVeiculo()]).toEqual([404, 404, 45300]);
+    });
+  });
+
   describe("QA-57: usar o responsável do veículo como veículo padrão", () => {
     const usar = () => chamar("veiculos/responsavel-como-padrao", "POST");
     const padrao = async (id: string) => (await prisma.tecnico.findUnique({ where: { id }, select: { veiculoId: true } }))!.veiculoId;

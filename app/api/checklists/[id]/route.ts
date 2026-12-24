@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
 import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
+import { gravarHodometro, hodometroDoChecklist, hodometroLigado } from "@/lib/veiculos/hodometro-server";
+import { KM_MAXIMO } from "@/lib/veiculos/hodometro";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { ERRO_CHECKLIST_INATIVO, itemGeraAlerta, primeiroObrigatorioFaltando, statusPelosAlertas, type RespostaDoItem } from "@/lib/veiculos/checklist";
@@ -26,8 +28,8 @@ async function carregar(id: string, empresaId: string) {
   });
   if (!c) return null;
   // Formulários, modelo único: as respostas do modelo novo quando a cópia foi feita; senão, as de hoje
-  const itens = (await itensDosChecklistsVeiculo(empresaId, [id])).get(id) ?? [];
-  return { ...c, itens };
+  const [itens, hodometro] = await Promise.all([itensDosChecklistsVeiculo(empresaId, [id]).then((m) => m.get(id) ?? []), hodometroDoChecklist(empresaId, id)]);
+  return { ...c, itens, hodometro };
 }
 
 /** Detalhe do checklist preenchido. Ver: Veículos › visualizar. */
@@ -43,6 +45,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 const editarSchema = z.object({
   colaboradorId: z.string().nullable().optional(),
   observacaoGeral: z.string().max(5000).nullable().optional(),
+  // A leitura do hodômetro que o app mandou: o escritório corrige o número (a foto fica)
+  quilometragem: z.number().int("Quilometragem inválida.").min(0, "Quilometragem inválida.").max(KM_MAXIMO, "Quilometragem inválida.").optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),
     valor: z.string().max(5000).nullable().optional(),
@@ -107,6 +111,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     }),
   ]);
+  if (d.quilometragem !== undefined && atual.hodometro && d.quilometragem !== atual.hodometro.quilometragem && (await hodometroLigado())) {
+    await gravarHodometro(prisma, { empresaId, veiculoId: atual.veiculo.id, checklistId: id, dia: atual.criadoEm, lidoEm: atual.criadoEm, km: d.quilometragem });
+  }
   await espelharVeiculoPreenchido(prisma, empresaId, id);
   return NextResponse.json(await carregar(id, empresaId));
 }

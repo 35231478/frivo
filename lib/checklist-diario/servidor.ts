@@ -22,6 +22,8 @@ import {
   type ConfigChecklistDiario, type ConfigDiarioEditavel, type LinhaHistorico, type ResumoPorteiro, type SituacaoDiario,
 } from "@/lib/checklist-diario/regras";
 import type { EnvioDiario, RespostaEnvioDiario } from "@/lib/checklist-diario/envio";
+import { gravarHodometro, hodometroLigado, leituraAnterior } from "@/lib/veiculos/hodometro-server";
+import { textoKm } from "@/lib/veiculos/hodometro";
 import { fotosPedidasNoChecklist, pedidosFotosDoTecnico } from "@/lib/veiculos/pedido-fotos-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -53,7 +55,7 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
   const [tecnico, modelo] = await Promise.all([
     prisma.tecnico.findFirst({
       where: { id: tecnicoId, empresaId, ativo: true },
-      select: { veiculoPadrao: { select: { id: true, placa: true, modelo: true, status: true, empresaId: true } } },
+      select: { veiculoPadrao: { select: { id: true, placa: true, modelo: true, status: true, empresaId: true, quilometragemAtual: true } } },
     }),
     prisma.checklistTemplate.findFirst({
       where: { id: config.templateId, empresaId, ativo: true },
@@ -72,6 +74,13 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
   });
   const feitoRow = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
   const feito = feitoRow ? { ...feitoRow, itens: (await itensDosChecklistsVeiculo(empresaId, [feitoRow.id])).get(feitoRow.id) ?? [] } : null;
+  // O hodômetro (sem a tabela, ou com erro na leitura, o checklist segue sem pedir a quilometragem)
+  const hodometro = await (async () => {
+    if (!(await hodometroLigado())) return null;
+    const lido = feito ? await prisma.veiculoHodometro.findUnique({ where: { checklistId: feito.id }, select: { quilometragem: true, foto: true, lidoEm: true } }) : null;
+    // Corrigindo o de hoje, a anterior é a de antes dele (a atual do cadastro já é a de hoje)
+    return { lido, anterior: lido ? await leituraAnterior(empresaId, v.id, lido.lidoEm) : v.quilometragemAtual };
+  })().catch(() => null);
   // FR 4: semanal, quinzenal ou mensal — o checklist FEITO no período (antes de hoje) já libera o app até o fim dele
   const freq = config.frequencia;
   const anteriorNoPeriodo = freq !== "DIARIO" && !feito
@@ -95,7 +104,10 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     registro: registro ? { dia: hoje, situacao: registro.situacao } : null,
     frequencia: freq,
     feitoNoPeriodo: feito ? hoje : anteriorNoPeriodo ? chaveDoDia(anteriorNoPeriodo.dia) : null,
-    feitoHoje: feito ? { itens: feito.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor, temFoto: !!i.foto })), observacaoGeral: feito.observacaoGeral } : null,
+    feitoHoje: feito ? { itens: feito.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor, temFoto: !!i.foto })), observacaoGeral: feito.observacaoGeral,
+      ...(hodometro?.lido && { hodometro: { km: hodometro.lido.quilometragem, temFoto: !!hodometro.lido.foto } }),
+    } : null,
+    ...(hodometro && { hodometro: { anterior: hodometro.anterior } }),
   };
 }
 
@@ -136,13 +148,13 @@ export async function registrarEnvioDiario(
     if (decisao === "corrigir" && envio.situacao === "FEITO") {
       if (!correcaoNoPrazo(envio.dia, hojeBR(feitoEm))) throw new ErroEnvioDiario(MSG_CORRECAO_FORA_DO_DIA);
       if (!existente!.checklistId) throw new ErroEnvioDiario("Checklist não encontrado.");
-      await corrigirChecklist(tx, { empresaId, usuarioId, checklistId: existente!.checklistId, veiculoId: veiculo.id, envio, feitoEm });
+      await corrigirChecklist(tx, { empresaId, usuarioId, tecnicoId, dia, checklistId: existente!.checklistId, veiculoId: veiculo.id, envio, feitoEm });
       await tx.checklistDiario.update({ where: { id: existente!.id }, data: { veiculoId: veiculo.id } });
       return { ok: true, acao: "corrigir", registro: { dia: envio.dia, situacao: "FEITO" } };
     }
 
     let checklistId: string | null = null;
-    if (envio.situacao === "FEITO") checklistId = await gravarChecklist(tx, { empresaId, tecnicoId, veiculoId: veiculo.id, envio, feitoEm });
+    if (envio.situacao === "FEITO") checklistId = await gravarChecklist(tx, { empresaId, tecnicoId, dia, veiculoId: veiculo.id, envio, feitoEm });
 
     if (decisao === "trocar") {
       await tx.checklistDiario.update({
@@ -168,7 +180,7 @@ export async function registrarEnvioDiario(
 /** O checklist preenchido do porteiro, como qualquer outro: itens do modelo, alerta decidido aqui */
 async function gravarChecklist(
   tx: Prisma.TransactionClient,
-  p: { empresaId: string; tecnicoId: string; veiculoId: string; envio: Extract<EnvioDiario, { situacao: "FEITO" }>; feitoEm: Date },
+  p: { empresaId: string; tecnicoId: string; dia: Date; veiculoId: string; envio: Extract<EnvioDiario, { situacao: "FEITO" }>; feitoEm: Date },
 ): Promise<string> {
   const { envio } = p;
   const modelo = await tx.checklistTemplate.findFirst({
@@ -192,6 +204,9 @@ async function gravarChecklist(
     },
     select: { id: true },
   });
+  if (envio.hodometro && (await hodometroLigado(tx))) {
+    await gravarHodometro(tx, { empresaId: p.empresaId, veiculoId: p.veiculoId, tecnicoId: p.tecnicoId, checklistId: c.id, dia: p.dia, lidoEm: p.feitoEm, km: envio.hodometro.km, foto: envio.hodometro.foto ?? null });
+  }
   await espelharVeiculoPreenchido(tx, p.empresaId, c.id);
   return c.id;
 }
@@ -203,7 +218,7 @@ async function gravarChecklist(
  */
 async function corrigirChecklist(
   tx: Prisma.TransactionClient,
-  p: { empresaId: string; usuarioId: string; checklistId: string; veiculoId: string; envio: Extract<EnvioDiario, { situacao: "FEITO" }>; feitoEm: Date },
+  p: { empresaId: string; usuarioId: string; tecnicoId: string; dia: Date; checklistId: string; veiculoId: string; envio: Extract<EnvioDiario, { situacao: "FEITO" }>; feitoEm: Date },
 ): Promise<void> {
   const { envio } = p;
   const atual = await tx.checklistPreenchido.findFirst({
@@ -234,6 +249,13 @@ async function corrigirChecklist(
     { itens: Object.fromEntries(atual.itens.map((i) => [i.itemTemplateId, { valor: i.valor, temFoto: !!i.foto }])), observacao: atual.observacaoGeral },
     { itens: Object.fromEntries(novos.map((i) => [i.itemTemplateId, { valor: i.valor, fotoNova: i.fotoNova }])), observacao: envio.observacaoGeral ?? null },
   );
+  if (envio.hodometro && (await hodometroLigado(tx))) {
+    const { km, foto } = envio.hodometro;
+    const antesKm = await tx.veiculoHodometro.findUnique({ where: { checklistId: atual.id }, select: { quilometragem: true, foto: true, lidoEm: true } });
+    if (antesKm?.quilometragem !== km) mudancas.push(`Quilometragem: ${antesKm ? textoKm(antesKm.quilometragem) : "(sem)"} → ${textoKm(km)}`);
+    if (foto && foto !== antesKm?.foto) mudancas.push(antesKm?.foto ? "Quilometragem: foto trocada" : "Quilometragem: foto incluída");
+    await gravarHodometro(tx, { empresaId: p.empresaId, veiculoId: p.veiculoId, tecnicoId: p.tecnicoId, checklistId: atual.id, dia: p.dia, lidoEm: antesKm?.lidoEm ?? p.feitoEm, km, ...(foto && { foto }) });
+  }
   // A correção fica registrada mesmo sem mudança (o mesmo envio de novo é barrado pelo client_id)
   await tx.checklistCorrecao.create({
     data: { empresaId: p.empresaId, checklistId: atual.id, clientId: envio.clientId, usuarioId: p.usuarioId, feitoEm: p.feitoEm, detalhes: mudancas.join(" · ") || "Sem mudança nas respostas." },

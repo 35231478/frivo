@@ -507,6 +507,7 @@ model Empresa {
   responsavelTecnico      Tecnico?                      @relation("EmpresaResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
   usuarios                Usuario[]
   checklistsDiarios       ChecklistDiario[]
+  hodometros VeiculoHodometro[]
   veiculoPedidosFotos     VeiculoPedidoFotos[]          @relation("VeiculoPedidoFotosEmpresa")
   clientes                Cliente[]
   pedidosCliente          PedidoCliente[]
@@ -1758,6 +1759,7 @@ model Tecnico {
   assinaturas           TecnicoAssinatura[]
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
+  hodometros VeiculoHodometro[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
   perfilAcesso          PerfilAcesso?                   @relation(fields: [perfilAcessoId], references: [id])
   clientesResponsavel   Cliente[]
@@ -8501,6 +8503,7 @@ model Veiculo {
   documentos          VeiculoDocumento[]
   checklists          ChecklistPreenchido[]
   checklistsDiarios   ChecklistDiario[]
+  hodometros          VeiculoHodometro[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
@@ -8641,12 +8644,41 @@ model ChecklistPreenchido {
   diario       ChecklistDiario?
   /// D13 — as correções do colaborador pelo app (até o fim do dia), com o que mudou
   correcoes    ChecklistCorrecao[]
+  /// A quilometragem informada neste checklist
+  hodometro    VeiculoHodometro?
 
   @@index([empresaId, criadoEm])
   @@index([empresaId, status, criadoEm])
   @@index([empresaId, inativadoEm, criadoEm])
   @@index([veiculoId])
   @@map("checklist_preenchidos")
+}
+
+/// A leitura do hodômetro feita no checklist diário do veículo: uma por checklist (a correção do dia troca a mesma linha).
+/// O relatório de veículos conta os quilômetros rodados por aqui (lib/veiculos/hodometro).
+model VeiculoHodometro {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  veiculoId     String   @map("veiculo_id")
+  tecnicoId     String?  @map("tecnico_id")
+  checklistId   String   @unique @map("checklist_id")
+  dia           DateTime @db.Date
+  /// O número do painel, em km
+  quilometragem Int
+  /// A foto do painel (opcional), já reduzida no aparelho
+  foto          String?  @db.Text
+  /// A hora do toque (relógio do aparelho, conferido)
+  lidoEm        DateTime @map("lido_em")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  veiculo   Veiculo             @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  tecnico   Tecnico?            @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
+  checklist ChecklistPreenchido @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, dia])
+  @@index([veiculoId, lidoEm])
+  @@map("veiculo_hodometros")
 }
 
 /// D13 — a TRILHA da correção do checklist do veículo pelo colaborador no app (só no mesmo dia do checklist). O

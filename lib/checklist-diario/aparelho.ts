@@ -8,12 +8,12 @@
  * - Sem sinal ou erro do servidor: fica na fila e tenta de novo depois.
  */
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
-import type { SituacaoDiario } from "@/lib/checklist-diario/regras";
+import type { HodometroFeito, SituacaoDiario } from "@/lib/checklist-diario/regras";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 
 export interface RegistroLocal { dia: string; situacao: SituacaoDiario }
 /** D13 — o checklist feito (o último, do dia): as respostas para corrigir até o fim do dia. A foto só "tem" (não pesa). */
-export interface FeitoLocal { dia: string; itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null }
+export interface FeitoLocal { dia: string; itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null; hodometro?: HodometroFeito | null }
 export interface Guardado {
   /** O que ainda não subiu, na ordem do toque */
   pendentes: EnvioDiario[];
@@ -53,6 +53,9 @@ export function feitoDoEnvio(anterior: FeitoLocal | null, envio: EnvioDiario): F
     dia: envio.dia,
     itens: envio.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor ?? null, temFoto: !!i.foto || tinha.has(i.itemTemplateId) })),
     observacaoGeral: envio.observacaoGeral ?? null,
+    ...(envio.hodometro && {
+      hodometro: { km: envio.hodometro.km, temFoto: !!envio.hodometro.foto || !!(envio.correcao && anterior?.dia === envio.dia && anterior.hodometro?.temFoto) },
+    }),
   };
 }
 
