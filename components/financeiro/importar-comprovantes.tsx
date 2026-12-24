@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
-import { Modal } from "@/components/ui/modal";
+import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
@@ -86,7 +86,7 @@ export function ImportarComprovantes({ arquivo, onFechar }: { arquivo: File | nu
 
   return (
     <Modal aberto={!!arquivo} onFechar={onFechar} titulo="Comprovantes de pagamento" tamanho="media" folha>
-      <div className="p-5 space-y-4" data-comprovantes>
+      <div className="space-y-4" data-comprovantes>
         {erro && <p role="alert" className="text-sm text-atrasado" data-erro-comprovantes>{erro}</p>}
         {!leitura && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Lendo o PDF…</p>}
         {resultado && (
@@ -135,8 +135,8 @@ export function ImportarComprovantes({ arquivo, onFechar }: { arquivo: File | nu
             </ul>
           </>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" onClick={onFechar}>{resultado || (erro && !leitura) ? "Fechar" : "Voltar"}</Button>
+        <RodapeJanela className="flex-wrap">
+          <Button variant="outline" onClick={onFechar} data-cancelar-janela="">{resultado || (erro && !leitura) ? "Fechar" : "Voltar"}</Button>
           {leitura && !resultado && (
             <span className="flex flex-wrap items-center gap-3">
               {incompletas > 0 && <span className="text-xs text-atrasado">Falta valor ou data em {incompletas}</span>}
@@ -145,7 +145,7 @@ export function ImportarComprovantes({ arquivo, onFechar }: { arquivo: File | nu
               </Button>
             </span>
           )}
-        </div>
+        </RodapeJanela>
       </div>
     </Modal>
   );
