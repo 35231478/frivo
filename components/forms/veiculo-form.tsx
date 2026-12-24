@@ -4,6 +4,8 @@ import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { resumoDasFotos, resumoDosDocumentos } from "@/lib/veiculos/edicao-simultanea";
 import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
@@ -141,6 +143,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       pagoAte: d.pago && d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
     })),
   );
+  // O que a tela abriu (lib/ao-mesmo-tempo/cadastro): o servidor só troca o que esta pessoa mexeu
+  const [aoAbrir] = useState(() => ({ ...form, documentos: resumoDosDocumentos(documentos), fotos: resumoDasFotos(fotos, fotosRotulos) }));
   const docRef = useRef<HTMLInputElement>(null);
   const docIdx = useRef<number | null>(null);
 
@@ -215,18 +219,16 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     setSalvando(true);
     try {
       const url = isEditing ? `/api/veiculos/${veiculoId}` : "/api/veiculos";
-      const res = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form, fotos: await aliviarFotos(fotos), fotosRotulos, documentos,
-          ...(inativandoPeloStatus && { motivoInativacao }),
-          quilometragemAtual: form.quilometragemAtual || null,
-          proximaRevisaoKm: form.proximaRevisaoKm || null,
-          proximaRevisaoData: form.proximaRevisaoData || null,
-          seguroVencimento: form.seguroVencimento || null,
-        }),
-      });
+      const res = await gravarConferindoMudanca(url, {
+        ...form, fotos: await aliviarFotos(fotos), fotosRotulos, documentos,
+        ...(inativandoPeloStatus && { motivoInativacao }),
+        quilometragemAtual: form.quilometragemAtual || null,
+        proximaRevisaoKm: form.proximaRevisaoKm || null,
+        proximaRevisaoData: form.proximaRevisaoData || null,
+        seguroVencimento: form.seguroVencimento || null,
+        // As fotos vão mais leves: se ninguém trocou nenhuma aqui, o servidor deixa as gravadas
+        ...(isEditing && { antes: aoAbrir, fotosMexidas: JSON.stringify(resumoDasFotos(fotos, fotosRotulos)) !== JSON.stringify(aoAbrir.fotos) }),
+      }, isEditing ? "PUT" : "POST");
       if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o veículo."); return; }
       const salvo = await res.json().catch(() => ({}));
