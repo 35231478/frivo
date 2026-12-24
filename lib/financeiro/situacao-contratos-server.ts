@@ -3,12 +3,13 @@
  * vencimento no período (as mesmas parcelas da Relação), o contrato de cada uma e os contratos citados. Sem período
  * na URL, o ano de hoje. Permissão do Contas a receber.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, periodoDiaCivil } from "@/lib/fuso";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
-import { parcelasPorData } from "@/lib/financeiro/relacao-contas-server";
+import { parcelasDaPosicao } from "@/lib/financeiro/relacao-contas-server";
 import { montarSituacaoContratos, situacaoContratoDaUrl, type CobrancaContrato } from "@/lib/financeiro/situacao-contratos";
 
 /** Sem nada na URL, o ano de hoje (como a Margem) */
@@ -17,51 +18,53 @@ export function periodoDoAno(sp: Record<string, string | undefined>, agora: Date
   return lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
 }
 
+/** O contrato da conta: o dela, o da fatura, ou o do lançamento de que ela é parcela */
+const JUNTAR_CONTRATO = Prisma.sql`
+  LEFT JOIN medicoes m ON m.id = c.medicao_id
+  LEFT JOIN contas_receber l ON l.id = c.lancamento_id
+  LEFT JOIN medicoes lm ON lm.id = l.medicao_id`;
+const CONTRATO_DA_CONTA = Prisma.sql`coalesce(c.contrato_id, m.contrato_id, l.contrato_id, lm.contrato_id)`;
+
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 
 export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<string, string | undefined>, agora = new Date()) {
   const periodo = periodoDoAno(sp, agora);
-  const parcelas = await parcelasPorData(empresaId, { dias: periodo.dias, filtro: "vencimento", lados: ["receber"] });
-  // O contrato de cada conta: o dela, o da fatura dela; a parcela, o do lançamento (que guarda a origem)
-  const origens = parcelas.length ? await prisma.contaReceber.findMany({
-    where: { empresaId, id: { in: parcelas.map((p) => p.id) } },
-    select: {
-      id: true, status: true, valor: true, valorRecebido: true, contratoId: true, medicao: { select: { contratoId: true } },
-      lancamento: { select: { contratoId: true, medicao: { select: { contratoId: true } } } },
-    },
-  }) : [];
+  const faixa = periodo.dias ? periodoDiaCivil(periodo.dias.de, periodo.dias.ate) : null;
+  const [parcelas, origens] = await Promise.all([
+    parcelasDaPosicao(empresaId, periodo.dias, "receber"),
+    // O contrato de cada conta: o dela, o da fatura dela; a parcela, o do lançamento (que guarda a origem)
+    prisma.$queryRaw<{ id: string; contratoId: string; status: string; saldo: number }[]>`
+      SELECT c.id, ${CONTRATO_DA_CONTA} AS "contratoId", c.status::text AS status, (c.valor - c.valor_recebido)::float8 AS saldo
+        FROM contas_receber c ${JUNTAR_CONTRATO}
+       WHERE c.empresa_id = ${empresaId} AND ${CONTRATO_DA_CONTA} IS NOT NULL
+         ${faixa?.gte ? Prisma.sql`AND c.data_vencimento >= ${faixa.gte}` : Prisma.empty} ${faixa?.lt ? Prisma.sql`AND c.data_vencimento < ${faixa.lt}` : Prisma.empty}`,
+  ]);
   const daConta = new Map(origens.map((c) => [c.id, {
-    contratoId: c.contratoId ?? c.medicao?.contratoId ?? c.lancamento?.contratoId ?? c.lancamento?.medicao?.contratoId ?? null,
+    contratoId: c.contratoId,
     prevista: c.status === "PREVISTO",
     // Caçada FC3-6: o saldo que foi para a renegociação (a conta nova não aponta para o contrato)
-    renegociado: c.status === "RENEGOCIADO" ? Math.max(0, Math.round((Number(c.valor) - Number(c.valorRecebido)) * 100)) : 0,
+    renegociado: c.status === "RENEGOCIADO" ? Math.max(0, Math.round(c.saldo * 100)) : 0,
   }]));
   const cobrancas: CobrancaContrato[] = parcelas.flatMap((parcela) => {
     const o = daConta.get(parcela.id);
-    return o?.contratoId ? [{ parcela, contratoId: o.contratoId, prevista: o.prevista, renegociado: o.renegociado }] : [];
+    return o ? [{ parcela, ...o }] : [];
   });
   const ids = [...new Set(cobrancas.map((c) => c.contratoId))];
   const contratos = ids.length ? await prisma.contrato.findMany({
     where: { empresaId, id: { in: ids } },
     select: { id: true, numero: true, status: true, valorMensal: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true, vendedor: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
   }) : [];
-  // A última baixa de cada contrato, em qualquer período
-  const doContrato = { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }, { lancamento: { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }] } }] };
-  const pagas = ids.length ? await prisma.contaReceber.findMany({
-    where: { empresaId, excluidaEm: null, AND: [doContrato, { OR: [{ dataRecebimento: { not: null } }, { recebimentos: { some: { estornadoEm: null } } }] }] },
-    select: {
-      dataRecebimento: true, contratoId: true, medicao: { select: { contratoId: true } }, lancamento: { select: { contratoId: true, medicao: { select: { contratoId: true } } } },
-      recebimentos: { where: { estornadoEm: null }, select: { data: true }, orderBy: { data: "desc" }, take: 1 },
-    },
-  }) : [];
-  const ultimo = new Map<string, string>();
-  for (const c of pagas) {
-    const id = c.contratoId ?? c.medicao?.contratoId ?? c.lancamento?.contratoId ?? c.lancamento?.medicao?.contratoId;
-    const data = c.recebimentos[0]?.data ?? c.dataRecebimento;
-    if (!id || !data) continue;
-    const dia = chaveDiaCivil(data);
-    if (dia > (ultimo.get(id) ?? "")) ultimo.set(id, dia);
-  }
+  // A última baixa de cada contrato, em qualquer período (sem baixa gravada, a data de recebimento da conta)
+  const pagas = ids.length ? await prisma.$queryRaw<{ id: string; data: Date }[]>`
+    SELECT ${CONTRATO_DA_CONTA} AS id, max(coalesce(b.data, c.data_recebimento)) AS data
+      FROM contas_receber c ${JUNTAR_CONTRATO}
+      LEFT JOIN (
+        SELECT conta_receber_id, max(data) AS data FROM conta_receber_recebimentos
+         WHERE empresa_id = ${empresaId} AND estornado_em IS NULL GROUP BY conta_receber_id
+      ) b ON b.conta_receber_id = c.id
+     WHERE c.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND ${CONTRATO_DA_CONTA} IS NOT NULL AND coalesce(b.data, c.data_recebimento) IS NOT NULL
+     GROUP BY 1` : [];
+  const ultimo = new Map(pagas.map((p) => [p.id, chaveDiaCivil(p.data)]));
   const situacao = situacaoContratoDaUrl(sp.situacao);
   const s = montarSituacaoContratos({
     cobrancas, hoje: hojeBR(agora), situacao,

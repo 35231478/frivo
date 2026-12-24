@@ -87,7 +87,7 @@ export interface SituacaoContratos {
 
 /** A cobrança do contrato: a parcela da Relação, o contrato e se é uma previsão (status Previsto) */
 export interface CobrancaContrato {
-  parcela: ParcelaRelacao; contratoId: string; prevista: boolean;
+  parcela: Pick<ParcelaRelacao, "vencimento" | "aberto" | "baixado" | "perda">; contratoId: string; prevista: boolean;
   /** Centavos do saldo levado para a renegociação (conta Renegociada); 0 nas outras */
   renegociado?: number;
 }

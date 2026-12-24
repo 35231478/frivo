@@ -18,6 +18,8 @@ import { rotuloNumero } from "@/lib/financeiro/margem";
 import {
   itensVendidos, quantidadeDaConta, relacaoVendas, situacaoDaUrl, tipoItemDaUrl, type ItemBruto,
 } from "@/lib/financeiro/vendas-detalhe";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerVendas } from "@/lib/financeiro/vendas-leitura";
 import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import {
@@ -25,7 +27,7 @@ import {
 } from "@/lib/financeiro/vendas-relatorios";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { totalDaConta } from "@/lib/arredondar";
-import { SITUACAO_DA_CONTA, situacoesDasVendas } from "@/lib/financeiro/vendas-situacao-server";
+import { situacoesDasVendas } from "@/lib/financeiro/vendas-situacao-server";
 
 type Sp = Record<string, string | undefined>;
 const nomeCliente = nomeDoCliente;
@@ -71,19 +73,13 @@ export async function vendasDaEmpresa(
 ): Promise<Venda[]> {
   const periodo = lerPeriodo(dias, agora);
   const [contas, retencoes] = await Promise.all([
-    db.contaReceber.findMany({
+    idsDe(db.contaReceber.findMany({
       where: {
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
         AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
       },
-      select: {
-        ...SITUACAO_DA_CONTA, dataCompetencia: true, criadoEm: true, refAno: true, refMes: true, clienteId: true, descricao: true, projetoId: true,
-        cliente: { select: { nome: true, nomeFantasia: true } },
-        medicao: { select: { numero: true, vendedor: { select: { id: true, nome: true } }, contrato: { select: { vendedor: { select: { id: true, nome: true } } } } } },
-        orcamento: { select: { codigo: true, vendedor: { select: { id: true, nome: true } } } },
-        contrato: { select: { numero: true, vendedor: { select: { id: true, nome: true } } } },
-      },
-    }),
+      select: { id: true },
+    })).then((ids) => lerVendas(empresaId, ids, db)),
     retencoesDoPeriodo(empresaId, dias, agora, db),
   ]);
   const retido = new Map<string, number>();
@@ -94,11 +90,10 @@ export async function vendasDaEmpresa(
   const noPeriodo = doDia.filter((c) => parcelados.get(c.id) !== 0);
   const sit = o.comSituacao ? await situacoesDasVendas(empresaId, noPeriodo, hojeBR(agora), db) : null;
   return noPeriodo.map((c) => {
-    const vendedor = c.medicao?.vendedor ?? c.orcamento?.vendedor ?? c.contrato?.vendedor ?? c.medicao?.contrato?.vendedor ?? null;
     return {
       contaId: c.id, clienteId: c.clienteId ?? "", cliente: nomeCliente(c.cliente), dia: diaDaReceita(c),
       valor: ((parcelados.get(c.id) ?? cent(Number(c.valor))) + (retido.get(c.id) ?? 0)) / 100,
-      vendedorId: vendedor?.id ?? null, vendedor: vendedor?.nome ?? null,
+      vendedorId: c.vendedor?.id ?? null, vendedor: c.vendedor?.nome ?? null,
       descricao: c.descricao, origem: origemDaVenda(c), href: hrefContaReceber(c.id),
       ...(sit ? { situacao: sit.get(c.id) } : {}),
     };

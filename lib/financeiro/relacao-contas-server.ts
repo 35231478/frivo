@@ -10,6 +10,7 @@
  * Cada parcela leva a origem (as regras do filtro das listas e do Extrato), as categorias e os centros de custo (o
  * principal e os do rateio): os chips filtram por eles, e a lista de cada chip são os valores do mês.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, chaveHojeBR, periodoDiaCivil } from "@/lib/fuso";
 import { lerPeriodo } from "@/lib/periodo";
@@ -180,26 +181,61 @@ export async function parcelasPorData(
   ], await folhaOculta(empresaId, o.semFolha));
 }
 
-export type ParcelaPosicao = Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa" | "previsto">;
+export type ParcelaPosicao = Pick<ParcelaRelacao, "id" | "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa" | "previsto">;
 
 /**
  * As parcelas de um lado pelo vencimento, só com a pessoa e os valores: as mesmas contas de `parcelasPorData`, sem ler
  * rateio, origem e série. É o que a Posição de contas soma, em todo o período. `semFolha`: a folha numa pessoa só.
+ * As baixas de cada conta já vêm somadas do banco: com 5 anos, eram 50 mil linhas trazidas uma a uma.
  */
 export async function parcelasDaPosicao(empresaId: string, dias: { de: string | null; ate: string | null } | null, lado: Lado, semFolha = false): Promise<ParcelaPosicao[]> {
-  const condicao = dias ? { dataVencimento: periodoDiaCivil(dias.de, dias.ate) } : {};
-  if (lado === "receber") return (await prisma.contaReceber.findMany({
-    where: { ...BASE_RECEBER(empresaId), ...condicao },
-    select: {
-      id: true, status: true, valor: true, valorRecebido: true, valorPerda: true, dataVencimento: true, clienteId: true,
-      cliente: SELECT_RECEBER.cliente, recebimentos: SELECT_RECEBER.recebimentos,
-    },
-  })).map(valorReceber);
-  const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.contaPagar.findMany({
-    where: { ...BASE_PAGAR(empresaId), ...condicao },
-    select: { id: true, status: true, valorPago: true, saldoRestante: true, dataVencimento: true, ...FORNECEDOR_DA_CONTA, pagamentos: SELECT_PAGAR.pagamentos },
-  })]);
-  return contas.map((c) => (folha.has(c.id) ? { ...valorPagar(c), nome: ROTULO_FOLHA, pessoa: "folha" } : valorPagar(c)));
+  const faixa = dias ? periodoDiaCivil(dias.de, dias.ate) : null;
+  const doPeriodo = Prisma.sql`${faixa?.gte ? Prisma.sql`AND c.data_vencimento >= ${faixa.gte}` : Prisma.empty} ${faixa?.lt ? Prisma.sql`AND c.data_vencimento < ${faixa.lt}` : Prisma.empty}`;
+  if (lado === "receber") {
+    // As mesmas contas de BASE_RECEBER
+    const contas = await prisma.$queryRaw<ContaDaPosicao[]>`
+      SELECT c.id, c.status::text AS status, c.valor::float8 AS valor, c.valor_recebido::float8 AS "valorRecebido", c.valor_perda::float8 AS "valorPerda",
+             c.data_vencimento AS "dataVencimento", c.cliente_id AS "clienteId", k.nome, k.nome_fantasia AS "nomeFantasia",
+             b.valor AS "baixaValor", b.juros AS "baixaJuros", b.desconto AS "baixaDesconto", b.tarifa AS "baixaTarifa"
+        FROM contas_receber c
+        LEFT JOIN clientes k ON k.id = c.cliente_id
+        LEFT JOIN (
+          SELECT conta_receber_id, sum(valor)::float8 AS valor, sum(juros_multa)::float8 AS juros, sum(desconto)::float8 AS desconto, sum(tarifa)::float8 AS tarifa
+            FROM conta_receber_recebimentos WHERE empresa_id = ${empresaId} AND estornado_em IS NULL GROUP BY conta_receber_id
+        ) b ON b.conta_receber_id = c.id
+       WHERE c.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND c.status NOT IN ('CANCELADO', 'PARCELADO') ${doPeriodo}`;
+    return contas.map(({ nome, nomeFantasia, baixaValor, baixaJuros, baixaDesconto, baixaTarifa, ...c }) => ({ id: c.id, ...valorReceber({
+      ...c, cliente: nome === null ? null : { nome, nomeFantasia },
+      recebimentos: baixaValor === null ? [] : [{ valor: baixaValor, jurosMulta: baixaJuros, desconto: baixaDesconto, tarifa: baixaTarifa }],
+    }) }));
+  }
+  const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.$queryRaw<ContaPagarDaPosicao[]>`
+    SELECT c.id, c.status::text AS status, c.valor_pago::float8 AS "valorPago", c.saldo_restante::float8 AS "saldoRestante", c.data_vencimento AS "dataVencimento",
+           c.fornecedor_id AS "fornecedorId", c.fornecedor, c.fornecedor_cnpj AS "fornecedorCnpj",
+           f.nome AS "cadastroNome", f.documento AS "cadastroDocumento", f.ativo AS "cadastroAtivo", b.valor AS "baixaValor"
+      FROM contas_pagar c
+      LEFT JOIN fornecedores f ON f.id = c.fornecedor_id
+      LEFT JOIN (
+        SELECT p.conta_pagar_id, sum(p.valor)::float8 AS valor
+          FROM pagamentos_conta_pagar p JOIN contas_pagar x ON x.id = p.conta_pagar_id
+         WHERE x.empresa_id = ${empresaId} AND p.estornado_em IS NULL GROUP BY p.conta_pagar_id
+      ) b ON b.conta_pagar_id = c.id
+     WHERE c.empresa_id = ${empresaId} AND c.status <> 'CANCELADO' ${doPeriodo}`]);
+  return contas.map(({ cadastroNome, cadastroDocumento, cadastroAtivo, baixaValor, ...c }) => {
+    const p = { id: c.id, ...valorPagar({
+      ...c, pagamentos: baixaValor === null ? [] : [{ valor: baixaValor }],
+      fornecedorCadastro: c.fornecedorId && cadastroNome !== null ? { id: c.fornecedorId, nome: cadastroNome, documento: cadastroDocumento, ativo: !!cadastroAtivo } : null,
+    }) };
+    return folha.has(c.id) ? { ...p, nome: ROTULO_FOLHA, pessoa: "folha" } : p;
+  });
+}
+interface ContaDaPosicao {
+  id: string; status: string; valor: number; valorRecebido: number; valorPerda: number | null; dataVencimento: Date | null; clienteId: string | null;
+  nome: string | null; nomeFantasia: string | null; baixaValor: number | null; baixaJuros: number | null; baixaDesconto: number | null; baixaTarifa: number | null;
+}
+interface ContaPagarDaPosicao {
+  id: string; status: string; valorPago: number; saldoRestante: number; dataVencimento: Date | null; fornecedorId: string | null; fornecedor: string | null; fornecedorCnpj: string | null;
+  cadastroNome: string | null; cadastroDocumento: string | null; cadastroAtivo: boolean | null; baixaValor: number | null;
 }
 
 /** As parcelas do mês, já com a data do relatório */
