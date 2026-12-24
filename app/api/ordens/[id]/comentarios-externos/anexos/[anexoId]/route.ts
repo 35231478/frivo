@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { id: anexoId, empresaId, comentario: { ordemServicoId: id, empresaId } },
     select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true },
   });
-  if (!a) return NextResponse.json({ erro: "Anexo não encontrado." }, { status: 404 });
+  if (!a) return NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
   const baixar = new URL(req.url).searchParams.get("baixar") === "1";
   return respostaDoArquivo(empresaId, a, !baixar, { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }

@@ -15,6 +15,7 @@ import { ROTULO_SITUACAO_RELATORIO, type SituacaoRelatorio } from "@/lib/relator
 import type { LinhaAtividadeRelatorio, ListaDoNumero } from "@/lib/relatorios-operacional/servidor";
 import { percentualDosPontos, textoPercentual } from "@/lib/relatorios-operacional/formularios";
 import { ItemAvaliacao } from "./aba-avaliacoes";
+import { SemResultado } from "@/components/ui/sem-dado";
 import { TabelaFormularios } from "./tabela-formularios";
 import { TabelaDespesas, TabelaPmoc, TabelaRetornos, TabelaUsos, TabelaVeiculos } from "./tabelas-lista-frota";
 import { TabelaOrcamentos, TabelaOrdens } from "./tabelas-lista";
@@ -55,7 +56,7 @@ export function ListaNumero({ aba, sp, qual, titulo, lista, porPagina, abreOs }:
         <p className="text-sm text-ink-muted tabular-nums" data-resumo-lista data-total={total}>{resumo}</p>
       </div>
       <div className="card overflow-hidden">
-        {total === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p>
+        {total === 0 ? <SemResultado periodo frase="Nenhum dado no período." />
           : lista.tipo === "avaliacoes" ? <div className="divide-y divide-surface-linha">{lista.linhas.map((l) => <ItemAvaliacao key={l.osId} l={l} abreOs={abreOs} />)}</div>
             : lista.tipo === "formularios" ? <TabelaFormularios lista={lista} abreOs={abreOs} />
               : lista.tipo === "ordens" ? <TabelaOrdens linhas={lista.linhas} abreOs={abreOs} />

@@ -9,6 +9,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { hrefLista } from "@/lib/relatorios-operacional/abas";
 import { textoPercentual } from "@/lib/relatorios-operacional/formularios";
 import type { LinhaPontuacao, PainelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Bloco } from "./pecas";
 
 export function AbaPontuacao({ painel, sp }: { painel: PainelPontuacao; sp: ParamsUrl }) {
@@ -24,8 +25,10 @@ export function AbaPontuacao({ painel, sp }: { painel: PainelPontuacao; sp: Para
   });
   if (!linhas.length) {
     return (
-      <div className="card py-12 px-4 text-center text-sm text-ink-muted" data-lista-vazia>
-        {painel.temAvaliado ? "Nenhum formulário avaliado no período." : "Nenhum formulário vale pontos. Marque Formulário avaliado e defina os pontos das opções."}
+      <div className="card">
+        {painel.temAvaliado
+          ? <SemResultado periodo frase="Nenhum formulário avaliado no período." />
+          : <PrimeiraVez frase="Nenhum formulário vale pontos." texto="Marque Formulário avaliado e defina os pontos das opções." />}
       </div>
     );
   }

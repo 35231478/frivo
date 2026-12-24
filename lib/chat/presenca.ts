@@ -94,7 +94,7 @@ export function situacaoDoTecnico(e: EntradaSituacao, agora: Date): Situacao {
 /** O texto da situação (sem a OS: a tela põe o número, clicável onde der) */
 export function textoDaSituacao(s: Situacao): string {
   switch (s.tipo) {
-    case "PAUSADA": return `Pausada — ${s.motivo}`;
+    case "PAUSADA": return `Pausada: ${s.motivo}`;
     case "EM_EXECUCAO": return "Em execução";
     case "A_CAMINHO": return "A caminho";
     case "FORA_DO_EXPEDIENTE": return "Fora do expediente";

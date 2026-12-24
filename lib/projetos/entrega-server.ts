@@ -42,8 +42,8 @@ import {
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
-export const MSG_PENDENCIA_NAO_ENCONTRADA = "Pendência não encontrada.";
-export const MSG_EQUIPAMENTO_NAO_ENCONTRADO = "Equipamento não encontrado.";
+export const MSG_PENDENCIA_NAO_ENCONTRADA = "Pendência não encontrada. Atualize a página.";
+export const MSG_EQUIPAMENTO_NAO_ENCONTRADO = "Equipamento não encontrado. Atualize a página.";
 export const MSG_PENDENCIA_SITUACAO = "A pendência não está numa situação que permita esta ação.";
 export const MSG_SERIE_REPETIDA = "Já existe um equipamento com este número de série neste cliente.";
 export const MSG_OBRA_NAO_ENTREGA = (s: string) => `A obra ${labelSituacao(s).toLowerCase()} não pode ser entregue.`;
@@ -282,7 +282,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
   const ids = [...new Set(d.equipamentoIds)];
   if (!ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTOS_STARTUP);
   const tipo = await prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { id: true, nome: true } });
-  if (!tipo) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado.", 404);
+  if (!tipo) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado. Atualize a página.", 404);
   const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, projetoId, ativo: true }, select: { id: true } });
   if (equipamentos.length !== ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
   const prep = await prepararExecucao(empresaId, {
@@ -316,7 +316,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
 async function validarResponsavel(empresaId: string, id: string | null) {
   if (!id) return null;
   const u = await prisma.usuario.findFirst({ where: { id, empresaId }, select: { nome: true } });
-  if (!u) throw new ErroProjeto("responsavelId", "Responsável não encontrado.", 404);
+  if (!u) throw new ErroProjeto("responsavelId", "Responsável não encontrado. Atualize a página.", 404);
   return u.nome;
 }
 async function pendencia(db: Db, empresaId: string, projetoId: string, id: string) {
@@ -436,7 +436,7 @@ export async function enviarTermo(empresaId: string, projetoId: string, canal: C
         variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     }
   }
   if (!erroEmail) {

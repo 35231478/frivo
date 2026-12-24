@@ -3,6 +3,7 @@
  * GET /nfse/cidades/{ibge}: padrão nacional, login, senha, token, certificado, integração por arquivo, interrupção), e
  * conferido com o que a empresa já informou em Dados fiscais. Puro: a tela e os testes usam o mesmo cálculo.
  */
+import { plural } from "@/lib/texto/plural";
 
 /** O que interessa da resposta do emissor (o resto é ignorado) */
 export interface CidadeEmissor {
@@ -164,7 +165,7 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
     : c.vencido
       ? { id: "certificado", titulo: "Certificado digital A1", estado: "VENCIDO", detalhe: `Venceu em ${dataBr(c.validoAte)}.`, acao: "Atualizar certificado", href: "#certificado-a1" }
       : c.vencendo
-        ? { id: "certificado", titulo: "Certificado digital A1", estado: "VENCENDO", detalhe: `Vence em ${dataBr(c.validoAte)}${c.dias != null ? ` (${c.dias} dias)` : ""}.`, acao: "Atualizar certificado", href: "#certificado-a1" }
+        ? { id: "certificado", titulo: "Certificado digital A1", estado: "VENCENDO", detalhe: `Vence em ${dataBr(c.validoAte)}${c.dias != null ? ` (${plural(c.dias, "dia", "dias")})` : ""}.`, acao: "Atualizar certificado", href: "#certificado-a1" }
         : { id: "certificado", titulo: "Certificado digital A1", estado: "CONFIGURADO", detalhe: c.validoAte ? `Válido até ${dataBr(c.validoAte)}.` : null, acao: null, href: "#certificado-a1" };
 
   const a = e.aviso;

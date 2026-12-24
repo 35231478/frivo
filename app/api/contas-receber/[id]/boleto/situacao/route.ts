@@ -16,7 +16,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const r = await conferirBoletoDaConta(empresaId, id);
-  if (r.conferencia === null) return NextResponse.json({ erro: r.erro ?? "Não foi possível consultar o banco." }, { status: r.erro === "Esta conta não tem boleto." ? 400 : 502 });
+  if (r.conferencia === null) return NextResponse.json({ erro: r.erro ?? "Não foi possível consultar o banco. Tente de novo." }, { status: r.erro === "Esta conta não tem boleto." ? 400 : 502 });
 
   const conta = await prisma.contaReceber.findFirst({
     where: { id, empresaId },

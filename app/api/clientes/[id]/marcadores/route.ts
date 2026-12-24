@@ -14,7 +14,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (bloqueio) return bloqueio;
   const { id } = await params;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user;
   const r = await definirMarcadoresDoCliente(id, corpo.data.ids, { empresaId: u.empresaId, usuarioId: u.id, usuarioNome: u.name });
   return r.ok ? NextResponse.json({ marcadores: r.marcadores }) : NextResponse.json({ erro: r.erro }, { status: r.status });

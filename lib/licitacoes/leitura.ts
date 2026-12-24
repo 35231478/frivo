@@ -30,7 +30,7 @@ const TRECHO_MAX = 300;
 export const PAGINAS_MAX_EDITAL = 600;
 export const MSG_PAGINAS_EDITAL = `Edital com mais de ${PAGINAS_MAX_EDITAL} páginas. Anexe só a parte que importa.`;
 export const MSG_SEM_EDITAL = "Anexe o edital em PDF para ler.";
-export const MSG_LEITURA_RECUSADA = "Não foi possível ler este edital.";
+export const MSG_LEITURA_RECUSADA = "Não foi possível ler este edital. Tente de novo.";
 export const MSG_LEITURA_LONGA = "O edital rendeu achados demais. Anexe só a parte que importa e leia de novo.";
 
 export const INSTRUCOES_EDITAL = `Papel: analista de licitações públicas experiente. Entrada: o EDITAL de uma licitação, com termo de referência e anexos. Tarefa: tirar dele o que a empresa precisa para decidir, se habilitar e montar a proposta.

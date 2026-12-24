@@ -10,6 +10,7 @@ import {
   FILTROS_MOVIMENTACAO, ROTULO_FILTRO_MOVIMENTACAO, contarPorFiltro, filtrarMovimentacoes, filtroInicial,
   type FiltroMovimentacao, type LinhaMovimentacao,
 } from "@/lib/os/movimentacoes";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * OS IGUAL AO FIELD: a aba MOVIMENTAÇÕES. No alto, "Filtrar por" (Depósito ou Inventário) e a busca; embaixo, uma linha
@@ -82,16 +83,11 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
       {linhas === null ? (
         <p className="text-sm text-ink-muted py-6 text-center" aria-busy="true">Carregando as movimentações…</p>
       ) : erro ? (
-        <div className="flex flex-col items-center gap-2 py-6 text-sm text-atrasado-texto" data-erro-movimentacoes>
-          Não foi possível carregar as movimentações.
-          <Button type="button" size="sm" variant="outline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</Button>
-        </div>
+        <ErroAoCarregar oque="as movimentações" onTentar={() => setTentativa((t) => t + 1)} data-erro-movimentacoes />
       ) : visiveis.length === 0 ? (
-        <div className="flex flex-col items-center text-center gap-2 py-8" data-movimentacoes-vazio>
-          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
-          <p className="text-sm font-medium text-ink">{busca.trim() ? "Nenhuma movimentação com essa busca." : "Nenhuma movimentação registrada."}</p>
-          {!busca.trim() && <p className="text-xs text-ink-muted">O que sair ou voltar ao estoque por esta OS aparece aqui.</p>}
-        </div>
+        linhas.length
+          ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); setFiltro(filtroInicial(linhas)); }} data-movimentacoes-vazio />
+          : <PrimeiraVez zero frase="Nenhuma movimentação registrada." data-movimentacoes-vazio />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-movimentacoes>
           {visiveis.map((l) => {

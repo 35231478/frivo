@@ -105,8 +105,8 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
-        if (j?.campos && typeof j.campos === "object") { erros.erroDaApi(j, "Não foi possível salvar."); return; }
-        setMsg(j.erro ?? "Não foi possível salvar."); return;
+        if (j?.campos && typeof j.campos === "object") { erros.erroDaApi(j, "Não foi possível salvar. Tente de novo."); return; }
+        setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return;
       }
       toast("Padrões salvos. Valem para os próximos orçamentos.");
     } catch {

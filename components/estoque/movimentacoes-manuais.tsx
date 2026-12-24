@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, Pencil, Trash2 } from "lucide-react";
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -23,6 +23,7 @@ import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
 import { urlDoAtalho, type PeriodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const AJUDA = "Entradas, saídas, transferências e ajustes lançados à mão. O que vem de compra, venda, OS e inventário fica no histórico do produto.";
 const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-acento", custo: "text-ink", todos: "text-ink" };
@@ -43,7 +44,7 @@ const localDe = (l: LinhaManual) => (l.tipo === "CUSTO_MEDIO" ? "—" : l.paraLo
 function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produtoId, locais, podeLancar, veCusto }: MovimentacoesManuaisProps) {
   const router = useRouter();
   const sp = useSearchParams();
-  const { navegar, setBusca, pendente } = useListaUrl();
+  const { navegar, pendente } = useListaUrl();
   const [detalhe, setDetalhe] = useState<LinhaManual | null>(null);
   const editavel = (t: TipoManual) => t !== "AJUSTE" && (t !== "CUSTO_MEDIO" || veCusto);
 
@@ -54,7 +55,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
     }))) return;
     try {
       const r = await fetch(`/api/estoque/movimentacoes/${l.id}`, { method: "DELETE" });
-      if (!r.ok) { toast((await r.json().catch(() => ({}))).erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!r.ok) { toast((await r.json().catch(() => ({}))).erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast("Movimentação excluída"); setDetalhe(null); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
@@ -70,8 +71,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
     </MenuAcoes>
   );
   const vazia = (
-    <ListaVazia mensagem={periodo.tipo === "todos" ? "Nenhuma movimentação encontrada." : `Nenhuma movimentação em ${periodo.rotulo.toLowerCase()}.`} busca={sp.get("q") || undefined}
-      onLimpar={() => { setBusca(""); navegar({ q: null }); }}
+    <SemResultado frase={sp.get("q") ? undefined : periodo.tipo === "todos" ? "Nenhuma movimentação encontrada." : `Nenhuma movimentação em ${periodo.rotulo.toLowerCase()}.`} busca={sp.get("q")}
       acao={periodo.tipo !== "todos" ? <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button> : undefined} />
   );
   return (
@@ -83,8 +83,8 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
         busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar produto ou observação no período selecionado" />}
         paramBusca="q" navegar={navegar}
         filtros={[
-          { id: "produto", label: "Produto", params: ["produto"], render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },
-          { id: "local", label: "Local", params: ["local"], render: () => <FiltroSelectUrl param="local" vazio="Todos os locais" rotulo="Local" className="w-full" opcoes={locais.map((l) => ({ value: l.id, label: l.nome }))} /> },
+          { id: "produto", label: "Produto", params: ["produto"], etiqueta: () => textoEtiqueta("Produto", linhas[0]?.produto), render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },
+          { id: "local", label: "Local", params: ["local"], etiqueta: () => textoEtiqueta("Local", locais.find((l) => l.id === sp.get("local"))?.nome), render: () => <FiltroSelectUrl param="local" vazio="Todos os locais" rotulo="Local" className="w-full" opcoes={locais.map((l) => ({ value: l.id, label: l.nome }))} /> },
         ]}
       />
       <FaixaQuantidade rotuloAcessivel="Movimentações por tipo" ativa={aba} onEscolher={(id) => navegar({ aba: id === "todos" || id === aba ? null : id, pagina: null })}

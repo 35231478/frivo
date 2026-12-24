@@ -28,7 +28,7 @@ export async function semMaterialParaRetrato(empresaId: string, atividadeId: str
 export async function marcarSemMaterial(ctx: ContextoExecucao, d: DadosSemMaterial, relogio: RelogioAparelho = {}, agora: Date = new Date()): Promise<ResultadoAcao<unknown>> {
   const { empresaId, atividade, usuarioId } = ctx;
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividade.id, empresaId }, select: { semMaterialEm: true } });
-  if (!a) return { ok: false, status: 404, erro: "Atividade não encontrada" };
+  if (!a) return { ok: false, status: 404, erro: "Atividade não encontrada. Atualize a página." };
   if (d.marcar) {
     if (a.semMaterialEm) return { ok: true, status: 200, dados: { marcado: true, jaEstava: true } };
     const lancados = await prisma.atividadeMaterial.count({ where: { empresaId, atividadeId: atividade.id, removidoEm: null } });

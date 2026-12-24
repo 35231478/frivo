@@ -6,28 +6,28 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
+import { alternarCampoDoFiltro } from "@/components/listagem/mais-filtros";
 
 type Navegar = (m: Record<string, string | null>) => void;
 
 /**
- * A BARRA DE FILTROS PADRÃO DAS LISTAS, em duas peças que usam as mesmas definições (FiltroDef):
- * - BotaoFiltros, no cabeçalho (CabecalhoLista): o botão "Filtros" com o número de filtros ligados, que abre o painel
- *   com todos os filtros (a gaveta da casa, GavetaFiltros: pesquisar filtros e favoritos);
+ * OS FILTROS DAS LISTAS, em duas peças que usam as mesmas definições (FiltroDef):
+ * - BotaoFiltros, no cabeçalho (CabecalhoLista) das listas do OPERACIONAL: "Filtrar", como no Field, com o número de
+ *   filtros ligados; abre a gaveta da casa (GavetaFiltros: busca, estrela e Salvos). Nas que seguem o Conta Azul, o
+ *   lugar é do MaisFiltros (components/listagem/mais-filtros);
  * - FiltrosAplicados, logo abaixo do cabeçalho: uma etiqueta por filtro aplicado, cada uma com o X que tira o filtro,
  *   e "Limpar filtros". A linha só existe quando há filtro aplicado.
  * Os filtros continuam na URL (os mesmos parâmetros de antes: links antigos e filtros lembrados valem).
  */
-export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [], rotulo = "Filtros" }: {
+export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [] }: {
   /** A lista (a chave dos favoritos) */
   tela: string;
   filtros: FiltroDef[];
   navegar: Navegar;
   /** Outros parâmetros que "Limpar filtros" do painel também tira (atalhos dos contadores, por exemplo) */
   paramsExtras?: string[];
-  /** "Mais filtros" nas telas em que a faixa de situação já filtra (o nome do Conta Azul) */
-  rotulo?: string;
 }) {
-  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} rotulo={rotulo} />;
+  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} />;
 }
 
 /** Uma etiqueta fora das FiltroDef (ex.: o atalho de um contador que não tem par no painel) */
@@ -37,33 +37,42 @@ export function filtroLigado(f: FiltroDef, sp: URLSearchParams | { get: (k: stri
   return f.params.some((k) => (sp.get(k) ?? "") !== "");
 }
 
-export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, className }: {
+export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, className, comMenu }: {
   filtros: FiltroDef[];
   navegar: Navegar;
   extras?: EtiquetaFiltro[];
   /** "Limpar filtros": tira todos (padrão: os parâmetros das FiltroDef e as etiquetas extras) */
   onLimpar?: () => void;
   className?: string;
+  /**
+   * Na tela com MaisFiltros: o nome da etiqueta reabre o campo, e o filtro único não tem etiqueta (ele já está à vista ao
+   * lado da busca)
+   */
+  comMenu?: boolean;
 }) {
   const sp = useSearchParams();
-  const etiquetas: EtiquetaFiltro[] = [
-    ...filtros.filter((f) => filtroLigado(f, sp)).map((f) => ({
+  const etiquetas: (EtiquetaFiltro & { campo?: boolean })[] = [
+    ...(comMenu && filtros.length === 1 ? [] : filtros).filter((f) => filtroLigado(f, sp)).map((f) => ({
       id: f.id,
+      campo: comMenu,
       texto: f.etiqueta?.() ?? f.label,
       remover: () => navegar(Object.fromEntries(f.params.map((k) => [k, null]))),
     })),
     ...extras,
   ];
   if (!etiquetas.length) return null;
-  const limpar = onLimpar ?? (() => {
+  const tirarTodos = onLimpar ?? (() => {
     navegar(Object.fromEntries(filtros.flatMap((f) => f.params).map((k) => [k, null])));
     for (const e of extras) e.remover();
   });
+  const limpar = () => { if (comMenu) alternarCampoDoFiltro(null); tirarTodos(); };
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)} data-filtros-aplicados>
       {etiquetas.map((e) => (
         <span key={e.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={e.id}>
-          <span className="truncate">{e.texto}</span>
+          {e.campo
+            ? <button type="button" onClick={() => alternarCampoDoFiltro(e.id)} title="Editar este filtro" className="truncate hover:underline">{e.texto}</button>
+            : <span className="truncate">{e.texto}</span>}
           <button type="button" onClick={e.remover} aria-label={`Tirar o filtro ${e.texto}`} title="Tirar este filtro" data-tirar-etiqueta={e.id}
             className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
             <X className="w-3.5 h-3.5" aria-hidden />

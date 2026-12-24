@@ -214,7 +214,7 @@ export function agruparPorMes<T extends { dataPrevista: string; valorEstimado: n
 
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
 export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
-export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado.";
+export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado. Atualize a página.";
 export const MSG_RETORNO_FECHADO = "Este retorno já foi confirmado, encerrado ou o cliente desistiu. Crie um novo retorno.";
 export const MSG_CLIENTE_COM_CONTRATO = "O cliente tem contrato ativo: a manutenção segue o contrato.";
 

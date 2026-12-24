@@ -203,9 +203,9 @@ describe("PMOC › Ocorrências: a lista", () => {
     expect($("[data-resumo-ocorrencias]"), "sem ocorrência, o vazio da lista já diz isso: sem a frase repetida no topo").toBeNull();
     expect($("[data-limpar-filtros]")).toBeNull();
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(false);
-    responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação" }, 403);
+    responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
-    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para ver as ocorrências.O administrador da empresa libera o acesso em Configurações.");
     expect(naLista()).toEqual([]);
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(true); // sem a lista não dá para registrar
   });
@@ -228,7 +228,7 @@ describe("PMOC › Ocorrências: a lista", () => {
     await digitar("[data-filtro-gravidade]", "CRITICA");
     expect(naLista()).toEqual([]);
     expect(texto($("[data-sem-ocorrencias]"))).toBe("Nenhuma ocorrência com estes filtros.Limpar filtros");
-    await clicar($("[data-limpar-filtros]"));
+    await clicar($("[data-limpar-sem-resultado]"));
     expect(naLista()).toEqual(["vazamento", "ruido", "filtro", "corrosao"]);
     expect([valor("[data-busca-ocorrencias]"), valor("[data-filtro-situacao]"), valor("[data-filtro-gravidade]")]).toEqual(["", "", ""]);
     // As excluídas: só com o filtro, marcadas, e só com "Restaurar"
@@ -336,7 +336,7 @@ describe("PMOC › Ocorrências: registrar", () => {
     expect(naLista()).toHaveLength(4);
     responder(`POST ${URL_L}`, {}, 500);
     await clicar($("[data-salvar-ocorrencia]"));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Não foi possível salvar a ocorrência.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Não foi possível salvar a ocorrência. Tente de novo.");
     await clicar($$(`${M} button`).find((b) => texto(b) === "Cancelar"));
     expect($(M)).toBeNull();
     expect(mudancas).toEqual([3]);
@@ -376,7 +376,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     await abrir();
     await clicar($("[data-nova-ocorrencia]"));
     await escolher(arquivo("laudo.pdf", "application/pdf", 3 * 1024 * 1024 + 1));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
     await escolher(arquivo("laudo.pdf", "application/pdf", 3 * 1024 * 1024));
     expect(texto($(`${M} [data-anexo-formulario]`))).toBe("laudo.pdfa salvar");
@@ -389,7 +389,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     await clicar($("[data-nova-ocorrencia]"));
     reducao.fn.mockResolvedValueOnce({ imagem: { dataUrl: "data:image/jpeg;base64,AAAA", largura: 1, altura: 1, bytes: 3 * 1024 * 1024 + 1 }, qualidade: {} });
     await escolher(arquivo("enorme.jpg", "image/jpeg"));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
   });
 
@@ -404,7 +404,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("O anexo deve ser foto (JPG ou PNG) ou PDF.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
     await escolher(arquivo("foto.png", "image/png", 3 * 1024 * 1024 + 1));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     await escolher(arquivo("foto.png", "image/png"));
     expect(texto($(`${M} [data-anexo-formulario]`))).toBe("foto.pnga salvar");
     expect($(`${M} [data-erro-ocorrencia]`)).toBeNull();
@@ -566,9 +566,9 @@ describe("PMOC › Ocorrências: excluir e restaurar", () => {
   it("erro ao excluir fica no diálogo e a ocorrência continua na lista", async () => {
     await abrir();
     await clicar(linha("ruido")!.querySelector("[data-excluir]"));
-    responder(`DELETE ${url("ruido")}`, { erro: "Sem permissão para esta ação" }, 403);
+    responder(`DELETE ${url("ruido")}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar($("[data-confirmar-excluir]"));
-    expect(texto($(`${X} [data-erro-ocorrencia]`))).toBe("Sem permissão para esta ação");
+    expect(texto($(`${X} [data-erro-ocorrencia]`))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(naLista()).toContain("ruido");
   });
 
@@ -640,7 +640,7 @@ describe("ocorrências automáticas: de onde veio, a nova e o Trazer do período
     // de novo, nada a trazer
     respostas["GET /api/pmocs/p1/ocorrencias/periodo"] = { status: 200, corpo: { de: "2026-06-01", ate: "2026-11-12", itens: [] } };
     await clicar($("[data-trazer-periodo]"));
-    expect(texto($("[data-trazer-vazio]"))).toBe("Nada a trazer: tudo do período já está nas ocorrências.");
+    expect(texto($("[data-trazer-vazio]"))).toBe("Nada a trazer.Tudo do período já está nas ocorrências.");
     expect(($("[data-confirmar-trazer]") as HTMLButtonElement).disabled).toBe(true);
   });
 

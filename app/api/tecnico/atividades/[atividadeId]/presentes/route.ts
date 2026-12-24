@@ -28,7 +28,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(g.session), atividadeId, { permitirBloqueada: true, permitirOsCancelada: true });
   if (!ctx.ok) return ctx.resposta;
   const retrato = await presentesDaAtividade(ctx.empresaId, atividadeId);
-  if (!retrato) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!retrato) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(retrato, { headers: SEM_CACHE });
 }
 

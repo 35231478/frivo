@@ -14,11 +14,11 @@ export async function POST(_: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null }, select: { id: true, boletoId: true, boletoStatus: true } });
-  if (!conta) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Conta não encontrada. Atualize a página." }, { status: 404 });
   if (!conta.boletoId || conta.boletoStatus !== "EMITIDO") return NextResponse.json({ erro: "Só boleto emitido e em aberto vai ao cliente." }, { status: 400 });
 
   const r = await enviarBoleto(id, { manual: true });
-  if (!r.ok) return NextResponse.json({ erro: r.erro ?? "Erro no envio.", semConfiguracao: r.erro === "E-mail não configurado ou inativo." }, { status: 400 });
+  if (!r.ok) return NextResponse.json({ erro: r.erro ?? "E-mail não enviado. Tente de novo.", semConfiguracao: r.erro === "E-mail não configurado ou inativo." }, { status: 400 });
   await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "COBRANCA_ENVIADA", detalhe: "Boleto por e-mail, com o PDF", usuarioId: guard.session.user.id });
   return NextResponse.json({ ok: true });
 }

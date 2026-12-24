@@ -17,14 +17,14 @@ type Params = { params: Promise<{ id: string; anexoId: string }> };
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const p = sessao.user.permissoes;
   if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para ver os chamados." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
-  const naoAchou = NextResponse.json({ erro: "Foto não encontrada." }, { status: 404 });
+  const naoAchou = NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   const { id, anexoId } = await params;
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId, clienteId, origem: "PORTAL_CLIENTE", ...escopoDasOs(sessao.user) },

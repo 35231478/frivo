@@ -13,12 +13,12 @@ type Params = { params: Promise<{ id: string }> };
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id } = await params;
   const c = await prisma.cliente.findFirst({ where: { id, empresaId: session.user!.empresaId }, select: { portalLocalAprovaOrcamento: true } });
-  if (!c) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ligado: c.portalLocalAprovaOrcamento });
 }
 
@@ -26,7 +26,7 @@ const schema = z.object({ ligado: z.boolean({ invalid_type_error: "Informe ligad
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id } = await params;
@@ -35,9 +35,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (semPortal) return semPortal;
 
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // Por empresa: um id de cliente de outra empresa não muda nada (404)
   const { count } = await prisma.cliente.updateMany({ where: { id, empresaId }, data: { portalLocalAprovaOrcamento: parsed.data.ligado } });
-  if (!count) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!count) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ligado: parsed.data.ligado });
 }

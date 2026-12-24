@@ -6,7 +6,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
+import { Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData, isoParaBr } from "@/components/ui/input-data";
@@ -30,7 +30,7 @@ import { rotuloPermissao } from "@/lib/permissoes";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { lerTamanho, proximaOrdem, type Ordem } from "@/lib/listagem";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PLANILHA } from "@/lib/planilha";
@@ -47,12 +47,13 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
-import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { BotaoNovo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 import { opcoesDeUnidade } from "@/lib/estoque/unidades-medida";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Tela padrão de um cadastro (lib/cadastros/registro.ts): abas Ativos / Inativos / Todos com busca
@@ -276,7 +277,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       if (meu !== pedido.current) return; // chegou uma resposta antiga: ignora
       if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? `Não foi possível carregar ${def.plural}.`); return; }
       setDados(d); setAbertos({});
-    } catch { if (meu === pedido.current) setErroLista("Erro de conexão ao carregar a lista."); }
+    } catch { if (meu === pedido.current) setErroLista("Sem conexão para carregar a lista. Tente de novo."); }
     finally { if (meu === pedido.current) setCarregando(false); }
   }, [entidade, def.plural, chaveConsulta]);
   useEffect(() => { void carregar(); }, [carregar, recarregarQuando]);
@@ -290,9 +291,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   // Toda gravação que dá certo avisa (o painel fecha e a lista recarrega: sem o aviso, parece que nada aconteceu)
   const avisarSalvo = () => toast(`${Titulo} ${editando === "novo" ? "criad" : "atualizad"}${def.feminino ? "a" : "o"}.`);
   const ordenar = (campo: string) => { const o = proximaOrdem(ordem, campo); mudarUrl({ ordem: o.campo, dir: o.dir === "desc" ? "desc" : null }, true); };
-  const vazio = qUrl.trim()
-    ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} encontrad${def.feminino ? "a" : "o"}`
-    : def.faixas && aba !== abaPadrao ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} nesta situação.`
+  const vazio = def.faixas && aba !== abaPadrao ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} nesta situação.`
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
@@ -447,7 +446,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     if (abertos[item.id]) { setAbertos(({ [item.id]: _sai, ...resto }) => resto); return; }
     const r = await fetch(`/api/cadastros/${entidade}?ativo=${item.ativo ? "sim" : "nao"}&pagina=1&por=100&filhosDe=${item.id}`, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null) as PaginaLista | null;
-    if (!r?.ok || !Array.isArray(d?.itens)) { toast("Não foi possível carregar as variações.", "erro"); return; }
+    if (!r?.ok || !Array.isArray(d?.itens)) { toast("Não foi possível carregar as variações. Tente de novo.", "erro"); return; }
     setAbertos((a) => ({ ...a, [item.id]: d.itens }));
   };
   const nFilhos = (item: Item) => (def.agrupar && !item[def.agrupar.campo] ? Number(item._count?.[def.agrupar.contagem] ?? 0) : 0);
@@ -596,18 +595,19 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             abas={ABAS.map((a) => ({ ...a, numero: contagem ? contagem[a.id] : null, tom: a.id === "ativos" ? "verde" as const : a.id === "inativos" ? "vermelho" as const : "azul" as const }))} />
         )}
         {erroLista ? (
-          <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
+          <ErroAoCarregar oque={def.plural.toLowerCase()} motivo={erroLista} onTentar={() => void carregar()} />
         ) : !dados ? (
           <div className={moldura}><SkeletonLista /></div>
         ) : itens.length === 0 ? (
           <div className={moldura}>
-            <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")}
-              acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
+            {qUrl.trim()
+              ? <SemResultado busca={qUrl.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez frase={vazio} acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
                 <div className="flex flex-wrap justify-center gap-2">
                   <AcaoVazio rotulo={`Criar primeiro ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
                 </div>
-              ) : podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} /> : undefined} />
+              ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
@@ -756,18 +756,8 @@ function ImportarNoVazio({ entidade, plural, onConcluido }: { entidade: Entidade
   );
 }
 
-/**
- * Falha ao CARREGAR (lista ou configuração): a mensagem e "Tentar de novo", separados do estado vazio — "nenhum
- * cadastrado" só quando a leitura deu certo e veio vazia (auditoria 05/12, C4: o mesmo bloco nas telas de config).
- */
-export function ErroAoCarregar({ mensagem, onTentar }: { mensagem: string; onTentar: () => void }) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-8 text-sm text-atrasado-texto" data-erro-lista>
-      <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" aria-hidden /> {mensagem}</span>
-      <Button type="button" variant="secondary" size="sm" onClick={onTentar} data-tentar-de-novo><RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo</Button>
-    </div>
-  );
-}
+/** Falha ao carregar, separada do vazio (auditoria 05/12, C4): o componente único, em components/ui/sem-dado.tsx */
+export { ErroAoCarregar };
 
 function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; primeira: boolean }) {
   const v = item[col.key];
@@ -788,8 +778,8 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
 
 
 /**
- * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
- * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
+ * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
+ * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
 function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha }: {
   titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
@@ -849,14 +839,16 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
+      <LinhaComFiltros>
       <div className="flex items-end gap-2 print:hidden" data-faixa-filtros>
         <div className="flex-1 sm:flex-none sm:w-80 min-w-0">
           <span className="block text-xs font-medium text-ink-muted mb-1" aria-hidden>Pesquisar</span>
           {busca}
         </div>
-        {filtros.length > 0 && <GavetaFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} rotulo="Mais filtros" />}
+        {filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
       </div>
-      {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
+      </LinhaComFiltros>
+      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       <div className="print:hidden">{abas}</div>
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
@@ -868,11 +860,11 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
-        filtros={filtros.length > 0 && <BotaoFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} />}
+        maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={novo}
       />
-      {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
+      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       {abas}
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
@@ -1062,7 +1054,7 @@ export function FormularioCadastro({
       });
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
-      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       if (!item) for (const fazer of [...pendentes.current.values()]) { const aviso = await fazer(String(d.id)); if (aviso) toast(aviso, "erro"); }
       if (continuar && onSalvoContinuar) {
         onSalvoContinuar(d);
@@ -1073,7 +1065,7 @@ export function FormularioCadastro({
         return;
       }
       onSalvo(d);
-    } catch { erros.definirGeral("Erro de conexão: nada foi salvo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão: nada foi salvo. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Campo com permissão própria (ex.: dados fiscais da NFS-e): sem ela fica só leitura e não é enviado

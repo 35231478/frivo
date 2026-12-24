@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("relatorios", "exportar");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const empresaId = u.empresaId;
   // "Exportar" também é o exportar das listas (núcleo): o gate do módulo aqui é pela rota, não pela permissão
   const desligado = await exigirModuloNaApi(empresaId, "relatorios");
