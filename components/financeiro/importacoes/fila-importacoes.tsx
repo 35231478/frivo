@@ -22,6 +22,7 @@ import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
 import { Automacoes } from "@/components/financeiro/conciliacao/configurar-conciliacao";
 import { Integracoes } from "@/components/financeiro/importacoes/integracoes";
 import { DocumentoAberto, MenuTransformar, acaoEmLote, plural, postar, type AcaoLote } from "@/components/financeiro/importacoes/documento-aberto";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const hrefDoc = (aba: AbaFila | TelaAjuste, id?: string | null, tipo?: FiltroTipo | null) => `/financeiro/importacoes?aba=${aba}${tipo ? `&tipo=${tipo}` : ""}${id ? `&doc=${id}` : ""}`;
 const ABAS_DA_TELA = [...ABAS_FILA.map((a) => ({ id: a.id as AbaFila | TelaAjuste, label: a.rotulo as string })), ...TELAS_AJUSTE.map((t) => ({ id: t.id as AbaFila | TelaAjuste, label: t.rotulo as string }))];
@@ -43,7 +44,7 @@ export async function enviarParaFila(arquivos: File[], aoLer?: (feitos: number, 
     d = await r.json().catch(() => ({}));
     if (!r.ok) { toast(d.erro ?? "Não foi possível enviar os arquivos.", "erro"); return null; }
   } catch {
-    toast("Sem conexão. Tente novamente.", "erro");
+    toast("Sem conexão. Tente de novo.", "erro");
     return null;
   }
   const recebidos = d.recebidos ?? [];
@@ -175,9 +176,10 @@ export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber =
         : ajuste === "integracoes" ? <Integracoes caixaEmail={caixaEmail} whatsapp={whatsapp} />
         : fila ? (
         <div className="card p-6 space-y-4" data-fila-vazia>
-          <p className="text-sm text-ink-muted text-center">
-            {aba === "pendentes" ? "Nenhum documento pendente. Envie o PDF, a foto ou o XML e confira antes de lançar." : aba === "lancados" ? "Nenhum documento lançado ainda." : "Nenhum documento descartado."}
-          </p>
+          <PrimeiraVez
+            frase={aba === "pendentes" ? "Nenhum documento pendente." : aba === "lancados" ? "Nenhum documento lançado." : "Nenhum documento descartado."}
+            texto={aba === "pendentes" ? "Envie o PDF, a foto ou o XML e confira antes de lançar." : undefined}
+          />
           {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande />}
         </div>
       ) : (
@@ -208,7 +210,7 @@ export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber =
                 </div>
               </div>
             )}
-            {!itens.length && <p className="px-1 py-4 text-center text-sm text-ink-muted" data-filtro-vazio>Nenhum documento deste tipo.</p>}
+            {!itens.length && <SemResultado compacto frase="Nenhum documento deste tipo." onLimpar={() => ir(aba, null)} data-filtro-vazio />}
             {grupos.map((g) => (
               <div key={g.grupo} className="space-y-1.5">
                 <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.grupo}</h2>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { cn, SECOES_COMUNICACAO, LABELS_CANAL_COMUNICACAO } from "@/lib/utils";
 import { UserCircle, Loader2, Check, AlertCircle, Send } from "lucide-react";
 import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Contato {
   id: string;
@@ -32,15 +33,17 @@ export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar, linkCon
 }) {
   const [contatos, setContatos] = useState<Contato[] | null>(null);
   const [sel, setSel] = useState<Selecao>(vazio());
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [status, setStatus] = useState<"idle" | "salvando" | "salvo" | "erro">("idle");
 
   useEffect(() => {
     if (!ativo) return;
     let cancelado = false;
-    setContatos(null);
+    setContatos(null); setFalhou(false);
     Promise.all([
-      fetch(`/api/clientes/${clienteId}/contatos`).then((r) => r.json()).catch(() => []),
-      fetch(`/api/clientes/${clienteId}/comunicacao`).then((r) => r.json()).catch(() => []),
+      fetch(`/api/clientes/${clienteId}/contatos`).then((r) => (r.ok ? r.json() : Promise.reject())),
+      fetch(`/api/clientes/${clienteId}/comunicacao`).then((r) => (r.ok ? r.json() : Promise.reject())),
     ]).then(([cts, prefs]: [Contato[], Pref[]]) => {
       if (cancelado) return;
       setContatos(Array.isArray(cts) ? cts : []);
@@ -49,9 +52,9 @@ export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar, linkCon
         if (s[p.tipo]) s[p.tipo][p.contatoId] = p.canal;
       });
       setSel(s);
-    });
+    }).catch(() => { if (!cancelado) setFalhou(true); });
     return () => { cancelado = true; };
-  }, [clienteId, ativo]);
+  }, [clienteId, ativo, tentativa]);
 
   async function persistir(next: Selecao) {
     setStatus("salvando");
@@ -86,17 +89,14 @@ export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar, linkCon
     });
   }
 
+  if (falhou) return <ErroAoCarregar oque="as preferências de comunicação" onTentar={() => setTentativa((n) => n + 1)} />;
   if (contatos === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando contatos…</div>;
   }
 
   if (contatos.length === 0) {
     return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-        <Send className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
-        <p className="text-sm text-ink-muted">Nenhum contato cadastrado ainda.</p>
-        <AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />
-      </div>
+      <PrimeiraVez icone={Send} frase="Nenhum contato cadastrado." acao={<AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />} />
     );
   }
 

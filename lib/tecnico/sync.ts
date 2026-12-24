@@ -233,7 +233,7 @@ export interface OpcoesLote {
  */
 export const OPS_CADASTRO_EM_CAMPO: ReadonlySet<string> = new Set(["cadastrarEquipamento", "gravarSerie", "fotoCadastroEquipamento", "etiquetaLida"]);
 
-export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
+export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente. Fale com o administrador.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
 export const MSG_ASSINATURA_NAO_E_DE_OS = "A assinatura do colaborador não é de uma OS.";
 
@@ -544,7 +544,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       const tipo = (bruta as { tipo?: unknown })?.tipo;
       // Mensagem do chat (ou QR) inválida: recusada, mas não segura o serviço da OS (o mesmo de NAO_TRAVAM abaixo)
       if (typeof atividadeId === "string" && !(typeof tipo === "string" && NAO_TRAVAM.has(tipo))) travadas.add(atividadeId);
-      resultados.push({ id: typeof idOp === "string" ? idOp : "", ok: false, status: 400, erro: parsed.error.issues[0]?.message ?? "Operação inválida." });
+      resultados.push({ id: typeof idOp === "string" ? idOp : "", ok: false, status: 400, erro: parsed.error.issues[0]?.message ?? "Operação inválida. Atualize a página e tente de novo." });
       continue;
     }
     const op = parsed.data;

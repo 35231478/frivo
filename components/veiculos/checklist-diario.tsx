@@ -17,6 +17,7 @@ import { Dica } from "@/components/ui/dica";
 import { horaBR } from "@/lib/fuso";
 import { ROTULO_SITUACAO_HISTORICO, dataDaChave, hojeBR, somarDias, type LinhaHistorico, type SituacaoHistorico } from "@/lib/checklist-diario/regras";
 import { PainelDoChecklist } from "@/components/veiculos/checklists-preenchidos";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const ESTILO: Record<SituacaoHistorico, { classe: string; Icone: typeof CheckCircle2 }> = {
   FEITO: { classe: "bg-ok-claro text-ok-texto", Icone: CheckCircle2 },
@@ -86,7 +87,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
     try {
       const r = await fetch(`/api/checklist-diario?de=${de}&ate=${ate}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico. Tente de novo."); return; }
       setDados({ ativo: !!d.ativo, desde: typeof d.desde === "string" ? d.desde : null, linhas: d.linhas ?? [] });
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [de, ate]);
@@ -107,8 +108,8 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
       {dados?.ativo && dados.desde && de < dados.desde && (
         <p className="text-xs text-ink-muted" data-diario-desde>Checklist obrigatório ligado em {dataDaChave(dados.desde)}: os dias anteriores não são cobrados.</p>
       )}
-      {erro && <p role="alert" className="rounded-lg bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto">{erro}</p>}
-      {dados && !linhas.length && <p className="py-8 text-center text-sm text-ink-muted" data-diario-vazio>Nada no período.</p>}
+      {erro && <ErroAoCarregar oque="o histórico" motivo={erro} onTentar={() => void carregar()} />}
+      {dados && !linhas.length && <SemResultado periodo frase="Nenhum checklist no período." data-diario-vazio />}
       {linhas.length > 0 && (
         <div className="rounded-card border border-surface-border bg-white overflow-hidden">
           <TabelaPro

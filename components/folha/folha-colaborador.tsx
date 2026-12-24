@@ -19,6 +19,7 @@ import { nomeModelo } from "@/lib/folha/nome-modelo";
 import { lerValor } from "@/lib/folha/validacao";
 import { plural } from "@/lib/texto/plural";
 import { formatarMoeda } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Seção "Dados financeiros / Folha" do colaborador (aba do cadastro). Só é montada para quem tem
@@ -71,7 +72,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
     try {
       const r = await fetch(`/api/folha/colaboradores/${colaboradorId}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os dados financeiros."); return; }
+      if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os dados financeiros. Tente de novo."); return; }
       aplicar(d);
     } catch { setErro("Sem conexão. Os dados financeiros não foram carregados."); } finally { setCarregando(false); }
   }, [colaboradorId]);
@@ -132,12 +133,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
   }
 
   if (carregando) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando dados financeiros…</p>;
-  if (!e || !custo) return (
-    <div className="space-y-2" data-folha-nao-carregou>
-      <p className="text-sm text-atrasado" role="alert">{erro || "Não foi possível carregar os dados financeiros."}</p>
-      <Button type="button" variant="secondary" onClick={() => void carregar()}>Tentar de novo</Button>
-    </div>
-  );
+  if (!e || !custo) return <ErroAoCarregar oque="os dados financeiros" motivo={erro} onTentar={() => void carregar()} data-folha-nao-carregou />;
 
   const diarista = e.regime === "DIARISTA";
   // Diarista: 8 h por dia. Com outro número digitado, a conta aparece embaixo do campo

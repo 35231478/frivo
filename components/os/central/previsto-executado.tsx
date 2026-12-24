@@ -4,6 +4,7 @@ import { AlertTriangle, ClipboardCheck } from "lucide-react";
 import { Card, CardTitulo } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { previstoExecutado, type EntradaPrevisto } from "@/lib/os/previsto-executado";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Vinculados diferente do previsto: atenção. Equipamento sem atender: atraso. */
 const COR_DO_NUMERO = { atencao: "text-atencao-texto", atrasado: "text-atrasado-texto" } as const;
@@ -44,7 +45,7 @@ export function PrevistoExecutado({ os }: { os: EntradaPrevisto }) {
             ))}
           </dl>
         ) : (
-          <p className="text-ink-muted" data-pe-sem-equipamento>Nenhum equipamento vinculado à OS.</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento vinculado à OS." data-pe-sem-equipamento />
         )}
         {r.naoAtendidos.length > 0 && (
           <div data-pe-lista-nao-atendidos>

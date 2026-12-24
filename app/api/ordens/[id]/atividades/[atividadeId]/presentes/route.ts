@@ -19,7 +19,7 @@ async function barrar(session: Session, osId: string, atividadeId: string): Prom
   const foraDoEscopo = await escopoBarra("ordem", osId);
   if (foraDoEscopo) return foraDoEscopo;
   const daOs = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: session.user!.empresaId, ordemServicoId: osId }, select: { id: true } });
-  if (!daOs) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!daOs) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   const escopo = escopoDaSessao(session);
   if (escopo.restrito && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(escopo) }, select: { id: true } })))
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
@@ -34,7 +34,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const recusa = await barrar(guard.session, id, atividadeId);
   if (recusa) return recusa;
   const retrato = await presentesDaAtividade(guard.session.user.empresaId, atividadeId);
-  if (!retrato) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!retrato) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(retrato);
 }
 

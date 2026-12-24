@@ -21,7 +21,7 @@ export interface EstadoErros {
 }
 
 /** Mensagens genéricas do servidor que não dizem nada quando os campos já dizem (somem da faixa) */
-const GENERICAS = new Set(["dados inválidos", "dados invalidos", "erro de validação", "validation error", "invalid data"]);
+const GENERICAS = new Set(["dados inválidos", "dados inválidos. confira os campos e tente de novo", "dados invalidos", "erro de validação", "validation error", "invalid data"]);
 const ehGenerica = (m: string) => GENERICAS.has(m.trim().replace(/[.!]+$/, "").toLocaleLowerCase("pt-BR"));
 
 /** Tira os vazios: um campo só conta como erro com mensagem */

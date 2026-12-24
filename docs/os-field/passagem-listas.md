@@ -7,9 +7,10 @@ em PR. Exceções: o Calendário (Agenda) fica como está; o Financeiro não ent
 ## O padrão (vale para todas as listas)
 
 1. **Uma linha de cabeçalho**: título e total à esquerda, a busca compacta na mesma linha; à direita o botão
-   Filtros, o Mais ações (menu: Importar planilha, Exportar para o Excel, QR Codes e afins) e o primário Novo X
+   Filtrar, o Mais ações (menu: Importar planilha, Exportar para o Excel, QR Codes e afins) e o primário Novo X
    (botão dividido quando há outro jeito de criar). Sem botão Atualizar: a lista se relê sozinha.
-2. **Filtros atrás do botão Filtros** (a gaveta da casa). Os aplicados viram etiquetas removíveis com X, numa linha
+2. **Filtros atrás do botão Filtrar** (a gaveta do Field: busca, estrela e Salvos). Vale para o operacional; Financeiro,
+   Vendas, Compras e os cadastros do Conta Azul usam Mais filtros e o painel em linha. Os aplicados viram etiquetas removíveis com X, numa linha
    que só existe quando há filtro, com "Limpar filtros". Sem duplicidade (o status padrão não é filtro; um campo só
    de cliente). A unidade só aparece depois do cliente.
 3. **Contadores de situação compactos** na barra da tabela: só os maiores que zero; o principal (Ativos) sempre.

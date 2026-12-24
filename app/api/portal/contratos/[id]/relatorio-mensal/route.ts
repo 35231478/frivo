@@ -16,12 +16,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   // Decisão 7 do #607: o Usuário de local não abre o relatório do contrato que cobre outro local (404, como o de outro cliente)
   if (g.locais && !(await prisma.contrato.findFirst({ where: { id, empresaId: g.empresaId, clienteId: g.clienteId, ...escopoDoContrato(g.contato) }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 });
+    return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
   }
   const r = await gerarRelatorioMensalContrato({ empresaId: g.empresaId, contratoId: id, clienteId: g.clienteId }, req.nextUrl.searchParams.get("mes"));
   if (!r.ok) {
     return r.motivo === "CONTRATO"
-      ? NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 })
+      ? NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 })
       : NextResponse.json({ erro: "Mês sem relatório neste contrato." }, { status: 400 });
   }
   return respostaPdfArquivo(r.arquivo, req.nextUrl.searchParams.get("inline") === "1");

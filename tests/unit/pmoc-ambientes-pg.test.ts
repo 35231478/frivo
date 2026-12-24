@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("PMOC — ambientes climatizados (PostgreSQL real)", ()
 
     expect((await chamar("um", "DELETE", { id, amb: a.id })).json).toEqual({ ok: true });
     expect(await prisma.pmocAmbiente.count({ where: { pmocId: id } })).toBe(1);
-    expect(await erro(chamar("um", "DELETE", { id, amb: a.id }))).toBe("404 Ambiente não encontrado");
+    expect(await erro(chamar("um", "DELETE", { id, amb: a.id }))).toBe("404 Ambiente não encontrado. Atualize a página.");
     expect(await historico(id)).toEqual([
       "Ambiente incluído | Bloco A · Recepção", "Ambiente incluído | Sala de reunião", "Ambiente alterado | Sala de reunião", "Ambiente excluído | Bloco A · Recepção",
     ]);
@@ -159,8 +159,8 @@ describe.skipIf(!URL_PG)("PMOC — ambientes climatizados (PostgreSQL real)", ()
     expect(await erro(chamar("um", "PUT", { id, amb: a.id, corpo: { nome: "Copa" } }))).toBe(inativo);
     expect(await erro(chamar("um", "DELETE", { id, amb: a.id }))).toBe(inativo);
     expect((await chamar("lista", "GET", { id })).json.ambientes).toHaveLength(1); // ver continua
-    expect(await erro(chamar("lista", "GET", { id: "nao-existe" }))).toBe("404 PMOC não encontrado");
-    expect(await erro(chamar("lista", "POST", { id: "nao-existe", corpo: { nome: "Copa" } }))).toBe("404 PMOC não encontrado");
+    expect(await erro(chamar("lista", "GET", { id: "nao-existe" }))).toBe("404 PMOC não encontrado. Atualize a página.");
+    expect(await erro(chamar("lista", "POST", { id: "nao-existe", corpo: { nome: "Copa" } }))).toBe("404 PMOC não encontrado. Atualize a página.");
   });
 
   it("cada empresa só vê e muda os seus; o ambiente de outro plano não é alcançado por este", async () => {
@@ -169,15 +169,15 @@ describe.skipIf(!URL_PG)("PMOC — ambientes climatizados (PostgreSQL real)", ()
     const outro = await plano({}, "e2");
     como(permissoesTotais(), "e2");
     const b = await criar(outro, { nome: "Galpão" });
-    expect(await erro(chamar("lista", "GET", { id }))).toBe("404 PMOC não encontrado");
-    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "Invasão" } }))).toBe("404 PMOC não encontrado");
-    expect(await erro(chamar("lista", "POST", { id, corpo: { sugeridos: true } }))).toBe("404 PMOC não encontrado");
-    expect(await erro(chamar("um", "PUT", { id, amb: a.id, corpo: { nome: "Invasão" } }))).toBe("404 PMOC não encontrado");
-    expect(await erro(chamar("um", "DELETE", { id, amb: a.id }))).toBe("404 PMOC não encontrado");
+    expect(await erro(chamar("lista", "GET", { id }))).toBe("404 PMOC não encontrado. Atualize a página.");
+    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "Invasão" } }))).toBe("404 PMOC não encontrado. Atualize a página.");
+    expect(await erro(chamar("lista", "POST", { id, corpo: { sugeridos: true } }))).toBe("404 PMOC não encontrado. Atualize a página.");
+    expect(await erro(chamar("um", "PUT", { id, amb: a.id, corpo: { nome: "Invasão" } }))).toBe("404 PMOC não encontrado. Atualize a página.");
+    expect(await erro(chamar("um", "DELETE", { id, amb: a.id }))).toBe("404 PMOC não encontrado. Atualize a página.");
     // O próprio plano não alcança o ambiente do outro pelo id
-    expect(await erro(chamar("um", "DELETE", { id: outro, amb: a.id }))).toBe("404 Ambiente não encontrado");
+    expect(await erro(chamar("um", "DELETE", { id: outro, amb: a.id }))).toBe("404 Ambiente não encontrado. Atualize a página.");
     como();
-    expect(await erro(chamar("um", "PUT", { id, amb: b.id, corpo: { nome: "Invasão" } }))).toBe("404 Ambiente não encontrado");
+    expect(await erro(chamar("um", "PUT", { id, amb: b.id, corpo: { nome: "Invasão" } }))).toBe("404 Ambiente não encontrado. Atualize a página.");
     expect((await prisma.pmocAmbiente.findUnique({ where: { id: a.id } })).nome).toBe("Recepção");
     expect((await prisma.pmocAmbiente.findUnique({ where: { id: b.id } })).empresaId).toBe("e2");
   });

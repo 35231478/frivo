@@ -25,7 +25,7 @@ export const MOTIVO_INATIVO = "Veículo inativo";
 export const MSG_PEDIDO_CANCELADO = "O escritório cancelou este pedido de fotos.";
 export const MSG_OUTRO_RESPONSAVEL = "O veículo agora é de outro responsável.";
 export const MSG_JA_ATENDIDO = "As fotos deste pedido já foram enviadas.";
-export const MSG_PEDIDO_NAO_ENCONTRADO = "Pedido de fotos não encontrado.";
+export const MSG_PEDIDO_NAO_ENCONTRADO = "Pedido de fotos não encontrado. Atualize a página.";
 export const MSG_ANGULO_NAO_PEDIDO = "Foto de um lado do veículo que não foi pedido.";
 
 const ehAngulo = (a: unknown): a is AnguloVeiculo => typeof a === "string" && (ANGULOS_VEICULO as readonly string[]).includes(a);

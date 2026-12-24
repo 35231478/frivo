@@ -13,7 +13,7 @@ import { Dica } from "@/components/ui/dica";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "A devolver" };
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function FilaDevolucaoPage() {
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (
-          <ListaVazia mensagem="Nada a devolver. Quando sobrar material numa OS, ela aparece aqui." />
+          <PrimeiraVez frase="Nada a devolver." texto="A OS com sobra de material aparece aqui." />
         ) : (
           <TabelaPro
             tela="estoque-devolucao"

@@ -32,7 +32,7 @@ export const TIPOS_ANEXO_OCORRENCIA = ["image/jpeg", "image/png", "application/p
  * de 4,5 MB. A foto é reduzida na tela antes de enviar; PDF maior que isso precisa ser exportado menor.
  */
 export const TAMANHO_MAX_ANEXO_OCORRENCIA = 3 * 1024 * 1024;
-export const MSG_ANEXO_GRANDE = "Anexo acima de 3 MB.";
+export const MSG_ANEXO_GRANDE = "Anexo acima de 3 MB. Envie um arquivo menor.";
 export const MSG_ANEXO_TIPO = "O anexo deve ser foto (JPG ou PNG) ou PDF.";
 export const DESCRICAO_MAX = 2000;
 export const ROTULO_GERAL = "Geral da unidade";
@@ -71,7 +71,7 @@ const data = (msg: string) => z.string({ required_error: msg, invalid_type_error
 const idOpcional = z.string().trim().max(60).optional().nullable().transform((v) => v || null);
 const MSG_DESCRICAO = "Descreva o problema (mín. 3 caracteres).";
 const MSG_GRAVIDADE = "Escolha a gravidade.";
-const MSG_SITUACAO = "Situação inválida.";
+const MSG_SITUACAO = "Situação inválida. Atualize a página e tente de novo.";
 const resolucao = {
   // Data da resolução: vazia em "Resolvida" = hoje
   resolvidaEm: z.string().trim().optional().nullable().transform((v) => v || null),

@@ -163,7 +163,7 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect(errado.status).toBe(400);
     expect((await prisma.categoriaFinanceira.findUnique({ where: { id: "aluguel" } })).tipo).toBeNull();
     // De outra empresa: inválida
-    expect((await chamar("classificar", "POST", { itens: [{ id: "daOutra", tipo: "DESPESA" }] })).json.erro).toBe("Categoria inválida.");
+    expect((await chamar("classificar", "POST", { itens: [{ id: "daOutra", tipo: "DESPESA" }] })).json.erro).toBe("Categoria inválida. Escolha outra.");
     const r = await chamar("classificar", "POST", { itens: [{ id: "aluguel", tipo: "DESPESA", grupoId: g407.id }, { id: "contratos", tipo: "RECEITA", grupoId: g301.id }] });
     expect(r).toMatchObject({ status: 200, json: { classificadas: 2 } });
     expect(await prisma.categoriaFinanceira.findUnique({ where: { id: "aluguel" } })).toMatchObject({ tipo: "DESPESA", grupoId: g407.id });
@@ -223,7 +223,7 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect((await chamar("padrao", "PUT", { padroes: { JUROS_RECEBIDOS: jurosPagos.id } })).json.erro).toBe("Juros recebidos: escolha uma categoria de receita.");
     expect((await chamar("padrao", "PUT", { padroes: { JUROS_RECEBIDOS: g301.id } })).json.erro).toBe("Juros recebidos: categoria inválida.");
     expect((await chamar("padrao", "PUT", { padroes: { JUROS_RECEBIDOS: "daOutra" } })).status).toBe(400);
-    expect((await chamar("padrao", "PUT", { padroes: { INVENTADA: juros.id } })).json.erro).toBe("Operação inválida.");
+    expect((await chamar("padrao", "PUT", { padroes: { INVENTADA: juros.id } })).json.erro).toBe("Operação inválida. Atualize a página e tente de novo.");
     // Sem tipo ("A classificar") vale dos dois lados
     const ok = await chamar("padrao", "PUT", { padroes: { JUROS_RECEBIDOS: juros.id, CONTRATO: "contratos", MEDICAO: "usada" } });
     expect(ok).toMatchObject({ status: 200, json: { padroes: { JUROS_RECEBIDOS: juros.id, CONTRATO: "contratos", MEDICAO: "usada" } } });

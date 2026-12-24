@@ -6,7 +6,7 @@
  */
 const GENERICOS: Record<string, string> = {
   "não autorizado": "Sessão encerrada. Entre de novo.",
-  "sem permissão": "Sem permissão para esta ação.",
+  "sem permissão": "Sem permissão para esta ação. Fale com o administrador.",
   "módulo desativado": "Módulo inativo nesta empresa (Configurações › Módulos).",
   "erro no envio": "Não foi possível enviar. Tente de novo.",
   "erro inesperado": "Erro inesperado. Tente de novo.",
