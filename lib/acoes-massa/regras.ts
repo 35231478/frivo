@@ -56,8 +56,14 @@ export type ResultadoItem =
   | { ok: false; codigo: CodigoFalha; motivo: string };
 
 export const ok = (detalhe?: string, dados?: Record<string, unknown>): ResultadoItem => ({ ok: true, detalhe, dados });
+/** Feito, mas a ação contrária não devolve o registro ao que era: o lote não oferece Desfazer para ele */
+export const okSemVolta = (detalhe?: string): ResultadoItem => ok(detalhe, { semVolta: true });
 export const falha = (codigo: CodigoFalha, motivo: string): ResultadoItem => ({ ok: false, codigo, motivo });
 const NAO_ENCONTRADO = falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+
+/** O item mudou agora e a ação contrária o devolve ao que era: a tela pode oferecer Desfazer para ele */
+export const voltaInteiro = (def: { reversa?: string }, r: ResultadoItem): boolean =>
+  !!def.reversa && r.ok && !r.detalhe?.startsWith("Já") && !r.dados?.semVolta;
 
 /** HTTP para a rota individual (mantém os status de antes: 404 / 403 / 409 / 400). */
 export function statusHttp(r: ResultadoItem) {
@@ -118,7 +124,8 @@ export async function definirAtivoEquipamento(id: string, ativo: boolean, ctx: C
     podeCancelarOs: !!ctx.permissoes && pode(ctx.permissoes, "ordens", "excluir", ctx.role),
   }, "inativado");
   const aviso = textoRetirada(retirada);
-  return aviso ? ok(aviso) : ok();
+  // Reativar não devolve o equipamento às OS de onde ele saiu
+  return aviso ? okSemVolta(aviso) : ok();
 }
 
 /** Gera (e vincula) um QR para o equipamento; se já tiver, só devolve o QR existente. */
@@ -315,7 +322,8 @@ export async function inativarVeiculo(id: string, ctx: ContextoItem): Promise<Re
     empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "VEICULO", nome: v.placa,
     acao: "Inativou o veículo", mudancas: situacaoNaTrilha(false, ctx.motivo),
   });
-  return ok();
+  // Em manutenção: Reativar volta como Ativo, e não como estava
+  return v.status !== "ATIVO" ? okSemVolta() : ok();
 }
 
 export async function reativarVeiculo(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
@@ -332,7 +340,7 @@ export async function reativarVeiculo(id: string, ctx: ContextoItem): Promise<Re
 
 /* ───────── Colaborador: inativar = ativo false + INATIVO (+ anotação); reativar = ATIVO ───────── */
 export async function inativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, observacoes: true } });
+  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, statusColaborador: true, observacoes: true } });
   if (!t) return NAO_ENCONTRADO;
   if (!t.ativo) return ok("Já estava inativo");
   const impacto = await impactoColaborador(id, ctx.empresaId);
@@ -345,7 +353,8 @@ export async function inativarColaborador(id: string, ctx: ContextoItem): Promis
     empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: t.nome,
     acao: "Inativou o colaborador", mudancas: situacaoNaTrilha(false, ctx.motivo),
   });
-  return ok();
+  // De férias ou afastado: Reativar volta como Ativo, e não como estava
+  return t.statusColaborador && t.statusColaborador !== "ATIVO" ? okSemVolta() : ok();
 }
 
 /** EQ-02: o texto do bloqueio de reativar quem tem admissão digital aberta (a situação entre parênteses) */
@@ -353,7 +362,7 @@ export const msgAdmissaoAberta = (situacao: string) =>
   `Tem admissão digital aberta (${ROTULO_SITUACAO[situacao as SituacaoAdmissao] ?? situacao}): conclua ou cancele pela Admissão.`;
 
 export async function reativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, tipoEquipe: true } });
+  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, tipoEquipe: true, dataDemissao: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
   // Assinatura do Frivo: reativar um técnico de campo ocupa vaga do plano
@@ -373,7 +382,8 @@ export async function reativarColaborador(id: string, ctx: ContextoItem): Promis
     empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: t.nome,
     acao: "Reativou o colaborador", mudancas: situacaoNaTrilha(true, ctx.motivo),
   });
-  return ok();
+  // Readmitido: Inativar não traz de volta a data e o motivo da demissão
+  return t.dataDemissao ? okSemVolta() : ok();
 }
 
 /* ───────── Equipe: inativar = status INATIVA (+ anotação); reativar = ATIVA ─────────

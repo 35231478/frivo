@@ -10,7 +10,7 @@ import {
   ACOES_ITEM, ENTIDADE, ENTIDADES, MAX_POR_REQUISICAO, MAX_SELECAO, podeAcao, podeExportar, podeVerLista, type Entidade,
 } from "@/lib/acoes-massa/acoes";
 import { EXECUTORES, gerarCsvExportacao, idsDoFiltro, linhasExportacao, rotulos } from "@/lib/acoes-massa/server";
-import type { ResultadoItem } from "@/lib/acoes-massa/regras";
+import { voltaInteiro, type ResultadoItem } from "@/lib/acoes-massa/regras";
 import { idDoAvulso, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { chaveHojeBR } from "@/lib/fuso";
 import { camposParaAplicar } from "@/lib/nfse/aplicar-fiscal";
@@ -47,7 +47,7 @@ const schema = z.object({
   lote: z.object({ id: z.string().max(40), parte: z.number().int().min(1), partes: z.number().int().min(1) }).strict().optional(),
 }).strict();
 
-export interface ItemResultado { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string }
+export interface ItemResultado { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string; /** Mudou agora e volta inteiro pela ação contrária */ desfaz?: boolean }
 
 function registrar(dados: Record<string, unknown>) {
   // Auditoria das ações em massa (logs do servidor). Cada registro também ganha o rastro da ação
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
       }
     }
     resultados.push(r.ok
-      ? { id: itemId, rotulo, ok: true, detalhe: r.detalhe, ...(r.dados?.qrcodeId ? { qrcodeId: r.dados.qrcodeId as string } : {}) }
+      ? { id: itemId, rotulo, ok: true, detalhe: r.detalhe, ...(r.dados?.qrcodeId ? { qrcodeId: r.dados.qrcodeId as string } : {}), ...(voltaInteiro(def, r) && { desfaz: true }) }
       : { id: itemId, rotulo, ok: false, codigo: r.codigo, motivo: r.motivo });
   } });
 
