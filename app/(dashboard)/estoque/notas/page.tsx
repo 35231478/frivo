@@ -64,7 +64,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
         <TopoListaNotas total={lista.total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} tipo={lista.tipo} ajuda={<Dica texto={AJUDA} rotulo="Notas de compras" lado="direita" />}
           podeAtualizar={cuidaDoFiscal && !!automatica?.busca.ativa} podeReprocessar={cuidaDoFiscal && !!automatica?.busca.ativa && automatica.nfeLigada}
           podeContador={grava && comRecebidas && pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
-          entre={automatica && !doFinanceiro && <PainelBusca busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}>
+          entre={automatica && !doFinanceiro && <PainelBusca key="busca" busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}>
         <NotasLista
           linhas={lista.linhas} tipo={lista.tipo} porTipo={lista.porTipo} comRecebidas={comRecebidas} poderes={poderes}
           periodo={lista.periodo} pendentesAntes={lista.pendentesAntes} doFinanceiro={doFinanceiro}

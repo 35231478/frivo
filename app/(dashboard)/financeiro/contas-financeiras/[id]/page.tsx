@@ -119,7 +119,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
   const abas = (
-      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
+      <AbasLink key="abas" rotulo="Detalhe da conta" active={aba} tabs={[
         ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
         ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
