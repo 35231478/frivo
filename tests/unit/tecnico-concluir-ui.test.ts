@@ -119,7 +119,7 @@ const guardarDia = (...cartoes: unknown[]) => banco.gravar("meuDia", { dados: { 
 const AUTOMATICO = [
   "2 equipamentos atendidos no local Sala.",
   "1 equipamento sem problema registrado.",
-  "1 equipamento em atenção: Sala (pressão de sucção fora do esperado).",
+  "1 equipamento em atenção: Split Sala 1, Sala (pressão de sucção fora do esperado).",
 ].join("\n");
 const area = () => $<HTMLTextAreaElement>("[role=dialog] textarea")!;
 async function escrever(el: HTMLTextAreaElement, v: string) {
@@ -136,7 +136,7 @@ describe("tela Concluir", () => {
     expect($("[data-numeros-conclusao]")).toBeNull();
     expect(texto($("[data-horarios-conclusao]"))).toBe("10:00–12:00 · 2h");
     expect(area().value).toBe(AUTOMATICO);
-    expect(Number(area().rows)).toBe(7); // o resumo inteiro à vista para conferir
+    expect(Number(area().rows)).toBe(8); // o resumo inteiro à vista para conferir
     // Sem o parágrafo "O app escreveu o resumo…": só o rótulo do campo
     expect($("[data-resumo-automatico]")).toBeNull();
     expect(texto($("[data-resumo-escritorio]"))).not.toMatch(/O app escreveu|Confira/);

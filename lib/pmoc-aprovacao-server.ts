@@ -119,6 +119,12 @@ async function diaDaMudanca(osIds: string[], ocorrenciaIds: string[], depoisDe: 
   return em ? chaveDiaBR(em) : null;
 }
 
+/** O registro do mês mudou depois da aprovação? (a de antes desta regra não compara: não) */
+export function mudouDepoisDaAprovacao(conteudo: unknown, agora: ConteudoDoMes | undefined): boolean {
+  const antes = conteudoDoBanco(conteudo);
+  return !!antes && !!agora && compararConteudo(antes, agora).mudancas.length > 0;
+}
+
 /** O que mudou no mês depois da aprovação (null = nada, ou a aprovação é de antes desta regra) */
 export async function alteracaoDepoisDaAprovacao(a: { conteudo: unknown; aprovadoEm: Date }, agora: ConteudoDoMes | undefined): Promise<AlteracaoDoMes | null> {
   const antes = conteudoDoBanco(a.conteudo);

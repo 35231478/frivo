@@ -29,6 +29,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
@@ -283,7 +284,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
   const entradas = movs.filter((m) => Number(m.quantidade) > 0).length;
   const comPreco = nota.itens.filter((i) => i.produto && precoRascunho(i));
   const pedidoNoCartao = !!nota.pedidoCompra && vinculos.some((v) => v.pedidoId === nota.pedidoCompra!.id);
-  const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <Link href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</Link>.</p>;
+  const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <LinkSePode href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</LinkSePode>.</p>;
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">

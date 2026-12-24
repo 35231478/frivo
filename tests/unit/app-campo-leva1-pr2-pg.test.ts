@@ -144,7 +144,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 1 (PR 2): atividade esquecida e top
     expect((await sino()).atividadesEsquecidas).toBe(0);
   });
 
-  it("sino: começou ONTEM à noite e tem menos do limite (1 h 30 min) — conta, porque virou o dia", async () => {
+  it("sino: começou ONTEM à noite: antes do limite não conta (24/12: atendimento de madrugada não é esquecimento); passou do limite, conta", async () => {
     const { contarAtividadesEsquecidas } = await import("@/lib/execucao/andamento-server");
     const agora = new Date(inicioHojeBR().getTime() + H); // 01:00 de hoje em Brasília
     await prisma.ordemServico.create({ data: { id: "osN", empresaId: "e1", numero: "OS-9", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "x" } });
@@ -152,7 +152,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 1 (PR 2): atividade esquecida e top
     const com = await contarAtividadesEsquecidas("e1", agora);
     await prisma.atividadeOs.update({ where: { id: "aNoite" }, data: { iniciadaEm: new Date(inicioHojeBR().getTime() + 10 * 60_000) } }); // hoje 00:10: 50 min, mesmo dia
     const sem = await contarAtividadesEsquecidas("e1", agora);
-    expect(com.atividadesEsquecidas - sem.atividadesEsquecidas).toBe(1);
+    expect(com.atividadesEsquecidas - sem.atividadesEsquecidas).toBe(0);
+    await prisma.atividadeOs.update({ where: { id: "aNoite" }, data: { iniciadaEm: new Date(inicioHojeBR().getTime() - 4 * H) } }); // ontem às 20:00: 5 h
+    expect((await contarAtividadesEsquecidas("e1", agora)).atividadesEsquecidas - sem.atividadesEsquecidas).toBe(1);
     await prisma.atividadeOs.delete({ where: { id: "aNoite" } });
   });
 

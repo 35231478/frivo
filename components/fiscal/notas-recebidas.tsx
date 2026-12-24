@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Calculator, ChevronDown, FileBadge, FileUp, KeyRound, Loader2, Power } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -198,9 +199,9 @@ export function Situacao({ n }: { n: NotaRecebidaLinha }) {
           {n.conta.numero}{n.conta.cancelada ? " (cancelada)" : ""}
         </Link>
       ) : n.compra ? (
-        <Link href={`/estoque/notas/${n.compra.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-compra-ligada={n.compra.situacao}>
+        <LinkSePode href={`/estoque/notas/${n.compra.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-compra-ligada={n.compra.situacao}>
           Nota de compra · {n.compra.situacao.toLowerCase()}
-        </Link>
+        </LinkSePode>
       ) : n.parecidas[0] ? (
         <span className="text-[11px] text-atencao-texto whitespace-nowrap" data-parecida-com={n.parecidas[0].numero}>Parece com {n.parecidas[0].numero}</span>
       ) : null}

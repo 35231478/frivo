@@ -272,7 +272,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const itensDaOs = (tipo: "SERVICO" | "PRODUTO") => (
-    <OsOrcamento key={tipo} soTipo={tipo} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} contratoId={os.contrato?.id ?? null} verCusto={verCusto} regraMateriais={os.regraMateriais}
+    <OsOrcamento key={tipo} soTipo={tipo} onIrMovimentacoes={temEstoque ? () => { trocarAba("movimentacoes"); setAbrirMateriais((v) => v + 1); } : undefined} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} contratoId={os.contrato?.id ?? null} verCusto={verCusto} regraMateriais={os.regraMateriais}
       modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
       situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
   );

@@ -165,12 +165,12 @@ describe("nota com falha", () => {
 });
 
 describe("na aba Cobrança do orçamento", () => {
-  async function montarOrigem() {
+  async function montarOrigem(extra: { daFatura?: boolean } = {}) {
     const { NfeDaOrigem } = await import("@/components/fiscal/emitir-nfe");
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
     root = createRoot(caixa);
-    await act(async () => { root.render(createElement(NfeDaOrigem, { origem: { tipo: "ORCAMENTO", id: "orc1" } })); });
+    await act(async () => { root.render(createElement(NfeDaOrigem, { origem: { tipo: "ORCAMENTO", id: "orc1" }, ...extra })); });
     await esperar(30);
   }
   it("sem nota: o botão de emitir abre a tela", async () => {
@@ -178,6 +178,17 @@ describe("na aba Cobrança do orçamento", () => {
     await montarOrigem();
     expect($("[data-nfe-vazio]")).toBeTruthy();
     await clicar($("[data-acao=abrir-emitir-nfe]"));
+    expect($("[data-emitir-nfe=ORCAMENTO]")).toBeTruthy();
+  });
+  it("na fatura da venda de produtos: o Emitir nota do próximo passo abre a NF-e; fora dela, não", async () => {
+    rotas["GET /api/fiscal/nfe?origem=ORCAMENTO&id=orc1"] = { status: 200, corpo: { notas: [] } };
+    const pedir = async () => { await act(async () => { window.dispatchEvent(new Event("frivo:emitir-nfse")); }); await esperar(10); };
+    await montarOrigem();
+    await pedir();
+    expect($("[data-emitir-nfe=ORCAMENTO]")).toBeFalsy();
+    await act(async () => { root!.unmount(); });
+    await montarOrigem({ daFatura: true });
+    await pedir();
     expect($("[data-emitir-nfe=ORCAMENTO]")).toBeTruthy();
   });
   it("com nota emitida: a situação e sem botão de emitir", async () => {

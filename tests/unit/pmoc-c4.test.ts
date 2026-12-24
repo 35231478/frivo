@@ -113,6 +113,9 @@ describe("o modelo do relatório", () => {
     // atendimento com data numa OS que segue atrasada para este equipamento (ex.: marcado numa visita que não vale): não diz "Atendido"
     const incoerente = montarRelatorioMensal(dados(EXECUCOES), "2026-12", [{ osId: "d", equipamentoId: "q2", feitoEm: "2026-12-20T15:00:00.000Z", tecnico: "Rita", observacao: null }]);
     expect(incoerente.manutencoes[1]).toMatchObject({ situacao: "Atrasada", atendimento: "" });
+    // feita em dia diferente do da agenda: a data de execução sai (Portaria 3.523, Anexo I, item 5)
+    const outroDia = montarRelatorioMensal(dados(EXECUCOES), "2027-02", [{ ...ATENDIMENTOS[0], feitoEm: "2027-02-27T13:00:00.000Z" }]);
+    expect(outroDia.manutencoes[0]).toMatchObject({ data: "25/02/2027", atendimento: "Rita Campos (fictícia). Feita em 27/02/2027. Filtro trocado; dreno desobstruído." });
     const mar = montarRelatorioMensal(dados(EXECUCOES), "2027-03", ATENDIMENTOS);
     expect([mar.numeros, mar.resumoMes]).toEqual([
       { previstas: 2, realizadas: 0, atrasadas: 0, naoRealizadas: 0, aVencer: 2, percentual: "—" },

@@ -5,7 +5,7 @@
  *  - foto de item do checklist não muda (400); foto de outra pessoa não muda (403, como excluir — N8);
  *  - "Iniciar limpeza" grava o horário no vínculo uma vez só (o primeiro toque vale); o retrato traz;
  *  - multiempresa: outra empresa não alcança (404, nada muda); o técnico fora da atividade também não (403);
- *  - recusada não trava a atividade; concluída: mudar o grupo entra (como a foto), "Iniciar limpeza" não.
+ *  - recusada não trava a atividade; concluída: mudar o grupo e o "Iniciar limpeza" entram, como a foto (24/12).
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/app-a1-camera-antes-depois-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("A1: antes e depois automático pelo app (PostgreSQL re
     expect(await iniciada("aA", "eq1")).toBeNull();
   });
 
-  it("recusada não trava a atividade; concluída: mudar o grupo entra (como a foto), 'Iniciar limpeza' não", async () => {
+  it("recusada não trava a atividade; concluída: mudar o grupo e o 'Iniciar limpeza' entram, como a foto", async () => {
     comoTecnico();
     const res = await sync([
       mover("aA", { id: "fColega" }, "DEPOIS"), // de outra pessoa: recusada
@@ -221,8 +221,7 @@ describe.skipIf(!URL_PG)("A1: antes e depois automático pelo app (PostgreSQL re
     expect(fim).toMatchObject({ ok: true, status: 200, dados: { movida: true } });
     expect(await momento("fFim")).toBe("DEPOIS");
     const [lFim] = await sync([limpeza("aFim", "eq1", new Date().toISOString())]);
-    expect([lFim.ok, lFim.status]).toEqual([false, 410]);
-    expect(lFim.erro).toMatch(/o início da limpeza não entra mais/);
-    expect(await iniciada("aFim", "eq1")).toBeNull();
+    expect([lFim.ok, lFim.status]).toEqual([true, 200]);
+    expect(await iniciada("aFim", "eq1")).not.toBeNull();
   });
 });

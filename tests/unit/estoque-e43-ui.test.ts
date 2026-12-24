@@ -127,6 +127,26 @@ describe("E4.3 — tela de devolução da OS", () => {
   });
 });
 
+describe("E4.3 — o vazio da separação", () => {
+  it("leva a registrar o uso do produto; OS finalizada não oferece", async () => {
+    const { OsSeparacao } = await import("@/components/os/os-separacao");
+    const ir = vi.fn();
+    const base = { osId: "os1", materiais: [], resumo: resumoSeparacao([]), podeSeparar: true, podeConsumir: true, onIrComercial: ir };
+    await montar(createElement(OsSeparacao, base));
+    expect(txt($("[data-os-separacao] h3"))).toBe("Separação e consumo");
+    await act(async () => { ($('[data-acao="ir-produtos"]') as HTMLElement).click(); });
+    expect(ir).toHaveBeenCalledTimes(1);
+    await remontar(createElement(OsSeparacao, { ...base, finalizada: true }));
+    expect($('[data-acao="ir-produtos"]')).toBeNull();
+  });
+  it("produto lançado sozinho: o nome não aparece duas vezes; kit e serviço, sim", async () => {
+    const { origemDoMaterial } = await import("@/lib/estoque/separacao");
+    expect(origemDoMaterial("Filtro secador", null, "Filtro secador")).toBe("");
+    expect(origemDoMaterial("Filtro secador", "Kit 9 mil", "Filtro secador")).toBe("Kit 9 mil");
+    expect(origemDoMaterial("Instalação split", "Instalação", "Tubo")).toBe("Instalação split · Kit Instalação");
+  });
+});
+
 describe("E4.3 — 'Material da OS' na central", () => {
   const ITENS = [{ id: "i1", descricao: "Instalação split", materiais: [
     { id: "mTubo", produtoId: "tubo", descricao: "Tubo de cobre 1/4", unidade: "m", quantidade: "5", quantidadeSeparada: "5", quantidadeConsumida: "3", quantidadeDevolvida: "2", estadoSeparacao: "DEVOLVIDO", separadoEm: "2026-11-07T12:00:00.000Z", separadoPor: { nome: "Zé" }, consumidoEm: "2026-11-07T15:00:00.000Z", consumidoPor: { nome: "Carlos" }, devolvidoEm: "2026-11-08T09:00:00.000Z", devolvidoPor: { nome: "Zé do Almoxarifado" }, kitNome: null },
@@ -144,6 +164,9 @@ describe("E4.3 — 'Material da OS' na central", () => {
     const tubo = $('[data-material-estado="mTubo"]')!;
     expect(tubo.getAttribute("data-situacao-material")).toBe("devolvido");
     expect(txt(tubo.querySelector("[data-devolvido]"))).toBe("Devolvido 2 m");
+    // Mês do almoxarifado: a devolução da sobra não esconde o que foi usado; o serviço de origem fica embaixo do nome
+    expect(txt(tubo.querySelector("[data-consumido]"))).toBe("Consumido 3 m");
+    expect(txt(tubo.querySelector("[data-origem-material]"))).toBe("Instalação split");
     expect(txt(tubo.querySelector("[data-devolvido-por]"))).toMatch(/^por Zé do Almoxarifado · /);
     expect(tubo.querySelector("[data-sobra]")).toBeNull();
     // Com a sobra ainda pendente: pílula + link para quem separa; sem a permissão, sem link

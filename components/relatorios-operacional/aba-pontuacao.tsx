@@ -12,6 +12,8 @@ import type { LinhaPontuacao, PainelPontuacao } from "@/lib/relatorios-operacion
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Bloco } from "./pecas";
 
+const LUGAR = ["sm:order-2", "sm:order-1", "sm:order-3"];
+
 export function AbaPontuacao({ painel, sp }: { painel: PainelPontuacao; sp: ParamsUrl }) {
   const { linhas } = painel;
   const href = (l: LinhaPontuacao) => hrefLista("pontuacao", sp, { lista: "pontuados", colab: l.id });
@@ -35,13 +37,14 @@ export function AbaPontuacao({ painel, sp }: { painel: PainelPontuacao; sp: Para
   return (
     <div className="space-y-3">
       <Bloco id="podio" titulo="Melhores pontuações" dica="Os pontos feitos sobre o máximo das perguntas respondidas. Só entram os formulários avaliados.">
-        <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {linhas.slice(0, 3).map((l) => (
-            <li key={l.id} data-podio={l.id}>
-              <Link href={href(l)} prefetch={false} className="flex items-center gap-3 rounded-lg border border-surface-border px-3 py-3 hover:border-acento/40 hover:bg-acento-claro/30">
-                <span className="font-display text-lg font-semibold text-ink-muted tabular-nums w-7">{l.posicao}º</span>
-                <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={44} title="" />
-                <span className="min-w-0">
+        <ol className="grid grid-cols-1 sm:grid-cols-3 sm:items-end gap-2">
+          {/* Como no pódio do Field: o primeiro no centro e maior. No celular e na leitura de tela, 1º, 2º e 3º */}
+          {linhas.slice(0, 3).map((l, i) => (
+            <li key={l.id} data-podio={l.id} className={cn("min-w-0", LUGAR[i])}>
+              <Link href={href(l)} prefetch={false} className={cn("flex items-center gap-3 rounded-lg border px-3 py-3 hover:border-acento/40 hover:bg-acento-claro/30 sm:flex-col sm:gap-1 sm:text-center", i === 0 ? "border-acento/40 bg-acento-claro/30 sm:py-6" : "border-surface-border")}>
+                <span className="font-display text-lg font-semibold text-ink-muted tabular-nums w-7 sm:w-auto">{l.posicao}º</span>
+                <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={i === 0 ? 64 : 44} title="" />
+                <span className="min-w-0 sm:max-w-full">
                   <span className="block font-display text-xl font-semibold tabular-nums text-ink leading-tight" data-valor>{textoPercentual(l.percentual)}</span>
                   <span className="block text-sm text-ink-muted truncate">{l.nome}</span>
                 </span>

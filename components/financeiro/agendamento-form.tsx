@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState, type FormEvent } from "react";
 import { CalendarClock, FileBarChart, Mail, Plus, Repeat, Trash2 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
@@ -253,7 +254,7 @@ function Formulario({ inicial, id, agendaveis, desde }: Props) {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <SairDaTela aoSairFora={() => {}} />
           <div className="flex items-center gap-3">
-            {erro && <p className="text-sm text-atrasado" role="alert" data-erro-agendamento>{erro}</p>}
+            {erro && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-agendamento>{erro}</p>}
             <Button type="submit" form="agendamento" disabled={salvando} data-salvar-agendamento>{salvando ? "Salvando…" : id ? "Salvar agendamento" : "Ativar agendamento"}</Button>
           </div>
         </div>

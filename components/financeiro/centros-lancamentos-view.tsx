@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
@@ -172,7 +172,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                   {p.linhas.map((l) => (
                     <tr key={l.chave} className="hover:bg-surface-alt/40" data-lancamento-centro>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                        {l.href ? <Link href={l.href} className="font-medium text-ink hover:text-acento hover:underline">{l.descricao}</Link> : <span className="font-medium text-ink">{l.descricao}</span>}
+                        {l.href ? <LinkSePode href={l.href} className="font-medium text-ink hover:text-acento hover:underline">{l.descricao}</LinkSePode> : <span className="font-medium text-ink">{l.descricao}</span>}
                         {l.nome && <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{l.nome}</span>}
                       </th>
                       <td className={cn(td, "tabular-nums text-ink-muted")}>{dataBrLancamento(l.dia)}</td>

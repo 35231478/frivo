@@ -48,7 +48,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
     include: {
       empresa: true,
       cliente: true,
-      itens: { orderBy: { ordem: "asc" } },
+      itens: { orderBy: { ordem: "asc" }, include: { servico: { select: { retInss: true } } } },
     },
   });
 

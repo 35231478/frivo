@@ -12,6 +12,7 @@ import {
 import { cn, formatarData } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
+import { CaixasEscolhas } from "@/components/listagem/filtro-escolhas";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -206,17 +207,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
       etiqueta: () => `Tipo: ${f.tipos.map((t) => tipos.find((o) => o.value === t)?.label ?? t).join(", ")}`,
-      render: () => (
-        <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto" data-multiselect="Tipo">
-          {tipos.map((o) => (
-            <label key={o.value} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-surface-alt cursor-pointer text-sm">
-              <input type="checkbox" className="accent-primary-600" checked={f.tipos.includes(o.value)}
-                onChange={() => navegar({ tipos: (f.tipos.includes(o.value) ? f.tipos.filter((t) => t !== o.value) : [...f.tipos, o.value]).join(",") || null })} />
-              <span className="truncate">{o.label}</span>
-            </label>
-          ))}
-        </div>
-      ),
+      render: () => <CaixasEscolhas rotulo="Tipo" opcoes={tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} />,
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)

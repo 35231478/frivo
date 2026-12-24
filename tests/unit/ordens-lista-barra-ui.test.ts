@@ -174,7 +174,7 @@ describe("lista de OS: barra enxuta", () => {
     expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["atendimento"]);
     expect($('[data-filtro-atendimento="vencendo"]')!.getAttribute("aria-pressed")).toBe("true");
     await clicar($("[data-limpar-filtros]"));
-    expect(ultimaUrl()).toBe("/ordens?");
+    expect(ultimaUrl()).toBe("/ordens");
     // lista vazia só com este filtro ligado (o sino trouxe, mas alguém já resolveu): o "Limpar filtros" do estado vazio aparece e tira o filtro
     nav.replace.mockClear();
     await clicar($$("[data-lista-vazia] button").find((b) => txt(b) === "Limpar filtros") ?? null);
@@ -203,11 +203,11 @@ describe("lista de OS: barra enxuta", () => {
     await clicar($('[data-filtro-prazo="hoje"]'));
     expect(decodeURIComponent(ultimaUrl())).toBe("/ordens?prazo=atrasadas,hoje");
     await clicar($("[data-limpar-filtros]"));
-    expect(ultimaUrl()).toBe("/ordens?");
+    expect(ultimaUrl()).toBe("/ordens");
     // lista vazia com o filtro ligado: o "Limpar filtros" do estado vazio aparece e também tira o prazo
     nav.replace.mockClear();
     await clicar($$("[data-lista-vazia] button").find((b) => txt(b) === "Limpar filtros")!);
-    expect(ultimaUrl()).toBe("/ordens?");
+    expect(ultimaUrl()).toBe("/ordens");
   });
 
   it("por padrão as criadas nos últimos 3 meses (linha 20, como no Field), com Todo o período a um clique; com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {

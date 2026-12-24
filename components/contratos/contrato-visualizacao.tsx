@@ -16,6 +16,7 @@ import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { OutrasAcoesContrato } from "@/components/contratos/outras-acoes-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { dataDaChave } from "@/lib/contratos/renovacao";
 import { IrParaSecao } from "@/components/contratos/ir-para-secao";
 import { BlocoRecolhido } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
@@ -47,6 +48,7 @@ import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Data = Date | string;
 
@@ -129,6 +131,8 @@ export interface ContratoVisualizacaoProps {
   os: OsDoContrato | null;
   /** Item 5: os planos ligados, para o cronograma só leitura. null = sem PMOC para a pessoa ou a empresa */
   cronogramas: PlanoDoCronograma[] | null;
+  /** O contrato segue em vigor e os planos já venceram (lib/contratos/locais) */
+  visitasParadas?: { locais: number; desde: string } | null;
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
@@ -136,6 +140,20 @@ export interface ContratoVisualizacaoProps {
 }
 
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
+/** O contrato renovado sem renovar os planos continua cobrando e para de gerar visita: fica à vista, fora do Atendimento */
+function FaixaVisitasParadas({ contratoId, locais, desde }: { contratoId: string; locais: number; desde: string }) {
+  return (
+    <div className="rounded-card border border-atencao/20 bg-atencao-claro px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-visitas-paradas={locais}>
+      <CalendarClock className="w-5 h-5 shrink-0 text-atencao-texto" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-atencao-texto">{locais === 1 ? "1 local" : `${locais} locais`} sem visita programada desde {dataDaChave(desde)}.</p>
+        <p className="text-xs text-ink-muted">O plano de manutenção venceu e não gera mais OS. Renove o plano.</p>
+      </div>
+      <a href={`/contratos/${contratoId}?aba=planos`} className="btn-outline !px-3 !py-1.5">Ver planos</a>
+    </div>
+  );
+}
+
 const NO_ATENDIMENTO = ["acompanhamento", "escopo", "planos", "cronograma", "os", "agendamentos", "ocorrencias", "rt"];
 
 /**
@@ -163,6 +181,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
       <IrParaSecao secao={p.abaInicial ?? null} />
       <div className="space-y-4">
         {p.renovacao?.situacao && <FaixaRenovacao dados={p.renovacao} />}
+        {p.visitasParadas && <FaixaVisitasParadas contratoId={c.id} {...p.visitasParadas} />}
 
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />
@@ -265,7 +284,7 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Vendedor responsável", vendedor],
       ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-      ["Origem", c.origemOrcamento ? <Link key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
+      ["Origem", c.origemOrcamento ? <LinkSePode key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</LinkSePode> : null],
       ["Cadastrado em", formatarData(c.criadoEm)],
       ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />
@@ -363,16 +382,16 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     {l.equipamentos.map((e) => (
                       <li key={e.id} className="py-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                         <Thermometer className="w-3.5 h-3.5 text-ink-subtle self-center" aria-hidden />
-                        <Link href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
+                        <LinkSePode href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</LinkSePode>
                         <span className="min-w-0 text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
                       </li>
                     ))}
                   </ul>
                 )}
                 {l.equipamentos && l.total > l.equipamentos.length && (
-                  <Link href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
+                  <LinkSePode semAcesso={null} href={`/equipamentos?cliente=${encodeURIComponent(c.cliente.id)}&unidade=${encodeURIComponent(l.id)}`} className="mt-2 ml-7 inline-block text-xs font-medium text-acento hover:underline" data-ver-todos-equipamentos={l.id}>
                     Ver os {l.total} equipamentos deste local
-                  </Link>
+                  </LinkSePode>
                 )}
               </li>
             ))}

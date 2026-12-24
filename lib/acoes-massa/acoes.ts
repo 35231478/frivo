@@ -64,6 +64,11 @@ export interface DefAcao {
   exigeTambem?: Requisito[];
   /** Formulário no modal antes de confirmar (os valores vão junto com o lote) */
   formulario?: "fiscal-servico" | "categoria-produto";
+  /**
+   * A ação que devolve os registros ao que eram. Com ela, o resultado do lote oferece Desfazer, só para o que mudou agora e
+   * só para o que volta inteiro (a regra do item avisa o que não volta, com `semVolta`: lib/acoes-massa/regras).
+   */
+  reversa?: AcaoItem;
   /** Resultado: "12 aplicados" (padrão: "12 feitas") */
   resultado?: [singular: string, plural: string];
   /** O título do modal e o botão de confirmar, antes do número (padrão: o rótulo): "Emitir NFS-e de" 2 faturas */
@@ -94,8 +99,8 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   equipamentos: {
     modulo: "equipamentos", singular: "equipamento", plural: "equipamentos",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["equipamentos", "excluir"]], perigo: true, impacto: "Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado, e eles podem ser reativados depois." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["equipamentos", "editar"]], impacto: "Os equipamentos voltam às listas e seletores." },
+      inativar: { reversa: "reativar", rotulo: "Inativar", feito: "inativados", permissao: [["equipamentos", "excluir"]], perigo: true, impacto: "Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado, e eles podem ser reativados depois." },
+      reativar: { reversa: "inativar", rotulo: "Reativar", feito: "reativados", permissao: [["equipamentos", "editar"]], impacto: "Os equipamentos voltam às listas e seletores." },
       "gerar-qr": { rotulo: "Gerar QR Code", feito: "com QR", permissao: [["equipamentos", "editar"], ["equipamentos", "criar"]], impacto: "Cada equipamento sem QR ganha um QR novo já vinculado. Quem já tem QR fica como está. No fim, as etiquetas podem ser impressas." },
     },
   },
@@ -104,8 +109,8 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     modulo: "clientes", singular: "cadastro", plural: "cadastros",
     acoes: {
       // IN-20: Inativar e Reativar, como na ficha, nos locais e nos contatos (volta pelo filtro Inativos)
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os cadastros saem da lista e dos campos de escolher, e continuam na situação Inativo. Nada é apagado: OS, contratos e financeiro ficam." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os cadastros voltam à lista e aos campos de escolher." },
+      inativar: { reversa: "reativar", rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os cadastros saem da lista e dos campos de escolher, e continuam na situação Inativo. Nada é apagado: OS, contratos e financeiro ficam." },
+      reativar: { reversa: "inativar", rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os cadastros voltam à lista e aos campos de escolher." },
       excluir: {
         rotulo: "Excluir", feito: "excluídos", permissao: [["clientes", "excluir"]], perigo: true, irreversivel: true, resultado: ["excluído", "excluídos"],
         impacto: "Só o cadastro sem nenhum histórico sai de vez, com os contatos e os locais. O que tem OS, orçamento, contrato, nota ou conta fica como está e aparece no resultado com o motivo.",
@@ -145,15 +150,15 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   veiculos: {
     modulo: "veiculos", singular: "veículo", plural: "veículos",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["veiculos", "excluir"]], perigo: true, comMotivo: true, impacto: "Os veículos saem das listas e do checklist. Checklists, manutenções e documentos ficam guardados (a inativação é anotada nas observações)." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["veiculos", "gerenciar"]], impacto: "Os veículos voltam às listas e ao checklist." },
+      inativar: { reversa: "reativar", rotulo: "Inativar", feito: "inativados", permissao: [["veiculos", "excluir"]], perigo: true, comMotivo: true, impacto: "Os veículos saem das listas e do checklist. Checklists, manutenções e documentos ficam guardados (a inativação é anotada nas observações)." },
+      reativar: { reversa: "inativar", rotulo: "Reativar", feito: "reativados", permissao: [["veiculos", "gerenciar"]], impacto: "Os veículos voltam às listas e ao checklist." },
     },
   },
   colaboradores: {
     modulo: "equipes", singular: "colaborador", plural: "colaboradores",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["equipes", "excluir"]], perigo: true, comMotivo: true, impacto: "Os colaboradores saem das listas e dos seletores de técnico. Atividades, OS e equipes ficam como estão (reatribua o que estiver em aberto). Não bloqueia o login de quem também é usuário." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["equipes", "gerenciar"]], impacto: "Os colaboradores voltam às listas e seletores." },
+      inativar: { reversa: "reativar", rotulo: "Inativar", feito: "inativados", permissao: [["equipes", "excluir"]], perigo: true, comMotivo: true, impacto: "Os colaboradores saem das listas e dos seletores de técnico. Atividades, OS e equipes ficam como estão (reatribua o que estiver em aberto). Não bloqueia o login de quem também é usuário." },
+      reativar: { reversa: "inativar", rotulo: "Reativar", feito: "reativados", permissao: [["equipes", "gerenciar"]], impacto: "Os colaboradores voltam às listas e seletores." },
     },
   },
   equipes: {
@@ -252,10 +257,11 @@ function acoesCadastro(singular: string, plural: string, feminino = false, requi
     modulo: requisito[0], singular, plural,
     acoes: {
       inativar: {
+        reversa: "reativar",
         rotulo: "Inativar", feito: `inativad${o}`, permissao, perigo: true,
         impacto: `${feminino ? "As" : "Os"} ${plural} saem das listas e dos seletores para novas escolhas. Nada é apagado: os registros que já ${feminino ? "as" : "os"} usam continuam iguais e dá para reativar depois.`,
       },
-      reativar: { rotulo: "Reativar", feito: `reativad${o}`, permissao, impacto: `${feminino ? "As" : "Os"} ${plural} voltam às listas e aos seletores.` },
+      reativar: { reversa: "inativar", rotulo: "Reativar", feito: `reativad${o}`, permissao, impacto: `${feminino ? "As" : "Os"} ${plural} voltam às listas e aos seletores.` },
     },
   };
 }

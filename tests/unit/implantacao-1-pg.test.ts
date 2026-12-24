@@ -249,7 +249,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
       [CNPJ_OK, "Da outra empresa", "", "u-B"], // 6: id da outra empresa
     ]);
     const r = await confirmar("unidades", planilha);
-    expect(r.json).toMatchObject({ criados: 2, atualizados: 1, comErro: 2 });
+    expect(r.json).toMatchObject({ criados: 2, atualizados: 0, comErro: 2 }); // a linha 2 já está igual: fica de fora
     expect(r.json.erros.find((e: any) => e.linha === 5).erros.join(" ")).toMatch(/é de um local de outro cliente/);
     expect(r.json.erros.find((e: any) => e.linha === 6).erros.join(" ")).toMatch(/não é de nenhum local desta empresa\. Não altere essa coluna; para cadastrar um novo/);
     expect((await prisma.unidade.findUnique({ where: { id: "u-ok-p" } })).principal).toBe(true);
@@ -257,9 +257,9 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     expect((await prisma.unidade.findUnique({ where: { id: "u-ok-a" } })).clienteId).toBe("c-ok");
     expect(await prisma.unidade.findUnique({ where: { id: "u-B" } })).toMatchObject({ nome: "Casa", clienteId: "c-B" });
 
-    // de novo: o que entrou agora só atualiza
+    // de novo: o que entrou agora já está igual e fica de fora
     const p = await previa("unidades", planilha);
-    expect(p.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 3, erros: 2 });
+    expect(p.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 2, fora: 3 });
     const antes = await prisma.unidade.count();
     await confirmar("unidades", planilha);
     expect(await prisma.unidade.count()).toBe(antes);
@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     const linhaA = tabela.find((l) => l[iId] === "u-ok-a")!;
     linhaA[iNome] = "Loja Águas Claras — Térreo";
     const r = await confirmar("unidades", xlsx(tabela));
-    expect(r.json).toMatchObject({ criados: 0, atualizados: 2, comErro: 0 });
+    expect(r.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0, fora: [{ erros: ["Já está igual no Frivo: nada muda."] }] });
     expect((await prisma.unidade.findUnique({ where: { id: "u-ok-a" } })).nome).toBe("Loja Águas Claras — Térreo");
     expect(await prisma.unidade.count({ where: { empresaId: "e1" } })).toBe(2);
   });
@@ -306,7 +306,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     const p = await previa("contatos", csv([
       ["cnpj_cpf", "nome", "email"], [CNPJ_OK, "Paula Andrade", "Paula@redeboa.com.br"], [CNPJ_VELHO, "rogerio", ""],
     ]));
-    expect(p.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 2 });
+    expect(p.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0, fora: 2 });
   });
 
   it("contatos: e-mail de um contato e nome de outro na mesma linha → erro (não adivinha); id de outro cliente → erro", async () => {
@@ -329,8 +329,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     expect(fp.json.analise.linhas[0]).toMatchObject({ status: "fora", erros: ["Já está igual no Frivo: nada muda."] });
     expect(fp.json.analise.resumo).toMatchObject({ erros: 0, fora: 1 });
     expect((await prisma.fornecedor.findUnique({ where: { id: "f1" } })).nome).toBe("Frigelar");
-    const u = await confirmar("unidades", csv([["cnpj_cpf", "nome"], [CNPJ_OK, "principal"]]));
-    expect(u.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0 });
+    const u = await previa("unidades", csv([["cnpj_cpf", "nome"], [CNPJ_OK, "principal"]]));
+    expect(u.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0, fora: 1 });
   });
 
   it("e-mail de contato antigo gravado com maiúsculas ainda casa (não duplica)", async () => {
@@ -377,7 +377,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
       expect(ex.length).toBe(cab.length);
     }
     logar(permissoesTotais(), "e2");
-    const r = await confirmar("contatos", csv([["cnpj_cpf", "nome", "email"], [CPF_OUTRA, "Bruno", "B@B.com"], [CNPJ_OK, "Ana", ""]]));
+    const r = await confirmar("contatos", csv([["cnpj_cpf", "nome", "email", "cargo"], [CPF_OUTRA, "Bruno", "B@B.com", "Síndico"], [CNPJ_OK, "Ana", "", ""]]));
     expect(r.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 1 });
     expect(r.json.erros[0].erros.join(" ")).toMatch(/nenhum cliente com o CNPJ 11\.444\.777\/0001-61 nesta empresa/);
     expect(await prisma.contatoCliente.count({ where: { empresaId: "e1" } })).toBe(1);
