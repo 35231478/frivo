@@ -155,7 +155,8 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   const [rascunho, setRascunho] = useState(valor);
   useEffect(() => { setRascunho(valor); }, [valor]);
   const texto = aoConfirmar ? rascunho : valor, lupaDaTela = useContext(LupaEmBotao), comLupa = botaoLupa || aoConfirmar || lupaDaTela;
-  const pesquisar = () => { if (rascunho !== valor) onChange(rascunho); };
+  // Pesquisou: a lista fica à vista, sem as sugestões por cima
+  const pesquisar = () => { digitou.current = false; setSugestoes([]); if (rascunho !== valor) onChange(rascunho); };
 
   // Atalho "/": foca a busca (fora de campos de texto)
   useEffect(() => {
@@ -175,14 +176,14 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   // Sugestões com debounce (só enquanto a pessoa digita; 2+ letras)
   useEffect(() => {
     if (!sugerir || !digitou.current) return;
-    const q = valor.trim();
+    const q = texto.trim();
     if (q.length < 2) { setSugestoes([]); return; }
     let vivo = true;
     const t = setTimeout(() => {
-      sugerir(q).then((r) => { if (vivo) { setSugestoes(r.slice(0, MAX_SUGESTOES)); setDestaque(-1); } }).catch(() => { if (vivo) setSugestoes([]); });
+      sugerir(q).then((r) => { if (vivo && digitou.current) { setSugestoes(r.slice(0, MAX_SUGESTOES)); setDestaque(-1); } }).catch(() => { if (vivo) setSugestoes([]); });
     }, 300);
     return () => { vivo = false; clearTimeout(t); };
-  }, [valor, sugerir]);
+  }, [texto, sugerir]);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) { if (caixa.current && !caixa.current.contains(e.target as Node)) setFocado(false); }
@@ -193,11 +194,11 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   function escolher(sug: Sugestao) {
     digitou.current = false;
     setSugestoes([]); setFocado(false);
-    if (onEscolher) onEscolher(sug); else onChange(sug.rotulo);
+    if (onEscolher) onEscolher(sug); else { setRascunho(sug.rotulo); onChange(sug.rotulo); }
   }
   function limpar() { digitou.current = false; setSugestoes([]); setRascunho(""); onChange(""); ref.current?.focus(); }
 
-  const aberto = focado && sugestoes.length > 0 && valor.trim().length >= 2;
+  const aberto = focado && sugestoes.length > 0 && texto.trim().length >= 2;
   return (
     <div className="relative" ref={caixa} data-campo-busca>
       {!comLupa && <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />}
