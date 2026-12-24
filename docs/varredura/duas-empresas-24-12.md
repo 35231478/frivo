@@ -19,7 +19,7 @@ Base local, duas empresas fictícias. Rodadas em dois bancos: um com nomes difer
 
 ## O que passa a impedir uma falha nova
 
-- `tests/unit/empresa-em-toda-consulta.test.ts` lê o código de `app` e `lib`: consulta por código sem a empresa reprova sozinha, sem banco e sem robô. As 944 que já existiam estão contadas por arquivo, e a conta só desce.
+- `tests/unit/empresa-em-toda-consulta.test.ts` lê o código de `app` e `lib`: consulta por código sem a empresa reprova sozinha, sem banco e sem robô. As 866 que já existiam estão contadas por arquivo, e a conta só desce. Já no primeiro uso ele apontou três arquivos que entraram na master no mesmo dia: conferidos, sem falha.
 - `npm run robo:isolamento` ganhou as partes `publico`, `busca` e `rotinas`; `npm run robo:isolamento:ia` confere a Frivo IA; `--gemeas` cria as empresas iguais.
 
 ## Fora do alcance

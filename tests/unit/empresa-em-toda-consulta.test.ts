@@ -6,8 +6,9 @@
  * de dentro que recebe o registro já conferido) estão contadas por arquivo em empresa-em-toda-consulta.json: a contagem
  * não diz que cada uma está certa (quem prova isso é o robô), só que nenhuma nova entra. A conta só desce. Reprovou?
  *  1. Ponha a empresa na consulta (`where: { id, empresaId }`) ou confira o registro antes, na mesma função.
- *  2. A consulta não pode ter empresa (tabela pública, busca por token): ponha o arquivo em SEM_EMPRESA, com o motivo.
- *  3. Limpou uma consulta: `EMPRESA_BASELINE=atualizar npx vitest run tests/unit/empresa-em-toda-consulta.test.ts` (só desce).
+ *  2. A empresa já foi conferida em outro lugar: escreva `// sem-empresa: onde foi conferida` na linha de cima da consulta.
+ *  3. A consulta não pode ter empresa (tabela pública, busca por token): ponha o arquivo em SEM_EMPRESA, com o motivo.
+ *  4. Limpou uma consulta: `EMPRESA_BASELINE=atualizar npx vitest run tests/unit/empresa-em-toda-consulta.test.ts` (só desce).
  * Complementa o robô (tests/robo/isolamento.mjs), que prova com duas empresas cheias que nada atravessa.
  */
 import fs from "node:fs";
@@ -43,7 +44,7 @@ describe("toda consulta diz de qual empresa é", () => {
 });
 
 /** O total em 24/12/2026: a lista não cresce nem editando o JSON à mão */
-const TETO = 944;
+const TETO = 866;
 
 describe("o leitor", () => {
   const ler = (corpo: string) => consultasSemEmpresa("app/api/x/route.ts", `import { prisma } from "@/lib/prisma";\n${corpo}`).map((c) => `${c.tabela}.${c.operacao}`);
@@ -65,6 +66,11 @@ describe("o leitor", () => {
     expect(rota("return prisma.cliente.findFirst({ where: { id, empresaId: session.user.empresaId } });")).toEqual([]);
     expect(rota("const where = { id, empresaId: session.user.empresaId }; return prisma.cliente.count({ where });")).toEqual([]);
     expect(rota("return prisma.unidade.findFirst({ where: { id, cliente: { empresaId: session.user.empresaId } } });")).toEqual([]);
+  });
+  it("aceita o filtro espalhado (...onde) e a consulta que declara onde a empresa foi conferida, só ela", () => {
+    expect(rota("const ONDE = { empresaId: session.user.empresaId }; return prisma.cliente.findMany({ where: { ...ONDE, id: { in: ids } } });")).toEqual([]);
+    expect(rota("\n// sem-empresa: a rota confere a OS antes de chamar\nawait prisma.osAnexo.count({ where: { osId: x } });\nawait prisma.osHistorico.count({ where: { osId: x } });")).toEqual(["osHistorico.count"]);
+    expect(rota("\n// sem-empresa: ok\nawait prisma.osAnexo.count({ where: { osId: x } });")).toEqual(["osAnexo.count"]);
   });
   it("aceita o registro conferido antes na mesma função", () => {
     expect(rota("const c = await prisma.cliente.findFirst({ where: { id, empresaId: session.user.empresaId } }); if (!c) return; await prisma.cliente.update({ where: { id }, data: {} });")).toEqual([]);

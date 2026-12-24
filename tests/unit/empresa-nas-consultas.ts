@@ -5,6 +5,8 @@
  *  - o registro foi conferido antes, na mesma função: uma chamada anterior com o mesmo id e a empresa, a sessão ou a guarda;
  *  - é o registro da própria pessoa logada.
  * Pedir a coluna de volta (select: { empresaId: true }) não é conferir.
+ * Conferida em outro lugar (quem chama já trouxe o registro da empresa): `// sem-empresa: onde foi conferida`, na linha da
+ * consulta ou na de cima. Vale só para aquela consulta, e quem revisa o PR lê o motivo.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +16,9 @@ import { Prisma } from "@prisma/client";
 const MODELOS = new Set(Prisma.dmmf.datamodel.models.map((m) => m.name[0].toLowerCase() + m.name.slice(1)));
 const OPERACAO = /^(find|update|delete|upsert|count|aggregate|groupBy|create)/;
 const PROFUNDIDADE = 3;
-const NOME_SOLTO = /(?<![.\w])([A-Za-z_]\w*)\b(?!\s*:)/g;
+/** Um nome solto (id, onde) ou espalhado (...onde), nunca a propriedade de outro (os.id) nem a chave de um objeto (id:) */
+const NOME_SOLTO = /(?<!\w|(?<!\.\.)\.)([A-Za-z_]\w*)\b(?!\s*:)/g;
+const DECLARADA = /\/\/ sem-empresa: \S.{9,}/;
 
 export type Consulta = { linha: number; tabela: string; operacao: string; funcao: string };
 
@@ -72,14 +76,17 @@ export function consultasSemEmpresa(arquivo: string, fonte: string): Consulta[] 
     return "?";
   };
 
+  const linhas = fonte.split("\n");
   const achadas: Consulta[] = [];
   const procurar = (n: ts.Node) => {
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isPropertyAccessExpression(n.expression.expression)) {
       const operacao = n.expression.name.text, tabela = n.expression.expression.name.text;
       if (OPERACAO.test(operacao) && MODELOS.has(tabela)) {
         const texto = n.arguments.map((a) => a.getText(sf)).join(",");
-        if (!citaEmpresa(texto) && !conferidoAntes(n, texto)) {
-          achadas.push({ linha: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, tabela, operacao, funcao: nomeDaFuncao(n) });
+        const linha = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
+        const declarada = DECLARADA.test(linhas[linha]) || DECLARADA.test(linhas[linha - 1] ?? "");
+        if (!declarada && !citaEmpresa(texto) && !conferidoAntes(n, texto)) {
+          achadas.push({ linha: linha + 1, tabela, operacao, funcao: nomeDaFuncao(n) });
         }
       }
     }
