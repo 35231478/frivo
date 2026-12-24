@@ -109,14 +109,14 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
   });
 
   /** As linhas da lista com os filtros da URL (o where e o período da página) */
-  const listaReceber = async (sp: Record<string, string>) => {
+  const listaReceber = async (sp: Record<string, string>, agora = AGORA) => {
     const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
-    const rows = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, AGORA)).where, select: { id: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, agora)).where, select: { id: true }, orderBy: { id: "asc" } });
     return rows.map((r: { id: string }) => r.id);
   };
-  const listaPagar = async (sp: Record<string, string>) => {
+  const listaPagar = async (sp: Record<string, string>, agora = AGORA) => {
     const { filtroListaPagar } = await import("@/lib/financeiro/lista-pagar-server");
-    const rows = await prisma.contaPagar.findMany({ where: (await filtroListaPagar("e1", sp, AGORA)).where, select: { id: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.contaPagar.findMany({ where: (await filtroListaPagar("e1", sp, agora)).where, select: { id: true }, orderBy: { id: "asc" } });
     return rows.map((r: { id: string }) => r.id);
   };
   const daUrl = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
@@ -187,6 +187,29 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(r.aPagarMes).toEqual({ valor: 1100 + 400 + 300 + 90, qtd: pagar.length });
   });
 
+  // Início do dono (24/12): quem deve mais (bloco do Personalizar)
+  it("os maiores inadimplentes: os primeiros da tela Inadimplentes, e cada valor é o que a lista do cliente soma", async () => {
+    const { dadosInadimplentes } = await import("@/lib/dashboard/inadimplentes-server");
+    const { hrefVencidasDoCliente } = await import("@/lib/financeiro/inadimplentes");
+    const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
+    for (const id of ["m1", "m2", "m3"]) await prisma.cliente.create({ data: { id, empresaId: "e1", nome: `Cliente ${id}`, cpfCnpj: `1122233300${id.slice(1)}` } });
+    const conta = (id: string, clienteId: string | null, valor: number, venc: string, dados = {}) =>
+      prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId, numero: `CR-${id}`, descricao: id, valor, status: "A_RECEBER", dataVencimento: dia(venc), ...dados } });
+    await conta("m1-a", "m1", 5000.1, "2026-11-01"); await conta("m1-b", "m1", 3000, "2026-12-15", { valorRecebido: 999.95 }); // a parcial, pelo que falta
+    await conta("m2-a", "m2", 9000, "2026-12-16"); // vence hoje: ainda não deve
+    await conta("m2-b", "m2", 7000, "2026-10-01", { status: "CANCELADO" });
+    await conta("m3-a", "m3", 6000, "2026-12-01"); await conta("sem", null, 8000, "2026-12-10");
+    await conta("m3-b", "m3", 90000, "2026-12-01", { status: "PARCELADO" }); // o total dividido não é cobrança
+    const d = await dadosInadimplentes("e1", AGORA), tela = await inadimplentesDaEmpresa("e1", AGORA);
+    expect(d.maiores.slice(0, 3).map((c) => [c.clienteId, c.valor, c.dias])).toEqual([[null, 8000, 6], ["m1", 7000.15, 45], ["m3", 6000, 15]]);
+    expect(d.clientes).toBe(tela.clientes.length);
+    expect(d.maiores.map((c) => [c.nome, c.valor, c.dias, c.parcelas])).toEqual(tela.clientes.slice(0, 3).map((c) => [c.nome, c.total, c.maiorAtraso, c.parcelas.length]));
+    expect(await listaReceber(daUrl(hrefVencidasDoCliente("m1")))).toEqual(["m1-a", "m1-b"]);
+    expect((await dadosInadimplentes("e2", AGORA)).maiores.some((c) => c.clienteId === "m1")).toBe(false);
+    // As contas daqui não entram nas provas seguintes
+    await prisma.contaReceber.deleteMany({ where: { id: { in: ["m1-a", "m1-b", "m2-a", "m2-b", "m3-a", "m3-b", "sem"] } } });
+  });
+
   // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Vencidos, Vencem hoje e Restante do mês contam as
   // mesmas contas que a lista do link mostra, dos dois lados
   it("o Painel financeiro: cada número de A receber e A pagar conta o que a lista do link mostra", async () => {
@@ -200,5 +223,30 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     // a previsão que vence hoje está em Vencem hoje, como na faixa da lista
     expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
     expect(d.receber!.hoje.valor).toBe(430);
+  });
+
+  // Início do dono (24/12): o que vence amanhã, também no último dia do mês e do ano, quando o Restante do mês é zero
+  it("Amanhã: o dia seguinte dos dois lados, igual à lista que abre, também na virada do mês e do ano", async () => {
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefPagarAmanha, hrefReceberAmanha } = await import("@/lib/dashboard/visao-geral");
+    const receber = (id: string, valor: number, venc: string, dados = {}) =>
+      prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c1", numero: `CR-${id}`, descricao: id, valor, status: "A_RECEBER", dataVencimento: dia(venc), ...dados } });
+    const pagar = (id: string, valorTotal: number, venc: string) =>
+      prisma.contaPagar.create({ data: { id, empresaId: "e1", numero: `CP-${id}`, fornecedor: "Refrigeração Polar", descricao: id, valorTotal, saldoRestante: valorTotal, status: "PENDENTE", dataVencimento: dia(venc) } });
+    await receber("z-ano", 700.1, "2027-01-01"); await receber("z-ano-2", 50.05, "2027-01-01"); await receber("z-ano-3", 900, "2027-01-02");
+    await receber("z-cancelada", 80, "2027-01-01", { status: "CANCELADO" });
+    await receber("z-mes", 60, "2026-12-01");
+    await pagar("z-pagar", 320.4, "2027-01-01");
+    const em = async (iso: string) => {
+      const agora = new Date(iso), d = await dadosReceberPagar("e1", { receber: true }, agora);
+      expect((await listaReceber(daUrl(hrefReceberAmanha(d.amanha)), agora)).length, iso).toBe(d.receber!.amanha.quantidade);
+      expect((await listaPagar(daUrl(hrefPagarAmanha(d.amanha)), agora)).length, iso).toBe(d.pagar.amanha.quantidade);
+      return { dia: d.amanha, receber: d.receber!.amanha.valor, restante: d.receber!.restante.valor, pagar: d.pagar.amanha.valor };
+    };
+    expect(await em("2026-12-31T15:00:00.000Z")).toMatchObject({ dia: "2027-01-01", receber: 750.15, pagar: 320.4 });
+    // 23h em Brasília já é dia 1º no relógio do servidor: amanhã continua o dia seguinte daqui
+    expect(await em("2027-01-01T02:00:00.000Z")).toMatchObject({ dia: "2027-01-01", receber: 750.15 });
+    expect(await em("2026-11-30T15:00:00.000Z")).toMatchObject({ dia: "2026-12-01", receber: 60 });
+    await em("2026-12-16T15:00:00.000Z");
   });
 });

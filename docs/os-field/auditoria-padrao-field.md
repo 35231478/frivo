@@ -1,27 +1,28 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 108 novas)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 143 novas)
 
-- **261 linhas** na lista de diferenças do Field.
-- **163 corrigidas, já no master**, e mais 43 em PR. Já foram aprovadas as de #1863 a #1868, #1919 e #1937 a #1940.
-- **1 por corrigir** (229): os filtros Situação e Localização dos orçamentos entram depois do Pacote AD; os de equipamento pedem coluna nova.
+- **296 linhas** na lista de diferenças do Field.
+- **194 corrigidas, já no master**, e mais 40 em PR: já aprovadas as de #1977 a #1984; #2107 a #2113 e #2178 a #2186 são as mais novas.
+- **Nenhuma por corrigir.** Os filtros por equipamento e tipo no relatório de Orçamentos (296) pedem coluna nova.
 - 2 esperam um print do Field.
-- As outras 52 ficam como estão: 51 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
+- As outras 60 ficam como estão: 59 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 163 |
-| Corrigidas, em PR | 43 |
-| Falta corrigir | 1 |
+| Corrigidas, já no master | 194 |
+| Corrigidas, em PR | 40 |
+| Falta corrigir | 0 |
 | Falta print do Field | 2 |
-| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 51 |
+| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 59 |
 | Espera decisão do Edione (196) | 1 |
-| **Total** | **261** |
+| **Total** | **296** |
 
-Por peso, corrigidas: muda o trabalho, 33 de 36; incomoda, 116 de 122; detalhe, 57 de 103. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 51 de 54; incomoda, 126 de 132; detalhe, 57 de 110. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
+As 17 que entraram com o #2069 foram conferidas pelo código que está no master, sem abrir a tela de novo.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
 119 (só vale para empresa nova) e 147 (pede alguém com o app aberto).
 <!-- /placar -->
@@ -431,6 +432,40 @@ quem não vê valor não vê Despesas nem Orçamentos. A comparação usou quatr
 Na conferência apareceu uma falha antiga nos filtros de várias escolhas das listas, como a de OS: marcar duas opções seguidas
 guarda só a segunda (226). A peça é comum a todas as listas e está com outra sessão.
 
+### Quem acompanha a operação o dia todo (24/12, linhas 262 a 284)
+
+Dia de demonstração com 14 técnicos e 50 atividades. Em quanto tempo cada tela mostra o que mudou no celular:
+
+| Tela | Antes | Agora |
+|---|---|---|
+| Início e Operação do dia | só ao recarregar | 30 segundos (#2107) |
+| Linha do tempo e Agenda | 20 segundos | 20 segundos |
+| Mapa, Atividades do dia, Atividades e Ordens de serviço | 60 segundos | 60 segundos |
+| Sino | 2 minutos | 60 segundos (#2109) |
+| OS aberta | só ao recarregar | 20 segundos (#2179); ao gravar, confere o que outra pessoa mudou |
+
+O tempo começa quando o celular envia: sem internet, o registro espera a conexão voltar.
+
+### O dia que deu errado (24/12, linhas 285 a 296)
+
+Oito casos no dia de demonstração, com 14 técnicos e 50 atividades. Os toques partem da lista, da OS ou do veículo já aberto;
+onde não havia caminho pronto, contam pelo mais curto. O tempo é estimativa: 3 segundos por toque e 2 por tela que abre.
+
+| Caso | Como era | O que faltava | Agora |
+|---|---|---|---|
+| Técnico faltou, 5 visitas | 30 toques, 1min40, sem saber quem estava livre | Quem está livre e perto, visita por visita | 4 toques, 15 s (#2180) |
+| Veículo quebrou, 4 visitas | 24 toques, 1min20 | A lista das visitas do veículo e a troca de uma vez | 2 toques, 8 s (#2181) |
+| Cliente cancelou em cima da hora | 9 toques, 35 s, sem sugestão | Quem cabe no horário e perto | 2 toques, 8 s (#2183) |
+| Emergência que fura a fila | 8 toques, 28 s, com a sugestão de quem atendeu por último | Quem está livre agora | 7 toques, 25 s, com a pessoa certa (#2178) |
+| Chuva, 3 externas | 8 toques, 28 s, procurando o dia útil | O próximo dia útil e o motivo no aviso | 7 toques, 23 s (#2180) |
+| Visita que estourou, 2 seguintes | 4 toques, 16 s, com a conta de cabeça | O atraso em cadeia | 2 toques, 8 s (#2182) |
+| Técnico assume a visita do colega | 2 toques no escritório; no app, não existe | Assumir pelo app | Enviado à sessão do app |
+| Cliente diz que ninguém foi | 5 toques em 4 telas, 25 s, mais a resposta escrita à mão | Hora, lugar e fotos juntos | 2 toques, 8 s (#2185) |
+
+Em todos, o aviso ao cliente é uma escolha à vista. Vem desmarcado quando só muda a pessoa e marcado quando muda a hora;
+no encaixe vem desmarcado, porque a visita se confirma antes por telefone.
+
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
@@ -455,12 +490,14 @@ seguinte.
 17. **Central de notificações** e uma notificação aberta.
 18. **Relatórios**: as onze abas chegaram em 24/12. Falta o que abre ao clicar em um número, em qualquer uma delas.
 19. **OS, quando dá errado**: concluir com formulário obrigatório sem resposta, trocar o tipo com formulário respondido, excluir uma atividade com fotos, reabrir, cancelar com material reservado e duas pessoas editando a mesma OS.
-19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
-20. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
-21. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
-22. **Mapa**: o que abre em Opções, na barra do dia.
-23. **Solicitações**: a solicitação aberta, a visão Quadro, Gerenciar, Insights e as ações ao marcar várias.
-24. **Recorrências**: o formulário de Nova recorrência e os filtros.
-25. **Atividades do dia**: a gaveta de filtros até o fim, e o alto da lista sem a gaveta por cima.
-26. **Reembolsos**: um reembolso a pagar aberto e a aba Histórico de pagamentos com itens.
-27. **Histórico de viagens**: a gaveta de filtros e a lista com viagens.
+20. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
+21. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
+22. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
+23. **Mapa**: o que abre em Opções, na barra do dia.
+24. **Solicitações**: a solicitação aberta, a visão Quadro, Gerenciar, Insights e as ações ao marcar várias.
+25. **Recorrências**: o formulário de Nova recorrência e os filtros.
+26. **Atividades do dia**: a gaveta de filtros até o fim, e o alto da lista sem a gaveta por cima.
+27. **Reembolsos**: um reembolso a pagar aberto e a aba Histórico de pagamentos com itens.
+28. **Histórico de viagens**: a gaveta de filtros e a lista com viagens.
+29. **Início**: o que muda com a tela aberta, um técnico sem sinal e a pesquisa por telefone, endereço e série.
+30. **O dia que deu errado**: trocar o técnico de várias atividades, remarcar várias, trocar o veículo, abrir uma OS de emergência e a atividade que passou do horário na Linha do tempo.

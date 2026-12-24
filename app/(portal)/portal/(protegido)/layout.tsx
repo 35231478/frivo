@@ -6,6 +6,7 @@ import { temObrasNoPortal } from "@/lib/projetos/portal-server";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
+import { temResumoDeLocais } from "@/lib/portal/locais-server";
 import { podeGerirPessoas } from "@/lib/portal/pessoas-server";
 import { RenovarSessaoPortal } from "@/components/portal/renovar-sessao-portal";
 import { getPortalSession } from "@/lib/auth-portal";
@@ -23,9 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PortalProtegidoLayout({ children }: { children: React.ReactNode }) {
   const sessao = await requirePortalSession();
-  const [branding, pedido, obras, modulos, pessoas] = await Promise.all([
+  const [branding, pedido, obras, modulos, pessoas, locais] = await Promise.all([
     getPortalBranding(sessao.user.empresaId), acessoPedidoNoPortal(sessao.user), temObrasNoPortal(sessao.user).catch(() => false),
-    modulosDoPortal(sessao.user.empresaId), podeGerirPessoas(sessao.user).catch(() => false),
+    modulosDoPortal(sessao.user.empresaId), podeGerirPessoas(sessao.user).catch(() => false), temResumoDeLocais(sessao.user).catch(() => false),
   ]);
   // PC2-14: a aba Orçamentos segue a regra da tela (o Usuário de local, só com "Aprovar orçamento do local" ligado)
   const orcamentos = modulos.orcamentos
@@ -43,6 +44,7 @@ export default async function PortalProtegidoLayout({ children }: { children: Re
       orcamentos={orcamentos}
       modulos={modulos}
       pessoas={pessoas}
+      locais={locais}
     >
       {/* SEG-15: cada visita renova os 7 dias da sessão (o máximo de 30 dias desde o login continua) */}
       <RenovarSessaoPortal />

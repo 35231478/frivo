@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { conferirBoletosDeTodasEmpresas } from "@/lib/financeiro/boleto-conferir-server";
+import { acertoNaRotina, falhaNaRotina, responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Conferência automática dos boletos (vercel.json, 1×/dia): confere no banco os boletos em aberto de
@@ -17,6 +18,15 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const empresas = await conferirBoletosDeTodasEmpresas(Date.now() + 270_000);
-  return NextResponse.json({ ok: true, empresas });
+  // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais; a conferência em si é a mesma
+  return responderRotina("conferir-boletos", async () => {
+    const empresas = await conferirBoletosDeTodasEmpresas(Date.now() + 270_000);
+    let semTempo = 0;
+    for (const [empresaId, r] of Object.entries(empresas)) {
+      if (!("erro" in r)) await acertoNaRotina(empresaId);
+      else if (r.erro === "sem tempo nesta rodada") semTempo++;
+      else await falhaNaRotina(empresaId, r.erro);
+    }
+    return { empresas, ...(semTempo ? { semTempo } : {}) };
+  });
 }

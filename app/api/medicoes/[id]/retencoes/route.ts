@@ -113,6 +113,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         });
       }
       await tx.medicao.update({ where: { id }, data: { ...campos, valorRetencoes: detalhe.total } });
+      // sem-empresa: os itens vêm da medição lida com a empresa acima
       for (const c of colunas) await tx.medicaoItem.update({ where: { id: c.id }, data: c.data });
     }));
   } catch (e) {

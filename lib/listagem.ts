@@ -128,7 +128,8 @@ export function pontuar(rotulo: string, q: string): number {
   return r.includes(b) ? 1 : 0;
 }
 
-export interface Sugestao { id: string; rotulo: string; detalhe?: string | null; href?: string | null }
+/** `nota`: a situação e a data à direita do item (só a pesquisa do topo; lib/busca/notas) */
+export interface Sugestao { id: string; rotulo: string; detalhe?: string | null; href?: string | null; nota?: string }
 
 /** As que mais combinam (empate: ordem alfabética ou, com `recentesPrimeiro`, a ordem em que vieram). Achada só por outro campo (ex.: CNPJ) vem depois. */
 export function ranquearSugestoes<T extends Sugestao>(itens: T[], q: string, opcoes: number | { max?: number; recentesPrimeiro?: boolean } = {}): T[] {

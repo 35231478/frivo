@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 import { cn, formatarData } from "@/lib/utils";
 import { PortalAcessoContato, type AcessoChange } from "@/components/forms/portal-acesso-contato";
+import { PortalHistorico } from "@/components/forms/portal-historico";
 import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
 import { Loader2, UserCircle, Mail, Headset, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { contemTexto } from "@/lib/portal/pessoas";
 import { textoDoPapel } from "@/lib/portal/limite-acessos";
 import type { PapelPortal } from "@/lib/portal/escopo-local";
-import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 /** A aba Portal (#607, PR 3): o limite do cliente e os locais ativos dele */
 interface Acessos {
@@ -59,12 +61,17 @@ const SITUACAO: Record<Situacao, { texto: string; classe: string; dica?: string 
   SEM: { texto: "Sem acesso", classe: "bg-surface-linha text-ink-muted" },
 };
 
+/** Acima disto (a rede com um contato por local), a lista ganha a pesquisa */
+export const CONTATOS_SEM_BUSCA = 10;
+
 /**
  * Aba Portal: lista todos os contatos do cliente e, para cada um, permite conceder,
  * revelar, redefinir e revogar o acesso ao portal (reutiliza PortalAcessoContato).
  */
-export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, onAcessoLiberado }: {
+export function PortalContatos({ clienteId, ativo, consulta = false, onGerenciar, linkContatos, onAcessoLiberado }: {
   clienteId: string; ativo: boolean; onGerenciar: () => void;
+  /** Na ficha em consulta os acessos ficam desligados (o caminho é o Editar); a pesquisa continua valendo */
+  consulta?: boolean;
   /** QA-26: na ficha em consulta, o "Cadastrar contatos" é um link para a edição (components/forms/atalho-contatos) */
   linkContatos?: string;
   /** O servidor liga o portal do cliente ao liberar um contato: a chave "Portal ativo" da ficha acompanha */
@@ -74,6 +81,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
   const [acessos, setAcessos] = useState<Acessos | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const [busca, setBusca] = useState("");
   // Recarregar: `contatos` quando o papel mudou (o deste contato e o do Administrador anterior); `limite` a cada acesso
   const [recarga, setRecarga] = useState({ contatos: 0, limite: 0 });
 
@@ -133,15 +141,27 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
     );
   }
 
+  const muitos = contatos.length > CONTATOS_SEM_BUSCA;
+  const visiveis = muitos ? contatos.filter((c) => [c.nome, c.email, ...(c.locaisPortal ?? []).map((l) => nomeDoLocal(l.unidadeId))].some((t) => contemTexto(t ?? "", busca))) : contatos;
+
   // Grava sozinho (cada acesso na hora): não arma o "Sair sem salvar?" do formulário em volta
   return (
     <div className="space-y-2" data-sem-aviso>
       <p className="text-xs text-ink-muted mb-1">
         Ao liberar, o convite segue por e-mail. A senha provisória aparece uma vez.
       </p>
+      <fieldset disabled={consulta} className="min-w-0 space-y-2 empty:hidden">
       {acessos && <LimiteDeAcessos clienteId={clienteId} acessos={acessos} onSalvo={() => setRecarga((r) => ({ ...r, limite: r.limite + 1 }))} />}
+      {acessos && <PortalHistorico clienteId={clienteId} versao={recarga.limite} />}
       {acessos && <Autogestao clienteId={clienteId} ligada={acessos.autogestao === true} onSalvo={(v) => setAcessos((a) => (a ? { ...a, autogestao: v } : a))} />}
-      {contatos.map((c) => {
+      </fieldset>
+      {muitos && (
+        <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por nome, e-mail ou local" aria-label="Pesquisar contato" autoComplete="off"
+          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} data-busca-contatos />
+      )}
+      {muitos && !visiveis.length && <SemResultado compacto frase="Nenhum contato encontrado." rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />}
+      <fieldset disabled={consulta} className="min-w-0 space-y-2 empty:hidden">
+      {visiveis.map((c) => {
         const temAcesso = !!c.temAcesso;
         const situacao = situacaoDoContato(c);
         return (
@@ -190,6 +210,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
           </div>
         );
       })}
+      </fieldset>
     </div>
   );
 }

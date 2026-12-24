@@ -23,7 +23,7 @@ const nav = vi.hoisted(() => ({ redirect: (() => {}) as any, notFound: (() => {}
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/auth", () => ({ auth: async () => sessao }));
-vi.mock("@/lib/prazo-server", () => ({ marcarPrazosVencidos: async () => {} }));
+vi.mock("@/lib/prazo-server", () => ({ marcarPrazosVencidos: async () => {}, OS_DE_PE: { status: { not: "CANCELADA" } } }));
 vi.mock("@/lib/modulos/pagina", () => ({ exigirModuloNaPagina: async () => sessao }));
 vi.mock("@/lib/escopo/proprios-server", () => ({ noEscopo: async () => true }));
 vi.mock("@/components/forms/orcamento-form", () => ({ OrcamentoForm: () => null }));
@@ -59,7 +59,7 @@ describe("O1: Etapas com prazo com o escopo 'Ver só os próprios'", () => {
     const { default: Pagina } = await import("@/app/(dashboard)/ordens/etapas/page");
     await Pagina({ searchParams: Promise.resolve({}) });
     const where = (db.osPrazo.findMany as any).mock.calls[0][0].where;
-    expect(where.ordemServico).toEqual({ AND: [{ empresaId: "emp-1" }, filtroOrdens(restrito)] });
+    expect(where.ordemServico).toEqual({ AND: [{ empresaId: "emp-1", status: { not: "CANCELADA" } }, filtroOrdens(restrito)] });
     expect(JSON.stringify(where.ordemServico)).toContain("u-vend");
     expect((db.osPrazo.findMany as any).mock.calls[1][0].where.AND[0]).toEqual(where);
   });
@@ -69,7 +69,7 @@ describe("O1: Etapas com prazo com o escopo 'Ver só os próprios'", () => {
     const { default: Pagina } = await import("@/app/(dashboard)/ordens/etapas/page");
     await Pagina({ searchParams: Promise.resolve({ status: "ATRASADO" }) });
     const where = (db.osPrazo.findMany as any).mock.calls[0][0].where;
-    expect(where).toEqual({ ordemServico: { empresaId: "emp-1" }, status: "ATRASADO" });
+    expect(where).toEqual({ ordemServico: { empresaId: "emp-1", status: { not: "CANCELADA" } }, status: "ATRASADO" });
   });
 });
 

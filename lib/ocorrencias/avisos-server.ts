@@ -8,6 +8,7 @@
  * uma vez por pessoa por dia.
  */
 import { prisma } from "@/lib/prisma";
+import { filaDoDia } from "@/lib/rotinas/tempo";
 import { comResumoDePush, enviarPush } from "@/lib/push/servidor";
 import { agendarPush } from "@/lib/push/eventos";
 import { clienteNoAviso, msgOcorrencia } from "@/lib/push/tipos";
@@ -23,15 +24,14 @@ import {
 import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
-import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
-import { chaveDiaBR } from "@/lib/fuso";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { plural } from "@/lib/texto/plural";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 const SELECT_AVISO = {
-  id: true, empresaId: true, tipo: true, descricao: true, responsaveis: true,
+  id: true, empresaId: true, tipo: true, descricao: true, responsaveis: true, criadoPorId: true,
   cliente: { select: { nome: true, nomeFantasia: true } },
   equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } },
 } as const;
@@ -42,10 +42,10 @@ function tituloDe(o: { descricao: string; equipamento: Parameters<typeof rotuloD
 }
 
 /** Um push às pessoas da ocorrência (a chave não repete para a mesma pessoa) */
-async function pushDa(id: string, motivo: string, chave: string, usuarios?: string[]) {
+async function pushDa(id: string, motivo: string, chave: string, usuarios?: string[], menosQuemRegistrou = false) {
   const o = await prisma.pmocOcorrencia.findUnique({ where: { id }, select: SELECT_AVISO });
   if (!o?.tipo) return;
-  const para = usuarios ?? o.responsaveis;
+  const para = (usuarios ?? o.responsaveis).filter((u) => !menosQuemRegistrou || u !== o.criadoPorId);
   if (!para.length) return;
   await enviarPush({
     empresaId: o.empresaId, tipo: "OCORRENCIA", alcance: "pessoal", usuarios: para, chave,
@@ -53,9 +53,9 @@ async function pushDa(id: string, motivo: string, chave: string, usuarios?: stri
   });
 }
 
-/** O push da abertura (depois da resposta; nunca lança) */
+/** O push da abertura (depois da resposta; nunca lança). Quem registrou já sabe: não recebe o próprio aviso */
 export function avisarAbertura(id: string): void {
-  agendarPush(() => pushDa(id, "Nova pendência", `ocorrencia-aberta:${id}`));
+  agendarPush(() => pushDa(id, "Nova pendência", `ocorrencia-aberta:${id}`, undefined, true));
 }
 
 /* ───────── a rotina diária ───────── */
@@ -63,7 +63,7 @@ export function avisarAbertura(id: string): void {
 export interface ResumoRotina { empresas: number; etapas: number; escalonadas: number; lembretes: number; resumos: number }
 
 /** A rotina de UMA empresa (o cron chama para cada uma com Ocorrências ligadas) */
-export async function processarEmpresa(empresaId: string, agora = new Date()): Promise<Omit<ResumoRotina, "empresas">> {
+export async function processarEmpresa(empresaId: string, agora = new Date()): Promise<Omit<ResumoRotina, "empresas"> & { resumoFalhou?: true }> {
   const r = { etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
   const [config, regras, pessoas] = await Promise.all([configOcorrencias(empresaId), regrasDaEmpresa(empresaId), pessoasDaEmpresa(empresaId)]);
   if (!config.ligadas) return r;
@@ -104,8 +104,9 @@ export async function processarEmpresa(empresaId: string, agora = new Date()): P
     }
   } });
 
-  r.resumos = await enviarResumos(empresaId, regras, agora);
-  return r;
+  const resumo = await enviarResumos(empresaId, regras, agora);
+  r.resumos = resumo.enviados;
+  return resumo.falhou ? { ...r, resumoFalhou: true } : r;
 }
 
 const REFERENCIA_RESUMO = "RESUMO_PENDENCIAS";
@@ -123,25 +124,25 @@ async function reservarResumoDoDia(empresaId: string, usuarioId: string, para: s
 }
 
 /** O resumo diário por e-mail: a cada responsável, as abertas dos tipos cuja regra pede o resumo */
-async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeof regrasDaEmpresa>>, agora: Date): Promise<number> {
+async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeof regrasDaEmpresa>>, agora: Date): Promise<{ enviados: number; falhou: boolean }> {
+  const nada = { enviados: 0, falhou: false };
   const tipos = (Object.keys(regras) as TipoOcorrencia[]).filter((t) => regras[t].avisoResumo);
-  if (!tipos.length) return 0;
+  if (!tipos.length) return nada;
   const linhas = await prisma.pmocOcorrencia.findMany({
     where: { empresaId, ...ABERTA, tipo: { in: tipos } },
     orderBy: { criadoEm: "asc" },
     select: { ...SELECT_AVISO, etapa: true, etapaEm: true, criadoEm: true },
   });
-  if (!linhas.length) return 0;
-  // Rotinas: o resumo é diário. A marca do dia é reservada antes de mandar: a segunda rodada do mesmo dia não manda de novo
-  const marca = `resumo-${chaveDiaBR(agora)}`;
-  if (!(await reservarMarca("ocorrencias", empresaId, marca))) return 0;
+  if (!linhas.length) return nada;
+  // O resumo é diário, por pessoa (reservarResumoDoDia): a rodada repetida não manda de novo, e a que parou no meio manda
+  // só a quem ainda não recebeu
   const porPessoa = new Map<string, typeof linhas>();
   for (const l of linhas) for (const u of l.responsaveis) porPessoa.set(u, [...(porPessoa.get(u) ?? []), l]);
   const [usuarios, empresa] = await Promise.all([
     prisma.usuario.findMany({ where: { id: { in: [...porPessoa.keys()] }, empresaId, ativo: true }, select: { id: true, nome: true, email: true } }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL }),
   ]);
-  if (!empresa) return 0;
+  if (!empresa) return nada;
   // Quem desligou o resumo por e-mail (Meu perfil › Preferências) fica de fora; o sino e o push seguem iguais
   const desligados = await desligaramEmail(usuarios.map((u) => u.id), "OCORRENCIAS");
   let enviados = 0;
@@ -167,9 +168,7 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
       falhou = true;
     }
   }
-  // Nenhum saiu por erro de envio: devolve a marca (a próxima rodada tenta de novo)
-  if (!enviados && falhou) await devolverMarca("ocorrencias", empresaId, marca);
-  return enviados;
+  return { enviados, falhou };
 }
 
 /** A rotina diária de todas as empresas com Ocorrências ligadas (uma empresa que falha não derruba as outras) */
@@ -179,12 +178,14 @@ export async function processarOcorrencias(agora = new Date()): Promise<ResumoRo
   const fora = new Set(ligadas.map((l) => l.empresaId));
   const total: ResumoRotina = { empresas: 0, etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
   // Rotinas: empresa inativa fica de fora; a falha de uma empresa fica registrada (aviso ao administrador)
-  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
+  for (const empresaId of await filaDoDia(await soAtivas(empresas.map((e) => e.empresaId)))) {
     if (fora.has(empresaId)) continue;
     let falha: unknown = null;
     const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora).catch((e) => { falha = e; throw e; }));
     if (!r) { await falhaNaRotina(empresaId, falha ?? new Error("Falha nas ocorrências da empresa.")); continue; }
-    await acertoNaRotina(empresaId);
+    // Quem ficou sem o resumo por erro de envio recebe na próxima rodada; o administrador vê a falha
+    if (r.resumoFalhou) await falhaNaRotina(empresaId, new Error("O resumo das pendências técnicas não saiu por e-mail."));
+    else await acertoNaRotina(empresaId);
     total.empresas++;
     total.etapas += r.etapas; total.escalonadas += r.escalonadas; total.lembretes += r.lembretes; total.resumos += r.resumos;
   }

@@ -112,6 +112,36 @@ describe.skipIf(!URL_PG)("Portal: o cliente responde no chamado (PostgreSQL real
     expect((await responder("os1", "oi")).status).toBe(401);
   });
 
+  it("\"Comentar para\" sem quem saiu: o Usuário de local sem acesso ou bloqueado; os outros contatos seguem", async () => {
+    await prisma.contatoCliente.createMany({ data: [
+      { id: "k3", empresaId: "e1", clienteId: "c1", nome: "Lia Local", email: "lia@escola.ficticio", papelPortal: "LOCAL", senha: "x" },
+      { id: "k4", empresaId: "e1", clienteId: "c1", nome: "Saiu Inativada", email: "inativada@escola.ficticio", papelPortal: "LOCAL" },
+      { id: "k5", empresaId: "e1", clienteId: "c1", nome: "Saiu Bloqueado", email: "bloqueado@escola.ficticio", papelPortal: "LOCAL", senha: "x", acessoBloqueadoEm: new Date() },
+      { id: "k6", empresaId: "e1", clienteId: "c1", nome: "Gestora", email: "gestora@escola.ficticio", papelPortal: "ADMINISTRADOR" },
+    ] });
+    await prisma.ordemServico.create({ data: { id: "os4", empresaId: "e1", clienteId: "c1", numero: "OS4", descricao: "Split parado", status: "AGENDADA", criadoPorId: "uGestor", contatoOrigemId: "k4" } });
+    sessao.atual = { user: { id: "uGestor", empresaId: "e1", role: "ADMIN", name: "Gabi", permissoes: permissoesTotais() } };
+    const { GET, POST } = await import("@/app/api/ordens/[id]/comentarios-externos/route");
+    const params = { params: Promise.resolve({ id: "os4" }) };
+    const emails = async () => (await (await GET(new NextRequest("http://localhost/api/ordens/os4/comentarios-externos"), params)).json()).destinatarios.map((d: any) => d.email).sort();
+    const ficam = ["gestora@escola.ficticio", "lia@escola.ficticio", "paula@escola.ficticio", "rui@escola.ficticio"];
+    expect(await emails()).toEqual(ficam);
+
+    // Nem escolhendo pelo endereço, nem em "todos"
+    const mandar = async (para: string) => {
+      const fd = new FormData();
+      fd.set("texto", "A visita fica para quinta."); fd.set("para", para);
+      const r = await POST(new NextRequest("http://localhost/api/ordens/os4/comentarios-externos", { method: "POST", body: fd }), params);
+      return (await r.json()).email.para.sort();
+    };
+    expect(await mandar("inativada@escola.ficticio")).toEqual([]);
+    expect(await mandar("todos")).toEqual(ficam);
+
+    // O acesso volta: a pessoa volta à lista
+    await prisma.contatoCliente.update({ where: { id: "k4" }, data: { senha: "x" } });
+    expect(await emails()).toContain("inativada@escola.ficticio");
+  });
+
   it("OS cancelada não recebe resposta; sem texto nem anexo, diz o que falta", async () => {
     portal.sessao = contato("k1", "Paula Souza", { verOS: true, abrirChamados: true });
     const c = await responder("os2", "ainda vem?");

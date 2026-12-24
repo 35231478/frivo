@@ -39,9 +39,15 @@ export const MSG_OUTRO_APARELHO = "Sua sessão foi encerrada porque esta conta e
 /** O perfil passou a exigir a verificação em duas etapas (lib/acesso/dois-fatores-obrigatorio): entrando, a pessoa liga */
 export const MSG_DOIS_FATORES_EXIGIDO = "O seu perfil de acesso passou a exigir a verificação em duas etapas. Entre de novo para ligar.";
 
-export function LoginForm() {
+/**
+ * `emailFixo` + `aoEntrar`: a entrada por cima de uma tela aberta (components/acesso/entrar-de-novo): a mesma pessoa, sem
+ * sair da página nem os avisos do endereço
+ */
+export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntrar?: () => void | Promise<void> } = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const doEndereco = useSearchParams();
+  // Por cima de outra tela, o endereço é o dela: nada dele fala da entrada
+  const searchParams = aoEntrar ? new URLSearchParams() : doEndereco;
   const callbackUrl = destinoPosLogin(searchParams.get("callbackUrl"));
   // Vindo de /sessao-encerrada: o acesso foi encerrado (usuário/empresa inativados ou sessão inválida)
   const sessaoEncerrada = searchParams.get("sessao") === "encerrada";
@@ -64,7 +70,7 @@ export function LoginForm() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: searchParams.get("email") ?? "" }, shouldFocusError: false });
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: emailFixo ?? searchParams.get("email") ?? "" }, shouldFocusError: false });
   // ERRO NO CAMPO: o e-mail/senha mal digitados ficam no campo; e-mail ou senha errados (o servidor não diz qual,
   // para não revelar se a conta existe) e o bloqueio ficam na faixa do topo
   const erros = useErrosDoFormulario({ rhf: errors });
@@ -97,6 +103,7 @@ export function LoginForm() {
       return;
     }
 
+    if (aoEntrar) { await aoEntrar(); return; }
     router.push(callbackUrl);
     router.refresh();
   };
@@ -118,6 +125,7 @@ export function LoginForm() {
         errosCodigo.focar();
         return;
       }
+      if (aoEntrar) { await aoEntrar(); return; }
       router.push(callbackUrl);
       router.refresh();
     } catch { errosCodigo.definirGeral("Sem conexão. Tente de novo."); errosCodigo.focar(); }
@@ -224,6 +232,7 @@ export function LoginForm() {
           {...register("email")}
           type="email"
           autoComplete="email"
+          readOnly={!!emailFixo}
           placeholder="seu@email.com.br"
           className="min-h-[44px] text-base disabled:opacity-50"
           disabled={isSubmitting}
@@ -232,7 +241,7 @@ export function LoginForm() {
 
       <div className="relative">
         {/* O link fica na linha do rótulo, fora do campo (não entra no nome nem na mensagem de erro) */}
-        <Link href="/esqueci-senha" className="absolute right-0 top-0 -mt-3 z-[1] inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-600 hover:text-primary-700 hover:underline" data-esqueci-senha>
+        <Link href="/esqueci-senha" target={aoEntrar ? "_blank" : undefined} className="absolute right-0 top-0 -mt-3 z-[1] inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-600 hover:text-primary-700 hover:underline" data-esqueci-senha>
           Esqueci minha senha
         </Link>
         <FormField label="Senha" name="senha">

@@ -260,8 +260,8 @@ describe("B5: o Painel de Pendências e a lista", () => {
     // o filtro foi para o painel do cabeçalho padrão (components/pmoc/topo-lista-pmoc.tsx)
     expect(readFileSync(path.resolve(__dirname, "../../components/pmoc/topo-lista-pmoc.tsx"), "utf8")).toMatch(/<FiltroCanceladosUrl navegar=\{navegar\} param="atrasadas" rotulo="Só com OS atrasadas" \/>/);
     expect(f.slice(f.indexOf("data-cartoes"), f.indexOf("TabelaProUrl", f.indexOf("data-cartoes")))).toMatch(/data-cumprimento-card/);
-    // o painel pede a contagem cara; o sino (a rota /api/alertas) não
+    // o painel e o sino pedem a mesma contagem, inteira: o número do sino é o total da tela (lib/alertas/resumo)
     expect(readFileSync(path.resolve(__dirname, "../../app/(dashboard)/pendencias/page.tsx"), "utf8")).toMatch(/painel: true/);
-    expect(readFileSync(path.resolve(__dirname, "../../app/api/alertas/route.ts"), "utf8")).not.toMatch(/painel: true/);
+    expect(readFileSync(path.resolve(__dirname, "../../app/api/alertas/route.ts"), "utf8")).toMatch(/painel: true/);
   });
 });

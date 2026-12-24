@@ -4,6 +4,7 @@ import { aVista } from "@/components/ui/a-vista";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -74,15 +75,18 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     : [];
   const br = (d: string) => d.split("-").reverse().join("/");
 
+  /** O erro leva o foco ao campo dele */
+  const falha = (texto: string, id: string) => { setErro(texto); document.getElementById(id)?.focus(); };
+
   async function salvar() {
     setErro("");
     if (nome.trim().length < 2) return setErro("Dê um nome (ex.: Reposição mensal de fluido refrigerante).");
     const validos = itens.filter((i) => i.descricao.trim());
-    if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
+    if (!validos.length) return falha("Adicione ao menos um item com descrição.", `rec-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
-    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `rec-${validos[qtdRuim]._k}-qtd`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
-    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
+    if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `rec-${validos[valorRuim]._k}-valor`);
     if (!proximaEm) return setErro("Informe a próxima data.");
     if (fimEm && fimEm < proximaEm) return setErro("O fim não pode ser antes da próxima data.");
     const corpo = {
@@ -108,9 +112,9 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
       )}
       <FormField label="Nome"><Input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Reposição mensal de fluido refrigerante" data-campo-recorrencia="nome" /></FormField>
 
-      <div className="space-y-2">
+      <div className="space-y-2" {...LINHAS_TECLADO}>
         {itens.map((it) => (
-          <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-recorrencia>
+          <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-recorrencia {...linhaDoTeclado(!!it.produtoId || !!it.descricao.trim())}>
             <div className="col-span-12 md:col-span-4 min-w-0">
               <label className="text-[11px] text-ink-muted">Produto</label>
               <SeletorCadastro entidade="produtos" itens={carregandoProdutos ? undefined : produtos} filtrar={semKits} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
@@ -138,7 +142,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item-recorrencia>
+        <button type="button" data-nova-linha onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item-recorrencia>
           <Plus className="w-4 h-4" /> Adicionar item
         </button>
       </div>

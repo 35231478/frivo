@@ -9,6 +9,8 @@
 import { colaboradoresQueNaoAprova } from "@/lib/despesas-campo/propria-server";
 import { contarExportacoesCompletas, SEM_EXPORTACAO_COMPLETA } from "@/lib/exportacao/completa-avisos";
 import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
+import { rotinasComFalta } from "@/lib/rotinas/vigia";
+import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
@@ -42,7 +44,7 @@ import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { pendenciasDaMesa } from "@/lib/pmoc-mesa-rt-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
-import { situacaoCertificadoInter } from "@/lib/inter-api";
+import { situacaoCertificadoDosBancos } from "@/lib/bancos/certificados-server";
 import { diasParaVencer } from "@/lib/nfse/regras";
 import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
 import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/lib/licitacoes/datas-servidor";
@@ -165,7 +167,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
 
   // Rotinas: a rotina automática ou o aviso de fora que falhou nesta empresa (o administrador; nunca derruba o sino)
   const rotinas = e.rotinas
-    ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
+    ? Promise.all([avisosDeRotinas(empresaId, agora), ehDonoDoFrivo(quem as { role?: string | null } | undefined) ? rotinasComFalta(agora) : []]).then(([l, faltas]) => ({
+      rotinasComFalha: l.length + faltas.length,
+      // O dono do Frivo vê também a rotina que não rodou, parou no meio ou deu erro (lib/rotinas/vigia)
+      rotinaComFalha: faltas[0] ? { texto: `${faltas[0].nome}. ${faltas[0].texto}`, href: "/admin/rotinas" } : l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null,
+    }))
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
@@ -213,7 +219,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
     // Boletos A5: o certificado da integração bancária ligada (dias até vencer); nunca derruba o painel
     painel && e.certificadoBanco && temFinanceiro
-      ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
+      ? situacaoCertificadoDosBancos(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
       : null,
     // O certificado digital A1 (o da nota fiscal, em Dados fiscais): dias até vencer; sem certificado enviado, nada
     painel && e.certificadoDigital && temFiscal

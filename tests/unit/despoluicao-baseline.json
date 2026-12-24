@@ -33,7 +33,6 @@
   "textoLongo": {},
   "termo": {},
   "tom": {
-   "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 1,
    "lib/admissao/admissao-server.ts": 1,
    "lib/comissoes/frase.ts": 1,
