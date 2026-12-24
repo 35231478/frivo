@@ -24,6 +24,7 @@ import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { contextoDasDespesas, type ContextoDespesa } from "@/lib/reembolso/contexto-server";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
+import { formasDaCategoria } from "@/lib/execucao/categoria-despesa";
 import { ACAO_CORRIGIDA, bloqueioDaCorrecao } from "@/lib/execucao/corrigir-despesa";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
@@ -427,7 +428,7 @@ function whereDespesas(empresaId: string, f: FiltrosDespesas): Prisma.DespesaCam
   const osBusca = (f.os ?? "").trim();
   return {
     empresaId, ...(f.osId && { ordemServicoId: f.osId }),
-    ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
+    ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: { in: formasDaCategoria(f.categoria) } }), ...(periodo && { data: periodo }),
     ...(osBusca && { OR: buscaDespesas(osBusca) }),
     ...(f.reembolso && { AND: [whereReembolso(f.reembolso)] }),
   };

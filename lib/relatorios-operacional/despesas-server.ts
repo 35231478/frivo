@@ -10,6 +10,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { categoriaNoSql } from "@/lib/execucao/categoria-despesa";
 import { CATEGORIAS_DESPESA, NOME_CATEGORIA, situacaoDespesa, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import type { RecorteLista, SituacaoDespesa } from "./abas";
 import type { ContextoRelatorio } from "./contexto";
@@ -35,7 +36,7 @@ async function lerDespesas(ctx: ContextoRelatorio): Promise<DespesaLida[]> {
   const { empresaId, filtros: { clienteId, tecnicoIds, categoria, periodo: { dias } } } = ctx;
   const lidas = await prisma.$queryRaw<{ id: string; tecnicoId: string; tecnico: string; categoria: string; centavos: number; pagamento: string; status: string; conta: string | null }[]>`
     SELECT d.id, d.tecnico_id AS "tecnicoId", t.nome AS tecnico, d.categoria, (d.valor * 100)::float8 AS centavos, d.pagamento, d.status, coalesce(r.status, c.status)::text AS conta
-    FROM despesas_campo d JOIN tecnicos t ON t.id = d.tecnico_id
+    FROM (SELECT id, empresa_id, tecnico_id, ${categoriaNoSql(Prisma.sql`categoria`)} AS categoria, valor, pagamento, status, data, ordem_servico_id, reembolso_conta_id, conta_pagar_id FROM despesas_campo) d JOIN tecnicos t ON t.id = d.tecnico_id
       LEFT JOIN contas_pagar r ON r.id = d.reembolso_conta_id LEFT JOIN contas_pagar c ON c.id = d.conta_pagar_id
     WHERE d.empresa_id = ${empresaId} AND d.status <> 'RECUSADA'
       ${dias?.de ? Prisma.sql`AND d.data >= ${dias.de}::date` : Prisma.empty} ${dias?.ate ? Prisma.sql`AND d.data <= ${dias.ate}::date` : Prisma.empty}
