@@ -200,6 +200,8 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     expect(await estado(v)).toEqual(["A_RECEBER", "APROVADO", "NF_EMITIDA"]);
     const m = await prisma.medicao.findUnique({ where: { id: v.fatura }, include: { nfs: true } });
     expect([m.nfNumero, m.nfs.map((x: any) => [x.numero, x.url])]).toEqual([String(500 + v.k), [[String(500 + v.k), `/api/fiscal/nfe/${v.id}/arquivo?tipo=pdf`]]]);
+    const nota = await prisma.notaFiscalProduto.findUnique({ where: { id: v.id }, select: { autorizadaEm: true } });
+    expect(m.nfs[0].emitidaEm).toEqual(nota.autorizadaEm); // o dia da nota na linha do tempo da fatura
     // o "Desfazer NF" da fatura não apaga a nota do sistema: ela se cancela na lista de notas
     const { desfazerPasso } = await import("@/lib/faturamento/desfazer-passo-server");
     expect(await desfazerPasso("e1", v.fatura, "DESFAZER_NF")).toEqual({ erro: "A NF-e foi emitida pelo sistema. Cancele a nota em Notas fiscais › NF-e." });
