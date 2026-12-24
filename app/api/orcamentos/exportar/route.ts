@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     // só as colunas que a planilha usa: o orçamento inteiro tem textos longos (velocidade, 24/12)
     select: {
       codigo: true, dataOrcamento: true, criadoEm: true, dataVenda: true, nome: true, status: true, validadeEm: true, visualizadoEm: true,
-      totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true, valorIss: true, totalGeral: true,
+      totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true, valorIss: true, totalGeral: true, tipo: true, valorMensal: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       criadoPor: { select: { nome: true } },
       vendedor: { select: { nome: true } },
