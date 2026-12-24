@@ -166,14 +166,14 @@ export async function futurasParaRecolocar(equipamentoId: string, empresaId: str
 }
 
 /** D-18, a gravação: o equipamento (já reativado) entra nas OS futuras abertas do plano, ou ganha a OS que falta */
-export async function recolocarEquipamentoNasFuturas(equipamentoId: string, ator: Ator, agora: Date = new Date()): Promise<RecolocacaoPlano[]> {
+export async function recolocarEquipamentoNasFuturas(equipamentoId: string, ator: Ator, agora: Date = new Date(), porque = "reativado: voltou às OS futuras"): Promise<RecolocacaoPlano[]> {
   const r: RecolocacaoPlano[] = [];
   for (const pmocId of (await planosDoEquipamento(equipamentoId, ator.empresaId)) ?? []) {
     const feito = await executarCronograma(pmocId, ator, "criar", agora, equipamentoId);
     const n = feito ? feito.criadas.length + feito.incluidos : 0;
     if (n) {
       const nome = (await prisma.pmoc.findUnique({ where: { id: pmocId }, select: { nome: true } }))?.nome ?? "plano";
-      await registrarHistorico(prisma, { pmocId, usuarioId: ator.usuarioId, acao: "Equipamento reativado: voltou às OS futuras", detalhes: `${plural(n, "OS futura", "OS futuras")}${feito!.criadas.length ? ` (${plural(feito!.criadas.length, "OS nova", "OS novas")})` : ""}.` });
+      await registrarHistorico(prisma, { pmocId, usuarioId: ator.usuarioId, acao: `Equipamento ${porque}`, detalhes: `${plural(n, "OS futura", "OS futuras")}${feito!.criadas.length ? ` (${plural(feito!.criadas.length, "OS nova", "OS novas")})` : ""}.` });
       r.push({ pmocId, nome, n });
     }
   }

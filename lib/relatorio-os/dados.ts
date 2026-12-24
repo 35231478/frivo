@@ -20,6 +20,7 @@
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
+import { comLocalDaEpoca } from "@/lib/equipamento/local-na-data-server";
 import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { notaDoAceite } from "@/lib/os/aceite";
@@ -804,6 +805,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
     },
   });
   // Por referência, nenhum arquivo é lido (nem do armazenamento): a página busca cada foto pela rota do link
+  if (os) await comLocalDaEpoca(empresaId, os.atividades, os);
   if (os) await Promise.all([marcarAudios(os.atividades), carga === "conteudo" ? resolverFotosServico(os.atividades) : null]);
   return (os ? { ...os, pmoc: pmocDaOs(os) } : null) as unknown as OsParaRelatorio | null;
 }

@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
   let garantiaCortesiaMotivo: string | null = null;
   let textoGarantia = "";
   if (parsed.data.emGarantia) {
-    const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null });
+    const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null, clienteId: parsed.data.clienteId });
     const cortesia = {
       pode: pode(session.user!.permissoes as Permissoes, "ordens", "garantiaCortesia", session.user!.role),
       motivo: lerMotivoCortesia(parsed.data.garantiaCortesiaMotivo),

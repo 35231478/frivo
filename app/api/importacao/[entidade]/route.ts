@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const marcar = { usuarioId: g.usuarioId, usuarioNome: g.usuarioNome, podeFornecedor: podePerfilFornecedor(g.permitido), podeCliente: g.permitido("clientes", "criar") };
   // comErro e erros: sempre vazios quando grava (o formato da resposta não muda)
   try {
-    const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar });
+    const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar, podeCancelarOs: g.permitido("ordens", "excluir") });
     return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
   } catch (e) {
     if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });

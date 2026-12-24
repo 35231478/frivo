@@ -552,6 +552,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                           {ev.tecnico && <span className="flex items-center gap-1"><Wrench className="w-3 h-3" />{ev.tecnico}</span>}
                           {ev.equipamentoFeito && <span className="flex items-center gap-1 text-ok-texto"><CircleCheck className="w-3 h-3" />Equipamento atendido</span>}
                           <span className="flex items-center gap-1"><Hash className="w-3 h-3" />{ev.os.numero}</span>
+                          {ev.onde && <span className="flex items-center gap-1 min-w-0" data-onde-foi><MapPin className="w-3 h-3 shrink-0" />{ev.onde}</span>}
                         </p>
 
                         {ev.resumo && <p className="text-xs text-ink mt-2 whitespace-pre-wrap line-clamp-3">{ev.resumo}</p>}

@@ -32,6 +32,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
+import { AvisoMudancaLocal } from "@/components/equipamentos/aviso-mudanca-local";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { versaoDe } from "@/lib/equipamento/versao";
@@ -498,7 +499,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           <FormGrid>
             <FormField label="Cliente" name="clienteId" required>
               <SelectCadastroRapido
-                value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
+                value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); set("ligadaAId", ""); }}
                 opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                 carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                 campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
@@ -725,7 +726,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             <div className="space-y-5">
               <FormField label="Cliente" name="clienteId" required>
                 <SelectCadastroRapido
-                  value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
+                  value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); set("ligadaAId", ""); }}
                   opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                   carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                   campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
@@ -751,6 +752,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                   edicao={edicaoUnidade}
                 />
               </FormField>
+              <AvisoMudancaLocal equipamentoId={initialData.id} de={initialData.unidadeId} para={form.unidadeId} />
               <FormGrid>
                 <FormField label="Setor" dica="Andar, bloco ou área dentro do endereço.">
                   <Input value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar, Bloco B, Administrativo" list="sugestoes-setor" />
