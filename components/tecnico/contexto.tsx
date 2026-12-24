@@ -26,6 +26,8 @@ import { posicaoDaRolagem, rolarAte } from "@/components/tecnico/rolagem";
 
 export interface UsuarioApp {
   id: string; nome: string; email: string; empresaNome: string; podeGravar: boolean;
+  /** Assinatura do Frivo em atraso: a OS já iniciada segue até o fim; OS nova não começa (lib/tecnico/assinatura-pendente) */
+  assinaturaPendente?: boolean;
   /** Foto de perfil (Meus dados › Foto de perfil; sem ela, a do cadastro do colaborador). Sem foto: iniciais */
   avatar?: string | null;
   /** O colaborador participa do Desempenho da empresa: o app mostra a vista "Desempenho" */

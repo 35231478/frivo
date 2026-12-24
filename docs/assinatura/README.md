@@ -54,6 +54,11 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
     exportações que saem por POST: a exportação de dados da empresa e o "exportar" das ações em massa.
   - Os botões de gravar somem onde a tela confere a permissão.
   - A cobrança em lote de boletos não é exportação e continua recusada.
+  - **App do colaborador:** o técnico nunca fica preso no meio da OS. A OS que já começou (saiu de Agendada, ou teve
+    "A caminho" ou "Cheguei") segue até a conclusão, e o que está na fila do aparelho sobe. A OS nova mostra o motivo no
+    lugar do "Cheguei". Criar OS pelo app, reabrir e enviar relatório continuam recusados. Regras em
+    `lib/permissoes.ts` (`comMarcaDoCampo`), `lib/assinatura/bloqueio.ts` (`ROTAS_DO_CAMPO`) e
+    `lib/tecnico/assinatura-pendente.ts`.
 - **Recursos:** a Frivo IA e as Licitações só existem para quem tem o recurso no plano. No plano que os inclui, nascem
   ligados, e a empresa ainda pode desligar em Módulos.
 - **Vagas:**
@@ -292,3 +297,5 @@ Plano e faturamento em abas (`depois-plano-*`, dado fictício):
 - `teste`, `em-atraso`: o Resumo no teste grátis e com a fatura vencida.
 
 Os prints `depois-assinatura-*` e `depois-cupom-*` são da tela antes das abas.
+- `tecnico-em-campo/`: o app do técnico com a assinatura em atraso, antes e depois: Meu dia, OS que não começou, OS em
+  andamento e a conclusão.
