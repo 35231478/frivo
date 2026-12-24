@@ -156,6 +156,6 @@ describe("CF-04: Multa e juros (Configurar cobranÃ§as: boleto e Pix numa tela sÃ
     expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
     await digitar($<HTMLInputElement>("[data-juros-meio=BOLETO]"), "0");
     await clicar(salvar());
-    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ ...LIDO, BOLETO: { multaPercentual: 2, jurosPercentualMes: 0 } }]);
+    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ ...LIDO, BOLETO: { multaPercentual: 2, jurosPercentualMes: 0 }, antes: LIDO }]);
   });
 });

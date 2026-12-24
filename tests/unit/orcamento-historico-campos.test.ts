@@ -36,6 +36,18 @@ describe("o que mudou no orçamento", () => {
     expect(mudancasDoOrcamento(R([], a), R([], [a[1], item("Serviço", "Limpeza", "1 × R$ 150,00")]))).toEqual([{ campo: "Serviço: Limpeza", antes: "1 × R$ 100,00", depois: "1 × R$ 150,00" }]);
   });
 
+  it("o mesmo item em vários ambientes: tirar um não troca o ambiente dos outros, e o histórico diz qual saiu e qual mudou", () => {
+    const grelha = (onde: string, valor = "2 × R$ 213,77") => item("Produto", "Grelha de insuflamento", valor, { observacao: onde });
+    const a = [grelha("Subsolo · Garagem"), grelha("Subsolo · Depósito"), grelha("Térreo · Recepção"), grelha("Térreo · Loja 1")];
+    // Saiu a primeira; a última mudou de quantidade. As do meio, com o mesmo valor da que saiu, não aparecem
+    expect(mudancasDoOrcamento(R([], a), R([], [a[1], a[2], grelha("Térreo · Loja 1", "5 × R$ 213,77")]))).toEqual([
+      { campo: "Produto: Grelha de insuflamento (Térreo · Loja 1)", antes: "2 × R$ 213,77", depois: "5 × R$ 213,77" },
+      { campo: "Produto", antes: "Grelha de insuflamento (Subsolo · Garagem) · 2 × R$ 213,77", depois: "" },
+    ]);
+    // Só a ordem mudou: nada a registrar
+    expect(mudancasDoOrcamento(R([], a), R([], [...a].reverse()))).toEqual([]);
+  });
+
   it("texto longo: aparece o pedaço que mudou, não o começo igual", () => {
     const comum = "Instalação dos equipamentos do prédio administrativo. ".repeat(8);
     const [antes, depois] = trechoQueMudou(`${comum}Prazo de 5 dias.`, `${comum}Prazo de 9 dias.`);

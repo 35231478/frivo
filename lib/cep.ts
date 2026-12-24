@@ -67,7 +67,8 @@ export async function buscarCep(cepBruto: string): Promise<EnderecoCep | null> {
 
 /**
  * O endereço do CEP aplicado ao formulário (um jeito só): logradouro, bairro, cidade e UF vêm da consulta quando ela
- * traz o dado; o que a consulta não traz fica como a pessoa digitou. Número e complemento são da pessoa.
+ * traz o dado; o que a consulta não traz fica como a pessoa digitou. O CEP geral de OUTRA cidade (cidade de CEP único)
+ * não traz rua nem bairro: os que estavam são da cidade anterior e saem. Número e complemento são da pessoa.
  * `nomes` diz como cada campo se chama no formulário (ex.: o logradouro do colaborador é "endereco").
  */
 export function enderecoDoCep<T extends object>(
@@ -75,9 +76,13 @@ export function enderecoDoCep<T extends object>(
   nomes: { logradouro: keyof T; bairro: keyof T; cidade: keyof T; estado: keyof T },
 ): Partial<T> {
   const r: Partial<T> = {};
+  const antes = atual as Record<string, unknown>;
+  const igual = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+  const cidadeAntes = String(antes[nomes.cidade as string] ?? "").trim();
+  const outraCidade = !e.logradouro && !e.bairro && !!cidadeAntes && !!e.cidade && !(igual(cidadeAntes, e.cidade) && igual(antes[nomes.estado as string] || e.estado, e.estado));
   for (const k of ["logradouro", "bairro", "cidade", "estado"] as const) {
     const v = e[k];
-    (r as Record<string, unknown>)[nomes[k] as string] = v ? v : (atual as Record<string, unknown>)[nomes[k] as string];
+    (r as Record<string, unknown>)[nomes[k] as string] = v ? v : outraCidade && (k === "logradouro" || k === "bairro") ? "" : antes[nomes[k] as string];
   }
   return r;
 }

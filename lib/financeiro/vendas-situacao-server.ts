@@ -9,6 +9,7 @@ import { lerSituacoes, type ContaSituacao } from "@/lib/financeiro/vendas-leitur
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { contaDeFatura } from "@/lib/financeiro-status";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { repartir, type ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
@@ -20,10 +21,11 @@ function situacaoDaConta(c: ContaSituacao, hoje: string) {
   const aberto = cent(saldoDaConta(c));
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
   const atrasada = !!venc && venc < hoje && aberto > 0;
+  const previsao = c.status === "PREVISTO" && !contaDeFatura(c);
   return {
     recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
-    // A previsão de contrato ainda não é cobrança: não entra na média de dias em atraso
-    diasAtraso: atrasada && c.status !== "PREVISTO" ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada && c.status !== "PREVISTO" ? 1 : 0,
+    // A previsão de contrato ainda não é cobrança: não entra na média de dias em atraso (a de fatura entra)
+    diasAtraso: atrasada && !previsao ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada && !previsao ? 1 : 0,
   };
 }
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);

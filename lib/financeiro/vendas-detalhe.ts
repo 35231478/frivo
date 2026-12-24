@@ -62,6 +62,12 @@ export function situacaoDaVenda(s: ValoresSituacao): SituacaoVenda {
 }
 
 const cent = (v: number) => Math.round(v * 100);
+/**
+ * A quantidade, em milionésimos, como o montador (lib/relatorios/montador.ts): o orçamento cobrado em três contas
+ * leva 0,333333 do serviço em cada uma. Com duas casas por conta, um serviço somava 0,99.
+ */
+const milionesimos = (v: number) => Math.round(v * 1_000_000);
+const milesimos = (q: number) => Math.round(q / 1000) / 1000;
 const noPeriodo = (dia: string, dias: { de: string | null; ate: string | null } | null) =>
   !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
 const sit = (v: Venda): ValoresSituacao => v.situacao ?? SITUACAO_ZERO;
@@ -249,23 +255,23 @@ export function itensVendidos(
     for (const i of itens) {
       if (i.tipo !== tipo) { outro += cent(i.valor); continue; }
       const l = g.get(i.chave) ?? { nome: i.nome, q: 0, contas: new Set<string>(), clientes: new Set<string>(), v: 0, r: 0, a: 0, ve: 0 };
-      l.q += Math.round(i.quantidade * 100); l.contas.add(v.contaId); l.clientes.add(v.clienteId);
+      l.q += milionesimos(i.quantidade); l.contas.add(v.contaId); l.clientes.add(v.clienteId);
       l.v += cent(i.valor); l.r += cent(i.situacao.recebido); l.a += cent(i.situacao.aberto); l.ve += cent(i.situacao.vencido);
       g.set(i.chave, l);
       doTipo += cent(i.valor); rec += cent(i.situacao.recebido); abe += cent(i.situacao.aberto); ven += cent(i.situacao.vencido);
-      q += Math.round(i.quantidade * 100);
+      q += milionesimos(i.quantidade);
       contas.add(v.contaId); clientes.add(v.clienteId);
     }
   }
   const linhas: LinhaItemVendido[] = [...g.entries()]
     .map(([chave, l]) => ({
-      chave, nome: l.nome, quantidade: l.q / 100, vendas: l.contas.size, clientes: l.clientes.size, valor: l.v / 100,
+      chave, nome: l.nome, quantidade: milesimos(l.q), vendas: l.contas.size, clientes: l.clientes.size, valor: l.v / 100,
       percentual: doTipo ? Math.round((l.v / doTipo) * 1000) / 10 : 0, recebido: l.r / 100, aberto: l.a / 100, vencido: l.ve / 100,
     }))
     .sort((a, b) => b.valor - a.valor || compararTexto(a.nome, b.nome));
   return {
     linhas,
-    total: { itens: linhas.length, quantidade: q / 100, vendas: contas.size, clientes: clientes.size, valor: doTipo / 100, recebido: rec / 100, aberto: abe / 100, vencido: ven / 100 },
+    total: { itens: linhas.length, quantidade: milesimos(q), vendas: contas.size, clientes: clientes.size, valor: doTipo / 100, recebido: rec / 100, aberto: abe / 100, vencido: ven / 100 },
     vendido: vendido / 100, outroTipo: outro / 100, semItens: { vendas: semItensQ, valor: semItensV / 100 },
   };
 }

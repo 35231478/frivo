@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Send, ShieldAlert, ShieldX } from "lucide-react";
+import { BadgeCheck, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Send, ShieldAlert, ShieldX, Undo2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,7 @@ import type { CanalEnvio } from "@/lib/pmoc-avisos";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
+import { URL_MESA_RT, type DevolucaoDoMes } from "@/lib/pmoc-mesa-rt";
 import { listaDeMudancas, type AlteracaoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
 import { cn } from "@/lib/utils";
 
@@ -165,7 +166,9 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
   );
 }
 
-interface EstadoAprovacao { souRt: boolean; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[] }
+interface EstadoAprovacao { souRt: boolean; /** Houve troca de RT: só os meses de quem pede */ meus?: string[]; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[]; devolucoes?: ({ mes: string } & DevolucaoDoMes)[] }
+
+const meu = (e: EstadoAprovacao, mes: string) => e.souRt && (!e.meus || e.meus.includes(mes));
 
 /** As aprovações do plano, com o que mudou em cada mês, e o aprovar ou desfazer do RT */
 function useAprovacoes(pmocId: string, aoMudar?: () => void) {
@@ -208,9 +211,19 @@ function OQueMudou({ alterado, limite }: { alterado: AlteracaoDoMes; limite: num
 export function MesesAlterados({ pmocId, aoMudar }: { pmocId: string; aoMudar?: () => void }) {
   const { estado, salvando, erro, mudar } = useAprovacoes(pmocId, aoMudar);
   const alterados = estado?.aprovacoes.filter((a) => a.alterado) ?? [];
-  if (!estado || !alterados.length) return null;
+  const devolvidos = estado?.devolucoes?.filter((d) => d.devolvido) ?? [];
+  if (!estado || !(alterados.length || devolvidos.length)) return null;
   return (
     <div className="bg-atencao-claro border border-atencao/20 rounded-xl divide-y divide-atencao/20" data-meses-alterados={alterados.length} role="status">
+      {devolvidos.map((d) => (
+        <div key={`d-${d.mes}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" data-mes-devolvido={d.mes}>
+          <div className="flex-1 min-w-0 space-y-1 text-sm">
+            <p className="font-semibold text-atencao-texto flex items-start gap-1.5"><Undo2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> <span>{tituloCompetencia(d.mes)}: devolvido pelo RT</span></p>
+            <p className="text-ink whitespace-pre-line break-words">{d.motivo.texto}</p>
+          </div>
+          <a href={`${URL_MESA_RT}?mes=${d.mes}&situacao=DEVOLVIDO`} className="shrink-0 text-sm font-medium text-primary-600 hover:underline min-h-10 inline-flex items-center">Abrir nas aprovações</a>
+        </div>
+      ))}
       {alterados.map((a) => (
         <div key={a.mes} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" data-mes-alterado={a.mes}>
           <div className="flex-1 min-w-0 space-y-1">
@@ -219,7 +232,7 @@ export function MesesAlterados({ pmocId, aoMudar }: { pmocId: string; aoMudar?: 
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a href={`/api/pmocs/${pmocId}/relatorio-mensal?mes=${a.mes}&inline=1`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline min-h-10">Ver o PDF <ExternalLink className="w-3.5 h-3.5" aria-hidden /></a>
-            {estado.souRt && <Button type="button" variant="secondary" loading={salvando === `POST ${a.mes}`} disabled={!!salvando} onClick={() => void mudar("POST", a.mes)} data-aprovar-de-novo={a.mes}>Aprovar de novo</Button>}
+            {meu(estado, a.mes) && <Button type="button" variant="secondary" loading={salvando === `POST ${a.mes}`} disabled={!!salvando} onClick={() => void mudar("POST", a.mes)} data-aprovar-de-novo={a.mes}>Aprovar de novo</Button>}
           </div>
         </div>
       ))}
@@ -254,10 +267,10 @@ export function AprovacaoDoMes({ pmocId, mes, aoMudar }: { pmocId: string; mes: 
         <p className={cn("text-sm inline-flex items-start gap-1.5", alterado ? "text-ink-muted" : "text-ok-texto")} data-aprovacao-texto><BadgeCheck className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {aprovacao.texto}</p>
       ) : (
         <p className="text-sm text-ink-muted" data-sem-aprovacao>
-          {!estado.souRt ? "Sem aprovação do RT no sistema." : aprovavel ? "Mês ainda não aprovado." : "O mês ainda não terminou."}
+          {!meu(estado, mes) ? "Sem aprovação do RT no sistema." : aprovavel ? "Mês ainda não aprovado." : "O mês ainda não terminou."}
         </p>
       )}
-      {estado.souRt && (aprovacao || aprovavel) && (
+      {meu(estado, mes) && (aprovacao || aprovavel) && (
         <div className="flex flex-wrap gap-2">
           {(!aprovacao || alterado) && (
             <Button type="button" variant="secondary" loading={salvando === `POST ${mes}`} disabled={!!salvando} onClick={() => void mudar("POST", mes)}

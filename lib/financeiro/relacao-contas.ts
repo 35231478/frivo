@@ -188,7 +188,8 @@ export interface ParcelaRelacao {
   href: string;
   /**
    * A previsão de contrato ainda não faturada (status PREVISTO): não é cobrança, então não fica vencida nem entra no
-   * maior atraso; o em aberto dela é a vencer (como nos Inadimplentes e no card Vencidos, regra C6/F5)
+   * maior atraso; o em aberto dela é a vencer (como nos Inadimplentes e no card Vencidos, regra C6/F5). A de fatura não
+   * leva a marca: vencida, é vencida mesmo sem a nota
    */
   previsto?: boolean;
   /** A origem do lançamento (as chaves do filtro do Extrato: as do receber e as do pagar); sem ela, lançamento manual */

@@ -3,6 +3,7 @@
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState } from "react";
 import Link from "next/link";
+import { MoreHorizontal, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, FileText, History, Info, Link2, Paperclip, Phone, Plus, QrCode, Wrench, X } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
@@ -11,7 +12,8 @@ import type { DadosDoLocal } from "@/lib/localizacoes/ficha-server";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
-import { ExcluirLocal } from "@/components/clientes/excluir-local";
+import { useExcluirLocal } from "@/components/clientes/excluir-local";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AtividadesDoCliente } from "@/components/clientes/atividades-cliente";
 import { HistoricoDoCadastro } from "@/components/clientes/historico-cadastro";
 import { ContatosNoContexto } from "@/components/cadastro-rapido/contatos-no-contexto";
@@ -39,6 +41,9 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
   const abrir = (a: Aba) => { setAba(a); setAbertas((s) => new Set(s).add(a)); };
   const nomeCliente = cliente.nomeFantasia?.trim() || cliente.nome;
   const totais: Partial<Record<Aba, number>> = { vinculos: vinculos.reduce((s, g) => s + g.total, 0), anexos: anexos?.length ?? 0 };
+  // O principal não sai do cadastro: sem Inativar nem Excluir
+  const podeSair = !(local.principal && local.ativo);
+  const excluir = useExcluirLocal({ local, aoExcluir: () => router.push("/localizacoes"), aoInativar: () => router.refresh() });
   const responsavel = contatos.find((c) => c.id === local.contatoResponsavelId);
 
   return (
@@ -54,12 +59,20 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
             <Link href={`/clientes/${cliente.id}`} className="text-sm text-ink-muted hover:text-primary-600 hover:underline break-words" data-cliente-do-local>{nomeCliente}</Link>
           </div>
         </div>
-        {painel && (
-          <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-local
-            className="sm:order-last inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink">
-            <X className="w-5 h-5" aria-hidden />
-          </button>
-        )}
+        <div className="flex items-center gap-2 sm:order-last empty:hidden">
+          {podeSair && excluir && (
+            <MenuAcoes rotulo="Mais opções" largura="min-w-44" dadosGatilho={{ "data-opcoes-local": "" }} gatilho={<MoreHorizontal className="w-5 h-5" aria-hidden />}
+              classeGatilho="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink">
+              {(fechar) => <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }} dados={{ "data-excluir-local": local.id }}>Excluir</ItemMenu>}
+            </MenuAcoes>
+          )}
+          {painel && (
+            <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-local
+              className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink">
+              <X className="w-5 h-5" aria-hidden />
+            </button>
+          )}
+        </div>
         <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap empty:hidden">
           {verEtiquetas && (
             <Link href={`/qrcodes/imprimir?unidades=${local.id}&de=${encodeURIComponent(`/localizacoes/${local.id}`)}`} className="btn-secondary min-h-[44px]" title="Imprimir as etiquetas dos equipamentos deste local" data-etiquetas-local>
@@ -72,11 +85,8 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
             </Link>
           )}
           {!(local.principal && local.ativo) && (
-            <>
-              <InativarRegistro url={`/api/unidades/${local.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-                ativo={local.ativo} nome={local.nome} entidade="local" variante="botao" comMotivo={false} />
-              <ExcluirLocal local={local} aoExcluir={() => router.push("/localizacoes")} aoInativar={() => router.refresh()} />
-            </>
+            <InativarRegistro url={`/api/unidades/${local.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
+              ativo={local.ativo} nome={local.nome} entidade="local" variante="botao" comMotivo={false} />
           )}
         </div>
       </header>
@@ -87,7 +97,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
             className={cn("inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap",
               aba === id ? "border-primary-500 text-primary-600" : "border-transparent text-ink-muted hover:text-ink")}>
             <Icone className="w-4 h-4" aria-hidden /> {rotulo}
-            {!!totais[id] && <span className="text-[10px] bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full tabular-nums">{totais[id]}</span>}
+            {(!!totais[id] || (id === "anexos" && !!anexos)) && <span className="text-[10px] bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full tabular-nums">{totais[id]}</span>}
           </button>
         ))}
       </div>

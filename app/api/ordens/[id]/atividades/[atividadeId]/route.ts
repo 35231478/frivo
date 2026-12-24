@@ -23,6 +23,8 @@ import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade
 import { formatarDataHora } from "@/lib/utils";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
+import { recusaDeExcluir, textosDoRegistro } from "@/lib/os/registro-atividade";
+import { registroDaAtividade } from "@/lib/os/registro-atividade-server";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
@@ -331,9 +333,9 @@ async function fraseSituacaoMudou(atividadeId: string) {
 }
 
 /**
- * Exclui a atividade — só enquanto não houver execução registrada. Atividade com
- * respostas, fotos, relatório, equipamento marcado como atendido ou concluída não
- * é apagada (perderia o registro do serviço): nesse caso, cancele a atividade.
+ * Exclui a atividade, só enquanto não houver registro (lib/os/registro-atividade): resposta, foto, material lançado,
+ * serviço adicional, despesa, relatório, equipamento atendido ou conclusão. Excluir levaria o registro junto (e o
+ * material já baixado do estoque ficaria sem a origem): nesse caso, cancele a atividade.
  */
 export async function DELETE(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "excluir");
@@ -344,22 +346,10 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 
-  const atividade = await prisma.atividadeOs.findFirst({
-    where: { id: atividadeId, ordemServicoId: id, empresaId },
-    select: {
-      id: true, titulo: true, status: true,
-      _count: { select: { respostas: true, respostasEquipamento: true, relatorios: true, checklistRespostas: true, fotosAtendimento: true } },
-      equipamentos: { where: { feito: true }, select: { id: true }, take: 1 },
-    },
-  });
+  const atividade = await registroDaAtividade(empresaId, id, atividadeId);
   if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
-
-  const c = atividade._count;
-  if (atividade.status === "CONCLUIDA" || c.respostas || c.respostasEquipamento || c.relatorios || c.checklistRespostas || c.fotosAtendimento || atividade.equipamentos.length) {
-    return NextResponse.json({
-      erro: "Atividade com execução registrada (concluída, checklist, formulários, fotos, relatório ou equipamento atendido) não pode ser excluída. Para tirá-la do fluxo, mude o status para Cancelada.",
-    }, { status: 409 });
-  }
+  const registro = textosDoRegistro(atividade.registro);
+  if (registro.length) return NextResponse.json({ erro: recusaDeExcluir(registro), registro }, { status: 409 });
 
   const retrato = await retratoDasVisitas(prisma, empresaId, { id: atividadeId });
   await prisma.atividadeOs.delete({ where: { id: atividadeId } });

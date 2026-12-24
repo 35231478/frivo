@@ -87,6 +87,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
   const podeVerClientes = pode("clientes", "visualizar");
   const podeEditarClientes = podeVerClientes && podeEditarTabela && pode("clientes", "editar");
   const [clientes, setClientes] = useState<ClienteDaTabela[]>([]);
+  const [clientesAbertos, setClientesAbertos] = useState<string[]>([]);
   const [clientesCarregados, setClientesCarregados] = useState("");
   const [clientesOk, setClientesOk] = useState(false);
   const [criada, setCriada] = useState<string | null>(null);
@@ -100,6 +101,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
   const podeVerContratos = pode("contratos", "visualizar");
   const podeEditarContratos = podeVerContratos && podeEditarTabela && pode("contratos", "editar");
   const [contratos, setContratos] = useState<ContratoDaTabela[]>([]);
+  const [contratosAbertos, setContratosAbertos] = useState<string[]>([]);
   const [contratosCarregados, setContratosCarregados] = useState("");
   const [contratosOk, setContratosOk] = useState(false);
   const [carregandoContratos, setCarregandoContratos] = useState(false);
@@ -122,7 +124,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     setCarregandoContratos(true);
     fetch(`/api/cadastros/tabelas-preco/${item.id}/contratos`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => { if (cancelado) return; const cs: ContratoDaTabela[] = Array.isArray(d?.contratos) ? d.contratos : []; setContratos(cs); setContratosCarregados(assinaturaClientes(cs)); setContratosOk(true); })
+      .then((d) => { if (cancelado) return; const cs: ContratoDaTabela[] = Array.isArray(d?.contratos) ? d.contratos : []; setContratos(cs); setContratosAbertos(cs.map((c) => c.id)); setContratosCarregados(assinaturaClientes(cs)); setContratosOk(true); })
       .catch(() => { if (!cancelado) setErro("Não foi possível carregar os contratos da tabela."); })
       .finally(() => { if (!cancelado) setCarregandoContratos(false); });
     return () => { cancelado = true; };
@@ -136,7 +138,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     setCarregandoClientes(true);
     fetch(`/api/cadastros/tabelas-preco/${item.id}/clientes`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => { if (cancelado) return; const cs: ClienteDaTabela[] = Array.isArray(d?.clientes) ? d.clientes : []; setClientes(cs); setClientesCarregados(assinaturaClientes(cs)); setClientesOk(true); })
+      .then((d) => { if (cancelado) return; const cs: ClienteDaTabela[] = Array.isArray(d?.clientes) ? d.clientes : []; setClientes(cs); setClientesAbertos(cs.map((c) => c.id)); setClientesCarregados(assinaturaClientes(cs)); setClientesOk(true); })
       .catch(() => { if (!cancelado) setErro("Não foi possível carregar os clientes da tabela."); })
       .finally(() => { if (!cancelado) setCarregandoClientes(false); });
     return () => { cancelado = true; };
@@ -195,7 +197,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       itens: itens.map(paraGravar),
       // Como a lista estava ao abrir: o preço que outra pessoa mudou enquanto isso continua (lib/precos/juntar-itens)
       ...(item && { itensAntes: abertos.map(paraGravar) }),
-    });
+    }, item);
     if (!r.ok) { setSalvando(false); erros.erroDaApi(r); return; }
     // Os clientes depois da tabela (a tabela nova só tem id agora). Falhou: a tabela ficou salva e o editor
     // continua aberto com a lista, para tentar de novo
@@ -203,7 +205,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       const tabelaId = (r.item as { id: string }).id;
       if (!item) setCriada(tabelaId);
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/clientes`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id) }),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id), ...(item && { clienteIdsAntes: clientesAbertos }) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
       if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
@@ -211,7 +213,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       const tabelaId = (r.item as { id: string }).id;
       if (!item) setCriada(tabelaId);
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/contratos`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id) }),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id), ...(item && { contratoIdsAntes: contratosAbertos }) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
       if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }

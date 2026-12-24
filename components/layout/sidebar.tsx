@@ -25,7 +25,7 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   Target, Star,
   BarChart3, MapPin, CalendarCheck, Route,
   Shapes, BadgeCheck,
-  Ruler, Warehouse
+  Ruler, Warehouse, ReceiptText,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -44,6 +44,10 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
+  /** Some para quem TEM esta permissão (a tela já está em outro lugar do menu para essa pessoa) */
+  exceto?: [string, Acao];
+  /** Atalho para uma tela da OUTRA vista: não leva a rota para esta (quem vê as duas continua no menu dela) */
+  daOutraVista?: boolean;
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -184,6 +188,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
+          // Quem aprova as despesas de campo sem ver o financeiro; os demais as abrem em Contas a pagar
+          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", qualquer: [["equipes", "aprovarDespesas"]], exceto: ["financeiro", "visualizar"], daOutraVista: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
           // D12: o App do colaborador saiu daqui; fica em Configurações › Pessoas e acesso (o link antigo abre a gaveta)
         ],
@@ -285,7 +291,7 @@ const baseHref = (i: Item) => i.href.split("#")[0];
 
 /** Todas as bases de rota marcadas com sua vista (para descobrir a qual módulo uma rota pertence). */
 const BASES_POR_VISTA: { base: string; vista: Vista }[] = (Object.keys(VISTAS) as Vista[]).flatMap((vista) =>
-  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
+  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).filter((i) => !i.daOutraVista).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
 );
 
 /**
@@ -392,11 +398,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
     if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
+    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;

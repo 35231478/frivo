@@ -90,7 +90,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
             {confirmado ? (
               <ResultadoDaResposta className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />
-                {/* DOC-22: quem, quando, IP, ressalva e estrelas já estão em "Aceite do cliente", no documento abaixo */}
+                {/* DOC-22: quem, quando, ressalva e estrelas já estão em "Aceite do cliente", no documento abaixo */}
                 <div>
                   <p className="text-sm font-semibold text-ok-texto" data-aceite-confirmado-titulo>
                     {comRessalva ? "Serviço confirmado, com ressalva," : "Serviço confirmado"}{aceite.confirmadoEm ? ` em ${formatarData(aceite.confirmadoEm)}` : ""}.
@@ -110,7 +110,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} />
+            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} recolher />
           </div>
 
           {disponivel && (

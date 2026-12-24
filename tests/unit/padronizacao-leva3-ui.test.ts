@@ -474,7 +474,7 @@ describe("QR Code", () => {
   it("quem gerencia: salva (PUT com a configuração inteira) e avisa; recusa do servidor não derruba a tela", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-salvar-qr]"));
-    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/qr-code", metodo: "PUT", corpo: CFG }]);
+    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/qr-code", metodo: "PUT", corpo: { ...CFG, antes: CFG } }]);
     expect(await toasts()).toEqual([["Configurações do QR Code salvas.", "sucesso"]]);
     // resposta de erro que NEM é JSON com { erro }: a tela mostra o texto de reserva
     respostas["PUT /api/configuracoes/qr-code"] = { status: 500, corpo: "falhou" };

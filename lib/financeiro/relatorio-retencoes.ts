@@ -195,7 +195,7 @@ export const rotuloLancamento = (it: Pick<ItemRetencao, "medicaoId" | "numero">)
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
 /** As abas da planilha: as notas (o formato do Conta Azul), por mês e por cliente (com os totais) */
-export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas: (string | number)[][]; larguras: number[]; formatos: ("valor" | undefined)[] }[] {
+export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas: (string | number)[][]; larguras: number[]; formatos: ("valor" | "data" | undefined)[] }[] {
   // R$ como 1.234,56: as colunas depois do texto (e da contagem de lançamentos)
   const reais = (texto: number, total: number) => Array.from({ length: total }, (_, i) => (i < texto ? undefined : ("valor" as const)));
   const impostos = CHAVES_RETENCAO.map((k) => ROTULO_RETENCAO[k]);
@@ -211,7 +211,7 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
           ...COLUNAS_IMPOSTO.map((c) => valorDoImposto(i, c.chave)), i.total, liquidoDoItem(i)]),
         ["Total", "", "", "", ...totaisNotas]],
       larguras: [12, 20, 20, 40, 16, 14, ...COLUNAS_IMPOSTO.map(() => 14), 18, 16],
-      formatos: reais(4, 8 + COLUNAS_IMPOSTO.length),
+      formatos: ["data", ...reais(3, 7 + COLUNAS_IMPOSTO.length)],
     },
     {
       nome: "Por mês",

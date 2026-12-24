@@ -68,7 +68,7 @@ export async function consultaNaOrdemReceber(
   const comSerie = f.ordem.chave === "parcela";
   const doBanco = await prisma.contaReceber.findMany({
     where: f.where, orderBy: ordemNoBanco({ chave: "vencimento", dir: "asc" }),
-    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) }, ...(comSerie ? SELECT_SERIE_RECEBER : {}) },
+    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, medicaoId: true, lancamento: { select: { medicaoId: true } }, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) }, ...(comSerie ? SELECT_SERIE_RECEBER : {}) },
   });
   // A coluna "Parcela": a posição na série, venha de onde vier (a do contrato sai da vigência e da competência)
   const leves = comSerie ? doBanco.map((c) => ({ ...c, parcela: posicaoNoConjunto(serieDaConta(c as ContaDaSerie)) })) : doBanco;

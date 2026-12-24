@@ -11,6 +11,8 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 /** O que a situação da venda usa: a conta e a soma das baixas que valem (sem baixa gravada, lista vazia) */
 export interface ContaSituacao {
   id: string; valor: number; valorRecebido: number; valorPerda: number | null; status: string; dataVencimento: Date | null; renegociadaEmId: string | null; lancamentoId: string | null;
+  /** A fatura da conta ou a do lançamento de que ela é parcela (contaDeFatura) */
+  medicaoId: string | null;
   recebimentos: { valor: number; jurosMulta: number; desconto: number; tarifa: number }[];
 }
 type Pessoa = { id: string; nome: string } | null;
@@ -25,6 +27,7 @@ export interface VendaLida extends ContaSituacao {
 const DA_SITUACAO = {
   id: "c.id", valor: reais("c.valor"), valorRecebido: reais("c.valor_recebido"), valorPerda: reais("c.valor_perda"), status: "c.status::text",
   dataVencimento: "c.data_vencimento", renegociadaEmId: "c.renegociada_em_id", lancamentoId: "c.lancamento_id",
+  medicaoId: "coalesce(c.medicao_id, (SELECT l.medicao_id FROM contas_receber l WHERE l.id = c.lancamento_id))",
   baixaValor: "b.valor", baixaJuros: "b.juros", baixaDesconto: "b.desconto", baixaTarifa: "b.tarifa",
 };
 type ColunasSituacao = Omit<ContaSituacao, "recebimentos"> & { baixaValor: number | null; baixaJuros: number; baixaDesconto: number; baixaTarifa: number };

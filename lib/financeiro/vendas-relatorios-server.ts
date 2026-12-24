@@ -181,7 +181,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
   const parteDaQuantidade = (contaId: string, total: number, quantidade: number) => {
     const parte = total > 0 ? (valorDaVenda.get(contaId) ?? total) / total : 1;
-    return parte >= 0.995 ? quantidade : Math.round(quantidade * parte * 1000) / 1000;
+    return parte >= 0.995 ? quantidade : Math.round(quantidade * parte * 1_000_000) / 1_000_000;
   };
   const medicoes = [...new Set(contas.map((c) => c.medicaoId).filter((x): x is string => !!x))];
   const orcamentos = [...new Set(contas.filter((c) => !c.medicaoId).map((c) => c.orcamentoId).filter((x): x is string => !!x))];

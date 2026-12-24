@@ -38,6 +38,7 @@ import type { NomesDasPilulas } from "@/lib/financeiro/pilulas-parcelas";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { contaDeFatura } from "@/lib/financeiro-status";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
@@ -61,7 +62,7 @@ function classificacao(c: Classificacao & { categoria?: string | null }, cx: Con
 }
 
 /** De quem é e quanto vale a parcela: o que a Relação e a Posição de contas têm em comum */
-type ValorReceber = Pick<ReceberDaRelacao, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos">;
+type ValorReceber = Pick<ReceberDaRelacao, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos"> & { medicaoId?: string | null; lancamento?: { medicaoId?: string | null } | null };
 type ValorPagar = Pick<PagarDaRelacao, "id" | "status" | "valorPago" | "saldoRestante" | "dataVencimento" | "pagamentos"> & Parameters<typeof fornecedorDaConta>[0];
 function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
@@ -70,7 +71,7 @@ function valorReceber(c: ValorReceber) {
   return {
     lado: "receber" as const, nome: nomeDoCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0,
-    ...(tarifa && { tarifa }), ...(c.status === "PREVISTO" && { previsto: true }),
+    ...(tarifa && { tarifa }), ...(c.status === "PREVISTO" && !contaDeFatura(c) && { previsto: true }),
   };
 }
 
@@ -160,10 +161,11 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
     // As mesmas contas de BASE_RECEBER
     const contas = await prisma.$queryRaw<ContaDaPosicao[]>`
       SELECT c.id, c.status::text AS status, c.valor::float8 AS valor, c.valor_recebido::float8 AS "valorRecebido", c.valor_perda::float8 AS "valorPerda",
-             c.data_vencimento AS "dataVencimento", c.cliente_id AS "clienteId", k.nome, k.nome_fantasia AS "nomeFantasia",
+             c.data_vencimento AS "dataVencimento", c.cliente_id AS "clienteId", coalesce(c.medicao_id, l.medicao_id) AS "medicaoId", k.nome, k.nome_fantasia AS "nomeFantasia",
              b.valor AS "baixaValor", b.juros AS "baixaJuros", b.desconto AS "baixaDesconto", b.tarifa AS "baixaTarifa"
         FROM contas_receber c
         LEFT JOIN clientes k ON k.id = c.cliente_id
+        LEFT JOIN contas_receber l ON l.id = c.lancamento_id
         LEFT JOIN (
           SELECT conta_receber_id, sum(valor)::float8 AS valor, sum(juros_multa)::float8 AS juros, sum(desconto)::float8 AS desconto, sum(tarifa)::float8 AS tarifa
             FROM conta_receber_recebimentos WHERE empresa_id = ${empresaId} AND estornado_em IS NULL GROUP BY conta_receber_id
@@ -195,7 +197,7 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
   });
 }
 interface ContaDaPosicao {
-  id: string; status: string; valor: number; valorRecebido: number; valorPerda: number | null; dataVencimento: Date | null; clienteId: string | null;
+  id: string; status: string; valor: number; valorRecebido: number; valorPerda: number | null; dataVencimento: Date | null; clienteId: string | null; medicaoId: string | null;
   nome: string | null; nomeFantasia: string | null; baixaValor: number | null; baixaJuros: number | null; baixaDesconto: number | null; baixaTarifa: number | null;
 }
 interface ContaPagarDaPosicao {

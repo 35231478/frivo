@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
   const [msg, setMsg] = useState<string | null>(null);
 
   const cfg: ConfigPreco = { margemPct: lerNumero(margem) ?? 0, impostosPct: lerNumero(impostos) ?? 0, custoKm: lerNumero(km), custoVisita: lerNumero(visita) };
+  const gravar = useGravarConfig("/api/configuracoes/preco-custo", cfg);
   const problema = conferirConfigPreco(cfg);
   const exemplo = problema ? null : precoPeloCusto(100, cfg);
 
@@ -38,7 +40,7 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
     if (problema) { setMsg(problema); return; }
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/preco-custo", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+      const r = await gravar(cfg);
       const d = await r.json().catch(() => null);
       if (!r.ok) { setMsg(typeof d?.erro === "string" ? d.erro : "Não foi possível salvar. Tente de novo."); return; }
       toast("Preço pelo custo salvo.");

@@ -29,7 +29,7 @@ async function montar(acoes: string[], aoSalvar = () => {}) {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => { root.render(createElement(PermissoesProvider, { permissoes: montarPermissoes({ clientes: acoes } as any), children: createElement(CompletarCliente, { clienteId: "c1", aoSalvar }) } as any)); });
 }
-const campo = (rotulo: RegExp) => [...document.querySelectorAll("label")].find((l) => rotulo.test(l.textContent ?? ""))!.querySelector("input")!;
+const campo = (rotulo: RegExp) => { const l = [...document.querySelectorAll("label")].find((x) => rotulo.test(x.textContent ?? ""))!; return (l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector("input")) as HTMLInputElement; };
 const digitar = async (i: HTMLInputElement, v: string) => { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); }); };
 const salvar = () => [...document.querySelectorAll("[role='dialog'] button")].find((b) => /Salvar/.test(b.textContent ?? ""));
 
