@@ -213,7 +213,7 @@ export default async function OrcamentosPage({
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
+                  <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
                 </div>
@@ -283,7 +283,7 @@ export default async function OrcamentosPage({
                   ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
-                  status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
+                  status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
                   nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,

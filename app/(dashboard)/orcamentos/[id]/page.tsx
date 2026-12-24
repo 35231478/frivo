@@ -193,7 +193,7 @@ export default async function OrcamentoDetalhePage({
   const dadosDaVenda = await DadosDaVendaAberta({ orcamento });
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
-      <div className="space-y-6 min-w-0">
+      <div className="flex flex-col gap-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
@@ -208,10 +208,11 @@ export default async function OrcamentoDetalhePage({
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <Campo rotulo="Código"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
-            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
+            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} /></Campo>
+            <Campo rotulo="Total"><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(Number(orcamento.totalGeral))}</strong></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
-            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo)}</span></Campo>
+            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)}</span></Campo>
             <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
             {/* Field: o modelo do documento que o cliente vê (link, impressão e PDF) */}
             <Campo rotulo="Modelo" dica="Vale no link do cliente, na impressão e no PDF. Sem a lista de materiais, cada serviço sai em uma linha.">
