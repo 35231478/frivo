@@ -5,6 +5,7 @@ import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
 import { PagarFatura, type PagarFaturaProps } from "@/components/financeiro/pagar-fatura";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * Cobrança C6 — a aba Faturas do cartão de crédito (no detalhe da conta financeira): a fatura escolhida (o ciclo, o
@@ -101,7 +102,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
           <h3 className="text-sm font-semibold text-ink">Lançamentos <span className="text-ink-muted font-normal">({f.lancamentos.length})</span></h3>
         </header>
         {f.lancamentos.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-ink-muted" data-fatura-vazia>{MSG_FATURA.vazia}</p>
+          <PrimeiraVez frase={MSG_FATURA.vazia} data-fatura-vazia />
         ) : (
           <>
             <div className="hidden sm:block overflow-x-auto">

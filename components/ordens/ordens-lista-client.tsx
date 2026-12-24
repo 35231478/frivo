@@ -32,7 +32,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
-import { Plus, Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
+import { Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
@@ -47,6 +47,8 @@ import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { duracaoCurta } from "@/lib/pausas/regras";
 import { ROTULO_SITUACAO_ATIVIDADE, type SituacaoAtividadeLista } from "@/lib/atividades/lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -278,6 +280,23 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     else setParams({ sort: campo, dir: "desc" });
   }
 
+  // A pesquisa e a lista olham só o período escolhido: sem nada nele, a tela oferece o resto
+  const verTodoPeriodo = periodo.tipo !== "todos" && (
+    <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>
+  );
+  const acoesDoVazio = (
+    <span className="flex flex-wrap items-center justify-center gap-2">
+      {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
+      {semAgendamento > 0 && (
+        <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="btn-secondary" data-ver-sem-agendamento>
+          Ver {semAgendamento} OS sem agendamento
+        </button>
+      )}
+      {verTodoPeriodo}
+      {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" data-nova-os-vazio />}
+    </span>
+  );
+
   /** Zera os filtros do painel e a busca (o período fica: é navegação) */
   function limparFiltros(comRapidos = false) {
     setBuscaLocal("");
@@ -459,7 +478,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />
@@ -471,23 +490,13 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
         {ordens.length === 0 ? (<>
           <BarraDaLista esquerda={faixa} />
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhuma OS encontrada</p>
-            {/* Com busca ou filtro: o caminho é ajustar; sem nada: o período está vazio e o caminho é criar */}
-            {filtrosAtivos + rapidosAtivos > 0 ? (<>
-              <p className="text-xs text-ink-muted">{buscaLocal ? `Nada combina com “${buscaLocal}”.` : "Ajuste a busca ou os filtros."}</p>
-              <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
-            </>) : (<>
-              <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : periodo.tipo === "criadas" ? "Nenhuma OS criada nos últimos 3 meses." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
-              {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
-              {!semAgenda && semAgendamento > 0 && (
-                <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="text-sm font-medium text-acento hover:underline" data-ver-sem-agendamento>
-                  Ver {semAgendamento} OS sem agendamento
-                </button>
-              )}
-              {pode("ordens", "criar") && <Link href="/ordens/nova" className="btn-primary mt-1" data-nova-os-vazio><Plus className="w-4 h-4" /> Nova OS</Link>}
-            </>)}
-          </div>
+          {filtrosAtivos + rapidosAtivos > 0
+            ? <SemResultado busca={buscaLocal} onLimpar={() => limparFiltros(true)} acao={verTodoPeriodo} data-vazio-os />
+            : semAgenda
+              ? <SemResultado frase="Toda OS tem data agendada ou prevista." onLimpar={() => limparFiltros(true)} rotulo="Ver todas as OS" />
+              : periodo.tipo === "todos"
+                ? <PrimeiraVez frase="Nenhuma OS cadastrada." acao={acoesDoVazio} />
+                : <SemResultado frase={`Nenhuma OS no período (${periodo.rotulo}).`} acao={acoesDoVazio} />}
         </>) : (<>
           <BarraDaLista esquerda={faixa} className="md:hidden" />
           <LugarBarraCartoes tela="ordens" className="md:hidden" />

@@ -98,6 +98,6 @@ describe("PC2-05 e PC2-06: os termos das faturas", () => {
 
   it("a aba da tela Faturas se chama Faturas", () => {
     const fonte = readFileSync(path.resolve(__dirname, "../../app/(portal)/portal/(protegido)/financeiro/page.tsx"), "utf8");
-    expect(fonte).toContain('title: "Portal — Faturas"');
+    expect(fonte).toContain('title: "Portal · Faturas"');
   });
 });

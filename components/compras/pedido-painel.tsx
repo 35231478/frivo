@@ -25,6 +25,7 @@ import {
   motivoSemNfValido, pedidoEncerrado, totalEstimadoPedido,
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const qtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
@@ -108,7 +109,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     try {
       const res = await fetch(`/api/compras/notas/${nota.notaId}/vinculos?pedidoId=${encodeURIComponent(pedido.id)}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular. Tente de novo.", "erro"); return; }
       toast(`NF ${nota.numero} desvinculada.`);
       await recarregar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -141,10 +142,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     try {
       const res = await fetch(`/api/pedidos-compra/${pedido.id}/reabrir`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível reabrir.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível reabrir. Tente de novo.", "erro"); return; }
       toast("Pedido reaberto.");
       await recarregar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   // ES-08 (varredura 16/12): cancelar pede o motivo, como a contagem e a nota; vai para o histórico do pedido
@@ -161,7 +162,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoCancelar.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar."); return; }
+      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar. Tente de novo."); return; }
       setCancelando(false);
       toast("Pedido cancelado.");
       await recarregar();
@@ -425,7 +426,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
       <section data-historico-pedido>
         <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><History className="w-3.5 h-3.5" /> Histórico</h4>
         {pedido.eventos.length === 0 ? (
-          <p className="text-xs text-ink-subtle">Sem registros.</p>
+          <PrimeiraVez compacto frase="Nenhum registro." />
         ) : (
           <ol className="space-y-2 border-l-2 border-surface-border pl-3">
             {pedido.eventos.map((e) => (

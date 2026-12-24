@@ -62,7 +62,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast(textoDoLote(d, "contrato com o percentual informado", "contratos com o percentual informado"), d.feitos ? undefined : "erro");
       onFeito();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -107,11 +107,11 @@ export function JanelaCarta({ alvo, onFechar, onFeito }: JanelaProps<LinhaReajus
       } else {
         const r = await postar("/api/contratos/reajustes/carta", corpo);
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { toast(d.erro ?? "Não foi possível enviar.", "erro"); return; }
+        if (!r.ok) { toast(d.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
         toast(textoDoLote(d, "carta enviada", "cartas enviadas"), d.falhas?.length && !d.feitos ? "erro" : undefined);
       }
       onFeito();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
   return (
     <Modal aberto={!!alvo} onFechar={onFechar} titulo="Carta de reajuste" tamanho="sm">
@@ -149,7 +149,7 @@ export function JanelaAceite({ alvo, onFechar, onFeito }: JanelaProps<LinhaReaju
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast(d.texto);
       onFeito();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <Modal aberto={!!alvo} onFechar={onFechar} titulo="Aceite do cliente" tamanho="sm">

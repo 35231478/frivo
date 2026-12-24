@@ -23,12 +23,12 @@ import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { MSG_QR_SEM_SINAL, ROTULO_COLAR_QR, ROTULO_SEM_QR, msgQrColado, podeColarQr, semQrNoAparelho, urlColarQr } from "@/lib/tecnico/qr-na-ficha";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
-import { novoClientId } from "@/lib/tecnico/offline/motor";
 import {
   alvoDoQrGrande, blocoUnidadeExterna, dataCurtaFicha, faltando, idadeDoEquipamento, linhasDadosTecnicos, numeroBR, rotuloPendencia, seloPmoc,
   textoCorrigir, textoQuantidade, type FichaRetrato, type LinhaFicha, type PendenciaFicha,
 } from "@/lib/tecnico/ficha-equipamento";
 import type { EquipamentoInfo, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type QrDoEquipamento = { tokenPublico?: string | null; codigo?: string | null } | null;
 
@@ -205,7 +205,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
                   <h3 className={TITULO_GRUPO}>Últimos atendimentos</h3>
                   {ficha.atendimentos.length
                     ? <ul className="space-y-2">{ficha.atendimentos.map((h) => <LinhaAtendimento key={h.chave} h={h} />)}</ul>
-                    : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhum atendimento anterior.</p>}
+                    : <div className={CARTAO}><PrimeiraVez compacto frase="Nenhum atendimento anterior." /></div>}
                 </section>
                 {ficha.medicoes.length > 0 && (
                   <Grupo titulo="Últimas medições" dado="medicoes">
@@ -253,9 +253,9 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
                       return <li key={v.id} className="px-3 py-2.5" data-ficha-evaporadora={v.id}><p className="text-base font-semibold text-ink break-words">{l.sala}</p><p className="text-sm text-ink-muted break-words"><PartesDoEquipamento l={l} /></p></li>;
                     })}
                   </ul>
-                  : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-evaporadora>Nenhuma evaporadora ligada.</p>)
+                  : <div className={CARTAO}><PrimeiraVez compacto frase="Nenhuma evaporadora ligada." data-ficha-sem-evaporadora /></div>)
                 : externa.vazio && !fotosExterna.length
-                ? <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-externa>Sem unidade externa no cadastro.</p>
+                ? <div className={CARTAO}><PrimeiraVez compacto frase="Nenhuma unidade externa cadastrada." data-ficha-sem-externa /></div>
                 : !externa.vazio && <Linhas linhas={externa.linhas} />}
               {/* Item 12 (A30): as fotos da unidade externa (o aparelho e onde fica) — as da condensadora ligada, ou as dele */}
               {fotosExterna.length > 0 && (

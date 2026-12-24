@@ -13,7 +13,7 @@ const SITUACOES: SituacaoBusca[] = ["TODAS", "ABERTAS", "BAIXADAS"];
  */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams, tipo = sp.get("tipo");
-  if (!ehTipoLancamento(tipo)) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!ehTipoLancamento(tipo)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const guard = await exigirPermissao("financeiro", tipo === "RECEITA" ? "contasReceber" : "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!, valor = Number(sp.get("valor"));

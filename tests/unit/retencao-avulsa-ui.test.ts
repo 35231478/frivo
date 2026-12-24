@@ -252,7 +252,7 @@ describe("Retenção na Nova receita com a regra automática da empresa", () => 
     expect($("[data-aviso-regra]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
 
-    respostas[`GET ${ROTA_REGIME}`] = { status: 404, corpo: { erro: "Cliente não encontrado." } };
+    respostas[`GET ${ROTA_REGIME}`] = { status: 404, corpo: { erro: "Cliente não encontrado. Atualize a página." } };
     await novaComRegra();
     await ligar();
     expect(marcadas()).toEqual([]);

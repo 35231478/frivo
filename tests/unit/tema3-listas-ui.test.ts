@@ -204,7 +204,7 @@ describe("cadastro da equipe › veículos da equipe", () => {
     expect(placas().length).toBe(1);
     await digitar($("[data-busca-veiculos-equipe]"), "kombi");
     expect(placas()).toEqual([]);
-    expect($("[data-veiculos-sem-resultado]")!.textContent).toBe("Nenhum veículo com “kombi”.");
+    expect($("[data-veiculos-sem-resultado]")!.textContent).toBe("Nenhum resultado para “kombi”.Limpar pesquisa");
     await digitar($("[data-busca-veiculos-equipe]"), "");
     expect(placas().length).toBe(9);
     expect($$("[data-veiculos-equipe] input:checked").length).toBe(2);

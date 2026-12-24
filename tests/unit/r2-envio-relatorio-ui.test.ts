@@ -93,9 +93,9 @@ describe("Configurações › Envio do relatório", () => {
     expect(posts()).toEqual([]);
     expect(caixa.textContent).toContain("A mensagem precisa do campo {{link_relatorio}}.");
     await digitar("{{link_relatorio}}");
-    respostas["PUT /api/configuracoes/envio-relatorio"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PUT /api/configuracoes/envio-relatorio"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-salvar-envio-relatorio]"));
-    expect($("[data-erro-envio-config]")!.textContent).toBe("Sem permissão para esta ação");
+    expect($("[data-erro-envio-config]")!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("sem Configurações › gerenciar: só leitura, sem botão de salvar", async () => {

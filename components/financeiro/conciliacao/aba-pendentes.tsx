@@ -28,6 +28,7 @@ import {
   aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
 } from "@/lib/financeiro/conciliacao-selecao";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type { ContaOpcao, ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
 
@@ -168,7 +169,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       const n = d.feitos.length, f = d.falhas.length;
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
@@ -188,7 +189,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const r = await enviar(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, { chave });
     if (r.ok) { toast("Lançamento conciliado."); atualizar(); return; }
     // O valor mudou no formulário: a conta fica criada, e o Pesquisar abre com ela marcada para fechar a diferença
-    toast(r.erro ?? "Não foi possível conciliar.", "erro");
+    toast(r.erro ?? "Não foi possível conciliar. Tente de novo.", "erro");
     setBuscando({ linha, escolher: chave });
   }
   function desvincularLote() {
@@ -274,9 +275,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         </div>
 
         {visiveis.length === 0 ? (
-          <p className="py-8 text-center text-sm text-ink-muted" data-sem-pendentes>
-            {pares.length ? "Nenhum lançamento do banco com esses filtros." : "Nenhum lançamento do banco pendente neste mês."}
-          </p>
+          pares.length
+            ? <SemResultado frase="Nenhum lançamento do banco com estes filtros." onLimpar={() => { setQ(""); setTipo("TODOS"); }} data-sem-pendentes />
+            : <PrimeiraVez frase="Nenhum lançamento do banco pendente neste mês." data-sem-pendentes />
         ) : (
           <div className="space-y-4">
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">

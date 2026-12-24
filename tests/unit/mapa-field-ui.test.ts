@@ -70,7 +70,7 @@ async function abrir(props: Record<string, unknown> = {}, inicial = resposta([te
   });
 }
 async function escolher(rotulo: string, valor: string) {
-  const s = $(`[data-filtro="${rotulo}"]`) as HTMLSelectElement;
+  const s = document.querySelector<HTMLSelectElement>(`[data-corpo-filtro] select[aria-label="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
@@ -118,6 +118,8 @@ describe("Mapa no padrão do Field", () => {
   it("filtro: técnico, equipe, tipo e situação valem para pinos, técnicos e listas; Limpar volta tudo", async () => {
     await abrir();
     await act(async () => { $("[data-abrir-filtros]")!.click(); });
+    expect($("[data-abrir-filtros]")!.textContent!.trim()).toBe("Filtrar");
+    expect([...document.querySelectorAll("[data-cartao-filtro] h3")].map((h) => h.textContent)).toEqual(["Colaborador", "Equipe", "Tipo de OS", "Situação"]);
     await escolher("Equipe", "eq1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
     expect(mapa().getAttribute("data-marcadores")).toBe("tAna");
@@ -128,7 +130,7 @@ describe("Mapa no padrão do Field", () => {
     await escolher("Situação", "");
     await escolher("Tipo de OS", "tp1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
-    await act(async () => { $("[data-limpar-filtros]")!.click(); });
+    await act(async () => { document.querySelector<HTMLElement>("[data-limpar-gaveta]")!.click(); });
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA,2:IMPEDIDA");
   });
 

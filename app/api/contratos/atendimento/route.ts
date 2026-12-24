@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const clienteId = searchParams.get("clienteId") ?? "";
   const unidadeId = searchParams.get("unidadeId") || null;
   if (!clienteId || !(await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } })))
-    return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+    return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   if (unidadeId && !(await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } })))
     return NextResponse.json({ erro: "Endereço não encontrado para este cliente." }, { status: 404 });
 

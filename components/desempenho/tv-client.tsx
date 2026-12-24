@@ -53,7 +53,7 @@ export function PainelDaTv({ token, inicial }: { token: string; inicial: PainelT
       ) : <>
       {painel.premiacoes.length > 0 && <PremioEmDisputa premiacoes={painel.premiacoes} escuro urlDaImagem={(id) => `/api/publico/desempenho/${token}/premiacoes/${id}/imagem`} />}
 
-      {painel.grupos.length === 0 ? <p className="text-white/60 text-lg py-10 text-center" data-tv-vazio>Nenhum colaborador no ranking ainda.</p> : (
+      {painel.grupos.length === 0 ? <p className="py-10 text-center text-white/70" data-tv-vazio>Nenhum colaborador no ranking.</p> : (
         <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {painel.grupos.map((g) => (
             <section key={g.perfil} className="rounded-xl border border-white/15 bg-white/5 overflow-hidden" data-tv-grupo={g.perfil}>

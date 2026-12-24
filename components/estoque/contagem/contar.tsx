@@ -13,6 +13,7 @@ import {
 import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
 import { TabelaContar } from "@/components/estoque/contagem/tabela-contar";
 import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface Dados { nome?: string; numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; comAprovacao?: boolean; itens: ItemParaContar[] }
 export interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
@@ -33,6 +34,7 @@ function useContagem(contagemId: string) {
   const [online, setOnline] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [falhaCarga, setFalhaCarga] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const filaRef = useRef(fila);
   filaRef.current = fila;
   const itensRef = useRef<ItemParaContar[]>([]);
@@ -46,11 +48,11 @@ function useContagem(contagemId: string) {
     fetch(`/api/estoque/contagens/${contagemId}?para=contar`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir o inventário."); return; }
+        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir o inventário. Tente de novo."); return; }
         setDados(j); gravar(chaveDados(contagemId), j);
       })
       .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia deste inventário no aparelho."); });
-  }, [contagemId]);
+  }, [contagemId, tentativa]);
 
   const mudarFila = useCallback((f: Fila) => { setFila(f); gravar(chaveFila(contagemId), f); }, [contagemId]);
 
@@ -113,7 +115,7 @@ function useContagem(contagemId: string) {
       if (await sincronizar()) return true;
       await new Promise((r) => setTimeout(r, 0));
     }
-    toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Concluir com sinal.", "erro");
+    toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Conclua quando houver sinal.", "erro");
     return false;
   }
   const esquecer = () => { try { localStorage.removeItem(chaveFila(contagemId)); localStorage.removeItem(chaveDados(contagemId)); } catch { /* nada */ } };
@@ -140,7 +142,8 @@ function useContagem(contagemId: string) {
     const j = r?.ok ? await r.json().catch(() => ({})) : {};
     return j.produtos ?? [];
   }
-  return { dados, itens, fila, erro, setErro, online, enviando, falhaCarga, prog, pendentes, lancar, incluir, enviarTudo, concluir, buscarFora };
+  const recarregar = () => { setFalhaCarga(""); setTentativa((n) => n + 1); };
+  return { dados, itens, fila, erro, setErro, online, enviando, falhaCarga, recarregar, prog, pendentes, lancar, incluir, enviarTudo, concluir, buscarFora };
 }
 export type Contagem = ReturnType<typeof useContagem>;
 
@@ -163,7 +166,7 @@ function useTelaLarga() {
 export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemId: string; voltar: string; podeCancelar?: boolean }) {
   const contagem = useContagem(contagemId);
   const larga = useTelaLarga();
-  if (contagem.falhaCarga && !contagem.dados) return <div className="p-4 text-sm text-atrasado" role="alert">{contagem.falhaCarga}</div>;
+  if (contagem.falhaCarga && !contagem.dados) return <ErroAoCarregar onde="app" oque="o inventário" motivo={contagem.falhaCarga} onTentar={contagem.recarregar} />;
   if (!contagem.dados) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ink-muted" /></div>;
   return larga
     ? <TabelaContar contagemId={contagemId} contagem={contagem} dados={contagem.dados} lista={voltar} gestor={podeCancelar} />
@@ -196,7 +199,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
     e.preventDefault();
     if (!atual) return;
     const q = lerQuantidade(valor);
-    if (q == null) { setErro("Quantidade inválida."); return; }
+    if (q == null) { setErro("Quantidade inválida. Confira o campo."); return; }
     const f = contagem.lancar(atual, q);
     setBusca("");
     const prox = proximoAContar(itens, f, atual.produtoId);
@@ -243,7 +246,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
         <form onSubmit={salvar} className="card p-4 space-y-3 sticky top-0 z-10" data-item-atual={atual.produtoId}>
           <div>
             <p className="font-semibold text-ink leading-snug">{atual.nome}</p>
-            <p className="text-xs text-ink-muted">{[atual.codigo != null && `Cód. ${atual.codigo}`, atual.gtin, atual.unidade].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-ink-muted">{[atual.codigo != null && `SKU ${atual.codigo}`, atual.gtin, atual.unidade].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="flex gap-2">
             <input ref={entrada} inputMode="decimal" enterKeyHint="next" value={valor} onChange={(e) => { setValor(e.target.value); setErro(""); }}
@@ -287,7 +290,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
                 className={cn("w-full flex items-center gap-3 px-4 py-3 text-left touch-target", atual?.produtoId === i.produtoId && "bg-acento/5")}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink truncate">{i.nome}</span>
-                  <span className="block text-xs text-ink-muted">{[i.codigo != null && `Cód. ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
+                  <span className="block text-xs text-ink-muted">{[i.codigo != null && `SKU ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
                 </span>
                 <span className={cn("text-sm font-semibold tabular-nums", q == null ? "text-ink-subtle" : "text-ink")} data-contado={q ?? ""}>
                   {q == null ? "—" : `${formatarQtd(q)} ${i.unidade}`}{fila[i.produtoId] && <span className="sr-only"> (a enviar)</span>}
@@ -296,13 +299,17 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
             </li>
           );
         })}
-        {lista.length === 0 && !paraIncluir && <li className="px-4 py-6 text-center text-sm text-ink-muted">{busca ? "Nada na lista. Toque em buscar para incluir." : "Todos contados."}</li>}
+        {lista.length === 0 && !paraIncluir && <li>{busca
+          ? <SemResultado busca={busca} texto="Toque em buscar para incluir." rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); setParaIncluir(null); }} />
+          : <PrimeiraVez frase="Todos contados." />}</li>}
       </ul>
 
       {paraIncluir && (
         <div className="card p-3 space-y-2" data-incluir>
           <p className="text-xs font-semibold text-ink-muted">Fora da lista</p>
-          {paraIncluir.length === 0 && <p className="text-sm text-ink-muted">{online ? "Nenhum produto com esse nome ou código." : "Sem sinal para buscar fora da lista."}</p>}
+          {paraIncluir.length === 0 && ((online
+            ? <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); setParaIncluir(null); }} />
+            : <p className="px-4 py-3 text-sm text-ink-muted">Sem sinal para buscar fora da lista.</p>))}
           {paraIncluir.map((p) => (
             <button key={p.id} type="button" data-incluir-produto={p.id}
               onClick={() => abrirItem({ produtoId: p.id, nome: p.nome, codigo: p.codigo, gtin: p.gtin, unidade: p.unidade, quantidade: null, incluido: true })}

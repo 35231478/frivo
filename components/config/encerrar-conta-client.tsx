@@ -147,7 +147,7 @@ function Confirmar({ empresa, prazoDias, confirmarCom, backups }: Props) {
 
   return (
     <div className="card p-4 space-y-3" data-encerrar-acao>
-      {!backups.length && <p className="text-sm text-atencao-texto" data-sem-backup>Nenhum Backup da conta gerado ainda.</p>}
+      {!backups.length && <p className="text-sm text-atencao-texto" data-sem-backup>Nenhum Backup da conta gerado.</p>}
       <Button type="button" variant="danger" className="w-full sm:w-auto" onClick={() => setAberto(true)} data-abrir-encerrar>
         <DoorClosed className="w-4 h-4" aria-hidden /> Encerrar conta
       </Button>

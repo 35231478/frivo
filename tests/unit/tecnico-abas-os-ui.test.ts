@@ -188,7 +188,7 @@ describe("busca de equipamentos (OS grandes)", () => {
     expect(linhas()).toEqual(["eq7"]);
     await digitar(campo, "telhado");
     expect(linhas()).toEqual([]);
-    expect(texto($("[data-busca-vazia]"))).toBe("Nenhum equipamento encontrado");
+    expect(texto($("[data-busca-vazia]"))).toBe("Nenhum resultado para “telhado”.Limpar pesquisa");
     await clicar($("[data-limpar-busca]"));
     expect(linhas().length).toBe(7);
     // o contador da aba é sempre do total, não do filtrado

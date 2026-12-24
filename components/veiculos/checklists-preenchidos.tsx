@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -20,6 +20,7 @@ import { ItensChecklist } from "@/components/veiculos/itens-checklist";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PAGINA_CHECKLISTS, PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Linha {
   id: string; status: string; criadoEm: string; editadoEm: string | null; inativadoEm: string | null; veiculoId: string;
@@ -117,7 +118,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       if (soAlertas) p.set("alertas", "1");
       if (limite !== PAGINA_CHECKLISTS) p.set("limite", String(limite));
       const res = await fetch(`/api/checklists?${p}`, { cache: "no-store" });
-      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists.")); setLista([]); setTotal(null); return; }
+      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists. Tente de novo.")); setLista([]); setTotal(null); return; }
       const d = await res.json();
       const linhas = Array.isArray(d) ? d : [];
       setLista(linhas);
@@ -148,7 +149,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "DELETE" });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist inativado. Está na aba Inativos.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -158,7 +159,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist reativado.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -189,7 +190,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     { id: "modelo", titulo: "Modelo de checklist", minimo: 160, classe: "truncate", oculta: !!veiculoId },
     veiculoId ? { id: "colaborador", titulo: "Colaborador", minimo: 140, classe: "truncate" } : { id: "colaborador", titulo: "Colaborador", largura: 150, classe: "truncate" },
     ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 150 }]),
-    { id: "status", titulo: "Status", largura: 116 },
+    { id: "status", titulo: "Situação", largura: 116 },
     ...(aba === "inativos" ? [{ id: "inativado", titulo: "Inativado em", largura: 190, classe: "truncate" }] : []),
     { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 104, alinhar: "direita" as const, classe: "py-0.5" },
   ];
@@ -209,9 +210,11 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       </div>
 
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        {erroLista && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
-        {lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
-          <ListaVazia mensagem={q || soAlertas ? "Nenhum checklist encontrado" : aba === "inativos" ? "Nenhum checklist inativo" : "Nenhum checklist preenchido"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+        {erroLista && !!lista?.length && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
+        {erroLista && !lista?.length ? <ErroAoCarregar oque="os checklists" motivo={erroLista} onTentar={() => void carregar(aba)} data-erro-checklists /> : lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
+          q || soAlertas
+            ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setAlertas(""); }} />
+            : <PrimeiraVez frase={aba === "inativos" ? "Nenhum checklist inativo." : "Nenhum checklist preenchido."} texto={aba === "inativos" ? undefined : "O checklist é preenchido no app do colaborador."} />
         ) : (
           <>
             <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>
@@ -289,7 +292,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
       try {
         const res = await fetch(`/api/checklists/${id}`, { cache: "no-store" });
         if (!vivo) return;
-        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist.")); return; }
+        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist. Tente de novo.")); return; }
         const c: Detalhe = await res.json();
         if (!vivo) return;
         setD(c);
@@ -320,7 +323,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
         }),
       };
       const res = await fetch(`/api/checklists/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist. Tente de novo.")); return; }
       toast("Checklist atualizado.");
       onSalvo?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -351,7 +354,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               <div><dt className="text-xs text-ink-muted">Veículo</dt><dd className="text-ink">{d.veiculo.placa} · {d.veiculo.modelo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Modelo de checklist</dt><dd className="text-ink">{d.template.nome}</dd></div>
               <div><dt className="text-xs text-ink-muted">Preenchido em</dt><dd className="text-ink">{formatarDataHora(d.criadoEm)}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Status</dt><dd>{selo(d.status)}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Situação</dt><dd>{selo(d.status)}</dd></div>
               {d.editadoEm && <div className="col-span-2" data-editado><dt className="text-xs text-ink-muted">Última edição</dt><dd className="text-ink">{formatarDataHora(d.editadoEm)}{d.editadoPor ? ` · ${d.editadoPor.nome}` : ""}</dd></div>}
               {!!d.correcoes?.length && (
                 <div className="col-span-2" data-correcoes-checklist>

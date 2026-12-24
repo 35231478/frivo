@@ -109,7 +109,7 @@ describe("a aba Ordens de serviço", () => {
   });
   it("o estado vazio; as ações seguem a permissão de OS (gerar = criar; cancelar = excluir)", async () => {
     await abrir([]);
-    expect(texto($("[data-os-vazio]"))).toBe("Nenhuma OSGere as OS a partir das etapas.");
+    expect(texto($("[data-os-vazio]"))).toBe("Nenhuma OS gerada.Gere as OS a partir das etapas.");
     await abrir(LISTA, montarPermissoes({ projetos: ["visualizar", "editar"], ordens: ["visualizar", "editar"] }));
     expect($("[data-gerar-os]")).toBeNull();
     await clicar($("[data-menu-os]"));

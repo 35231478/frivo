@@ -54,7 +54,7 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
     try {
       const r = await enviarConferindoRepetida(`/api/contas-bancarias/${encodeURIComponent(cartaoId)}/pagar-fatura`, { mes, ...f });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.campos ?? {}); toast(d.erro ?? "Não foi possível registrar o pagamento.", "erro"); return; }
+      if (!r.ok) { setErros(d.campos ?? {}); toast(d.erro ?? "Não foi possível registrar o pagamento. Tente de novo.", "erro"); return; }
       toast(MSG_PAGAR_FATURA.pago(rotuloMesFatura(mes)));
       setAberto(false);
       router.refresh();

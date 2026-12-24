@@ -16,6 +16,8 @@ import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PLANILHA } from "@/lib/planilha";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { FiltrosEquipes, OrdemEquipes } from "@/lib/equipes/listagem";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface EquipeLinha {
   id: string; nome: string; cor: string; ativa: boolean; foto: string | null; lider: string | null;
@@ -91,11 +93,9 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={<ContadoresLista contadores={contadores} />} />
-            <div className="text-center py-16">
-              <UsersRound className="w-10 h-10 text-ink-subtle mx-auto mb-3" aria-hidden />
-              <p className="text-ink font-medium">{f.q ? `Nenhuma equipe encontrada para “${f.q}”` : f.status === "ativa" ? "Nenhuma equipe cadastrada" : "Nenhuma equipe encontrada"}</p>
-              {(f.q || f.status !== "ativa") && <button type="button" onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-            </div>
+            {f.q || f.status !== "ativa"
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez icone={UsersRound} frase="Nenhuma equipe cadastrada." acao={podeGerenciar && <AcaoVazio rotulo="Nova equipe" onClick={() => setMontando(true)} />} />}
           </div>
         ) : (
           <>

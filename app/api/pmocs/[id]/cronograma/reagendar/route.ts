@@ -17,7 +17,7 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
   const { erro } = await planoEditavel(id, empresaId);
   if (erro) return erro;
   const resultado = await executarCronograma(id, atorDoCronograma(guard.session), "reagendar");
-  if (!resultado) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!resultado) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   if (resultado.motivo) return NextResponse.json({ erro: TEXTO_SEM_GERAR[resultado.motivo] }, { status: 409 });
   return NextResponse.json({ resultado, cronograma: await lerCronograma(id, empresaId) });
 }

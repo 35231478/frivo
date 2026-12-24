@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 /** DELETE /api/portal/pedidos-compra/[id] — o cliente retira o pedido ainda em conferência (o registro fica, como "Retirado"). */
 export async function DELETE(_: Request, { params }: Params) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;

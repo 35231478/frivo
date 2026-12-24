@@ -20,7 +20,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
-  if (!(await doEquipamento(id, empresaId))) return NextResponse.json({ erro: "Equipamento não encontrado" }, { status: 404 });
+  if (!(await doEquipamento(id, empresaId))) return NextResponse.json({ erro: "Equipamento não encontrado. Atualize a página." }, { status: 404 });
   const planos = await futurasParaRecolocar(id, empresaId);
   return NextResponse.json({ planos, total: planos.reduce((s, p) => s + p.n, 0) });
 }
@@ -32,7 +32,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
   const e = await doEquipamento(id, empresaId);
-  if (!e) return NextResponse.json({ erro: "Equipamento não encontrado" }, { status: 404 });
+  if (!e) return NextResponse.json({ erro: "Equipamento não encontrado. Atualize a página." }, { status: 404 });
   if (!e.ativo) return NextResponse.json({ erro: "Reative o equipamento antes de recolocá-lo nas OS futuras." }, { status: 409 });
   const planos = await recolocarEquipamentoNasFuturas(id, {
     empresaId, usuarioId: session.user!.id, podeCancelarOs: pode(session.user!.permissoes, "ordens", "excluir", session.user!.role),

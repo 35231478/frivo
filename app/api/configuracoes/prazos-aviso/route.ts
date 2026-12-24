@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const parsed = prazosAvisoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const dados = Object.fromEntries(
     (Object.entries(parsed.data) as [keyof PrazosAviso, number][]).map(([k, v]) => [COLUNA_PRAZO[k], v]),
   );

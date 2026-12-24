@@ -96,7 +96,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       },
     },
   });
-  if (!os) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // `trava`: por que o registro está fechado (assinado, faturado, com nota) — ou null. A gaveta
   // "Editar OS" aberta de fora da central (calendário) lê daqui para abrir em LEITURA em vez de
   // deixar a pessoa digitar e só recusar no salvar. A central já calcula o mesmo no servidor.
@@ -147,7 +147,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const usuarioId = session.user!.id;
 
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId } });
-  if (!os) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (os.status === "CONCLUIDA" || os.status === "CANCELADA") {
     return NextResponse.json({ erro: "Não é possível reagendar OS concluída ou cancelada." }, { status: 422 });
   }
@@ -164,7 +164,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const horaTexto = body?.hora == null || body.hora === "" ? undefined : String(body.hora);
   const h = horaTexto === undefined ? null : /^(\d{2}):(\d{2})$/.exec(horaTexto);
   if (horaTexto !== undefined && (!h || Number(h[1]) > 23 || Number(h[2]) > 59)) {
-    return erroNoCampo("visitaHora", "Hora inválida.");
+    return erroNoCampo("visitaHora", "Hora inválida. Use o formato 00:00.");
   }
   const horaNova = h ? { hora: Number(h[1]), minuto: Number(h[2]) } : null;
 
@@ -182,7 +182,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}${body?.confirmarConflito === true ? ", com conflito de horário confirmado" : ""}`;
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id }, include: { tecnicosEquipe: { select: { tecnicoId: true } } } });
-    if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
+    if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
     // VO-38: a mesma regra da Linha do tempo (app/api/linha-do-tempo/mover): visita que já começou (em andamento ou
     // concluída) não se reagenda por aqui; ajusta-se na OS. Antes, o arrastar da Agenda mudava a data da visita
     // concluída e mandava "OS reagendada" ao técnico.
@@ -235,12 +235,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const usuarioId = session.user!.id;
 
   const existente = await prisma.ordemServico.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   // SEG-21 (varredura de segurança 18/12): corpo, status e prioridade conferidos antes de gravar (antes, um status ou
   // uma prioridade fora da lista chegava ao banco e a rota respondia 500)
-  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
   if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
   // Duas pessoas na mesma OS: a gaveta manda só o que mudou; o campo que as duas mudaram, pergunta antes de gravar
@@ -314,12 +314,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (status === "CANCELADA") {
       // Cancelar = inativar a OS: exige "excluir" e não pode ter entrado no financeiro
       if (!pode(permissoes, "ordens", "excluir", role))
-        return NextResponse.json({ erro: "Sem permissão para cancelar/inativar OS" }, { status: 403 });
+        return NextResponse.json({ erro: "Sem permissão para cancelar/inativar OS. Fale com o administrador." }, { status: 403 });
       const bloqueio = await motivoBloqueioInativacao(id);
       if (bloqueio) return NextResponse.json({ erro: bloqueio }, { status: 409 });
     }
     if (status === "CONCLUIDA" && !pode(permissoes, "ordens", "concluir", role))
-      return NextResponse.json({ erro: "Sem permissão para concluir OS" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para concluir OS. Fale com o administrador." }, { status: 403 });
     // Trava: a OS só conclui com pelo menos 1 equipamento atendido e o checklist de cada atendido respondido
     if (status === "CONCLUIDA") {
       const r = await verificarConclusaoOs(empresaId, id);
@@ -468,7 +468,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, status: true, numero: true, origem: true } });
-  if (!os) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
   const motivo = typeof body?.motivo === "string" ? body.motivo.trim().slice(0, 500) : "";
@@ -476,7 +476,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // vale enquanto a solicitação está pendente — evita "recusar" algo já aceito.
   const recusa = body?.recusa === true;
   if (recusa && !ehSolicitacaoPendente(os))
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });

@@ -44,6 +44,7 @@ import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -273,7 +274,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErroForm(d.erro ?? "Não foi possível adicionar a atividade.");
+        setErroForm(d.erro ?? "Não foi possível adicionar a atividade. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitosNova(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -301,7 +302,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
       });
     } catch {
-      setErroStatus("Sem conexão: o status não mudou. Tente de novo.");
+      setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
       return;
     } finally { setConcluindoRetorno(false); setConcluirComRetorno(null); }
     if (res.ok) {
@@ -312,7 +313,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
-      setErroStatus(e?.erro ?? "Não foi possível alterar o status da atividade.");
+      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
   }
@@ -471,7 +472,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </label>
       )}
       {field && filtro && filtrarPorSituacao(lista, filtro).length === 0 && (
-        <p className="text-sm text-ink-muted text-center py-4" data-filtro-vazio>Nenhuma atividade nesta situação.</p>
+        <SemResultado compacto frase="Nenhuma atividade nesta situação." onLimpar={() => setFiltro("")} data-filtro-vazio />
       )}
       {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
       <LinhaDoTempoAtividades atividades={atividades} />

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
-  if (!pode(user.permissoes as Permissoes, "ordens", "criar", user.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!pode(user.permissoes as Permissoes, "ordens", "criar", user.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, ocorrenciaId } = await params;
   const corpo = await req.json().catch(() => ({}));
   try {

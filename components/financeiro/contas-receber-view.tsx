@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { NenhumResultado } from "@/components/listagem/nenhum-resultado";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
@@ -46,7 +45,7 @@ import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSp
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, textoEtiqueta, textoIntervalo, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -66,6 +65,7 @@ import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -293,16 +293,15 @@ function ContasReceberCorpo({
   const comFiltro = temFiltroAlemDoPeriodo(filtros);
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo (FIN-22); sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
+  const verTodoPeriodo = <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>;
   const Vazio = () => (
-    <NenhumResultado motivo={card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : periodo.tipo === "todos" ? undefined : `Nenhuma conta${noPeriodo}.`}>
-      {!!noutroPeriodo && <p className="text-sm text-ink-muted" data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</p>}
-      {card ? (
-        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
-      ) : periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
-      )}
-      {!card && podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}
-    </NenhumResultado>
+    card
+    ? <SemResultado frase={VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : undefined} />
+    : comFiltro
+      ? <SemResultado busca={filtros.q} acao={periodo.tipo !== "todos" && verTodoPeriodo} />
+      : periodo.tipo !== "todos"
+        ? <SemResultado frase={`Nenhuma conta${noPeriodo}.`} texto={noutroPeriodo ? <span data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</span> : undefined} acao={<>{verTodoPeriodo}{podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}</>} />
+        : <PrimeiraVez frase="Nenhuma conta a receber lançada." acao={podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />} />
   );
 
   // Data de / até (data do lançamento, previsão): dois campos de data, na URL
@@ -372,7 +371,7 @@ function ContasReceberCorpo({
     { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
     { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => textoEtiqueta("Aviso ao cliente", `vencidas há mais de ${DIAS_SEM_AVISO} dias, sem aviso`), render: () => (
       <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
-        <option value="">Todas</option>
+        <option value="">Todos</option>
         <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
       </select>
     ) },
@@ -519,7 +518,7 @@ function ContasReceberCorpo({
         busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="q" navegar={navegar}
-        filtros={maisFiltros} etiquetas
+        filtros={maisFiltros}
       />
       </div>
       <BarraPresa filtros="[data-barra-filtros-receber]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
