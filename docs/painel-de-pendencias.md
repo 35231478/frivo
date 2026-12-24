@@ -20,6 +20,14 @@ O que precisa de ação hoje, por área, com um toque para resolver. Fica no men
 - O item com zero não aparece, e a área sem item também não. Sem nada pendente, a tela diz "Nenhuma pendência hoje".
 - As contas do dia ficam só no painel: são rotina de todo dia e inflariam o número do sino.
 
+## Dispensar
+
+- O botão ao lado de cada item dispensa o alerta: ele some de Pendências e do sino, em qualquer aparelho, e não volta com registro novo.
+- **Outros alertas** traz os que só o sino mostra (NFS-e emitidas, serviços confirmados), para dispensar também.
+- **Dispensados** fica no fim da tela, com Mostrar de novo.
+- Vale só para a pessoa. Guardado em `preferencias_usuario`, chave `sino:dispensados` (`lib/alertas/dispensados.ts`).
+- Não muda as notificações do celular nem os e-mails: cada um tem a sua preferência.
+
 ## Uma contagem e uma regra só
 
 - **Contagem:** `contarSino` (`lib/alertas/sino-server.ts`) é a mesma para o sino (`/api/alertas`) e para o painel. A rota do sino só monta o escopo e faz o que é dela depois de responder (NFS-e, PMOC, push).

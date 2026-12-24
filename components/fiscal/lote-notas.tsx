@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Building2, Download, FileArchive, MoreHorizontal, Plus, Printer, Settings } from "lucide-react";
+import { Building2, Download, FileArchive, MoreHorizontal, Plus, Printer, Settings, Upload } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
+import { ImportarNotas } from "@/components/fiscal/importar-notas";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PARAMS_PERIODO } from "@/lib/periodo";
 import { MSG_LOTE_VAZIO } from "@/lib/nfse/lote";
@@ -56,6 +57,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
   const qs = useMemo(() => new URLSearchParams(paramsDoPeriodo(searchParams)).toString(), [searchParams]);
   const { somenteLeitura, pode } = usePermissoes();
   const [baixando, setBaixando] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   async function baixar() {
     setBaixando(true);
@@ -85,6 +87,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
               <ItemMenu id="exportar" icone={Download} onClick={() => { fechar(); exportar(); }}>Exportar</ItemMenu>
               <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); imprimir(); }}>Imprimir</ItemMenu>
             </div>
+            {!somenteLeitura && <ItemMenu id="importar" icone={Upload} dados={{ "data-importar-notas": "" }} onClick={() => { fechar(); setImportando(true); }}>Importar</ItemMenu>}
             <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? MSG_LOTE_VAZIO : null}
               onClick={() => { fechar(); void baixar(); }}>
               Baixar as NFS-e do período
@@ -102,6 +105,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
           </>
         )}
       </MenuAcoes>
+      {importando && <ImportarNotas onFechar={() => setImportando(false)} />}
     </div>
   );
 }

@@ -155,6 +155,8 @@ export const startupSchema = z.object({
   tecnicoId: z.string().trim().optional().nullable().transform((v) => v || null),
   dataAgendada: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || diaValido(v), "Data inválida."),
   equipamentoIds: z.array(z.string().min(1)).max(200, "Até 200 equipamentos por OS.").default([]),
+  /** D-63: o formulário de cada tipo de equipamento ("f:<id>" da empresa ou "b:<modelo>" da biblioteca) */
+  formularios: z.record(z.string().min(1).max(60), z.string().min(3).max(120)).default({}),
 });
 
 /* ───────── as linhas do contrato viram equipamentos sugeridos ───────── */

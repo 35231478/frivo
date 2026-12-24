@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixasDoDia, fimPrevisto, hrefCalendarioDia, hrefPainelDia,
+  concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixaDeAgora, faixasDoDia, fimPrevisto, hrefCalendarioDia, hrefPainelDia, naoIniciadaHa, semSinalHa,
   rotuloDoDia, tecnicosDoGrupo, textoConcluidas, type AtividadePainel,
 } from "@/lib/dashboard/operacao-dia";
 import { SITUACOES, type Situacao } from "@/lib/operacao/situacao";
@@ -76,5 +76,28 @@ describe("a lista por horário", () => {
 
   it("os técnicos de um grupo em paralelo, sem repetir", () => {
     expect(tecnicosDoGrupo({ hora: "08:00", atividades: [at("a", "x", "AGENDADA", ["t1", "t2"]), at("b", "x", "AGENDADA", ["t2", "t3"])] })).toEqual(["t1", "t2", "t3"]);
+  });
+});
+
+describe("o que salta aos olhos na tela aberta o dia todo", () => {
+  const AGORA = "2026-12-18T17:20:00Z"; // 14:20
+  it("não iniciada: a hora passou e ninguém começou; a caminho, em andamento, sem horário e de outro dia, não", () => {
+    expect(naoIniciadaHa(at("1", "2026-12-18T16:00:00Z"), AGORA)).toBe("Não iniciada há 1 h 20 min");
+    expect(naoIniciadaHa(at("1", "2026-12-18T17:15:00Z", "PENDENTE"), AGORA)).toBe("Não iniciada há 5 min");
+    for (const s of ["EM_DESLOCAMENTO", "EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"] as const) expect(naoIniciadaHa(at("1", "2026-12-18T16:00:00Z", s), AGORA)).toBeNull();
+    expect(naoIniciadaHa(at("1", "2026-12-18T18:00:00Z"), AGORA)).toBeNull();
+    expect(naoIniciadaHa({ ...at("1", "2026-12-18T11:00:00Z"), semHorario: true }, AGORA)).toBeNull();
+    expect(naoIniciadaHa({ ...at("1", "2026-12-17T11:00:00Z"), desde: "17/12" }, AGORA)).toBeNull();
+  });
+  it("a lista abre na última hora que já começou", () => {
+    const faixas = faixasDoDia([at("a", "2026-12-18T11:00:00Z"), at("b", "2026-12-18T16:30:00Z"), at("c", "2026-12-18T19:00:00Z"), at("d", null)]);
+    expect(faixaDeAgora(faixas, AGORA)).toBe("13 h");
+    expect(faixaDeAgora(faixas, "2026-12-18T09:00:00Z")).toBeNull();
+  });
+  it("sem sinal só a partir de uma hora; quem nunca entrou no app não aparece", () => {
+    expect(semSinalHa("2026-12-18T16:30:00Z", AGORA)).toBeNull();
+    expect(semSinalHa("2026-12-18T16:00:00Z", AGORA)).toBe("Sem sinal há 1 h 20 min");
+    expect(semSinalHa("2026-12-16T16:00:00Z", AGORA)).toBe("Sem sinal há mais de um dia");
+    expect(semSinalHa(null, AGORA)).toBeNull();
   });
 });

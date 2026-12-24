@@ -245,7 +245,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       + "semana: 'atual' (padrão) ou 'proxima'.",
     entrada: entradaAgenda,
     schema: { type: "object", properties: { semana: { type: "string", enum: ["atual", "proxima"] } }, additionalProperties: false },
-    exige: [["ordens", "visualizar"]],
+    exige: [["ordens", "visualizar"], ["calendario", "visualizar"]],
     executar: async (i: z.infer<typeof entradaAgenda>, ctx) => agendaSemana(i.semana ?? "atual", ctx),
   },
   {
@@ -255,7 +255,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       + "tem no dia e quantas atividades cada um concluiu no mês, do maior para o menor (o destaque do mês é o primeiro).",
     entrada: entradaEquipe,
     schema: { type: "object", properties: {}, additionalProperties: false },
-    exige: [["ordens", "visualizar"]],
+    exige: [["ordens", "visualizar"], ["calendario", "visualizar"]],
     executar: async (_i, ctx) => equipeHoje(ctx),
   },
   {
@@ -438,7 +438,10 @@ async function agendaSemana(semana: "atual" | "proxima", ctx: ContextoIA) {
   const ini = semana === "atual" ? base.dias!.de! : diaMais(base.dias!.de!, 7);
   const dias = Array.from({ length: 7 }, (_, k) => diaMais(ini, k));
   const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
-  const porDia = await Promise.all(dias.map((d) => atividadesDoDia(ctx.empresaId, quem, d, agora)));
+  // No app, a agenda é a da pessoa: nem a visita do colega nem o nome de quem não está com ela
+  const campo = ehTecnico(ctx);
+  const porDia = (await Promise.all(dias.map((d) => atividadesDoDia(ctx.empresaId, quem, d, agora))))
+    .map((xs) => (campo ? xs.filter((a) => a.tecnicoIds.includes(ctx.tecnicoId ?? "")).map((a) => ({ ...a, tecnicoIds: [ctx.tecnicoId!] })) : xs));
 
   const tecIds = [...new Set(porDia.flat().flatMap((a) => a.tecnicoIds))];
   const tecnicos = tecIds.length ? await prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, id: { in: tecIds } }, select: { id: true, nome: true } }) : [];

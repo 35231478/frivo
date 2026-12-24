@@ -18,6 +18,7 @@ import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cpfValido } from "@/lib/documento";
 import { useCampo } from "@/components/ui/campo-contexto";
+import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { confirmar } from "@/components/ui/avisos";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
 import { idDoAvulso } from "@/lib/clientes/perfis";
@@ -187,6 +188,8 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   const [busca, setBusca] = useState("");
   const [ativo, setAtivo] = useState(0);
   const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  useCaberNaTela(caixaRef, aberto);
   const [rotuloEscolhido, setRotuloEscolhido] = useState(initialLabel ?? "");
   const ref = useRef<HTMLDivElement>(null);
   const idLista = `cadastros-${useId()}`;
@@ -342,7 +345,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
       {escolhida?.falta && <p className="mt-1 text-xs text-ink-muted" data-lembrete-tipo>{lembreteMarcarTipo(papel)}</p>}
 
       {aberto && (
-        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg overflow-hidden">
+        <div ref={caixaRef} className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg overflow-hidden">
           <div className="max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label={ehCliente ? "Clientes" : "Fornecedores"}>
             {linhas.length === 0 ? (
               <p className="px-3 py-3 text-sm text-ink-subtle" data-clientes-vazio>

@@ -139,4 +139,17 @@ describe.skipIf(!URL_PG)("A32: Visão geral do equipamento (PostgreSQL real)", (
     expect(await srv.visaoGeralDoEquipamento("e2", "eqA", ESCRITORIO)).toBeNull();
     expect(await srv.valoresDoEquipamento("e2", "eqA")).toEqual({ pecas: { total: 0, quantidade: 0 }, adicionais: { total: 0, quantidade: 0 }, aAvaliar: { total: 0, quantidade: 0 }, total: 0, recentes: 0 });
   });
+
+  it("Próximos vencimentos: a garantia do equipamento sem marca nem modelo sai com o tipo, nunca sem nome", async () => {
+    const garantiaAte = new Date(Date.now() + 5 * DIA);
+    await prisma.equipamento.createMany({ data: [
+      { id: "eqSemMarca", empresaId: "e2", unidadeId: "unE2", tipo: "AR_CONDICIONADO_SPLIT", marca: "", modelo: "", capacidade: "12000", garantiaAte },
+      { id: "eqComMarca", empresaId: "e2", unidadeId: "unE2", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca Fria", modelo: "MF-12", garantiaAte },
+    ] });
+    const { dadosVencimentos } = await import("@/lib/dashboard/visao-geral-server");
+    const { itens } = await dadosVencimentos("e2", new Set(["equipamentos"]) as any);
+    const titulo = (id: string) => itens.find((i) => i.href === `/equipamentos/${id}`)?.titulo;
+    expect(titulo("eqComMarca")).toBe("Garantia · Marca Fria MF-12");
+    expect(titulo("eqSemMarca")).toMatch(/^Garantia · \S.*12\.000 BTU\/h$/);
+  });
 });

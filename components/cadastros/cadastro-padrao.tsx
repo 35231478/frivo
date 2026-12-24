@@ -1191,7 +1191,8 @@ export function FormularioCadastro({
   // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)))
     || (!!editando && Object.entries(form).some(([k, v]) => !chaves.has(k) && k !== "formato" && (item || v !== "")));
-  const telaCheia = !!def.padraoContaAzul;
+  // Cadastro curto (Categorias, Marcas, Unidades, Locais): a gaveta, sem tela cheia para dois campos
+  const telaCheia = !!def.padraoContaAzul && !def.acoesComNome;
   const secoes = secoesDoFormulario(def.campos.filter((c) => !escondido(c)));
   // Como no Conta Azul, o índice ao lado leva à seção (e a abre, se estiver recolhida)
   const indice = telaCheia ? secoes.flatMap((x) => (x.titulo ? [x.titulo] : [])) : [];

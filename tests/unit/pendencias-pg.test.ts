@@ -23,6 +23,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
 const escritorio = (permissoes: Permissoes = permissoesTotais(), id = "uA") => {
@@ -314,6 +315,55 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     }
   });
 
+  it("dispensar (/api/alertas/dispensados): some de Pendências e do sino, não volta com registro novo nem no outro dia, e é de cada pessoa", async () => {
+    const { GET } = await import("@/app/api/alertas/route");
+    const { POST } = await import("@/app/api/alertas/dispensados/route");
+    const { default: Pagina } = await import("@/app/(dashboard)/pendencias/page");
+    const ler = async () => (await GET()).json();
+    const html = async () => renderToStaticMarkup(await Pagina());
+    const gravar = (corpo: unknown) => POST(new Request("http://x/api/alertas/dispensados", { method: "POST", body: JSON.stringify(corpo) }) as never);
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
+    try {
+      escritorio();
+      const antes = await ler();
+      expect([antes.osSemTecnico, antes.orcamentosRespondidos]).toEqual([4, 1]);
+      let h = await html();
+      expect(h).toContain('data-dispensar-alerta="osSemTecnico"');
+      expect(h).toContain('data-outro-alerta="orcamentosRespondidos"'); // só o sino mostrava
+      expect(h).not.toContain('data-recolhido="dispensados"');
+      // Dois toques ao mesmo tempo: um não apaga o outro
+      expect((await Promise.all([gravar({ id: "osSemTecnico", dispensar: true }), gravar({ id: "orcamentosRespondidos", dispensar: true })])).map((r) => r.status)).toEqual([200, 200]);
+      const depois = await ler();
+      expect([depois.osSemTecnico, depois.orcamentosRespondidos, depois.total, depois.totalGeral]).toEqual([0, 0, antes.total - 5, antes.totalGeral - 5]);
+      h = await html();
+      expect(h).not.toContain('data-pendencia="osSemTecnico"');
+      expect(h).not.toContain('data-outro-alerta="orcamentosRespondidos"');
+      expect(h).toContain('data-alerta-dispensado="osSemTecnico"');
+      // Registro novo e outro dia: continua dispensado
+      await prisma.ordemServico.create({ data: { id: "osNova", empresaId: "e1", numero: "OS-N", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Ar quente", status: "ABERTA" } });
+      vi.setSystemTime(new Date(MEIO_DIA.getTime() + 86_400_000));
+      expect((await ler()).osSemTecnico).toBe(0);
+      vi.setSystemTime(MEIO_DIA);
+      await prisma.ordemServico.delete({ where: { id: "osNova" } });
+      // É de cada pessoa; e quem não vê OS não lê o nome do alerta nos dispensados
+      escritorio(permissoesTotais(), "uT");
+      expect((await ler()).total).toBe(antes.total);
+      escritorio(SO_FINANCEIRO());
+      expect(await html()).not.toContain('data-alerta-dispensado="osSemTecnico"');
+      escritorio();
+      // Mostrar de novo devolve tudo
+      await gravar({ id: "osSemTecnico", dispensar: false }); await gravar({ id: "orcamentosRespondidos", dispensar: false });
+      expect((await ler()).total).toBe(antes.total);
+      // Alerta que não existe: recusado; sem sessão: 401
+      for (const c of [{ id: "naoExiste", dispensar: true }, { id: "toString", dispensar: true }, { id: "osSemTecnico" }]) expect((await gravar(c)).status).toBe(400);
+      sessao.atual = null;
+      expect((await gravar({ id: "osSemTecnico", dispensar: true })).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+      await prisma.preferenciaUsuario.deleteMany({ where: { chave: "sino:dispensados" } });
+    }
+  });
+
   it("a tela /pendencias: as áreas de quem vê, o toque de cada item e o vazio do técnico", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/pendencias/page");
     const html = async () => renderToStaticMarkup(await Pagina());
@@ -331,5 +381,35 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     h = await html();
     expect(h).toContain("data-pendencias-vazio");
     expect(h).toContain("Nenhuma pendência hoje.");
+  });
+
+  it("sino (24/12): ressalva, avaliação baixa, confirmação e orçamento a fazer abrem a lista com as mesmas OS do número", async () => {
+    const { rotuloDoAvisoOs, urlDoAvisoOs } = await import("@/lib/listas/avisos-os");
+    const cliente = await prisma.cliente.findFirst({ where: { empresaId: "e1" }, select: { id: true } });
+    const os = async (id: string, extra = {}) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `AV-${id}`, clienteId: cliente.id, criadoPorId: "uA", descricao: "x", status: "CONCLUIDA", ...extra } });
+    const aceite = (ordemServicoId: string, extra = {}) => prisma.osAceite.create({ data: { empresaId: "e1", ordemServicoId, token: `tk-${ordemServicoId}`, situacao: "CONFIRMADO", confirmadoEm: MEIO_DIA, ...extra } });
+    for (const id of ["r1", "r2", "b1", "b2", "c1", "c2", "c3", "visto", "pend"]) await os(id);
+    await os("canc", { status: "CANCELADA" });
+    await aceite("r1", { ressalva: "Faltou limpar" }); await aceite("r2", { ressalva: "Ruído", avaliacao: 1 }); await aceite("b1", { avaliacao: 1 }); await aceite("b2", { avaliacao: 2 });
+    await aceite("c1"); await aceite("c2", { avaliacao: 5 }); await aceite("c3", { avaliacao: 3 });
+    await aceite("visto", { ressalva: "Já vista", vistoEm: MEIO_DIA }); await aceite("pend", { situacao: "PENDENTE", confirmadoEm: null }); await aceite("canc", { ressalva: "OS cancelada" });
+    const orc = (ordemServicoId: string, dias: number) => prisma.osPendenciaOrcamento.create({ data: { empresaId: "e1", ordemServicoId, origem: "TECNICO", prazoEm: new Date(MEIO_DIA.getTime() + dias * 86_400_000) } });
+    await orc("r1", -1); await orc("r2", -2); await orc("c1", 1); await orc("c2", 2); await orc("c3", 3);
+    const n = await contar();
+    const lista = async (aviso: string) => {
+      expect(rotuloDoAvisoOs(aviso)).toBeTruthy();
+      const w = filtros.whereOrdens("e1", spDaUrl(urlDoAvisoOs(aviso as any)), MEIO_DIA);
+      return (await prisma.ordemServico.findMany({ where: w, select: { id: true }, orderBy: { id: "asc" } })).map((o: any) => o.id);
+    };
+    expect(await lista("ressalva")).toEqual(["r1", "r2"]);
+    expect(await lista("nota-baixa")).toEqual(["b1", "b2"]);
+    expect(await lista("confirmado")).toHaveLength(n.aceitesConfirmados ?? -1);
+    expect([n.aceitesRessalva, n.avaliacoesBaixas]).toEqual([2, 2]);
+    expect(await lista("orcamento-vencido")).toHaveLength(n.orcamentosAFazerVencidos ?? -1);
+    expect(await lista("orcamento-no-prazo")).toHaveLength(n.orcamentosAFazer ?? -1);
+    expect(n.orcamentosAFazerVencidos).toBeGreaterThanOrEqual(2);
+    // valor que não existe: a lista abre sem o filtro, não vazia
+    expect(rotuloDoAvisoOs("inventado")).toBeNull();
+    expect(JSON.stringify(filtros.whereOrdens("e1", { aviso: "constructor", periodo: "todos" }, MEIO_DIA))).toBe(JSON.stringify(filtros.whereOrdens("e1", { periodo: "todos" }, MEIO_DIA)));
   });
 });

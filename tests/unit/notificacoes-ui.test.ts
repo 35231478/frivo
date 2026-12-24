@@ -12,9 +12,10 @@ import { permissoesTotais } from "@/lib/permissoes";
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: () => {}, replace: vi.fn(), back: () => {} }),
-  usePathname: () => "/x", useSearchParams: () => new URLSearchParams(""),
+  usePathname: () => caminho.atual, useSearchParams: () => new URLSearchParams(""),
 }));
 
+const caminho = vi.hoisted(() => ({ atual: "/x" }));
 const HOJE = new Date().toISOString();
 const nova = { id: "n1", titulo: "Orçamento aprovado", texto: "Padaria aprovou o ORC-0012", url: "/orcamentos/o1", em: HOJE, lida: false, favorita: false };
 const antiga = { id: "n2", titulo: "Chamado novo", texto: "", url: null, em: "2026-01-05T15:30:00Z", lida: true, favorita: true };
@@ -39,7 +40,7 @@ beforeEach(() => {
   document.body.replaceChildren(caixa);
   root = createRoot(caixa);
 });
-afterEach(() => { act(() => root!.unmount()); vi.unstubAllGlobals(); });
+afterEach(() => { caminho.atual = "/x"; act(() => root!.unmount()); vi.unstubAllGlobals(); });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -127,5 +128,40 @@ describe("Ctrl+K", () => {
     janela.setAttribute("aria-modal", "false");
     await tecla();
     expect(document.activeElement?.tagName).toBe("INPUT");
+  });
+});
+
+describe("tela aberta o dia todo (24/12): o sino acompanha sozinho", () => {
+  it("abrir a OS avisa o servidor uma vez; em outra tela, ou sem nada por ler, não pergunta", async () => {
+    caminho.atual = "/ordens/abc";
+    await sino(); await esperar();
+    expect(gravadas).toEqual([{ aberto: "/ordens/abc" }]);
+  });
+  it("na lista de OS não dá baixa em nada", async () => {
+    caminho.atual = "/ordens";
+    await sino(); await esperar();
+    expect(gravadas).toEqual([]);
+  });
+  it("o endereço do registro: só ficha, nunca lista", async () => {
+    const { registroAberto } = await import("@/lib/notificacoes/regras");
+    expect(["/ordens/a1", "/orcamentos/o1", "/financeiro/faturas/f1"].map((c) => registroAberto(c))).toEqual(["/ordens/a1", "/orcamentos/o1", "/financeiro/faturas/f1"]);
+    expect([registroAberto("/ocorrencias", "?id=p1&aba=x"), registroAberto("/atendimento", "?c=w1")]).toEqual(["/ocorrencias?id=p1", "/atendimento?c=w1"]);
+    for (const c of ["/ordens", "/ordens/nova", "/ordens/etapas", "/ocorrencias", "/clientes/c1", "/ordens/a1/editar"]) expect(registroAberto(c), c).toBeNull();
+  });
+  it("relê a cada minuto com a aba à vista, a cada 5 escondida, e na volta", async () => {
+    const { horaDeRelerSino: hora } = await import("@/lib/ui/sino");
+    expect([hora(59_000, true), hora(60_000, true), hora(60_000, false), hora(300_000, false), hora(5_000, true, true), hora(20_000, true, true)]).toEqual([false, true, false, true, false, true]);
+  });
+  it("Central aberta: o aviso novo entra em cima sem recarregar, e o que já estava carregado continua", async () => {
+    const { useNotificacoes } = await import("@/components/notificacoes/use-notificacoes");
+    const { EVENTO_NAO_LIDAS } = await import("@/lib/ui/sino");
+    const velha = { ...antiga, id: "n3", titulo: "Mais antiga" };
+    function Lista() { const { pagina } = useNotificacoes("todas", { ...lista, itens: [nova, antiga, velha] } as any); return createElement("p", null, pagina?.itens.map((i) => i.id).join(",")); }
+    await act(async () => { root!.render(createElement(Lista)); });
+    lista = { ...lista, naoLidas: 2, itens: [{ ...nova, id: "n0" }, nova, antiga] };
+    await act(async () => { window.dispatchEvent(new CustomEvent(EVENTO_NAO_LIDAS, { detail: 1 })); }); await esperar();
+    expect(txt($("p"))).toBe("n1,n2,n3");
+    await act(async () => { window.dispatchEvent(new CustomEvent(EVENTO_NAO_LIDAS, { detail: 2 })); }); await esperar();
+    expect(txt($("p"))).toBe("n0,n1,n2,n3");
   });
 });

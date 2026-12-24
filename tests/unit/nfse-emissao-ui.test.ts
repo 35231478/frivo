@@ -49,12 +49,13 @@ let caixa: HTMLDivElement;
 let lista: any;
 let previa: any;
 let postEmitir: { status: number; corpo: any };
+let numeracao: any;
 let enviados: { url: string; corpo: any }[];
 beforeEach(() => {
   lista = { medicaoId: "m1", podeEmitir: true, notas: [AUTORIZADA, REJEITADA, PROCESSANDO] };
   previa = structuredClone(PREVIA);
   postEmitir = { status: 201, corpo: { notas: [] } };
-  enviados = [];
+  enviados = []; numeracao = null;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://localhost");
     const json = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
@@ -65,6 +66,7 @@ beforeEach(() => {
     }
     if (u.pathname === "/api/cadastros/servicos") return json(200, [{ id: "sMan", nome: "Manutenção", codigo: "MAN", ativo: true }]);
     if (u.pathname === "/api/fiscal/notas") return json(200, u.searchParams.get("previa") === "1" ? { ...lista, previa } : lista);
+    if (u.pathname === "/api/fiscal/numeracao" && numeracao) return json(200, numeracao);
     return json(404, {});
   }));
 });
@@ -337,6 +339,30 @@ describe("o modal Emitir NFS-e", () => {
     expect(texto(modal()!.querySelector("[data-erro-emissao] p"))).toBe("Não foi possível emitir a NFS-e");
     expect(texto(modal()!.querySelector("[data-pendencias]"))).toContain("A medição MED-2026-0012 está cancelada.");
     expect(confirmar().disabled).toBe(true);
+  });
+
+  it("RPS, Série e Data do RPS: já vêm do emissor; só o que a pessoa muda vai no pedido", async () => {
+    numeracao = { series: [{ serie: "900", numero: 102, nacional: false }], automatica: true, nacional: false };
+    await abrirModal();
+    const n = document.querySelector<HTMLInputElement>("[data-rps-numero]")!;
+    const data = document.querySelector<HTMLInputElement>("[data-rps-data] input")!;
+    const botao = () => document.querySelector<HTMLButtonElement>('[data-acao="confirmar-emissao"]')!;
+    expect([n.value, texto(document.querySelector("[data-rps-serie]")), data.value]).toEqual(["102", "Série900", new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })]);
+    await digitar(n, "");
+    expect([botao().disabled, texto(document.querySelector('[data-erro-rps="numero"]'))]).toEqual([true, "O número vai de 1 a 999.999.999."]);
+    await digitar(n, "90");
+    expect(texto(document.querySelector("[data-rps-abaixo]"))).toBe("Abaixo do próximo (102). A prefeitura recusa número já usado.");
+    await digitar(n, "110");
+    expect(document.querySelector("[data-rps-abaixo]")).toBeNull();
+    await clicar(botao());
+    expect(enviados[0].corpo.rps).toEqual({ numero: 110 });
+  });
+
+  it("RPS com o emissor fora do ar: o número é do emissor e a emissão segue como antes", async () => {
+    await abrirModal();
+    expect([document.querySelector("[data-rps-numero]"), texto(document.querySelector("[data-rps-numero-lido]")), texto(document.querySelector("[data-rps-serie]"))]).toEqual([null, "RPSDado pelo emissor", "SérieDado pelo emissor"]);
+    await clicar(document.querySelector('[data-acao="confirmar-emissao"]'));
+    expect("rps" in enviados[0].corpo).toBe(false);
   });
 
   it("nada a emitir: avisa e trava", async () => {

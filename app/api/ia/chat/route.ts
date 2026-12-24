@@ -33,7 +33,7 @@ async function contexto(): Promise<ContextoIA | NextResponse> {
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const u = session.user;
-  const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
+  const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, tecnicoId: u.tecnicoId ?? null, desligados: await modulosDesligados(u.empresaId) };
   return ctx;
 }
 

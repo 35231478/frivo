@@ -258,6 +258,19 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect((await historico(a))[0].detalhes).toMatch(/com conflito confirmado/);
   });
 
+  it("duas pessoas (24/12): remarcar em lote não passa por cima da visita que outra pessoa já mudou; as outras vão", async () => {
+    const mudou = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00") });
+    const igual = await visita({ tecnicoId: "tBia", dataAgendada: br("10:00") });
+    const semHora = await visita({ tecnicoId: "tBia", dataAgendada: br("08:00"), semHorario: true });
+    const naTela = { [mudou]: { dia: DIA, hora: "09:00" }, [igual]: { dia: DIA, hora: "10:00" }, [semHora]: { dia: DIA, hora: null } };
+    await prisma.atividadeOs.update({ where: { id: mudou }, data: { dataAgendada: br("15:00") } });
+    const r = await lote({ acao: "remarcar", ids: [mudou, igual, semHora], dia: AMANHA, hora: "13:00", naTela, confirmarConflito: true });
+    const porId = Object.fromEntries(r.json.itens.map((i: any) => [i.id, i]));
+    expect(porId[mudou]).toMatchObject({ ok: false, motivo: "Visita alterada por outra pessoa. Atualize a lista e tente de novo." });
+    expect([porId[igual].ok, porId[semHora].ok]).toEqual([true, true]);
+    expect((await prisma.atividadeOs.findUnique({ where: { id: mudou } })).dataAgendada.toISOString()).toBe(br("15:00").toISOString());
+  });
+
   it("sem horário marcado pede a hora; sem dia, recusa; sem ordens › editar, 403", async () => {
     const semHora = await visita({ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true });
     expect((await lote({ acao: "remarcar", ids: [semHora], dia: AMANHA })).json.itens[0]).toMatchObject({ ok: false, motivo: "Sem horário marcado: informe a hora." });

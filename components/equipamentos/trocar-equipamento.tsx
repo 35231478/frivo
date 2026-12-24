@@ -11,10 +11,11 @@ import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { fabricanteModelo, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { chaveHojeBR } from "@/lib/fuso";
 
 /** Trocar por outro: cadastra o novo no mesmo lugar, inativa o atual e passa os planos de manutenção para o novo */
-export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: string; marca: string; modelo: string; patrimonio: string | null; capacidade: string | null } }) {
+export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: string; nome?: string | null; marca: string; modelo: string; patrimonio: string | null; capacidade: string | null; tipo?: string; tipoEquipamento?: { nome: string } | null } }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
   const [previa, setPrevia] = useState<{ local: string; avisos: string[] } | null>(null);
@@ -63,7 +64,7 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Trocar por outro" tamanho="media">
         <div className="space-y-4" data-janela-troca>
-          <p className="text-sm text-ink-muted">Sai: <span className="text-ink font-medium">{e.marca} {e.modelo}</span>{previa && <> · {previa.local}</>}</p>
+          <p className="text-sm text-ink-muted">Sai: <span className="text-ink font-medium">{fabricanteModelo(e) || nomeDoEquipamento(e)}</span>{previa && <> · {previa.local}</>}</p>
           {falhou && <p role="alert" className="text-sm text-atrasado-texto">{falhou}</p>}
           <AvisosImpacto avisos={previa?.avisos} titulo="Ao trocar:" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -162,13 +162,15 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(JSON.stringify(cs)).not.toMatch(/"valor"|"total"|11999998888/);
     });
 
-    it("financeiro: vê dinheiro e contratos, mas a visita fica sem ação (não grava a agenda)", async () => {
+    it("financeiro: vê dinheiro e contratos; a agenda da equipe, só com a Agenda no perfil, e sem ação (não grava a agenda)", async () => {
       entrar("e1", "uF", "OPERADOR", PRESETS.FINANCEIRO);
       const cs = await semana();
       expect(cartao(cs, "devendo").acao.tipo).toBe("lembrete_cobranca");
       expect(cartao(cs, "faturamento").acao.tipo).toBe("faturar_mes");
-      expect(cartao(cs, "agenda")).toMatchObject({ acao: null, semAcao: "O seu perfil não grava esta ação." });
+      expect(cartao(cs, "agenda")).toBeUndefined();
       expect(cartao(cs, "pmoc")).toBeUndefined();
+      entrar("e1", "uF", "OPERADOR", { ...PRESETS.FINANCEIRO, calendario: { visualizar: true } } as typeof PRESETS.FINANCEIRO);
+      expect(cartao(await semana(), "agenda")).toMatchObject({ acao: null, semAcao: "O seu perfil não grava esta ação." });
     });
   });
 

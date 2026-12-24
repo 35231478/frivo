@@ -22,6 +22,7 @@ import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { FiltrosEquipes, OrdemEquipes } from "@/lib/equipes/listagem";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export interface EquipeLinha {
   id: string; nome: string; cor: string; ativa: boolean; foto: string | null; lider: string | null;
@@ -63,7 +64,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
   const ficha = (id: string) => (podeGerenciar ? `/equipes/${id}/editar?de=${de}` : undefined);
 
   const filtros: FiltroDef[] = [{
-    id: "status", label: "Status", params: ["status", "inativas"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status as keyof typeof ROTULO_STATUS] ?? f.status}`,
+    id: "status", label: "Status", params: ["status", "inativas"], etiqueta: () => etiquetaDeOpcao("Status", f.status, ROTULO_STATUS),
     render: () => (
       <SelectFiltro rotulo="Status" valor={f.status === "ativa" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativas: null })} vazio="Ativas" className="w-full max-w-none"
         opcoes={[{ value: "inativa", label: "Inativas" }, { value: "todas", label: "Todas" }]} />
