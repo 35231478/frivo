@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // PMOC PR C: o arquivo do laudo da qualidade do ar também conta como referência
-vi.mock("@/lib/prisma", () => ({ prisma: { manualEquipamento: { count: vi.fn(async () => 0) }, osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) }, anotacaoImagem: { count: vi.fn(async () => 0) }, whatsappMensagem: { count: vi.fn(async () => 0) }, fotoAtendimento: { count: vi.fn(async () => 0) }, relatorioPdf: { count: vi.fn(async () => 0) }, relatorioOsPdf: { count: vi.fn(async () => 0) }, tecnicoAssinatura: { count: vi.fn(async () => 0) }, tecnico: { count: vi.fn(async () => 0) }, documentoEmpresa: { count: vi.fn(async () => 0) }, licitacao: { count: vi.fn(async () => 0) }, orcamentoIaDocumento: { count: vi.fn(async () => 0) }, documentoImportado: { count: vi.fn(async () => 0) }, anexoExcluido: { count: vi.fn(async () => 0) }, produtoFoto: { count: vi.fn(async () => 0) } } })); /* Frivo IA, Fase 3: o documento do "Elaborar com a IA" também */ /* Licitações, fase 1: o documento da empresa e o PDF do edital também */ /* R1 Executado por: a assinatura do colaborador (atual e histórico) também */ // Projetos O-1: o documento da obra também referencia; Anotações 02/12: a imagem anexada à anotação interna também; Atendimento WhatsApp: a mídia da conversa também; R1: a foto do atendimento e o PDF do relatório da atividade também
+vi.mock("@/lib/prisma", () => ({ prisma: { contratoEmpenho: { count: vi.fn(async () => 0) }, contratoAditivo: { count: vi.fn(async () => 0) }, manualEquipamento: { count: vi.fn(async () => 0) }, osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) }, anotacaoImagem: { count: vi.fn(async () => 0) }, whatsappMensagem: { count: vi.fn(async () => 0) }, fotoAtendimento: { count: vi.fn(async () => 0) }, relatorioPdf: { count: vi.fn(async () => 0) }, relatorioOsPdf: { count: vi.fn(async () => 0) }, tecnicoAssinatura: { count: vi.fn(async () => 0) }, tecnico: { count: vi.fn(async () => 0) }, documentoEmpresa: { count: vi.fn(async () => 0) }, licitacao: { count: vi.fn(async () => 0) }, orcamentoIaDocumento: { count: vi.fn(async () => 0) }, documentoImportado: { count: vi.fn(async () => 0) }, anexoExcluido: { count: vi.fn(async () => 0) }, produtoFoto: { count: vi.fn(async () => 0) } } })); /* Frivo IA, Fase 3: o documento do "Elaborar com a IA" também */ /* Licitações, fase 1: o documento da empresa e o PDF do edital também */ /* R1 Executado por: a assinatura do colaborador (atual e histórico) também */ // Projetos O-1: o documento da obra também referencia; Anotações 02/12: a imagem anexada à anotação interna também; Atendimento WhatsApp: a mídia da conversa também; R1: a foto do atendimento e o PDF do relatório da atividade também
 
 import { chaveDaEmpresa, dataUrlDe, extensaoDoTipo, novaChave, sha256Hex } from "@/lib/arquivos/chave";
 import { armazenamento, armazenamentoLigado, definirArmazenamento } from "@/lib/arquivos/armazenamento";
@@ -150,6 +150,15 @@ describe("falha no meio: nem arquivo órfão nem linha sem arquivo", () => {
     expect(m.arquivos.has(g.chave)).toBe(true);
   });
 
+  it("Contrato público: a nota de empenho é um tipo nosso, e a linha dela também segura o arquivo", async () => {
+    const m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const g = await guardar("emp_1", "contrato-publico", bytes(), "application/pdf");
+    if (!g.ok) throw new Error("esperava ok");
+    expect(chaveDaEmpresa(g.chave, "emp_1")).toBe(true);
+    vi.mocked(prisma.contratoEmpenho.count).mockResolvedValueOnce(1);
+    expect(await apagarNuncaReferenciado(g.chave)).toBe(false);
+    expect(m.arquivos.has(g.chave)).toBe(true);
+  });
   it("Produtos: a foto do produto também segura o arquivo", async () => {
     const m = armazenamentoEmMemoria(); definirArmazenamento(m);
     const g = await guardar("emp_1", "produto-foto", bytes(), "image/jpeg");

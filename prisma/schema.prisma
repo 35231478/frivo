@@ -737,6 +737,7 @@ model Empresa {
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
+  contratoEmpenhos        ContratoEmpenho[]
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
@@ -2740,6 +2741,8 @@ model Contrato {
   execucoesFaturamento FaturamentoContratoExecucao[]
   documentacaoEnvios   DocumentacaoEnvio[]
   comissoes            Comissao[]
+  /// Contrato público: os empenhos do órgão
+  empenhos             ContratoEmpenho[]
 
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
@@ -2862,6 +2865,37 @@ model AnexoContrato {
   contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
 
   @@map("anexos_contrato")
+}
+
+/// Contrato com órgão público ou Sistema S: a nota de empenho. O saldo é calculado (valor - anulado - faturas ligadas)
+model ContratoEmpenho {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contratoId      String   @map("contrato_id")
+  numero          String
+  tipo            String? // ORDINARIO | ESTIMATIVO | GLOBAL
+  data            DateTime @db.Date
+  valor           Decimal  @db.Decimal(14, 2)
+  valorAnulado    Decimal  @default(0) @map("valor_anulado") @db.Decimal(14, 2)
+  observacao      String?
+  arquivoNome     String?  @map("arquivo_nome")
+  arquivoTipo     String?  @map("arquivo_tipo")
+  arquivoTamanho  Int?     @map("arquivo_tamanho")
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato  @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  faturas  Medicao[]
+
+  @@unique([contratoId, numero])
+  @@index([empresaId])
+  @@map("contrato_empenhos")
 }
 
 // Histórico de reajustes aplicados ao contrato
@@ -6035,6 +6069,9 @@ model Medicao {
 
   pcNumero     String?   @map("pc_numero")
   pcAnexoUrl   String?   @map("pc_anexo_url") @db.Text
+  /// Contrato público: de qual empenho a fatura sai, e o porquê da glosa (o dinheiro dela é o desconto)
+  empenhoId    String?   @map("empenho_id")
+  glosaMotivo  String?   @map("glosa_motivo")
   pcRecebidoEm DateTime? @map("pc_recebido_em")
 
   nfNumero String? @map("nf_numero")
@@ -6056,6 +6093,7 @@ model Medicao {
   empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente        @relation(fields: [clienteId], references: [id])
   contrato      Contrato?      @relation(fields: [contratoId], references: [id])
+  empenho       ContratoEmpenho? @relation(fields: [empenhoId], references: [id], onDelete: SetNull)
   itens         MedicaoItem[]
   nfs           MedicaoNf[]
   contasReceber ContaReceber[]
@@ -6068,6 +6106,7 @@ model Medicao {
   execucoesFaturamento FaturamentoContratoExecucao[]
 
   @@unique([numero, empresaId])
+  @@index([empenhoId])
   @@index([empresaId, status])
   @@index([clienteId])
   @@index([contratoId])

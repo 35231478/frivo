@@ -40,6 +40,8 @@ import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo,
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { documentosDaFatura } from "@/lib/faturamento/documentos-fatura-server";
+import { EmpenhoDaFatura } from "@/components/faturamento/empenho-da-fatura";
+import { empenhoNaFatura } from "@/lib/contratos/empenhos-server";
 import { DocumentosDaFatura } from "@/components/medicao/documentos-da-fatura";
 import { temModulo } from "@/lib/modulos/servidor";
 import { aguardandoResposta } from "@/lib/nfse/nota";
@@ -103,6 +105,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
   const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
+
+  // De qual empenho a fatura sai e, com glosa, o motivo
+  const empenho = medicao.status === "CANCELADA" ? null : await empenhoNaFatura(empresaId, medicao);
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
   const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;
@@ -233,6 +238,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           ? <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: nfeDaVenda }} abrirEmissao={abrirEmissao} daFatura />
           : <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />}
       </div>
+
+      {empenho && <EmpenhoDaFatura medicaoId={medicao.id} dados={empenho} travada={medicao.status === "CANCELADA"} />}
 
       {documentos && <DocumentosDaFatura medicaoId={medicao.id} documentos={documentos} />}
 
