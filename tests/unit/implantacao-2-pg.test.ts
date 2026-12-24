@@ -162,7 +162,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
       [CNPJ_A, "anexo ágil", "", "Daikin", "FCQ36", "36000", "", "", "", "", "tag-031", ""], // 3: TAG → q-pat
       [CNPJ_A, "", "", "Midea", "MPT-60", "5 TR", "", "", "Auditório", "", "", "q-sem"], // 4: id_sistema → q-sem
     ]));
-    expect(r.json).toMatchObject({ criados: 0, atualizados: 3, comErro: 0 });
+    expect(r.json).toMatchObject({ criados: 0, atualizados: 2, comErro: 0, fora: [{ linha: 4 }] }); // q-sem já está assim
     expect(await eq("q-serie")).toMatchObject({ unidadeId: "u1a", modelo: "S4 novo", localizacao: "Recepção nova", numeroSerie: "lgx 0001", tipo: "AR_CONDICIONADO_SPLIT" });
     expect(await eq("q-pat")).toMatchObject({ capacidade: "36.000 BTU/h", tipo: "CASSETE" });
     // a mesma série na OUTRA empresa ficou intacta
@@ -235,7 +235,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     sem[iAmb] = "Auditório principal";
     // série repetida (DUP-9 nos dois) também atualiza: o id_sistema decide
     const r = await confirmar(xlsx(tabela));
-    expect(r.json).toMatchObject({ criados: 0, atualizados: 6, comErro: 0 });
+    expect(r.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0 }); // as outras 5 não mudaram: ficam de fora
+    expect(r.json.fora).toHaveLength(5);
     expect((await eq("q-sem")).localizacao).toBe("Auditório principal");
     expect(await prisma.equipamento.count({ where: { empresaId: "e1" } })).toBe(6);
   });

@@ -14,7 +14,17 @@ const MODELOS: Partial<Record<EntidadeImportacao, { model: string; delegate: str
   fornecedores: { model: "Fornecedor", delegate: "fornecedor" },
   servicos: { model: "Servico", delegate: "servico" },
   produtos: { model: "Produto", delegate: "produto" },
+  // A planilha exportada que volta sem mudança não regrava 1.400 cadastros nem diz que atualizou
+  unidades: { model: "Unidade", delegate: "unidade" },
+  contatos: { model: "ContatoCliente", delegate: "contatoCliente" },
+  equipamentos: { model: "Equipamento", delegate: "equipamento" },
+  veiculos: { model: "Veiculo", delegate: "veiculo" },
+  "centros-custo": { model: "CentroCusto", delegate: "centroCusto" },
 };
+/** O que vem em `dados` e não se compara por coluna: presente, a linha muda (o tipo do equipamento) */
+const SEM_COLUNA: Partial<Record<EntidadeImportacao, string[]>> = { equipamentos: ["tipoRef"], "centros-custo": ["reativar"] };
+/** Chaves e campos que a gravação não muda pela planilha */
+const NAO_MUDA: Partial<Record<EntidadeImportacao, string[]>> = { veiculos: ["placa"], "centros-custo": ["nome"] };
 
 const cacheCampos = new Map<string, string[]>();
 /** Os campos simples do model (texto, número, data…): os que a planilha pode mudar */
@@ -61,7 +71,12 @@ export async function compararComOFrivo(entidade: EntidadeImportacao, analise: A
     const a = porId.get(l.existenteId!);
     if (!a) continue;
     // Casou pelo nome: o nome é a chave e não é gravado (lib/importacao/servidor, gravarLinha)
-    const ds = diferencas(a, l.dados!, l.chave?.startsWith("nome:") ? ["nome"] : []);
+    // "Não" em principal só quer dizer que não vira o principal: não é mudança
+    const naoVira = entidade === "unidades" && l.dados!.principal === false ? ["principal"] : [];
+    const peloNome = l.chave?.startsWith("nome:") || (l.chave?.includes("|") && !l.chave.startsWith("ctmail:")) ? ["nome"] : [];
+    const ds = diferencas(a, l.dados!, [...peloNome, ...naoVira, ...(NAO_MUDA[entidade] ?? [])]);
+    const semColuna = (SEM_COLUNA[entidade] ?? []).some((k) => l.dados![k] !== undefined);
+    if (!ds.length && semColuna) continue;
     if (!ds.length) {
       if (entidade === "clientes" && !a._count?.unidades) continue;
       Object.assign(l, { status: "fora" as const, erros: [MSG_IGUAL], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });

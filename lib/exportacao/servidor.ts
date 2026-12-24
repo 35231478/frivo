@@ -18,8 +18,7 @@ import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-ser
 import { SO_COBRANCAS } from "@/lib/financeiro/parcelas-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDoClienteNaPlanilha } from "@/lib/clientes/sem-documento";
-import { defPara, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { defPara, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { OpcaoRef } from "@/lib/importacao/motor";
 import { carregarExportacao } from "@/lib/importacao/servidor";
 import {
@@ -34,7 +33,6 @@ import {
   arquivosDaParte, BOM, COLUNAS, conjuntoCsv, dia, dinheiro, documentoCsv, instante, leiaMe, linhaCsv, numero, rotulo, simNao,
   type ArquivoId, type ArquivoProprio, type InfoLeiaMe, type Parte,
 } from "@/lib/exportacao/arquivos";
-import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 /** Registros por consulta. */
 export const LOTE = 500;
@@ -106,59 +104,6 @@ function cadastroDaImportacao(entidade: EntidadeImportacao, empresaId: string, r
   return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (rs) => rs.map((r) => {
     const v = def.exportar(r, refs);
     return def.colunas.map((c) => v[c.chave] ?? "");
-  })), conta);
-}
-
-/** Situação do contrato nas três opções que a importação aceita (o "ativo" entra Suspenso ao importar). */
-export function situacaoContratoImportacao(status: string): string {
-  if (status === "CANCELADO") return "Cancelado";
-  if (status === "ENCERRADO" || status === "VENCIDO") return "Encerrado";
-  return "Ativo";
-}
-
-const rotuloOpcao = (opcoes: OpcaoRef[], v: unknown) => opcoes.find((o) => o.valor === v)?.rotulo ?? (v == null ? "" : String(v));
-
-function contratos(empresaId: string, conta: Contagem) {
-  const def = defExportacao("contratos");
-  const lotes = emLotes((depoisDe, take) => prisma.contrato.findMany({
-    where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
-    select: {
-      id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, intervaloMeses: true, diaVencimento: true,
-      descricaoServicos: true, artNumero: true, observacoes: true,
-      cliente: { select: { cpfCnpj: true, nome: true } },
-      unidades: { where: { unidade: { empresaId } }, select: { unidade: { select: { nome: true } } } },
-    },
-  }));
-  return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (cs) => cs.map((c) => {
-    const v: Record<string, string> = {
-      numero: c.numero, cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente), tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo), situacao: situacaoContratoImportacao(c.status),
-      data_inicio: dia(c.dataInicio), data_fim: dia(c.dataFim), valor_mensal: dinheiro(n(c.valorMensal)), periodicidade: rotuloPeriodicidade(c),
-      dia_vencimento: c.diaVencimento == null ? "" : String(c.diaVencimento), unidades: c.unidades.map((u) => u.unidade.nome).join("; "),
-      descricao_servicos: c.descricaoServicos ?? "", art_numero: c.artNumero ?? "", observacoes: c.observacoes ?? "",
-    };
-    return def.colunas.map((col) => v[col.chave] ?? "");
-  })), conta);
-}
-
-function pmocs(empresaId: string, conta: Contagem) {
-  const def = defExportacao("pmocs");
-  // Plano excluído (ativo = false) não volta no backup
-  const lotes = emLotes((depoisDe, take) => prisma.pmoc.findMany({
-    where: { empresaId, ativo: true, ...depois(depoisDe) }, orderBy: porId, take,
-    select: {
-      id: true, nome: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true, descricao: true,
-      cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true, principal: true } },
-      equipamentos: { where: { equipamento: { empresaId } }, select: { equipamento: { select: { numeroSerie: true } } } },
-    },
-  }));
-  return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (ps) => ps.map((p) => {
-    const v: Record<string, string> = {
-      cnpj_cpf: chaveDoClienteNaPlanilha(p.cliente), unidade: p.unidade?.principal ? "" : p.unidade?.nome ?? "", nome: p.nome,
-      data_inicio: dia(p.dataInicio), data_expiracao: dia(p.dataExpiracao),
-      equipamentos: p.equipamentos.map((e) => e.equipamento.numeroSerie?.trim()).filter(Boolean).join("; "),
-      rt_nome: p.rtNome ?? "", rt_crea: p.rtCrea ?? "", art_numero: p.artNumero ?? "", descricao: p.descricao ?? "",
-    };
-    return def.colunas.map((col) => v[col.chave] ?? "");
   })), conta);
 }
 
@@ -383,8 +328,6 @@ const PROPRIOS: Record<ArquivoProprio, (empresaId: string, conta: Contagem) => A
 
 /** O conteúdo de um arquivo do pacote, em pedaços. */
 export function conteudoDoArquivo(id: ArquivoId, empresaId: string, refs: () => Promise<Record<string, OpcaoRef[]>>, conta: Contagem): AsyncIterable<Uint8Array> {
-  if (id === "contratos") return contratos(empresaId, conta);
-  if (id === "pmocs") return pmocs(empresaId, conta);
   if (id in PROPRIOS) return PROPRIOS[id as ArquivoProprio](empresaId, conta);
   return (async function* () { yield* cadastroDaImportacao(id as EntidadeImportacao, empresaId, await refs(), conta); })();
 }
