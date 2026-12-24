@@ -74,7 +74,8 @@ describe("Preço pelo custo", () => {
     await clicar("[data-voltar-ao-padrao]");
     expect(enviados).toHaveLength(0);
     await clicar("[data-salvar-preco-custo]");
-    expect(enviados).toEqual([{ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null }]);
+    // `antes` é o que a tela leu, para o servidor conferir a mudança de outra pessoa
+    expect(enviados.map(({ antes: _lido, ...corpo }) => corpo)).toEqual([{ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null }]);
   });
   it("aparece com a Frivo IA ligada e some com ela desligada", async () => {
     const { TelaOrcamento } = await import("@/components/config/telas/orcamento");
