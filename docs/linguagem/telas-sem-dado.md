@@ -99,6 +99,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Tela | Arquivo | Primeira vez | Sem resultado | Sem permissão | Erro ou sem internet |
 |---|---|---|---|---|---|
 | Agendador de relatórios | `components/financeiro/agendador-relatorios.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
+| Atividades do dia · Horários da equipe | `components/dashboard/horarios-equipe.tsx` | sim: “Nenhum colaborador de campo ativo.” | sem pesquisa | página | página |
 | Desempenho · Comissões do mês | `components/comissoes/relatorio-comissoes.tsx` | a mesma do período | sim | página | sim |
 | financeiro/relatorios/consulta · montado | `components/relatorios/montado-view.tsx` | a mesma do período | sim | página | página |
 | Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
