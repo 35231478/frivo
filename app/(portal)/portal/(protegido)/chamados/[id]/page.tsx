@@ -270,7 +270,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
               </dd></div>
             )}
             {os.previsaoConclusao && <div><dt className="text-xs text-ink-muted">Visita prevista</dt><dd className="text-ink mt-0.5 tabular-nums">{formatarData(os.previsaoConclusao)}</dd></div>}
-            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={linkDoRelatorioNoPortal(relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-relatorio-chamado>Ver</a></dd></div>}
+            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={linkDoRelatorioNoPortal(relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-acento hover:underline max-md:min-h-[44px] max-md:min-w-[44px]" data-relatorio-chamado>Ver</a></dd></div>}
           </dl>
         </PortalSecao>
       </div>

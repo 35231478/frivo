@@ -192,7 +192,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                   {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                 </>}
                 direita={ultima.relatorio ? (
-                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center font-medium text-acento hover:underline max-md:min-h-[44px] max-md:pl-3" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
             </PortalSecao>
           )}
