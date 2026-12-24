@@ -6,6 +6,7 @@ import { Activity, CalendarCheck, ChevronDown, ExternalLink, Siren } from "lucid
 import { SelectFiltro } from "@/components/listagem/listagem-ui";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { FormSection } from "@/components/ui/form-field";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { StatusPill, TOM_ESTAGIO_OS, type TomStatus } from "@/components/ui/status-pill";
 import { PLANILHA } from "@/lib/planilha";
 import { LABELS_STATUS_OS, cn, formatarData, formatarInstante } from "@/lib/utils";
@@ -182,12 +183,11 @@ function FiltroSituacao({ lista, oss }: { lista: Lista; oss: OsDaLista[] }) {
   );
 }
 
-const NADA = "Nada com este filtro.";
 const chaveDe = (f: FiltroOsContrato) => `${f.situacao}|${f.tipo}|${f.prazo}`;
 
 /** As visitas que o cronograma gerou, por plano, na ordem do calendário */
 export function PainelAgendamentos({ oss, cortada }: { oss: OsDaLista[]; cortada: boolean }) {
-  const { filtro } = useFiltros();
+  const { filtro, mudar } = useFiltros();
   const f = filtro.agendamentos;
   const planos = useMemo(() => {
     const m = new Map<string, { id: string; nome: string; oss: OsDaLista[] }>();
@@ -203,10 +203,10 @@ export function PainelAgendamentos({ oss, cortada }: { oss: OsDaLista[]; cortada
   return (
     <FormSection title={`Agendamentos (${total})`} icon={<CalendarCheck className="w-3.5 h-3.5" />} dica="As OS que o cronograma do plano de manutenção gerou.">
       <div className="space-y-3" data-os-previstas="">
-        {!oss.length ? <p className="text-sm text-ink-muted">Nenhuma visita agendada: quem gera é o cronograma do plano.</p> : (
+        {!oss.length ? <PrimeiraVez compacto frase="Nenhuma visita agendada." texto="Quem gera é o cronograma do plano." /> : (
           <>
             <div data-filtros-da-lista><FiltroSituacao lista="agendamentos" oss={oss} /></div>
-            {total === 0 && <p className="text-sm text-ink-muted" data-nada-no-filtro>{NADA}</p>}
+            {total === 0 && <SemResultado compacto onLimpar={() => mudar("agendamentos", SEM_FILTRO)} data-nada-no-filtro />}
             {filtrados.filter((p) => p.oss.length).map((p) => <PlanoAgendado key={p.id} plano={p} aberto={planos.length <= PLANOS_ABERTOS} chave={chaveDe(f)} />)}
             {cortada && <Cortada />}
           </>
@@ -239,7 +239,7 @@ export function PainelOcorrencias({ oss, cortada }: { oss: OsDaLista[]; cortada:
   return (
     <FormSection title={`Ocorrências (${mostradas.length})`} icon={<Siren className="w-3.5 h-3.5" />} dica="As OS do contrato fora do plano: chamados e corretivas, com o prazo de atendimento do contrato.">
       <div className="space-y-3" data-os-ocorrencias="">
-        {!oss.length ? <p className="text-sm text-ink-muted">Nenhuma ocorrência neste contrato.</p> : (
+        {!oss.length ? <PrimeiraVez compacto frase="Nenhuma ocorrência neste contrato." /> : (
           <>
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2" data-filtros-da-lista>
               <SelectFiltro rotulo="Tipo de OS (ocorrências)" vazio="Tipo de OS: todos" className="w-full sm:w-auto" valor={f.tipo} onChange={(tipo) => mudar("ocorrencias", { tipo })} opcoes={opcoesDe(oss.map((o) => o.tipo))} />
@@ -249,7 +249,7 @@ export function PainelOcorrencias({ oss, cortada }: { oss: OsDaLista[]; cortada:
                   opcoes={(Object.keys(ROTULO_PRAZO_CONTRATO) as SituacaoPrazoContrato[]).map((s) => ({ value: s, label: ROTULO_PRAZO_CONTRATO[s] }))} />
               )}
             </div>
-            {mostradas.length ? <TabelaOs oss={mostradas} ocorrencia chave={chaveDe(f)} /> : <p className="text-sm text-ink-muted" data-nada-no-filtro>{NADA}</p>}
+            {mostradas.length ? <TabelaOs oss={mostradas} ocorrencia chave={chaveDe(f)} /> : <SemResultado compacto onLimpar={() => mudar("ocorrencias", SEM_FILTRO)} data-nada-no-filtro />}
             {cortada && <Cortada />}
           </>
         )}
