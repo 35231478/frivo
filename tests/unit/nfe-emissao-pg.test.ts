@@ -196,6 +196,14 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     }
   });
 
+  it("desconto em %: a nota desconta o valor em R$, e não o número digitado", async () => {
+    logar("u1", "e1");
+    await prisma.orcamento.update({ where: { id: "orcD" }, data: { descontoProdutos: 3.37, tipoDescontoProdutos: "PERCENTUAL" } });
+    for (const origem of [{ tipo: "ORCAMENTO", id: "orcD" }, { tipo: "RECEITA", id: "crD" }]) {
+      expect((await pedirProposta({ origem })).corpo.valores).toMatchObject({ valorProdutos: 4479.8, valorDesconto: 150.97, valorTotal: 4328.83 });
+    }
+  });
+
   let notaOrc: string;
   it("emitir: número 1 da série, corpo com série e número nossos, NF-e ligada no emitente; a origem não emite duas vezes", async () => {
     logar("u1", "e1");
