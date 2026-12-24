@@ -199,7 +199,7 @@ describe.skipIf(!URL_PG)("Orçamento: ISS, descontos por grupo e IA (PostgreSQL 
     logar();
     delete process.env.ANTHROPIC_API_KEY;
     const r = await chamar("orcamentos/descricao-ia", "POST", { osId: "os1" });
-    expect(r).toEqual({ status: 503, json: { erro: "IA não configurada." } });
+    expect(r).toEqual({ status: 503, json: { erro: "IA não configurada. Fale com o administrador." } });
     process.env.ANTHROPIC_API_KEY = "sk-teste";
   });
 

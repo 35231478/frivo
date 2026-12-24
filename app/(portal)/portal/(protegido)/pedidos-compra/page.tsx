@@ -4,10 +4,11 @@ import { FileCheck2 } from "lucide-react";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PedidoCompraPortal } from "@/components/portal/pedido-compra-portal";
 import { acessoPedidoNoPortal, pedidosEnviadosPeloPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalTitulo } from "@/components/portal/portal-ui";
 import { temModulo } from "@/lib/modulos/servidor";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Pedido de compra" };
+export const metadata: Metadata = { title: "Portal · Pedido de compra" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -23,7 +24,7 @@ export default async function PortalPedidosCompra() {
       <div className="space-y-6">
         <PortalTitulo titulo="Pedido de compra" />
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-pedido-nao-exigido>
-          <PortalVazio icone={FileCheck2} titulo="Nenhum serviço aguardando pedido de compra" />
+          <PrimeiraVez icone={FileCheck2} frase="Nenhum serviço aguardando pedido de compra." />
         </div>
       </div>
     );

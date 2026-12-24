@@ -16,6 +16,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "etapa"> {
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
@@ -68,7 +69,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
       </div>
 
       {p.total.quantidade === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum orçamento criado no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhum orçamento criado no período." data-vazio /></div>
       ) : (
         <>
           <div {...etapas.cartao} data-etapas-orcamentos>
@@ -125,7 +126,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
               <span className="text-xs text-ink-muted">{plural(p.pagina?.total ?? p.orcamentos.length)}</span>
             </div>
             {p.orcamentos.length === 0 ? (
-              <p className="px-3 py-6 text-sm text-ink-muted text-center">Nenhum orçamento nesta etapa.</p>
+              <SemResultado compacto frase="Nenhum orçamento nesta etapa." />
             ) : (
               <>
               {lista.barra}

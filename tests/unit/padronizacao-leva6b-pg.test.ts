@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("Leva 6B — Orçamentos e leads (PostgreSQL real)", ()
     como(montarPermissoes({ orcamentos: ["visualizar", "editar"] }));
     const r = await sugestoes("clienteId=c1");
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para esta ação");
+    expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("GET sugestões: sem cliente é 400 (não adivinha de quem é o histórico)", async () => {

@@ -7,7 +7,7 @@ import { exigirFotosProduto, SELECT_FOTO_PRODUTO } from "@/lib/produtos/fotos-se
 
 type Params = { params: Promise<{ id: string; fotoId: string }> };
 
-const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
 
 /** A imagem (?inline=1 mostra; sem ele, baixa). De outra empresa ou de outro produto: 404. */
 export async function GET(req: NextRequest, { params }: Params) {

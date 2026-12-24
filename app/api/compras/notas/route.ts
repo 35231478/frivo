@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       xml = typeof corpo?.xml === "string" ? corpo.xml : "";
     }
   } catch {
-    return NextResponse.json({ erro: "Não foi possível ler o arquivo." }, { status: 400 });
+    return NextResponse.json({ erro: "Não foi possível ler o arquivo. Tente de novo." }, { status: 400 });
   }
   try {
     const r = await importarNota({ empresaId: user.empresaId, usuarioId: user.id, xml, marcar: marcarSemCampo(user) });

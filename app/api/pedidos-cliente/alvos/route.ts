@@ -16,7 +16,7 @@ const lista = (v: string | null) => (v ?? "").split(",").map((x) => x.trim()).fi
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   const empresaId = session.user.empresaId;
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       where: { id: medicaoId, empresaId },
       select: { itens: { select: SELECT_LINHA_FATURA }, cliente: { select: { nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, comprasTelefone: true } } },
     });
-    if (!m) return NextResponse.json({ erro: "Fatura não encontrada." }, { status: 404 });
+    if (!m) return NextResponse.json({ erro: "Fatura não encontrada. Atualize a página." }, { status: 404 });
     clienteDaFatura = m.cliente;
     // O mesmo recorte do registro: a OS que já tem o pedido dela não entra
     const daFatura = (ids: (string | null)[]) => [...new Set(ids.filter((id): id is string => !!id))];

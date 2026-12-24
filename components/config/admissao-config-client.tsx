@@ -7,13 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import {
   CAMPOS_CONTRATO, DOCUMENTOS_PADRAO, MSG_VALIDADE, VALIDADE_MAX, VALIDADE_MIN,
   camposDesconhecidos, validadeValida, type DocumentoPedido,
 } from "@/lib/admissao/admissao";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Config {
   contratoModelo: string;
@@ -38,6 +38,7 @@ export function AdmissaoConfigClient() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [novoDoc, setNovoDoc] = useState("");
   const campoNovoDoc = useRef<HTMLInputElement>(null);
 
@@ -45,17 +46,15 @@ export function AdmissaoConfigClient() {
     (async () => {
       try {
         const res = await fetch("/api/admissoes/config");
-        if (!res.ok) { setErro("Não foi possível carregar a configuração."); return; }
+        if (!res.ok) { setErro("Não foi possível carregar a configuração. Tente de novo."); return; }
         setCfg(await res.json());
       } catch { setErro("Sem conexão. Tente de novo."); }
     })();
-  }, []);
+  }, [tentativa]);
 
   if (erro && !cfg) {
     return (
-      <p className="flex items-start gap-2 text-sm text-atrasado-texto" data-config-erro>
-        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {erro}
-      </p>
+      <ErroAoCarregar oque="a configuração" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-config-erro />
     );
   }
   if (!cfg) return <p className="text-sm text-ink-muted">Carregando…</p>;

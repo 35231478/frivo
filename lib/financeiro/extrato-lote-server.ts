@@ -136,7 +136,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
 
   // Alterar conta
   const destino = await prisma.contaBancaria.findFirst({ where: { id: p.contaBancariaId!, empresaId: p.empresaId }, select: { id: true, nome: true } });
-  if (!destino) throw new ErroConta(404, "Conta não encontrada.");
+  if (!destino) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const nomes = new Map((await prisma.contaBancaria.findMany({ where: { empresaId: p.empresaId }, select: { id: true, nome: true } })).map((c) => [c.id, c.nome]));
   const nome = (id: string | null) => (id && nomes.get(id)) || "(Em branco)";
   const detalhe = (antes: string | null) => `Conta: ${nome(antes)} → ${destino.nome}`;

@@ -115,7 +115,7 @@ export function textoDoEstorno(p: { estornadoEm?: Date | string | null; estornad
 /** D10: por que este pagamento não pode ser estornado (null = pode) */
 export function motivoNaoEstornarPagamento(conta: { status: string }, p?: PagamentoEstorno | null): string | null {
   if (conta.status === "CANCELADO") return "Conta cancelada: o estorno não se aplica.";
-  if (!p) return "Pagamento não encontrado.";
+  if (!p) return "Pagamento não encontrado. Atualize a página.";
   if (p.estornadoEm) return "Este pagamento já foi estornado.";
   return null;
 }

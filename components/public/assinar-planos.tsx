@@ -44,9 +44,9 @@ export function AssinarPlanos({ token, versao, planos }: { token: string; versao
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: quadro.current.getCanvas().toDataURL("image/png"), versao }),
       });
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível registrar a assinatura."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível registrar a assinatura. Tente de novo."); return; }
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { ocupado.current = false; setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setEnviando(false); }
   }
 
   return (

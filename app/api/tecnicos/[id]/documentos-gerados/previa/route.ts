@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       itens: (b.itens ?? null) as Partial<ItemDocumento>[] | null,
     });
     if (ehSensivel(pronto.modelo.tipo) && !ator.podeDisciplinar) {
-      throw new ErroDocumento("Sem permissão para esta ação", 403);
+      throw new ErroDocumento("Sem permissão para esta ação. Fale com o administrador.", 403);
     }
     const { modelo, colaborador: _colaborador, ...resto } = pronto;
     return { ...resto, tipo: modelo.tipo, temItens: modelo.temItens, exigeAssinatura: modelo.exigeAssinatura };

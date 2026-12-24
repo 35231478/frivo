@@ -11,6 +11,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const impacto = await impactoOrcamento(id, guard.session.user!.empresaId);
-  if (!impacto) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!impacto) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(impacto);
 }

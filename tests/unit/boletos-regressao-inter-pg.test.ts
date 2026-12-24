@@ -261,7 +261,7 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
     const r = await chamar("contas-receber/lote/boletos", "POST", {}, { ids: [nova, ja, "cr-outra"] });
     expect(r.status).toBe(200);
     expect(r.json.feitas.map((f: any) => f.id)).toEqual([nova]);
-    expect(r.json.ignoradas.map((i: any) => [i.id, i.motivo])).toEqual([[ja, "Já existe um boleto emitido para esta conta."], ["cr-outra", "Conta não encontrada."]]);
+    expect(r.json.ignoradas.map((i: any) => [i.id, i.motivo])).toEqual([[ja, "Já existe um boleto emitido para esta conta."], ["cr-outra", "Conta não encontrada. Atualize a página."]]);
     expect(chamadasA("/cobranca/v3/cobrancas", "POST")).toHaveLength(1);
     expect((await conta(nova)).boletoStatus).toBe("EMITIDO");
     expect((await prisma.contaReceber.findUnique({ where: { id: "cr-outra" } })).boletoId).toBeNull();

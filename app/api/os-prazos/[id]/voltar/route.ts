@@ -20,7 +20,7 @@ export async function POST(_: NextRequest, { params }: Params) {
       where: { id, ordemServico: comEscopo({ empresaId: user.empresaId }, filtroOrdens(user)) },
       include: { etapas: { orderBy: { ordem: "asc" } }, ordemServico: { select: { status: true } } },
     });
-    if (!prazo) return { erro: "Não encontrado", status: 404 };
+    if (!prazo) return { erro: "Registro não encontrado. Atualize a página.", status: 404 };
     if (["CONCLUIDA", "CANCELADA"].includes(prazo.ordemServico.status)) return { erro: "A OS está encerrada. Reabra a OS antes.", status: 409 };
     const cancelado = prazo.status === "CANCELADO", concluido = prazo.status === "CONCLUIDO";
     const ordem = cancelado || concluido ? prazo.etapaAtual : prazo.etapaAtual - 1;

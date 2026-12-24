@@ -89,7 +89,7 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
     try {
       const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ novoLink: true }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link. Tente de novo."); return; }
       setConfig(d);
       toast("Novo link gerado.");
     } finally { setEnviando(null); }

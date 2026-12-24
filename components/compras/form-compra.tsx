@@ -29,6 +29,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { toast } from "@/components/ui/avisos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -425,7 +426,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
                 <h2 id="titulo-fiscal-compra" className={TITULO}>Documento fiscal vinculado</h2>
                 {notas.length > 0 ? (
                   <ul className="text-sm space-y-1">{notas.map((n) => <li key={n.notaId}><Link href={`/estoque/notas/${n.notaId}`} className="font-medium text-acento hover:underline">NF {n.numero}</Link><span className="text-ink-muted"> · {n.emitente} · {formatarData(n.dataEmissao)}</span></li>)}</ul>
-                ) : <p className="text-sm text-ink-muted">Nenhuma nota vinculada.</p>}
+                ) : <PrimeiraVez compacto frase="Nenhuma nota vinculada." />}
                 {!recebida && pedido.fornecedor && <VincularNota pedidoId={pedido.id} onFeito={() => { setNotas([]); marcarFormularioSalvo(); window.location.reload(); }} />}
               </section>
             )}
