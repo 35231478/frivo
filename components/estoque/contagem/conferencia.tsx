@@ -3,19 +3,23 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, FileSpreadsheet, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, FileSpreadsheet, RotateCcw, UserRoundCog, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
 import { PASSOS_INVENTARIO, PASSOS_PLANILHA, ROTULO_SITUACAO_CONTAGEM, situacaoDoAjuste, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import { ItemMenu } from "@/components/ui/menu-acoes";
+import { OutrasAcoes, RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { Bloco, Campo } from "@/components/financeiro/detalhe/painel-detalhe";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Stepper } from "@/components/ui/stepper";
 import { StatusPill } from "@/components/ui/status-pill";
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
+import { JanelaCancelar, JanelaTrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Linha {
@@ -99,12 +103,18 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
   const aprovarTudo = () => decidir({ aprovar: "todos" }, pendentes.length
     ? `${verbo} ${q1(pendentes.length, "diferença", "diferenças")}? O saldo é ajustado.`
     : "Concluir sem ajuste? Não há diferença a lançar.");
+  const [janela, setJanela] = useState<"cancelar" | "trocar" | null>(null);
   const botoes = () => (
     <>
-      <span className="mr-auto flex flex-wrap gap-2">
-        <CancelarContagem id={dados.id} numero={dados.numero} />
-        {aberta && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
-      </span>
+      <OutrasAcoes>
+        {(fechar) => (
+          <>
+            <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/estoque/contagens/${dados.id}/exportar`} download onClick={fechar} dados={{ "data-exportar-resumo": "" }}>Exportar planilha</ItemMenu>
+            {aberta && <ItemMenu id="trocar" icone={UserRoundCog} onClick={() => { fechar(); setJanela("trocar"); }} dados={{ "data-trocar-quem-conta": dados.id }}>Trocar quem conta</ItemMenu>}
+            {(aberta || emConferencia) && <ItemMenu id="cancelar" icone={X} onClick={() => { fechar(); setJanela("cancelar"); }} dados={{ "data-cancelar": dados.id }}>Cancelar inventário</ItemMenu>}
+          </>
+        )}
+      </OutrasAcoes>
       {aberta && souQuemConta && <Button type="button" variant="secondary" onClick={() => router.replace(`/estoque/contagens/${dados.id}/contar`)} data-voltar-quantidades><ArrowLeft className="w-4 h-4" aria-hidden /> Quantidades</Button>}
       {aberta && souQuemConta && <Button type="button" loading={enviando} disabled={!r.contados} onClick={() => void concluir()} data-concluir><Check className="w-4 h-4" aria-hidden /> Concluir inventário</Button>}
       {emConferencia && sel.length > 0 && !dados.planilha && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${q1(sel.length, "item", "itens")}?`)} data-recontar><RotateCcw className="w-4 h-4" aria-hidden /> Recontar ({sel.length})</Button>}
@@ -116,27 +126,24 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
     <div className="space-y-4 pb-4" data-conferencia data-situacao={dados.situacao}>
       {!tela && <Link href="/estoque/contagens" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Inventários</Link>}
       {(aberta || emConferencia) && <Stepper passos={dados.planilha ? PASSOS_PLANILHA : PASSOS_INVENTARIO} atual={dados.planilha ? 2 : aberta && !r.contados ? 2 : 3} rotulo="Etapas do inventário" className="max-w-xl" />}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          {!tela && <h1 className="page-title">{dados.nome ?? dados.numero}</h1>}
-          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-            <StatusPill tom={dados.situacao === "APROVADA" ? "ok" : dados.situacao === "CANCELADA" ? "previsto" : aberta ? "atencao" : "acento"} tamanho="sm">{ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</StatusPill>
-            <span>{dados.numero} · {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""}{dados.dataInventario ? ` · ${formatarData(dados.dataInventario)}` : ""}</span>
-          </p>
-          <p className="text-sm text-ink-muted">
-            {dados.planilha ? `Por planilha, importada por ${dados.responsavel}` : `Contagem de ${dados.responsavel}`}
-            {dados.abertaPor ? ` · criado por ${dados.abertaPor} em ${formatarData(dados.criadoEm)}` : ""}
-            {dados.aprovadaEm ? ` · concluído por ${dados.aprovadaPor ?? "—"} em ${formatarData(dados.aprovadaEm, "dd/MM/yyyy HH:mm")}` : ""}
-          </p>
-          {dados.observacao && <p className="text-sm text-ink-muted break-words">{dados.observacao}</p>}
-          {dados.canceladaEm && <p className="text-sm text-atrasado-texto" data-cancelada>Cancelado por {dados.canceladaPor ?? "—"} em {formatarData(dados.canceladaEm)}: {dados.cancelamentoMotivo}</p>}
-        </div>
-        <a href={`/api/estoque/contagens/${dados.id}/exportar`} download className="btn-secondary inline-flex items-center gap-1.5" data-exportar-resumo><FileSpreadsheet className="w-4 h-4" aria-hidden /> Exportar planilha</a>
-      </div>
+      {!tela && <h1 className="page-title">{dados.nome ?? dados.numero}</h1>}
+      <Bloco titulo="Informações do inventário">
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4" data-dados-inventario>
+          <Campo rotulo="Situação"><StatusPill tom={dados.situacao === "APROVADA" ? "ok" : dados.situacao === "CANCELADA" ? "previsto" : aberta ? "atencao" : "acento"} tamanho="sm">{ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</StatusPill></Campo>
+          <Campo rotulo="Número">{dados.numero}</Campo>
+          <Campo rotulo="Local">{dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""}</Campo>
+          <Campo rotulo="Data do inventário">{dados.dataInventario ? formatarData(dados.dataInventario) : "—"}</Campo>
+          <Campo rotulo={dados.planilha ? "Importado por planilha" : "Quem conta"}>{dados.responsavel}</Campo>
+          {dados.abertaPor && <Campo rotulo="Criado por">{dados.abertaPor} em {formatarData(dados.criadoEm)}</Campo>}
+          {dados.aprovadaEm && <Campo rotulo="Concluído por">{dados.aprovadaPor ?? "—"} em {formatarData(dados.aprovadaEm, "dd/MM/yyyy HH:mm")}</Campo>}
+          {dados.observacao && <Campo rotulo="Observação" className="col-span-2">{dados.observacao}</Campo>}
+        </dl>
+        {dados.canceladaEm && <p className="text-sm text-atrasado-texto" data-cancelada>Cancelado por {dados.canceladaPor ?? "—"} em {formatarData(dados.canceladaEm)}: {dados.cancelamentoMotivo}</p>}
+      </Bloco>
 
       {aberta && !souQuemConta && <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm" data-contando>Em contagem por {dados.responsavel}. O resumo fecha quando o inventário for concluído.</p>}
 
-      <div id="resumo" className="scroll-mt-20 grid grid-cols-2 sm:grid-cols-4 gap-2" data-resumo>
+      <div id="resumo" className="scroll-mt-20 grid grid-cols-2 sm:grid-cols-4 rounded-card border border-surface-border bg-surface-border gap-px overflow-hidden" data-resumo>
         <Numero rotulo="Contados" valor={`${r.contados}`} detalhe={r.naoContados ? `${r.naoContados} ${r.naoContados === 1 ? "não contado" : "não contados"}` : undefined} />
         <Numero rotulo="Sem diferença" valor={`${r.iguais}`} />
         <Numero rotulo="Sobras" valor={`${r.sobras}`} detalhe={formatarMoeda(r.valorSobra)} tom="ok" />
@@ -158,6 +165,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
         </p>
       )}
 
+      <PainelDaLista>
       <FaixaQuantidade rotuloAcessivel="Produtos do inventário" ativa={vista} onEscolher={(id) => setVista(id === vista ? "todos" : id as Vista)}
         partes={[
           { id: "todos", rotulo: "Todos", cor: "text-acento", q: partes.todos.length },
@@ -190,19 +198,18 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
         {!visiveis.length && <PrimeiraVez frase={vista === "diferencas" ? "Nenhuma diferença." : "Nenhum produto nesta aba."} data-vazio />}
         {rodape}
       </div>
+      </PainelDaLista>
 
-      {(emConferencia || aberta) && (
-        <RodapeTelaCheia fora={<div className="flex flex-wrap gap-2 justify-end">{botoes()}</div>}>
-          <div className="flex flex-wrap items-center gap-2 justify-end">{botoes()}</div>
-        </RodapeTelaCheia>
-      )}
+      <RodapeTelaCheia fora={<div className="flex flex-wrap gap-2 justify-end">{botoes()}</div>}><RodapeAcoes>{botoes()}</RodapeAcoes></RodapeTelaCheia>
+      {janela === "cancelar" && <JanelaCancelar id={dados.id} numero={dados.numero} onFechar={() => setJanela(null)} />}
+      {janela === "trocar" && <JanelaTrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} onFechar={() => setJanela(null)} />}
     </div>
   );
 }
 
 function Numero({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe?: string; tom?: "ok" | "atrasado" }) {
   return (
-    <div className="card px-3 py-2">
+    <div className="bg-white px-3 py-2 text-center">
       <p className="text-xs text-ink-muted">{rotulo}</p>
       <p className={cn("text-lg font-semibold tabular-nums", tom === "ok" && "text-ok-texto", tom === "atrasado" && "text-atrasado")}>{valor}</p>
       {detalhe && <p className="text-xs text-ink-muted tabular-nums">{detalhe}</p>}

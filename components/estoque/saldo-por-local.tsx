@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { Bloco } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Dica } from "@/components/ui/dica";
 import type { LocalDaEmpresa, SaldoNoLocal } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -12,11 +12,8 @@ export function SaldoPorLocal({ locais, saldos, unidade }: { locais: LocalDaEmpr
   const linhas = locais.filter((l) => l.tipo === "LOCAL" || de.has(l.id));
   if (linhas.length < 2) return null;
   return (
-    <div className="card p-4" data-saldo-por-local>
-      <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2">
-        <MapPin className="w-4 h-4 text-primary-600" aria-hidden /> Saldo por local
-        <Dica texto="A soma dos locais é o disponível do produto. No veículo sem contagem, vale só o que foi registrado nele." rotulo="Saldo por local" />
-      </p>
+    <Bloco titulo="Saldo por local" dados={{ "data-saldo-por-local": "" }} acao={
+        <Dica texto="A soma dos locais é o disponível do produto. No veículo sem contagem, vale só o que foi registrado nele." rotulo="Saldo por local" />}>
       <dl className="text-sm divide-y divide-surface-border">
         {linhas.map((l) => {
           const s = de.get(l.id), semContagem = s?.quantidade === null, q = semContagem ? s!.registrado || null : s?.quantidade ?? 0;
@@ -31,6 +28,6 @@ export function SaldoPorLocal({ locais, saldos, unidade }: { locais: LocalDaEmpr
           );
         })}
       </dl>
-    </div>
+    </Bloco>
   );
 }

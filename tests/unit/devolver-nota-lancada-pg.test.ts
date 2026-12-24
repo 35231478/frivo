@@ -90,7 +90,8 @@ describe.skipIf(!URL_PG)("devolver ao fornecedor a nota lançada (PostgreSQL rea
 
     const { default: NotaPage } = await import("@/app/(dashboard)/estoque/notas/[id]/page");
     const h = renderToStaticMarkup(await NotaPage({ params: Promise.resolve({ id: notaId }) }));
-    expect(h).toContain("data-devolver-nota");
+    // O Devolver ao fornecedor fica no rodapé da tela cheia, que é portal e não sai no HTML do servidor
+    expect(readFileSync("app/(dashboard)/estoque/notas/[id]/page.tsx", "utf8")).toMatch(/<RodapeAcoes>[\s\S]*<DevolverNota /);
     expect(h).toContain(`data-devolvido-nota="${v}"`);
     expect(h).toContain("3 entradas");
     expect(h).toContain("Devolução: −3");
