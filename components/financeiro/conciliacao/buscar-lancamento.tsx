@@ -17,7 +17,7 @@ import {
   DIAS_BUSCA, ehAberto, MSG_BOLETO_AO_CONCILIAR, situacaoDoCandidato, somarDias, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
 import { avisoForaDoPeriodo, avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
-import { contaDaRevisao, revisaoInicial, revisaoMexida, REVISAO_VAZIA, type CamposRevisao } from "@/lib/financeiro/conciliacao-revisar";
+import { aceitaTarifa, contaDaRevisao, formasDaDiferenca, revisaoInicial, revisaoMexida, REVISAO_VAZIA, type CamposRevisao } from "@/lib/financeiro/conciliacao-revisar";
 import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const br = (dia: string | null | undefined) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "—");
@@ -120,7 +120,9 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
     : outra(c) ? (entrada ? MSG_TRAZER.semReceber : MSG_TRAZER.semPagar) : null);
   const contasSel = contaDaRevisao(linha, escolhidos, revisoes);
   const deOutras = escolhidos.filter(outra).length;
-  const temAberta = escolhidos.some(ehAberto);
+  // Sem conta em aberto, dá para revisar quando a tarifa do banco fecha a diferença do que já foi recebido
+  const formas = lanca ? formasDaDiferenca(linha, escolhidos) : [];
+  const daParaRevisar = escolhidos.some(ehAberto) || formas.length > 0;
   const marcaveis = vistos.filter((c) => !motivo(c));
   const todosMarcados = marcaveis.length > 0 && marcaveis.every((c) => sel.has(c.chave));
   const alternar = (c: CandidatoFrivo) => {
@@ -145,7 +147,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
     if (!linha || !contasSel.fecha || enviando) return;
     setEnviando(true);
     try {
-      const mexidas = escolhidos.filter((c) => ehAberto(c) && revisaoMexida(revisoes[c.chave])).map((c) => ({ chave: c.chave, ...revisoes[c.chave] }));
+      const mexidas = escolhidos.filter((c) => (ehAberto(c) || aceitaTarifa(c)) && revisaoMexida(revisoes[c.chave])).map((c) => ({ chave: c.chave, ...revisoes[c.chave] }));
       const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chaves: escolhidos.map((c) => c.chave), ...(mexidas.length && { revisoes: mexidas }), ...(deOutras && { trazerDeOutraConta: true }) }),
@@ -196,7 +198,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         </dl>
         <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
           <Button variant="secondary" onClick={revisando ? () => setRevisando(false) : onFechar} data-buscar-voltar>{revisando ? "Voltar" : "Cancelar"}</Button>
-          {!revisando && <Button variant="outline" disabled={!temAberta} title={temAberta ? undefined : "Escolha uma conta em aberto."} data-abrir-revisar
+          {!revisando && <Button variant="outline" disabled={!daParaRevisar} title={daParaRevisar ? undefined : "Escolha uma conta em aberto."} data-abrir-revisar
             onClick={() => { setRevisoes((r) => (Object.keys(r).length ? r : revisaoInicial(linha, escolhidos))); setRevisando(true); }}>Revisar valores</Button>}
           <Button onClick={conciliar} loading={enviando} disabled={!contasSel.fecha} data-buscar-conciliar>Conciliar</Button>
         </div>
@@ -210,7 +212,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
       {deOutras > 0 && <p className="rounded-lg border border-atencao/40 bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" data-aviso-outra-conta>{avisoOutraConta(deOutras, conta.nome)}</p>}
 
       {revisando ? (
-        <RevisarValores entrada={entrada} escolhidos={escolhidos} revisoes={revisoes} dinheiro={contasSel.dinheiro} erros={contasSel.erros}
+        <RevisarValores entrada={entrada} formas={formas} falta={contaDaRevisao(linha, escolhidos, {}).diferenca} onForma={setRevisoes} escolhidos={escolhidos} revisoes={revisoes} dinheiro={contasSel.dinheiro} erros={contasSel.erros}
           onMudar={(chave, m) => setRevisoes((r) => ({ ...r, [chave]: { ...REVISAO_VAZIA, ...r[chave], ...m } }))} />
       ) : (
         <section className="rounded-card border border-surface-border bg-white">
