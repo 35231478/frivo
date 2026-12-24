@@ -4,6 +4,7 @@ import { consultasPara, contarVinculos, type ConsultaVinculo } from "@/lib/cadas
 import { impactoColaborador } from "@/lib/inativacao-server";
 import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server";
 import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
+import { desvincularNota, ErroConciliacao } from "@/lib/compras/conciliacao-server";
 import { desfazerRecebimentos, ErroRecebimento, recebimentosValendo } from "@/lib/compras/recebimento-server";
 import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -33,6 +34,8 @@ interface Def {
   antes?: (id: string, tx: Tx, ator: AtorExclusao) => Promise<unknown>;
   /** O que a exclusão desfaz junto, para a pergunta (null = nada) */
   leva?: (r: Linha, tx: Tx) => Promise<string | null>;
+  /** O que continua depois da exclusão, em frase pronta (null = nada a dizer) */
+  fica?: (r: Linha, tx: Tx) => Promise<string | null>;
 }
 
 const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
@@ -40,6 +43,10 @@ const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
 /** A compra tem recebimento sem NF valendo (nada disso muda se já foi devolvido) */
 const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
   recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
+
+/** As NF ligadas à compra: por item ou só apontando para ela */
+const notasDaCompra = (pedidoId: string, tx: Tx) =>
+  tx.notaCompra.findMany({ where: { OR: [{ pedidoCompraId: pedidoId }, { vinculosPedido: { some: { pedidoId } } }] }, orderBy: { numero: "asc" }, select: { id: true, numero: true } });
 
 const DEFS: Record<TipoExcluivel, Def> = {
   contrato: {
@@ -104,17 +111,31 @@ const DEFS: Record<TipoExcluivel, Def> = {
   },
   "regra-comissao": { modelo: "ComissaoRegra", tabela: "comissao_regras", nome: () => "" },
   "pedido-compra": {
-    modelo: "PedidoCompraInterno", tabela: "pedidos_compra_interno", nome: texto("numero"), partes: ["PedidoCompraEvento", "PedidoCompraItem", "PedidoCompraRecebimento", "PedidoCompraAnexo"],
-    extras: [{ modelo: "PedidoCompraEvento", where: (id) => ({ pedidoId: id, tipo: { startsWith: "ENVIADO" } }) }],
-    // Como no Conta Azul, a compra recebida sai com a entrada no estoque e as contas a pagar. Pela NF, a nota manda: desvincule antes
+    modelo: "PedidoCompraInterno", tabela: "pedidos_compra_interno", nome: texto("numero"), partes: ["PedidoCompraEvento", "PedidoCompraItem", "PedidoCompraRecebimento", "PedidoCompraAnexo", "PedidoCompraVinculo", "NotaCompra", "ContaPagar"],
+    extras: [
+      { modelo: "PedidoCompraEvento", where: (id) => ({ pedidoId: id, tipo: { startsWith: "ENVIADO" } }) },
+      // A conta da NF é da nota, e fica com ela; a lançada à mão para a compra segura a exclusão
+      { modelo: "ContaPagar", where: (id) => ({ pedidoCompraId: id, notaCompraId: null }) },
+    ],
+    // Como no Conta Azul, a compra recebida sai com a entrada no estoque e as contas a pagar. A recebida
+    // pela NF também sai: a nota é desvinculada e continua em Notas de compra, com a entrada e a conta dela
     trava: async (r, tx, ator) => {
       if (!["CONCLUIDO", "ENTREGUE", "PARCIAL"].includes(String(r.status))) return null;
-      if (!(await recebidaSemNf(r.id, tx))) return "Compra sem recebimento lançado. Reabra antes de excluir.";
+      if (!(await recebidaSemNf(r.id, tx)) && !(await notasDaCompra(r.id, tx)).length) return "Compra sem recebimento lançado. Reabra antes de excluir.";
       // Desfazer estoque e contas é de quem recebe a compra, e não de quem só pediu
       return pode(ator.permissoes as Permissoes, "compras", "gerenciar", ator.role) ? null : "Compra já recebida: a exclusão pede a permissão Compras › Gerenciar.";
     },
     leva: async (r, tx) => ((await recebidaSemNf(r.id, tx)) ? "a entrada no estoque e as contas a pagar" : null),
+    fica: async (r, tx) => {
+      const n = await notasDaCompra(r.id, tx);
+      return n.length ? `A NF ${n.map((x) => x.numero).join(", ")} continua em Notas de compra, com o estoque e a conta a pagar dela.` : null;
+    },
     antes: async (id, tx, ator) => {
+      for (const n of await notasDaCompra(id, tx)) {
+        if (await tx.pedidoCompraVinculo.count({ where: { notaId: n.id, pedidoId: id } })) await desvincularNota(tx, { empresaId: ator.empresaId, usuarioId: ator.id, notaId: n.id, pedidoId: id });
+      }
+      await tx.notaCompra.updateMany({ where: { empresaId: ator.empresaId, pedidoCompraId: id }, data: { pedidoCompraId: null } });
+      await tx.contaPagar.updateMany({ where: { empresaId: ator.empresaId, pedidoCompraId: id, notaCompraId: { not: null } }, data: { pedidoCompraId: null } });
       const numero = (await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { numero: true } })).numero;
       await desfazerRecebimentos(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída`, refaz: false });
     },
@@ -162,7 +183,8 @@ export async function previaExclusao(tipo: TipoExcluivel, id: string, ator: Ator
   if (ehFalha(r)) return r;
   const motivo = await motivoParaNao(tipo, r, prisma as unknown as Tx, ator);
   const leva = motivo ? null : await DEFS[tipo].leva?.(r, prisma as unknown as Tx);
-  return { ok: true, previa: { podeExcluir: !motivo, motivo, ...(leva && { leva }) } };
+  const fica = motivo ? null : await DEFS[tipo].fica?.(r, prisma as unknown as Tx);
+  return { ok: true, previa: { podeExcluir: !motivo, motivo, ...(leva && { leva }), ...(fica && { fica }) } };
 }
 
 export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: AtorExclusao): Promise<{ ok: true } | Falha> {
@@ -189,7 +211,7 @@ export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: Ato
     }, { timeout: 20_000 });
   } catch (e) {
     // A conta paga ou a devolução feita impedem desfazer: o motivo vem pronto
-    if (e instanceof ErroRecebimento || e instanceof ErroMesFechado) return { ok: false, status: e.status, erro: e.message };
+    if (e instanceof ErroRecebimento || e instanceof ErroConciliacao || e instanceof ErroMesFechado) return { ok: false, status: e.status, erro: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(e.code))
       return { ok: false, status: 409, erro: `Em uso. Para tirar da rotina, ${TIPOS_EXCLUIVEIS[tipo].saida}.` };
     throw e;
