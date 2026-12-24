@@ -43,11 +43,13 @@ interface EquipamentoDoPlano { id: string; rotulo: string }
  * plano. Lista com busca e filtros; quem tem "PMOC › Editar" registra, edita, resolve, reabre,
  * exclui e restaura. As ocorrências que estão valendo entram no documento do plano.
  */
-export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar }: {
+export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, situacaoInicial = "", aoMudar }: {
   pmocId: string;
   /** Os equipamentos AVAC do próprio plano (a ocorrência é de um deles ou geral da unidade) */
   equipamentos: EquipamentoDoPlano[];
   somenteLeitura: boolean;
+  /** Vindo dos números do Acompanhamento: a lista já abre filtrada */
+  situacaoInicial?: FiltroSituacao;
   /** Avisa o editor a cada mudança: quantas ainda não foram resolvidas (o número da aba) */
   aoMudar?: (pendentes: number) => void;
 }) {
@@ -58,7 +60,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
   const [gerando, setGerando] = useState<{ tipo: "orcamento" | "os"; ocorrencia: OcorrenciaPmoc } | null>(null);
   const [erro, setErro] = useState("");
   const [tentativa, setTentativa] = useState(0);
-  const [filtro, setFiltro] = useState<FiltroOcorrencias>(FILTRO_VAZIO);
+  const [filtro, setFiltro] = useState<FiltroOcorrencias>({ ...FILTRO_VAZIO, situacao: situacaoInicial });
   const [formulario, setFormulario] = useState<OcorrenciaPmoc | "nova" | null>(null);
   const [resolvendo, setResolvendo] = useState<OcorrenciaPmoc | null>(null);
   const [excluindo, setExcluindo] = useState<OcorrenciaPmoc | null>(null);

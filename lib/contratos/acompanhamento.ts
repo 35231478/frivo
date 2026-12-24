@@ -88,3 +88,7 @@ export function filtrarOsContrato<T extends { status: string; tipo: string | nul
   return oss.filter((o) => (f.situacao ? o.status === f.situacao : o.status !== "CANCELADA")
     && (!f.tipo || o.tipo === f.tipo) && (!f.prazo || o.prazo === f.prazo));
 }
+
+/** Ocorrências: da mais recente para a mais antiga pela data que a lista mostra; sem data, no alto (falta agendar) */
+export const maisRecentePrimeiro = (a: { data: string | null; numero: string }, b: { data: string | null; numero: string }) =>
+  (b.data ?? "9").localeCompare(a.data ?? "9") || b.numero.localeCompare(a.numero, "pt-BR", { numeric: true });

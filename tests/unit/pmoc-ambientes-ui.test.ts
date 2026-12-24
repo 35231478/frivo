@@ -74,7 +74,7 @@ describe("PMOC › aba Ambientes no editor", () => {
       equipamentos: EQUIPAMENTOS.map((e) => ({ id: `v${e.id}`, equipamento: { ...e, tipo: "AR_CONDICIONADO_SPLIT", ativo: true, unidadeId: "u1", unidade: { nome: "Matriz", clienteId: "c1" } } })),
     };
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(PmocEditor, { inicial: plano as any, abaInicial: "ambientes" }) }));
-    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba")).slice(1, 4)).toEqual(["equipamentos", "ambientes", "cronograma"]);
+    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba")).slice(2, 5)).toEqual(["equipamentos", "ambientes", "cronograma"]);
     expect($("[data-aba='ambientes']")!.getAttribute("aria-selected")).toBe("true");
     expect(texto($("[data-titulo-ambientes]"))).toBe("Ambientes climatizados (1)");
   });

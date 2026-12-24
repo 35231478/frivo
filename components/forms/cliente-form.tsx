@@ -1,7 +1,9 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState, useEffect, useRef } from "react";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,6 +19,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
 import { cnpjValido } from "@/lib/documento";
+import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
@@ -79,11 +82,6 @@ export interface FornecedorAvulsoForm { id: string; nome: string; documento: str
   inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
   cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
   contatos?: { id: string; nome: string; cargo: string | null; tipo: string; telefone: string | null; whatsapp: string | null; email: string | null; principal: boolean }[]; marcadores?: Marcador[] }
-/** O tipo de pessoa pelo documento gravado no fornecedor (11 dígitos: CPF; 14: CNPJ; outro texto: estrangeiro) */
-function tipoDoDocumento(doc: string | null): "FISICA" | "JURIDICA" | "ESTRANGEIRA" {
-  const d = (doc ?? "").replace(/\D/g, "");
-  return d.length === 11 ? "FISICA" : d.length === 14 || !doc?.trim() ? "JURIDICA" : "ESTRANGEIRA";
-}
 interface CadastroAchado { tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
 
@@ -217,6 +215,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
   const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
   const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) ? abaPedida : "geral");
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   // No formulário, ?aba= abre a seção pedida e rola até ela
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set([...SECOES_ABERTAS, ...(abaPedida ? [abaPedida] : [])]));
   const alternarSecao = (id: string) => setAbertas((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
@@ -433,12 +432,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [contatosAtivos, setContatosAtivos] = useState<{ id: string; nome: string }[]>(() =>
     (initialData?.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome })));
 
-  async function onSubmit(data: ClienteInput) {
-    if (!podeSalvar) return;
-    erros.limparTudo();
-    if (!erros.validar(validarConfigDinamica())) return;
-
-    const payload: any = {
+  // O que esta tela grava, montado sempre do mesmo jeito: ao abrir, é o `antes` (lib/ao-mesmo-tempo/cadastro)
+  const montarCadastro = (data: ClienteInput): any => ({
       ...data,
       ...nomesParaGravar(data.tipoPessoa, data, initialData),
       rg: data.tipoPessoa === "FISICA" ? data.rg : null,
@@ -460,7 +455,17 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       perfilCliente: perfis.cliente,
       ...(avulso ? { fornecedorId: avulso.id } : {}),
       pais: data.tipoPessoa === "ESTRANGEIRA" ? data.pais || null : null,
-    };
+  });
+  const aoAbrir = useRef<any>(null);
+  if (isEditing && !aoAbrir.current) aoAbrir.current = montarCadastro(getValues());
+
+  async function onSubmit(data: ClienteInput) {
+    if (!podeSalvar) return;
+    erros.limparTudo();
+    if (!erros.validar(validarConfigDinamica())) return;
+
+    const payload: any = montarCadastro(data);
+    if (isEditing) payload.antes = aoAbrir.current;
     if (!isEditing) {
       if (marcadores.length) payload.marcadorIds = marcadores.map((m) => m.id);
       payload.unidades = unidadesNovas.map(({ _tempId, ...u }) => u);
@@ -476,11 +481,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
     try {
       const url = isEditing ? `/api/clientes/${initialData!.id}` : "/api/clientes";
-      const enviar = () => fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      // Na edição, o que outra pessoa mudou no mesmo cadastro continua; o que as duas mudaram, pergunta
+      const enviar = () => gravarConferindoMudanca(url, payload, isEditing ? "PUT" : "POST");
       let res = await enviar();
       // Tirar uma etiqueta com conta em aberto: pergunta antes (o servidor não grava sem a confirmação)
       if (res.status === 409) {
@@ -532,6 +534,21 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       setAchado(j?.existente ?? null);
     } catch { /* sem rede: o salvar confere de novo */ }
   }
+  const montarFornecedor = (v: ClienteInput) => {
+    const { cpfCnpj, telefone, email, observacoes, codigo, rg, dataNascimento, celular, pais, inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado } = v;
+    const pj = !ehPessoaFisica(v.tipoPessoa);
+    return {
+      tipoPessoa: v.tipoPessoa, cpfCnpj: cpfCnpj ?? "", telefone, email, observacoes, codigo, rg: pj ? null : rg, dataNascimento, celular, pais,
+      inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado,
+      // No fornecedor, "nome" é o de exibição e a razão social tem a coluna dela
+      ...(pj ? { nome: v.nomeFantasia, razaoSocial: v.nome } : { nome: v.nome, razaoSocial: null }),
+    };
+  };
+  const fornecedorAoAbrir = useRef<ReturnType<typeof montarFornecedor> | null>(null);
+  if (avulso && !fornecedorAoAbrir.current) fornecedorAoAbrir.current = montarFornecedor(getValues());
+  const partesDoFornecedor = () => ({ contatos: contatosNovos.map(({ _tempId, ...c }) => c), marcadorIds: marcadores.map((m) => m.id) });
+  const partesAoAbrir = useRef<ReturnType<typeof partesDoFornecedor> | null>(null);
+  if (avulso && !partesAoAbrir.current) partesAoAbrir.current = partesDoFornecedor();
   async function salvarFornecedor() {
     if (!podeSalvar || enviandoFornecedor) return;
     erros.limparTudo();
@@ -539,17 +556,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     if (empresa && !(v.nomeFantasia ?? "").trim()) { erros.validar({ nomeFantasia: "Informe o nome fantasia." }); return; }
     setEnviandoFornecedor(true);
     try {
-      const { cpfCnpj, telefone, email, observacoes, codigo, rg, dataNascimento, celular, pais, inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado } = v;
-      const res = await fetch(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor", {
-        method: avulso ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tipoPessoa, cpfCnpj: cpfCnpj ?? "", telefone, email, observacoes, codigo, rg: empresa ? null : rg, dataNascimento, celular, pais,
-          inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado,
-          // No fornecedor, "nome" é o de exibição e a razão social tem a coluna dela
-          ...(empresa ? { nome: v.nomeFantasia, razaoSocial: v.nome } : { nome: v.nome, razaoSocial: null }),
-          contatos: contatosNovos.map(({ _tempId, ...c }) => c), marcadorIds: marcadores.map((m) => m.id),
-        }),
-      });
+      // A lista que a pessoa não mexeu não vai: o contato ou o marcador que outra pessoa pôs enquanto isso continua
+      const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
+      const mexidas = Object.fromEntries(Object.entries(partes).filter(([k, lista]) => JSON.stringify(lista) !== JSON.stringify(abertas?.[k as keyof typeof partes])));
+      const res = await gravarConferindoMudanca(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor",
+        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: fornecedorAoAbrir.current } : partes) }, avulso ? "PUT" : "POST");
       const r = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (r?.existente) setAchado(r.existente);
@@ -653,7 +664,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
         <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-clip" : undefined} data-uma-pagina={consulta ? undefined : ""}>
           {/* Abas: no celular rolam de lado (uma linha), sem quebrar em três */}
-          {consulta && <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
+          {consulta && <nav ref={faixaDeAbas} className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
             {ABAS.map((t) => {
               const ativa = aba === t.id;
               return (

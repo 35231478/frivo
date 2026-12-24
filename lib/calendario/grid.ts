@@ -80,6 +80,14 @@ const MES_LONGO = [
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];
 
+/** O mesmo período para o celular: a semana por extenso não cabe em 390 px ("27 dez – 2 jan 2027") */
+export function rotuloCurtoDoPeriodo(view: "mensal" | "semanal", dias: Date[], mes: number, ano: number): string {
+  if (view !== "semanal" || dias.length < 2) return rotuloDoPeriodo(view, dias, mes, ano);
+  const curto = (d: Date) => `${d.getUTCDate()} ${MES_LONGO[d.getUTCMonth()].slice(0, 3)}`;
+  const b = dias[dias.length - 1];
+  return `${curto(dias[0])} – ${curto(b)} ${b.getUTCFullYear()}`;
+}
+
 /**
  * O que o cabeçalho escreve: no mês, "Novembro 2026"; na semana, o intervalo dela — porque uma
  * semana atravessa o mês ("29 de novembro – 5 de dezembro de 2026") e o nome do mês sozinho

@@ -4,7 +4,7 @@
  *  - produto em seções que abrem e fecham (Informações do produto, Estoque…), com as quantidades só para leitura;
  *  - todos os campos do registro estão no formulário, uma vez só; o cadastro rápido continua com os campos principais;
  *  - centro de custo com Código, Situação e "Salvar e criar outro";
- *  - Dados da empresa: Buscar dados do CNPJ, fundação, regime só leitura, Cancelar desfaz e CNPJ travado com o motivo;
+ *  - Dados da empresa: Buscar dados do CNPJ, fundação, regime com Optante MEI, Cancelar desfaz e CNPJ travado com o motivo;
  *  - Novo usuário mostra o que o perfil libera, sem os módulos que a empresa desligou;
  *  - tabela de preço: regra em reais, com exemplo e corpo certos.
  */
@@ -114,16 +114,56 @@ describe("Dados da empresa", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ dataFundacao: "2010-05-20", nomeFantasia: "Clima" });
   });
 
+  it("Minha empresa vende: Produto mostra a inscrição estadual, Serviço a municipal; sem nenhum, não salva", async () => {
+    await abrir();
+    const vende = (k: string) => $(`[data-vende="${k}"]`);
+    expect(campo("Inscrição estadual")).toBeTruthy(); expect($("[data-inscricao-municipal]")).toBeTruthy();
+    await clicar(vende("vendeProduto"));
+    expect(txt(document.body)).not.toContain("Inscrição estadual"); expect($("[data-inscricao-municipal]")).toBeTruthy();
+    await clicar(vende("vendeServico"));
+    await clicar($("[data-salvar-empresa]"));
+    expect(txt(document.body)).toContain("Marque Produto, Serviço ou os dois."); expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await clicar(vende("vendeServico"));
+    await clicar($("[data-salvar-empresa]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ vendeProduto: false, vendeServico: true });
+  });
+
   it("consulta que falha avisa no CNPJ e não apaga nada", async () => {
     respostas["GET /api/cnpj/11222333000181"] = { status: 404, corpo: { erro: "CNPJ não encontrado." } };
     await abrir(); await clicar($("[data-buscar-cnpj]"));
     expect(txt(document.body)).toContain("CNPJ não encontrado."); expect(campo("Razão social")!.value).toBe("Clima Fictício Ltda");
   });
 
-  it("com nota autorizada o CNPJ fica só leitura com o motivo; o regime só se muda em Dados fiscais", async () => {
+  it("com nota autorizada o CNPJ fica só leitura com o motivo", async () => {
     await abrir({ cnpjTravado: true });
     expect(campo("CNPJ")!.disabled).toBe(true); expect($("[data-cnpj-travado]")).toBeTruthy();
-    expect(txt($("[data-regime-tributario]"))).toMatch(/Simples.*Editar em Dados fiscais/);
+  });
+
+  it("303: regime e Optante MEI na mesma tela; só vai no Salvar quando mudou", async () => {
+    await abrir();
+    const lista = () => $<HTMLSelectElement>("[data-regime-tributario] select")!, mei = () => $<HTMLInputElement>("[data-optante-mei]")!;
+    const enviado = () => chamadas.filter((c) => c.metodo === "PUT").at(-1)!.corpo;
+    expect([lista().value, mei().checked, [...lista().options].map((o) => o.value)]).toEqual(["SIMPLES_NACIONAL", false, ["SIMPLES_NACIONAL", "LUCRO_PRESUMIDO", "LUCRO_REAL"]]);
+    await clicar($("[data-salvar-empresa]"));
+    expect(enviado()).not.toHaveProperty("regimeTributario");
+    // O MEI é do Simples: a lista continua em Simples Nacional e o que se grava é o mesmo valor dos Dados fiscais
+    await clicar(mei());
+    expect([lista().value, mei().checked]).toEqual(["SIMPLES_NACIONAL", true]);
+    await clicar($("[data-salvar-empresa]"));
+    expect(enviado().regimeTributario).toBe("MEI");
+    await act(async () => { lista().value = "LUCRO_REAL"; lista().dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([lista().value, mei().checked, mei().disabled]).toEqual(["LUCRO_REAL", false, true]);
+    await clicar($("[data-cancelar-empresa]"));
+    expect([lista().value, mei().checked]).toEqual(["SIMPLES_NACIONAL", false]);
+  });
+
+  it("303: sem Financeiro › Fiscal ou com o módulo NFS-e desligado, o regime é só leitura", async () => {
+    await abrir({ regimeTributario: "MEI" }, montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }));
+    expect([$("[data-optante-mei]"), txt($("[data-regime-tributario]"))]).toEqual([null, "MEI (Microempreendedor Individual)"]);
+    const [{ ConfiguracoesClient }, { ModulosProvider }] = await Promise.all([import("@/components/forms/configuracoes-client"), import("@/components/providers/modulos-provider")]);
+    await act(async () => root.unmount()); caixa.remove();
+    await montar(createElement(ModulosProvider, { desligados: ["fiscal"], children: createElement(ConfiguracoesClient as any, { empresa: EMP, configuracao: {}, parte: "empresa", regimeTributario: "SIMPLES_NACIONAL" }) } as any));
+    expect([$("[data-optante-mei]"), txt($("[data-regime-tributario]"))]).toEqual([null, "Simples Nacional"]);
   });
 
   it("sem o Fiscal, Buscar dados não mexe no CNAE", async () => {

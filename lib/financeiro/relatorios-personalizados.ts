@@ -114,16 +114,15 @@ export function urlDoRelatorio(url: string, relatorio: Pick<Relatorio, "href">):
   }
 }
 
-/** O personalizado aberto na tela do montador */
+/** O personalizado aberto na tela */
 export interface PersonalizadoAberto { id: string; nome: string; periodoAtual: boolean; podeAlterar: boolean }
 /** O id de um personalizado nos Favoritos e no Agendador, onde ele divide a lista com os relatórios prontos */
 const PREFIXO = "personalizado:";
 export const chavePersonalizado = (id: string) => `${PREFIXO}${id}`;
 export const idDoPersonalizado = (id: string): string | null => (id.startsWith(PREFIXO) && /^[\w-]{1,60}$/.test(id.slice(PREFIXO.length)) ? id.slice(PREFIXO.length) : null);
 
-/** O endereço de um personalizado na lista. Só a tela do montador sabe mostrar o nome e gravar a edição */
-export const hrefDoPersonalizado = (url: string, id: string): string =>
-  (url.split("?")[0] === URL_MONTADO ? `${url}${url.includes("?") ? "&" : "?"}personalizado=${id}` : url);
+/** O endereço de um personalizado na lista: a tela mostra o nome e o Editar grava nele */
+export const hrefDoPersonalizado = (url: string, id: string): string => `${url}${url.includes("?") ? "&" : "?"}personalizado=${id}`;
 
 /** Quem pode editar o nome, trocar os filtros ou excluir: quem criou e o administrador */
 export const podeAlterarPersonalizado = (r: { criadoPorId: string | null }, u: { id: string; role?: string | null }) =>
@@ -142,7 +141,7 @@ export const schemaAlterarPersonalizado = z.object({
 /** Uma linha da aba Personalizados (o que a tela recebe do servidor) */
 export interface LinhaPersonalizado {
   id: string; nome: string; url: string; periodoAtual: boolean;
-  /** O endereço que a lista abre: o relatório montado leva o personalizado, para a tela mostrar o nome e deixar editar */
+  /** O endereço que a lista abre: leva o personalizado, para a tela mostrar o nome e deixar editar */
   href: string;
   relatorioId: string; relatorioNome: string; grupo: string; resumo: string;
   criadoPor: string | null; atualizadoEm: string; podeAlterar: boolean;

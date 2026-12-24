@@ -16,7 +16,7 @@ async function medicaoDaEmpresa(empresaId: string, medicaoId: string) {
 }
 
 export async function lerRascunho(empresaId: string, medicaoId: string): Promise<Rascunho | null> {
-  const r = await prisma.nfseRascunho.findFirst({ where: { medicaoId, empresaId }, select: { discriminacoes: true, emails: true, atualizadoEm: true, atualizadoPorId: true } });
+  const r = await prisma.nfseRascunho.findFirst({ where: { medicaoId, empresaId, excluidaEm: null }, select: { discriminacoes: true, emails: true, atualizadoEm: true, atualizadoPorId: true } });
   if (!r) return null;
   const por = r.atualizadoPorId
     ? (await prisma.usuario.findFirst({ where: { id: r.atualizadoPorId, empresaId }, select: { nome: true } }))?.nome ?? null
@@ -38,7 +38,8 @@ export async function salvarRascunho(ator: { id: string; empresaId: string }, me
   await prisma.nfseRascunho.upsert({
     where: { medicaoId },
     create: { empresaId: ator.empresaId, medicaoId, discriminacoes: dados, emails, atualizadoPorId: ator.id },
-    update: { discriminacoes: dados, emails, atualizadoPorId: ator.id },
+    // Salvar de novo pela fatura traz a nota excluída de volta para a lista
+    update: { discriminacoes: dados, emails, atualizadoPorId: ator.id, excluidaEm: null, excluidaPorId: null },
   });
   return lerRascunho(ator.empresaId, medicaoId);
 }
@@ -46,5 +47,5 @@ export async function salvarRascunho(ator: { id: string; empresaId: string }, me
 /** Apaga só o rascunho desta medição, nesta empresa (a nota e a medição não mudam) */
 export async function descartarRascunho(empresaId: string, medicaoId: string) {
   await medicaoDaEmpresa(empresaId, medicaoId);
-  await prisma.nfseRascunho.deleteMany({ where: { medicaoId, empresaId } });
+  await prisma.nfseRascunho.deleteMany({ where: { medicaoId, empresaId, excluidaEm: null } });
 }

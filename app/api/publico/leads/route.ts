@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { segredoConfere } from "@/lib/cron/segredo";
+import { lerJsonLimitado } from "@/lib/publico/corpo-limitado";
 import { criarLeadDoSite } from "@/lib/leads/criar-lead-site";
 
 /**
@@ -12,6 +14,9 @@ import { criarLeadDoSite } from "@/lib/leads/criar-lead-site";
  */
 export const runtime = "nodejs";
 
+/** O pedido da calculadora tem poucos KB */
+const MAX_CORPO_LEAD = 256 * 1024;
+
 export async function POST(req: Request) {
   const tokenEsperado = process.env.SITE_API_TOKEN;
   if (!tokenEsperado) {
@@ -19,16 +24,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: "Serviço indisponível." }, { status: 503 });
   }
   const tokenRecebido = req.headers.get("x-site-token");
-  if (!tokenRecebido || tokenRecebido !== tokenEsperado) {
+  if (!segredoConfere(tokenRecebido, tokenEsperado)) {
     return NextResponse.json({ success: false, error: "Não autorizado." }, { status: 401 });
   }
 
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ success: false, error: "Requisição inválida." }, { status: 400 });
+  const corpo = await lerJsonLimitado(req, MAX_CORPO_LEAD);
+  if (!corpo.ok) {
+    return corpo.grande
+      ? NextResponse.json({ success: false, error: "Pedido grande demais." }, { status: 413 })
+      : NextResponse.json({ success: false, error: "Requisição inválida." }, { status: 400 });
   }
+  const raw = corpo.json;
 
   try {
     const r = await criarLeadDoSite(raw, "Calculadora de BTU do site");

@@ -144,29 +144,25 @@ const DICA_SITUACAO: Record<ModoVenda, string> = {
 };
 
 /**
- * O tipo da venda e a situação: as duas primeiras células das Informações. No Novo contrato são as mesmas; lá, Aprovada
- * é o próprio contrato e Em andamento volta para a proposta.
+ * O tipo da venda e a situação: as duas primeiras células das Informações. O Novo contrato só mostra o tipo (como no
+ * Conta Azul, linha 397): ele nasce ativo, sem perguntar a situação.
  */
-export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false, soContrato }: {
+function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false }: {
   venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean; podeVender: boolean; podeContrato: boolean;
   /** O contrato nasce direto em Contratos (só Contratos › Criar), sem passar pela aprovação de um orçamento */
   contratoDireto?: boolean;
-  /** Só o contrato: não há proposta para escolher, a situação não aparece */
-  soContrato?: string;
 }) {
   const podeAprovar = podeAprovarNoTipo(modo, { podeVender, podeContrato, contratoDireto });
   const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? ` Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <>
-      <div className="sm:col-span-2" data-meia-linha><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
-      {!soContrato && (
-        <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
-          <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
-            <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
-            <option value="EM_ANDAMENTO">Em andamento</option>
-          </Select>
-        </FormField>
-      )}
+      <div className="sm:col-span-2" data-meia-linha><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} /></div>
+      <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
+        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
+          <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
+          <option value="EM_ANDAMENTO">Em andamento</option>
+        </Select>
+      </FormField>
     </>
   );
 }

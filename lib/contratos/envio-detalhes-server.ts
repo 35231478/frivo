@@ -9,6 +9,8 @@
  * Só com os módulos Financeiro e Contratos ligados (a mesma regra da rotina de faturamento).
  */
 import { prisma } from "@/lib/prisma";
+import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { soAtivas } from "@/lib/rotinas/servidor";
 import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarLembreteVencimento } from "@/lib/email";
@@ -52,24 +54,28 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string 
     // A trava dura até o e-mail ficar registrado: a rodada que chega junto não manda outro
     const r = await prisma.$transaction(async (tx) => {
       const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`detalhes-contrato:${ct.id}`})) AS livre`;
-      return livre ? enviarDoContrato(ct) : "jaEnviados" as const;
+      return livre ? enviarDoContrato(ct, agora) : "jaEnviados" as const;
     }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[contratos] detalhes da cobrança", ct.id, e); return "falhas" as const; });
     resumo[r]++;
   }
   return resumo;
 }
 
-async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }): Promise<Exclude<keyof ResumoDetalhes, "contratos">> {
+async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }, agora: Date): Promise<Exclude<keyof ResumoDetalhes, "contratos">> {
   // A cobrança em aberto do contrato (a parcela, não o lançamento parcelado) que vence primeiro
   const conta = await prisma.contaReceber.findFirst({
     where: { empresaId: ct.empresaId, excluidaEm: null, status: ABERTA, OR: [{ contratoId: ct.id }, { lancamento: { contratoId: ct.id } }] },
     orderBy: [{ dataVencimento: "asc" }, { parcelaNumero: "asc" }, { criadoEm: "asc" }],
-    select: { id: true, boletoStatus: true, atualizadoEm: true },
+    select: { id: true, boletoStatus: true, atualizadoEm: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } } },
   });
   // Em atraso, só a cobrança que já estava assim no dia: a liberada depois não teria saído nele
   if (!conta || (ct.ateODia && conta.atualizadoEm >= ct.ateODia)) return "semCobranca";
+  // O depósito de mesmo valor já está no extrato, sem conciliar: o cliente pode ter pago
+  if (conta.cliente && conta.dataVencimento && (await emConciliacao(ct.empresaId, [parcelaCobrada({ ...conta, cliente: conta.cliente }, saldoDaConta(conta))], agora)).size) return "semCobranca";
+  // Sem boleto, os detalhes são o mesmo lembrete da régua: o que saiu ontem ou anteontem já disse
+  const desde = conta.boletoStatus === "EMITIDO" ? ct.inicio : new Date(ct.inicio.getTime() - 2 * 86_400_000);
   const ja = await prisma.emailLog.findFirst({
-    where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", status: "ENVIADO", enviadoEm: { gte: ct.inicio } },
+    where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", status: "ENVIADO", enviadoEm: { gte: desde } },
     select: { id: true },
   });
   if (ja) return "jaEnviados";
