@@ -86,6 +86,17 @@ describe("Nova venda só para quem aprova: a venda já nasce aprovada", () => {
     expect(rotulos()).toEqual(["Novo orçamento"]);
     expect($("[data-nova-venda]")).toBeNull();
   });
+  it("no celular, onde os botões entram em Mais ações: a venda também só para quem aprova", async () => {
+    const menu = async () => {
+      await act(async () => { $(".md\\:hidden [data-mais-acoes], [data-mais-acoes]")!.click(); });
+      return $$("[role=menuitem]").map((m) => m.textContent?.trim());
+    };
+    await montar([], { podeVender: false });
+    expect((await menu()).some((r) => /Nova venda/.test(r ?? ""))).toBe(false);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar([], { podeVender: true });
+    expect(await menu()).toEqual(expect.arrayContaining(["Nova venda de serviço", "Novo orçamento"]));
+  });
   it("sem Criar: nenhum botão", async () => {
     await montar([], { podeCriar: false, podeVender: false });
     expect(rotulos()).toEqual([]);
