@@ -76,7 +76,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
-      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Faturar o mês", "Multa e juros", "Régua de cobrança", "Integrações bancárias", "Dados fiscais (NFS-e)", "Despesas de campo e reembolso"]], // C2: Régua de cobrança
+      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Faturar o mês", "Aprovar pagamento", "Multa e juros", "Régua de cobrança", "Integrações bancárias", "Dados fiscais (NFS-e)", "Despesas de campo e reembolso"]], // C2: Régua de cobrança
     ]);
     expect(sub("clientes")).toEqual([["", false, ["Cadastro de clientes", "Portal do cliente", "E-mails automáticos", "Modelos de e-mail", "WhatsApp", "QR Code"]]]);
   });

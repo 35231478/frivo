@@ -13,7 +13,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, aberto sobre a master |
 | AT | 29 | `claude/soma-at` | `bfc8f6e5c` | sem PR até o AS entrar |
-| AU | 28 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
+| AU | 29 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
 
 - **AS, AT e AU:** cada ramo já contém os anteriores.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -66,7 +66,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AU
 
-- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312 e #2313.
+- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313 e #2314.
 - **Fora até novo aviso:** #2296 (assumir visita), que espera dois ajustes de tela. O SQL dele já foi aplicado.
 - **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
   - Antes de cada lembrete, nesta ordem: quem parou de receber, a consulta do boleto no banco e a reserva do envio.
@@ -77,6 +77,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Aprovar pagamento (#2287):** só dois pontos do código gravam pagamento, e os dois passam pela trava. O aviso de conta já paga segue com "Atualize a página".
 - **Conciliação em lote (#2304 com #2253):** a linha com devolução e a que parece conta paga com juros ficam de fora, cada uma com o seu aviso.
 - **Perfis prontos (#2294):** a permissão Ver o mapa convive com o dia no Mapa, e o Supervisor segue aprovando despesa de campo.
+- **Robô de regressão (#2314):** `npm run regressao` depois da compilação do pacote. As cenas do local aberto e das colunas de Histórico de viagens seguem a tela de hoje.
 - **Modelos de e-mail (#2307):** o texto de fábrica novo vale para a cópia nunca editada, e os modelos de acesso continuam sempre ativos.
 - **Olhar primeiro:**
   - Contas a pagar com a exigência ligada: aprovar, recusar, pagar em lote e conciliar;
