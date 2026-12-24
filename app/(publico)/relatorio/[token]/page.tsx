@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-server";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
@@ -65,13 +66,13 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
       <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
           {aprovado && (
-            <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
+            <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <p className="font-bold">Relatório aprovado.</p>
                 <p className="text-sm">Aprovado por {relatorio.assinadoPor} em {formatarData(relatorio.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}.</p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
           {reprovado && (
             <div className="bg-atrasado-claro border-2 border-atrasado/40 text-atrasado-texto rounded-card px-5 py-4 flex items-center gap-3">

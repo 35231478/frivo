@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, FileText } from "lucide-react";
 import { AssinarPlanos } from "@/components/public/assinar-planos";
 import { LinkVencido } from "@/components/public/link-vencido";
@@ -31,10 +32,10 @@ export default async function AssinaturaDosPlanosPage({ params }: { params: Prom
             <p className="text-sm text-ink-muted">{p.clienteNome} · Contrato {p.contratoNumero}</p>
           </div>
           {p.assinado && (
-            <div className="flex items-center gap-3 rounded-card border border-ok/30 bg-ok-claro px-5 py-4 text-ok-texto" data-planos-ja-assinados>
+            <ResultadoDaResposta className="flex items-center gap-3 rounded-card border border-ok/30 bg-ok-claro px-5 py-4 text-ok-texto" data-planos-ja-assinados>
               <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden />
               <p className="font-bold">Assinado por {p.assinado.nome} em {formatarDataHora(p.assinado.em)}.</p>
-            </div>
+            </ResultadoDaResposta>
           )}
           <ul className="divide-y divide-surface-border rounded-card border border-surface-border bg-white shadow-card" data-planos-para-assinar={p.planos.length}>
             {p.planos.map((x) => (

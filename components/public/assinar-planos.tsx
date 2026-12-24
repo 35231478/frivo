@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { Eraser, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { cpfValido } from "@/lib/documento";
+import { MSG_PLANOS_ATUALIZADOS, MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 /** "52998224725" → "529.982.247-25", enquanto digita */
@@ -20,18 +21,19 @@ function mascararCpf(v: string): string {
 
 /** A assinatura do cliente em todos os planos da página (nome, CPF e desenho). `versao`: só vale para o que está na tela */
 export function AssinarPlanos({ token, versao, planos }: { token: string; versao: string; planos: number }) {
-  const router = useRouter();
+  const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
   const ocupado = useRef(false);
 
   async function assinar() {
-    if (ocupado.current) return;
+    if (ocupado.current || atualizando) return;
     const faltam: Record<string, string> = {};
     if (nome.trim().length < 3) faltam.nome = "Informe o nome completo.";
     if (!cpfValido(cpf)) faltam.cpf = "Informe um CPF válido.";
@@ -44,9 +46,17 @@ export function AssinarPlanos({ token, versao, planos }: { token: string; versao
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: quadro.current.getCanvas().toDataURL("image/png"), versao }),
       });
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível registrar a assinatura. Tente de novo."); return; }
-      router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setEnviando(false); }
+      if (!r.ok) {
+        const e = await r.json().catch(() => ({}));
+        if (e.planosMudaram) { // a lista nova entra na tela; o desenho valia para a de antes
+          quadro.current?.clear(); setErro(MSG_PLANOS_ATUALIZADOS); atualizar(); return;
+        }
+        if (foiRespondido(e)) mostrarResultado(); // assinado em outra aba, ou a resposta de antes se perdeu
+        setErro(e.erro ?? "Não foi possível registrar a assinatura. Tente de novo.");
+        return;
+      }
+      mostrarResultado();
+    } catch { setErro(MSG_SEM_CONEXAO); } finally { ocupado.current = false; setEnviando(false); }
   }
 
   return (
@@ -59,7 +69,7 @@ export function AssinarPlanos({ token, versao, planos }: { token: string; versao
       <div>
         <div className="mb-1 flex items-center justify-between">
           <span className="text-sm font-medium text-ink">Assinatura <span className="text-atrasado">*</span></span>
-          <button type="button" onClick={() => quadro.current?.clear()} className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-primary-600"><Eraser className="h-3 w-3" aria-hidden /> Limpar</button>
+          <button type="button" onClick={() => quadro.current?.clear()} className="-my-2 -mr-2 inline-flex min-h-[44px] items-center gap-1 px-2 text-sm text-ink-muted hover:text-primary-600"><Eraser className="h-3 w-3" aria-hidden /> Limpar</button>
         </div>
         <div className="touch-none overflow-hidden rounded-lg border-2 border-dashed border-surface-border bg-white">
           <SignatureCanvas ref={quadro} clearOnResize={false} penColor={neutro.texto} canvasProps={{ className: "h-40 w-full bg-white", "aria-label": "Quadro da assinatura" }} />

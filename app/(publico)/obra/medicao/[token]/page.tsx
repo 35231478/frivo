@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, Download } from "lucide-react";
 import { carregarBoletim } from "@/lib/projetos/medicao-aprovacao-server";
 import { prisma } from "@/lib/prisma";
@@ -82,9 +83,9 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
           {b.aprovacao && (
-            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovada>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovada>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Aprovada por {b.aprovacao.nome} em {formatarData(b.aprovacao.em, "dd/MM/yyyy 'às' HH:mm")}.
-            </p>
+            </ResultadoDaResposta>
           )}
           {b.situacao === "RASCUNHO" && (
             <p className="bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>Medição em revisão pela empresa.</p>

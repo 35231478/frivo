@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { carregarTermo } from "@/lib/projetos/entrega-server";
 import { textoGarantiaDoTermo, tokenTermoValido } from "@/lib/projetos/entrega";
@@ -54,9 +55,9 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
           {t.assinatura && (
-            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-assinado>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-assinado>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Assinado por {t.assinatura.nome}{t.assinatura.assinadoEm ? ` em ${formatarData(t.assinatura.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}` : ""}.
-            </p>
+            </ResultadoDaResposta>
           )}
           {t.emRevisao && (
             <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>

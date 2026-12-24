@@ -1,16 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { CheckCircle2, Eraser, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { exportarAssinatura, useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { MSG_ASSINATURA, MSG_MOTIVO_RECUSA, MSG_NOME_APROVACAO } from "@/lib/projetos/medicao";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 /** O-6: o mesmo bloco responde o aditivo do contrato (outra rota e outros textos) */
@@ -25,14 +26,15 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo, documento:
     api: `/api/publico/obras/medicoes/${token}`, tituloAprovar: `Aprovar a ${titulo.toLowerCase()}`, tituloRecusar: `Recusar a ${titulo.toLowerCase()}`,
     botaoAprovar: "Aprovar medição", botaoRecusar: "Recusar medição",
   };
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
   const [modo, setModo] = useState<"aprovar" | "recusar">("aprovar");
   const [nome, setNome] = useState("");
   const [documento, setDocumento] = useState("");
   const [motivo, setMotivo] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
   const erros = useErrosDoFormulario();
 
   async function enviar() {
@@ -49,9 +51,9 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo, documento:
     try {
       const res = await fetch(`${textos.api}/${modo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível registrar a resposta."); return; }
-      router.refresh();
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
+      if (!res.ok) { if (res.status === 409) mostrarResultado(); erros.erroDaApi(d ?? {}, "Não foi possível registrar a resposta."); return; }
+      mostrarResultado();
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
 
   return (
