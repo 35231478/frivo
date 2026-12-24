@@ -74,6 +74,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Assinatura | traçar, 5 estrelas, aceite | ok | |
 | Relatório do cliente | resumo, equipamentos, Atenção, fotos antes/depois, aceite | ok | |
 | Relatório do cliente | prévia do link (WhatsApp) | ok | título e site com o nome da empresa, sem a marca Frivo |
+| Escritório: OS | aparelho desinstalado ainda ativo | corrigido | aviso na OS com "Inativar" em um toque e "Desfazer"; sai do ativo e do PMOC. Nunca sai sozinho |
 | Concluída | "Concluída às 09:10", Reabrir, Próxima parada | ok | |
 | Sem sinal | Cheguei e fotos ficam no aparelho; o sinal volta e sobe | ok | "Sem sinal (1)" → "Sincronizado" |
 | Sessão vencida | gravação no aparelho, entrar de novo | ok | "Entre de novo. Sessão expirada. Nada foi perdido."; a foto subiu depois de entrar |
