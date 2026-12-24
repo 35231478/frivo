@@ -177,7 +177,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
-          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (a tela dela, pela competência, no
                 mês da tela, com os dois lados) e a página dos relatórios */}
@@ -190,7 +190,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           </MenuAcoes>
           {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
           {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
-            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+            <MenuAcoes rotulo="Importar" semIcones largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>

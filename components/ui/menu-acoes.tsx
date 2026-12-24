@@ -27,7 +27,7 @@ export function AcoesComBotao({ children }: { children: React.ReactNode }) {
  * O menu da linha nas telas que seguem o Conta Azul: os itens sem ícone e todos na mesma cor (diferenças 22). Vale para
  * o menu dentro de `<AcoesComBotao>` e para o que pede `semIcones` (o ⋮ dos cartões do celular, com as mesmas ações).
  */
-const ContextoItemSimples = createContext(false);
+export const ContextoItemSimples = createContext(false);
 const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-surface-border bg-white text-xs font-semibold",
   "text-primary-700 hover:border-primary-300 hover:bg-primary-50 whitespace-nowrap");
 

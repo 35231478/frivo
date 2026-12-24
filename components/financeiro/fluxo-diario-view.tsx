@@ -89,7 +89,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       <CabecalhoRelatorio id="fluxo-diario" icone={<TrendingUp className="w-5 h-5 text-ink-muted" />} titulo="Fluxo de caixa diário"
         acoes={(
           <>
-        <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
+        <MenuAcoes rotulo="Acessar relatório avançado" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
           gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
           {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
         </MenuAcoes>

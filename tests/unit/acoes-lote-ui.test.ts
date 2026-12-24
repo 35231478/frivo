@@ -131,7 +131,13 @@ describe("Contas a Receber", () => {
   it("seleção em cima da tabela: 'N registros selecionados', menu 'Ações em lote' com as 7 ações do Conta Azul, na ordem; limpar volta a 0", async () => {
     await telaCR();
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
-    expect($<HTMLButtonElement>("[data-barra-selecao] [data-acoes-lote]")!.disabled).toBe(true);
+    // Sem nada marcado o menu abre com todos os itens apagados e o motivo, como no Conta Azul
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("aria-disabled"))).toEqual(Array(11).fill("true"));
+    expect($("[data-menu-lote] [data-acao-lote=editar]")!.getAttribute("title")).toBe("Selecione as contas.");
+    await clicar($("[data-menu-lote] [data-acao-lote=baixar]"));
+    expect($("[data-form-lote]")).toBeNull();
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
     await marcar("[data-tabela-receber]", ["cr1", "cr2"]);
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registros selecionados");
     expect($("[data-menu-lote]")).toBeNull();

@@ -744,7 +744,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
         <>
           <Button variant="secondary" onClick={sair} disabled={salvando} data-voltar-editar>Voltar</Button>
           <div className="flex items-center justify-end gap-2 min-w-0">
-            <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
+            <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
               gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
               {(f) => (
                 <ItemMenu icone={CheckCircle2} onClick={() => { f(); void salvar(true); }} desabilitado={!!naoReceber || salvando} motivo={naoReceber === "fechada" ? "Esta conta não tem o que receber." : naoReceber} id="salvar-informar">
