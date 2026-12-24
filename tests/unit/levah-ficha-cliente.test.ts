@@ -156,6 +156,11 @@ describe("cabeçalho: o botão único \"Novo ▾\"", () => {
     expect(itensDoNovo("c1", true, so("documentos.enviar")).map((i) => i.id)).toEqual(["documentacao"]);
     expect(itensDoNovo("c1", true, so("ordens.editar", "contratos.visualizar"))).toEqual([]);
   });
+  it("reclamação (24/12): só com as Pendências técnicas ligadas e para quem trata reclamação", () => {
+    expect(itensDoNovo("c1", true, so("ocorrencias.tratarReclamacao"), true)).toEqual([{ id: "reclamacao", rotulo: "Reclamação do cliente", href: "/ocorrencias?registrar=reclamacao&clienteId=c1" }]);
+    expect(itensDoNovo("c1", true, so("ocorrencias.tratarReclamacao"), false)).toEqual([]);
+    expect(itensDoNovo("c1", true, so("ordens.criar", "ocorrencias.tratarParado"), true).map((i) => i.id)).toEqual(["os"]);
+  });
   it("cliente inativo: nada a criar (sem botão)", () => {
     expect(itensDoNovo("c1", false, () => true)).toEqual([]);
   });

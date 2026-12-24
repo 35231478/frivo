@@ -21,6 +21,7 @@ import {
   CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
   nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
+import { descontoDoCombinado, instrucoesDoCombinado } from "@/lib/bancos/itau-combinado";
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
 
 /** Sem resposta e sem aparecer na consulta: o que conferir antes de tentar de novo (a nova tentativa leva outro número) */
@@ -28,6 +29,7 @@ const PODE_TER_SAIDO = "Antes de emitir de novo, confira no Itaú se saiu o bole
 export const textoPodeTerSaido = (nossoNumero: string) => `${PODE_TER_SAIDO} ${nossoNumero}.`;
 /** O erro pede essa conferência: nenhuma rotina emite de novo sozinha */
 export const boletoItauPodeTerSaido = (erro: string | null | undefined) => !!erro?.includes(PODE_TER_SAIDO);
+export const TEXTO_SEM_CODIGOS_ITAU = "O Itaú ainda não informou o código de barras deste boleto: tente de novo em alguns minutos.";
 export const TEXTO_ITAU_DESLIGADO = "Integração com o Itaú não está configurada/ativa.";
 
 async function configLigada(empresaId: string) {
@@ -84,6 +86,15 @@ async function instrucao(empresaId: string, boletoId: string, caminho: string, b
   const r = await requisicaoItau(config, HOSTS_ITAU.emissao, `/cash_management/v2/boletos/${boletoId}/${caminho}`, { method: "PATCH", token, body });
   if (r.status !== 200 && r.status !== 204) throw erroItau(acao, r);
 }
+
+/** O detalhe do último "Boleto emitido" da conta, onde fica o combinado (lib/bancos/itau-combinado) */
+async function eventoDaEmissao(empresaId: string, contaReceberId: string): Promise<string | null> {
+  const e = await prisma.contaReceberEvento.findFirst({
+    where: { empresaId, contaReceberId, tipo: "BOLETO_EMITIDO" }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { detalhe: true },
+  });
+  return e?.detalhe ?? null;
+}
+export const descontoCombinadoItau = async (empresaId: string, contaReceberId: string) => descontoDoCombinado(await eventoDaEmissao(empresaId, contaReceberId));
 
 export const adaptadorItau: AdaptadorBanco = {
   id: "ITAU",
@@ -157,7 +168,7 @@ export const adaptadorItau: AdaptadorBanco = {
       prisma.contaReceber.findFirst({
         where: { empresaId, boletoId, boletoBanco: "ITAU" },
         select: {
-          numero: true, clienteCnpj: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+          id: true, numero: true, clienteCnpj: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
           boletoStatus: true, boletoVencimento: true, boletoEmitidoEm: true,
           cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
         },
@@ -166,10 +177,17 @@ export const adaptadorItau: AdaptadorBanco = {
       prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { agencia: true, conta: true } }),
     ]);
     if (!conta || !empresa) throw new Error("Boleto não encontrado.");
+    // Sem os códigos (vencimento mudado com o banco fora do ar, por exemplo), o PDF sairia sem barras e sem valor
+    if (!conta.boletoCodigoBarras) {
+      const c = await consultarItau(empresaId, boletoId).then(codigosDaRespostaItau, () => null);
+      if (!c?.codigoBarras) throw new Error(TEXTO_SEM_CODIGOS_ITAU);
+      Object.assign(conta, { boletoCodigoBarras: c.codigoBarras, boletoLinhaDigitavel: c.linhaDigitavel ?? conta.boletoLinhaDigitavel });
+    }
     const barras = conta.boletoCodigoBarras;
     const valor = barras && /^\d{44}$/.test(barras) ? Number(barras.slice(9, 19)) / 100 : 0;
     const cli = conta.cliente;
     const juntar = (...v: (string | null | undefined)[]) => v.map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    const combinado = instrucoesDoCombinado(await eventoDaEmissao(empresaId, conta.id));
     const bytes = await gerarPdfBoletoItau({
       beneficiario: { nome: empresa.nome, documento: empresa.cnpj, endereco: juntar(empresa.endereco, empresa.cidade, empresa.estado, empresa.cep) },
       agencia: (reg?.agencia ?? p.idBeneficiario.slice(0, 4)).padStart(4, "0"),
@@ -190,7 +208,7 @@ export const adaptadorItau: AdaptadorBanco = {
       codigoBarras: barras,
       // O Pix só do boleto em aberto
       pixCopiaECola: conta.boletoStatus === "EMITIDO" ? conta.boletoPixCopiaECola : null,
-      instrucoes: ["Não receber após o vencimento sem os encargos.", "Em caso de dúvida, fale com o beneficiário."],
+      instrucoes: combinado.length ? combinado : ["Não receber após o vencimento sem os encargos.", "Em caso de dúvida, fale com o beneficiário."],
     });
     return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
   },

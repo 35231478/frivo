@@ -157,6 +157,21 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     expect($$('[role="menuitem"]').map(txt)).toContain("Desmarcar como agendado");
   });
 
+  it("Definir como pago com juros: o campo só na que passou do prazo; soma ao total e vai no pedido", async () => {
+    respostas["POST /api/contas-pagar/lote"] = ok(["cp1", "cp2"]);
+    await tela();
+    await marcar("[data-tabela-pagar]", ["cp1", "cp2"]);
+    await abrirAcao("baixar");
+    expect($$("[data-juros-conta]").map((l) => l.getAttribute("data-juros-conta"))).toEqual(["cp2"]);
+    expect(txt($("[data-juros-conta=cp2]"))).toContain("Elétrica CentralR$ 1.000,00, venceu 01/10/2026");
+    expect(resumo()).toContain("(R$ 2.000,00)");
+    const campo = $<HTMLInputElement>("[data-juros-conta=cp2] input")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "20,33"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(resumo()).toContain("(R$ 2.020,33)");
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toMatchObject({ acao: "baixar", ids: ["cp1", "cp2"], encargos: { cp2: 20.33 } });
+  });
+
   it("Definir como em aberto e o agendado: as elegíveis e o porquê das outras; em aberto só confirma", async () => {
     respostas["POST /api/contas-pagar/lote"] = ok(["cp3", "cp4"]);
     await tela();

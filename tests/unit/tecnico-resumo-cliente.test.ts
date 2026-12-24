@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_DETALHADOS_IA, dadosResumoClienteIA, listaNatural, locaisAtendidos, textoResumoCliente, type EntradaResumoCliente,
 } from "@/lib/relatorio-os/resumo-cliente";
+import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 import type { EquipamentoDoResumo, NaoAtendidoDoResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 
 type Item = EquipamentoDoResumo["checklistTipo"][number]["itens"][number];
@@ -100,8 +101,31 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: semSituacao }).split("\n")).toEqual([
       "Vistoria de 2 equipamentos nos locais Sala 1 e Sala 2.", "Nenhum problema registrado.",
     ]);
-    expect(textoResumoCliente({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("Serviço sem equipamento.");
+    expect(textoResumoCliente({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("Serviço realizado: vistoria.");
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: [] })).toBe("");
+  });
+
+  it("serviço sem equipamento (duto, elétrica, obra, vistoria): o cliente lê o que foi feito e os ambientes medidos", () => {
+    const sem = (x: object) => textoResumoCliente({ servico: "Elétrica e dutos", atendidos: [], semEquipamento: true, ...x });
+    expect(sem({ oQueFoiFeito: "Reparo do duto e troca do disjuntor" })).toBe("Serviço realizado: reparo do duto e troca do disjuntor.");
+    expect(sem({ oQueFoiFeito: "Vistoria para orçamento", ambientes: ["Sala de musculação"] })).toBe("Serviço realizado: vistoria para orçamento.\n1 ambiente medido: Sala de musculação.");
+    expect(sem({ oQueFoiFeito: "Vistoria", ambientes: ["A", "B", "C", "D", "E", "F", "G"] })).toContain("7 ambientes medidos: A, B, C, D, E e mais 2.");
+    expect(sem({ servico: null })).toBe("Serviço realizado.");
+    // no relatório, não se repete na observação geral
+    expect(observacaoGeral("Serviço realizado: reparo do duto.\n1 ambiente medido: Sala 1.\nPorta emperrada")).toBe("Porta emperrada");
+  });
+
+  it("não atendido: o motivo escrito aparece; o da marcação em lote, não (nem para a IA)", () => {
+    const e = { servico: "Preventiva", atendidos: [eq("Sala 1", null)], naoAtendidos: [nao("Sala 2", null, "Marcado ao concluir a atividade."), nao("Sala 3", null, "Sala trancada")] };
+    expect(textoResumoCliente(e)).toContain("2 equipamentos não atendidos: Sala 2 e Sala 3 (sala trancada).");
+    expect(dadosResumoClienteIA(e)).not.toMatch(/marcado ao concluir/i);
+  });
+
+  it("desinstalação: o aparelho foi retirado, o resumo não diz que ele funciona (nem a IA recebe a contagem)", () => {
+    const e = { servico: "Desinstalação", atendidos: [eq("Vitrine", null, { situacao: "FUNCIONANDO" })], semSituacao: true };
+    expect(textoResumoCliente(e)).toBe("Desinstalação de 1 equipamento no local Vitrine.");
+    expect(dadosResumoClienteIA(e)).toContain("Equipamentos retirados do local");
+    expect(dadosResumoClienteIA(e)).not.toMatch(/Normal|Situação informada/);
   });
 
   it("sem sala nem setor: o nome cadastrado; sem nome (o título é a descrição do aparelho), não cita tipo nem BTU", () => {
@@ -162,5 +186,24 @@ describe("G1: os dados que a IA lê", () => {
     expect(dados).toContain("- e mais 4 com registro");
     expect(dados).toContain("Serviço: não informado");
     expect(dadosResumoClienteIA({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("");
+  });
+});
+
+describe("o defeito resolvido na visita (cada tipo de serviço, 24/12)", () => {
+  it("corretiva: o que estava com defeito e foi consertado vira uma linha, sem recomendação nem problema em aberto", () => {
+    expect(textoResumoCliente({ servico: "Manutenção corretiva", atendidos: [eq("Salão", null, { observacoes: ["Resolvido: Compressor em curto"] })] }).split("\n")).toEqual([
+      "Manutenção corretiva de 1 equipamento no local Salão.",
+      "Funcionando normalmente após o serviço.",
+      "Resolvido na visita: compressor em curto (Salão).",
+    ]);
+  });
+  it("só a primeira linha da observação, e só no equipamento em Normal", () => {
+    const texto = textoResumoCliente({ servico: null, atendidos: [
+      eq("Sala 1", null, { observacoes: ["Resolvido: dreno entupido.\nTampa trocada"] }),
+      eq("Sala 2", null, { situacao: "PARADO", observacoes: ["Resolvido: fusível"] }),
+    ] });
+    expect(texto).toContain("Resolvido na visita: dreno entupido (Sala 1).");
+    expect(texto).not.toContain("Tampa trocada");
+    expect(texto.match(/Resolvido na visita/g)).toHaveLength(1);
   });
 });

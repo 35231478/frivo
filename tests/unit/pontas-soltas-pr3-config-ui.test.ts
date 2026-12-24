@@ -82,10 +82,10 @@ describe("N9: Dashboard financeiro", () => {
     vi.doMock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
     vi.doMock("@/lib/modulos/servidor", () => ({ modulosDesligados: async () => new Set<string>() }));
     const parte = { valor: 100, quantidade: 1 };
-    const lado = { vencidos: parte, hoje: parte, restante: parte };
+    const lado = { vencidos: parte, hoje: parte, amanha: parte, restante: parte };
     vi.doMock("@/lib/dashboard/visao-geral-server", () => ({
       carregarBlocos: async () => ({
-        "receber-pagar": { receber: lado, pagar: lado },
+        "receber-pagar": { amanha: "2026-12-19", receber: lado, pagar: lado },
         saldo: { total: 0, emBranco: 0, hrefSemConta: "/financeiro/extrato", contas: [] },
         fluxo: { erro: true }, faturamento: { erro: true },
       }),

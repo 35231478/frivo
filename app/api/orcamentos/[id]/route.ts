@@ -19,6 +19,7 @@ import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
 import { msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
+import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
@@ -111,6 +112,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     }
     const agora = new Date();
     const atualizado = await prisma.$transaction(async (tx) => {
+     // O que o cliente recebeu fica guardado antes de voltar a rascunho
+     if (novo === "RASCUNHO") await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
      const o = await tx.orcamento.update({
       where: { id },
       data: {
@@ -288,6 +291,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     if (agora.status !== existente.status || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
     const antes = await retratoDoOrcamento(tx, id);
+    if (reabre) await guardarAntesDeReabrir(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id });
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 

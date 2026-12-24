@@ -7,12 +7,13 @@
  *  - Nota fiscal rejeitada: a NFS-e que a pessoa enviou foi rejeitada (ou interrompida), com o motivo.
  */
 import { prisma } from "@/lib/prisma";
+import { filaDoDia } from "@/lib/rotinas/tempo";
 import { baseUrl } from "@/lib/email";
 import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { formatarMoeda } from "@/lib/utils";
 import { chaveDiaBR } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
-import { devolverMarca, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
+import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
@@ -75,7 +76,9 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
   for (const id of [...porEmpresa.keys()]) if (!comFinanceiro.has(id)) porEmpresa.delete(id);
   const dia = chaveDiaBR(agora);
   let enviados = 0;
-  for (const [empresaId, pessoas] of porEmpresa) {
+  for (const empresaId of await filaDoDia(porEmpresa.keys())) {
+    const pessoas = porEmpresa.get(empresaId)!;
+    let naoSaiu = false;
     try {
       const [r, empresa] = await Promise.all([
         resumoDoDia(empresaId, agora),
@@ -92,10 +95,13 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
         if (!(await reservarMarca("resumo-financeiro", empresaId, marca))) continue;
         const res = await enviarEmailAoUsuario(empresaId, { id: u.id, email: u.email.trim() }, "RESUMO_FINANCEIRO", "Resumo financeiro do dia", html).catch(() => ({ ok: false }));
         if (res.ok) enviados++;
-        else await devolverMarca("resumo-financeiro", empresaId, marca);
+        else { naoSaiu = true; await devolverMarca("resumo-financeiro", empresaId, marca); }
       }
+      if (naoSaiu) await falhaNaRotina(empresaId, new Error("O resumo financeiro não saiu por e-mail."));
+      else await acertoNaRotina(empresaId);
     } catch (e) {
       console.error("[resumo-financeiro]", empresaId, (e as Error)?.message);
+      await falhaNaRotina(empresaId, e);
     }
   }
   return { empresas: porEmpresa.size, enviados };

@@ -18,6 +18,7 @@ import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, co
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
@@ -29,6 +30,7 @@ import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/fina
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { buscaDaOs } from "@/lib/listas/busca-os";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -115,8 +117,9 @@ export function periodoOrdens(sp: SP, agora = new Date()) {
  * `idsAtendimento`: as OS do filtro "Prazo de atendimento" (`?atendimento=`), já resolvidas por
  * `whereOrdensDaLista` (lib/listas/filtros-server.ts) — "vencendo" depende de uma fração do prazo de
  * cada OS, que o banco não calcula; a classificação é a regra única de lib/atendimento/prazo.ts.
+ * `telefone`: os donos do número pesquisado, já resolvidos (lib/clientes/busca-telefone-server).
  */
-export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null) {
+export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null, telefone?: DonosDoTelefone | null) {
   const statusList = listaDoEnum(sp.status, ENUMS_DA_URL.statusOs);
   const prioridadeList = listaDoEnum(sp.prioridade, ENUMS_DA_URL.prioridade);
   const where: any = { empresaId };
@@ -196,10 +199,13 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.material === FILTRO_MATERIAL_CONFERIR) e.push(WHERE_MATERIAL_A_CONFERIR);
   // R5: orçamento a fazer (filtro rápido, sino e painel de pendências): a regra única de lib/orcamentos/pendencia
   if (sp.orcamento === FILTRO_ORCAMENTO_A_FAZER) e.push(WHERE_OS_ORCAMENTO_A_FAZER);
+  // As OS que um aviso do sino contou (ressalva, nota baixa, orçamento vencido…)
+  const doAviso = whereDoAvisoOs(sp.aviso, agora);
+  if (doAviso) e.push(doAviso);
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = buscaDaOs(sp.busca);
+    where.OR = buscaDaOs(sp.busca, telefone);
   }
   return where;
 }

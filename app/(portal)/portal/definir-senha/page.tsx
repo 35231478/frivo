@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalDefinirSenhaForm } from "@/components/portal/portal-definir-senha-form";
-import { empresaDoLinkPortal, MENSAGEM_ERRO_TOKEN_PORTAL, verificarTokenPortal } from "@/lib/portal/recuperacao";
+import { aceitaNovoConvite, empresaDoLinkPortal, MENSAGEM_ERRO_TOKEN_PORTAL, verificarTokenPortal } from "@/lib/portal/recuperacao";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 import { marcaDaEntrada } from "@/lib/portal/empresa-da-entrada";
 
@@ -26,6 +26,7 @@ export default async function PortalDefinirSenhaPage(props: { searchParams?: Pro
   const token = (await props?.searchParams)?.token;
   const v = typeof token === "string" && token ? await verificarTokenPortal(token) : null;
   const erroDoLink = v && !v.ok ? MENSAGEM_ERRO_TOKEN_PORTAL[v.erro] : undefined;
+  const podePedirConvite = !!v && !v.ok && aceitaNovoConvite(v.erro);
   // PC2-10: o link do convite é o primeiro acesso: “Criar sua senha”, com o nome; o de recuperação segue “Criar nova senha”
   const convite = v?.ok && v.convite ? { nome: v.contato.nome } : undefined;
   // Varredura 23/12: a marca da empresa que convidou também com o link vencido ou já usado (link
@@ -34,7 +35,7 @@ export default async function PortalDefinirSenhaPage(props: { searchParams?: Pro
   return (
     <PortalEntrada marca={marca}>
       <Suspense fallback={<div className="text-sm text-ink-muted">Carregando…</div>}>
-        <PortalDefinirSenhaForm erroDoLink={erroDoLink} convite={convite} email={v?.ok ? v.contato.email : undefined} />
+        <PortalDefinirSenhaForm erroDoLink={erroDoLink} podePedirConvite={podePedirConvite} convite={convite} email={v?.ok ? v.contato.email : undefined} />
       </Suspense>
     </PortalEntrada>
   );

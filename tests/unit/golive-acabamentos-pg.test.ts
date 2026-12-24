@@ -138,7 +138,9 @@ describe.skipIf(!URL_PG)("acabamentos do go-live (PostgreSQL real)", () => {
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({ atendimentosAtraso: 1, chamadosPortal: 1, avaliacoesBaixas: 2, aceitesConfirmados: 2 });
     expect(["osCarlos", "os2"]).toContain(r.json.avaliacaoBaixaOsId);
-    expect(r.json.total).toBeGreaterThanOrEqual(5);
+    // o total soma o que pede ação (1 atrasada, 1 chamado, 2 notas baixas); a confirmação só informa
+    expect(r.json.total).toBeGreaterThanOrEqual(4);
+    expect(r.json.totalGeral).toBeGreaterThanOrEqual(6);
   });
 
   it("c) técnico do app: nada da empresa inteira — só o aceite da OS dele (e sem o alerta de nota baixa)", async () => {
@@ -150,8 +152,9 @@ describe.skipIf(!URL_PG)("acabamentos do go-live (PostgreSQL real)", () => {
     expect(r.json.aceitesConfirmados, "só a OS em que ele tem atividade").toBe(1);
     expect(r.json.aceiteConfirmadoOsId).toBe("osCarlos");
     const numeros = Object.entries(r.json).filter(([, v]) => typeof v === "number" && v > 0).map(([k]) => k).sort();
-    expect(numeros).toEqual(["aceitesConfirmados", "total", "totalGeral"]);
-    expect(r.json.total).toBe(1);
+    expect(numeros).toEqual(["aceitesConfirmados", "totalGeral"]);
+    // a confirmação só informa: fica na lista dele (Outros alertas), fora do total
+    expect([r.json.total, r.json.totalGeral]).toEqual([0, 1]);
   });
 
   it("c) quando alguém do escritório abre a OS (visto), a nota baixa sai do sino", async () => {

@@ -16,6 +16,7 @@ type Banco = Prisma.TransactionClient | typeof prisma;
 /** As trocas de cada plano, da mais antiga para a mais nova */
 export async function trocasDosPlanos(db: Banco, pmocIds: string[]): Promise<Map<string, TrocaDeRt[]>> {
   if (!pmocIds.length) return new Map();
+  // sem-empresa: quem chama passa os planos já lidos da empresa
   const linhas = await db.pmocHistorico.findMany({ where: { pmocId: { in: pmocIds }, acao: ACAO_TROCA_RT }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { pmocId: true, detalhes: true } });
   const por = new Map<string, typeof linhas>();
   for (const l of linhas) por.set(l.pmocId, [...(por.get(l.pmocId) ?? []), l]);
@@ -65,6 +66,7 @@ const SELECT_TROCA = {
 export async function registrarTrocaNoEditar(tx: Banco, antes: Prisma.PmocGetPayload<{ select: typeof SELECT_TROCA }>, usuarioId: string): Promise<boolean> {
   const hoje = hojeISO();
   if (antes.status !== "PUBLICADO" || !antes.responsavelTecnicoId || dataISO(antes.dataInicio)! >= hoje) return false;
+  // sem-empresa: o plano foi lido com a empresa em planoAntesDaTroca
   const p = await tx.pmoc.findUniqueOrThrow({ where: { id: antes.id }, select: SELECT_RT_DO_PLANO });
   if (p.responsavelTecnicoId === antes.responsavelTecnicoId) return false;
   const troca: TrocaDeRt = { desde: hoje, antes: rtAtual(antes), depois: rtAtual(p), arquivoAnterior: antes.artArquivoNome };

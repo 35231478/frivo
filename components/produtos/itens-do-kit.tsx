@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
@@ -87,13 +88,13 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
   const patch = (id: string, p: Partial<ItemEdit>) => trocar(itens.map((i) => (i._id === id ? { ...i, ...p } : i)));
 
   return (
-    <div className="space-y-3" data-secao-itens-kit>
+    <div className="space-y-3" data-secao-itens-kit {...LINHAS_TECLADO}>
       {itens.map((it, k) => {
         const p = produtoDe(it.produtoId);
         const total = it.produtoId ? valorTotalNoKit(conta(it), precos, metros) : null;
         const preco = precos.get(it.produtoId);
         return (
-          <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px_auto] gap-x-3 gap-y-2 items-start" data-item-kit>
+          <div key={it._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px_auto] gap-x-3 gap-y-2 items-start" data-item-kit {...linhaDoTeclado(!!it.produtoId)}>
             <FormField label="Produto" name={k === 0 ? "itensKit" : undefined} valor={it.produtoId} required className="col-span-2 sm:col-span-1">
               <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={it.produtoId} onChange={(v, p) => {
                 // O produto criado aqui entra na lista da seção: preço, unidade e as outras linhas passam a conhecê-lo
@@ -129,7 +130,7 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
       })}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         {!somenteLeitura && (
-          <Button type="button" variant="outline" size="sm" onClick={() => trocar([...itens, { _id: uid(), produtoId: "", quantidade: "1", valorUnitario: "", escalaComprimento: false, arredondaCima: false }])} data-acao="add-item-kit"><Plus className="w-4 h-4" /> Adicionar produto</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => trocar([...itens, { _id: uid(), produtoId: "", quantidade: "1", valorUnitario: "", escalaComprimento: false, arredondaCima: false }])} data-acao="add-item-kit" data-nova-linha><Plus className="w-4 h-4" /> Adicionar produto</Button>
         )}
         {preenchidos.length > 0 && (
           <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm ml-auto">
