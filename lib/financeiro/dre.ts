@@ -1,4 +1,4 @@
-import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
+import { chaveCategoria, compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
 
 /**
  * DRE e Visão de caixa (docs/financeiro/relatorios.md; decisão 2 da passagem): o resultado do ano mês a mês, na
@@ -11,6 +11,7 @@ import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
  *   3.01 Receita bruta · 4.01 Deduções · 4.02 Custos · 4.03 a 4.09 Despesas operacionais · 3.02 Receitas financeiras ·
  *   4.10 Despesas financeiras · outros 3.x Outras receitas · 4.11 e outros 4.x Outras despesas ·
  *   5.x Investimentos e financiamentos (fora do resultado, como no CA).
+ * Dentro de 3.03, o dinheiro de empréstimo e de capital dos sócios também fica fora do resultado, como a devolução dele (5.02).
  * Categoria sem grupo (ou sem categoria) vai para Outras receitas / Outras despesas, pelo lado do lançamento.
  *
  * DRE configurável (Relatórios, item 3): a empresa pode escolher a linha de uma categoria ou de um grupo inteiro
@@ -120,6 +121,20 @@ export function secaoDoGrupo(codigo: string | null | undefined, lado: "ENTRADA" 
   return lado === "ENTRADA" ? "OUTRAS_RECEITAS" : "OUTRAS_DESPESAS";
 }
 
+/**
+ * As categorias do plano (3.03) que são financiamento, e não receita: o empréstimo que entra é dívida, e o aporte é
+ * capital. A devolução do principal (5.02) já fica fora do resultado: contar só a entrada deixaria o lucro maior.
+ */
+const FINANCIAMENTO = new Set([
+  "Empréstimos de Bancos", "Empréstimos de Instituições", "Empréstimos de Outras Instituições", "Empréstimos de Sócios",
+  "Adiantamentos para futuros Aumentos de Capital - AFAC", "Integralização de Capital Social",
+].map(chaveCategoria));
+
+/** A linha automática: o código do grupo e, em 3.03, a categoria de financiamento fora do resultado */
+function secaoAutomatica(nome: string | null | undefined, codigo: string | null | undefined, lado: "ENTRADA" | "SAIDA"): SecaoDre {
+  return codigo?.trim() === "3.03" && FINANCIAMENTO.has(chaveCategoria(nome ?? "")) ? "FORA" : secaoDoGrupo(codigo, lado);
+}
+
 /** As linhas que a empresa pode escolher para uma categoria ou um grupo, na ordem da DRE */
 export const SECOES_DRE: readonly SecaoDre[] = [
   "RECEITA_BRUTA", "DEDUCOES", "CUSTOS", "DESPESAS_OPERACIONAIS", "RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS",
@@ -128,17 +143,17 @@ export const SECOES_DRE: readonly SecaoDre[] = [
 export const ehSecaoDre = (v: unknown): v is SecaoDre => typeof v === "string" && (SECOES_DRE as readonly string[]).includes(v);
 
 /**
- * A seção de um valor (DRE configurável): a linha escolhida na categoria; sem ela, a do grupo; sem as duas, o código
- * do grupo (secaoDoGrupo). Uma linha gravada que não existe mais vale como vazia.
+ * A seção de um valor (DRE configurável): a linha escolhida na categoria; sem ela, a do grupo; sem as duas, a
+ * automática (secaoAutomatica). Uma linha gravada que não existe mais vale como vazia.
  */
 export function secaoDaCategoria(
-  cat: Pick<CategoriaDre, "linhaDre"> | null | undefined,
+  cat: (Pick<CategoriaDre, "linhaDre"> & { nome?: string }) | null | undefined,
   grupo: Pick<CategoriaDre, "linhaDre" | "codigo"> | null | undefined,
   lado: "ENTRADA" | "SAIDA",
 ): SecaoDre {
   if (ehSecaoDre(cat?.linhaDre)) return cat.linhaDre;
   if (ehSecaoDre(grupo?.linhaDre)) return grupo.linhaDre;
-  return secaoDoGrupo(grupo?.codigo, lado);
+  return secaoAutomatica(cat?.nome, grupo?.codigo, lado);
 }
 
 /**
@@ -146,12 +161,12 @@ export function secaoDaCategoria(
  * excluída leva o valor para Não classificados.
  */
 function linhaDaCategoria(
-  cat: Pick<CategoriaDre, "linhaDre"> | null | undefined, grupo: Pick<CategoriaDre, "linhaDre" | "codigo"> | null | undefined,
+  cat: Pick<CategoriaDre, "linhaDre" | "nome"> | null | undefined, grupo: Pick<CategoriaDre, "linhaDre" | "codigo"> | null | undefined,
   lado: "ENTRADA" | "SAIDA", itens: readonly ItemEstruturaDre[],
 ): string {
   const existe = (id: string) => id === LINHA_FORA.id || itens.some((i) => i.tipo === "linha" && i.id === id);
   const escolhida = (v: string | null | undefined) => (v && (existe(v) || ehSecaoDre(v)) ? v : null);
-  const linha = escolhida(cat?.linhaDre) ?? escolhida(grupo?.linhaDre) ?? secaoDoGrupo(grupo?.codigo, lado);
+  const linha = escolhida(cat?.linhaDre) ?? escolhida(grupo?.linhaDre) ?? secaoAutomatica(cat?.nome, grupo?.codigo, lado);
   return existe(linha) ? linha : LINHA_SOLTA.id;
 }
 

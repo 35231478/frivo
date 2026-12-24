@@ -49,6 +49,26 @@ describe("sem configuração, a DRE de antes", () => {
     const c = moverCategorias(moverCategorias(configPadrao(), ["g402"], { linha: "DESPESAS_OPERACIONAIS" }), ["mat"], { linha: "CUSTOS" });
     expect([secao(c, "CUSTOS").valores[12], secao(c, "DESPESAS_OPERACIONAIS").valores[12]]).toEqual([-3000, -1500]);
   });
+  it("empréstimo recebido e aporte ficam fora do resultado, como a devolução; a escolha da empresa vale mais", () => {
+    const plano: typeof PLANO = [...PLANO,
+      { id: "g303", nome: "Outras Receitas e Entradas", tipo: "RECEITA", grupo: true, codigo: "3.03" }, { id: "g502", nome: "Empréstimos e Financiamentos", tipo: "DESPESA", grupo: true, codigo: "5.02" },
+      { id: "banco", nome: "Empréstimos de Bancos", tipo: "RECEITA", grupoId: "g303" }, { id: "capital", nome: "Integralização de Capital Social", tipo: "RECEITA", grupoId: "g303" },
+      { id: "multa", nome: "Multas recebidas", tipo: "RECEITA", grupoId: "g303" }, { id: "principal", nome: "Empréstimos de Bancos", tipo: "DESPESA", grupoId: "g502" },
+    ];
+    const movimentos = [...MOVS, mov("ENTRADA", 60000, "banco"), mov("ENTRADA", 7000, "capital"), mov("ENTRADA", 80, "multa"), mov("SAIDA", 5000, "principal")];
+    const valores = (c: ConfigDre) => {
+      const linhas = montarDre({ ano: 2026, movimentos, itens: c.itens, categorias: planoConfigurado(plano, c) }).linhas;
+      return ["OUTRAS_RECEITAS", "RESULTADO_LIQUIDO", "FORA"].map((id) => { const l = linhas.find((x) => (x.tipo === "secao" ? x.secao.secao : x.resultado) === id)!; return (l.tipo === "secao" ? l.secao : l).valores[12]; });
+    };
+    // 10.000 − 3.000 − 500 − 1.000 − 200 + 80 de multa; fora: 60.000 + 7.000 − 5.000
+    expect(valores(configPadrao())).toEqual([80, 5380, 62000]);
+    const escolhida = moverCategorias(configPadrao(), ["banco"], { linha: "OUTRAS_RECEITAS" });
+    expect(valores(escolhida)).toEqual([60080, 65380, 2000]);
+    const nomes = (c: ConfigDre) => estruturaParaTela(c, plano).find((t) => t.item.id === "FORA")!.grupos.flatMap((g) => g.categorias.map((x) => x.id)).sort();
+    expect([nomes(configPadrao()), nomes(escolhida)]).toEqual([["banco", "capital", "principal"], ["capital", "principal"]]);
+    // Categoria própria da empresa com o mesmo nome, em outro grupo: segue o grupo dela
+    expect(secaoDaCategoria({ nome: "Empréstimos de Bancos" }, { codigo: "3.01" }, "ENTRADA")).toBe("RECEITA_BRUTA");
+  });
   it("o que a empresa já tinha gravado (a linha da categoria e os grupos) vira a configuração inicial", () => {
     const antigo = PLANO.map((x) => (x.id === "g404" ? { ...x, linhaDre: "CUSTOS" } : x.id === "juros" ? { ...x, dreGrupoId: "p1" } : x.id === "frete" ? { ...x, linhaDre: "LUCRO", dreGrupoId: "sumiu" } : x));
     const c = configDoLegado(antigo, [{ id: "p2", secao: "CUSTOS", nome: "Logística", ordem: 1 }, { id: "p1", secao: "CUSTOS", nome: "Financeiro da obra", ordem: 0 }]);

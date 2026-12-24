@@ -113,7 +113,7 @@ export function lugarDaCategoria(c: ConfigDre, cat: CategoriaPlano, porId: Reado
   const proprio = c.grupoDe[cat.id] ? c.grupos.find((g) => g.id === c.grupoDe[cat.id]) : undefined;
   const doPlano = cat.grupoId ? porId.get(cat.grupoId) ?? null : null;
   const linha = proprio?.linha ?? c.linhaDe[cat.id] ?? (doPlano ? c.linhaDe[doPlano.id] : undefined)
-    ?? secaoDaCategoria(null, doPlano ? { codigo: doPlano.codigo } : null, (doPlano?.tipo ?? cat.tipo) === "RECEITA" ? "ENTRADA" : "SAIDA");
+    ?? secaoDaCategoria({ nome: cat.nome }, doPlano ? { codigo: doPlano.codigo } : null, (doPlano?.tipo ?? cat.tipo) === "RECEITA" ? "ENTRADA" : "SAIDA");
   return { linha: linhas.has(linha) || linha === "FORA" ? linha : LINHA_SOLTA.id, grupo: proprio?.id ?? null, plano: proprio ? null : doPlano?.id ?? null };
 }
 
