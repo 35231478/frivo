@@ -269,6 +269,20 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: o Editar empilha no painel, não navega").toBeNull();
   });
 
+  it("boleto que venceu no fim de semana: na segunda, a lista diz que ainda sai sem juros; na terça, não; sem boleto, nunca", async () => {
+    const no = async (agora: string) => {
+      vi.setSystemTime(new Date(agora));
+      await montarTela({ contas: [{ ...base, dataVencimento: "2026-11-14T00:00:00.000Z", temBoleto: true }, { ...base, id: "cp2", numero: "CP-2", dataVencimento: "2026-11-14T00:00:00.000Z" }] });
+      const r = $$("[data-sem-juros]").map((e) => txt(e));
+      act(() => root.unmount()); caixa.remove();
+      return r;
+    };
+    // Na tabela e no cartão do celular
+    expect(await no("2026-11-16T15:00:00.000Z")).toEqual(["sem juros até hoje", "sem juros até hoje"]);
+    expect(await no("2026-11-17T15:00:00.000Z")).toEqual([]);
+    await montarTela();
+  });
+
   it("rodapé: total do filtro e o que está em aberto, só com filtro além do período (FIN-21)", async () => {
     await montarTela();
     // sem filtro, a linha repetia o card "Total" e o painel de totais

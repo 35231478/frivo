@@ -6,6 +6,7 @@
  * Anexar ao que o Frivo encontrou, Pesquisar lançamento, Transformar em receita ou despesa e Descartar. Com os marcados, o
  * mesmo em lote. "Criar" no lote usa o que foi lido, sem abrir o formulário.
  */
+import { avisoVencimentoSemBanco } from "@/lib/financeiro/vencimento-banco";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -239,7 +240,7 @@ function CartaoLancamento({ d, onVerPagina, podeLancar, podeReceber, ocupado, ma
   const fatos: [string, string][] = [
     [receita ? "Cliente" : "Fornecedor", cadastro?.nome ?? (lido?.nome ? `${lido.nome}${lido.documento ? ` (${formatarCpfCnpj(lido.documento)})` : ""} · novo no cadastro` : "Não lido")],
     ["Documento", l ? [l.numeroDocumento ? `Nº ${l.numeroDocumento}` : null, l.dataEmissao ? `emitido em ${formatarData(l.dataEmissao)}` : null].filter(Boolean).join(", ") || "Sem número" : "Não lido"],
-    ["Vencimento", d.dados.vencimento ? formatarData(d.dados.vencimento) : "Não lido"],
+    ["Vencimento", d.dados.vencimento ? [formatarData(d.dados.vencimento), pendente && !receita ? avisoVencimentoSemBanco(d.dados.vencimento) : null].filter(Boolean).join(". ") : "Não lido"],
     ["Categoria", categoria ?? (d.dados.categoriaId ? "…" : "Sem categoria")],
   ];
   return (
