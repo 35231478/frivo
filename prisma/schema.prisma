@@ -12873,6 +12873,8 @@ model ServicoMunicipio {
   issDevidoNoLocal Boolean  @default(false) @map("iss_devido_no_local")
   /// Código de tributação desta cidade (vai na nota quando o ISS é devido aqui); vazio = o do serviço
   codigoMunicipal  String?  @map("codigo_municipal")
+  /// Reter o INSS quando esta cidade é o local da prestação; vazio = a cidade em ISS por município, senão o serviço
+  retInss          Boolean? @map("ret_inss")
   observacao       String?
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
