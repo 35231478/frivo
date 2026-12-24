@@ -32,7 +32,7 @@ O que o Pacote E (#1358) já cobre ficou de fora para não abrir conflito:
 | Aditivo da obra | Pelo botão abaixo, você confere os itens, o valor e o prazo e aprova o aditivo. | Os itens, o valor, o prazo e a aprovação estão no botão abaixo. |
 | Orçamento sem resposta | …aguarda a sua resposta. Ficamos à disposição para dúvidas. | …aguarda resposta. A aprovação ou a recusa pode ser feita pelo botão abaixo. |
 | Orçamento vencido | …Se ainda houver interesse, os valores podem ser atualizados. | …Para atualizar os valores, responda a este e-mail. |
-| Cobrança em atraso | …está em aberto. | …está em aberto. O pagamento pode ser feito pelo botão abaixo. |
+| Cobrança em atraso | …está em aberto. | …está em aberto. (24/12: sem boleto, a mensagem leva a chave Pix da empresa) |
 | Pedido de compra ao fornecedor | Pedido de Compra … Pedimos o preço, a validade da proposta e o prazo de entrega… | Pedido de compra … Informe o preço, a validade da proposta e o prazo de entrega… |
 | Convite de admissão | Dá para fazer tudo pelo celular, e o preenchimento fica salvo se precisar parar no meio. Botão: Preencher a minha admissão | Tudo pode ser feito pelo celular, e o preenchimento fica salvo para continuar depois. Botão: Preencher a admissão |
 | Relatórios agendados | Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema. | Envio automático. Relatórios, frequência e destinatários ficam em Relatórios › Agendador de relatórios. |

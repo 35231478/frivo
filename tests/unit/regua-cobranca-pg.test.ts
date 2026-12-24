@@ -158,6 +158,22 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await prisma.emailLog.count({ where: { referenciaId: "crA", status: "ENVIADO" } })).toBe(1);
   });
 
+  it("o lembrete diz como pagar: com boleto, o botão; sem boleto, a chave Pix da empresa; nunca os dois", async () => {
+    await prisma.empresa.update({ where: { id: "e1" }, data: { pixChave: "financeiro@climatotal.com.br" } });
+    await prisma.contaReceber.createMany({ data: [
+      { id: "crPix", empresaId: "e1", clienteId: "k1", numero: "R-Pix", descricao: "Por Pix", valor: 80, status: "ATRASADO", dataVencimento: venc(3), formaPagamento: "PIX" },
+      { id: "crBol", empresaId: "e1", clienteId: "k1", numero: "R-Bol", descricao: "Por boleto", valor: 90, status: "ATRASADO", dataVencimento: venc(3), formaPagamento: "BOLETO", boletoStatus: "EMITIDO", boletoUrl: "https://banco.exemplo/b1" },
+    ] });
+    await srv.processarReguaCobranca();
+    const de = (d: string) => resend.enviados.find((m) => m.subject.includes(d))!.html as string;
+    expect(de("Por Pix")).toContain("financeiro@climatotal.com.br");
+    expect(de("Por Pix")).not.toContain("botão abaixo");
+    expect(de("Por boleto")).toContain("https://banco.exemplo/b1");
+    expect(de("Por boleto")).not.toContain("Chave PIX");
+    await prisma.contaReceber.deleteMany({ where: { id: { in: ["crPix", "crBol"] } } });
+    await prisma.empresa.update({ where: { id: "e1" }, data: { pixChave: null } });
+  });
+
   it("rodar de novo no mesmo dia não repete nenhum lembrete", async () => {
     const r = await srv.processarReguaCobranca();
     expect(r.enviados).toBe(0);

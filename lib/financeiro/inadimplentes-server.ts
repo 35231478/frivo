@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { enviarLembreteContasVencidas } from "@/lib/email";
+import { enviarLembreteContasVencidas, linkDoBoletoEmAberto } from "@/lib/email";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
 import { MSG_JA_PAGA, semAsPagasNoBanco } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
@@ -49,6 +49,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
       cliente: { select: SELECT_CONTATO },
       // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
       ...SELECT_SERIE_RECEBER,
+      boletoId: true, boletoPdfUrl: true, boletoUrl: true,
     },
   });
   const ultimas = contas.length
@@ -62,6 +63,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
   const feriados = await feriadosDaEmpresa(prisma, empresaId), hoje = chaveDiaBR(agora);
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
   return contas.map((c) => ({
+    linkBoleto: linkDoBoletoEmAberto(c) || null,
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),

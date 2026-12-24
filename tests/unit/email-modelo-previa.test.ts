@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { TEMPLATES_PADRAO, substituirVariaveis, textoPrazo } from "@/lib/email-templates";
 import { deQuem } from "@/lib/email-remetente";
-import { modeloAtual, modeloDoAutomatico, temTextoProprio } from "@/lib/relatorio-envio/modelo";
+import { corpoSemPix, modeloAtual, modeloDoAutomatico, temTextoProprio } from "@/lib/relatorio-envio/modelo";
 import { AMOSTRA_EMAIL, amostraDoModelo } from "@/lib/email-variaveis";
 
 describe("prévia dos modelos de e-mail", () => {
@@ -32,6 +32,19 @@ describe("prévia dos modelos de e-mail", () => {
       expect([modeloAtual(gravado).assunto, temTextoProprio(gravado)]).toEqual([atraso.assunto, false]);
     }
     expect(modeloAtual({ tipo: "COBRANCA_ATRASO", assunto: "Aviso do financeiro", corpo: atraso.corpo }).assunto).toBe("Aviso do financeiro");
+  });
+
+  it("os lembretes levam a chave Pix; a cópia nunca editada do texto antigo acompanha, a editada fica", () => {
+    for (const tipo of ["LEMBRETE_VENCIMENTO", "COBRANCA_ATRASO"] as const) {
+      const f = TEMPLATES_PADRAO.find((t) => t.tipo === tipo)!;
+      expect(f.corpo).toContain("{{pix_empresa}}");
+      expect(f.corpo).not.toContain("botão abaixo");
+      const antigo = { tipo, assunto: f.assunto, corpo: corpoSemPix(tipo) };
+      expect(antigo.corpo).not.toContain("pix_empresa");
+      expect(antigo.corpo.includes("O pagamento pode ser feito pelo botão abaixo.")).toBe(tipo === "COBRANCA_ATRASO");
+      expect([modeloAtual(antigo).corpo, temTextoProprio(antigo)]).toEqual([f.corpo, false]);
+      expect(modeloAtual({ ...antigo, corpo: `${antigo.corpo}<p>Meu texto</p>` }).corpo).toContain("Meu texto");
+    }
   });
 
   it("relatório: o assunto diz a OS; a cópia nunca editada não conta como texto próprio (o automático segue com o modelo OS concluída)", () => {
