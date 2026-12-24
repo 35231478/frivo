@@ -19,7 +19,7 @@ import { ComboboxCodigo } from "@/components/ui/combobox-codigo";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
-import { AcoesLinha } from "@/components/ui/acoes-linha";
+import { AcoesLinha, BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { BarraAcoesMassa, type ItemLote } from "@/components/acoes-massa/barra";
@@ -387,7 +387,6 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     </div>
   );
   // Cadastros curtos (Categorias, Marcas): Editar e Excluir com o nome à vista; o resto, no menu
-  const BOTAO_NOME = "h-7 px-2.5 rounded-md border border-surface-border bg-white text-xs font-semibold whitespace-nowrap";
   const acoesComNome = (item: Item) => (
     <div className="flex items-center justify-end gap-1.5">
       {podeCad("editar") && <button type="button" onClick={() => setEditando(item)} aria-label={`Editar ${item.nome}`} title={`Editar ${item.nome}`} className={cn(BOTAO_NOME, "text-primary-700 hover:border-primary-300 hover:bg-primary-50")}>Editar</button>}
