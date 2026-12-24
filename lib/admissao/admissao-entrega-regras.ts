@@ -30,3 +30,5 @@ export const temEntrega = (situacao: string): boolean =>
  * assinou antes desta leva (e por isso não tem o PDF).
  */
 export const TIPO_CONTRATO_ASSINADO = "_contrato_assinado";
+/** Filtro do banco: o que o colaborador mandou pelo link, ainda pedido ou não. O contrato assinado vai à parte. */
+export const ENVIADO_PELO_LINK = { origem: "ADMISSAO", tipo: { not: TIPO_CONTRATO_ASSINADO } };

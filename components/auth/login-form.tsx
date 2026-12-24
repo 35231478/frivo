@@ -206,7 +206,7 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
       {senhaDefinida && !erro && (
         <div className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-center gap-2" role="status">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          Senha definida! Entre com o seu e-mail e a nova senha.
+          Senha definida. Entre com o e-mail e a nova senha.
         </div>
       )}
 

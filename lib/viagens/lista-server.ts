@@ -30,14 +30,18 @@ export function duracaoDaViagem(saida: Date, chegada: Date | null): number | nul
 const nomeVeiculo = (v: { placa: string; marca: string | null; modelo: string }) => `${v.placa} · ${[v.marca, v.modelo].filter(Boolean).join(" ")}`;
 
 export async function carregarViagens(empresaId: string, quem: QuemVe, sp: ParamsUrl, periodo: Pick<Periodo, "gte" | "lt">, { tudo = false }: { /** Sem paginar, para a planilha */ tudo?: boolean } = {}) {
-  const veiculoId = um(sp.veiculo);
+  const veiculoId = um(sp.veiculo), clienteId = um(sp.cliente), colaboradores = um(sp.colaborador).split(",").filter(Boolean).slice(0, 50);
+  const comViagem = { avisosCliente: { some: { evento: "A_CAMINHO" } }, ordemServico: comEscopo({ empresaId }, filtroOrdens(quem)) };
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
-  const [saidas, veiculos] = await Promise.all([
+  const [saidas, veiculos, equipe, clientes] = await Promise.all([
     prisma.atividadeAviso.findMany({
       where: {
         empresaId, evento: "A_CAMINHO",
         ...(periodo.gte || periodo.lt ? { registradoEm: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } } : {}),
-        atividade: { ordemServico: comEscopo({ empresaId }, filtroOrdens(quem)) },
+        atividade: {
+          ordemServico: comEscopo({ empresaId, ...(clienteId && { clienteId }) }, filtroOrdens(quem)),
+          ...(colaboradores.length && { tecnicoId: { in: colaboradores } }),
+        },
       },
       orderBy: [{ registradoEm: "desc" }, { id: "desc" }], ...(tudo ? {} : { take: MAX_VIAGENS }),
       select: {
@@ -50,6 +54,9 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
       },
     }),
     prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true, marca: true, modelo: true }, orderBy: { placa: "asc" } }),
+    // Só entra no filtro quem tem viagem ao alcance de quem vê
+    tudo ? [] : prisma.tecnico.findMany({ where: { empresaId, atividadesOs: { some: comViagem } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    tudo ? [] : prisma.cliente.findMany({ where: { empresaId, ordensServico: { some: { AND: [filtroOrdens(quem), { atividades: { some: { avisosCliente: { some: { evento: "A_CAMINHO" } } } } }] } } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
   const tecnicos = [...new Set(saidas.map((s) => s.atividade.tecnicoId).filter((x): x is string => !!x))];
   const dias = [...new Set(saidas.map((s) => s.dia.getTime()))].map((t) => new Date(t));
@@ -72,5 +79,5 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
   }).filter((v) => !veiculoId || v.veiculoId === veiculoId);
   const pagina = paginaValida(pedida, porPagina, todas.length);
   const { skip, take } = janela(pagina, porPagina);
-  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, limite: !tudo && saidas.length >= MAX_VIAGENS ? MAX_VIAGENS : null, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
+  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, limite: !tudo && saidas.length >= MAX_VIAGENS ? MAX_VIAGENS : null, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })), colaboradores: equipe.map((t) => ({ valor: t.id, nome: t.nome })), clientes: clientes.map((c) => ({ valor: c.id, nome: (c.nomeFantasia ?? "").trim() || c.nome })) };
 }

@@ -74,7 +74,7 @@ const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy
 async function digitar(el: Element | null | undefined, v: string) {
   expect(el).toBeTruthy();
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+    Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(el, v);
     el!.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await esperar();
@@ -156,6 +156,19 @@ describe("a tela muda com o tipo", () => {
     expect(postOrcamento()).not.toHaveProperty("vendedorId");
     expect(postOrcamento()).not.toHaveProperty("codigo");
     expect(aprovacoes()).toHaveLength(0);
+  });
+
+  it("as observações internas ficam embaixo, recolhidas, depois dos itens; preenchidas, abrem; dentro da OS, nas Informações", async () => {
+    await montar({ venda: VENDA });
+    const bloco = () => $<HTMLDetailsElement>("[data-bloco-recolhido=observacoes-internas]");
+    expect(bloco()!.open).toBe(false);
+    const busca = $("input[placeholder='Pesquisar serviço ou produto por nome ou código...']")!;
+    expect(busca.compareDocumentPosition(bloco()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
+    expect(bloco()).toBeNull();
+    expect($$("[data-observacoes-internas]")).toHaveLength(1);
   });
 
   it("dentro da OS não há campo de venda nem chave dela no corpo", async () => {
@@ -366,7 +379,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     await adicionarProduto(); await adicionarServico();
     expect($$("[data-item-linha]").map((l) => l.getAttribute("data-grupo"))).toEqual(["SERVICO", "PRODUTO"]);
     await clicar($$("button").find((b) => b.textContent?.includes("Linha em branco")));
-    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] input[aria-label='Descrição do item']")[1], "Suporte");
+    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] [aria-label='Descrição do item']")[1], "Suporte");
     await escolher($$<HTMLSelectElement>("select[data-grupo-item]")[0], "PRODUTO");
     await salvar();
     expect(postOrcamento().servicos.map((l: any) => l.descricao)).toEqual(["Limpeza de split"]);

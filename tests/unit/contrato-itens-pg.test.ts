@@ -101,6 +101,23 @@ describe.skipIf(!URL_PG)("Contratos — itens de serviço (PostgreSQL real)", ()
     await prisma?.$disconnect();
   });
 
+  it("Ativo sem item nem valor: 400 no campo Itens, ao criar e ao editar; aguardando assinatura grava; o que já existia vazio fica", async () => {
+    const { r } = await criar({ itens: [], descontoTipo: null, desconto: null });
+    expect([r.status, Object.keys(r.json.campos)]).toEqual([400, ["itens"]]);
+    expect(await prisma.contrato.count({ where: { numero: `CT-I${String(seq).padStart(2, "0")}` } })).toBe(0);
+    const espera = await criar({ itens: [], descontoTipo: null, desconto: null, status: "AGUARDANDO_ASSINATURA" });
+    expect(espera.r.status).toBe(201);
+    // Um contrato vazio de antes: continua como está; salvo pela tela, pede o item; com o item, grava
+    await prisma.contrato.update({ where: { id: espera.ct.id }, data: { status: "ATIVO" } });
+    const editar = (d: object) => chamar("contratos/[id]", "PUT", { id: espera.ct.id }, { ...espera.ct.body, status: undefined, ...d });
+    const vazio = await editar({});
+    expect([vazio.status, Object.keys(vazio.json.campos)]).toEqual([400, ["itens"]]);
+    expect((await prisma.contrato.findUniqueOrThrow({ where: { id: espera.ct.id } })).status).toBe("ATIVO");
+    expect((await editar({ itens: [{ servicoId: null, descricao: "Garantia", quantidade: 1, valorUnitario: 0 }] })).status).toBe(200);
+    expect((await editar({ itens: itensBase })).status).toBe(200);
+    await prisma.contrato.update({ where: { id: espera.ct.id }, data: { status: "CANCELADO" } });
+  });
+
   it("POST: o valor, o serviço da nota e o total são derivados dos itens (o digitado não vale); previsões pelo líquido", async () => {
     const { r, ct } = await criar({ valorMensal: 99999, valorTotal: 1, servicoId: "sSemRet" });
     expect(r.status).toBe(201);
