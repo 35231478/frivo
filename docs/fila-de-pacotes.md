@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AT já está tudo na master (#2234, #2235, #2286, #2291 e #2319, commit `403003425`). Na fila, nesta ordem: AU e AV.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AT já está tudo na master (#2234, #2235, #2286, #2291 e #2319, commit `403003425`). Na fila, nesta ordem: AU, AV e AW.
 
 ## Situação
 
@@ -13,10 +13,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
 | AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
-| AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | a ponta do ramo | PR próprio, sobre a master |
-| AV | 8 | a sessão Linguagem monta, por cima do AU | | sem PR ainda |
+| AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, com a CI rodando |
+| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | PR próprio, depois do AU |
+| AW | 2 e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, depois do AV |
 
-- **AU:** o ramo já contém o AT, e está fechado para PR novo. O que chegar depois do AV fica para o AW.
+- **AU e AV:** fechados para PR novo. O que chegar agora entra no AW.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -118,6 +119,30 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Editar contrato de órgão público: bloco Contrato público, com o prazo contado do ateste;
   - Emitir boletos em lote com cliente que paga por Pix.
 
+### AV
+
+- **PRs:** #2256, #2317, #2318, #2320, #2321, #2322, #2323 e #2324, montados pela sessão Linguagem. Só texto, sem SQL.
+- **Passou:** tipos e testes ligados, na sessão Linguagem.
+- **Trava nova:** `tests/unit/linguagem-proximo-passo.test.ts`. Erro novo diz o que fazer, e a contagem só desce.
+
+### AW
+
+- **PRs, na ordem:** #2328 (empenhos do contrato público) e #2329 (limite de desconto por perfil). O #2329 espera um ajuste de texto.
+- **Consertos da operação já juntos:**
+  - o km por litro conta só o abastecimento aprovado;
+  - a visita assumida sem sinal tira o Nada mais agendado hoje;
+  - Inativar fica ao lado do equipamento desinstalado;
+  - os Formulários da OS mostram a faixa esperada e convertem a unidade da medição.
+- **Conflitos do #2329:** 14 arquivos do orçamento, dos perfis e das notificações. Os dois lados ficaram.
+- **Desconto a aprovar e foto que não subiu:** saem na mesma mensagem ao salvar o orçamento.
+- **Conflitos do AV:** cinco arquivos do orçamento, com o texto novo do AV e a trava do limite de desconto.
+- **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
+- **Olhar primeiro:**
+  - editor de orçamento: desconto acima do limite, junto de Enviar por e-mail ao salvar e das fotos das medidas;
+  - lista e ficha do orçamento: Aprovar e Recusar o desconto, e Imprimir travado enquanto espera;
+  - link do cliente: aprovar, recusar e pedir ajuste com o desconto à espera;
+  - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho.
+
 ## Arquivos de SQL
 
 Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS não tem SQL.
@@ -136,6 +161,8 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AU | `2027-07-17_aprovar_pagamento.sql` |
 | AU | `2027-07-17_contrato_publico_1_dados.sql` |
 | AU | `2027-07-17_email_devolvido.sql` |
+| AW | `2027-07-17_contrato_publico_2_empenhos.sql` |
+| AW | `2027-07-18_limite_desconto.sql` |
 
 ## Decisões de 24/12
 
@@ -146,7 +173,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 ## Como retomar
 
 1. **AU:** com a CI do PR verde, merge.
-2. **AV:** os oito PRs de texto, por cima do AU, com a sessão Linguagem. O que chegar depois fica para o AW.
-3. **Conserto de tela do AT ou do AU:** entra no AW, para não reiniciar a CI do AU.
+2. **AV:** depois do AU na master, abrir o PR de `claude/soma-av`. Depois dele, o do AW.
+3. **Conserto de tela do AT ou do AU:** entra no AW, para não reiniciar a CI do AU nem a do AV.
 4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
