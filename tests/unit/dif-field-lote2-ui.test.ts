@@ -134,7 +134,7 @@ describe("Veículos (99)", () => {
   it("Gerar QR Code leva a lista filtrada; com marcados, só eles", async () => {
     const { VeiculosListaClient } = await import("@/app/(dashboard)/veiculos/veiculos-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
-    const v = { id: "v1", placa: "AAA1A11", modelo: "Saveiro", marca: "VW", ano: "2022", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro", combustivel: null, status: "ATIVO", foto: null, responsavel: null, equipe: null, documentos: [], checklist: { ultimo: null, hoje: null }, km: null, revisao: null, renavam: null, criadoEm: "2026-12-01T12:00:00.000Z" };
+    const v = { id: "v1", placa: "AAA1A11", modelo: "Saveiro", marca: "VW", ano: "2022", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro", combustivel: null, status: "ATIVO", foto: null, responsavel: null, equipe: null, documentos: [], avarias: [], checklist: { ultimo: null, hoje: null }, km: null, revisao: null, renavam: null, criadoEm: "2026-12-01T12:00:00.000Z" };
     await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["v1"], total: 1, children: createElement(VeiculosListaClient, {
       itens: [v] as any, total: 1, filtros: { q: "", tipos: [], status: "", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 } as any, tipos: [],
       resumo: { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 0, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 0 } as any,
