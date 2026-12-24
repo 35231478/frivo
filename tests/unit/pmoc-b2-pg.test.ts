@@ -18,6 +18,8 @@ const SCHEMA = `teste_pmoc_b2_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const PUBLICADO_EM = new Date("2026-11-12T15:00:00.000Z");
 const AGORA = new Date("2027-03-15T15:00:00.000Z"); // 15/03/2027, 12:00 em Brasília
+/** A manutenção de março ainda não venceu: a situação do mês na lista é Prevista */
+const SO_PREVISTAS = { devidas: 0, realizadas: 0, atrasadas: 0, naoRealizadas: 0, percentual: null };
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
@@ -119,7 +121,7 @@ describe.skipIf(!URL_PG)("PMOC B-2: planejado × executado (PostgreSQL real)", (
     const id = await planoPublicado("PMOC 2027 — Clínica", "u1", ["q1", "q2"]);
     const os = await historia(id, "q1");
     const plano = await prisma.pmoc.findUnique({ where: { id }, select: { id: true, dataInicio: true, dataExpiracao: true } });
-    expect((await cumprimento.numerosDosPlanos([plano], AGORA)).get(id)).toEqual({ percentual: 37, osAtrasadas: 2, devidas: 8 });
+    expect((await cumprimento.numerosDosPlanos([plano], AGORA)).get(id)).toEqual({ percentual: 37, osAtrasadas: 2, devidas: 8, mes: { ...SO_PREVISTAS, previstas: 2 } });
 
     const c = montar.montarDocumento((await documento.carregarDocumento({ id, empresaId: "e1" }, AGORA))!.dados).cumprimento!;
     expect([c.percentual, c.resumo]).toEqual(["37%", "Até 15/03/2027: 3 de 8 manutenções devidas realizadas (37%); 3 atrasadas e 2 não realizadas."]);
@@ -165,7 +167,7 @@ describe.skipIf(!URL_PG)("PMOC B-2: planejado × executado (PostgreSQL real)", (
     expect(await cumprimento.contarOsPmocAtrasadas("e1", AGORA)).toEqual({ os: 2, planos: [a] });
     // a lista ainda mostra os números do inativo (é o histórico dele)
     const planos = await prisma.pmoc.findMany({ select: { id: true, dataInicio: true, dataExpiracao: true } });
-    expect((await cumprimento.numerosDosPlanos(planos, AGORA)).get(b)).toEqual({ percentual: 0, osAtrasadas: 4, devidas: 4 });
+    expect((await cumprimento.numerosDosPlanos(planos, AGORA)).get(b)).toEqual({ percentual: 0, osAtrasadas: 4, devidas: 4, mes: { ...SO_PREVISTAS, previstas: 1 } });
 
     await prisma.pmoc.update({ where: { id: b }, data: { ativo: true, status: "RASCUNHO" } });
     expect((await cumprimento.contarOsPmocAtrasadas("e1", AGORA)).planos).toEqual([a]);
@@ -177,11 +179,11 @@ describe.skipIf(!URL_PG)("PMOC B-2: planejado × executado (PostgreSQL real)", (
     const os = await osPorMes(id);
     await prisma.ordemServico.updateMany({ where: { id: { in: ["2026-11", "2026-12", "2027-01", "2027-02"].map((m) => os[m].id) } }, data: { status: "CONCLUIDA" } });
     const plano = await prisma.pmoc.findUnique({ where: { id }, select: { id: true, dataInicio: true, dataExpiracao: true } });
-    expect((await cumprimento.numerosDosPlanos([plano], AGORA)).get(id)).toEqual({ percentual: 100, osAtrasadas: 0, devidas: 8 });
+    expect((await cumprimento.numerosDosPlanos([plano], AGORA)).get(id)).toEqual({ percentual: 100, osAtrasadas: 0, devidas: 8, mes: { ...SO_PREVISTAS, previstas: 2 } });
     expect(await cumprimento.contarOsPmocAtrasadas("e1", AGORA)).toEqual({ os: 0, planos: [] });
 
     const vazio = (await prisma.pmoc.create({ data: { empresaId: "e1", clienteId: "c1", unidadeId: "u1b", nome: "Rascunho", status: "RASCUNHO", dataInicio: new Date("2026-11-12"), dataExpiracao: new Date("2027-11-11") }, select: { id: true, dataInicio: true, dataExpiracao: true } }));
-    expect((await cumprimento.numerosDosPlanos([vazio], AGORA)).get(vazio.id)).toEqual({ percentual: null, osAtrasadas: 0, devidas: 0 });
+    expect((await cumprimento.numerosDosPlanos([vazio], AGORA)).get(vazio.id)).toEqual({ percentual: null, osAtrasadas: 0, devidas: 0, mes: null });
     expect(await cumprimento.numerosDosPlanos([], AGORA)).toEqual(new Map());
   });
 });

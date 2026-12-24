@@ -53,7 +53,7 @@ describe("QA-62: alvo de toque dos ícones de linha", () => {
 
   it("PMOC, QR Codes e Orçamentos usam as mesmas classes (sem tamanho repetido)", () => {
     for (const arq of [
-      "app/(dashboard)/clientes/page.tsx", "app/(dashboard)/pmoc/page.tsx", "components/pmoc/pmoc-copiar-botao.tsx",
+      "app/(dashboard)/clientes/page.tsx", "components/ui/menu-acoes.tsx", "components/pmoc/pmoc-copiar-botao.tsx", // PMOC: o menu da linha
       "app/(dashboard)/qrcodes/qrcodes-client.tsx", "components/orcamento/acoes-linha-orcamento.tsx",
     ]) {
       const src = fonte(arq);

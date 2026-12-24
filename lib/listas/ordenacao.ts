@@ -62,6 +62,7 @@ export const ORDEM_PMOC: MapaOrdem = {
   cliente: (d) => ({ cliente: { nome: d } }),
   local: (d) => ({ unidade: { nome: d } }),
   equipamentos: (d) => ({ equipamentos: { _count: d } }),
+  inicio: (d) => ({ dataInicio: d }),
   validade: (d) => ({ dataExpiracao: d }),
 };
 /** Inativados no fim; depois o que vence primeiro. */

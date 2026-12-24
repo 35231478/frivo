@@ -83,16 +83,26 @@ export async function tokenDoPlano(pmocId: string): Promise<string> {
 export interface DestinoDoCliente { contato: string | null; whatsapp: string | null; email: string | null }
 /** O contato principal ativo do cliente; sem ele (ou sem o dado nele), o que está no cadastro do cliente */
 export async function destinoDoCliente(clienteId: string, empresaId: string): Promise<DestinoDoCliente> {
-  const [contato, cliente] = await Promise.all([
-    prisma.contatoCliente.findFirst({ where: { clienteId, empresaId, ativo: true, principal: true }, select: { nome: true, whatsapp: true, telefone: true, email: true } }),
-    prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { email: true, celular: true, telefone: true } }),
+  return (await destinosDosClientes([clienteId], empresaId)).get(clienteId)!;
+}
+
+/** O destino de cada cliente (a lista de PMOC: uma leitura para a página toda) */
+export async function destinosDosClientes(clienteIds: string[], empresaId: string): Promise<Map<string, DestinoDoCliente>> {
+  const ids = [...new Set(clienteIds)];
+  if (!ids.length) return new Map();
+  const [contatos, clientes] = await Promise.all([
+    prisma.contatoCliente.findMany({ where: { clienteId: { in: ids }, empresaId, ativo: true, principal: true }, select: { clienteId: true, nome: true, whatsapp: true, telefone: true, email: true } }),
+    prisma.cliente.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, email: true, celular: true, telefone: true } }),
   ]);
   const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
-  return {
-    contato: limpo(contato?.nome),
-    whatsapp: limpo(contato?.whatsapp) ?? limpo(contato?.telefone) ?? limpo(cliente?.celular) ?? limpo(cliente?.telefone),
-    email: limpo(contato?.email) ?? limpo(cliente?.email),
-  };
+  return new Map(ids.map((id) => {
+    const contato = contatos.find((c) => c.clienteId === id), cliente = clientes.find((c) => c.id === id);
+    return [id, {
+      contato: limpo(contato?.nome),
+      whatsapp: limpo(contato?.whatsapp) ?? limpo(contato?.telefone) ?? limpo(cliente?.celular) ?? limpo(cliente?.telefone),
+      email: limpo(contato?.email) ?? limpo(cliente?.email),
+    }];
+  }));
 }
 
 /* ───────── documento ───────── */

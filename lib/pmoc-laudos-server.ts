@@ -63,6 +63,18 @@ export async function diasAvisoLaudo(empresaId: string): Promise<number> {
   return c?.diasAvisoLaudo ?? DIAS_AVISO_LAUDO_PADRAO;
 }
 
+/** O laudo atual de cada local (a coleta mais recente), para a lista de PMOC: uma leitura para a página toda */
+export async function laudosAtuaisDosLocais(empresaId: string, unidadeIds: string[]): Promise<Map<string, { validade: Date; resultado: string }>> {
+  if (!unidadeIds.length) return new Map();
+  const linhas = await prisma.laudoQualidadeAr.findMany({
+    where: { empresaId, ativo: true, unidadeId: { in: [...new Set(unidadeIds)] } },
+    select: { unidadeId: true, dataColeta: true, criadoEm: true, validade: true, resultado: true },
+  });
+  const porLocal = new Map<string, typeof linhas>();
+  for (const l of linhas) porLocal.set(l.unidadeId, [...(porLocal.get(l.unidadeId) ?? []), l]);
+  return new Map([...porLocal].map(([id, laudos]) => { const a = laudoAtual(laudos)!; return [id, { validade: a.validade, resultado: a.resultado }]; }));
+}
+
 /** O local é desta empresa? (nome e cliente, para a tela) */
 export const localDaEmpresa = (empresaId: string, unidadeId: string) =>
   prisma.unidade.findFirst({ where: { id: unidadeId, empresaId }, select: { id: true, nome: true, clienteId: true } });
