@@ -4,7 +4,7 @@
  *  - seletor de período compacto: ‹ › andam a unidade do atalho; o menu tem os 8 atalhos na ordem;
  *    "Todo o período" só onde a tela permite e some as setas; "Período personalizado" abre de/até + Aplicar;
  *    só mês (competência) não tem menu;
- *  - BarraFiltros: painel "Mais filtros" fechado por padrão, contador dos ativos, "Limpar filtros" zera os
+ *  - BarraFiltros: painel "Mais filtros" fechado por padrão, contador dos ativos, "Limpar filtros" na mesma linha zera os
  *    filtros do painel e a busca (o período fica) e desliga quando não há nada a limpar; extras à direita.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -142,7 +142,7 @@ describe("BarraFiltros", () => {
       extras: createElement("button", { "data-slot-extra": true }, "Exportar"),
     } as any));
   }
-  it("linha 1: período, busca com o rótulo, 'Mais filtros' e extras; linha 2: 'Limpar filtros' desligado sem nada a limpar; nenhum filtro à vista", async () => {
+  it("linha 1: período, busca com o rótulo, 'Mais filtros', extras e 'Limpar filtros' (desligado sem nada a limpar), tudo na mesma linha; nenhum filtro à vista", async () => {
     await barra("");
     expect($("[data-slot-periodo]")).not.toBeNull();
     expect($("[data-slot-busca]")).not.toBeNull();
@@ -151,6 +151,9 @@ describe("BarraFiltros", () => {
     expect($("[data-painel-filtros]")).toBeNull();
     expect($("[data-filtros-ativos]")).toBeNull();
     expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(true);
+    // 24/12 (Extrato e Competência): sozinho embaixo, o Limpar filtros gastava uma linha da lista
+    expect($("[data-limpar-filtros]")!.parentElement).toBe($("[data-mais-filtros]")!.closest("div")!.parentElement);
+    expect($("[data-barra-filtros]")!.children).toHaveLength(1);
   });
   it("'Mais filtros' lista os NOMES; escolher um mostra o campo dele (com ×); o × tira o campo e zera o parâmetro", async () => {
     await barra("");

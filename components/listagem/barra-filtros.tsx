@@ -44,8 +44,7 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
 /**
  * A barra enxuta das telas de lista (padrão da casa, estilo Conta Azul):
  *   Vencimento                 Pesquisar no período selecionado
- *   [‹ | Novembro de 2026 ⌄ | ›]   [Pesquisar…]   [Mais filtros ⌄] [extras]
- *   Limpar filtros
+ *   [‹ | Novembro de 2026 ⌄ | ›]   [Pesquisar…]   [Mais filtros ⌄] [extras] Limpar filtros
  *   Mais filtros selecionados  [Cliente: Hospital Central ×]
  *   [o campo escolhido, com o rótulo em cima e um ×]
  * "Mais filtros" abre a LISTA DOS NOMES dos filtros; escolher um faz o campo dele aparecer embaixo, a escolha vale na
@@ -70,7 +69,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   /** Botões à direita (Exportar, alternar visão…) */
   extras?: ReactNode;
   className?: string;
-  /** Faixa enxuta, sem o card branco: tudo numa linha e "Limpar filtros" discreto ao lado (estilo Conta Azul) */
+  /** Faixa enxuta, sem o card branco (estilo Conta Azul) */
   compacto?: boolean;
   /** Filtros rápidos (botões liga/desliga com contagem e total), ao lado de "Mais filtros" */
   rapidos?: FiltroRapido[];
@@ -127,15 +126,13 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
           })}
           {filtros.length > 1 && <BotaoMaisFiltros filtros={filtros} menu={menu} ativos={ativos} />}
           {extras}
-          {/* Compacto: "Limpar filtros" discreto na mesma linha (sem ocupar uma linha só) */}
-          {compacto && botaoLimpar}
+          {/* Limpar filtros (zera os filtros e a busca; o período fica): na mesma linha, sem ocupar uma linha só */}
+          {botaoLimpar}
         </div>
       </div>
-      {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
-      {!compacto && <div className="mt-2">{botaoLimpar}</div>}
       {/* Como no Conta Azul: uma etiqueta por filtro com valor; o × tira e o nome reabre o campo */}
       {!unico && menu.ligados.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-filtros-selecionados>
+        <div className={cn("flex flex-wrap items-center gap-1.5 pt-1", !compacto && "mt-2")} data-filtros-selecionados>
           <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
           {menu.ligados.map((f) => {
             const texto = f.etiqueta?.() ?? f.label;
