@@ -19,7 +19,8 @@ import { emailCobranca } from "@/lib/cliente/cobranca-destino";
 import { normalizarEmails } from "@/lib/nfse/emails";
 import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
-import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
+import { formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils";
+import { chaveHojeBR } from "@/lib/fuso";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { codigoCidadeTomador, type EnderecoTomador, type FiscalEmitente } from "@/lib/nfse/cidade-tomador";
 import { codigoIbgeDaCidade } from "@/lib/municipios/municipios-server";
@@ -27,8 +28,10 @@ import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/li
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
-import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
+import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa, gravarNumeracaoRps } from "@/lib/nfse/plugnotas";
 import { clienteRetem } from "@/lib/financeiro/regra-retencao";
+import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { erroRpsDaNota, lerNumeracaoRps, rpsNoEnvio, serieDaEmissao, type NumeracaoRps, type RpsDaNota } from "@/lib/nfse/numeracao-rps";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import { servicoUnico } from "@/lib/nfse/motivo";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
@@ -297,7 +300,31 @@ export interface OpcoesEmitir {
   discriminacoes?: Record<string, string>;
   /** Frente F, item 3b: os e-mails que vão receber a nota (guardados na nota; NÃO vão ao PlugNotas) */
   emails?: string[];
+  /** O número e a data do RPS mudados no editor (vazio = o próximo do emissor, com a data de hoje) */
+  rps?: RpsDaNota;
 }
+
+/**
+ * Confere o RPS mudado no editor e, com a numeração automática, põe o número escolhido na sequência do emissor antes do
+ * envio (o mesmo de Dados fiscais › Série e numeração). Devolve a numeração lida.
+ */
+async function prepararRps(ambiente: Ambiente, cnpj: string, noEmissor: Record<string, unknown> | null, rps: RpsDaNota | undefined): Promise<NumeracaoRps> {
+  const e = erroRpsDaNota(rps, chaveHojeBR());
+  if (e) throw new ErroEmissao(`RPS: ${e.erro}`, 422);
+  const numeracao = lerNumeracaoRps(noEmissor);
+  if (rps?.numero === undefined) return numeracao;
+  const serie = serieDaEmissao(numeracao);
+  if (!serie) throw new ErroEmissao("Não foi possível conferir a série no emissor. Tente de novo, ou emita sem mudar o número do RPS.", 502);
+  if (numeracao.automatica && rps.numero !== serie.numero) {
+    await gravarNumeracaoRps(ambiente, cnpj, { serie: serie.serie, numero: rps.numero }).catch((x) => {
+      throw new ErroEmissao(`O emissor não aceitou o número do RPS: ${(x as Error)?.message ?? "sem resposta"}`, 502);
+    });
+  }
+  return numeracao;
+}
+/** O que foi mudado, no histórico da nota */
+const textoRps = (rps: RpsDaNota | undefined, i: number) =>
+  [rps?.numero !== undefined && ` RPS ${rps.numero + i}, escolhido na emissão.`, rps?.data && ` Data do RPS: ${formatarData(rps.data)}.`].filter(Boolean).join("");
 
 export async function registrar(notaId: string, tipo: "ENVIO" | "CONSULTA" | "STATUS" | "ERRO", o: { usuarioId?: string | null; status?: string | null; mensagem?: string | null }) {
   await prisma.notaFiscalEvento.create({ data: { notaId, tipo, usuarioId: o.usuarioId ?? null, status: o.status ?? null, mensagem: o.mensagem ?? null } });
@@ -327,11 +354,13 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   // Padrão Nacional (o emitente no PlugNotas diz): os códigos do serviço vão no formato nacional e a classificação do
   // IBS/CBS vai na nota (nota.ts). Sem resposta da consulta, fica o formato de antes; o envio diz se o emissor está fora.
   // Consultado ANTES de gravar as notas: no Padrão Nacional, a classificação incompleta é pendência (nada é enviado)
-  const padraoNacional = await consultarEmpresa(p.ambiente, prestadorCnpj).then(emiteNoPadraoNacional, () => false);
+  const noEmissor = await consultarEmpresa(p.ambiente, prestadorCnpj).catch(() => null);
+  const padraoNacional = emiteNoPadraoNacional(noEmissor);
   if (padraoNacional) {
     const faltaIbsCbs = pendenciasIbsCbs(grupos);
     if (faltaIbsCbs.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, faltaIbsCbs);
   }
+  const numeracao = await prepararRps(p.ambiente, prestadorCnpj, noEmissor, o.rps);
   // Trava a medição: duas emissões ao mesmo tempo (clique duplo, duas abas) não geram nota em dobro
   const notas = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
@@ -385,11 +414,12 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
         valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
       }),
       ...(await camposDaSubstituicao(nota.substituiNotaId, padraoNacional)),
+      ...rpsNoEnvio(o.rps, numeracao, i),
     };
     try {
       const r = await emitirNfse(p.ambiente, corpo);
       await prisma.notaFiscal.update({ where: { id: nota.id }, data: { plugnotasId: r.id, protocolo: r.protocolo, status: "PROCESSANDO", motivo: null } });
-      await registrar(nota.id, "ENVIO", { usuarioId: ator.id, status: "PROCESSANDO", mensagem: `Enviada ao PlugNotas (${LABEL_AMBIENTE[p.ambiente]})${r.protocolo ? ` · protocolo ${r.protocolo}` : ""}.` });
+      await registrar(nota.id, "ENVIO", { usuarioId: ator.id, status: "PROCESSANDO", mensagem: `Enviada ao PlugNotas (${LABEL_AMBIENTE[p.ambiente]})${r.protocolo ? ` · protocolo ${r.protocolo}` : ""}.${textoRps(o.rps, i)}` });
       resultado.push({ id: nota.id, status: "PROCESSANDO" as StatusNota });
     } catch (e) {
       const incerto = !(e instanceof ErroPlugNotas) || e.incerto;

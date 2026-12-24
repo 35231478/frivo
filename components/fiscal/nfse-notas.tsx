@@ -27,6 +27,7 @@ import { EmailsInput } from "@/components/ui/emails-input";
 import { MSG_EXCLUIR_PRONTA } from "@/lib/nfse/central";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { CamposRps, erroDoRps, rpsInicial, rpsParaEnviar } from "@/components/fiscal/campos-rps";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
@@ -375,6 +376,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const semeado = useRef(false);
   // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
   const [emails, setEmails] = useState<string[]>([]);
+  const [rps, setRps] = useState(rpsInicial);
 
   const carregar = useCallback(async () => {
     try {
@@ -437,7 +439,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const discriminacoes = Object.fromEntries(previa.grupos.map((g) => [g.chave, discRef.current[g.chave] ?? g.discriminacao]));
       const r = await fetch("/api/fiscal/notas", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes, emails }),
+        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes, emails, rps: rpsParaEnviar(rps) }),
       });
       const d = await r.json().catch(() => null);
       if (r.ok) { onEmitido(); return; }
@@ -449,7 +451,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const n = previa?.grupos.length ?? 0;
   const textoDe = (g: Grupo) => disc[g.chave] ?? g.discriminacao;
   const discInvalida = previa?.grupos.some((g) => { const t = textoDe(g).trim(); return !t || t.length > MAX_DISCRIMINACAO; }) ?? false;
-  const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida;
+  const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida || !!erroDoRps(rps);
   const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
@@ -517,6 +519,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   <CampoNota rotulo="Data de emissão">{formatarData(new Date())}</CampoNota>
                   <CampoNota rotulo="Notas a emitir">{n}</CampoNota>
                 </div>
+                <CamposRps valor={rps} onChange={setRps} somenteVer={somenteVer} />
               </BlocoNota>
 
               {t && (
