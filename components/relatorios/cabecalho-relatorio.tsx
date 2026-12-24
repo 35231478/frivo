@@ -118,12 +118,12 @@ export const paramsDoPeriodo = (p: PeriodoTela) => ({
 });
 
 /** Um cartão do resumo */
-export function CartaoResumo({ rotulo, valor, sub, forte, ativo, onClick, ...dados }: {
-  rotulo: string; valor: string; sub?: string; forte?: boolean; ativo?: boolean; onClick?: () => void; [k: `data-${string}`]: string;
+export function CartaoResumo({ rotulo, valor, sub, dica, forte, ativo, onClick, ...dados }: {
+  rotulo: string; valor: string; sub?: string; /** A conta do número, na ⓘ (só no cartão que não é botão) */ dica?: string; forte?: boolean; ativo?: boolean; onClick?: () => void; [k: `data-${string}`]: string;
 }) {
   const corpo = (
     <>
-      <p className="text-xs text-ink-muted">{rotulo}</p>
+      <p className="flex items-center gap-1 text-xs text-ink-muted">{rotulo}{dica && !onClick && <Dica rotulo={rotulo} texto={dica} />}</p>
       <p className={`text-lg font-semibold tabular-nums ${forte ? "text-acento" : "text-ink"}`}><ValorQueCabe texto={valor} /></p>
       {sub && <p className="text-xs text-ink-muted">{sub}</p>}
     </>
