@@ -638,15 +638,22 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
       const os = await volta(["tCarlos"]);
       await sincronizar([os]);
       expect(await liberado(os)).toBe(20);
+      const extrato = async () => (await srv.extratoDoUsuario("e1", "uCarlos", agora)).vendas.find((v) => v.chave === `os:${os}`);
+      const relatorio = async () => (await srv.relatorioDeComissoes("e1", competencia(agora), "EMISSAO")).pessoas.flatMap((p) => p.vendas).find((v) => v.chave === `os:${os}`)?.valor;
+      await prisma.comissao.updateMany({ where: { ordemServicoId: os }, data: { criadoEm: agora } });
+      expect([(await extrato())?.liberada, await relatorio()]).toEqual([20, 20]);
       await garantia(os, original);
       await sincronizar([os]);
       await sincronizar([os]);
+      // O extrato da pessoa e "Comissões do mês" não mostram mais como prevista
+      expect([await extrato(), await relatorio()]).toEqual([undefined, undefined]);
       const [c] = await doOs(os);
       expect(c.lancamentos.map((l: any) => [l.tipo, r2(l.valor)])).toEqual([["LIBERACAO", 20], ["ESTORNO", -20]]);
       expect(c.lancamentos[1].motivo).toBe("OS de garantia: o serviço original é da mesma pessoa");
       await garantia(os, null);
       await sincronizar([os]);
       expect(await liberado(os)).toBe(20);
+      expect([(await extrato())?.liberada, await relatorio()]).toEqual([20, 20]);
     });
 
     it("comissão que já entrou num fechamento pago não muda", async () => {

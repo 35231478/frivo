@@ -61,7 +61,7 @@ const pessoaDaComissao = (c: { usuarioId: string | null; tecnicoId: string | nul
  * Cada colaborador da atividade como participante da divisão: o usuário (login) pelo e-mail — o mesmo vínculo da
  * COM-1, ao contrário. Quem não tem login entra com "sem-login:" + o colaborador.
  */
-async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId: string, tecnicoIds: string[], incluirInativos = false): Promise<Map<string, Participante>> {
+export async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId: string, tecnicoIds: string[], incluirInativos = false): Promise<Map<string, Participante>> {
   const r = new Map<string, Participante>();
   if (!tecnicoIds.length) return r;
   const tecnicos = await db.tecnico.findMany({ where: { empresaId, id: { in: tecnicoIds } }, select: { id: true, nome: true, email: true, cargoId: true } });

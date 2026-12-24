@@ -94,6 +94,7 @@ O gatilho fica congelado na comissão, como o "quando" do vendedor.
 - **OS marcada como garantia depois da conclusão:** a comissão liberada é estornada. A que já entrou num fechamento pago
   não muda.
 - **"Cobrar normalmente"** devolve a comissão.
+- **Extrato do técnico e "Comissões do mês":** a comissão que a garantia não paga sai do previsto.
 
 Conta: `lib/comissoes/garantia-server.ts`. Testes: `com2-executor-pg.test.ts` › "D-34".
 

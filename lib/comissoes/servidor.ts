@@ -18,6 +18,7 @@ import {
   VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracoesEmitidas, fracoesDoPeriodo, valorNoPeriodo, type FracoesDoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
   movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra, ROTULO_DIVISAO, ROTULO_PAPEL, type Divisao, type Papel,
 } from "./regras";
+import { semPagarPorGarantia } from "./garantia-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 
@@ -589,7 +590,7 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
     where: { empresaId, usuarioId },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: {
-      orcamentoId: true, ordemServicoId: true, contratoId: true, equipamentoId: true, descricao: true, regraDescricao: true, valor: true, papel: true,
+      id: true, usuarioId: true, tecnicoId: true, orcamentoId: true, ordemServicoId: true, contratoId: true, equipamentoId: true, descricao: true, regraDescricao: true, valor: true, papel: true,
       orcamento: { select: { codigo: true, nome: true, status: true, cliente: { select: { nome: true } }, osGerada: { select: { numero: true } } } },
       contrato: { select: { numero: true, tipo: true, status: true, cliente: { select: { nome: true } } } },
       ordemServico: { select: { numero: true, chamadoNumero: true, status: true, cliente: { select: { nome: true } } } },
@@ -602,11 +603,13 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   const todas = cs.length < LIMITE_EXTRATO ? cs : await prisma.comissao.findMany({
     where: { empresaId, usuarioId },
     select: {
-      valor: true, papel: true, orcamentoId: true, ordemServicoId: true,
+      id: true, usuarioId: true, tecnicoId: true, equipamentoId: true, valor: true, papel: true, orcamentoId: true, ordemServicoId: true,
       orcamento: { select: { status: true } }, contrato: { select: { status: true } }, ordemServico: { select: { status: true } },
       lancamentos: { select: { valor: true, fechamento: { select: { situacao: true } } } },
     },
   });
+  // D-34: na OS de garantia, a de quem fez o serviço original não tem mais nada previsto; sem nada pago, sai da lista
+  const garantia = await semPagarPorGarantia(prisma, empresaId, todas);
   // O nome do equipamento de cada comissão do técnico ("Limpeza — Split da recepção"): equipamentoNoExtrato
   const equipIds = [...new Set(cs.map((c) => c.equipamentoId).filter(Boolean) as string[])];
   const equips = equipIds.length ? await prisma.equipamento.findMany({
@@ -621,8 +624,8 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   for (const c of cs) {
     // COM-1.1: a do vendedor substituído não tem nada a receber; fica só o que já foi pago (o estorno da troca zera o resto)
     const substituida = ehSubstituida(c.papel);
-    const s = situacaoNoExtrato(c);
-    if (substituida && !s.prevista && !s.liberada && !s.paga) continue;
+    const s = situacaoNoExtrato(c, garantia.has(c.id));
+    if ((substituida || garantia.has(c.id)) && !s.prevista && !s.liberada && !s.paga) continue;
     // COM-2: a do vendedor agrupa pelo orçamento; a do técnico, pela OS; COM-1.2: a do contrato, pelo contrato
     const chave = c.contratoId ? `ct:${c.contratoId}` : c.orcamentoId ?? `os:${c.ordemServicoId}`;
     let v = vendas.get(chave);
@@ -648,7 +651,7 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   // COM-1.2: no contrato, as partes nascem juntas — o fechamento (ou a renovação) primeiro, depois as mensalidades em ordem
   const ordemDaParte = (d: string) => { const m = /(\d{2})\/(\d{4})$/.exec(d); return m ? `1${m[2]}${m[1]}` : `0${d}`; };
   for (const v of lista) if (v.tipo === "CONTRATO") v.itens.sort((a, b) => ordemDaParte(a.descricao).localeCompare(ordemDaParte(b.descricao)));
-  const tot = todas.map(situacaoNoExtrato);
+  const tot = todas.map((c) => situacaoNoExtrato(c, garantia.has(c.id)));
   return {
     vendas: lista,
     totais: {
@@ -669,11 +672,11 @@ function situacaoNoExtrato(c: {
   valor: unknown; papel: string; orcamentoId: string | null; ordemServicoId: string | null;
   orcamento: { status: string } | null; contrato: { status: string } | null; ordemServico: { status: string } | null;
   lancamentos: { valor: unknown; fechamento: { situacao: string } | null }[];
-}) {
+}, naoPaga = false) {
   const morta = (!!c.orcamento && !(VENDA_VIVA as readonly string[]).includes(c.orcamento.status))
     || (!c.orcamentoId && !!c.ordemServico && c.ordemServico.status === "CANCELADA")
     || (!!c.contrato && CONTRATO_ENCERRADO.includes(c.contrato.status));
-  const semPrevisto = ehSubstituida(c.papel) || morta;
+  const semPrevisto = ehSubstituida(c.papel) || morta || naoPaga;
   const movs = c.lancamentos.map((l) => ({ valor: num(l.valor), pago: l.fechamento?.situacao === "FECHADO" }));
   const s = situacaoDaComissao(num(c.valor), movs);
   return semPrevisto ? { ...s, prevista: 0 } : s;
@@ -706,7 +709,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
   const quando = ((cfg?.comissaoQuando as Quando | undefined) ?? "RECEBIMENTO");
   const v: Vista = vista ?? vistaPadrao(quando);
   const ini = inicioDaCompetencia(competencia), fim = fimDaCompetencia(competencia);
-  const cs = await prisma.comissao.findMany({
+  const nascidas = await prisma.comissao.findMany({
     where: {
       // COM-1.2: o contrato tem a conta própria (abaixo) — o gatilho dele é sempre o recebimento
       empresaId, ...valendo, contratoId: null,
@@ -722,12 +725,16 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
       ],
     },
     select: {
-      orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
+      id: true, equipamentoId: true, orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
+      lancamentos: { where: { fechamentoId: { not: null } }, select: { valor: true } },
       orcamento: { select: { codigo: true, nome: true, totalGeral: true, cliente: { select: { nome: true } } } },
       ordemServico: { select: { numero: true, chamadoNumero: true, cliente: { select: { nome: true } }, itensOrcamento: { select: { valorTotal: true } } } },
     },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
   });
+  // D-34: a que a OS de garantia não paga sai do relatório; a que já foi paga num fechamento continua
+  const garantia = await semPagarPorGarantia(prisma, empresaId, nascidas);
+  const cs = nascidas.filter((c) => !garantia.has(c.id) || c.lancamentos.reduce((s, l) => s + num(l.valor), 0) > 0);
   interface Origem { orcamentoId: string | null; osId: string | null; codigo: string; nome: string; cliente: string; total: number }
   const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valores: number[] }> }>();
   for (const c of cs) {
