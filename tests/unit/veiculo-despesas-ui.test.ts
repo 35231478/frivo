@@ -85,6 +85,33 @@ describe("despesas do veículo na ficha", () => {
     expect(txt(ipva)).toContain("Vence em 40 dias");
   });
 
+  it("D-43: o IPVA pago mostra Pago no lugar do aviso, vencendo ou vencido; o seguro continua avisando", async () => {
+    const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+    const doc = (tipo: string, dias: number) => ({ ...INICIAL.documentos[0], tipo, nome: tipo, dataVencimento: `${daqui(dias)}T00:00:00.000Z`, pago: true });
+    await montar(createElement(VeiculoForm, { initialData: { ...INICIAL, documentos: [doc("IPVA", 10), doc("CRLV", -5), doc("SEGURO", 10)] }, abaInicial: "documentos", geraConta: true, diasAviso: 30 }), GERENCIA);
+    const [ipva, crlv, seguro] = $$("[data-documento-veiculo]");
+    for (const d of [ipva, crlv]) { expect(txt($("[data-documento-pago]", d))).toBe("Pago"); expect(txt(d)).not.toMatch(/Vence em|Vencido/); }
+    expect($("[data-documento-pago]", seguro)).toBeNull();
+    expect(txt(seguro)).toContain("Vence em 10 dias");
+  });
+
+  it("D-44: a manutenção tem Lançar no financeiro para quem cria conta; lançada, o link da conta; cancelada, o botão volta", async () => {
+    const mn = (id: string, contaPagarId: string | null) => ({ id, tipo: "CORRETIVA", descricao: `Serviço ${id}`, custo: 450, dataRealizacao: "2026-12-01T00:00:00.000Z", contaPagarId, fornecedor: { id: "f1", nome: "Oficina Central" } });
+    const manutencoes = [mn("m1", null), mn("m2", "cp1"), mn("m3", "cp2")];
+    const contasDespesa = { cp1: { numero: "CP-1", status: "PAGO_TOTAL" }, cp2: { numero: "CP-2", status: "CANCELADO" } };
+    const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+    const abrirCom = (lancaManutencao: boolean) => montar(createElement(VeiculoForm, { initialData: { ...INICIAL, manutencoes }, abaInicial: "manutencoes", geraConta: true, contasDespesa, lancaManutencao }), GERENCIA);
+    await abrirCom(true);
+    expect($$("[data-lancar-manutencao]").map((e) => [e.getAttribute("data-lancar-manutencao"), e.getAttribute("href")])).toEqual([
+      ["m1", "/financeiro/contas-pagar/nova?manutencao=m1"], ["m3", "/financeiro/contas-pagar/nova?manutencao=m3"],
+    ]);
+    expect($$("[data-conta-manutencao]").map(txt)).toEqual(["Conta a pagar CP-1"]);
+    expect(txt(caixa)).toContain("Oficina Central");
+    act(() => root.unmount()); caixa.remove();
+    await abrirCom(false);
+    expect($$("[data-lancar-manutencao]")).toEqual([]);
+  });
+
   it("sem o Financeiro: nenhum Valor; o destaque segue os dias da empresa (40 dias fora de 30)", async () => {
     await abrir({ geraConta: false, diasAviso: 30 });
     expect($("[data-valor-despesa]")).toBeNull();
