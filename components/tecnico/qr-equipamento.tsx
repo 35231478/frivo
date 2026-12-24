@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { BotaoVoltar, BOTAO_PRINCIPAL, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ScanLine, WifiOff } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -68,6 +68,10 @@ type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } |
 export function VistaFichaEquipamento({ valor }: { valor: string }) {
   const [e, setE] = useState<Estado>({ fase: "carregando" });
   const [tentativa, setTentativa] = useState(0);
+  const { motor } = useTecnico();
+  const [lendo, setLendo] = useState(false);
+  const [guardadas, setGuardadas] = useState<string[]>([]);
+  useEffect(() => { void motor?.banco.retratos().then((rs) => setGuardadas(rs.map((r) => r.atividadeId))).catch(() => {}); }, [motor]);
   useEffect(() => {
     let vivo = true;
     setE({ fase: "carregando" });
@@ -104,6 +108,13 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
           )}
         </div>
       )}
+      {/* 23/12: a etiqueta que não abriu (código errado, outra etiqueta) se lê de novo daqui, sem voltar ao "+" do Meu dia */}
+      {e.fase === "erro" && (
+        <button type="button" onClick={() => setLendo(true)} className={BOTAO_PRINCIPAL} data-escanear-de-novo>
+          <ScanLine className="w-5 h-5" aria-hidden /> {ROTULO_ESCANEAR}
+        </button>
+      )}
+      {lendo && <LeitorQrDoDia atividadeIds={guardadas} onFechar={() => setLendo(false)} />}
       {e.fase === "ok" && <Ficha f={e.ficha} />}
     </div>
   );

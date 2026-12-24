@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-23",
+ "geradoEm": "2026-12-24",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 4,
-  "tom": 12,
+  "tom": 11,
   "fraseLonga": 14,
   "orientacao": 12
  },
@@ -38,7 +38,7 @@
   },
   "tom": {
    "lib/acesso/recuperacao.ts": 1,
-   "lib/acesso/sem-sessao.ts": 2,
+   "lib/acesso/sem-sessao.ts": 1,
    "lib/admissao/admissao-server.ts": 1,
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,

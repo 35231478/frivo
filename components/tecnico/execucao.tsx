@@ -1311,7 +1311,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <p className="text-sm tabular-nums" data-resumo-visita data-feitos={resumoEquip.feitos} data-com-pendencia={resumoEquip.comPendencia}
                 data-nao-atendidos={resumoEquip.naoAtendidos}>{textoResumoDaVisita(resumoEquip)}</p>
             )}
-            {semRegistro > 0 && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
+            {semRegistro > 0 && x.atividade.tipoOs?.avisarNaoAtendidos !== false && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
             {!suspeito && tempo?.inicio && (
               <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
             )}

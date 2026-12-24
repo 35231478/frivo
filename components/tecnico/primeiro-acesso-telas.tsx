@@ -374,6 +374,8 @@ function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
     <div className={PILHA} data-passo-instalar>
       <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"} />
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
+      {/* 23/12: sem o botão do navegador, a tela não dizia o que fazer (o caminho estava só no (i)) */}
+      {situacao !== "feito" && !pa.instalar && <p className="px-1 text-base text-ink" data-como-instalar>{comoInstalar()}</p>}
     </div>
   );
 }
@@ -389,9 +391,8 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     if (entrada.current) entrada.current.value = "";
     if (!arquivo) return;
     setMsg(null);
-    // As mesmas regras de Meus dados (tipo e tamanho), antes de recortar
+    // 23/12: sem limite de tamanho aqui. A foto da câmera passa de 2 MB, e o recorte já manda uma imagem pequena
     if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) { setMsg("Use uma imagem JPG ou PNG."); return; }
-    if (arquivo.size > 2 * 1024 * 1024) { setMsg("Imagem muito grande. Máximo 2 MB."); return; }
     const imagem = await redimensionar(arquivo).catch(() => null);
     if (!imagem) { setMsg("Não foi possível processar a imagem."); return; }
     setEnviando(true);

@@ -40,7 +40,7 @@ export interface MaterialPendente { linhas: LinhaPasso[]; invalida: boolean }
 const mostrarQtd = (n: number) => String(arred(n)).replace(".", ",");
 const lerQtd = (v: string) => lerNumero(v) ?? Number.NaN;
 const qtdOk = (n: number) => Number.isFinite(n) && n > 0 && n <= QTD_MAX;
-const ACAO_BARRA = "flex-1 min-w-0 min-h-[48px] px-2 py-2.5 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
+const ACAO_BARRA = "flex-1 min-w-0 min-h-[48px] px-1.5 py-2.5 text-[15px] font-semibold text-ink whitespace-nowrap inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
 
 /**
  * A lista inicial do passo: o previsto, com o nome de cada equipamento atendido. `planejado`: o material planejado da

@@ -121,7 +121,12 @@ describe("o porteiro no app", () => {
     // Varredura do app (22/12): o aviso do envio fica junto do botão (no topo, o técnico lá embaixo não via nada)
     expect($("[data-porteiro-enviar]")!.previousElementSibling?.hasAttribute("data-erro-porteiro")).toBe(true);
     expect(enviados).toHaveLength(0);
+    // 23/12: o item que falta fica marcado (a tela rola até ele); respondeu, a marca sai
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect($("[data-item-faltando]")!.textContent).toContain("Calibragem");
+    expect($("[data-item-faltando] [data-aviso-item]")!.textContent).toBe("Resposta obrigatória");
     await responderTudo("Baixo");
+    expect($("[data-item-faltando]")).toBeNull();
     await clicar($("[data-porteiro-enviar]"));
     await ate(() => !$("[data-porteiro]"), "liberar");
     expect(document.querySelectorAll("[data-nav]").length).toBeGreaterThan(0);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { WHERE_QR_VALIDO } from "@/lib/qrcode-server";
+import { qrPeloCodigoDigitado, WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
   const { token, codigo } = lerValorQr(valor);
   if (!token) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 400 });
   // Só etiqueta que vale: inativa ou CANCELADA não é reconhecida
-  const qr = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_VALIDO, OR: [{ tokenPublico: token }, { codigo }] }, select: { equipamentoId: true } });
+  const qr = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_VALIDO, OR: [{ tokenPublico: token }, { codigo }] }, select: { equipamentoId: true } })
+    ?? await qrPeloCodigoDigitado(empresaId, codigo);
   if (!qr?.equipamentoId) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 404 });
   const eq = await prisma.equipamento.findFirst({
     where: { id: qr.equipamentoId, empresaId },
