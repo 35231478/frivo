@@ -22,6 +22,7 @@ import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { LoteAtividades } from "@/components/atividades/lote-atividades";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { instanteBR } from "@/lib/fuso";
+import { EtapaDaObra } from "@/components/projetos/etapa-da-obra";
 import { PARAMS_FILTROS_DIA, SITUACOES_DO_DIA, lerSituacaoDoDia, type VisitaDoDia } from "@/lib/atividades/dia";
 import { hrefCalendarioDia, textoConcluidas } from "@/lib/dashboard/operacao-dia";
 import { COR_SITUACAO, ROTULO_SITUACAO, type Situacao } from "@/lib/operacao/situacao";
@@ -71,6 +72,7 @@ function Visita({ v, comLote }: { v: VisitaDoDia; comLote: boolean }) {
           {v.localizacao && <><span className="mx-2 text-surface-border" aria-hidden>|</span><span className="font-medium text-ink">{v.localizacao}</span></>}
           {v.endereco && <span className="text-ink-muted" data-endereco> - {v.endereco}</span>}
         </span>
+        {v.obra && <EtapaDaObra obra={v.obra} />}
         {v.descricao && <span className="block text-sm text-ink-muted break-words line-clamp-2" data-descricao>{v.descricao}</span>}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-quem-e-quando>
           {v.executores.length
@@ -89,7 +91,7 @@ export interface ResumoDoDia { concluidas: number; total: number; noDia: number;
 
 export function AtividadesDoDiaClient({ visitas, total, pagina, porPagina, opcoes, resumo, dia, hoje, verAgenda }: {
   visitas: VisitaDoDia[]; total: number; pagina: number; porPagina: number;
-  opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs: OpcaoBusca[] };
+  opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs: OpcaoBusca[]; projetos?: OpcaoBusca[] };
   resumo: ResumoDoDia; dia: string; hoje: string; verAgenda: boolean;
 }) {
   const router = useRouter();
@@ -126,6 +128,7 @@ export function AtividadesDoDiaClient({ visitas, total, pagina, porPagina, opcoe
       render: () => <FiltroEscolhas opcoes={opcoes.tiposOs} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
     lista("clienteId", "Cliente", opcoes.clientes),
     lista("tecnicoId", "Colaborador", opcoes.colaboradores),
+    ...(opcoes.projetos?.length || get("projetoId") ? [lista("projetoId", "Obra", opcoes.projetos ?? [])] : []),
     { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${situacao ? ROTULO_SITUACAO[situacao] : get("situacao")}`, render: () => (
       <div className="flex flex-wrap items-center gap-1.5">
         {SITUACOES_DO_DIA.map((s) => <button key={s} type="button" onClick={() => escolherSituacao(s)} aria-pressed={situacao === s} className={escolha(situacao === s)} data-filtro-situacao={s}>{ROTULO_SITUACAO[s]}</button>)}

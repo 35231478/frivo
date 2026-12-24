@@ -19,6 +19,7 @@ import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { obrasDasVisitas, textoDaBarra, textoObraCompleto } from "@/lib/projetos/obra-da-visita";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import {
@@ -117,7 +118,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
 
   // As atividades que passam no filtro de tipo e de situação
   const visiveis = useMemo(() => atividades.filter((a) =>
-    (!filtros.tipo || a.tipoOs?.id === filtros.tipo) && (!filtros.situacao || a.situacao === filtros.situacao)), [atividades, filtros.tipo, filtros.situacao]);
+    (!filtros.tipo || a.tipoOs?.id === filtros.tipo) && (!filtros.situacao || a.situacao === filtros.situacao) && (!filtros.obra || a.obra?.id === filtros.obra)), [atividades, filtros.tipo, filtros.situacao, filtros.obra]);
+  const obras = useMemo(() => obrasDasVisitas(atividades), [atividades]);
 
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
@@ -267,7 +269,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
           <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} aria-label="Otimizador de rotas" title="Otimizador de rotas" data-otimizador>
             <Route className="w-4 h-4" aria-hidden /> <span className="hidden xl:inline">Otimizador</span>
           </Button>
-          <FiltrarAtividades tela="linha-do-tempo" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} />
+          <FiltrarAtividades tela="linha-do-tempo" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} obras={obras} />
           <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} aria-busy={atualizando} aria-label="Atualizar" title="Atualizar" data-atualizar>
             <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} />
           </Button>
@@ -356,11 +358,11 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
                     {semHora.length > 0 && (
                       <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
                         {semHora.map((a) => (
-                          <button key={a.id} type="button" title={`${rotuloDaOs(a.numero)} · ${a.cliente} · sem horário`}
+                          <button key={a.id} type="button" title={`${rotuloDaOs(a.numero)} · ${a.cliente}${a.obra ? ` · ${textoObraCompleto(a.obra)}` : ""} · sem horário`}
                             className={cn("max-w-[9rem] truncate rounded px-1.5 text-[11px] leading-5 touch-none", podeArrastar && a.movel ? "cursor-grab" : "cursor-pointer")}
                             style={estiloSituacao(a.situacao)} data-atividade={a.id} data-sem-hora
                             onPointerDown={(e) => aoApertar(e, a, l.id, null)}>
-                            {a.cliente}
+                            {textoDaBarra(a)}
                           </button>
                         ))}
                       </span>
@@ -391,12 +393,12 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
                           className={cn("absolute h-7 rounded px-1.5 text-xs font-medium text-left truncate shadow-sm touch-none z-[2] focus-visible:ring-2 focus-visible:ring-acento",
                             podeArrastar && a.movel ? "cursor-grab" : "cursor-pointer", arrastandoEsta && "opacity-40", a.situacao === "CANCELADA" && "line-through")}
                           style={{ left: pct(i.ini), width: `max(${larg(i)}, 1.75rem)`, top, ...estiloSituacao(a.situacao) }}
-                          title={`${rotuloDaOs(a.numero)} · ${a.cliente}\n${a.titulo}${a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}\n${ROTULO_SITUACAO[a.situacao]} · ${horaDe(Math.round(i.ini))}–${horaDe(Math.round(i.fim))}${aperto ? `\n${textoDoAperto(aperto)}` : ""}`}
-                          aria-label={`${rotuloDaOs(a.numero)}, ${a.cliente}, ${ROTULO_SITUACAO[a.situacao]}, ${horaDe(Math.round(i.ini))}${aperto ? `, ${textoDoAperto(aperto)}` : ""}`}
+                          title={`${rotuloDaOs(a.numero)} · ${a.cliente}${a.obra ? `\n${textoObraCompleto(a.obra)}` : ""}\n${a.titulo}${a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}\n${ROTULO_SITUACAO[a.situacao]} · ${horaDe(Math.round(i.ini))}–${horaDe(Math.round(i.fim))}${aperto ? `\n${textoDoAperto(aperto)}` : ""}`}
+                          aria-label={`${rotuloDaOs(a.numero)}, ${a.cliente}, ${a.obra ? `${textoObraCompleto(a.obra)}, ` : ""}${ROTULO_SITUACAO[a.situacao]}, ${horaDe(Math.round(i.ini))}${aperto ? `, ${textoDoAperto(aperto)}` : ""}`}
                           data-atividade={a.id} data-situacao={a.situacao} data-movel={a.movel ? "" : undefined}
                           onPointerDown={(e) => aoApertar(e, a, l.id, i.ini)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(`/ordens/${a.osId}`); } }}>
-                          {aperto && <TriangleAlert className="mr-1 inline w-3 h-3 align-[-1px]" aria-hidden data-aperto={a.id} />}{a.cliente}
+                          {aperto && <TriangleAlert className="mr-1 inline w-3 h-3 align-[-1px]" aria-hidden data-aperto={a.id} />}{textoDaBarra(a)}
                         </button>
                       </div>
                     );
@@ -431,7 +433,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       <Modal aberto={!!pedido} onFechar={() => !enviando && setPedido(null)} titulo="Mover atividade" tamanho="sm">
         {pedido && (
           <div className="space-y-3 text-sm" data-confirmar-mover>
-            <p className="font-semibold text-ink">{rotuloDaOs(pedido.atividade.numero)} · {pedido.atividade.cliente}</p>
+            <p className="font-semibold text-ink">{rotuloDaOs(pedido.atividade.numero)} · {textoDaBarra(pedido.atividade)}</p>
             <dl className="grid grid-cols-[5rem_1fr] gap-y-1">
               <dt className="text-ink-muted">De</dt>
               <dd data-mover-de>{nomeDaLinha(pedido.de)}{pedido.atividade.inicio && !pedido.atividade.semHorario ? `, ${horaDe(minutosNoDia(pedido.atividade.inicio, dia))}` : ", sem horário"}</dd>

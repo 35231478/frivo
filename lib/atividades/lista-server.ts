@@ -11,6 +11,8 @@ import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { whereImpedimentoAberto, whereNaoConcluida } from "@/lib/pausas/servidor";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
+import { temModulo } from "@/lib/modulos/servidor";
+import { SELECT_OBRA_DA_OS } from "@/lib/projetos/obra-da-visita";
 
 export const SELECT_ATIVIDADE_LISTA = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, arquivadaEm: true, tecnicoId: true,
@@ -21,6 +23,7 @@ export const SELECT_ATIVIDADE_LISTA = {
       id: true, numero: true, chamadoNumero: true, descricao: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       unidade: { select: { nome: true, logradouro: true, numero: true, cidade: true, estado: true } },
+      projetoVinculo: SELECT_OBRA_DA_OS,
     },
   },
 } as const;
@@ -34,20 +37,22 @@ async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem:
   return { AND: [where, daPendencia] };
 }
 
-export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[]; tiposOs: { value: string; label: string }[] }
+export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[]; tiposOs: { value: string; label: string }[]; /** As obras ativas; vazio com o módulo Obras desligado */ projetos: { value: string; label: string }[] }
 
 /** O que os filtros da gaveta oferecem (Atividades e Atividades do dia) */
 export async function opcoesDosFiltros(empresaId: string): Promise<OpcoesAtividades> {
-  const [clientes, colaboradores, tiposOs] = await Promise.all([
+  const [clientes, colaboradores, tiposOs, projetos] = await Promise.all([
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // Lote 9: o filtro "Colaborador" é por quem executa (o técnico); antes listava os usuários do sistema e não achava nada
     prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    temModulo(empresaId, "projetos").then((tem) => (tem ? prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } }) : [])),
   ]);
   return {
     clientes: opcoesDeClientes(clientes),
     colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
     tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
+    projetos: projetos.map((p) => ({ value: p.id, label: `${p.numero} ${p.titulo}` })),
   };
 }
 

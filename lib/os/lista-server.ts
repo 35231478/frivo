@@ -13,6 +13,7 @@
  *     medições.
  * O resultado é o mesmo de antes (o teste no PostgreSQL compara linha a linha).
  */
+import { obraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
@@ -169,7 +170,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     // Os marcadores (etiquetas) de cada OS da página: a coluna "Marcadores"
     prisma.osMarcadorVinculo.findMany({ where: { ordemServicoId: { in: ids }, empresaId }, select: { ordemServicoId: true, marcador: { select: { nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } }),
     // Projetos (O-1, PR B): a obra de cada OS da página (o selo "OBR-N" ao lado do número)
-    prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } } } }),
+    prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } }, etapa: { select: { nome: true } } } }),
     // As colunas de tempo (todas as pausas) e as de total (as linhas das abas Serviços e Produtos)
     prisma.atividadePausa.findMany({ where: { empresaId, atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, inicio: true, fim: true } }),
     veValores ? prisma.osItemOrcamento.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, tipo: true, valorTotal: true } }) : Promise.resolve([]),
@@ -212,7 +213,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
 
   const marcadoresDa = new Map<string, { nome: string; cor: string }[]>();
   for (const v of vinculosMarcadores) marcadoresDa.set(v.ordemServicoId, [...(marcadoresDa.get(v.ordemServicoId) ?? []), v.marcador]);
-  const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, x.projeto]));
+  const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, obraDaVisita(x)!]));
   const pausasDa = new Map<string, { inicio: Date; fim: Date | null }[]>();
   for (const p of pausasDasOs) pausasDa.set(p.atividadeId, [...(pausasDa.get(p.atividadeId) ?? []), p]);
   const itensDa = new Map<string, typeof itensDasOs>();

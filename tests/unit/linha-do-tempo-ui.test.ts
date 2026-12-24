@@ -122,6 +122,33 @@ describe("Linha do tempo — a tela", () => {
   });
 });
 
+describe("D-58: a obra na Linha do tempo", () => {
+  const OBRA = { id: "p1", numero: "OBR-6", titulo: "Edifício Mirante", etapa: "3º andar: evaporadoras" };
+  const DA_OBRA = ativ("5", { tecnicoIds: ["tAna"], responsavelId: "tAna", inicio: br("14:00"), obra: OBRA });
+  const LIGADA = ativ("6", { tecnicoIds: ["tBia"], responsavelId: "tBia", inicio: br("15:00"), obra: { ...OBRA, etapa: null } });
+
+  it("a barra mostra a etapa antes do cliente; a ligada sem etapa fica só com o cliente e a obra ao passar o mouse", async () => {
+    await montar({ atividades: [...ATIVIDADES, DA_OBRA, LIGADA] });
+    const barra = (id: string) => caixa.querySelector<HTMLElement>(`[data-atividade="${id}"][data-situacao]`)!;
+    expect(barra("5").textContent).toBe("3º andar: evaporadoras · Cliente 5");
+    expect(barra("5").title).toContain("OBR-6 Edifício Mirante · 3º andar: evaporadoras");
+    expect(barra("6").textContent).toBe("Cliente 6");
+    expect(barra("6").title).toContain("OBR-6 Edifício Mirante");
+    expect(barra("1").textContent).toBe("Cliente 1");
+  });
+
+  it("o filtro Obra só existe no dia com visita de obra e deixa só as dela", async () => {
+    const campo = () => document.querySelector('[data-corpo-filtro] select[aria-label="Obra"]');
+    await montar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
+    expect(campo()).toBeNull();
+    await montar({ atividades: [...ATIVIDADES, DA_OBRA, LIGADA] });
+    await escolher("Obra", "p1");
+    expect(barras().sort()).toEqual(["5", "6"]);
+    expect(caixa.querySelector("[data-total-atividades]")!.textContent).toBe("2 atividades em 15/12/2026");
+  });
+});
+
 describe("Linha do tempo — menu e permissão", () => {
   it("a rota usa a permissão da Agenda e está na lista de páginas", () => {
     expect(moduloDaRota("/linha-do-tempo")).toBe("calendario");
