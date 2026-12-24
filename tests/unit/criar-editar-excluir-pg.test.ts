@@ -106,6 +106,29 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
     expect(Object.keys(CASOS).sort()).toEqual(Object.keys(TIPOS_EXCLUIVEIS).sort());
   });
 
+  it("contrato recém-salvo sai com as cobranças previstas, que ficam no histórico como excluídas; com boleto, recebimento ou aviso, não", async () => {
+    comoGestao();
+    const conta = (contratoId: string, dados: object = {}) => prisma.contaReceber.create({ data: {
+      empresaId: "e1", clienteId: "c1", contratoId, numero: `CR-${++n}`, descricao: "Mensalidade", valor: 500, status: "PREVISTO", dataVencimento: hoje, ...dados } });
+    const c = await CASOS.contrato.criar();
+    const [a, b] = [await conta(c.id), await conta(c.id, { status: "CANCELADO", canceladaEm: hoje })];
+    expect((await chamar(R.exclusao, "GET", { tipo: "contrato", id: c.id })).json).toEqual({ podeExcluir: true, motivo: null, leva: "as cobranças previstas" });
+    expect((await chamar(R.exclusao, "DELETE", { tipo: "contrato", id: c.id })).status).toBe(200);
+    expect(await prisma.contrato.count({ where: { id: c.id } })).toBe(0);
+    for (const x of [a, b]) {
+      expect(await prisma.contaReceber.findUnique({ where: { id: x.id }, select: { status: true, contratoId: true, excluidaEm: true } })).toEqual({ status: "CANCELADO", contratoId: null, excluidaEm: expect.any(Date) });
+      expect((await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: x.id, tipo: "EXCLUIDA" } }))?.detalhe).toContain(`Contrato ${c.numero} excluído`);
+    }
+    for (const dados of [{ status: "A_RECEBER" }, { valorRecebido: 10 }, { boletoEmitidoEm: hoje }, { notificacaoEnviadaEm: hoje }, { status: "RECEBIDO" }]) {
+      const usado = await CASOS.contrato.criar();
+      await conta(usado.id); await conta(usado.id, dados);
+      const r = await chamar(R.exclusao, "DELETE", { tipo: "contrato", id: usado.id });
+      expect(r.status).toBe(409);
+      expect(r.json.erro).toMatch(/^Em uso/);
+      expect(await prisma.contaReceber.count({ where: { contratoId: usado.id, excluidaEm: null } })).toBe(2);
+    }
+  });
+
   for (const tipo of Object.keys(CASOS) as TipoExcluivel[]) {
     it(`${tipo}: sem uso exclui de vez; em uso recusa com o motivo; outra empresa e sem permissão não alcançam`, async () => {
       comoGestao();
