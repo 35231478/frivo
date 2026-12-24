@@ -298,7 +298,7 @@ export interface NotaDaLista {
 
 /** O bloqueio do descarte (GET …/impacto e DELETE usam o mesmo): a lançada não se descarta. */
 export async function impactoDescarteNota(empresaId: string, id: string) {
-  const n = await prisma.notaCompra.findFirst({ where: { id, empresaId }, select: { status: true, _count: { select: { contasPagar: true } } } });
+  const n = await prisma.notaCompra.findFirst({ where: { id, empresaId }, select: { status: true, _count: { select: { contasPagar: { where: { status: { not: "CANCELADO" } } } } } } });
   if (!n) return null;
   return { bloqueio: motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar }), avisos: [] as string[] };
 }
@@ -310,7 +310,7 @@ export async function impactoDescarteNota(empresaId: string, id: string) {
  */
 export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empresaId: string; usuarioId: string | null; id: string; motivo: string }) {
   return prisma.$transaction(async (tx) => {
-    const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: true } } } });
+    const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: { where: { status: { not: "CANCELADO" } } } } } } });
     if (!n) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     const bloqueio = motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar });
     if (bloqueio) throw new ErroNota(bloqueio, 409);

@@ -651,7 +651,7 @@
 "650";"Nova compra";"Previsão no fluxo de caixa";"Pedido de compra entra como previsão no fluxo de caixa";"O pedido não aparece no fluxo; só a conta a pagar do recebimento";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
 "651";"Detalhe da compra";"Edição";"Editar abre a compra em tela cheia";"A edição abre dentro da própria página, num quadro";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "652";"Detalhe da compra";"Clonar";"Ações, Clonar";"Sem a ação";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
-"653";"Detalhe da compra";"Excluir";"Ações, Excluir, que também apaga a conta a pagar";"Só Cancelar, com motivo";"muda o trabalho da pessoa";"corrigir: a compra com NF não se exclui, e a lançada pela nota continua presa à conta a pagar mesmo depois de desvincular"
+"653";"Detalhe da compra";"Excluir";"Ações, Excluir, que também apaga a conta a pagar";"Só Cancelar, com motivo";"muda o trabalho da pessoa";"em PR #1716: exclui com a nota e a conta em aberto, e a desvinculada se solta da conta"
 "654";"Detalhe da compra";"Natureza da operação";"Mostra se a compra atualiza o estoque e gera o financeiro";"Não mostra";"detalhe";"corrigido (conferido na master de 23/12, #1612)"
 "655";"Receber compra";"Data do recebimento";"A data da compra é escolhida";"Sem data: vale o dia de hoje";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
 "656";"Receber compra";"Forma de pagamento";"Forma de pagamento e conta na compra";"Sem os campos";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
