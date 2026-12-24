@@ -130,8 +130,13 @@ describe.skipIf(!URL_PG)("Marcas, Tabelas de preços e Replicar impostos (Postgr
       prisma.servico.create({ data: { empresaId: "e1", nome: "Destino", discriminacaoPadrao: "Do destino", valorPadrao: 200 } }),
       prisma.servico.create({ data: { empresaId: "e2", nome: "De outra" } }),
     ]);
+    const cidade = (servicoId: string, nome: string, aliquotaISS: number, mais = {}) => ({ empresaId: "e1", servicoId, uf: "GO", cidade: nome, chave: `GO|${nome.toLowerCase()}`, aliquotaISS, ...mais });
+    await prisma.servicoMunicipio.createMany({ data: [
+      cidade(de.id, "Anápolis", 2, { issRetido: true, retInss: true }), cidade(de.id, "Trindade", 3), cidade(para.id, "Trindade", 5), cidade(para.id, "Inhumas", 4),
+    ] });
     logar(montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] } as any));
     expect((await replicar(de.id, [para.id])).status).toBe(403);
+    expect(await prisma.servicoMunicipio.count({ where: { servicoId: para.id } })).toBe(2);
     logar();
     const r = await replicar(de.id, [para.id, fora.id, de.id]);
     expect(r).toEqual({ status: 200, json: { alterados: 1, falhas: [] } });
@@ -139,6 +144,10 @@ describe.skipIf(!URL_PG)("Marcas, Tabelas de preços e Replicar impostos (Postgr
     expect(d).toMatchObject({ codigoLc116: "14.01", issRetido: true, retIr: true, discriminacaoPadrao: "Do destino", nome: "Destino" });
     expect([Number(d.aliquotaISS), Number(d.aliquotaIR), Number(d.valorPadrao)]).toEqual([3.5, 1.5, 200]);
     expect((await prisma.servico.findUnique({ where: { id: fora.id } })).codigoLc116).toBeNull();
+    // As cidades da origem vão junto; a que só o destino tem fica
+    const cidades = await prisma.servicoMunicipio.findMany({ where: { servicoId: para.id }, orderBy: { cidade: "asc" } });
+    expect(cidades.map((c: any) => [c.cidade, Number(c.aliquotaISS), c.issRetido, c.retInss])).toEqual([["Anápolis", 2, true, true], ["Inhumas", 4, false, null], ["Trindade", 3, false, null]]);
     expect((await replicar(de.id, [fora.id])).status).toBe(400);
+    expect(await prisma.servicoMunicipio.count({ where: { servicoId: fora.id } })).toBe(0);
   });
 });
