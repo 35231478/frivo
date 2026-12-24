@@ -49,6 +49,9 @@ export const envioPosicoesSchema = z.object({
 }).strict();
 export type EnvioPosicoes = z.infer<typeof envioPosicoesSchema>;
 
+/** O aparelho avisa que a localização foi negada (nenhuma posição vai junto): o servidor esquece a última */
+export const envioNegadaSchema = z.object({ permissao: z.literal("NEGADA") }).strict();
+
 /** A leitura mais nova de um lote (pelo horário do aparelho; horário inválido perde). */
 export function maisNova<T extends { em: string }>(leituras: T[]): T | null {
   let melhor: T | null = null;
@@ -143,7 +146,19 @@ export interface PosicaoNoMapa {
   registradoEm: string; motivo: string; origem: string;
 }
 
-export interface TecnicoNoMapa { id: string; nome: string; os: OsNoMapa | null; posicao: PosicaoNoMapa | null }
+export interface TecnicoNoMapa {
+  id: string; nome: string; os: OsNoMapa | null; posicao: PosicaoNoMapa | null;
+  /** Fora do expediente, e por quê: sem posição na resposta (lib/colaborador/expediente) */
+  fora?: string | null;
+  /** No expediente e sem nenhuma posição guardada: por quê, pelo último contato do app */
+  semPosicao?: MotivoSemPosicao | null;
+}
+export type MotivoSemPosicao = "SEM_ACESSO" | "APP_FECHADO" | "SEM_LOCALIZACAO";
+export const ROTULO_SEM_POSICAO: Record<MotivoSemPosicao, string> = {
+  SEM_ACESSO: "Sem acesso ao app",
+  APP_FECHADO: "App não aberto hoje",
+  SEM_LOCALIZACAO: "Localização não autorizada ou GPS desligado",
+};
 
 export interface RespostaMapa {
   /** "Rastrear localização dos técnicos" ligado na empresa? Desligado: nenhuma posição sai do servidor */

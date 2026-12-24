@@ -67,7 +67,7 @@ export interface ResultadoRecebimento {
 export function instanteDoRecebimento(data: string | undefined, hora: string | undefined, agora = new Date()): Date {
   if (!data) return agora;
   const hoje = chaveDiaBR(agora);
-  if (data > hoje) throw new ErroRecebimento(400, "A data de recebimento não pode ser depois de hoje.");
+  if (data > hoje) throw new ErroRecebimento(400, "A data de recebimento não pode ser depois de hoje. Informe hoje ou um dia anterior.");
   if (!hora) return data === hoje ? agora : meioDiaBR(data);
   const [a, m, d] = data.split("-").map(Number), [h, min] = hora.split(":").map(Number);
   const t = instanteBR(a, m - 1, d, h, min);
@@ -83,7 +83,7 @@ async function conferirRefs(empresaId: string, pedidoId: string, c: CorpoRecebim
     await validarRefEmpresa("contaBancaria", c.contaBancariaId, empresaId, "Conta", { novoAtivo: true, manter: [atual?.contaBancariaId] });
   } catch (e) {
     const r = respostaRefEmpresa(e);
-    if (r) throw new ErroRecebimento(400, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Opção inválida.");
+    if (r) throw new ErroRecebimento(400, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Opção inválida. Escolha outra.");
     throw e;
   }
 }

@@ -62,6 +62,8 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   FATURADA: "Faturou a receita",
   REABERTA: "Voltou para previsão a receita",
   RETENCOES: "Alterou as retenções da receita",
+  TARIFA_LANCADA: "Lançou a tarifa do banco na receita",
+  TARIFA_RETIRADA: "Retirou a tarifa do banco da receita",
   PARCELADA: "Parcelou a receita",
   REAJUSTADA: "Reajustou as parcelas da receita",
   PERDA: "Marcou como perda a receita",

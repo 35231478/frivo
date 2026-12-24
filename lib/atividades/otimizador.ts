@@ -3,7 +3,7 @@
  *
  * Pura (sem banco): recebe as visitas do dia (com a posição do local de atendimento) e devolve, para cada
  * colaborador, a ordem de hoje (pelo horário agendado), a ordem sugerida (o vizinho mais próximo a partir da primeira
- * visita do dia, melhorado pelo 2-opt) e os quilômetros de cada uma, em linha reta. Visita sem posição no cadastro
+ * visita do dia, da que está em andamento ou da última feita, melhorado pelo 2-opt) e os quilômetros de cada uma, em linha reta. Visita sem posição no cadastro
  * do local fica fora da conta e aparece à parte ("sem posição"), para o escritório completar o endereço.
  * A rota abre no Google Maps (o caminho de verdade, com as ruas), na ordem sugerida.
  */
@@ -13,14 +13,19 @@ export interface PontoRota {
   /** ISO do agendamento */
   agendada: string;
   lat: number | null; lng: number | null;
+  /** Sem hora marcada: a hora de `agendada` não é compromisso com o cliente */ semHorario?: boolean;
+  /** FEITA = concluída (só diz de onde a pessoa sai); AGORA = em andamento; sem fase = por fazer */ fase?: "FEITA" | "AGORA" | null;
+  /** Quando foi concluída (ISO) */ feitaEm?: string | null;
 }
 
 export interface RotaColaborador {
   colaboradorId: string | null; colaborador: string;
   atual: PontoRota[]; sugerida: PontoRota[]; semPosicao: PontoRota[];
+  /** As já concluídas no dia, com posição, na ordem em que foram feitas */ feitas: PontoRota[];
   kmAtual: number; kmSugerida: number;
   /** O link da rota sugerida no Google Maps (null com menos de duas visitas com posição) */
   mapa: string | null;
+  /** Paradas que não cabem no link (o Google Maps aceita 11 pontos) */ foraDoMapa: number;
 }
 
 const RAIO_TERRA_KM = 6371;
@@ -72,8 +77,12 @@ export function ordenarRota<T extends { lat: number; lng: number }>(pontos: T[])
   return rota;
 }
 
+/** O Google Maps abre no máximo 9 paradas entre a origem e o destino */
+export const PARADAS_NO_LINK = 11;
+
 /** O link do Google Maps com a rota (origem, paradas e destino), na ordem dada */
-export function linkMapa(pontos: { lat: number; lng: number }[]): string | null {
+export function linkMapa(todos: { lat: number; lng: number }[]): string | null {
+  const pontos = todos.slice(0, PARADAS_NO_LINK);
   if (pontos.length < 2) return null;
   const p = (x: { lat: number; lng: number }) => `${x.lat},${x.lng}`;
   const meio = pontos.slice(1, -1).map(p).join("|");
@@ -82,23 +91,42 @@ export function linkMapa(pontos: { lat: number; lng: number }[]): string | null 
   return `https://www.google.com/maps/dir/?${q.toString()}`;
 }
 
+/** Uma visita para a rota: de quem é e em que ponto está */
+export type VisitaDaRota = PontoRota & { colaboradorId: string | null; colaborador: string | null };
+
+const instanteDaFeita = (p: PontoRota) => p.feitaEm ?? p.agendada;
+
 /** As rotas do dia, uma por colaborador (sem colaborador fica num grupo próprio, no fim) */
-export function rotasDoDia(visitas: (PontoRota & { colaboradorId: string | null; colaborador: string | null })[]): RotaColaborador[] {
-  const grupos = new Map<string, typeof visitas>();
+export function rotasDoDia(visitas: VisitaDaRota[]): RotaColaborador[] {
+  const grupos = new Map<string, VisitaDaRota[]>();
   for (const v of visitas) {
     const k = v.colaboradorId ?? "";
     grupos.set(k, [...(grupos.get(k) ?? []), v]);
   }
   const rotas: RotaColaborador[] = [];
   for (const [k, vs] of grupos) {
-    const atual = [...vs].sort((a, b) => a.agendada.localeCompare(b.agendada));
+    const feitas = vs.filter((v) => v.fase === "FEITA").sort((a, b) => instanteDaFeita(a).localeCompare(instanteDaFeita(b))).filter(temPosicao);
+    const faltam = vs.filter((v) => v.fase !== "FEITA");
+    if (!faltam.length) continue; // o dia dele já acabou: não há ordem a sugerir
+    // A visita em andamento é onde a pessoa está: vem primeiro, mesmo marcada para mais tarde do que uma que atrasou
+    const atual = [...faltam].sort((a, b) => Number(b.fase === "AGORA") - Number(a.fase === "AGORA") || a.agendada.localeCompare(b.agendada));
     const comPos = atual.filter(temPosicao);
-    const sugerida = ordenarRota(comPos);
+    // De onde sai: a visita em andamento; sem ela, a última feita; no começo do dia, a primeira visita
+    const saida = atual[0].fase === "AGORA" ? null : feitas[feitas.length - 1] ?? null;
+    const sugerida = saida ? (ordenarRota<{ lat: number; lng: number }>([saida, ...comPos]).slice(1) as typeof comPos) : ordenarRota(comPos);
+    const comSaida = (l: typeof comPos) => (saida ? [saida, ...l] : l);
     rotas.push({
       colaboradorId: k || null, colaborador: vs[0].colaborador ?? "Sem colaborador",
-      atual, sugerida, semPosicao: atual.filter((p) => !temPosicao(p)),
-      kmAtual: kmDaRota(comPos), kmSugerida: kmDaRota(sugerida), mapa: linkMapa(sugerida),
+      atual, sugerida, feitas, semPosicao: atual.filter((p) => !temPosicao(p)),
+      kmAtual: kmDaRota(comSaida(comPos)), kmSugerida: kmDaRota(comSaida(sugerida)), mapa: linkMapa(comSaida(sugerida)),
+      foraDoMapa: Math.max(0, comSaida(sugerida).length - PARADAS_NO_LINK),
     });
   }
   return rotas.sort((a, b) => (a.colaboradorId ? 0 : 1) - (b.colaboradorId ? 0 : 1) || a.colaborador.localeCompare(b.colaborador, "pt-BR"));
+}
+
+/** As visitas com hora marcada que a ordem sugerida tira do lugar: o cliente precisa saber antes */
+export function marcadasForaDaOrdem(r: Pick<RotaColaborador, "sugerida">): PontoRota[] {
+  const marcadas = r.sugerida.filter((p) => !p.semHorario && p.fase !== "AGORA");
+  return marcadas.filter((p, i) => marcadas.some((q, j) => (j < i ? q.agendada > p.agendada : j > i && q.agendada < p.agendada)));
 }

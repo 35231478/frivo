@@ -5,10 +5,12 @@ import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio"
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileSignature, Hourglass, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { FaixaResumo } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { Dica } from "@/components/ui/dica";
@@ -151,7 +153,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
     try {
       const r = await fetch(`/api/faturamento-contratos/${id}/tentar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível tentar de novo.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível repetir a cobrança. Tente de novo em instantes.", "erro"); return; }
       // Falhou de novo: volta para a fila (ou para FALHA/pendência) com o erro — mostra o erro
       const s = d.execucao?.situacao as string | undefined;
       if (d.execucao?.erro || (s && retentavel(s))) toast(d.execucao?.erro ?? "Ainda não deu certo.", "erro");
@@ -163,7 +165,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
   return (
     <div className="space-y-5" data-tela-faturamento-contratos>
       {/* É item do menu, como Inadimplentes: sem a volta para Relatórios */}
-      <CabecalhoRelatorio id="faturamento-contratos" semVolta titulo="Faturamento de contratos"
+      <CabecalhoRelatorio id="faturamento-contratos" cartaoUnico={false} semVolta titulo="Faturamento de contratos"
         ajuda="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”."
         acoes={<>
           <ExportarDaTela id="faturamento-contratos" />
@@ -172,17 +174,18 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
           <Link prefetch={false} href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>
         </>} />
 
-      <BarraPeriodo atualizar rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
+      <PainelDaLista>
+      <div className="p-3"><BarraPeriodo atualizar rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." /></div>
       {/* Nenhum contrato automático: os 4 cards seriam zeros acima do vazio */}
-      {resumo.contratos.q > 0 && <GradeCards colunas={4}>
-        <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]}
-          dica="O valor soma só os contratos que cobram no mês." />
-        <CardResumo id="concluidas" rotulo="Concluídas" icone={CheckCircle2} cor="text-ok" v={resumo.concluidas.v} q={resumo.concluidas.q} unidade={["contrato", "contratos"]} />
-        <CardResumo id="andamento" rotulo="Em andamento" icone={Hourglass} cor="text-atencao" v={resumo.andamento.v} q={resumo.andamento.q} unidade={["contrato", "contratos"]}
-          dica="Na fila para a próxima rodada ou esperando alguém (o cliente aprovar, o pedido de compra)." />
-        <CardResumo id="atencao" rotulo="Com pendência" icone={AlertTriangle} cor="text-atrasado" v={resumo.atencao.v} q={resumo.atencao.q} unidade={["contrato", "contratos"]}
-          ativo={soAtencao} onClick={() => navegar({ atencao: soAtencao ? null : "1" })} />
-      </GradeCards>}
+      {resumo.contratos.q > 0 && (
+        <FaixaResumo quantidadeNoRotulo unidade={["contrato", "contratos"]} ativo={soAtencao ? "atencao" : "contratos"} onEscolher={(id) => navegar({ atencao: id === "atencao" && !soAtencao ? "1" : null })}
+          itens={[
+            { id: "concluidas", rotulo: "Concluídas", cor: "text-ok-texto", ...resumo.concluidas },
+            { id: "andamento", rotulo: "Em andamento", cor: "text-atencao-texto", ...resumo.andamento, dica: "Na fila para a próxima rodada ou esperando alguém (o cliente aprovar, o pedido de compra)." },
+            { id: "atencao", rotulo: "Com pendência", cor: "text-atrasado-texto", ...resumo.atencao },
+            { id: "contratos", rotulo: "Contratos automáticos", cor: "text-acento", ...resumo.contratos, dica: "O valor soma só os contratos que cobram no mês." },
+          ]} />
+      )}
 
       {/* Sem automático, mas com contratos manuais no mês: a lista deles basta (sem o vazio acima dela) */}
       {visiveis.length === 0 && !soAtencao && manuais.length > 0 ? null : visiveis.length === 0 ? (
@@ -264,6 +267,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
         </section>
       )}
       {!soAtencao && manuais.length > 0 && <ContratosManuais manuais={manuais} />}
+      </PainelDaLista>
     </div>
   );
 }

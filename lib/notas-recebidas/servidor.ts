@@ -12,6 +12,7 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { filaDoDia } from "@/lib/rotinas/tempo";
 import { lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
 import { literalNaBusca } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
@@ -91,6 +92,14 @@ export async function ativarBusca(empresaId: string): Promise<ResultadoBusca> {
     data: { recebidasAtiva: true, recebidasAtivadaEm: new Date(), recebidasNfeEm: nfeLigada ? new Date() : null, recebidasErro: null, recebidasErroEm: null },
   });
   return buscarRecebidas(empresaId);
+}
+
+/**
+ * Desliga a busca: a rotina diária e o botão param de consultar, e nenhuma conta a pagar nasce sozinha. Só no Frivo: o
+ * cadastro do emitente no PlugNotas fica como está, e as notas já recebidas continuam na lista.
+ */
+export async function desativarBusca(empresaId: string) {
+  await prisma.empresaFiscal.updateMany({ where: { empresaId }, data: { recebidasAtiva: false, recebidasErro: null, recebidasErroEm: null } });
 }
 
 /* ───────── Buscar ───────── */
@@ -283,12 +292,12 @@ export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
   const empresas = await prisma.empresaFiscal.findMany({ where: { recebidasAtiva: true, empresa: { ativo: true } }, select: { empresaId: true } });
   let novas = 0, comErro = 0;
   // Rotinas: empresa inativa fica de fora; a falha fica registrada (aviso ao administrador, além do erro em Notas recebidas)
-  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
+  for (const empresaId of await filaDoDia(await soAtivas(empresas.map((e) => e.empresaId)))) {
     try {
       if (!(await temModulo(empresaId, "fiscal"))) continue;
       const r = await buscarRecebidas(empresaId, { agora });
       novas += r.novas;
-      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A consulta de notas recebidas falhou.")); }
+      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "Não foi possível consultar as notas recebidas. Tente de novo em instantes.")); }
       else await acertoNaRotina(empresaId);
     } catch (e) {
       comErro++;
@@ -480,7 +489,7 @@ export async function arquivoDaRecebida(empresaId: string, id: string, tipo: "xm
     return { bytes: new TextEncoder().encode(n.xml), contentType: "application/xml", nome: `${nome}.xml` };
   }
   const nfe = n.tipo === "NFE";
-  if (nfe ? !n.xmlCompleto : !n.plugnotasId) throw new ErroRecebidas("O PDF desta nota não está disponível.", 404);
+  if (nfe ? !n.xmlCompleto : !n.plugnotasId) throw new ErroRecebidas("O PDF desta nota não está disponível. Peça ao fornecedor.", 404);
   try {
     const amb = n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO";
     // NF-e: o DANFE pela chave; NFS-e: o DANFSE pelo id do PlugNotas

@@ -15,7 +15,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
 type Params = { params: Promise<{ id: string }> };
 
-const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().min(0, "Juros, multa, desconto e tarifa não podem ser negativos").max(99_999_999).optional());
+const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().min(0, "Juros, multa, desconto e tarifa não podem ser negativos. Informe zero ou mais.").max(99_999_999).optional());
 
 const schema = z.object({
   /** Sem valor = o que falta receber (baixa total) */

@@ -100,7 +100,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("receber", { acao: "baixar", ids: [a.id, b.id, paga.id, parcial.id, atrasada.id], data: "2026-11-05", formaPagamento: "PIX", contaBancariaId: "cb1" });
       expect(r.status).toBe(200);
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 4, ignoradas: 1 });
-      expect(r.json.ignoradas).toEqual([{ id: paga.id, numero: paga.numero, motivo: "Esta conta já foi recebida." }]);
+      expect(r.json.ignoradas).toEqual([{ id: paga.id, numero: paga.numero, motivo: "Esta conta já foi recebida. Atualize a página." }]);
       expect(r.json.feitas.map((f: any) => f.numero)).toEqual([a.numero, b.numero, parcial.numero, atrasada.numero]);
       expect(r.json.total).toBe(2000.1); // 1000 + 500 + 500 (o que faltava) + 0,10
       for (const c of [a, b, parcial, atrasada]) {
@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       expect(r.status).toBe(400);
       expect((await prisma.contaReceber.findUnique({ where: { id: a.id } })).status).toBe("A_RECEBER");
       const r2 = await lote("receber", { acao: "baixar", ids: [a.id, outra.id], data: "2026-11-05", contaBancariaId: "cb1" });
-      expect(r2.json.ignoradas).toEqual([{ id: outra.id, numero: outra.id, motivo: "Não encontrada (ou de outra empresa)." }]);
+      expect(r2.json.ignoradas).toEqual([{ id: outra.id, numero: outra.id, motivo: "Conta não encontrada. Atualize a página." }]);
       expect(r2.json.feitas).toHaveLength(1);
       expect((await prisma.contaReceber.findUnique({ where: { id: outra.id } })).status).toBe("A_RECEBER");
     });
@@ -172,7 +172,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("receber", { acao: "cancelar", ids: [a.id, b.id, parcial.id, paga.id, boleto.id, jaCancelada.id], motivo: "Cobrança em duplicidade" });
       expect(r.json.resumo).toEqual({ pedidas: 6, feitas: 2, ignoradas: 4 });
       expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual([
-        "Já tem recebimento parcial: não pode ser cancelada.", "Conta recebida não pode ser cancelada.",
+        "Já tem recebimento parcial: estorne antes de cancelar.", "Conta recebida: estorne o recebimento antes de cancelar.",
         "Cancele o boleto antes: o cliente ainda consegue pagá-lo.", "Esta conta já está cancelada.",
       ]);
       for (const c of [a, b]) {
@@ -234,7 +234,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("pagar", { acao: "baixar", ids, data: "2026-11-05", formaPagamento: "PIX", contaBancariaId: "cb1" });
       expect(r.status).toBe(200);
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 3, ignoradas: 2 });
-      expect(r.json.ignoradas.map((i: any) => [i.numero, i.motivo])).toEqual([[paga.numero, "Esta conta já foi paga."], [cancelada.numero, "Conta cancelada não recebe baixa."]]);
+      expect(r.json.ignoradas.map((i: any) => [i.numero, i.motivo])).toEqual([[paga.numero, "Esta conta já foi paga. Atualize a página."], [cancelada.numero, "Conta cancelada não recebe baixa."]]);
       expect(r.json.total).toBe(1850.5); // 1000 + 250,50 + 600
       for (const [c, valor] of [[a, 1000], [b, 250.5], [parcial, 600]] as const) {
         const g = await prisma.contaPagar.findUnique({ where: { id: c.id }, include: { pagamentos: { orderBy: { criadoEm: "asc" } } } });
@@ -289,7 +289,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       logar();
       expect((await prisma.contaPagar.findUnique({ where: { id: a.id } })).status).toBe("PENDENTE");
       const r = await lote("pagar", { acao: "cancelar", ids: [outra.id, a.id], motivo: "limpeza" });
-      expect(r.json.ignoradas).toEqual([{ id: outra.id, numero: outra.id, motivo: "Não encontrada (ou de outra empresa)." }]);
+      expect(r.json.ignoradas).toEqual([{ id: outra.id, numero: outra.id, motivo: "Conta não encontrada. Atualize a página." }]);
       expect((await prisma.contaPagar.findUnique({ where: { id: outra.id } })).status).toBe("PENDENTE");
       expect((await prisma.contaPagar.findUnique({ where: { id: a.id } })).status).toBe("CANCELADO");
     });

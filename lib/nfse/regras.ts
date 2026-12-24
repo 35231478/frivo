@@ -259,11 +259,11 @@ export function mensagemErroPlugNotas(status: number, corpo: unknown): string {
   // Validação do JSON: o detalhe (qual campo e por quê) vem em `fields`; sem ele, só os nomes em `data`
   const campos = fields !== undefined ? camposReprovados(fields) : data ? Object.keys(data).slice(0, 5) : [];
   const t = msg.toLowerCase();
-  if (status === 401 || status === 403) return "O PlugNotas recusou o acesso: o token da integração (PLUGNOTAS_API_TOKEN) é inválido ou não tem permissão.";
+  if (status === 401 || status === 403) return "O emissor de NFS-e recusou o acesso do Frivo. Fale com o suporte do Frivo.";
   // só a senha DO CERTIFICADO vira a frase pronta; a da prefeitura (ou outra) segue com o texto deles
-  if (/senha/.test(t) && /certificad/.test(t)) return "O emissor de NFS-e recusou o certificado: a senha não confere.";
-  if (/vencid|expirad/.test(t)) return "O emissor de NFS-e recusou o certificado: ele está vencido.";
-  if (status === 429) return "O PlugNotas limitou as requisições agora. Tente de novo em alguns minutos.";
+  if (/senha/.test(t) && /certificad/.test(t)) return "O emissor de NFS-e recusou o certificado: a senha não confere. Envie o certificado de novo.";
+  if (/vencid|expirad/.test(t)) return "O certificado digital está vencido. Renove com a certificadora e envie o novo.";
+  if (status === 429) return "O emissor de NFS-e está com muitos pedidos. Tente de novo em alguns minutos.";
   if (status >= 500) return `O PlugNotas está fora do ar ou com erro (${status}). Tente de novo mais tarde.`;
   const base = msg || `O PlugNotas recusou os dados (${status}).`;
   return campos.length ? `${base.replace(/[.!:;\s]+$/, "")}. Campos: ${campos.join("; ")}.` : base;

@@ -44,7 +44,7 @@ const comOrdens = (base: Permissoes, ordens: Record<string, boolean>): Permissoe
 const ctxForm = (quem: QuemForm): ContextoIA => {
   if (quem === "vendedor") return { ...ctxDe("gestor"), usuarioId: "u-vend", role: "OPERADOR", permissoes: comOrdens(PRESETS.SUPERVISOR, { verSoProprios: true }) };
   if (quem === "sem_os") return { ...ctxDe("financeiro"), usuarioId: "u-semos", permissoes: comOrdens(PRESETS.FINANCEIRO, { visualizar: false }) };
-  return ctxDe(quem);
+  return { ...ctxDe(quem), ...(quem === "tecnico" && { tecnicoId: "t1" }) };
 };
 
 /** Uma pergunta marcada na aba Formulários de uma OS */

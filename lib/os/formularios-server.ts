@@ -75,13 +75,13 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     }),
     prisma.respostaFormularioEquipamento.findMany({
       where: { atividadeId: { in: ids }, empresaId },
-      select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, respondidoEm: true, respondidoPor: { select: { nome: true } } },
+      select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, respondidoEm: true, respondidoPor: { select: { nome: true } }, formulario: { select: { visibilidade: true } } },
     }),
     prisma.atividadeResposta.findMany({
       where: { atividadeId: { in: ids } },
       select: {
         atividadeId: true, campoId: true, resposta: true, arquivoUrl: true,
-        formulario: { select: { id: true, nome: true } },
+        formulario: { select: { id: true, nome: true, visibilidade: true } },
         campo: { select: { id: true, label: true, tipo: true, opcoes: true, pontos: true, ordem: true } },
       },
     }),
@@ -105,19 +105,24 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     where: { formularioId: { in: formularioIds }, formulario: { empresaId } }, orderBy: { ordem: "asc" },
     select: {
       id: true, formularioId: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, pontos: true,
-      condicoes: { select: { campoOrigemId: true, operador: true, valor: true } }, formulario: { select: { nome: true } },
+      condicoes: { select: { campoOrigemId: true, operador: true, valor: true } }, formulario: { select: { nome: true, avaliado: true } },
     },
   }) : [];
-  const pontosDoCampo = new Map(comPontos.map((c) => [c.id, c.pontos]));
+  // Os pontos só valem no "Formulário avaliado", como no relatório de pontuação; desligado, ficam gravados e não aparecem
+  const pontosDoCampo = new Map(comPontos.map((c) => [c.id, c.formulario.avaliado ? c.pontos : null]));
   const formsDaAtividade = agrupar(daAtividade, (r) => `${r.atividadeId}:${r.formulario.id}`);
+  // "Visibilidade: Interno" no cadastro do formulário vale por cima do que está marcado na OS
+  const internos = new Set([...doEquipamento.map((r) => ({ id: r.formularioId, v: r.formulario.visibilidade })), ...daAtividade.map((r) => ({ id: r.formulario.id, v: r.formulario.visibilidade }))].flatMap((r) => (r.v === "INTERNO" ? r.id : [])));
 
   const lista: FormularioDaOs[] = [];
   const statusDe = new Map(atividades.map((a) => [a.id, a]));
-  const cartao = (c: Omit<FormularioDaOs, "situacao" | "pontos" | "privado" | "arquivado" | "editavel" | "motivoTravado">): FormularioDaOs => {
+  const cartao = (c: Omit<FormularioDaOs, "situacao" | "pontos" | "privado" | "interno" | "arquivado" | "editavel" | "motivoTravado">): FormularioDaOs => {
     const e = estado.get(c.chave);
+    // a chave termina no id do formulário (menos a do checklist, que não tem formulário)
+    const interno = c.origem !== "checklist" && internos.has(c.chave.slice(c.chave.lastIndexOf(":") + 1));
     const a = statusDe.get(c.atividade.id)!;
     const motivoTravado = travaDaEdicao(c, a.status, a.ordemServico.status);
-    return { ...c, editavel: !motivoTravado, motivoTravado, situacao: situacaoDoFormulario(c.perguntas), pontos: somaDosPontos(perguntasVisiveis(c.perguntas)), privado: !!e?.privado, arquivado: !!e?.arquivadoEm };
+    return { ...c, editavel: !motivoTravado, motivoTravado, situacao: situacaoDoFormulario(c.perguntas), pontos: somaDosPontos(perguntasVisiveis(c.perguntas)), privado: interno || !!e?.privado, ...(interno && { interno }), arquivado: !!e?.arquivadoEm };
   };
 
   for (const a of atividades) {

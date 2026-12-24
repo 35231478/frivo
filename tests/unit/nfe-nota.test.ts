@@ -37,7 +37,7 @@ describe("destinatário", () => {
   it("o que falta no cliente vem com o atalho para editar o cliente", () => {
     const p = pendenciasDestinatario({ ...CLIENTE, cpfCnpj: "123", bairro: "", cep: "1", indicadorInscricaoEstadual: "CONTRIBUINTE" });
     expect(p.map((x) => x.texto)).toEqual([
-      "CPF/CNPJ do cliente inválido.",
+      "CPF/CNPJ do cliente inválido: confira os dígitos.",
       "Endereço do cliente: bairro, CEP.",
       "O cliente é contribuinte do ICMS, mas está sem inscrição estadual.",
     ]);
@@ -57,7 +57,7 @@ describe("emitente", () => {
       "A NF-e de produto sai só para o Simples Nacional.",
       "A empresa está sem inscrição estadual: a NF-e de produto exige.",
       "O certificado digital venceu: envie o novo em Dados fiscais.",
-      "A integração com o PlugNotas não está configurada neste servidor. Avise o suporte.",
+      "A emissão de NF-e não está ligada. Fale com o suporte do Frivo.",
     ]);
   });
 });
@@ -86,7 +86,7 @@ describe("frete e transportadora (opcionais)", () => {
   it("valor de frete sem dizer quem paga, transportadora sem nome, UF e documento inválidos", () => {
     expect(errosTransporte({ modalidadeFrete: 9, transpCpfCnpj: "11111111111111", transpUf: "São Paulo" }, 20)).toEqual([
       "Com valor de frete, escolha quem paga o frete.",
-      "CPF/CNPJ da transportadora inválido.",
+      "CPF/CNPJ da transportadora inválido: confira os dígitos.",
       "Informe o nome da transportadora.",
       "UF da transportadora: duas letras.",
     ]);

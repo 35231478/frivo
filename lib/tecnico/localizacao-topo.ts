@@ -16,6 +16,8 @@ export const ROTULO_FAIXA_LOCALIZACAO: Record<FaixaLocalizacao, string> = {
 export const ROTULO_ICONE_LOCALIZACAO = "Localização compartilhada com a empresa";
 export const ROTULO_ICONE_LOCALIZACAO_BLOQUEADA = "Localização bloqueada: nada é enviado";
 
+export const ROTULO_ICONE_LOCALIZACAO_FORA = "Fora do expediente: a localização não é lida";
+
 export function localizacaoNoTopo(r: Pick<EstadoRastreio, "desligado" | "leitura"> | null | undefined): { icone: boolean; faixa: FaixaLocalizacao | null } {
   if (!r || r.desligado) return { icone: false, faixa: null };
   const faixa = r.leitura === "sem-permissao" ? "bloqueada" : r.leitura === "sem-gps" ? "sem-gps" : null;

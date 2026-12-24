@@ -59,6 +59,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       if (res.ok) {
         const data = await res.json().catch(() => null);
         if (data?.whatsappUrl) window.open(data.whatsappUrl, "_blank", "noopener");
+        if (data?.aviso) toast(data.aviso, "info");
         carregar();
         return;
       }

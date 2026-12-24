@@ -53,7 +53,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(numeros(html, "tabela")).toEqual([1, 2, 3]);
     expect(numeros(html, "cartoes")).toEqual([1, 2, 3]);
     expect(texto(html.slice(html.indexOf("data-total-colaboradores="), html.indexOf("data-total-colaboradores=") + 120))).toContain("3 colaboradores");
-    expect(html).toContain('placeholder="Pesquisar colaborador, função ou equipe"');
+    expect(html).toContain('placeholder="Colaborador, função ou equipe"');
     // o atalho: o saldo do mês de quem tem lançamento; "Lançar" de quem não tem
     expect(texto(html)).toContain("+ R$ 468,30");
     expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);
@@ -148,7 +148,7 @@ describe("regras puras", () => {
     expect(campos({ tipo: "HORA_EXTRA", data: "2026-12-01", porHoras: true, horas: 2 })).toEqual(["valorHora: Informe o valor da hora"]);
     expect(campos({ tipo: "HORA_EXTRA", data: "2026-12-01", porHoras: true, horas: 800, valorHora: 10 })).toEqual(["horas: Horas demais para um mês"]);
     expect(campos({ tipo: "VALE", data: "2026-12-01", valor: 10 })[0]).toMatch(/^tipo: /);
-    expect(campos({ tipo: "BONUS", data: "01/12/2026", valor: 10 })).toEqual(["data: Data inválida"]);
+    expect(campos({ tipo: "BONUS", data: "01/12/2026", valor: 10 })).toEqual(["data: Data inválida. Confira o dia, o mês e o ano."]);
     expect(campos({ tipo: "BONUS", data: "2026-12-01", valor: 10, extra: 1 }).length).toBe(1); // .strict(): nada além do formulário
   });
 });

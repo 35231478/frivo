@@ -42,6 +42,11 @@ describe("(c) avatar com foto", () => {
     expect(s.getAttribute("title")).toBeNull();
   });
 
+  it("abaixo de lg o nome e o e-mail vão para dentro do menu: o nome da tela precisa do lugar (tablet em pé, 24/12)", () => {
+    const menu = ler("components/layout/menu-pessoa.tsx");
+    expect(menu).toContain('<span className="text-right hidden lg:block">');
+    expect(menu).toMatch(/className="lg:hidden [^"]*" data-pessoa-no-menu>[\s\S]{0,120}\{nome\}[\s\S]{0,120}\{email\}/);
+  });
   it("menu e cabeçalho usam o mesmo avatar; o layout manda o endereço da foto (com o colaborador de reserva), não o base64", () => {
     expect(ler("components/layout/sidebar.tsx")).toContain("<AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl ?? usuario.image}");
     expect(ler("components/layout/header.tsx")).toContain("<MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl}");
@@ -57,5 +62,11 @@ describe("(d) sino: o toque marca lido de verdade", () => {
     const h = ler("components/layout/header.tsx");
     expect(h).toContain("marcando.current.then(() => fetch(\"/api/alertas\"))");
     expect(h).toMatch(/marcando\.current = anterior\.then\(\(\) => fetch\("\/api\/alertas\/lidos"/);
+  });
+
+  it("até lg, o quadro do sino para antes da barra de baixo: o rodapé (Central, Ver pendências) fica ao alcance do toque", () => {
+    const menu = ler("components/layout/header.tsx").match(/data-sino-menu className="([^"]+)"/)![1];
+    expect(menu).toContain("max-lg:max-h-[calc(100dvh-9rem-var(--area-segura-topo)-var(--area-segura-baixo))]");
+    expect(ler("components/layout/mobile-bottom-nav.tsx")).toContain("lg:hidden print:hidden fixed bottom-0");
   });
 });

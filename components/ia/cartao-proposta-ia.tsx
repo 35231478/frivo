@@ -2,15 +2,20 @@
 
 import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ClipboardCheck, Loader2, Paperclip, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ClipboardCheck, Loader2, Paperclip, Undo2, X } from "lucide-react";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { LIMITE_ENVIO_JSON, prepararDataUrl } from "@/lib/anexos-enviar";
-import { abrirValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
+import { horaBR } from "@/lib/fuso";
+import { mudancaDaLinha, SEM_DESFAZER } from "@/lib/ia/desfazer";
+import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
  * Frivo IA, Fase 5: o CARTÃO da proposta (nível 2). O chat preparou; aqui a pessoa confere e decide. Só o Confirmar
  * grava (app/api/ia/acoes), pela mesma rota da tela. Sem conexão, o Confirmar espera a conexão voltar, sem travar a
  * conversa; erro do servidor volta no cartão, que continua com os botões.
+ *
+ * O que muda aparece de um lado para o outro (o valor de antes e o novo). Depois de gravado, o Desfazer aparece quando
+ * há volta exata, por 30 minutos, e também pede confirmação; sem volta, o cartão avisa ANTES do Confirmar.
  */
 
 export type DesfechoProposta =
@@ -42,7 +47,7 @@ async function lerOfx(f: File): Promise<{ ok: true; nome: string; dataUrl: strin
   return { ok: true, nome: f.name, dataUrl: `data:application/x-ofx;base64,${btoa(s)}` };
 }
 const MSG_SEM_CONEXAO = "Sem conexão. Confirme quando a conexão voltar.";
-const MSG_SEM_RESPOSTA = "Sem resposta do servidor. Confira na tela antes de tentar de novo.";
+const MSG_SEM_RESPOSTA = "Sem resposta. Confira na tela antes de tentar de novo.";
 
 function useConectado() {
   const [on, setOn] = useState(true);
@@ -60,9 +65,98 @@ function useConectado() {
 export function textoDoDesfecho(p: PropostaNaConversa): string {
   const d = p.desfecho;
   if (!d) return `[${p.titulo}: aguardando confirmação na tela]`;
-  if (d.situacao === "feita") return `[${p.titulo}: confirmado na tela. ${d.feito.texto}]`;
+  if (d.situacao === "feita") return `[${p.titulo}: confirmado na tela. ${d.feito.texto}${d.feito.desfeito ? ` Depois, desfeito: ${d.feito.desfeito}` : ""}]`;
   if (d.situacao === "cancelada") return `[${p.titulo}: cancelado na tela, nada foi gravado]`;
   return `[${p.titulo}: ${d.motivo}]`;
+}
+
+/** Manda o selo. A resposta tem o "feito" ou o motivo; `fecha` = não adianta tentar de novo com este selo */
+async function mandarSelo(corpo: Record<string, unknown>, espera: number): Promise<{ feito: FeitoIA } | { erro: string; fecha: boolean }> {
+  const ctrl = new AbortController();
+  const prazo = setTimeout(() => ctrl.abort(), espera);
+  try {
+    const res = await fetch("/api/ia/acoes", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify(corpo) });
+    const j = await res.json().catch(() => ({}));
+    const feito = res.ok ? feitoValido(j?.feito) : null;
+    if (feito) return { feito };
+    // Vencida, já confirmada ou sem permissão: o cartão fecha com o motivo (preparar de novo é pelo chat)
+    return { erro: typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.", fecha: [403, 409, 410].includes(res.status) };
+  } catch {
+    return { erro: ctrl.signal.aborted ? MSG_SEM_RESPOSTA : MSG_SEM_CONEXAO, fecha: false };
+  } finally {
+    clearTimeout(prazo);
+  }
+}
+
+/** Uma linha do cartão: quando muda algo que já existia, o valor de antes e o novo lado a lado */
+function LinhaDoCartao({ linha }: { linha: string }) {
+  const m = mudancaDaLinha(linha);
+  if (!m) return <li className="break-words">{linha}</li>;
+  return (
+    <li className="break-words" data-mudanca>
+      {m.campo}: <span className="text-ink-muted line-through">{m.de}</span>
+      <ArrowRight className="mx-1 inline h-3.5 w-3.5 text-ink-muted" aria-label="para" />
+      <span className="font-semibold">{m.para}</span>
+    </li>
+  );
+}
+
+/** O Desfazer do que foi gravado: some na hora em que deixa de valer e só grava com o Confirmar dele */
+function DesfazerDoCartao({ feito, aoDesfazer }: { feito: FeitoIA; aoDesfazer: (texto: string) => void }) {
+  const volta = feito.desfazer;
+  const conectado = useConectado();
+  const [vale, setVale] = useState(false);
+  const [aberto, setAberto] = useState(false);
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [fechado, setFechado] = useState(false);
+  const ate = volta?.ate ?? 0;
+  useEffect(() => {
+    const falta = ate - Date.now();
+    setVale(falta > 0);
+    if (falta <= 0) return;
+    const t = setTimeout(() => setVale(false), Math.min(falta, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [ate]);
+
+  async function desfazer() {
+    if (!volta || gravando || !conectado) return;
+    setGravando(true); setErro(null);
+    const r = await mandarSelo({ token: volta.token }, ESPERA_MS);
+    setGravando(false);
+    if ("feito" in r) aoDesfazer(r.feito.texto);
+    else { setErro(r.erro); setFechado(r.fecha); }
+  }
+
+  if (feito.desfeito) return <p className="mt-2 flex items-start gap-1.5 text-ink" data-desfeito><Undo2 className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden />{feito.desfeito}</p>;
+  const aviso = erro && <p className="mt-2 text-atrasado-texto" role="alert" data-erro-desfazer>{erro}</p>;
+  if (!volta || !vale || fechado) return aviso || null;
+  if (!aberto) {
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-x-2">
+        <button type="button" onClick={() => setAberto(true)} data-desfazer
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-card border border-surface-border bg-white px-3 py-2 text-ink hover:bg-surface-alt">
+          <Undo2 className="h-4 w-4" aria-hidden />Desfazer
+        </button>
+        <span className="text-xs text-ink-muted">Até {horaBR(new Date(volta.ate))}</span>
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 rounded-card border border-surface-border bg-white p-3" data-confirma-desfazer>
+      <p className="text-ink">{volta.texto}</p>
+      {aviso}
+      {!conectado && !erro && <p className="mt-2 text-ink-muted">{MSG_SEM_CONEXAO}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => void desfazer()} disabled={gravando || !conectado} data-confirmar-desfazer
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-card bg-primary-600 px-3 py-2 font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+          {gravando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Desfazer
+        </button>
+        <button type="button" onClick={() => { setAberto(false); setErro(null); }} disabled={gravando}
+          className="min-h-10 rounded-card border border-surface-border bg-white px-3 py-2 text-ink hover:bg-surface-alt disabled:opacity-50">Manter</button>
+      </div>
+    </div>
+  );
 }
 
 export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
@@ -91,29 +185,11 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
   async function confirmar() {
     if (gravando || !conectado || faltaFoto) return;
     setGravando(true); setErro(null);
-    const ctrl = new AbortController();
-    const prazo = setTimeout(() => ctrl.abort(), ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
-    try {
-      const res = await fetch("/api/ia/acoes", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl, ...(proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }) }), signal: ctrl.signal,
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok && j?.feito && typeof j.feito.texto === "string") {
-        const abrir = j.feito.abrir && typeof j.feito.abrir.rotulo === "string" && abrirValido(j.feito.abrir.url) ? { rotulo: j.feito.abrir.rotulo as string, url: j.feito.abrir.url as string } : null;
-        aoMudar({ situacao: "feita", feito: { texto: j.feito.texto, ...(typeof j.feito.href === "string" && j.feito.href.startsWith("/") && { href: j.feito.href }), ...(abrir && { abrir }) } });
-        return;
-      }
-      const msg = typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.";
-      // Vencida, já confirmada ou sem permissão: o cartão fecha com o motivo (preparar de novo é pelo chat)
-      if (res.status === 409 || res.status === 410 || res.status === 403) aoMudar({ situacao: "encerrada", motivo: msg });
-      else setErro(msg);
-    } catch {
-      setErro(ctrl.signal.aborted ? MSG_SEM_RESPOSTA : MSG_SEM_CONEXAO);
-    } finally {
-      clearTimeout(prazo);
-      setGravando(false);
-    }
+    const r = await mandarSelo({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    setGravando(false);
+    if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
+    else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro });
+    else setErro(r.erro);
   }
 
   return (
@@ -122,7 +198,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
         <ClipboardCheck className="w-4 h-4 shrink-0 text-acento" aria-hidden />{proposta.titulo}
       </p>
       <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
-        {proposta.linhas.map((l) => <li key={l} className="break-words">{l}</li>)}
+        {proposta.linhas.map((l) => <LinhaDoCartao key={l} linha={l} />)}
       </ul>
       {!!proposta.registros?.length && (
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[1.375rem]" data-registros-proposta>
@@ -138,13 +214,19 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
       ))}
 
       {d?.situacao === "feita" ? (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-ok-texto" data-proposta-feita>
-          <Check className="w-4 h-4 shrink-0" aria-hidden /><span data-feito-texto>{d.feito.texto}</span>
-          {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}
-          {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
-            <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
-          )}
-        </p>
+        <>
+        <div className="mt-3 flex items-start gap-1.5 text-ok-texto" data-proposta-feita>
+          <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
+            <span data-feito-texto>{d.feito.texto}</span>
+            {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}
+            {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
+              <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
+            )}
+          </p>
+        </div>
+        <DesfazerDoCartao feito={d.feito} aoDesfazer={(desfeito) => aoMudar({ situacao: "feita", feito: { ...d.feito, desfazer: undefined, desfeito } })} />
+        </>
       ) : d?.situacao === "cancelada" ? (
         <p className="mt-3 text-ink-muted" data-proposta-cancelada>Cancelado. Nada foi gravado.</p>
       ) : d?.situacao === "encerrada" ? (
@@ -164,6 +246,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
               <input type="file" accept={pede.aceita} className="sr-only" onChange={anexar} data-anexar-comprovante />
             </label>
           ))}
+          {SEM_DESFAZER[proposta.tipo] && <p className="mt-2 text-ink-muted" data-sem-desfazer>{SEM_DESFAZER[proposta.tipo]}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void confirmar()} disabled={gravando || !conectado || faltaFoto} data-confirmar-proposta
               className="inline-flex items-center gap-1.5 rounded-card bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">

@@ -219,6 +219,8 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
           </FormField>
         </FormGrid>
 
+        {item && <p className="text-xs text-ink-muted" data-modelo-proximos>A mudança vale para os próximos documentos. Só os mais antigos ainda seguem o modelo atual.</p>}
+
         <div className="space-y-2">
           <label className="flex items-start gap-2 text-sm text-ink">
             <input type="checkbox" checked={temItens} data-campo-itens

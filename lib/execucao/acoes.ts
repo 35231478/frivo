@@ -7,6 +7,8 @@
 import { guardaPrimeiro } from "@/lib/execucao/primeiro-autor";
 import { quantidadeDoCampo } from "@/lib/projetos/os-server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
+import { itensDoLado } from "@/lib/checklist/lado-unidade";
+import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { itensDoPerfil, perfilDoTipoOs, SELECT_PERFIL_TIPO_OS } from "@/lib/os/perfil-tipo-os";
 import { MSG_TEXTO_LONGO, tipoDoItem } from "@/lib/checklist/tipo";
@@ -16,7 +18,8 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
-import { espelharResposta, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { espelharResposta } from "@/lib/formularios/modelo-novo";
+import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
@@ -219,13 +222,15 @@ export async function tudoOk(ctx: ContextoExecucao) {
   // D10: só os itens do modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou)
   const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ctx.empresaId }, select: { ...SELECT_ATIVIDADE_MODELO, tipoOs: { select: SELECT_PERFIL_TIPO_OS } } });
   const modelos = atividade ? await modelosDaAtividade(atividade, [tipoId]) : new Map([[tipoId, null]]);
-  const [itensDosModelos, respostas] = await Promise.all([
+  const [itensDosModelos, lados, respostas] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true, tipoResposta: true, formatoResposta: true } }),
+    // VRF e multi-split: só os itens desta unidade (o que a tela mostra)
+    ladosDosEquipamentos(ctx.empresaId, [equipamentoId]),
     prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true, respondidoPorId: true, primeiroPorId: true } }),
   ]);
   // T2 (8): com as abas Antes/Depois, "Foto antes"/"Foto depois" não estão no checklist: o "Tudo normal" não os marca
   // T2 (12): o texto longo precisa do texto do técnico: o "Tudo normal" não o responde
-  const itens = itensDoPerfil(itensDosModelos, perfilDoTipoOs(atividade?.tipoOs)).filter((i) => tipoDoItem(i) === "OK_ATENCAO_NA");
+  const itens = itensDoLado(itensDoPerfil(itensDosModelos, perfilDoTipoOs(atividade?.tipoOs)), lados.get(equipamentoId)).filter((i) => tipoDoItem(i) === "OK_ATENCAO_NA");
   const comStatus = new Set(respostas.filter((r) => r.status).map((r) => r.itemId));
   const marcar = itens.filter((i) => !comStatus.has(i.id));
   const gravadas = new Map(respostas.map((r) => [r.itemId, r]));
@@ -268,8 +273,8 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const { formularioId, campoId } = d;
   // O formulário precisa ser o deste tipo de equipamento neste tipo de OS (ou já ter resposta aqui)
   // Formulários, modelo único: o vínculo do modelo novo; sem a cópia feita, o de form_type_mappings
-  const mapeado = ctx.atividade.tipoOsId && vinculo.equipamento.tipoEquipamentoId
-    ? (await vinculosDosTipos(ctx.empresaId, [ctx.atividade.tipoOsId], [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
+  const mapeado = vinculo.equipamento.tipoEquipamentoId
+    ? (await vinculosDaAtividade(ctx.empresaId, atividadeId, ctx.atividade.tipoOsId, [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
     : false;
   const campo = await prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true } });
   const ja = await prisma.respostaFormularioEquipamento.findFirst({ where: { atividadeId, equipamentoId, campoId }, select: { id: true } });

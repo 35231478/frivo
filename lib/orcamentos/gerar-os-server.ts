@@ -7,6 +7,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
@@ -96,8 +97,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
         equipamentosCobertos: true,
         pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
         // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
-        servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
-        produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true, materialId: true } },
+        servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
+        produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, produtoId: true, materialId: true } },
       },
     } satisfies Prisma.OrcamentoFindFirstArgs, (a) => prisma.orcamento.findFirst(a), 2),
     osDoOrcamento(empresaId, orcamentoId),
@@ -130,6 +131,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
             // COM-1: o vendedor do orçamento segue para a OS
             vendedorId: orc.vendedorId,
             quantidadePrevista,
+            // O prazo padrão do tipo de OS, como na OS aberta à mão
+            prazoExecucao: prazoAoCriar({ dataAgendada: p.execucao.dataAgendada, diasDoTipo: p.execucao.prazoExecucaoDias }),
           },
           select: { id: true, numero: true },
         });

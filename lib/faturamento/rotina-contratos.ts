@@ -78,7 +78,7 @@ export const medicaoJaAprovada = (status: string) => (MEDICAO_APROVADA as readon
  */
 export function mensagemDeErro(e: unknown): string {
   const msg = ((e as Error)?.message || "").trim();
-  if (!msg) return "Erro inesperado.";
+  if (!msg) return "Não foi possível concluir. Tente de novo.";
   const doBanco = msg.match(/Message: `([^`]+)`/)?.[1] ?? msg.match(/message: "([^"]+)"/)?.[1] ?? msg.match(/ERROR: ([^\n]+)/)?.[1];
   const linhas = msg.split("\n").map((l) => l.trim()).filter(Boolean);
   return (doBanco ?? linhas[linhas.length - 1] ?? msg).slice(0, 300);

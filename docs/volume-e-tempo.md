@@ -330,3 +330,124 @@ As outras telas abrem em menos de 0,7 segundo nessa base, sem mudança.
 </details>
 
 Fora da medição: `/financeiro/contas-pagar/[id]/editar`, que redireciona sozinha e interrompe o cronômetro.
+
+## Cinco anos de cliente grande
+
+Sexta rodada, 24/12/2026: 58.880 parcelas a receber e a pagar, 20 mil OS com fotos e checklists, 1.500 clientes, 6 mil equipamentos, 300 contratos e 40 colaboradores (`tests/volume/empresa-cliente-grande.ts`, gravada por `npm run volume:cliente-grande`, só em banco local). Versão compilada e banco a 1 ms.
+
+### Telas
+
+Medidas 624 telas e consultas no servidor. No navegador, as 88 que mais demoravam, em 1440 e em 390, até a tela aceitar toque. Em 390 o processador é deixado 4 vezes mais lento.
+
+| Tela | 1440, antes (ms) | 1440, depois | 390, antes (ms) | 390, depois |
+|---|---:|---:|---:|---:|
+| Etiquetas QR | 35.807 | 914 | não abria em 60.000 | 2.213 |
+| Inadimplentes | 5.826 | 1.155 | 20.039 | 3.219 |
+| Situação dos contratos | 3.137 | 787 | 5.769 | 2.339 |
+| Estoque | 2.197 | 1.266 | 5.748 | 2.523 |
+| Ficha do cliente | 1.369 | 930 | 4.957 | 3.845 |
+| Editar cliente | 892 | 752 | 4.684 | 2.046 |
+| Retornos | 1.796 | 1.510 | 4.593 | 3.011 |
+| Novo contrato | 1.340 | 768 | 5.208 | 2.604 |
+| Posição de contas | 4.790 | 830 | 4.670 | 1.748 |
+| Giro e curva ABC | 2.082 | 1.486 | 4.517 | 2.906 |
+| Relação de vendas | 3.080 | 700 | 5.859 | 1.669 |
+| Itens vendidos | 1.676 | 868 | 2.855 | 1.947 |
+| Vendas por cliente | 1.836 | 655 | 2.847 | 1.692 |
+| Vendas por vendedor | 1.851 | 622 | 3.527 | 1.140 |
+| Centros de custo | 3.452 | 1.063 | 3.094 | 2.212 |
+| Categorias por mês | 2.469 | 2.052 | 3.449 | 3.378 |
+| Visão de caixa | 2.373 | 1.875 | 2.695 | 2.750 |
+| Margem por OS | 1.610 | 1.576 | 2.379 | 2.748 |
+| Ordem de serviço, detalhe | 2.169 | 1.512 | 3.779 | 4.242 |
+| Ordens de serviço | 1.695 | 708 | 3.161 | 1.622 |
+| Ordens de serviço, ano | 2.057 | 747 | 3.974 | 1.991 |
+| Ordens de serviço, todo o período | 1.898 | 804 | 2.706 | 1.731 |
+| Contas a receber, ano | 1.473 | 1.119 | 4.316 | 2.476 |
+| Contas a pagar, ano | 1.021 | 1.022 | 3.696 | 1.996 |
+| Extrato, ano | 2.612 | 2.021 | 3.960 | 3.052 |
+| Extrato para imprimir | 1.859 | 1.488 | 9.916 | 7.468 |
+| Competência para imprimir | 1.777 | 901 | 8.626 | 5.921 |
+| Início | 1.119 | 523 | 2.138 | 1.587 |
+| Agenda | 1.174 | 997 | 2.352 | 2.194 |
+| Painel financeiro | 1.774 | 1.077 | 2.589 | 2.389 |
+| Contrato, detalhe | 1.416 | 1.194 | 3.084 | 3.019 |
+| Contas a receber | 1.692 | 1.158 | 2.500 | 2.341 |
+| Confirmar retornos | 2.009 | 1.417 | 3.480 | 3.056 |
+| Relatório de contratos | 1.134 | 595 | 3.987 | 1.593 |
+| Equipamentos | 946 | 754 | 2.123 | 1.665 |
+| Orçamento, detalhe | 1.464 | 958 | 2.979 | 2.623 |
+
+No antes ainda não estavam as correções de velocidade do mesmo dia (Pacote AC), que ajudam Extrato, Contas a receber, Contas a pagar e Categorias por mês.
+
+Das 86 telas medidas nas duas versões:
+
+- em 1440, 2 passam de 2 s, por menos de 0,1 s; antes, 15;
+- em 390, o conteúdo aparece em até 2 s em 65; antes, em 30;
+- em 390, 47 ainda passam de 2 s até aceitar toque; antes, 85. A tela quase vazia já leva 878 ms nesse processador;
+- as mais lentas em 390 são Extrato para imprimir (7.468 ms) e Competência para imprimir (5.921 ms), que desenham o ano inteiro no papel, a Ordem de serviço (4.242 ms) e a Ficha do cliente (3.845 ms);
+- em 390, sete telas saíram de 5% a 16% acima do antes: Ordem de serviço, Margem por OS, Fechamento do mês, Competência e três listas do financeiro. O servidor respondeu a elas no mesmo tempo ou em menos, salvo a Margem por OS (1.036 para 1.115 ms).
+
+O servidor responde a todas em menos de 1,5 s. O que falta em 390 é o peso do código de cada tela no aparelho.
+
+### Comissões
+
+| Onde | Antes (ms) | Depois (ms) |
+|---|---:|---:|
+| Fechamentos de comissão | 27.129 | 663 |
+| Relatório de comissões | 25.736 | 287 |
+| Minhas comissões, no perfil | 23.495 | 483 |
+
+### Arquivos do ano inteiro
+
+| Arquivo | Planilha, antes → depois (ms) | CSV, antes → depois (ms) | PDF, antes → depois (ms) | Folhas do PDF |
+|---|---:|---:|---:|---:|
+| Contas a receber | – | 540 → 451 | – | – |
+| Contas a pagar | – | 457 → 400 | – | – |
+| Extrato | – | 985 → 1.108 | – | – |
+| Competência | – | 436 → 442 | – | – |
+| Lançamentos do fluxo | 1.360 → 1.271 | 1.267 → 1.309 | 5.385 → 3.627 | 329 |
+| Ordens de serviço | – | 487 → 435 | – | – |
+| Atividades | – | 2.725 → 1.555 | – | – |
+| Movimentações do estoque | 1.369 → 1.293 | 1.359 → 1.125 | 9.700 → 5.740 | 723 |
+| Giro e curva ABC | 1.624 → 881 | 1.532 → 802 | 6.454 → 2.016 | 138 |
+| Relação de vendas | 1.463 → 390 | 1.285 → 299 | 10.238 → 3.959 | 435 |
+| Recebimentos | 2.050 → 826 | 1.913 → 750 | 10.000 → 4.711 | 513 |
+| Margem por OS | 1.347 → 861 | 1.451 → 826 | 5.717 → 2.483 | 268 |
+| Posição de contas | 1.109 → 286 | 1.122 → 256 | 2.258 → 714 | 44 |
+| Situação dos contratos | 1.594 → 255 | 1.693 → 264 | 1.857 → 451 | 11 |
+| Vendas por cliente | 780 → 217 | 760 → 229 | 2.151 → 880 | 86 |
+| Impostos por nota fiscal | 251 → 265 | 307 → 238 | 1.986 → 1.022 | 83 |
+| Relação de contas do mês | 420 → 129 | 329 → 117 | 1.661 → 1.084 | 71 |
+| DRE | 775 → 401 | 825 → 412 | 859 → 464 | 3 |
+
+O PDF de centenas de folhas continua acima de 2 s. A planilha e o CSV do mesmo relatório saem em cerca de 1 s.
+
+### Rotinas diárias
+
+Com cada e-mail levando 300 ms. O prazo da hospedagem é de 300.000 ms.
+
+| Rotina | Antes (ms) | Depois (ms) |
+|---|---:|---:|
+| Lembretes de orçamento, 1.975 e-mails | cortada aos 300.000, com 734 enviados | 240.322 + 128.201, em 2 partes |
+| Régua de cobrança, 585 mensagens | 232.848 | 112.813 |
+| Faturar contratos, 306 contratos | 220.655 | 152.151 |
+| Lembretes do pedido, 199 e-mails | 93.734 | 43.613 |
+| OS do PMOC, 411 | 72.093 | 57.908 |
+
+### Os números
+
+`tests/unit/cliente-grande-numeros-pg.test.ts` refaz a conta direto dos registros: realizado, competência e vencido iguais em todas as telas. Uma diferença achada e corrigida: a previsão de contrato passada da data contava como Vencido nos relatórios de vendas.
+
+Nenhuma leitura cortada entra em soma: com o banco registrando cada consulta das 624 telas, as que encheram o limite são as da lista de `tests/util/limites-de-leitura.ts`.
+
+### O que deixava lento
+
+| Causa | Correção |
+|---|---|
+| Comissões consultavam OS por OS e venda por venda | leitura em lote; a OS já paga em fechamento sai do recálculo |
+| Relatórios montavam cada conta com todas as relações | o filtro acha as contas e uma consulta só traz as colunas usadas |
+| Telas desenhavam milhares de linhas de uma vez | lotes com "Ver mais"; o total é o da lista inteira |
+| Nomes ordenados criando o comparador a cada comparação | comparador criado uma vez |
+| PDF longo desenhado duas vezes | só o PDF curto é refeito para ajustar a última folha |
+| Rotinas mandavam uma mensagem por vez | duas ao mesmo tempo, em partes que continuam de onde pararam |

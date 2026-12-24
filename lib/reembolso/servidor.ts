@@ -63,7 +63,7 @@ export async function configDaEmpresa(empresaId: string, db: Db = prisma): Promi
 }
 
 export async function salvarConfigReembolso(empresaId: string, cfg: ReembolsoConfig): Promise<Resultado<{ config: ReembolsoConfig }>> {
-  if (cfg.centroCustoId && !(await prisma.centroCusto.count({ where: { id: cfg.centroCustoId, empresaId } }))) return erro(400, "Centro de custo inválido.");
+  if (cfg.centroCustoId && !(await prisma.centroCusto.count({ where: { id: cfg.centroCustoId, empresaId } }))) return erro(400, "Centro de custo inválido. Escolha outro.");
   const json = cfg as unknown as Prisma.InputJsonValue;
   await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, reembolsoConfig: json }, update: { reembolsoConfig: json } });
   return { ok: true, status: 200, dados: { config: lerReembolsoConfig(json) } };

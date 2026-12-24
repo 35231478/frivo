@@ -61,7 +61,7 @@ describe("quem pode ser parcelado", () => {
     expect(motivoNaoParcelar(aberta)).toBeNull();
     expect(motivoNaoParcelar({ ...aberta, status: "ATRASADO" })).toBeNull();
     expect(motivoNaoParcelar({ ...aberta, excluidaEm: new Date() })).toBe("Esta conta foi excluída.");
-    expect(motivoNaoParcelar({ ...aberta, status: "PARCELADO" })).toBe("Esta conta já está parcelada.");
+    expect(motivoNaoParcelar({ ...aberta, status: "PARCELADO" })).toBe("Esta conta já está parcelada. Atualize a página.");
     expect(motivoNaoParcelar({ ...aberta, lancamentoId: "l1" })).toBe("Esta já é uma parcela.");
     expect(motivoNaoParcelar({ ...aberta, status: "RECEBIDO" })).toBe("Conta recebida não se parcela.");
     expect(motivoNaoParcelar({ ...aberta, status: "CANCELADO" })).toBe("Conta cancelada não se parcela.");
@@ -124,8 +124,8 @@ describe("travas da gestão com parcelas e baixa parcial", () => {
   });
   it("com recebimento parcial: não cancela nem exclui; valor travado; recebe o resto", () => {
     const r = { ...conta, valorRecebido: 400 };
-    expect(motivoNaoCancelar(r)).toBe("Já tem recebimento parcial: não pode ser cancelada.");
-    expect(motivoNaoExcluir(r)).toBe("Já tem recebimento: não pode ser excluída.");
+    expect(motivoNaoCancelar(r)).toBe("Já tem recebimento parcial: estorne antes de cancelar.");
+    expect(motivoNaoExcluir(r)).toBe("Já tem recebimento: estorne antes de excluir.");
     expect(travasDaConta(r)).toEqual({ valor: "Já tem recebimento: o valor não muda.", vencimento: null });
     expect(motivoNaoReceber(r)).toBeNull();
   });

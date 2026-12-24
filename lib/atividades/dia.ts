@@ -9,7 +9,7 @@ import { SITUACOES, type Situacao } from "@/lib/operacao/situacao";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 
 /** Os parâmetros que a gaveta Filtros do dia liga (o dia não é filtro: "Limpar filtros" não sai dele) */
-export const PARAMS_FILTROS_DIA = ["numero", "descricao", "tipoOsId", "clienteId", "tecnicoId", "situacao"] as const;
+export const PARAMS_FILTROS_DIA = ["numero", "descricao", "tipoOsId", "clienteId", "tecnicoId", "projetoId", "situacao"] as const;
 
 /** As situações do filtro: a pendente conta como agendada, como na contagem do dia */
 export const SITUACOES_DO_DIA = SITUACOES.filter((s) => s !== "PENDENTE");

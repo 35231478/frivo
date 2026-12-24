@@ -94,6 +94,17 @@ describe("D14 na lista /contratos", () => {
     expect([...document.querySelectorAll("option")].some((o) => o.value === "VENCIDO" && txt(o) === "Vencido")).toBe(true);
   });
 
+  it("a soma dos vencidos aparece ao lado do link, e a explicação do quadro diz o que fica fora dela", async () => {
+    const z = { q: 0, v: 0 };
+    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], {
+      ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2, diasAviso: 60,
+      cartoes: { encerrados: z, vencidos: { q: 2, v: 850 }, vencendo: z, ativos: { q: 7, v: 2000 }, todos: { q: 7, v: 2850 } }, porComecar: { q: 1, v: 300 },
+    } as never);
+    expect(txt($("[data-ver-vencidos]"))).toBe("2 contratos ativos com a vigência vencida: R$ 850,00 por mês, fora da soma");
+    const cheio = document.body.innerHTML.replace(/&nbsp;|\u00a0/g, " ");
+    expect(cheio).toContain("Cobram R$ 2.000,00 por mês, R$ 24.000,00 por ano. Fora da soma, porque não cobram neste mês: 2 com a vigência vencida. 1 começa depois deste mês (R$ 300,00 por mês).");
+  });
+
   it("a ajuda do título explica a regra: ativos, vencido e nada de encerramento automático", async () => {
     await abrirLista([linha("ct-a", "ATIVO", null)]);
     const b = $(`[data-dica][aria-label="Ajuda: Contratos"]`);

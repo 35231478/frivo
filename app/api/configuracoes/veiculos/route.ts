@@ -7,8 +7,7 @@ import { diasAvisoVeiculo, veiculoAvisoDiasSchema } from "@/lib/veiculos/despesa
 /**
  * VEÍCULOS da empresa da sessão (PR 6 da varredura, VE-18): quantos dias antes os documentos e as revisões avisam.
  * GET: quem vê a frota ou Configurações. PUT: Configurações › gerenciar.
- * O campo na tela de Configurações é pedido à sessão Configurações; esta rota já grava e valida
- * (a tela geral de Configurações não sobrescreve este campo).
+ * A tela: Configurações › Etapas com prazo › Prazos de aviso (components/config/prazos-aviso-client).
  */
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["veiculos", "visualizar"], ["configuracoes", "visualizar"]]);

@@ -49,6 +49,7 @@ vi.mock("@/lib/email", () => ({
   }),
 }));
 vi.mock("@/lib/inter-api", () => ({
+  situacaoCertificadoInter: vi.fn(async () => null),
   carregarConfigInter: vi.fn(async () => ({ ativo: inter.ativo, config: inter.ativo ? {} : null })),
   emitirBoletoInter: vi.fn(async () => {
     if (inter.atraso) await new Promise((r) => setTimeout(r, inter.atraso));
@@ -480,7 +481,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     inter.ativo = false;
     await rodar();
     let ex = await execucao(f.id);
-    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", 'O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use "Tentar de novo".']);
+    expect([ex.situacao, ex.erro]).toEqual(["PENDENCIA", 'O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use "Tentar de novo".']);
     inter.ativo = true;
     inter.falha = "Inter fora do ar (503)";
     await chamar("faturamento-contratos/[id]/tentar", "POST", { id: ex.id });

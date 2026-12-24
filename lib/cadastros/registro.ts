@@ -280,6 +280,8 @@ export interface DefCadastro {
   situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
+  /** A coluna que vai embaixo do nome, na mesma célula, em vez de coluna própria (a descrição, nas listas de Configurações) */
+  detalhe?: string;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
   faixas?: readonly FaixaCadastro[];
   /** Edição em lote na própria lista (coluna → campo gravado): o lápis acima da tabela abre as células, com Salvar e Cancelar */
@@ -356,6 +358,13 @@ const normalizado = (fn: (v: unknown) => { valor: string | null; erro?: string }
     if (r.erro) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: r.erro }); return z.NEVER; }
     return r.valor;
   });
+/** CBO com 6 números, gravado como sai no documento ("9112-05"); vazio = null */
+const cbo = normalizado((v) => {
+  const t = String(v).trim(), d = t.replace(/\D/g, "");
+  if (!t) return { valor: null };
+  if (d.length !== 6 || /[^\d\s.-]/.test(t)) return { valor: null, erro: "Use os 6 números (ex.: 9112-05)." };
+  return { valor: `${d.slice(0, 4)}-${d.slice(4)}` };
+});
 const lc116 = normalizado((v) => { const r = normalizarLc116(v); return { valor: r.codigo, erro: r.erro }; });
 const cnae = normalizado((v) => { const r = normalizarCnae(v); return { valor: r.cnae, erro: r.erro }; });
 /** Reforma tributária: só códigos da tabela oficial vigente para a NFS-e (lib/nfse/tabelas-ibscbs); vazio = o padrão da empresa */
@@ -708,8 +717,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "larguraCm", grupo: GRUPO_MEDIDAS, label: "Largura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "alturaCm", grupo: GRUPO_MEDIDAS, label: "Altura (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "volumeM3", grupo: GRUPO_MEDIDAS, label: "Volume (m³)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000" },
-      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000" },
+      { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
+      { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000", ajuda: "Peso de uma unidade, com a embalagem. Preenche o peso da NF-e quando todos os produtos da nota têm peso." },
       ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
@@ -846,10 +855,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     busca: ["nome", "descricao"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Técnico de Refrigeração" },
+      { key: "cbo", label: "CBO", placeholder: "Ex.: 9112-05", ajuda: "Código da ocupação. Sai na Ficha de Admissão e nos documentos com o campo CBO do cargo." },
       { key: "descricao", label: "Descrição", tipo: "textarea", placeholder: "Atribuições do cargo" },
     ],
     colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao" }],
-    ...schemas({ nome, descricao: textoOpcional() }, { descricao: null }),
+    ...schemas({ nome, cbo, descricao: textoOpcional() }, { cbo: null, descricao: null }),
   },
   "categorias-financeiras": {
     entidade: "categorias-financeiras", modelo: "categoriaFinanceira", massa: true, singular: "categoria", plural: "categorias", feminino: true,
@@ -895,7 +905,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
-    clonavel: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
+    clonavel: true, padraoContaAzul: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
     modulo: "financeiro",
     permissoes: { listar: SO_FOLHA, criar: SO_FOLHA, editar: SO_FOLHA, inativar: SO_FOLHA, reativar: SO_FOLHA },
     chave: "id", editorProprio: true,
@@ -1082,7 +1092,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1101,7 +1111,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "unidades-medida": {
     entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", padraoContaAzul: true,
     busca: ["nome", "sigla"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
@@ -1120,7 +1130,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", padraoContaAzul: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
@@ -1137,7 +1147,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", padraoContaAzul: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],
@@ -1261,6 +1271,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
       },
       {
+        // Fotos mínimas por equipamento (lib/tecnico/fotos-minimas): 0 desliga o lado; vazio = o padrão (1)
+        key: "fotosAntesMinimo", label: "Fotos de antes por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.antes),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
+        key: "fotosDepoisMinimo", label: "Fotos de depois por equipamento (mínimo)", tipo: "inteiro", grupo: GRUPO_APP_TIPO_OS, placeholder: String(FOTOS_MINIMAS_PADRAO.depois),
+        ajuda: "De 0 a 10. Abaixo do mínimo, o equipamento não conta como concluído e o app avisa ao concluir. 0 = não exige. Vazio = 1. Só vale nos tipos com antes e depois.",
+      },
+      {
         // A17: o passo "Materiais" do Concluir no app (lib/tecnico/materiais-concluir). Vazio = o padrão pela aba Materiais
         // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
         key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
@@ -1307,7 +1326,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
-      // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
+      // fábrica, 1)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
       descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,
@@ -1476,7 +1495,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
-        ajuda: "Devolução sai com a finalidade de devolução e pede a nota de origem." },
+        ajuda: "Devolução não aparece na emissão. A nota de devolução sai em Notas fiscais, no menu da nota emitida." },
       { key: "destinatario", label: "Destinatário", tipo: "select", opcoes: [{ value: "", label: "Qualquer destinatário" }, ...DESTINATARIOS.map((d) => ({ value: d, label: ROTULO_DESTINATARIO[d] }))] },
       { key: "cfopDentroEstado", label: "CFOP dentro do estado", obrigatorio: true, placeholder: "Ex.: 5102" },
       { key: "cfopForaEstado", label: "CFOP para outro estado", obrigatorio: true, placeholder: "Ex.: 6102" },
@@ -1625,6 +1644,15 @@ const EXCLUIVEIS: EntidadeCadastro[] = [
   "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
+
+/** Listas de Configurações: nome com o detalhe embaixo, Editar e Excluir na linha; o resto (Clonar, Inativar) no menu */
+export const LISTAS_DE_CONFIGURACAO: EntidadeCadastro[] = [
+  "cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "modelos-prazo", "feriados", "categorias-produto", "marcas", "unidades-medida",
+  "locais-estoque", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "os-marcadores", "classificacoes-atividade",
+  "naturezas-operacao", "regras-fiscais", "series-nfe",
+];
+for (const e of LISTAS_DE_CONFIGURACAO) CADASTROS[e].acoesComNome = true;
+for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "locais-estoque", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);

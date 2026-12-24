@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("F5: ações em lote do extrato (PostgreSQL real)", () 
   it("multiempresa: a conta e os registros de outra empresa não entram", async () => {
     const r = await srv.executarLoteExtrato({ ...base, acao: "data", linhas: ["ar-da-outra"], data: "2026-12-30" });
     expect(r.feitas).toEqual([]);
-    expect(r.ignoradas[0].motivo).toMatch(/Não encontrad/);
+    expect(r.ignoradas[0].motivo).toMatch(/não encontrad/);
     expect((await prisma.contaReceber.findUnique({ where: { id: "da-outra" } })).dataVencimento.toISOString().slice(0, 10)).toBe("2026-12-15");
     await expect(srv.executarLoteExtrato({ ...base, acao: "conta", linhas: ["ar-mudar"], contaBancariaId: "outra" })).rejects.toThrow(/Conta não encontrada/);
   });

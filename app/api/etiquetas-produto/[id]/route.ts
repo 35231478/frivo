@@ -11,7 +11,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   const u = g.sessao.user;
   const { id } = await params;
   const item = await prisma.etiquetaImpressao.findFirst({ where: { id, empresaId: u.empresaId }, select: { criadoPorId: true } });
-  if (!item) return NextResponse.json({ erro: "Impressão não encontrada." }, { status: 404 });
+  if (!item) return NextResponse.json({ erro: "Impressão não encontrada. Atualize a página." }, { status: 404 });
   if (item.criadoPorId !== u.id && !pode(u.permissoes as Permissoes, "configuracoes", "gerenciar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   await prisma.etiquetaImpressao.deleteMany({ where: { id, empresaId: u.empresaId } });
   return NextResponse.json({ ok: true });

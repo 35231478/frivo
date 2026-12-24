@@ -658,17 +658,17 @@ describe("Sino do escritório: aceite do cliente", () => {
   const OS = montarPermissoes({ ordens: ["visualizar"] });
   const RESSALVAS = "Ressalvas de clientes", CONFIRMADOS = "Serviços confirmados pelo cliente";
 
-  it("ressalvas e confirmações: cada aviso com a contagem e o link da OS mais recente — a ressalva vem primeiro", async () => {
+  it("ressalvas e confirmações: com mais de uma OS, cada aviso abre a lista delas (#2110); a ressalva vem primeiro", async () => {
     await sino({ aceitesRessalva: 2, aceiteRessalvaOsId: "os9", aceitesConfirmados: 3, aceiteConfirmadoOsId: "os7", total: 5 }, OS);
-    expect([link(RESSALVAS)?.getAttribute("href"), texto(link(RESSALVAS))]).toEqual(["/ordens/os9", "Ressalvas de clientes2"]);
-    expect([link(CONFIRMADOS)?.getAttribute("href"), texto(link(CONFIRMADOS))]).toEqual(["/ordens/os7", "Serviços confirmados pelo cliente3"]);
+    expect([link(RESSALVAS)?.getAttribute("href"), texto(link(RESSALVAS))]).toEqual(["/ordens?aviso=ressalva&periodo=todos", "Ressalvas de clientes2"]);
+    expect([link(CONFIRMADOS)?.getAttribute("href"), texto(link(CONFIRMADOS))]).toEqual(["/ordens?aviso=confirmado&periodo=todos", "Serviços confirmados pelo cliente3"]);
     expect(links().indexOf(link(RESSALVAS)!)).toBeLessThan(links().indexOf(link(CONFIRMADOS)!));
   });
 
-  it("zero não aparece; sem a OS do aviso, leva à lista de OS", async () => {
+  it("zero não aparece; uma OS só abre a OS, e sem ela, a lista do aviso", async () => {
     await sino({ aceitesRessalva: 0, aceitesConfirmados: 1, aceiteConfirmadoOsId: null, total: 1 }, OS);
     expect(link(RESSALVAS)).toBeNull();
-    expect(link(CONFIRMADOS)?.getAttribute("href")).toBe("/ordens");
+    expect(link(CONFIRMADOS)?.getAttribute("href")).toBe("/ordens?aviso=confirmado&periodo=todos");
     await sino({ aceitesRessalva: 1, aceiteRessalvaOsId: "os9", aceitesConfirmados: 0, total: 1 }, OS);
     expect(link(CONFIRMADOS)).toBeNull();
     expect(link(RESSALVAS)?.getAttribute("href")).toBe("/ordens/os9");

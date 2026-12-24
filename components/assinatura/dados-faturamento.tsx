@@ -56,7 +56,7 @@ function Edicao({ dados, onFechar, onSalvo }: { dados: DadosDeFaturamento; onFec
     try {
       const r = await fetch("/api/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "dados-faturamento", ...d }) });
       const c = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(c, "Não foi possível salvar agora."); return; }
+      if (!r.ok) { erros.erroDaApi(c, "Não foi possível salvar. Tente de novo."); return; }
       toast("Dados de faturamento salvos.");
       onSalvo(c as TelaAssinatura);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }

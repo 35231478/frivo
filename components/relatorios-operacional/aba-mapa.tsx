@@ -48,7 +48,7 @@ export function AbaMapa({ painel, sp }: { painel: PainelMapa; sp: ParamsUrl }) {
         </div>
         <div ref={area} className={cn("isolate bg-white", cheia ? "fixed inset-0 z-[60] h-[100dvh]" : "relative h-[55vh] min-h-[20rem] lg:h-[calc(100vh-20rem)]")} data-area-mapa>
           <MapaCalor locais={painel.locais} hrefDe={lista} tamanho={tamanho} />
-          <button type="button" onClick={alternar} aria-pressed={cheia} data-tela-cheia
+          <button type="button" onClick={alternar} aria-pressed={cheia} data-mapa-tela-cheia
             className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white">
             {cheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {cheia ? "Sair da tela cheia" : "Tela cheia"}
           </button>

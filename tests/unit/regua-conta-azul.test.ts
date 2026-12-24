@@ -33,4 +33,11 @@ describe("Régua do Conta Azul", () => {
       for (const s of seletores) expect(s, n).toMatch(/\[data-regua(="conta-azul")?\]/);
     }
   });
+
+  it("a janela aberta de dentro da barra, do topo ou da linha não herda a altura do botão da lista", () => {
+    const css = folha("listas").replace(/\/\*[\s\S]*?\*\//g, "");
+    const regras = [...css.matchAll(/([^{}]+)\{([^{}]*height: var\(--regua-botao\)[^{}]*)\}/g)];
+    expect(regras).toHaveLength(3);
+    for (const [, s] of regras) for (const j of ["data-modal", "data-gaveta", "data-confirmacao"]) expect(s).toContain(`[${j}] *`);
+  });
 });

@@ -79,8 +79,8 @@ const card = (id: string) => $(`li[data-linha-contrato="${id}"]`)!;
 describe("Faturamento de contratos", () => {
   it("cards do mês e a planilha: etapa, medição, NF, boleto, erro; sem execução, o que esperar", async () => {
     await montar();
-    expect(sp($('[data-card="contratos"]')!.textContent!)).toContain("R$ 7.900,008 contratos");
-    expect(sp($('[data-card="concluidas"]')!.textContent!)).toContain("R$ 1.000,001 contrato");
+    expect(sp($('[data-card="contratos"]')!.textContent!)).toBe("Contratos automáticos (8)R$ 7.900,00");
+    expect(sp($('[data-card="concluidas"]')!.textContent!)).toBe("Concluídas (1)R$ 1.000,00");
     expect(sp($('[data-card="atencao"]')!.textContent!)).toContain("Com pendência");
     expect($("[data-mes-rotulo]")!.textContent).toBe("Novembro de 2026");
     expect($("[data-alternar-periodo]")).toBeNull(); // por competência: só mês a mês

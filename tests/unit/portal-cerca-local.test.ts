@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  contatoVeLocal, dentroDoLocal, escopoDoCadastro, escopoDoContrato, escopoDoLocal, locaisDoContato, permissoesDoPapel,
+  contatoVeLocal, dentroDoLocal, escopoDoCadastro, escopoDoContrato, escopoDoLocal, escopoDoRelatorioDoContrato, locaisDoContato, permissoesDoPapel,
 } from "@/lib/portal/escopo-local";
 
 const RAIZ = join(__dirname, "../..");
@@ -26,9 +26,11 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/chamados/page.tsx": { usa: ["osDaListaDeChamados(user, LIMITE)", "locaisDoPortal(user)"], por: "a lista (pelo leitor lib/portal/chamados-server) e o filtro de local" },
   "app/(portal)/portal/(protegido)/chamados/[id]/page.tsx": { usa: ["...escopoDasOs(user)"], por: "o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/chamados/novo/page.tsx": { usa: ["locaisDoPortal(user", "locaisDoContato(user)", "escopoDasOs(user)", "user.localPadrao"], por: "os locais e equipamentos do formulário e o local padrão" },
+  "app/(portal)/portal/(protegido)/locais/page.tsx": { usa: ["resumoDosLocais(user)"], por: "o leitor lib/portal/locais-server, com o mesmo escopo de cada tela" },
   "app/(portal)/portal/(protegido)/agenda/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)"], por: "as visitas e o filtro de local" },
   "app/api/portal/chamados/[id]/video/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "enviar e assistir ao vídeo: o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/documentos/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)", "...escopoDoContrato(user)", "locais: meusLocais", "meusLocais, agora"], por: "relatórios, contratos e ARTs, planos e laudos" },
+  "app/(portal)/portal/(protegido)/documentos/local/[id]/page.tsx": { usa: ["redirect(`/portal/documentos?local="], por: "só redireciona: a tela de Documentos ignora o local que não é do contato" },
   "app/(portal)/portal/(protegido)/equipamentos/page.tsx": { usa: ["equipamentosDoPortal(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "a sessão leva o papel e os locais" },
   "app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx": { usa: ["equipamentoDoPortal(sessao.user", "escopoDasOs(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "o equipamento de outro local é 404" },
   "app/(portal)/portal/(protegido)/obras/page.tsx": { usa: ["obrasDoPortal(sessao.user)"], por: "filtroObras com escopoDoLocal" },
@@ -37,7 +39,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/perfil/page.tsx": { usa: ["id: user.id, empresaId: user.empresaId, clienteId: user.clienteId"], por: "a conta do próprio contato (PC2-15)" },
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": { usa: ['exigePermissao(sessao, "verFinanceiro")'], por: "só Administrador: o Usuário de local perde verFinanceiro (permissoesDoPapel)" },
   "app/(portal)/portal/(protegido)/pedidos-compra/page.tsx": { usa: ["acessoPedidoNoPortal(user)"], por: "só Administrador: acessoPedidoNoPortal recusa o papel LOCAL" },
-  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)", "orcamentosDoHistorico(sessao.user", "podeGerirPessoas(sessao.user)"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)", "orcamentosDoHistorico(sessao.user", "podeGerirPessoas(sessao.user)", "temResumoDeLocais(sessao.user)"], por: "o menu segue as mesmas regras" },
   "app/(portal)/portal/(protegido)/orcamentos/page.tsx": { usa: ["orcamentosDoHistorico(user", "locaisDoPortal(user"], por: "PC2-14: a regra de quem aprova (o local só com a chave ligada, nos locais dele) e o filtro de local" },
   "app/(portal)/portal/(protegido)/[...naoExiste]/page.tsx": { usa: [], por: "sem dados (404)" },
   "app/(portal)/portal/definir-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
@@ -60,7 +62,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/pmocs/[id]/documento/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
   "app/api/portal/pmocs/[id]/relatorio-mensal/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404 (o registro do mês, fiscalização)" },
   "app/api/portal/laudos/[id]/arquivo/route.ts": { usa: ["g.locais"], por: "o laudo de outro local é 404" },
-  "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoContrato(g.contato)"], por: "o contrato que cobre outro local é 404 (decisão 7)" },
+  "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoRelatorioDoContrato(g.contato, localId)"], por: "no contrato que cobre outro local, só o relatório do local dele; o inteiro e o de outro são 404" },
   "app/api/portal/obras/[id]/relatorio/route.ts": { usa: ["obraDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/obras/[id]/documentos/[documentoId]/route.ts": { usa: ["documentoDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/reclamacoes/route.ts": { usa: ["locaisDoContato(sessao.user)", "sessao.user.localPadrao"], por: "reclama só dos locais do contato" },
@@ -70,6 +72,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/pedidos-compra/[id]/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
   "app/api/portal/pedidos-compra/[id]/anexo/route.ts": { usa: ['sessao.user.papel === "LOCAL"'], por: "só Administrador" },
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
+  "app/api/portal/definir-senha/novo-convite/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/esqueci-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/senha/route.ts": { usa: [], por: "a senha do próprio contato" },
   // Pessoas no portal (#607, item c): só o Administrador (podeGerirPessoas), e só os Usuários de local do próprio cliente
@@ -87,6 +90,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
 const LEITORES: Record<string, string[]> = {
   "lib/portal-server.ts": ["...escopoDoLocal(user)", "locaisDoContato(user)"],
   "lib/portal/equipamentos-server.ts": ["const locais = locaisDoContato(c);"],
+  "lib/portal/locais-server.ts": ["locaisDoPortal(user", "equipamentosDoPortal(user)", "ondeAtencaoDoCliente(user)", "locais: locaisDoContato(user)", "...escopoDasOs({ ...user", "orcamentosQueOContatoAprova(user"],
   "lib/portal/chamados-server.ts": ["...escopoDasOs(user)"],
   "lib/ocorrencias/portal-server.ts": ["const locais = locaisDoContato(c);"],
   "lib/pmoc-portal-server.ts": ["ondePlanoDoPortal(empresaId, clienteId, agora, op.locais)", "...(locais ? { id: { in: [...locais] } } : {})"],
@@ -157,6 +161,13 @@ describe("regras do escopo por papel (lib/portal/escopo-local)", () => {
   it("contrato: o Usuário de local vê só o que cobre apenas os locais dele", () => {
     expect(escopoDoContrato(carlos)).toEqual({});
     expect(escopoDoContrato(rui)).toEqual({ unidades: { some: { unidadeId: { in: ["sul"] } }, every: { unidadeId: { in: ["sul"] } } } });
+  });
+
+  it("relatório mensal: no contrato que cobre outros locais, o Usuário de local só passa com o local dele", () => {
+    const doLocal = { unidades: { some: { unidadeId: { in: ["sul"] } } } };
+    expect(escopoDoRelatorioDoContrato(rui, "sul")).toEqual(doLocal);
+    for (const outro of ["norte", "", null, undefined]) expect(escopoDoRelatorioDoContrato(rui, outro), String(outro)).toEqual(escopoDoContrato(rui));
+    expect(escopoDoRelatorioDoContrato(carlos, "norte")).toEqual({});
   });
 
   it("permissões: o Usuário de local perde as do cliente inteiro; os outros ficam como estão", () => {

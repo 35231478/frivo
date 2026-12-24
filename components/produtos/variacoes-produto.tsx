@@ -95,7 +95,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
     try {
       const r = await fetch(`/api/cadastros/produtos/${item!.produtoPaiId}`, { cache: "no-store" });
       const pai = await r.json().catch(() => null);
-      if (!r.ok || !pai?.id) { setErro(pai?.erro ?? "Não foi possível carregar o produto principal."); return; }
+      if (!r.ok || !pai?.id) { setErro(pai?.erro ?? "Não foi possível carregar o produto principal. Tente de novo."); return; }
       for (const c of CADASTROS.produtos.campos) if (c.tipo !== "estruturado" && !PROPRIOS_DA_VARIACAO.has(c.key) && !bloqueado(c)) mudar(c.key, valorParaForm(c, pai[c.key]));
       toast("Dados do produto principal copiados para o formulário.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

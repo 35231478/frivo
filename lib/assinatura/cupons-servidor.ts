@@ -26,7 +26,7 @@ const P2003 = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError 
 
 /* ───────────────────────── O histórico da assinatura ───────────────────────── */
 
-export type TipoEvento = "TESTE" | "ASSINATURA" | "TROCA_PLANO" | "FORMA" | "CUPOM" | "PRORROGACAO" | "ISENCAO" | "DESCONTO_FIM" | "REAJUSTE" | "CANCELAMENTO" | "FATURAMENTO" | "NOTA_FISCAL";
+export type TipoEvento = "TESTE" | "ASSINATURA" | "TROCA_PLANO" | "FORMA" | "CUPOM" | "PRORROGACAO" | "ISENCAO" | "DESCONTO_FIM" | "REAJUSTE" | "CANCELAMENTO" | "FATURAMENTO" | "NOTA_FISCAL" | "LIMITE_IA";
 
 export async function registrarEvento(db: Db, empresaId: string, tipo: TipoEvento, descricao: string, autorNome: string | null = null) {
   await db.assinaturaFrivoEvento.create({ data: { empresaId, tipo, descricao: descricao.slice(0, 500), autorNome: autorNome?.slice(0, 120) ?? null } });

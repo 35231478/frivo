@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // O custo (e a margem, que com o preço dá o custo) só para quem pode ver custo de compra
   const veCusto = usuarioVeCustoDeCompra(u);
-  if (p.data.tipo === "MARGEM" && !veCusto) return NextResponse.json({ erro: "Sem permissão para ver o custo: a margem não pode ser usada." }, { status: 403 });
+  if (p.data.tipo === "MARGEM" && !veCusto) return NextResponse.json({ erro: "Sem permissão para ver o custo: a margem não pode ser usada. Fale com o administrador." }, { status: 403 });
   const semCusto = <T extends ResultadoReajuste>(r: T): T => {
     if (veCusto) return r;
     const tirar = <L extends { custo?: number | null }>({ custo: _c, ...l }: L) => l;

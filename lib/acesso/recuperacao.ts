@@ -5,7 +5,7 @@ import { VALIDADE_RECUPERACAO_MIN, gerarTokenSenha } from "@/lib/usuarios/convit
 
 /** O que a tela mostra SEMPRE — exista o e-mail ou não. */
 export const MENSAGEM_ESQUECI =
-  "Se este e-mail estiver cadastrado, você vai receber em alguns minutos um link para criar uma nova senha. Confira também a caixa de spam.";
+  "Se este e-mail estiver cadastrado, o link para criar uma nova senha chega em alguns minutos. Confira também a caixa de spam.";
 
 /**
  * Base dos links do e-mail: a URL configurada do sistema. O endereço da requisição só entra se não

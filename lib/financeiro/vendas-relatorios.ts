@@ -12,6 +12,7 @@
  *  - Por vendedor: o que cada vendedor vendeu no período, quantas vendas, para quantos clientes e o ticket médio.
  * Regras puras; o servidor em vendas-relatorios-server.ts.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 import type { ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
@@ -117,7 +118,7 @@ export function vendasPorCliente(vendas: readonly Venda[], dias: { de: string | 
     g.set(x.clienteId, c);
     q += 1; v += cent(x.valor);
   }
-  const ordenadas = [...g.entries()].sort((a, b) => b[1].v - a[1].v || a[1].nome.localeCompare(b[1].nome, "pt-BR"));
+  const ordenadas = [...g.entries()].sort((a, b) => b[1].v - a[1].v || compararTexto(a[1].nome, b[1].nome));
   let acc = 0;
   const linhas = ordenadas.map(([clienteId, c], i) => {
     acc += c.v;
@@ -148,7 +149,7 @@ export function clientesSemComprar(vendas: readonly Venda[], clientes: readonly 
       return { clienteId: c.id, nome: c.nome, ultima: s?.ultima ?? null, dias: s ? diasEntre(s.ultima, hoje) : null, vendas: s?.q ?? 0, valor: (s?.v ?? 0) / 100 };
     })
     .filter((l) => !minimo || l.dias == null || l.dias > minimo)
-    .sort((a, b) => Number(a.dias == null) - Number(b.dias == null) || (b.dias ?? 0) - (a.dias ?? 0) || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => Number(a.dias == null) - Number(b.dias == null) || (b.dias ?? 0) - (a.dias ?? 0) || compararTexto(a.nome, b.nome));
 }
 
 /** O que cada vendedor vendeu no período; "Sem vendedor" no fim */
@@ -171,7 +172,7 @@ export function vendasPorVendedor(vendas: readonly Venda[], dias: { de: string |
       vendedorId: k || null, nome: c.nome, vendas: c.q, clientes: c.clientes.size, valor: c.v / 100,
       ticket: Math.round(c.v / c.q) / 100, percentual: v ? um((c.v / v) * 100) : 0, ...daSoma(c.s),
     }))
-    .sort((a, b) => Number(!a.vendedorId) - Number(!b.vendedorId) || b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => Number(!a.vendedorId) - Number(!b.vendedorId) || b.valor - a.valor || compararTexto(a.nome, b.nome));
   return { linhas, total: { vendas: q, valor: v / 100, clientes: todosClientes.size, ticket: q ? Math.round(v / q) / 100 : 0, ...daSoma(st) } };
 }
 

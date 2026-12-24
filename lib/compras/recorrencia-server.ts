@@ -8,8 +8,11 @@
  * O pedido gerado é um pedido como os outros ("Solicitado", número da empresa, histórico "Pedido criado") e aponta
  * para a regra (recorrencia_id).
  */
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
@@ -74,7 +77,7 @@ export async function salvarRecorrencia(
     await validarRefEmpresa("fornecedor", d.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
   } catch (e) {
     const r = respostaRefEmpresa(e);
-    if (r) throw new ErroRecorrencia(r.status, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Referência inválida.");
+    if (r) throw new ErroRecorrencia(r.status, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Referência inválida. Atualize a página e tente de novo.");
     throw e;
   }
   if (!(await compradorValido(empresaId, d.compradorId))) throw new ErroRecorrencia(400, "O comprador precisa ser um usuário ativo com acesso a Compras.");
@@ -87,7 +90,7 @@ export async function salvarRecorrencia(
   return prisma.$transaction(async (tx) => {
     if (id) {
       const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true, proximaEm: true, diaBase: true } });
-      if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+      if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
       // a mesma data: a regra do dia 31 que está em 28/02 continua do dia 31; data trocada: vale o dia dela
       const diaBase = diaBaseDaRegra(d.proximaEm, dia(atual.proximaEm) === d.proximaEm ? atual.diaBase : null);
       await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
@@ -102,13 +105,13 @@ export async function salvarRecorrencia(
 /** Pausar ou retomar (nada é apagado) */
 export async function ativarRecorrencia(empresaId: string, id: string, ativo: boolean) {
   const r = await prisma.pedidoCompraRecorrencia.updateMany({ where: { id, empresaId }, data: { ativo } });
-  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
 }
 
 /** Excluir a regra: os itens saem junto; os pedidos que ela já gerou continuam na lista, como compras avulsas */
 export async function excluirRecorrencia(empresaId: string, id: string) {
   const r = await prisma.pedidoCompraRecorrencia.deleteMany({ where: { id, empresaId } });
-  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
 }
 
 type RegraParaGerar = Pick<RegraDb, "id" | "nome" | "fornecedorId" | "compradorId" | "solicitanteId" | "motivo" | "observacao" | "itens">;
@@ -166,7 +169,7 @@ export async function gerarAgora(empresaId: string, usuarioId: string, id: strin
     // Duas pessoas (ou dois cliques) em fila: a segunda vê o pedido que a primeira gerou
     await tx.$executeRaw`SELECT id FROM pedidos_compra_recorrencia WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
     const r = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
-    if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+    if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
     const recente = confirmarRepetida ? null : await tx.pedidoCompraInterno.findFirst({
       where: { empresaId, recorrenciaId: id, status: { not: "CANCELADO" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } },
       orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } } },
@@ -190,10 +193,11 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
   });
   const resumo = { geradas: 0, puladas: 0, erros: [] as { id: string; erro: string }[] };
   // Empresa com o módulo Compras desligado: a regra espera (volta a gerar quando religar, sem acumular pedidos)
-  const ligadas = new Set(await empresasComModulo([...new Set(candidatas.map((r) => r.empresaId))], "compras"));
+  const ligadas = new Set(await empresasComModulo(await soEmUso(candidatas.map((r) => r.empresaId), agora), "compras"));
   for (const r of candidatas) {
     if (!ligadas.has(r.empresaId)) { resumo.puladas++; continue; }
     const proximaEm = dia(r.proximaEm)!;
+    if (!temTempo()) { ficouParaDepois(); continue; }
     if (!venceHoje({ ativo: r.ativo, proximaEm, fimEm: dia(r.fimEm) }, hoje)) { resumo.puladas++; continue; }
     const diaBase = diaBaseDaRegra(proximaEm, r.diaBase);
     const nova = proximaDepoisDe(proximaEm, hoje, r.frequencia as Frequencia, r.intervalo, diaBase);
@@ -210,6 +214,7 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
       if (gerou) resumo.geradas++; else resumo.puladas++;
     } catch (e) {
       resumo.erros.push({ id: r.id, erro: e instanceof Error ? e.message : String(e) });
+      await falhaNaRotina(r.empresaId, e);
     }
   }
   return resumo;

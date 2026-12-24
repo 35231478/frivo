@@ -423,7 +423,7 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     // validação: 400 com o campo
     const inv = await chamar("tecnicos/[id]/pagamento", "PUT", { id: "tI" }, { pixTipo: "CPF", pixChave: "123" });
     expect(inv.status).toBe(400);
-    expect(inv.json.campos).toEqual({ pixChave: "CPF inválido." });
+    expect(inv.json.campos).toEqual({ pixChave: "CPF inválido: confira os dígitos." });
     // troca a chave: trilha mascarada e pixTrocado
     const t = await chamar("tecnicos/[id]/pagamento", "PUT", { id: "tI" }, { pixTipo: "EMAIL", pixChave: "igor.novo@clima.test" });
     expect(t.json).toEqual({ mudou: true, pixTrocado: true });

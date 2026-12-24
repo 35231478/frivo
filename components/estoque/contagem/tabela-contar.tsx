@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Stepper } from "@/components/ui/stepper";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { toast } from "@/components/ui/avisos";
 import { PASSOS_INVENTARIO } from "@/lib/estoque/contagem";
@@ -84,7 +85,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
   return (
     <div className="space-y-4 pb-4" data-tabela-contar data-situacao={dados.situacao} data-sem-aviso="">
       <Stepper passos={PASSOS_INVENTARIO} atual={2} rotulo="Etapas do inventário" className="max-w-xl" />
-      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Este inventário não está mais em andamento.</p>}
+      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Este inventário não está mais em andamento. Atualize a página.</p>}
       {contagem.erro && <p role="alert" className="text-sm text-atrasado">{contagem.erro}</p>}
       <section className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
         <form className="flex flex-wrap items-center gap-3 px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (busca.trim()) void contagem.buscarFora(busca.trim()).then(setFora); }}>
@@ -154,6 +155,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
           </div>
         </RodapeTelaCheia>
       )}
+      {!aberta && <RodapeTelaCheia><RodapeAcoes>{null}</RodapeAcoes></RodapeTelaCheia>}
     </div>
   );
 }

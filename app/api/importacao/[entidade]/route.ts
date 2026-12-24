@@ -3,6 +3,7 @@ import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
+import { ocuparPrincipal } from "@/lib/importacao/local-principal";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, ErroGravacao, gravarImportacao, textoComErros } from "@/lib/importacao/servidor";
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
@@ -69,6 +70,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
+    // Local no endereço do "Principal" criado com o cliente: ocupa o lugar dele, sem criar um segundo
+    analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda
     analise = await compararComOFrivo(g.entidade, analise, g.empresaId);
   } catch (e) {
@@ -90,7 +93,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ erro: textoComErros(analise.resumo.erros), analise: paraTela(analise) }, { status: 400 });
   if (analise.resumo.criar + analise.resumo.atualizar === 0)
     return NextResponse.json({
-      erro: (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nenhuma linha para gravar: confira a planilha e envie de novo.",
+      erro: (analise.resumo.fora ?? 0) > 0 ? "Nada para importar: tudo já está no Frivo." : "Nenhuma linha para gravar: confira a planilha e envie de novo.",
     }, { status: 400 });
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo

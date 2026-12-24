@@ -262,7 +262,7 @@ export default async function OrcamentosPage({
               { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
-              { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },
+              { id: "criado", titulo: "Criado em", largura: 90, ordenar: "criado", oculta: true },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {

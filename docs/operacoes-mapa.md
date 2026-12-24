@@ -56,6 +56,20 @@ As colunas antigas não foram tocadas (hoje só são preenchidas à mão, por um
 - **Cada um só envia a própria posição:** o servidor usa o técnico do usuário logado; o envio não
   aceita outro identificador.
 
+### Fora do expediente e sem autorização (24/12)
+
+- **Fora do expediente, nada é guardado nem mostrado.** O app não liga o GPS, o servidor descarta a leitura feita fora do
+  horário (a hora da leitura, não a do envio) e a posição guardada não sai do servidor. No mapa, a pessoa fica em
+  **"Fora do expediente"**, com o motivo: férias, afastado, feriado, não trabalha no dia ou o horário dela.
+- **De quem é o horário:** a jornada do colaborador, inclusive a que passa da meia-noite. Sem jornada, ou com escala em
+  texto ("12x36"), o horário comercial da empresa. No intervalo nada novo é guardado; a última posição continua com a hora.
+- **Em serviço conta como expediente:** visita em andamento, sem pausa, há até 12 h, ou "A caminho"/"Cheguei" das últimas
+  4 h. Pausar ou concluir encerra. Nas férias e no afastamento, nem isso.
+- **Localização negada no celular:** o app avisa o servidor, sem posição nenhuma, e a última posição guardada é apagada.
+  Em "Sem localização" aparece o motivo: sem acesso ao app, app não aberto hoje ou localização não autorizada.
+- **Posição antiga também no grupo:** o marcador do grupo usa quem foi visto por último e fica cinza quando ela é antiga.
+- A regra fica em `lib/colaborador/expediente.ts` (pura, no app e no servidor). Sem SQL.
+
 **Decisões para conferir:**
 
 1. **O consentimento é da empresa com os colaboradores.** O sistema dá a chave, o aviso e a faixa de
@@ -65,12 +79,12 @@ As colunas antigas não foram tocadas (hoje só são preenchidas à mão, por um
    ficam na tabela. Não apaguei por conta própria (exclusão de dados). Se preferir que desligar
    apague, me diga.
 3. **O navegador ainda pede a permissão de localização** ao técnico. Se ele negar, nada é enviado, o
-   app segue funcionando e a faixa passa a dizer "Localização bloqueada: nada é enviado". O técnico
-   aparece em "Sem localização" no mapa.
+   app segue funcionando, a faixa passa a dizer "Localização bloqueada: nada é enviado" e a última
+   posição guardada é apagada. O técnico aparece em "Sem localização" no mapa.
 
 ## Quando o app lê a posição
 
-Só com o app aberto, na frente:
+Só com o app aberto, na frente, e dentro do expediente ("Cheguei", iniciar e concluir leem também fora dele):
 
 | Momento | Regra |
 |---|---|
@@ -228,3 +242,41 @@ empresa, "Ver só os próprios" em OS, a solicitação de cliente pendente fica 
 **Testes.** `mapa-field-ui` (9): o agrupamento, os pinos por situação, a lista "Sem endereço no mapa", o dia, a
 legenda, o filtro, a foto, a tela cheia, o "+ Nova atividade" e o rastreio desligado. O `mapa-ui` de antes continua
 passando sem mudança.
+
+## Mapa aberto o dia inteiro: o que consulta e quanto custa
+
+Conferido em 24/12/2026 com 14 colaboradores e 60 atividades no dia.
+
+| O quê | Quando | Serviço | Preço |
+| --- | --- | --- | --- |
+| Quadros do mapa (imagens) | ao abrir, arrastar e aproximar | OpenStreetMap | grátis, sem chave |
+| Endereço → posição | ao cadastrar ou mudar um endereço | Nominatim (OpenStreetMap) | grátis, 1 consulta por segundo |
+| Rota no Google Maps | só ao clicar no link | site do Google, no navegador da pessoa | grátis (é link, não API) |
+| Posições dos colaboradores | 1 por minuto, com a aba visível | servidor do Frivo | tempo de servidor |
+| Atividades do dia | quando algo muda no dia, ou a cada 5 min | servidor do Frivo | tempo de servidor |
+
+**Nenhum serviço de mapas pago é usado.** A distância é calculada no servidor (linha reta), sem API de rotas.
+
+### Estimativa por dia (uma pessoa com o mapa aberto das 7 h às 18 h, 11 h)
+
+| | Antes | Agora |
+| --- | --- | --- |
+| Consulta das posições | 660 | 660 |
+| Recarga da página do mapa no servidor | 660 | de 132 (dia parado) a cerca de 300 (60 atividades, cerca de 4 toques cada, em minutos repetidos) |
+| Total no servidor | 1.320 | de 790 a 960 |
+| Com a aba escondida | 0 | 0 |
+| Sem conexão | 1 tentativa por minuto | 1 tentativa a cada 5 min |
+
+- Quadros do OpenStreetMap, medidos em 1440: 46 ao abrir, 9 por arrasto e 17 por aproximação. Com 20 movimentos, cerca de 300
+  por pessoa no dia; os repetidos vêm do cache do navegador (7 dias).
+- A coluna Antes vem do código (uma consulta e uma recarga por minuto). A de agora foi medida com o mapa parado por 10 minutos: 10 consultas das posições, 2 recargas da página, nenhum quadro e nenhum endereço.
+- Nominatim: um por endereço novo ou alterado. Dez cadastros no dia, dez consultas (e as sugestões enquanto o logradouro é digitado).
+- Limite de uso: os quadros e o Nominatim públicos são para uso leve, sem garantia de serviço. Com dezenas de empresas com o mapa
+  aberto, convém um serviço próprio ou contratado. A troca é num endereço só: o `url` do `TileLayer`.
+
+### O que mantém a tela leve
+
+- A consulta de cada minuto traz as posições e a **versão do dia** (`lib/operacao/versao-do-dia-server.ts`); a página só recarrega se ela mudou.
+- A recarga vem depois da resposta. Antes, as duas saíam juntas, e sem conexão a recarga trocava o mapa pela página de erro do navegador.
+- O marcador só é refeito quando muda (antes, todos a cada 30 s).
+- A troca de aba não repete a consulta de menos de um minuto.

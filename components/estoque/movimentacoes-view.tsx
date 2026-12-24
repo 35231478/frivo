@@ -41,7 +41,8 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-movimentacoes>
-      <CabecalhoRelatorio id="movimentacoes-estoque" titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
+      <CabecalhoRelatorio id="movimentacoes-estoque" titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES}
+        acoes={<ExportarRelatorio href={(f) => hrefMovimentacoes(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-movimentacoes>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />
@@ -59,7 +60,6 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
             {ORIGENS_MOV.map((o) => <option key={o} value={o}>{LABEL_ORIGEM_EXTRATO[o]}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefMovimentacoes(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-resumo-movimentacoes>

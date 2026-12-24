@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { formatarDocumento } from "@/lib/documento";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileSpreadsheet, Pencil, QrCode } from "lucide-react";
+import { FileSpreadsheet, Pencil, QrCode, Merge } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -13,9 +15,11 @@ import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, use
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao, OpcoesLocalizacoes } from "@/lib/localizacoes/lista-server";
+import { etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { JuntarLocais } from "@/components/localizacoes/juntar-locais";
 
 const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
@@ -26,9 +30,10 @@ function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizaco
   const { selecionados, idsPagina } = useSelecaoLinhas();
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
+  const [juntando, setJuntando] = useState(false);
   const deEscolhas = (id: string, label: string, lista: OpcoesLocalizacoes["clientes"]): FiltroDef => ({
     id, label, params: [id],
-    etiqueta: () => `${label}: ${(sp.get(id) ?? "").split(",").filter(Boolean).map((v) => lista.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+    etiqueta: () => etiquetaDeCadastro(label, sp.get(id), lista),
     render: () => <FiltroEscolhas opcoes={lista} valor={sp.get(id) ?? ""} onChange={(v) => navegar({ [id]: v })} rotulo={label} />,
   });
   const filtros: FiltroDef[] = [deEscolhas("cliente", "Cliente", opcoes.clientes), deEscolhas("cidade", "Cidade", opcoes.cidades), {
@@ -46,6 +51,7 @@ function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizaco
     ...(pode.etiquetas && doQr.length ? [{ id: "qr", icone: QrCode, dados: { "data-etiquetas": true } as const, href: `/qrcodes/imprimir?unidades=${doQr.join(",")}&de=/localizacoes`,
       rotulo: selecionados.size ? `QR Code dos selecionados (${selecionados.size})` : "QR Code desta página" }] : []),
     ...(pode.exportar && total > 0 ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/unidades/exportar?${sp.toString()}`, download: true, dados: { "data-exportar": true } as const }] : []),
+    ...(pode.novo && total > 0 ? [{ id: "juntar", rotulo: "Juntar locais em dobro", icone: Merge, onClick: () => setJuntando(true), dados: { "data-abrir-juntar": true } as const }] : []),
   ];
   return (
     <>
@@ -54,6 +60,7 @@ function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizaco
         filtros={<BotaoFiltros tela="localizacoes" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />} novo={pode.novo && <BotaoNovo rotulo="Nova localização" href="/localizacoes/nova" dados={{ "data-nova-localizacao": true }} />} />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      <JuntarLocais aberto={juntando} onFechar={() => setJuntando(false)} />
     </>
   );
 }
@@ -114,7 +121,7 @@ export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q,
                     titulos: { nome: l.nome, cliente: l.cliente, endereco: l.endereco ?? undefined },
                     celulas: {
                       sel: <CheckboxSelecao id={l.id} rotulo={l.nome} />,
-                      documento: l.documento ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{l.documento}</span> : <Traco />,
+                      documento: l.documento ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarDocumento(l.documento)}</span> : <Traco />,
                       criadoEm: <span className={PLANILHA.data}>{formatarData(l.criadoEm)}</span>,
                       nome: (
                         <span className="flex items-center gap-2 min-w-0">
