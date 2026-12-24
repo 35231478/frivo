@@ -33,6 +33,7 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   const perfil = path.join(pasta, "perfis", pessoa.normalize("NFD").replace(/[^a-zA-Z]/g, ""));
   fs.mkdirSync(perfil, { recursive: true });
   const ctx = await pw[motor].launchPersistentContext(perfil, {
+    ...(chromium ? {} : { serviceWorkers: "block" }), // no WebKit, o que passa pelo service worker não pode ser cortado por aqui
     viewport: { width: t.largura, height: t.altura }, hasTouch: true, ...(chromium ? { isMobile: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } : {}),
     userAgent: chromium ? "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
       : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
@@ -42,6 +43,16 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   await ctx.exposeBinding("__toque", (_, x) => { cel.toques.push({ ...x, foto: !!cel.naFoto, os: cel.os, h: hhmm(), t: Date.now() }); });
   await ctx.addInitScript(scriptRelogio(deslocamento()));
   await ctx.addInitScript(`(${contarToques})();`);
+  // O WebKit do Playwright não tem câmera de mentira: um desenho que muda faz as vezes dela (sem isso, o primeiro acesso para na câmera)
+  if (!chromium) await ctx.addInitScript(() => {
+    const abrir = async () => {
+      const c = Object.assign(document.createElement("canvas"), { width: 1280, height: 960 }), x = c.getContext("2d"); let i = 0;
+      const pintar = () => { x.fillStyle = `hsl(${(i += 7) % 360} 70% 45%)`; x.fillRect(0, 0, 1280, 960); x.fillStyle = "#fff"; x.fillRect((i * 9) % 1200, 400, 80, 160); }; pintar(); setInterval(pintar, 150);
+      return c.captureStream(10);
+    };
+    const md = navigator.mediaDevices ?? {}; md.getUserMedia = abrir; if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: md });
+    const p = navigator.permissions, q = p?.query?.bind(p); if (p) p.query = async (d) => (d.name === "camera" ? { state: "granted", addEventListener() {}, removeEventListener() {} } : q(d));
+  });
   await ctx.addInitScript(`(() => { const f = () => { if (document.getElementById("__seg")) return; const s = document.createElement("style"); s.id = "__seg"; s.textContent = "html:root{--area-segura-topo:${t.topo}px;--area-segura-baixo:${t.baixo}px}"; document.documentElement?.appendChild(s); }; f(); document.addEventListener("DOMContentLoaded", f); })();`);
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
