@@ -744,6 +744,8 @@ export class MotorSync {
     };
     const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
+    // 23/12: OS que o servidor disse estar com outro técnico; a tela dela muda na hora, sem esperar a próxima consulta
+    const trocadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
     /** Fotos do veículo pelo app: os pedidos cujas fotos o servidor confirmou nesta rodada */
@@ -826,7 +828,13 @@ export class MotorSync {
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
           }
+          // "A caminho" de uma OS que já é de outro técnico: não há o que resolver (nada foi avisado), sai da fila
+          else if (r.status === STATUS_TECNICO_TROCADO && op.tipo === "avisoCliente" && op.dados.evento === "A_CAMINHO") {
+            trocadas.add(op.atividadeId);
+            await this.banco.remover([op.seq!]);
+          }
           else if (definitiva(r.status) || desistiu) {
+            if (r.status === STATUS_TECNICO_TROCADO || r.status === 403) trocadas.add(op.atividadeId);
             // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
             const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
             mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
@@ -880,6 +888,7 @@ export class MotorSync {
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }
+    for (const atividadeId of trocadas) if (atividadeId !== SEM_OS && !enviadas.has(atividadeId)) await this.baixarRetratoDepoisDoEnvio(atividadeId);
     await this.recontar(true);
     if (enviadas.size) { try { this.aoSincronizar?.(); } catch { /* idem */ } }
   }

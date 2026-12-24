@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { situacaoDoCartao, visitaEncerradaAqui } from "@/lib/tecnico/chegada";
 import { avisosDepoisDe } from "@/lib/tecnico/aviso-cliente";
-import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
+import type { CartaoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const h = (hora: string) => `2027-01-04T${hora}:00.000Z`;
 const ms = (hora: string) => new Date(h(hora)).getTime();
@@ -37,5 +38,23 @@ describe("visita encerrada sem concluir, no aparelho", () => {
   it("avisosDepoisDe: só o que veio depois do encerramento", () => {
     expect(avisosDepoisDe({ A_CAMINHO: { em: h("12:00"), status: null }, ...chegou("10:00") }, h("11:00"))).toEqual({ A_CAMINHO: { em: h("12:00"), status: null } });
     expect(avisosDepoisDe(null, h("11:00"))).toEqual({});
+  });
+});
+
+describe("chegar sem sinal já começa a atividade (como no servidor)", () => {
+  const retrato = (extra: object = {}, cartao: object = {}) => ({
+    execucao: { atividade: { id: "a1", status: "AGENDADA", titulo: "x", tipoOs: null }, equipamentos: [], avisos: {}, bloqueada: false, conclusao: { ok: false, pendencias: [] }, os: { id: "o1" }, ...extra },
+    cartao: { atividadeId: "a1", ...cartao }, equipamentosUnidade: [], checklistsPorTipo: {},
+  }) as unknown as RetratoAtividade;
+  const status = (r: RetratoAtividade, fila: OperacaoFila[]) => estadoDaAtividade(r, fila).atividade.status;
+  const cheguei = (extra: object = {}) => op("avisoCliente", "11:00", { dados: { evento: "CHEGOU" }, ...extra });
+
+  it("Cheguei: em andamento na hora, e a pausa entra (cliente ausente); recusado, a caminho ou sem o pedido do cliente, não", () => {
+    expect(status(retrato(), [cheguei()])).toBe("EM_ANDAMENTO");
+    const pausada = estadoDaAtividade(retrato(), [cheguei(), op("pausar", "11:05", { dados: { clientId: "p1", motivo: "Cliente ausente", impedimento: true } })]);
+    expect(pausada.pausa).toMatchObject({ motivo: "Cliente ausente" });
+    expect(status(retrato(), [cheguei({ estado: "erro" })])).toBe("AGENDADA");
+    expect(status(retrato(), [op("avisoCliente", "10:30", { dados: { evento: "A_CAMINHO" } })])).toBe("AGENDADA");
+    expect(status(retrato({}, { aguardandoPedido: true }), [cheguei()])).toBe("AGENDADA");
   });
 });

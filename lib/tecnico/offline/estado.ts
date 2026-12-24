@@ -172,7 +172,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // O horário do toque vale já (sem sinal também). Um por evento, por dia: o que o servidor já
       // registrou hoje fica; o toque repetido não muda nada
       const avisos = aplicarToque(x.avisos, op.dados.evento, op.em ?? op.criadoEm);
-      return avisos === x.avisos ? x : { ...x, avisos };
+      // Primeira vez no app (23/12): chegar já começa a atividade, como no servidor. Sem sinal ela seguia "A fazer", e o
+      // menu não tinha o Pausar: com o cliente ausente, não havia o que fazer
+      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido;
+      const atividade = comeca ? { ...x.atividade, status: "EM_ANDAMENTO" } : x.atividade;
+      return avisos === x.avisos && !comeca ? x : { ...x, avisos, atividade };
     }
 
     case "resposta":
