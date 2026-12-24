@@ -713,16 +713,17 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             // Como no Editar do Conta Azul: contraparte, código e competência na mesma linha, com a categoria ao lado; a
             // categoria, o centro de custo e a descrição como texto, com o lápis que abre o campo
             <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
-              <div className={cn("flex-1 min-w-0 grid grid-cols-2 gap-4", !estreito && "lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))]")} data-linhas-editar>
+              <div className={cn("flex-1 min-w-0 grid grid-cols-2 gap-4", !estreito && (aceitaRateio ? "lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))]"))} data-linhas-editar>
                 {campoContraparte(largo)}
                 {campoCodigo()}
                 {campoCompetencia()}
+                {/* A chave antes da categoria, como na Nova; com o rateio, ela ocupa o lugar das duas e a descrição desce */}
+                {aceitaRateio && <div className={cn("col-span-2", !estreito && !comRateio && "lg:col-span-1")}><ChaveRateio ligada={f.rateio} onChange={ligarRateio} /></div>}
                 {!comRateio && campoCategoria(largo)}
                 {campoDescricao(largo)}
                 {!comRateio && campoCentro()}
                 {campoValor()}
                 {edicao.recorrente !== undefined && <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>}
-                {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
               </div>
               {edicao.recorrente !== undefined && <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />}
             </div>
