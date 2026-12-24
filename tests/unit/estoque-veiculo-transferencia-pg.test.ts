@@ -123,7 +123,17 @@ describe.skipIf(!URL_PG)("Estoque por veículo e transferência manual (PostgreS
     await prisma.estoqueTransferencia.create({ data: { empresaId: "e1", veiculoId: "v2", produtoId: "pCap", quantidade: 2, ordemServicoId: "o1", criadoPorId: "uA" } });
     const v = (await verVeiculo("v2")).json;
     expect(v.veiculo).toMatchObject({ rotulo: "TST1A02 · Strada", equipe: null });
-    expect(item(v, "pCap")).toMatchObject({ saldo: null, contadoEm: null, entrou: 6, saiu: 1, saldoEmpresa: 10 });
+    expect(item(v, "pCap")).toMatchObject({ saldo: null, registrado: 5, contadoEm: null, entrou: 6, saiu: 1, saldoEmpresa: 10 });
+    // O registrado aparece em todas as telas: a soma dos locais fecha com o disponível e a lista filtrada pelo veículo acha o produto
+    const { saldosPorLocal } = await import("@/lib/estoque/locais-server");
+    const { quantidadeRegistrada } = await import("@/lib/estoque/locais");
+    const locais = (await saldosPorLocal("e1", ["pCap"])).get("pCap")!;
+    expect(locais.find((l) => l.localId === "v2")).toEqual({ localId: "v2", quantidade: null, registrado: 5 });
+    expect(locais.reduce((t, l) => t + quantidadeRegistrada(l), 0)).toBe(10);
+    const { listarEstoque } = await import("@/lib/estoque/servidor");
+    const lista = await listarEstoque("e1", { local: "v2" });
+    expect(lista.itens.map((i) => [i.id, i.saldo])).toEqual([["pCap", 5]]);
+    expect(lista.totais.disponivel).toBe(5);
     expect(v.transferencias[0]).toMatchObject({ origem: "APP", sentido: "PARA_VEICULO", quantidade: 2 });
   });
 

@@ -152,7 +152,7 @@ describe("o menu da NF-e: Gerar compra e Vincular", () => {
     menu = await abrirMenu();
     await act(async () => { (menu.querySelector("[data-gerar-compra]") as HTMLElement).click(); });
     await esperar();
-    expect(avisos.toast).toHaveBeenLastCalledWith("Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
+    expect(avisos.toast).toHaveBeenLastCalledWith("Esta NF-e já estava em Notas de compras. As duas foram ligadas.");
     expect(nav.push).toHaveBeenLastCalledWith("/estoque/notas/nc3");
   });
 

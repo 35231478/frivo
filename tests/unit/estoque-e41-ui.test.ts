@@ -178,7 +178,7 @@ describe("E4.1 — estado da separação na OS", () => {
     expect(txt($("[data-flag-prestacao]"))).toBe("Prestação de contas pendente");
     expect($$("[data-material-estado]").map((l) => [l.getAttribute("data-situacao-material"), txt(l.querySelector("[data-separado-de]")), txt(l.querySelector("[data-separado-por]"))]))
       .toEqual([["separado", "Separado 5 de 5 m", expect.stringMatching(/^por Zé do Almoxarifado · /)], ["pendente", "Separado 0 de 1 un", ""]]);
-    expect(txt($$("[data-material-estado]")[0])).toContain("Kit Kit instalação");
+    expect(txt($$("[data-material-estado]")[0])).toContain("Instalação split · Kit instalação");
     const link = $<HTMLAnchorElement>('[data-acao="ir-separar"]')!;
     expect(txt(link)).toBe("Separar material");
     expect(link.getAttribute("href")).toBe("/estoque/separacao/os1");

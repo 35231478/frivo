@@ -7,9 +7,14 @@ export interface NomesDoCadastro { nome?: string | null; nomeFantasia?: string |
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export const ehPessoaFisica = (tipoPessoa: string | null | undefined) => tipoPessoa === "FISICA";
 
-/** Como os dois nomes gravados aparecem no formulário: a empresa sem fantasia mostra a razão social no lugar dele */
-export function nomesNoFormulario(tipoPessoa: string, c: NomesDoCadastro) {
+/**
+ * Como os dois nomes gravados aparecem no formulário: a empresa sem fantasia mostra a razão social no lugar dele.
+ * Sem documento e com os dois nomes iguais, a razão social é a cópia feita por nomesParaGravar: aparece vazia, senão
+ * trocar o fantasia deixava o nome antigo na nota. Com documento, a igualdade pode ser a razão social de verdade: fica.
+ */
+export function nomesNoFormulario(tipoPessoa: string, c: NomesDoCadastro & { cpfCnpj?: string | null }) {
   if (ehPessoaFisica(tipoPessoa)) return { nome: c.nome ?? "", nomeFantasia: c.nomeFantasia ?? "" };
+  if (!limpo(c.cpfCnpj) && limpo(c.nome) && limpo(c.nome) === limpo(c.nomeFantasia)) return { nome: "", nomeFantasia: limpo(c.nomeFantasia) };
   return { nome: c.nome ?? "", nomeFantasia: limpo(c.nomeFantasia) || limpo(c.nome) };
 }
 

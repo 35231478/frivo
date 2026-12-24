@@ -87,6 +87,17 @@ export async function movimentosDosVeiculos(db: Db, empresaId: string, produtoId
   return { aprovados, porProduto };
 }
 
+/** No veículo que ainda não tem contagem do produto: o que foi registrado nele até ali (entrou − usado). Já contado: fora do mapa */
+export async function registradoNoVeiculo(db: Db, empresaId: string, veiculoId: string, produtoIds: readonly string[], quando: Date): Promise<Map<string, number>> {
+  const { porProduto } = await movimentosDosVeiculos(db, empresaId, produtoIds);
+  const saida = new Map<string, number>();
+  for (const [produtoId, veiculos] of porProduto) {
+    const mov = veiculos.get(veiculoId), v = mov && noVeiculoEm(mov, quando.getTime());
+    if (v?.semContagem) saida.set(produtoId, v.quantidade);
+  }
+  return saida;
+}
+
 /**
  * A conta de cada item contado (id → conta), na hora em que ele foi contado. `contagemId` = a própria contagem (o ajuste
  * dela não entra). O que outras contagens corrigiram depois entra no saldo da empresa: as do almoxarifado (a falta não é

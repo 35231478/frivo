@@ -109,7 +109,7 @@ async function paradoDesde(db: Db, c: { id: string; status: string; atualizadoEm
 /* ───────── gerar ───────── */
 
 const SELECT_CONTRATO = {
-  id: true, status: true, tipo: true, vendedorId: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true, atualizadoEm: true,
+  id: true, status: true, tipo: true, vendedorId: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, atualizadoEm: true,
 } as const;
 
 /**
@@ -146,7 +146,7 @@ export async function gerarComissoesDoContrato(
   });
   if (perc) {
     const meses = mesesDaRegra(perc);
-    const janela = competenciasDaJanela({ cicloInicio, meses, passo: passoCobranca(c.periodicidade), ultimaVigente: c.dataFim ? competenciaDe(c.dataFim) : null })
+    const janela = competenciasDaJanela({ cicloInicio, meses, passo: passoCobranca(c), ultimaVigente: c.dataFim ? competenciaDe(c.dataFim) : null })
       ?? (await competenciasCobradas(db, empresaId, c.id)).filter((x) => naJanela(x, cicloInicio, 0));
     // PJ4: cada mensalidade é comissionada UMA vez por pessoa. A de outro ciclo (a janela "enquanto ativo" de antes da
     // renovação) que já liberou algo continua dona dela; a que ainda é só prevista passa para o ciclo novo (a antiga

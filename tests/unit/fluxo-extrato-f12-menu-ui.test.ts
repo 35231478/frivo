@@ -4,7 +4,7 @@
  * ordem do Conta Azul, com o menu de verdade num DOM:
  *  - Painel financeiro em cima; depois Contas financeiras (o F9 renomeou Contas bancárias), Visão de competência, Contas a pagar, Contas a receber,
  *    Extrato de movimentações e Fluxo de caixa; o que só o Frivo tem logo depois do vizinho; Cadastros recolhido (com
- *    Fornecedores); Notas fiscais, Notas recebidas, Dados fiscais e Custo de pessoal no fim;
+ *    Fornecedores); Notas fiscais, Notas de compras, Dados fiscais e Custo de pessoal no fim;
  *  - os grupos de antes (Recebimentos, Pagamentos, Tesouraria, Fiscal, Pessoal) saem;
  *  - cada item segue a permissão da página: quem só tem Contas a receber não vê o extrato, a competência nem o fluxo.
  */
@@ -67,7 +67,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Visão de competência",
       "Contas financeiras",
       "Notas fiscais",
-      "Notas recebidas",
+      "Notas de compras",
       "Relatórios",
       "Fechamento do mês", // saída dos dados (22/12): o mês inteiro para o contador
       "Histórico",

@@ -8,6 +8,7 @@
  *  - replanejar, incluir dia, tirar dia, mover visita e mover equipamentos;
  *  - só quem edita OS planeja; "Visita N de M" na lista de atividades e o progresso no cabeçalho.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -95,6 +96,27 @@ const INICIO = "input[aria-label='Data de início das visitas']", POR_DIA = "inp
 const previa = () => [texto($("[data-previa-resumo]")), $$("[data-previa-dia]").map((d) => texto(d))];
 
 describe("OS › visitas: o convite para planejar", () => {
+  it("na OS aberta, o convite vai para depois das atividades, e o plano pronto fica no alto (Field, linha 161)", async () => {
+    respostas[`GET ${URL_V}`] = { status: 200, corpo: BASE };
+    const { OsVisitas } = await import("@/components/os/os-visitas");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const lugar = document.createElement("div"); document.body.appendChild(lugar);
+    const tela = (l: HTMLElement | null) => createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement("div", { "data-alto": "" }, createElement(OsVisitas, { osId: "os1", lugarDoConvite: l })) });
+    await montar(tela(lugar));
+    expect(lugar.querySelector("[data-convite-visitas]")).not.toBeNull();
+    expect($("[data-alto] [data-convite-visitas]")).toBeNull();
+    lugar.remove();
+  });
+
+  it("a coluna das atividades começa por elas: linha do tempo e convite vêm depois da lista", () => {
+    const lista = readFileSync("components/os/os-atividades.tsx", "utf8");
+    const fim = lista.indexOf("{aberto && detalhe(a)}\n          </div>");
+    expect(fim).toBeGreaterThan(0);
+    expect(lista.indexOf("{field && <LinhaDoTempoAtividades")).toBeGreaterThan(fim);
+    expect(lista.indexOf("      {depoisDaLista}")).toBeGreaterThan(fim);
+    expect(readFileSync("components/os/ficha/atendimento.tsx", "utf8")).toContain("depoisDaLista={<div ref={setLugarDoConvite}");
+  });
+
   it("OS com uma atividade de 60 equipamentos: convida a dividir em visitas, sem criar outra OS", async () => {
     await abrir();
     expect(texto($("[data-convite-visitas]"))).toBe("60 equipamentos numa atividade só. Não cabe num dia? Divida em visitas diárias, sem criar outra OS. Planejar visitas");

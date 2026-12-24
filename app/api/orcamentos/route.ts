@@ -11,6 +11,8 @@ import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
+import { StatusOrcamento, TipoOrcamento } from "@prisma/client";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
@@ -40,8 +42,8 @@ export async function GET(req: NextRequest) {
   const empresaId = session.user!.empresaId;
 
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status");
-  const tipo = searchParams.get("tipo");
+  const status = daLista(searchParams.get("status"), StatusOrcamento);
+  const tipo = daLista(searchParams.get("tipo"), TipoOrcamento);
   const clienteId = searchParams.get("clienteId");
   const dataInicio = searchParams.get("dataInicio");
   const dataFim = searchParams.get("dataFim");

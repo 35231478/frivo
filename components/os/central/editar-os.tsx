@@ -18,12 +18,14 @@ import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
+import { SeletorExecucao, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { camposAlterados } from "@/lib/edicao-contexto";
 import { chaveDiaCivil, chaveHojeBR, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
-import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { MSG_SEM_EXECUTOR_TELA, rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
@@ -41,8 +43,9 @@ const soHora = (v: Date | string | null | undefined) => (v && !ehDiaCivil(v) ? h
 
 /**
  * A VISITA que trouxe a OS ao calendário: a atividade agendada daquele cartão. Quando vem, o Dia e a
- * Hora da gaveta são os DELA e salvam pelo mesmo PATCH que o arrastar usa. Técnico e equipe não
- * entram aqui — têm lugar próprio (o painel de Atividades da OS); a gaveta só os mostra.
+ * Hora da gaveta são os DELA e salvam pelo mesmo PATCH que o arrastar usa. Técnico e equipe: no
+ * computador a gaveta só os mostra (o lugar deles é o painel de Atividades da OS); no celular, "Trocar
+ * técnico" abre ali o mesmo seletor do Editar atividade e salva pela mesma rota.
  */
 export interface VisitaDaGaveta {
   atividadeId: string;
@@ -158,6 +161,14 @@ export function EditarOs({
   const agendaTravada = travado || !!motivoAgendaFixa;
   const atividadeDaVisita = visita?.atividadeId;
 
+  // Celular: quem executa a visita, trocado aqui mesmo. `null` = ainda não tocou em "Trocar técnico"
+  const [execucao, setExecucao] = useState<ValorExecucao | null>(null);
+  const [execGravada, setExecGravada] = useState<ValorExecucao | null>(null);
+  const execInicial = execGravada ?? valorExecucaoDaAtividade(daVisita);
+  const opcoesExecucao = useOpcoesExecucao(aberto && execucao !== null);
+  const podeTrocarTecnico = !!daVisita && !somenteLeitura && !["CONCLUIDA", "CANCELADA"].includes(daVisita.status);
+  useEffect(() => { if (aberto) { setExecucao(null); setExecGravada(null); } }, [aberto, os, atividadeDaVisita]);
+
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
     if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
@@ -198,12 +209,14 @@ export function EditarOs({
     // A hora só é exigida quando já havia uma: a visita "sem horário" continua sem, se ninguém escolher
     else if (agendaMudou && dia && !hora && ini.hora) faltando.visitaHora = MSG_HORA_INVALIDA;
     if (!form.descricao.trim()) faltando.descricao = "Descreva o serviço da OS.";
+    const mudouTecnico = !!execucao && JSON.stringify(corpoExecucao(execucao)) !== JSON.stringify(corpoExecucao(execInicial));
+    if (mudouTecnico && !temExecutor(execucao)) faltando.executor = MSG_SEM_EXECUTOR_TELA;
     if (!erros.validar(faltando)) return;
     const alterados = camposAlterados(inicial(), form, CAMPOS);
     // OS sem visita com o dia apagado: a OS sai da agenda (o PATCH só move, não apaga)
     const limparAgenda = !visita && agendaMudou && !dia;
     const reagendar = agendaMudou && !!dia;
-    if (!alterados.length && !limparAgenda && !reagendar) { onFechar(); return; }
+    if (!alterados.length && !limparAgenda && !reagendar && !mudouTecnico) { onFechar(); return; }
     setSalvando(true);
     try {
       let atualizada = os;
@@ -216,7 +229,20 @@ export function EditarOs({
         if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS. Tente de novo."); return; }
         atualizada = d;
       }
-      const salvouCampos = alterados.length > 0 || limparAgenda;
+      let salvouCampos = alterados.length > 0 || limparAgenda;
+      // Antes do dia: o conflito de horário do reagendar é conferido já com o técnico novo
+      if (mudouTecnico && visita) {
+        const res = await gravarConferindoMudanca(`/api/ordens/${os.id}/atividades/${visita.atividadeId}`, { ...corpoExecucao(execucao), antes: corpoExecucao(execInicial) });
+        const d = await res.json().catch(() => null);
+        if (!res.ok) {
+          const motivo = (d && typeof d.erro === "string" && d.erro) || "Não foi possível trocar o técnico. Tente de novo.";
+          erros.definirGeral(salvouCampos ? `Os campos da OS foram salvos, mas o técnico não: ${motivo}` : motivo); erros.focar();
+          if (salvouCampos) onAtualizado(atualizada);
+          return;
+        }
+        setExecGravada(execucao);
+        salvouCampos = true;
+      }
       if (reagendar) {
         // O MESMO caminho do arrastar no calendário (PATCH): o dia, a hora (se houver) e, com visita, a atividade
         const res = await gravarConferindoMudanca(`/api/ordens/${os.id}`, {
@@ -231,8 +257,9 @@ export function EditarOs({
           const motivo = conflito
             ? `${d.erro} Para mover mesmo assim, clique em Salvar de novo.`
             : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita. Tente de novo." : "Não foi possível reagendar a OS. Tente de novo.");
+          const feito = mudouTecnico && !alterados.length ? "O técnico foi trocado" : "Os campos da OS foram salvos";
           // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
-          erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `Os campos da OS foram salvos, mas o dia não: ${motivo}` : motivo }, motivo);
+          erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `${feito}, mas o dia não: ${motivo}` : motivo }, motivo);
           if (salvouCampos) onAtualizado(atualizada);
           return;
         }
@@ -242,7 +269,7 @@ export function EditarOs({
           ? `OS salva e ${visita ? "visita reagendada" : "reagendada"} para ${quando}.`
           : `${visita ? "Visita" : "OS"} reagendada para ${quando}.`);
       } else {
-        toast("OS salva.");
+        toast(mudouTecnico && !alterados.length ? "Técnico da visita alterado." : "OS salva.");
       }
       onAtualizado(atualizada);
       onFechar();
@@ -301,6 +328,32 @@ export function EditarOs({
           ) : <p className="text-ink-muted">—</p>}
         </div>
 
+        {/* Celular: quem executa logo abaixo do cliente, com a troca ali mesmo (no computador, a linha do item 3) */}
+        {daVisita && (
+          <div className="lg:hidden text-sm" data-tecnico-celular>
+            {execucao ? (
+              <FormField label="Quem executa" name="executor" valor={execucao.tecnicoIds.join()}>
+                <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={daVisita.tipoOs?.id ?? daVisita.tipoOsId ?? ""} valor={execucao} onChange={setExecucao}
+                  cartoes jaTrocando conhecidos={conhecidosDaAtividade(daVisita)} />
+              </FormField>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Rotulo texto="Quem executa" />
+                  <p className={quemExecuta.length ? "text-ink break-words" : "text-ink-muted"}>
+                    {quemExecuta.length ? quemExecuta.join(", ") : "Sem técnico definido"}{daVisita.equipe?.nome ? ` · ${rotuloEquipe(daVisita.equipe.nome)}` : ""}
+                  </p>
+                </div>
+                {podeTrocarTecnico && (
+                  <Button type="button" variant="outline" className="shrink-0" disabled={travado} onClick={() => setExecucao(execInicial)} data-trocar-tecnico>
+                    {quemExecuta.length ? "Trocar técnico" : "Escolher técnico"}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 2. Equipamentos (o lote da visita; sem visita, os da OS) */}
         <div className="text-sm" data-equipamentos-os>
           <Rotulo texto="Equipamentos" />
@@ -308,7 +361,7 @@ export function EditarOs({
             <ul className="mt-1 flex flex-wrap gap-1.5">
               {equipamentos.map((e) => (
                 <li key={e.id}>
-                  <Link href={`/equipamentos/${e.id}`} className="inline-block text-xs px-2 py-0.5 rounded-full bg-surface-alt border border-surface-border text-ink hover:border-acento" data-equipamento-os>{nomeEquipamento(e)}</Link>
+                  <Link href={`/equipamentos/${e.id}`} className="inline-flex items-center max-lg:min-h-11 max-lg:px-3 text-xs px-2 py-0.5 rounded-full bg-surface-alt border border-surface-border text-ink hover:border-acento" data-equipamento-os>{nomeEquipamento(e)}</Link>
                 </li>
               ))}
             </ul>
@@ -330,7 +383,7 @@ export function EditarOs({
             </Select>
           </FormField>
           {daVisita && (
-            <p className="text-xs text-ink-muted" data-equipe-visita>
+            <p className="max-lg:hidden text-xs text-ink-muted" data-equipe-visita>
               Na visita: {quemExecuta.length ? quemExecuta.join(", ") : "sem técnico definido"}{daVisita.equipe?.nome ? ` · ${rotuloEquipe(daVisita.equipe.nome)}` : ""}
             </p>
           )}
