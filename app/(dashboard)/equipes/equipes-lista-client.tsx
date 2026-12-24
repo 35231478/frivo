@@ -116,7 +116,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                       <span className="mt-1.5"><Marca e={e} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
-                          <span className="font-semibold text-ink leading-tight break-words">{e.nome}</span>
+                          <span className="min-w-0 font-semibold text-ink leading-tight">{e.nome}</span>
                           {href && <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" aria-hidden />}
                         </span>
                         <span className="block text-xs text-ink-muted truncate mt-0.5">{e.lider ? `Líder: ${e.lider}` : "Sem líder"}</span>

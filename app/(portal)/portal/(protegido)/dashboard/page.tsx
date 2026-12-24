@@ -186,7 +186,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                 principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento">{ultima.servico ?? ultima.numero}</Link>}
                 apoio={<>
                   <span className="flex flex-wrap gap-x-3">
-                    {ultima.local && !local && <span>{ultima.local}</span>}
+                    {ultima.local && !local && <span className="min-w-0">{ultima.local}</span>}
                     <span className="tabular-nums">{diaBR(ultima.dia).slice(0, 5)}</span>
                   </span>
                   {/* quem atendeu numa linha própria, que quebra (com as especialidades, quando a empresa mostra) */}
@@ -201,7 +201,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
             <PortalSecao titulo="PMOC" corpo="lista" acao={verTodos(destinoPmoc, destinoPmoc === "/portal/equipamentos" ? "Equipamentos" : "Documentos")} data-inicio-pmoc>
               <PortalLinha href={destinoPmoc}
                 principal={<PontoEstado tom={pmoc.tom} rotulo={pmoc.principal} />}
-                apoio={pmoc.apoio.length ? <span className="flex flex-wrap gap-x-3">{pmoc.apoio.map((t) => <span key={t}>{t}</span>)}</span> : undefined}
+                apoio={pmoc.apoio.length ? <span className="flex flex-wrap gap-x-3">{pmoc.apoio.map((t) => <span key={t} className="min-w-0">{t}</span>)}</span> : undefined}
                 data-pmoc-linha={pmoc.tom} />
             </PortalSecao>
           )}
@@ -213,7 +213,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
           {atencao.slice(0, 4).map((e) => (
             <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
               apoio={<>
-                <span className="flex flex-wrap gap-x-3">{partesSemRepetir([local ? null : e.local, e.setor]).map((t) => <span key={t}>{t}</span>)}</span>
+                <span className="flex flex-wrap gap-x-3">{partesSemRepetir([local ? null : e.local, e.setor]).map((t) => <span key={t} className="min-w-0">{t}</span>)}</span>
                 {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
                 <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
               </>} />

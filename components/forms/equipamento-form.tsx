@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -148,6 +149,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       ? (abaInicial as Aba)
       : "identificacao";
   const [aba, setAba] = useState<Aba>(abaInicialValida);
+  const faixaDeAbas = useFaixaDeAbas<HTMLDivElement>(aba);
   const erros = useErrosDoFormulario({ abaDoCampo: ABA_DO_CAMPO, abrirAba: (a) => setAba(a as Aba) });
   const [salvando, setSalvando] = useState(false);
 
@@ -647,7 +649,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        <div className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
+        <div ref={faixaDeAbas} className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
           {abas.filter((a) => !a.oculta).map((a) => {
             const Icone = a.icone;
             const ativa = aba === a.id;

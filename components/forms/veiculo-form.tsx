@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
@@ -105,6 +106,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const veiculoId = initialData?.id as string | undefined;
 
   const [aba, setAba] = useState<Aba>(() => (initialData && ABAS_VEICULO.includes(abaInicial as Aba) ? (abaInicial as Aba) : "identificacao"));
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   // Enquanto a conferência do CRLV está aberta, o formulário manual fica escondido (evita salvar sem conferir)
@@ -500,7 +502,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" />
 
       <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
-        <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist" aria-label="Seções do veículo">
+        <nav ref={faixaDeAbas} className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist" aria-label="Seções do veículo">
           {ABAS.map((t) => {
             const ativa = aba === t.id;
             return (

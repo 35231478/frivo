@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -78,6 +79,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   // lista (a navegação da rota interceptada não se completava); por link, abria um 2º painel por cima. Agora a troca
   // é na tela, como em Clientes e na OS, e o endereço acompanha (?aba=) para recarregar e compartilhar.
   const [abaAtiva, setAbaAtiva] = useState<AbaOrcamento>(aba);
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(abaAtiva);
   useEffect(() => { setAbaAtiva(aba); }, [aba]);
   const trocarAba = (id: AbaOrcamento) => {
     setAbaAtiva(id);
@@ -124,14 +126,6 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [fechar]);
 
-  // No celular as abas não cabem na largura: a aberta fica sempre à vista
-  const abasRef = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const barra = abasRef.current;
-    const atual = barra?.querySelector<HTMLElement>("[aria-current=page]");
-    if (barra && atual) barra.scrollLeft = atual.offsetLeft - barra.offsetLeft - (barra.clientWidth - atual.offsetWidth) / 2;
-  }, [abaAtiva]);
-
   const vencido = topo.etapa === "EXPIRADO";
   return (
     <div className={cn("fixed inset-0", CAMADA.painelPagina)} data-painel-orcamento={modo}>
@@ -139,7 +133,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
       <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`${topo.venda ? "Venda" : "Orçamento"} ${topo.codigo}`} tabIndex={-1}
         className="absolute inset-y-0 right-0 w-full lg:w-[calc(100%-15rem)] flex flex-col bg-surface-page shadow-elevated outline-none">
         <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} ia={ia} />
-        <nav ref={abasRef} className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label={topo.venda ? "Abas da venda" : "Abas do orçamento"} data-abas-orcamento>
+        <nav ref={faixaDeAbas} className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label={topo.venda ? "Abas da venda" : "Abas do orçamento"} data-abas-orcamento>
           {abas.map((a) => (
             <a key={a.id} href={`?aba=${a.id}`} aria-current={a.id === abaAtiva ? "page" : undefined} data-aba={a.id}
               onClick={(e) => {

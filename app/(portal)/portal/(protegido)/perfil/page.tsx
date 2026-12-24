@@ -42,7 +42,7 @@ export default async function PortalPerfil() {
       </PortalSecao>
       <PortalSecao titulo={SECAO_ACESSO} data-perfil-secao="acesso">
         <dl className="grid gap-3 sm:grid-cols-2 text-sm">
-          <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink" data-perfil-cliente>{user.clienteNome}</dd></div>
+          <div className="min-w-0"><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink" data-perfil-cliente>{user.clienteNome}</dd></div>
           <div><dt className="text-xs text-ink-muted">Acesso</dt><dd className="text-ink" data-perfil-papel>{acesso}</dd></div>
         </dl>
       </PortalSecao>

@@ -1268,7 +1268,7 @@ const centrosCusto: RegrasCadastro = {
   async impacto(c, empresaId) {
     const noPagar = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
     const noReceber = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
-    const [semChave, contas, abertas, receber, receberAbertas, contratos, recorrencias, automacoes, fornecedores, notas] = await Promise.all([
+    const [semChave, contas, abertas, receber, receberAbertas, contratos, recorrencias, automacoes, fornecedores, notas, orcamentos, pedidos, produtos, servicos] = await Promise.all([
       centroSemChave(empresaId, c.id, { soAtivas: true }),
       prisma.contaPagar.count({ where: noPagar }),
       prisma.contaPagar.count({ where: { ...noPagar, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } } }),
@@ -1282,6 +1282,11 @@ const centrosCusto: RegrasCadastro = {
       prisma.conciliacaoAutomacao.count({ where: { empresaId, centroCustoId: c.id, ativo: true } }),
       prisma.fornecedor.count({ where: { empresaId, centroCustoPadraoId: c.id } }),
       prisma.notaCompra.count({ where: { empresaId, centroCustoId: c.id, status: { not: "LANCADA" } } }),
+      // 34ª volta: o centro só num orçamento, num pedido, num produto ou num serviço dizia "Não está em uso"
+      prisma.orcamento.count({ where: { empresaId, centroCustoId: c.id, status: { notIn: ["REPROVADO", "CANCELADO"] } } }),
+      prisma.pedidoCompraInterno.count({ where: { empresaId, centroCustoId: c.id, status: { in: ["SOLICITADO", "COTANDO", "COMPRADO", "PARCIAL"] } } }),
+      prisma.produto.count({ where: { empresaId, centroCustoId: c.id, ativo: true } }),
+      prisma.servico.count({ where: { empresaId, centroCustoId: c.id, ativo: true } }),
     ]);
     const avisos: string[] = [];
     const emAberto = (n: number) => (n ? ` (${n} em aberto)` : "");
@@ -1298,6 +1303,10 @@ const centrosCusto: RegrasCadastro = {
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
     if (notas) avisos.push(`Está em ${nt}: o lançamento pode seguir assim ou o centro pode ser trocado antes.`);
+    if (orcamentos) avisos.push(`É o centro de ${pl(orcamentos, "orçamento", "orçamentos")}: a fatura segue com ele.`);
+    if (pedidos) avisos.push(`É o centro de ${pl(pedidos, "pedido de compra em andamento", "pedidos de compra em andamento")}: a conta a pagar segue com ele.`);
+    const catalogo = [produtos ? pl(produtos, "produto", "produtos") : "", servicos ? pl(servicos, "serviço", "serviços") : ""].filter(Boolean).join(" e ");
+    if (catalogo) avisos.push(`Está no cadastro de ${catalogo}.`);
     return {
       usos: [
         { rotulo: pl(contas, "conta a pagar", "contas a pagar"), total: contas },
@@ -1308,6 +1317,10 @@ const centrosCusto: RegrasCadastro = {
         { rotulo: pl(automacoes, "regra da conciliação", "regras da conciliação"), total: automacoes },
         { rotulo: pl(fornecedores, "fornecedor (padrão)", "fornecedores (padrão)"), total: fornecedores },
         { rotulo: pl(notas, "nota não lançada", "notas não lançadas"), total: notas },
+        { rotulo: pl(orcamentos, "orçamento", "orçamentos"), total: orcamentos },
+        { rotulo: pl(pedidos, "pedido de compra em andamento", "pedidos de compra em andamento"), total: pedidos },
+        { rotulo: pl(produtos, "produto", "produtos"), total: produtos },
+        { rotulo: pl(servicos, "serviço", "serviços"), total: servicos },
       ],
       avisos,
     };
