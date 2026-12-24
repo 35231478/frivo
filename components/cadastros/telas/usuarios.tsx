@@ -13,7 +13,7 @@ const ehAdministrador = (u: ItemCadastroTela) => u.role === "ADMIN" || u.role ==
 
 /** O grupo do cartão: o administrador (acesso total, sem perfil), o perfil de acesso, ou quem ainda está sem perfil */
 export const grupoDoUsuario = (u: ItemCadastroTela) => ehAdministrador(u) ? { id: "administrador", titulo: "Administrador" }
-  : u.perfilAcesso ? { id: u.perfilAcesso.id as string, titulo: u.perfilAcesso.nome as string, cor: u.perfilAcesso.cor as string } : { id: "sem-perfil", titulo: "Sem perfil de acesso" };
+  : u.perfilAcesso ? { id: u.perfilAcesso.id as string, titulo: u.perfilAcesso.nome as string, cor: u.perfilAcesso.cor as string } : { id: "sem-perfil", titulo: "Sem perfil de acesso", porUltimo: true };
 
 /** O que a pessoa é no sistema, além do nome do perfil (que cada empresa escolhe) */
 export function tipoDoUsuario(u: ItemCadastroTela): string {

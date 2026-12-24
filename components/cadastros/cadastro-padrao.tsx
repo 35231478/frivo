@@ -129,7 +129,7 @@ export interface CadastroPadraoProps {
    * A lista em cartões agrupados, no computador e no celular, no lugar da tabela (ex.: Usuários por perfil). `ordem` é a
    * coluna que o servidor usa para os grupos virem inteiros de página em página; `conteudo` é o miolo do cartão.
    */
-  cartoesEmGrupos?: { ordem: string; grupo: (item: Item) => { id: string; titulo: string; cor?: string }; conteudo: (item: Item, editar: (() => void) | null) => ReactNode };
+  cartoesEmGrupos?: { ordem: string; grupo: (item: Item) => { id: string; titulo: string; cor?: string; /** Depois dos outros */ porUltimo?: boolean }; conteudo: (item: Item, editar: (() => void) | null) => ReactNode };
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -754,14 +754,14 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
 
 /** Os cartões agrupados (`cartoesEmGrupos`): o título do grupo com o total da página e um cartão por registro */
 function CartoesEmGrupos({ itens, def, editar, acoes }: { itens: Item[]; def: NonNullable<CadastroPadraoProps["cartoesEmGrupos"]>; editar: ((i: Item) => void) | null; acoes: (i: Item) => ReactNode }) {
-  const grupos = new Map<string, { titulo: string; cor?: string; itens: Item[] }>();
+  const grupos = new Map<string, { titulo: string; cor?: string; porUltimo?: boolean; itens: Item[] }>();
   for (const i of itens) {
     const { id, ...g } = def.grupo(i);
     grupos.set(id, { ...g, itens: [...(grupos.get(id)?.itens ?? []), i] });
   }
   return (
     <div className="space-y-6" data-cartoes>
-      {[...grupos].map(([id, g]) => (
+      {[...grupos].sort(([, a], [, b]) => Number(!!a.porUltimo) - Number(!!b.porUltimo)).map(([id, g]) => (
         <section key={id} data-grupo-cartoes={id}>
           <h3 className="flex items-center gap-2 mb-2 text-sm font-semibold text-ink">
             {g.cor && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.cor }} aria-hidden />}

@@ -25,8 +25,8 @@ const itens = [
   u("b1", "Caio Atende", "OPERADOR", pf("p1", "Atendimento", "ADMINISTRATIVO")),
   u("b2", "Davi Atende", "OPERADOR", pf("p1", "Atendimento", "ADMINISTRATIVO"), { ultimoAcesso: null, acesso: { situacao: "CONVITE_EXPIRADO", convite: null } }),
   u("c1", "Eva Contadora", "OPERADOR", pf("p2", "Contabilidade", "CONTADOR", false)),
-  u("d1", "Fábio Campo", "OPERADOR", pf("p3", "Rua", "TECNICO")),
   u("e1", "Gil Solto", "OPERADOR", null, { ultimoAcesso: null }),
+  u("d1", "Fábio Campo", "OPERADOR", pf("p3", "Rua", "TECNICO")),
 ];
 const urls: string[] = [];
 
@@ -51,7 +51,7 @@ describe("309: Usuários em cartões agrupados por perfil", () => {
       ["Administrador 2", ["a1", "a2"]], ["Atendimento 2", ["b1", "b2"]], ["Contabilidade 1", ["c1"]], ["Rua 1", ["d1"]], ["Sem perfil de acesso 1", ["e1"]],
     ]);
     expect(itens.map((i) => cartao(i.id).querySelector("[data-tipo-usuario]")!.textContent)).toEqual([
-      "Administrador, acesso total", "Administrador, acesso total", "Escritório", "Escritório", "Contador, somente leitura", "Colaborador de campo", "Sem acesso até ter um perfil",
+      "Administrador, acesso total", "Administrador, acesso total", "Escritório", "Escritório", "Contador, somente leitura", "Sem acesso até ter um perfil", "Colaborador de campo",
     ]);
     expect(itens.map((i) => cartao(i.id).querySelector("[data-login-usuario]")!.textContent)).toEqual(itens.map((i) => i.email));
     expect($$("[data-usuario-pendente]").map((e) => e.closest("[data-cartao]")!.getAttribute("data-cartao"))).toEqual(["a2", "b2", "e1"]);
