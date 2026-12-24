@@ -25,6 +25,7 @@ import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanil
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
+import { wherePeriodo } from "@/lib/nfse/central";
 import { chaveDiaCivil, chaveHojeBR, periodoInstanteBR } from "@/lib/fuso";
 import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
 
@@ -33,6 +34,21 @@ export interface CtxFechamento { empresa: EmpresaDoTimbre; geradoEm: string }
 /** A conta financeira que não é cartão de crédito (o tipo é opcional: nulo é conta comum) */
 const SEM_CARTAO = [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }];
 const STATUS_NFSE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "INTERROMPIDO"];
+const STATUS_NFE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "DENEGADO"];
+
+/** As NF-e de produto que valem para o contador: só as de produção (as de homologação são teste) */
+export const NFE_DO_PACOTE = (empresaId: string) => ({ empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null } });
+export const SELECT_NFE = { id: true, status: true, serie: true, numero: true } as const;
+
+/** As notas emitidas antes do mês e canceladas nele: no pacote do mês delas foram como autorizadas */
+export async function canceladasDepoisDoMes(empresaId: string, instante: { gte?: Date; lt?: Date }) {
+  const quando = { empresaId, ambiente: "PRODUCAO", status: "CANCELADO", plugnotasId: { not: null }, canceladaEm: instante, autorizadaEm: { lt: instante.gte } };
+  const [nfse, nfe] = await Promise.all([
+    prisma.notaFiscal.findMany({ where: quando, select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true }, orderBy: { canceladaEm: "asc" } }),
+    prisma.notaFiscalProduto.findMany({ where: quando, select: SELECT_NFE, orderBy: { canceladaEm: "asc" } }),
+  ]);
+  return { nfse, nfe };
+}
 
 /** Sem nome nem valor: quem baixou não tem a permissão Custo de pessoal */
 export const PENDENCIA_FOLHA = "Comprovantes da folha de pagamento: fora do pacote, pedem a permissão Custo de pessoal";
@@ -200,7 +216,9 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
 export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
   const dias = diasDoMes(mes);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
-  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas] = await Promise.all([
+  const periodo = wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null });
+  const emTeste = { empresaId, ambiente: "HOMOLOGACAO", status: "CONCLUIDO", ...periodo };
+  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas, nfeComProblema, nfseTeste, nfeTeste, depois, notaForaDoFrivo] = await Promise.all([
     prisma.pagamentoContaPagar.findMany({
       where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
       select: { comprovante: true, contaPagarId: true, contaPagar: { select: { categoriaId: true, _count: { select: { anexos: true } } } } },
@@ -213,6 +231,12 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     prisma.notaRecebida.count({ where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante, xml: null } }),
     prisma.contaBancaria.findMany({ where: { empresaId, ativo: true, OR: SEM_CARTAO }, select: { id: true, nome: true, saldoInicialEm: true } }),
     prisma.extratoImportacao.findMany({ where: { empresaId }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+    prisma.notaFiscalProduto.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFE_SEM_FIM }, criadoEm: instante } }),
+    prisma.notaFiscal.count({ where: emTeste }),
+    prisma.notaFiscalProduto.count({ where: emTeste }),
+    canceladasDepoisDoMes(empresaId, instante),
+    // A nota emitida pelo Frivo grava o endereço dela no próprio sistema; a registrada à mão, não
+    prisma.medicaoNf.count({ where: { emitidaEm: instante, medicao: { empresaId, status: { not: "CANCELADA" } }, OR: [{ url: null }, { NOT: { url: { startsWith: "/api/fiscal/notas/" } } }] } }),
   ]);
 
   // Despesa paga sem comprovante: nenhum pagamento dela no mês com comprovante, e a conta sem anexo
@@ -233,6 +257,10 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     pagasSemComprovante,
     semCategoria: semCatPagar.size + semCatReceber.size,
     nfseComProblema,
+    nfeComProblema,
+    emHomologacao: nfseTeste + nfeTeste,
+    canceladasDepois: depois.nfse.length + depois.nfe.length,
+    notaForaDoFrivo,
     recebidasSemXml,
     naoConciliados,
     contasSemSaldoInicial: contas.filter((c) => !c.saldoInicialEm).length,

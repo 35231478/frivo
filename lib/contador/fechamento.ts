@@ -16,6 +16,14 @@ export interface ContagensFechamento {
   semCategoria: number;
   /** NFS-e do mês que não terminaram: rejeitadas, interrompidas ou ainda na prefeitura */
   nfseComProblema: number;
+  /** NF-e de produto do mês que não terminaram: rejeitadas, denegadas ou ainda na SEFAZ */
+  nfeComProblema: number;
+  /** Notas emitidas em homologação no mês (teste, sem valor fiscal): não vão no pacote */
+  emHomologacao: number;
+  /** Notas de mês anterior canceladas neste: o contador já tem a nota, e agora recebe o cancelamento */
+  canceladasDepois: number;
+  /** Faturas do mês com a nota emitida fora do Frivo (só o número registrado): o arquivo dela não vai no pacote */
+  notaForaDoFrivo: number;
   /** Notas recebidas no mês sem o XML guardado */
   recebidasSemXml: number;
   /** Movimentos do mês ainda não conciliados, nas contas que já usam a conciliação com o banco */
@@ -31,6 +39,9 @@ export interface AvisoFechamento {
   href: string;
 }
 
+/** A lista das NF-e de produto */
+const LINK_NFE = "/financeiro/notas-fiscais?tipo=nfe";
+
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : `${n} ${varios}`);
 
 /** O que falta, na ordem de importância. Vazio = nada a conferir */
@@ -38,6 +49,10 @@ export function avisosDoFechamento(c: ContagensFechamento, mes: string): AvisoFe
   const a: AvisoFechamento[] = [];
   if (c.mesAberto) a.push({ id: "mesAberto", texto: "O mês ainda não terminou: o que for lançado até o fim só entra se baixar de novo.", href: `/financeiro/extrato?de=${mes}-01` });
   if (c.nfseComProblema) a.push({ id: "nfseComProblema", texto: `${plural(c.nfseComProblema, "Uma NFS-e", "NFS-e")} do mês sem autorização (rejeitada, interrompida ou na prefeitura): não ${c.nfseComProblema === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
+  if (c.nfeComProblema) a.push({ id: "nfeComProblema", texto: `${plural(c.nfeComProblema, "Uma NF-e", "NF-e")} do mês sem autorização (rejeitada, denegada ou na SEFAZ): não ${c.nfeComProblema === 1 ? "entra" : "entram"} no pacote.`, href: LINK_NFE });
+  if (c.emHomologacao) a.push({ id: "emHomologacao", texto: `${plural(c.emHomologacao, "Uma nota emitida", "notas emitidas")} em homologação, sem valor fiscal: não ${c.emHomologacao === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
+  if (c.canceladasDepois) a.push({ id: "canceladasDepois", texto: `${plural(c.canceladasDepois, "Uma nota de mês anterior foi cancelada", "notas de meses anteriores foram canceladas")} neste mês: ${c.canceladasDepois === 1 ? "vai" : "vão"} na pasta canceladas-no-mes.`, href: "/financeiro/notas-fiscais" });
+  if (c.notaForaDoFrivo) a.push({ id: "notaForaDoFrivo", texto: `${plural(c.notaForaDoFrivo, "Uma fatura", "faturas")} com nota emitida fora do Frivo: envie o arquivo à parte.`, href: "/financeiro/faturas" });
   if (c.pagasSemComprovante) a.push({ id: "pagasSemComprovante", texto: `${plural(c.pagasSemComprovante, "Uma despesa paga", "despesas pagas")} sem comprovante nem anexo.`, href: "/financeiro/contas-pagar" });
   if (c.semCategoria) a.push({ id: "semCategoria", texto: `${plural(c.semCategoria, "Uma conta baixada", "contas baixadas")} sem categoria: ${c.semCategoria === 1 ? "fica" : "ficam"} fora do lugar na DRE.`, href: "/financeiro/extrato" });
   if (c.recebidasSemXml) a.push({ id: "recebidasSemXml", texto: `${plural(c.recebidasSemXml, "Uma nota recebida", "notas recebidas")} sem o XML.`, href: "/financeiro/notas-recebidas" });
