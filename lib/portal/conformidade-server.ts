@@ -10,12 +10,25 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { dataISO } from "@/lib/pmoc";
 import { motivoDaCausaDoCliente, SELECT_CAUSA_DO_CLIENTE } from "@/lib/prazos/cumprimento";
-import type { PreventivaParaConformidade } from "@/lib/portal/conformidade";
+import { ACAO_TOLERANCIA, toleranciaAntesDaTroca, type PreventivaParaConformidade } from "@/lib/portal/conformidade";
+import { tipoDoGrupo } from "@/lib/auditoria/trilha";
 
 /** A tolerância da empresa, em dias depois do fim do mês de competência (Configurações › Portal do cliente) */
 export async function toleranciaPreventiva(empresaId: string): Promise<number> {
   const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { preventivaToleranciaDias: true } });
   return c?.preventivaToleranciaDias ?? 0;
+}
+
+/**
+ * A tolerância do relatório de um mês: encerrado (`fim` já passou), vale a que estava em vigor no fim dele, e a troca
+ * feita depois não altera o que o cliente já viu. A primeira troca depois do fim diz qual era; sem troca, a de agora.
+ */
+export async function toleranciaDoMes(empresaId: string, fim: Date, agora = new Date()): Promise<number> {
+  const troca = fim > agora ? null : await prisma.empresaEvento.findFirst({
+    where: { empresaId, tipo: tipoDoGrupo("PMOC"), detalhe: { startsWith: ACAO_TOLERANCIA }, criadoEm: { gte: fim } },
+    orderBy: { criadoEm: "asc" }, select: { detalhe: true },
+  });
+  return toleranciaAntesDaTroca(troca?.detalhe ?? null) ?? toleranciaPreventiva(empresaId);
 }
 
 export interface PreventivaCarregada extends PreventivaParaConformidade {

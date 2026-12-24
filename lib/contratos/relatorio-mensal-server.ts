@@ -13,7 +13,7 @@ import { dataISO, hojeISO } from "@/lib/pmoc";
 import { formatarCpfCnpj, formatarData, LABELS_STATUS_OS } from "@/lib/utils";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { semTravessao } from "@/lib/tecnico/linha-os";
-import { carregarPreventivas, toleranciaPreventiva } from "@/lib/portal/conformidade-server";
+import { carregarPreventivas, toleranciaDoMes } from "@/lib/portal/conformidade-server";
 import { relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { textoMedidos, textoPercentual } from "@/lib/prazos/cumprimento";
 import { mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, type ArtDoRelatorio, type DadosRelatorioMensal, type RelatorioMensal } from "@/lib/contratos/relatorio-mensal";
@@ -86,7 +86,7 @@ export async function dadosDoRelatorioMensal(
     prisma.pmoc.findMany({ where: { empresaId: ref.empresaId, clienteId: contrato.clienteId, contratoId: contrato.id, ativo: true, status: "PUBLICADO",
       // o plano que cuida de algum equipamento do local (o de vários locais fica gravado num só), também o já retirado
       ...(local && { OR: [{ equipamentos: { some: { equipamento: { unidadeId: local.id } } } }, { execucoes: { some: { equipamento: { unidadeId: local.id } } } }] }) }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    toleranciaPreventiva(ref.empresaId),
+    toleranciaDoMes(ref.empresaId, fim, agora),
   ]);
 
   const [execucoes, ordens, cumprimento, art] = await Promise.all([

@@ -16,12 +16,14 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
+import { permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_portal_r3_conf_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 
-const sessao = vi.hoisted(() => ({ portal: null as any }));
+const sessao = vi.hoisted(() => ({ portal: null as any, escritorio: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.escritorio) }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
 vi.mock("@/lib/portal-server", async (orig) => ({
   ...(await orig<typeof import("@/lib/portal-server")>()),
@@ -210,6 +212,42 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     for (const mes of ["2026-08", "2027-01", "11/2026", null]) {
       expect(await dadosDoRelatorioMensal({ empresaId: "e1", contratoId: "ct1", clienteId: "c1" }, mes, AGORA), String(mes)).toEqual({ ok: false, motivo: "MES" });
     }
+  });
+
+  it("trocar a tolerância não altera o relatório de mês encerrado; o mês aberto segue a de agora, e a troca fica no histórico", async () => {
+    const { dadosDoRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal-server");
+    const { montarRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal");
+    const { PUT } = await import("@/app/api/configuracoes/route");
+    const antesDe = (await prisma.configuracao.findUnique({ where: { empresaId: "e1" } }))?.preventivaToleranciaDias ?? 0;
+    const relatorio = async (mes: string) => {
+      const r = await dadosDoRelatorioMensal({ empresaId: "e1", contratoId: "ct1", clienteId: "c1" }, mes, AGORA);
+      if (!r.ok) throw new Error("relatório");
+      return { tol: r.dados.toleranciaDias, papel: JSON.stringify(montarRelatorioMensal(r.dados)) };
+    };
+    const trocas = () => prisma.empresaEvento.findMany({ where: { empresaId: "e1", detalhe: { startsWith: "Alterou a tolerância" } }, orderBy: { criadoEm: "asc" } });
+    const trocar = async (dias: number, quando: string) => {
+      const ja = (await trocas()).map((t: any) => t.id);
+      const r = await PUT(new NextRequest("http://localhost/api/configuracoes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preventivaToleranciaDias: dias }) }));
+      expect(r.status).toBe(200);
+      await prisma.empresaEvento.updateMany({ where: { empresaId: "e1", detalhe: { startsWith: "Alterou a tolerância" }, id: { notIn: ja } }, data: { criadoEm: new Date(quando) } });
+    };
+    if (!(await prisma.configuracao.count({ where: { empresaId: "e1" } }))) await prisma.configuracao.create({ data: { empresaId: "e1" } });
+    sessao.escritorio = { user: { id: "uA", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } };
+    const antes = await relatorio("2026-11");
+    expect(antes.tol).toBe(antesDe);
+    await trocar(antesDe + 10, "2026-12-03T12:00:00Z");
+    await trocar(antesDe + 10, "2026-12-03T13:00:00Z"); // igual: não é troca
+    await trocar(antesDe + 20, "2026-12-04T12:00:00Z");
+    expect((await trocas()).map((t: any) => t.detalhe.split("\n")[1])).toEqual([
+      `Tolerância da preventiva (dias): ${antesDe} → ${antesDe + 10}`, `Tolerância da preventiva (dias): ${antesDe + 10} → ${antesDe + 20}`,
+    ]);
+    expect(await relatorio("2026-11")).toEqual(antes);
+    expect((await relatorio("2026-12")).tol).toBe(antesDe + 20);
+    // troca feita dentro do mês, e só ela: o mês encerrado leva a nova
+    await prisma.empresaEvento.updateMany({ where: { empresaId: "e1" }, data: { criadoEm: new Date("2026-11-20T12:00:00Z") } });
+    expect((await relatorio("2026-11")).tol).toBe(antesDe + 20);
+    await prisma.empresaEvento.deleteMany({ where: { empresaId: "e1" } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { preventivaToleranciaDias: antesDe } });
   });
 
   it("o responsável técnico e a ART do cadastro único: a do contrato; sem ela, a do plano; sem ART, os campos não aparecem", async () => {

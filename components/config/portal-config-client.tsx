@@ -119,7 +119,7 @@ export function PortalConfigClient() {
       <div className="border-t border-surface-border pt-3" data-config-tolerancia-preventiva>
         <FormField
           label="Tolerância da preventiva do PMOC (dias)"
-          dica={`Dias depois do fim do mês de competência em que a preventiva ainda conta como em dia, no portal e no relatório mensal do contrato. 0: só dentro do mês. Até ${TOLERANCIA_MAXIMA_DIAS}.`}
+          dica={`Dias depois do fim do mês de competência em que a preventiva ainda conta como em dia, no portal e no relatório mensal do contrato. 0: só dentro do mês. Até ${TOLERANCIA_MAXIMA_DIAS}. O relatório de mês encerrado mantém a tolerância que valia no fim dele.`}
         >
           <Input type="number" inputMode="numeric" min={0} max={TOLERANCIA_MAXIMA_DIAS} step={1} value={tolerancia} onChange={(e) => setTolerancia(e.target.value)} className="w-28 tabular-nums" />
         </FormField>
