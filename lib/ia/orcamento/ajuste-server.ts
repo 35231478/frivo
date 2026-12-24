@@ -64,7 +64,7 @@ const INCLUDE_ORCAMENTO = {
 
 type OrcamentoLido = Prisma.OrcamentoGetPayload<{ include: typeof INCLUDE_ORCAMENTO }>;
 
-async function lerOrcamento(empresaId: string, orcamentoId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<OrcamentoLido | null> {
+export async function lerOrcamento(empresaId: string, orcamentoId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<OrcamentoLido | null> {
   return db.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, include: INCLUDE_ORCAMENTO });
 }
 
@@ -99,7 +99,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
 }
 
 /** A conta do salvar (lib/orcamento-helpers) sobre um retrato, com o ISS e a regra dos materiais congelados no orçamento */
-function valoresDe(r: RetratoOrcamento, o: OrcamentoLido) {
+export function valoresDe(r: RetratoOrcamento, o: OrcamentoLido) {
   return montarValoresOrcamento({
     ...r, desconto: 0, tipoDesconto: "VALOR",
     servicos: r.servicos.map((s) => ({ ...s, valorManual: !!s.valorManual })),
@@ -342,7 +342,7 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
   }, { timeout: 30_000 });
 }
 
-async function criarVersao(tx: Prisma.TransactionClient, o: OrcamentoLido, r: RetratoOrcamento, nome: string, origem: string, usuarioId: string | null) {
+export async function criarVersao(tx: Prisma.TransactionClient, o: OrcamentoLido, r: RetratoOrcamento, nome: string, origem: string, usuarioId: string | null) {
   const ultima = await tx.orcamentoVersao.findFirst({ where: { orcamentoId: o.id }, orderBy: { numero: "desc" }, select: { numero: true } });
   return tx.orcamentoVersao.create({
     data: {
