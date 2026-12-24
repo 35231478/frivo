@@ -6,7 +6,9 @@
  * por e-mail para cada contador com acesso; até o limite do anexo vai anexado, acima dele vai como link com validade.
  */
 
+import { empresaNoArquivo } from "@/lib/exportacao/arquivos";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
+import { formatarDataHora } from "@/lib/utils";
 
 /** Acima disto o ZIP vai como link (muitos servidores de e-mail recusam anexo grande; o Resend aceita até 40 MB) */
 export const LIMITE_ANEXO_BYTES = 10 * 1024 * 1024;
@@ -67,7 +69,16 @@ export function conferirMes(mes: unknown, hoje: string): string | null {
   return null;
 }
 
-export const nomeDoZip = (mes: string) => `pacote-contador-${mes}.zip`;
+/** "pacote-contador-vento-norte-2026-11.zip": quem atende várias empresas recebe um arquivo com nome diferente de cada */
+export const nomeDoZip = (mes: string, empresa: string) => `pacote-contador-${empresaNoArquivo(empresa)}-${mes}.zip`;
+
+/** A situação do mês no LEIA-ME: o arquivo de um mês reaberto pode não ser o que vale no fim */
+export function linhaDaSituacao(s: { mes: string; fechado: boolean; historico: readonly { em: string }[] }, o: { mesDeHoje: string; enviando?: boolean }): string {
+  if (s.mes >= o.mesDeHoje) return "Situação: mês em andamento, os números ainda mudam.";
+  if (s.fechado) return `Situação: mês fechado em ${formatarDataHora(s.historico[0].em)}.`;
+  if (o.enviando) return "Situação: mês fechado por este envio.";
+  return `Situação: mês ${s.historico.length ? `reaberto em ${formatarDataHora(s.historico[0].em)}` : "aberto"}, os números ainda podem mudar.`;
+}
 
 /** "1,2 MB", "830 KB" */
 export function tamanhoLegivel(bytes: number): string {
@@ -99,10 +110,11 @@ export interface ResumoPacote {
 }
 
 /** O LEIA-ME.txt do ZIP: o que tem em cada pasta e o que ficou de fora */
-export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string }): string {
+export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string; situacao?: string }): string {
   const linhas = [
     `Pacote do contador - ${o.empresa}`,
     `Mês: ${rotuloMes(r.mes)}`,
+    ...(o.situacao ? [o.situacao] : []),
     `Gerado em ${o.geradoEm} pelo Frivo.`,
     "",
     "Pastas:",

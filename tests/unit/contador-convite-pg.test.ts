@@ -116,7 +116,7 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
   it("o mesmo e-mail de novo, o login de outro perfil desta empresa e o de outra empresa: recusados, sem criar nada", async () => {
     expect(await convidar("Renata", "renata@contabil.exemplo")).toMatchObject({ status: 409, d: { campos: { email: expect.stringContaining("Reenviar") } } });
     expect(await convidar("Fátima", "fatima@climatotal.exemplo")).toMatchObject({ status: 409, d: { campos: { email: expect.stringContaining("outro perfil") } } });
-    expect(await convidar("Alguém", "contador@outra.exemplo")).toMatchObject({ status: 409, d: { campos: { email: expect.stringContaining("já é login") } } });
+    expect(await convidar("Alguém", "contador@outra.exemplo")).toMatchObject({ status: 409, d: { campos: { email: expect.stringContaining("já é login em outra empresa") } } });
     expect(await convidar("", "x@y.exemplo")).toMatchObject({ status: 400, d: { campos: { nome: expect.any(String) } } });
     expect(await convidar("Nome", "nao-e-email")).toMatchObject({ status: 400, d: { campos: { email: expect.any(String) } } });
     expect(await prisma.usuario.count({ where: { empresaId: "e1", perfilAcesso: { tipo: "CONTADOR" } } })).toBe(1);

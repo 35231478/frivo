@@ -137,7 +137,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} planoAparece={planoAparece} />
             {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
             {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} testeAcabou={assinatura.estado.testeAcabou === true} />}
-            {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
+            {session.user.somenteLeitura === true && <AvisoSomenteLeitura empresa={sessao.user.empresaNome} />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
