@@ -12,7 +12,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -394,9 +394,31 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
+  // A coluna com folga cede para a que corta (lib/listagem/caber, folgaParaQuemCorta), pelo conteúdo desta página
+  const [conteudo, setConteudo] = useState<Map<string, number>>(SEM_MEDIDA);
+  const comFolga = useMemo(() => {
+    if (larguraReal || !conteudo.size || !(larguraCaixa > 0)) return SEM_MEDIDA;
+    const fixada = (c: ColunaPro) => encolhidas.get(c.id) ?? larguraDesenho(c);
+    const elasticas = visiveis.filter((c) => fixada(c) === undefined);
+    // A coluna de ações (sem título) cede o que sobra ao lado do botão, mas nunca recebe; a de marcar não muda
+    const deServico = (c: ColunaPro) => !!c.fixa && (c.cabecalho !== undefined || (conteudo.get(c.id) ?? 0) >= (fixada(c) ?? 0));
+    const resto = larguraCaixa - visiveis.reduce((s, c) => s + (fixada(c) ?? 0), 0);
+    const novas = folgaParaQuemCorta(visiveis.map((c) => ({
+      id: c.id, largura: fixada(c) ?? Math.max(c.reserva ?? LARGURA_ELASTICA, Math.floor(resto / elasticas.length)),
+      natural: conteudo.get(c.id) ?? 0,
+      // O conteúdo já está medido: de resto, basta o título caber (a elástica guarda a reserva dela)
+      piso: fixada(c) === undefined ? c.reserva ?? LARGURA_ELASTICA : Math.max(c.minimo ?? 0, c.fixa ? LARGURA_MIN : pisoDoTitulo(c.titulo, !!(c.ordenar && ordenacao))),
+      // A que a pessoa ajustou e a que a lista não deixa encolher ficam como estão
+      parada: !conteudo.has(c.id) || deServico(c) || pref.larguras[c.id] !== undefined || (c.encolhe === false && fixada(c) !== undefined),
+    })));
+    // A elástica não leva largura: fica com o que as outras deixam
+    for (const c of elasticas) novas.delete(c.id);
+    return novas;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiveis, encolhidas, conteudo, pref.larguras, larguraCaixa, larguraReal]);
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
-    return encolhidas.get(c.id) ?? larguraDesenho(c);
+    return comFolga.get(c.id) ?? encolhidas.get(c.id) ?? larguraDesenho(c);
   };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
@@ -509,6 +531,18 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const cabecalhoRef = useCabecalhoPreso(!!cabecalhoPreso && transborda);
   // A largura medida volta para o cálculo das colunas que cabem (antes de pintar, sem piscar a rolagem)
   useLayoutEffect(() => { if (larguraVisivel && larguraVisivel !== larguraCaixa) setLarguraCaixa(larguraVisivel); }, [larguraVisivel, larguraCaixa]);
+  // O conteúdo de cada coluna, medido quando as linhas, as colunas ou a letra mudam (e não a cada desenho)
+  const medido = useRef("");
+  const [letra, setLetra] = useState(0);
+  useEffect(() => { let vivo = true; void document.fonts?.ready.then(() => { if (vivo) setLetra(1); }); return () => { vivo = false; }; }, []);
+  useLayoutEffect(() => {
+    const tabela = rolagemRef.current?.querySelector<HTMLTableElement>(":scope > table");
+    if (larguraReal || !tabela || !(larguraCaixa > 0)) return;
+    const chave = `${letra}|${visiveis.map((c) => c.id).join()}|${tabela.tBodies[0]?.textContent ?? ""}`;
+    if (chave === medido.current) return;
+    medido.current = chave;
+    setConteudo(larguraDoConteudo(tabela));
+  }, [linhas, visiveis, larguraCaixa, larguraReal, letra, rolagemRef]);
   const presas = useMemo(
     () => (transborda ? colunasPresas(visiveis, (c) => largura(c as ColunaPro), larguraVisivel) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -783,6 +817,26 @@ function useCabecalhoPreso(ligado: boolean) {
     };
   }, [ligado]);
   return ref;
+}
+
+const SEM_MEDIDA: Map<string, number> = new Map();
+/**
+ * A largura que cada coluna pede para mostrar o conteúdo inteiro numa linha: uma cópia das linhas, fora da vista e sem
+ * largura fixa (app/globals.css, [data-medindo-colunas]), medida e tirada antes de a tela ser desenhada.
+ */
+function larguraDoConteudo(tabela: HTMLTableElement): Map<string, number> {
+  const pai = tabela.parentElement, corpo = tabela.tBodies[0]?.cloneNode(true) as HTMLElement | undefined;
+  if (!pai || !corpo) return SEM_MEDIDA;
+  // Só as linhas de dados, sem ids nem nomes repetidos na página
+  corpo.querySelectorAll("tr:not([data-linha])").forEach((e) => e.remove());
+  corpo.querySelectorAll("[id], [name]").forEach((e) => { e.removeAttribute("id"); e.removeAttribute("name"); });
+  const caixa = document.createElement("div");
+  caixa.setAttribute("data-medindo-colunas", ""); caixa.setAttribute("aria-hidden", "true"); caixa.inert = true;
+  const copia = document.createElement("table"); copia.className = PLANILHA.tabela;
+  copia.append(corpo); caixa.append(copia); pai.append(caixa);
+  const medidas = new Map([...(copia.rows[0]?.cells ?? [])].map((td) => [td.dataset.celula!, Math.ceil(td.getBoundingClientRect().width)]));
+  caixa.remove();
+  return medidas;
 }
 
 /**
