@@ -13,6 +13,7 @@ import { chaveDiaCivil, chaveDiaBR } from "@/lib/fuso";
 import { origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
 import type { Db } from "@/lib/financeiro/movimentos-server";
+import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
 import { vencimentoOriginalDa } from "@/lib/financeiro/vencimento-original";
 import type { DadosDoLancamento, LinhaExtrato } from "@/lib/financeiro/extrato";
 
@@ -57,11 +58,10 @@ export const origemDaContaPagar = (c: {
   ...c, deVeiculo, deComissao: c._count.fechamentoLinhas > 0,
   deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
 });
-/** As contas a pagar (dos ids) que vieram de um documento de veículo (ele guarda o id da conta, sem FK) */
+/** As contas a pagar (dos ids) que vieram do veículo: de um documento ou de uma manutenção */
 export async function contasDeVeiculo(empresaId: string, ids: string[], db: Db = prisma): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const docs = await emLotesDeIds(ids, (lote) => db.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: lote } }, select: { contaPagarId: true } }));
-  return new Set(docs.flatMap((d) => (d.contaPagarId ? [d.contaPagarId] : [])));
+  return new Set(await emLotesDeIds(ids, (lote) => idsDasContasDeVeiculo(empresaId, { in: lote }, db)));
 }
 
 /**

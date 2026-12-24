@@ -179,14 +179,14 @@ describe("os encaixes da despesa", () => {
 });
 
 describe("Nova receita ▾, igual ao do Conta Azul", () => {
-  it("a ajuda da IA primeiro (como lá), depois serviço, produto e diversa, cada um com destino", async () => {
+  it("a ajuda da IA primeiro e com a etiqueta (como lá), depois serviço, produto e diversa, cada um com destino", async () => {
     const { BotaoNovaReceita } = await import("@/components/financeiro/lancamento/botao-nova-receita");
     await montar(createElement(BotaoNovaReceita));
     expect(txt($("[data-nova-receita]"))).toBe("Nova receita");
     await clicar($("[data-nova-receita]"));
     const itens = $$("[data-menu-acoes] [role=menuitem]");
     // Prova de 22/12 (linha 60): com o módulo Frivo IA, o "Preencher com a ajuda da IA" do Conta Azul abre a Nova receita com o Ler documento
-    expect(itens.map(txt)).toEqual(["Preencher com a ajuda da IA", "Receita de serviço", "Receita de produto", "Receita diversa"]);
+    expect(itens.map(txt)).toEqual(["Preencher com a ajuda da IANovidade", "Receita de serviço", "Receita de produto", "Receita diversa"]);
     expect(itens.map((i) => i.getAttribute("href"))).toEqual([
       "/financeiro/contas-receber/nova?ler=1",
       "/ordens?faturar=os&periodo=todos", "/financeiro/contas-receber/nova?receita=produto", "/financeiro/contas-receber/nova",

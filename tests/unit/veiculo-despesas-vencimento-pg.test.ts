@@ -26,7 +26,7 @@ describe("a despesa do documento (puro)", () => {
   const veiculo = { placa: "ABC1D23", modelo: "Strada" };
   it("só seguro, IPVA e licenciamento (CRLV), com valor e vencimento", () => {
     expect(despesaDoDocumento({ tipo: "IPVA", nome: "IPVA 2027", valor: 1234.5, dataVencimento: "2027-01-20" }, veiculo)).toEqual({
-      descricao: "IPVA 2027 · veículo ABC1D23 Strada", fornecedor: "IPVA", valor: 1234.5, vencimento: new Date("2027-01-20"),
+      descricao: "IPVA 2027 · veículo ABC1D23 Strada", fornecedor: "IPVA", valor: 1234.5, vencimento: new Date("2027-01-20"), inicio: null,
     });
     expect(despesaDoDocumento({ tipo: "CRLV", nome: "", valor: "180,00", dataVencimento: "2027-03-31" }, veiculo)?.fornecedor).toBe("Licenciamento");
     expect(despesaDoDocumento({ tipo: "SEGURO", nome: "Apólice", valor: null, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
@@ -46,9 +46,9 @@ describe("a despesa do documento (puro)", () => {
 
   it("o valor só nos tipos de despesa; a conta só se já era deste veículo", () => {
     const doVeiculo = new Set(["cp1"]);
-    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "cp1" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: "cp1" });
-    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "de-outro" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: null });
-    expect(extrasDoDocumento("CNH_MOTORISTA", { valor: "500" }, doVeiculo)).toEqual({ valor: null, contaPagarId: null });
+    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "cp1" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: "cp1", dataInicioValidade: null });
+    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "de-outro" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: null, dataInicioValidade: null });
+    expect(extrasDoDocumento("CNH_MOTORISTA", { valor: "500" }, doVeiculo)).toEqual({ valor: null, contaPagarId: null, dataInicioValidade: null });
   });
 
   it("a conta acompanha o documento só enquanto ninguém pagou nem cancelou", () => {

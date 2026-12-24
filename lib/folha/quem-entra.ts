@@ -4,9 +4,9 @@
  *
  *  - quem foi admitido DEPOIS do mês não entra (sem data de admissão, entra);
  *  - quem está ativo entra;
- *  - quem foi demitido depois do fim do mês trabalhou o mês inteiro: entra, mesmo já inativo hoje.
- *
- * Demitido durante o próprio mês fica fora, como sempre foi: o acerto dele é a rescisão (D-42).
+ *  - quem foi demitido depois do fim do mês trabalhou o mês inteiro: entra, mesmo já inativo hoje;
+ *  - quem foi demitido durante o mês entra, com a marca "demitido neste mês" e a hora extra lançada antes (D-42). Em
+ *    Lançar no financeiro ele vem desmarcado, porque o acerto é pago na rescisão.
  */
 type Pessoa = { ativo: boolean; dataAdmissao: Date | null; dataDemissao: Date | null };
 
@@ -16,13 +16,20 @@ export function mesSeguinte(competencia: string): Date {
   return new Date(Date.UTC(ano, mes, 1));
 }
 
+const inicioDoMes = (competencia: string) => new Date(`${competencia}-01T00:00:00Z`);
+
+export const DEMITIDO_NO_MES = "demitido neste mês";
+/** Demitido durante o mês da folha. Quem foi readmitido volta sem a data da demissão */
+export const demitidoNoMes = (p: { ativo: boolean; dataDemissao: Date | null }, competencia: string) =>
+  !p.ativo && !!p.dataDemissao && p.dataDemissao >= inicioDoMes(competencia) && p.dataDemissao < mesSeguinte(competencia);
+
 /** O filtro do Prisma (Tecnico). Quem usa junta o empresaId */
 export function quemEntraNaFolha(competencia: string) {
   const depois = mesSeguinte(competencia);
   return {
     AND: [
       { OR: [{ dataAdmissao: null }, { dataAdmissao: { lt: depois } }] },
-      { OR: [{ ativo: true }, { dataDemissao: { gte: depois } }] },
+      { OR: [{ ativo: true }, { dataDemissao: { gte: inicioDoMes(competencia) } }] },
     ],
   };
 }
@@ -31,6 +38,6 @@ export function quemEntraNaFolha(competencia: string) {
 export function motivoForaDaFolha(p: Pessoa, competencia: string): string | null {
   const depois = mesSeguinte(competencia);
   if (p.dataAdmissao && p.dataAdmissao >= depois) return "A admissão é depois deste mês: não entra na folha dele.";
-  if (!p.ativo && !(p.dataDemissao && p.dataDemissao >= depois)) return "Colaborador inativo não entra na folha deste mês. Reative para lançar.";
+  if (!p.ativo && !(p.dataDemissao && p.dataDemissao >= inicioDoMes(competencia))) return "Colaborador inativo não entra na folha deste mês. Reative para lançar.";
   return null;
 }

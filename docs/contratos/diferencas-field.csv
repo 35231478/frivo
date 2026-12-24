@@ -1,0 +1,50 @@
+﻿número,tela,onde,como é no Field,como está no Frivo,peso,situação
+1,"Contratos, lista",Coluna Nome,"Identificador e Nome em colunas separadas (""nome"" é o apelido do contrato)",Só o número e o cliente; quem tem três contratos do mesmo cliente não os distingue,muda o trabalho,"pronto na branch claude/field-contratos-2, com SQL só aditivo"
+2,"Contratos, lista",Filtro rápido Data de término,"Data de início e Data de término, lado a lado",Só Data de início; o término só pelos prontos Vencido e Próximos do término,muda o trabalho,pronto na branch claude/field-contratos
+3,"Contratos, lista",Colunas,"Identificador, Nome, Situação, Cliente e Ações","As mesmas e mais datas de início e término, próximo vencimento e valor",detalhe,fica como está: o dinheiro segue o Conta Azul
+4,"Contratos, lista",Abas Tabela e Grade,A lista também abre em cartões grandes,Tabela no computador e cartões no celular,detalhe,fica como está: não muda o que se vê
+5,"Contratos, lista",Logo do cliente,Logo ao lado do nome,A logo do cliente ou as iniciais ao lado do nome,detalhe,igual
+6,"Contratos, lista",Atualizar,Botão que recarrega a lista,A lista já abre com os dados do momento,detalhe,fica como está
+7,"Contratos, lista",Paginação,"25 por página, ""Mostrando 1 até 25 de 51 itens""","50 por página, com o total; dá para escolher 25 ou 100",detalhe,fica como está
+8,"Contratos, Mais filtros",Filtros fixados,"Situação, Cliente, Data de início e Data de término fixos no alto; os outros se fixam no alfinete","Todos na gaveta Filtros, com a estrela para marcar os preferidos",detalhe,fica como está: mesmo padrão das outras listas do Frivo
+9,"Contratos, Mais filtros",Nome,Filtra pelo nome do contrato,Não tem nome do contrato,muda o trabalho,"pronto na branch claude/field-contratos-2, com SQL só aditivo: entra na Pesquisa"
+10,"Contratos, Mais filtros",Descrição,Filtra pelo texto da descrição,A Pesquisa olha o número e o cliente,incomoda,"pronto na branch claude/field-contratos-2, com SQL só aditivo: entra na Pesquisa"
+11,"Contratos, Mais filtros",Resultados,"""Resultados: 51 contratos"" no pé da gaveta, antes de fechar",A lista atrás já muda e mostra o total,detalhe,fica como está
+12,"Contratos, Mais filtros",Filtros de dinheiro,Não tem,"Serviço, forma de pagamento, conta, valor, reajuste e aniversário",detalhe,fica como está: a mais que o Field e ajuda
+13,"Contrato, topo",Atualizado em,Data e hora da última mudança ao lado do nome,"Só Cadastrado em, sem a hora",incomoda,pronto na branch claude/field-contratos: fica logo depois de Cadastrado em
+14,"Contrato, topo",Título,"""Contrato"" e o nome",Contrato e o número,incomoda,"pronto na branch claude/field-contratos-2, com SQL só aditivo"
+15,"Contrato, topo","Botões Cancelar, Pausar e Duplicar",Os três no alto,"Pausar no alto; Duplicar, Encerrar e Cancelar em Outras ações",detalhe,fica por decisão do Edione: a posição dos botões do topo não muda agora
+16,"Contrato, topo",Abas,Oito abas,"Uma página só, com o bloco Atendimento",detalhe,"fica por decisão do Edione: uma página, como no Conta Azul; a ordem das partes passou a ser a das abas do Field"
+17,"Contrato, Acompanhamento",Números,Cada número tem um botão que abre a lista daquelas OS,Só o número; para saber quais eram era preciso procurar,muda o trabalho,pronto na branch claude/field-contratos
+18,"Contrato, Acompanhamento",Prazos,"Cinco situações: Dentro do prazo, Em risco, Violado, Concluído no prazo e Concluído com violação",Três; Violado somava a OS atrasada de hoje com a que já terminou,muda o trabalho,pronto na branch claude/field-contratos
+19,"Contrato, Acompanhamento",Progresso geral,Medidor com o percentual de atividades concluídas,Tinha visitas cumpridas e vigência juntas; faltava o nome Progresso geral,detalhe,pronto na branch claude/field-contratos: barra com o percentual; a vigência fica a mais
+20,"Contrato, Acompanhamento",Totais,"Total de atividades e Atividades concluídas, Total de ocorrências e Ocorrências concluídas, em separado","Um texto só (""4 de 12"")",incomoda,pronto na branch claude/field-contratos
+21,"Contrato, Geral",Nome,"Obrigatório, até 50 letras",Não tem,muda o trabalho,"pronto na branch claude/field-contratos-2, com SQL só aditivo: opcional, para não travar os contratos que já existem"
+22,"Contrato, Geral",Replicar descrição nas ordens de serviço,Chave: a descrição do contrato vai para as OS que ele gera,Não tem; o técnico não vê o que foi combinado,muda o trabalho,"pronto na branch claude/field-contratos-2, com SQL só aditivo: nasce desligada"
+23,"Contrato, Geral",Descrição,Até 3000 letras,Até 1000 letras (é o texto que vai para a nota),detalhe,pergunta ao Edione
+24,"Contrato, Geral",Identificador,Travado depois de salvo,Pode ser editado,detalhe,"fica como está: numeração por contrato, como no Conta Azul"
+25,"Contrato, Geral",Localizações,Endereço com botão de mapa,Endereço sem o mapa,incomoda,pronto na branch claude/field-contratos
+26,"Contrato, Atividades e vínculos",Atividade sem equipamento,"A atividade que se repete pode ficar só no contrato, sem equipamento nenhum","O que se repete vem do plano de manutenção, que pede equipamento",muda o trabalho,pergunta ao Edione: muda o modelo do plano de manutenção
+27,"Contrato, Atividades e vínculos",Vínculos,Locais e equipamentos ligados a cada atividade,"No plano de manutenção, com ART e responsável técnico",detalhe,fica como está: o PMOC do Frivo é mais completo
+28,"Contrato, Prazos",Aviso,Diz que mudar o prazo vale só para as OS geradas dali em diante,"A regra já era essa para a OS aberta; a tela não dizia",incomoda,pronto na branch claude/field-contratos
+29,"Contrato, Prazos",Solução em até,Um prazo por atividade do contrato,"Um prazo por prioridade do chamado, para comparecer e para resolver",muda o trabalho,pergunta ao Edione: trocar ou manter por prioridade
+30,"Contrato, Prazos",Adicionar acordo,"Botão que liga um acordo de prazo a cada atividade","Tabela por contrato, com horário comercial",detalhe,"pergunta ao Edione, junto com a de cima"
+31,"Contrato, Cronograma",Edição,Muda e reagenda dentro do contrato,Só leitura; era preciso abrir o plano,muda o trabalho,"pronto na branch claude/field-contratos: a mesma peça do plano, com a mesma permissão"
+32,"Contrato, Cronograma",Reagendar atividades e aviso,Botão no alto e aviso de que mudar o cronograma não mexe no que já está agendado,Só no plano,muda o trabalho,"pronto na branch claude/field-contratos: com a prévia do que será criado, movido ou cancelado"
+33,"Contrato, Cronograma",Lista das atividades geradas,Só na aba Agendamentos,"A mesma lista aparecia duas vezes, em Previstas e em Atividades geradas",incomoda,"pronto na branch claude/field-contratos: uma lista só, em Agendamentos"
+34,"Contrato, Cronograma",Termina em,Data final por atividade,Todas terminam com o plano,incomoda,pergunta ao Edione: pede coluna nova no cronograma
+35,"Contrato, Cronograma",Frequência,"Escolhe a frequência (no print, Mensal) e o intervalo (A cada 2 meses)","Só em meses, com o intervalo; semana e dia não há",incomoda,pergunta ao Edione: semanal muda a conta das visitas do PMOC
+36,"Contrato, Agendamentos",Data de agendamento,Dia e hora,"Só o dia, e o previsto da OS em vez do da visita",muda o trabalho,pronto na branch claude/field-contratos
+37,"Contrato, Agendamentos",Responsável,Coluna com o colaborador,Não mostrava; a OS sem técnico passava despercebida,muda o trabalho,pronto na branch claude/field-contratos
+38,"Contrato, Agendamentos",Filtro Situação,No alto da lista,Não tinha,muda o trabalho,pronto na branch claude/field-contratos
+39,"Contrato, Agendamentos",Agrupamento,"Por atividade, com a contagem, abre e fecha",Lista corrida,incomoda,"pronto na branch claude/field-contratos: por plano; com mais de 3 planos, nasce fechado"
+40,"Contrato, Agendamentos",Ordem,Da primeira para a última,Da última para a primeira,incomoda,pronto na branch claude/field-contratos
+41,"Contrato, Agendamentos",Nome da parte,Agendamentos,Previstas,detalhe,pronto na branch claude/field-contratos
+42,"Contrato, Ocorrências",Filtro Tipo de OS,No alto da lista,Não tinha,muda o trabalho,pronto na branch claude/field-contratos: e mais Situação e Prazo
+43,"Contrato, Ocorrências",Paginação,25 por página,"A lista inteira de uma vez, até 300",incomoda,"pronto na branch claude/field-contratos: 25 por vez, com Mostrar mais"
+44,"Contrato, Ocorrências",Situação do prazo,Não mostra,"Mostra, com o local",detalhe,fica como está: a mais que o Field e ajuda
+45,"Contrato, Ocorrências",No celular,Não se aplica,"A tabela saía cortada à direita, sem o prazo",incomoda,pronto na branch claude/field-contratos: cartões
+46,"Contrato, Anexos",Arquivos,Aba com os arquivos,"Bloco Anexos, com categoria",detalhe,igual
+47,Atividades recorrentes,A tela,"Lista das recorrências: situação, cliente, colaborador, tipo de OS e o texto da repetição","A lista do PMOC: cliente, local, equipamentos, situação, cumprido e OS atrasadas",detalhe,fica como está: não se cria uma segunda tela para a mesma coisa
+48,Atividades recorrentes,Recorrência sem contrato,Botão Nova recorrência na própria lista,Só com plano de manutenção e equipamento,muda o trabalho,"pergunta ao Edione, junto com a atividade sem equipamento"
+49,Atividades recorrentes,Exportar Excel,Exporta a lista,A lista do PMOC não exporta,detalhe,"a fazer: é da tela do PMOC, fora destes dois PRs"
