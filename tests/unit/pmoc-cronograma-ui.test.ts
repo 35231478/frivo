@@ -564,7 +564,7 @@ describe("editor do PMOC e OS", () => {
     const abas = () => $$("[role=tab]").map((b) => [texto(b).replace(/\s*\d+$/, ""), (b as HTMLButtonElement).disabled]);
     expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", true], ["Ambientes", true], ["Cronograma", true], ["Ocorrências", true], ["Histórico", true]]); // plano novo: salvar primeiro
     await abrirEditor({ inicial: plano() });
-    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", false], ["Ambientes", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
+    expect(abas()).toEqual([["Acompanhamento", false], ["Identificação", false], ["Equipamentos AVAC", false], ["Ambientes", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
     expect($$("[data-aba-futura]")).toEqual([]);
     await clicar($("[role=tab][data-aba='cronograma']"));
     expect($("[data-cronograma]")).toBeTruthy();
