@@ -9,6 +9,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { PAGAMENTO_ESCRITORIO, type StatusDespesa } from "@/lib/tecnico/despesas";
 import { SEM_COMPROVANTE } from "@/lib/execucao/despesa-escritorio";
 import type { DespesaEscritorio } from "@/lib/execucao/despesas";
+import { textoLitros } from "@/lib/execucao/veiculo-despesa";
 import { AdicionarDespesa, type AtividadeDaDespesa } from "@/components/os/ficha/adicionar-despesa";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -113,7 +114,7 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
         {lista.map((d) => (
           <li key={d.id} className="py-2 flex flex-wrap items-center gap-2 text-sm" data-despesa-os={d.status}>
             <span className="font-medium text-ink">{d.categoriaNome}</span>
-            <span className="text-ink-muted">{d.colaborador} · {d.data.split("-").reverse().join("/")} · {PAGAMENTO_ESCRITORIO[d.pagamento]}</span>
+            <span className="text-ink-muted">{d.colaborador} · {d.data.split("-").reverse().join("/")} · {PAGAMENTO_ESCRITORIO[d.pagamento]}{d.litros != null ? ` · ${textoLitros(d.litros)}` : ""}{d.veiculo ? ` · ${d.veiculo.placa}` : ""}</span>
             <StatusPill tom={TOM[d.status]} tamanho="sm">{ROTULO[d.status]}</StatusPill>
             {d.temFoto === false && <span className="rounded-full border border-surface-border bg-surface-page px-2 py-0.5 text-xs text-ink-muted" data-sem-comprovante>{SEM_COMPROVANTE}</span>}
             <span className="ml-auto font-semibold text-ink tabular-nums">{formatarMoeda(d.valor)}</span>
