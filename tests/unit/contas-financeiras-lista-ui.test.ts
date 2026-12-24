@@ -228,6 +228,12 @@ describe("A lista de contas financeiras", () => {
     expect(txt(celula("caixa", "banco"))).toBe("Sem banco");
   });
 
+  it("o Caixinha não tem Importar (não há banco nem extrato); as outras têm, e ele também se já importou um", async () => {
+    await montar([ITAU, CAIXA, { ...CAIXA, id: "antigo", conciliacao: { pendencias: 0 } }]);
+    const tem = (id: string) => !!$(`[data-importar-extrato="${id}"]`);
+    expect(["itau", "caixa", "antigo"].map(tem)).toEqual([true, false, true]);
+  });
+
   it("Editar e Excluir escritos na linha, como no Conta Azul, com o nome da conta no rótulo; o Editar abre a gaveta, não a página", async () => {
     await montar([ITAU, PRINCIPAL]);
     const acoes = celula("itau", "acoes")!;
