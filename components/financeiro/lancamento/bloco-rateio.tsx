@@ -105,7 +105,7 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
           return (
             <div key={i} className={cn("grid grid-cols-2 gap-2 items-center rounded-lg border border-surface-border p-2", !compacto && "lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto] lg:border-0 lg:p-0")} data-linha-rateio={i}>
               <div className={cn("col-span-2", !compacto && "lg:col-span-1")}>
-                <SeletorCategoria tipo={tipoCategoria} itens={itensDaLinha(i)} valor={l.categoriaId} placeholder="Selecione…"
+                <SeletorCategoria tipo={tipoCategoria} itens={itensDaLinha(i)} valor={l.categoriaId} placeholder=""
                   onChange={(v) => mudar(i, { ...l, categoriaId: v })} />
               </div>
               <InputDinheiro valor={l.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor da linha ${i + 1}`} data-valor-rateio={i} />
@@ -115,7 +115,7 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
                   ? <button type="button" onClick={() => setCentrosDe(i)} className="w-full text-left text-sm px-3 py-2 rounded-lg border border-surface-border bg-surface-alt/40 text-ink hover:border-primary-300" data-centros-linha={i}>
                       {rotuloCentros(l.centros.length)}
                     </button>
-                  : <SeletorCadastro entidade="centros-custo" valor={unico ?? ""} vazio="Opcional" onChange={(v) => mudar(i, comCentroUnico(l, v || null))} />}
+                  : <SeletorCadastro entidade="centros-custo" valor={unico ?? ""} vazio="" onChange={(v) => mudar(i, comCentroUnico(l, v || null))} />}
               </div>
               <div className={cn("col-span-2 flex items-center justify-end gap-1", !compacto && "lg:col-span-1")}>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setCentrosDe(i)} disabled={!(l.valor > 0)}
@@ -175,7 +175,7 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_130px_100px_auto] gap-2 items-center" data-centro-rateio={i}>
                 {/* No celular o centro vai sozinho na linha (com 130px + 100px ao lado ele sumia); valor, % e o [x] embaixo */}
                 <div className="col-span-3 sm:col-span-1 min-w-0">
-                  <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="Selecione…" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
+                  <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
                 </div>
                 <InputDinheiro valor={c.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor do centro ${i + 1}`} data-valor-centro={i} />
                 <InputPercentual valor={percentualDoValor(c.valor, linha.valor)} onChange={(p) => mudarPct(i, p)} rotulo={`Percentual do centro ${i + 1}`} data-pct-centro={String(i)} />
