@@ -158,7 +158,7 @@ describe.skipIf(!URL_PG)("leitura direta: o mesmo do select do Prisma", () => {
     for (let i = 0; i < depois.visiveis.length; i += 10) await marcarLinhas("e1", depois.visiveis.slice(i, i + 10), depois.filtros, p);
     expect(depois.visiveis).toEqual(todas.visiveis);
     // O filtro que depende da marca não espera a página
-    for (const sp of [{ categoria: "ld-cat-1" }, { centro: "ld-cc-1" }, { conciliacao: "CONCILIADO" }]) expect(await ler(sp, true)).toEqual(await ler(sp, false));
+    for (const sp of [{ categoria: "ld-cat-1" }, { centro: "ld-cc-1" }, { conciliacao: "CONCILIADO" }] as Record<string, string>[]) expect(await ler(sp, true)).toEqual(await ler(sp, false));
   });
 
   it("o rateio com os centros, na ordem da tela", async () => {
