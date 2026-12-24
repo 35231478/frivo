@@ -9,9 +9,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AL | 42 | `claude/soma-al` | `d17fff2ff` | #2234 |
 | AM | 31 | `claude/soma-am` | `67f770383` | #2234 |
 | AN | 22 | `claude/soma-an` | `c2d9edb66` | #2234 |
-| AO | 7 | `claude/soma-ao` | `94e902fca` | #2235 |
-| AP | 21 | `claude/soma-ap` | `9837ea1ec` | #2235 |
-| AQ | 13 | `claude/soma-aq` | `be8a6bcc4` | #2235 |
+| AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235 |
+| AP | 21 | `claude/soma-ap` | `80da4579b` | #2235 |
+| AQ | 13 | `claude/soma-aq` | `547d95605` | #2235 |
 | AR | 28 | `claude/soma-ar` | a ponta do ramo | sem PR ainda |
 
 - **#2234 (AL + AM + AN):** ramo `claude/pacote-fila-24-12-an`, base `master`.
@@ -21,14 +21,13 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AL + AM + AN (#2234)
 
-- **Passou:** partes 1 a 4 de 8 da suíte, 1.451 arquivos. Três caíram por causa do próprio teste, já corrigidos.
-- **AM, em outra nuvem:** tipos do projeto inteiro, build, telas em 1440 e 390, os 1.769 arquivos sem banco e as partes 1 a 3 de 12 com banco.
-- **AL, em outra nuvem:** partes 1 a 11 de 12 com banco e cerca de cinco sextos dos tipos.
-- **Falta:** a CI do PR, com a suíte inteira. O AN não tem fechamento de quem testa.
+- **Passou na CI, na ponta `c2d9edb66`:** suíte inteira (8 de 8 partes), tipos e build.
+- **AM, em outra nuvem:** tipos do projeto inteiro, build e telas em 1440 e 390.
+- **Falta:** o robô da CI. O AN não tem fechamento de quem testa.
 
 ### AO + AP + AQ (#2235)
 
-- **Passou:** tipos do código na ponta `f151c1aed` e os testes ligados a cada conflito e a cada correção.
+- **Passou:** tipos do código depois dos consertos de permissão, sem erro, e os testes ligados a cada conflito e a cada correção.
 - **AO, orçamentos:** roteiro clicado em 1440 e 390, com o mesmo total no link, no PDF, na OS, na venda, na obra e na fatura. O roteiro incluía os dois commits que ficaram de fora.
 - **AO, PMOC:** tipos do projeto, partes 1 a 5 de 12 com banco e 1 a 7 de 12 sem banco.
 - **AP, em outra nuvem:** build, telas em 1440 e 390, 8 de 16 partes sem banco e 8 de 30 com banco.
