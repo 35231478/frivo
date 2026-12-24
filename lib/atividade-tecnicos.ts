@@ -164,9 +164,13 @@ export function tecnicosAoCriar(r: { responsavel: string | null; outros: string[
   };
 }
 
-/** O aviso a quem entrou na atividade criada com `tecnicosAoCriar` (como em `gravarTecnicos`: os adicionais) */
-export function avisarTecnicosDaNova(atividadeId: string, r: { outros: string[] }) {
-  if (r.outros.length) agendarPush(() => notificarAtribuicao(atividadeId, r.outros));
+/**
+ * "Nova OS para você" da atividade criada com `tecnicosAoCriar`: todos são novos nela, o RESPONSÁVEL primeiro.
+ * `autor`: o colaborador que abriu a OS no app não recebe aviso do que ele mesmo criou.
+ */
+export function avisarTecnicosDaNova(atividadeId: string, r: { responsavel: string | null; outros: string[]; autor?: string }) {
+  const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && t !== r.autor);
+  if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
 }
 
 /**

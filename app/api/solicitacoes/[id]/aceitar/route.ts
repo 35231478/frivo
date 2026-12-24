@@ -8,7 +8,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { MSG_SOLICITACAO_TRATADA, SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
-import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
+import { ErroTecnicos, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { instanteBR } from "@/lib/fuso";
 import { reclassificacao } from "@/lib/portal/chamado-urgencia";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
@@ -111,11 +111,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (r.count === 0) return false;
     const atividade = await tx.atividadeOs.create({
       data: {
-        empresaId, ordemServicoId: id, tecnicoId: tecnicos.responsavel, veiculoId, dataAgendada: quando, duracaoMin: d.duracaoMin ?? null, status: "AGENDADA", tipoOsId,
+        empresaId, ordemServicoId: id, ...tecnicosAoCriar(tecnicos), veiculoId, dataAgendada: quando, duracaoMin: d.duracaoMin ?? null, status: "AGENDADA", tipoOsId,
         titulo: `Atendimento do chamado ${os.chamadoNumero ?? os.numero}`,
       },
     });
-    await gravarTecnicos(tx, atividade.id, tecnicos);
+    avisarTecnicosDaNova(atividade.id, tecnicos);
     // Contrato e prioridade ficaram definidos: fixa os limites do prazo de atendimento, contados
     // desde a hora em que o cliente abriu o chamado
     await fixarLimitesDaOs(tx, id);

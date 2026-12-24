@@ -49,7 +49,8 @@ export interface ExecucaoPreparada {
   duracaoMin: number | null;
   observacao?: string | null;
   classificacaoId?: string | null;
-  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
+  /** `autor`: o colaborador que abre a OS para ele mesmo, no app (não recebe "Nova OS para você") */
+  tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> & { autor?: string };
   veiculoId: string | null;
 }
 
