@@ -104,6 +104,10 @@ describe.skipIf(!URL_PG)("a cobrança pergunta ao banco antes de sair (PostgreSQ
     expect(await motivo()).toBeNull();
     await prisma.integracaoInter.updateMany({ data: { ultimoErro: "fora do ar" } });
     expect(await motivo()).toBe(srv.MSG_ESPERA_BANCO);
+    // Quem não tem para onde mandar continua com o motivo dele
+    await prisma.cliente.update({ where: { id: "k1" }, data: { emailReceberLembretes: false } });
+    expect(await motivo()).toBe("O cliente não recebe lembretes por e-mail");
+    await prisma.cliente.update({ where: { id: "k1" }, data: { emailReceberLembretes: true } });
     await prisma.integracaoInter.updateMany({ data: { ultimoErro: null } });
   });
 

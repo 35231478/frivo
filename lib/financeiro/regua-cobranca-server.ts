@@ -123,7 +123,7 @@ const etapaNaPrevia = (d: { etapa: number } | { motivo: string; etapa?: number }
 /** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada): o e-mail e, se ligado, o WhatsApp */
 export async function previaDoDia(empresaId: string, agora = new Date()): Promise<ItemPrevia[]> {
   const cfg = await configRegua(empresaId), semResposta = await bancosSemResposta(empresaId);
-  const esperaBanco = (c: { boletoStatus: string | null; boletoBanco: string | null }) => c.boletoStatus === "EMITIDO" && semResposta(c.boletoBanco);
+  const esperaBanco = (c: { boletoStatus: string | null; boletoBanco: string | null }) => (c.boletoStatus === "EMITIDO" && semResposta(c.boletoBanco) ? MSG_ESPERA_BANCO : null);
   const itens: ItemPrevia[] = [];
   const base = (c: Awaited<ReturnType<typeof candidatas>>[number]["conta"], etapa: number, canal: CanalRegua) => ({
     contaId: c.id, numero: c.numero, descricao: c.descricao, cliente: c.cliente.nomeFantasia || c.cliente.nome,
@@ -136,9 +136,9 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
     itens.push({
       ...base(c, etapa, "EMAIL"), para,
       // A prévia mostra o que sairia; com o e-mail da régua desligado, diz por que não sai (o WhatsApp liga à parte)
-      motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao) : esperaBanco(c) ? MSG_ESPERA_BANCO
+      motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao)
         : !cfg.ativa ? MSG_REGUA.emailDesligado
-        : !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
+        : !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? esperaBanco(c) : "Sem e-mail de cobrança no cliente",
     });
   }
   if (cfg.whatsapp.ativo) {
@@ -150,7 +150,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
       const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
       itens.push({
         ...base(c, etapa, "WHATSAPP"), para,
-        motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao) : esperaBanco(c) ? MSG_ESPERA_BANCO : typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
+        motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao) : typeof modelo === "string" ? modelo : para.length ? esperaBanco(c) : MSG_SEM_WHATSAPP,
       });
     }
   }
