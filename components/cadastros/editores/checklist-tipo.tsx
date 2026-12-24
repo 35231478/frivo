@@ -174,13 +174,12 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       {barra}
       {modeloAtual && modeloAtual.id && !modeloAtual.ativo && (
         <p className="text-xs rounded-lg px-3 py-2 bg-surface-linha text-ink-muted" data-modelo-inativo>
-          Modelo inativo: não vale para as próximas OS. As OS que já começaram com ele seguem com ele.
+          Modelo inativo: não vale para as próximas OS.
         </p>
       )}
-      <p className="text-xs text-ink-muted">
-        Cada equipamento deste tipo responde estes itens na OS: <strong>OK</strong>, <strong>Atenção</strong> ou <strong>Não se aplica</strong> —
-        ou, nos itens de <strong>medição</strong>, o número com a unidade. Com a <strong>faixa esperada</strong>, o app alerta quando a medição sai dela (não bloqueia).
-        Para concluir a OS, todos precisam de resposta (com foto/observação quando o item pede; “Atenção” sempre pede foto e observação).
+      <p className="text-xs text-ink-muted flex items-center gap-1">
+        Os itens que cada equipamento deste tipo responde na OS.
+        <Dica rotulo="Checklist do equipamento" lado="direita" texto="A resposta é OK, Atenção ou Não se aplica; na medição, o número com a unidade. Fora da faixa esperada, o app só alerta. A OS conclui com todos respondidos. Atenção pede foto e observação." />
       </p>
 
       {itens.length === 0 && (
@@ -255,7 +254,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
                 </span>
               )}
               {!!it.id && !!it.respostas && it.tipoOriginal !== it.tipoResposta && (
-                <span className="text-atencao-texto" data-aviso-troca-tipo>Mudar o tipo cria um item novo; as respostas antigas ficam no histórico.</span>
+                <span className="text-atencao-texto" data-aviso-troca-tipo>Mudar o tipo cria um item novo. O histórico fica.</span>
               )}
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input type="checkbox" checked={it.pedirFoto} disabled={!podeEditar} onChange={(e) => editar(i, { pedirFoto: e.target.checked })} className="accent-primary-600" name={`foto-${i + 1}`} />
@@ -286,7 +285,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
           </div>
         </div>
       )}
-      <p className="text-[11px] text-ink-subtle">Item removido sai das próximas OS; respostas antigas ficam no histórico.</p>
+      <p className="text-[11px] text-ink-subtle">Item removido sai das próximas OS. O histórico fica.</p>
       <datalist id="unidades-medicao">{UNIDADES_SUGERIDAS.map((u) => <option key={u} value={u} />)}</datalist>
       {faixas && <ModalFaixas itens={itens} onFechar={() => setFaixas(false)} onAplicar={(l) => { mudar(() => l); setFaixas(false); setMsg({ tipo: "ok", texto: "Faixas aplicadas. Confira e salve o checklist." }); }} />}
       {modal}
@@ -434,7 +433,7 @@ function ModalModelo({ tipoId, chaveEnum, tiposOs, modelo, temGeral, modelos, on
             ))}
           </div>
           </FormField>
-          <p className="text-xs text-ink-muted">Os tipos de OS que não estão em nenhum modelo usam o {NOME_GERAL}.</p>
+          <p className="text-xs text-ink-muted">Tipo de OS sem modelo usa o {NOME_GERAL}.</p>
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {modelo?.id ? (
@@ -485,7 +484,7 @@ function ModalFaixas({ itens, onFechar, onAplicar }: { itens: ItemTela[]; onFech
           </div>
         </div>
         {r.mudancas.length === 0
-          ? <p className="text-sm text-ink-muted" data-sem-mudancas>Nada a mudar: as medições reconhecidas já estão com a faixa sugerida.</p>
+          ? <p className="text-sm text-ink-muted" data-sem-mudancas>As medições já estão com a faixa sugerida.</p>
           : <TabelaMudancas mudancas={r.mudancas} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>

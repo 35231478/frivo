@@ -125,7 +125,7 @@ function EscolherPlanilha({ familia, atual, onEscolher }: { familia: EntidadeImp
           </button>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. Cada planilha se liga ao cliente pelo CNPJ/CPF ou pelo nome.</p>
+      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. O CNPJ, o CPF ou o nome liga cada uma ao cliente.</p>
     </section>
   );
 }
@@ -271,7 +271,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         </p>
         {def.soCadastra ? <p className="text-xs text-ink-muted" data-so-cadastra>{def.soCadastra}</p> : (
           <p className="text-xs text-ink-muted">
-            {def.plural[0].toUpperCase() + def.plural.slice(1)} existentes (mesmo <strong>{def.chaveDescricao}</strong>) são <strong>{def.feminino ? "atualizadas" : "atualizados"}</strong>; células vazias não apagam dados. Nenhum registro é excluído.
+            {def.plural[0].toUpperCase() + def.plural.slice(1)} existentes (mesmo <strong>{def.chaveDescricao}</strong>) são <strong>{def.feminino ? "atualizadas" : "atualizados"}</strong>. Célula vazia não apaga dado e nada é excluído.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -312,10 +312,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           </div>
           {aceitaXml ? (
             <p className="text-xs text-ink-muted flex items-center gap-1" data-dica-xml>
-              Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
-              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
+              Até 500 notas e 5 MB juntos.
+              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Nada é salvo antes da confirmação. Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
             </p>
-          ) : <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
+          ) : <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV, até 5 MB e 5.000 linhas. Com erro, nada entra.</p>}
           {xmlRecusados.length > 0 && (
             <div className="text-xs space-y-1" data-xml-recusados>
               <p className="font-medium text-atencao-texto">{xmlRecusados.length === 1 ? "1 arquivo ficou de fora:" : `${xmlRecusados.length} arquivos ficaram de fora:`}</p>
@@ -374,7 +374,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </div>
             )}
             {!podeAtualizar && (
-              <p className="text-xs text-atencao-texto">Sem permissão para editar {def.plural}: a linha de quem já existe é erro. Retire-a da planilha para importar o resto.</p>
+              <p className="text-xs text-atencao-texto">Sem permissão para editar {def.plural}: tire da planilha as linhas de quem já existe.</p>
             )}
             {def.avisoPrevia && <p className="text-xs text-ink-muted" data-aviso-previa>{def.avisoPrevia}</p>}
             {analise.colunasIgnoradas.length > 0 && (
@@ -494,7 +494,7 @@ export function LigarColunas({ colunas, ligar, ocupado, onAplicar, onCancelar }:
         <Dica rotulo="Ligar colunas" lado="direita" texto="Para a planilha exportada de outro sistema: diga em qual coluna dela está cada informação. Não é preciso renomear nada na planilha." />
       </h2>
       {ligar.faltando.length > 0 && (
-        <p className="text-sm text-atencao-texto">A planilha não tem {ligar.faltando.length > 1 ? "as colunas" : "a coluna"} {ligar.faltando.map((t, i) => <span key={t}>{i > 0 && ", "}<strong>{nomeDaColuna(t)}</strong></span>)} com esse nome. Escolha de qual coluna dela vem cada informação.</p>
+        <p className="text-sm text-atencao-texto">A planilha não tem {ligar.faltando.length > 1 ? "as colunas" : "a coluna"} {ligar.faltando.map((t, i) => <span key={t}>{i > 0 && ", "}<strong>{nomeDaColuna(t)}</strong></span>)} com esse nome. Escolha a coluna de cada informação.</p>
       )}
       <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
         {colunas.filter((c) => c.chave !== "id_sistema" || ligar.cabecalho.includes(valores[c.chave] ?? "")).map((c) => (

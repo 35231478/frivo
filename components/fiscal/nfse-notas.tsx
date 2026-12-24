@@ -472,8 +472,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             {previa.ambiente === "HOMOLOGACAO"
-              ? <span><strong>{previa.ambienteLabel}</strong>: a nota vai para o ambiente de testes do PlugNotas e não tem valor fiscal.</span>
-              : <span><strong>{previa.ambienteLabel}</strong>: a nota vale de verdade.</span>}
+              ? <span><strong>{previa.ambienteLabel}</strong>: nota de teste, sem valor fiscal.</span>
+              : <span><strong>{previa.ambienteLabel}</strong>: nota com valor fiscal.</span>}
           </p>
 
           {previa.pendencias.length > 0 && (
@@ -505,10 +505,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
 
           {n > 1 && (
             <p className="text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-varias-notas>
-              Vão sair <strong>{n} notas</strong>, uma por código de serviço: a prefeitura não aceita códigos diferentes (nem regras de ISS diferentes) na mesma nota.
+              Vão sair <strong>{n} notas</strong>, uma por código de serviço e regra de ISS, como a prefeitura exige.
             </p>
           )}
-          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Nada a emitir: os serviços desta medição já estão em notas.</p>}
+          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Os serviços desta medição já estão em notas.</p>}
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
             <div className="space-y-4 min-w-0">
@@ -538,7 +538,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     <div className="sm:col-span-2 lg:col-span-4" data-emails-nota>
                       <span className="block text-xs text-ink-muted mb-1">E-mails que recebem o PDF e o XML</span>
                       {somenteVer ? <p className="text-sm text-ink">{emails.join(", ") || "—"}</p> : <EmailsInput value={emails} onChange={setEmails} placeholder="email@cliente.com" />}
-                      <p className="text-xs text-ink-muted mt-1">Pelo “Enviar por e-mail” da nota autorizada. À prefeitura vai só o “E-mail na nota”.</p>
+                      <p className="text-xs text-ink-muted mt-1">Recebem em “Enviar por e-mail”, com a nota autorizada. À prefeitura vai só o “E-mail na nota”.</p>
                     </div>
                   </div>
                 </BlocoNota>
