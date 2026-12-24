@@ -4,6 +4,8 @@
  * também quando a conta nova é renegociada de novo. As canceladas e excluídas não contam.
  */
 import { prisma } from "@/lib/prisma";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerSituacoes, type ContaSituacao } from "@/lib/financeiro/vendas-leitura";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -12,17 +14,6 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { repartir, type ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
 const cent = (v: number) => Math.round(v * 100);
-
-export const SITUACAO_DA_CONTA = {
-  id: true, valor: true, valorRecebido: true, valorPerda: true, status: true, dataVencimento: true, renegociadaEmId: true,
-  medicaoId: true, lancamento: { select: { medicaoId: true } },
-  recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
-} as const;
-export type ContaSituacao = {
-  id: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown; status: string; dataVencimento: Date | null; renegociadaEmId: string | null;
-  medicaoId: string | null; lancamento: { medicaoId: string | null } | null;
-  recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[];
-};
 
 /** O recebido, o em aberto, o vencido e a perda de uma conta (centavos; as mesmas regras da Relação de contas) */
 function situacaoDaConta(c: ContaSituacao, hoje: string) {
@@ -51,8 +42,8 @@ export async function situacoesDasVendas(empresaId: string, contas: ContaSituaca
     for (const id of lancamentos) parcelasDe.set(id, []);
     const buscar = [...new Set(nivel.flatMap((c) => (c.status === "RENEGOCIADO" && c.renegociadaEmId && !novas.has(c.renegociadaEmId) ? [c.renegociadaEmId] : [])))];
     const [parcelas, lidas] = await Promise.all([
-      lancamentos.length ? db.contaReceber.findMany({ where: { ...VALENDO, lancamentoId: { in: lancamentos } }, select: { ...SITUACAO_DA_CONTA, lancamentoId: true } }) : [],
-      buscar.length ? db.contaReceber.findMany({ where: { ...VALENDO, id: { in: buscar } }, select: SITUACAO_DA_CONTA }) : [],
+      lancamentos.length ? idsDe(db.contaReceber.findMany({ where: { ...VALENDO, lancamentoId: { in: lancamentos } }, select: { id: true } })).then((ids) => lerSituacoes(empresaId, ids, db)) : [],
+      buscar.length ? idsDe(db.contaReceber.findMany({ where: { ...VALENDO, id: { in: buscar } }, select: { id: true } })).then((ids) => lerSituacoes(empresaId, ids, db)) : [],
     ]);
     for (const p of parcelas) parcelasDe.get(p.lancamentoId!)!.push(p);
     for (const n of lidas) novas.set(n.id, n);

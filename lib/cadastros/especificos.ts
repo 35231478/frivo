@@ -1228,23 +1228,27 @@ const centrosCusto: RegrasCadastro = {
   // A lista conta receitas, despesas e contratos com o centro (na conta ou numa linha do rateio), cada um uma vez
   async enriquecer(itens, empresaId) {
     const ids = itens.map((i) => i.id);
-    const daConta = { empresaId, centroCustoId: { in: ids } };
-    const [receber, pagar, contratos, rateiosReceber, rateiosPagar] = await Promise.all([
-      prisma.contaReceber.groupBy({ by: ["centroCustoId"], where: { ...daConta, excluidaEm: null }, _count: { _all: true } }),
-      prisma.contaPagar.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
-      prisma.contrato.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
-      prisma.contaReceberRateioCentro.findMany({ where: { ...daConta, rateio: { contaReceber: { excluidaEm: null } } }, select: { centroCustoId: true, rateio: { select: { contaReceberId: true, contaReceber: { select: { centroCustoId: true } } } } } }),
-      prisma.contaPagarRateioCentro.findMany({ where: daConta, select: { centroCustoId: true, rateio: { select: { contaPagarId: true, contaPagar: { select: { centroCustoId: true } } } } } }),
-    ]);
-    const n = (xs: { centroCustoId: string | null; _count: { _all: number } }[], id: string) => xs.find((x) => x.centroCustoId === id)?._count._all ?? 0;
-    return itens.map((i) => {
-      const soNoRateio = (xs: { centroCustoId: string; conta: string; principal: string | null }[]) => new Set(xs.filter((x) => x.centroCustoId === i.id && x.principal !== i.id).map((x) => x.conta)).size;
-      return { ...i, uso: {
-        receitas: n(receber, i.id) + soNoRateio(rateiosReceber.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaReceberId, principal: x.rateio.contaReceber.centroCustoId }))),
-        despesas: n(pagar, i.id) + soNoRateio(rateiosPagar.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaPagarId, principal: x.rateio.contaPagar.centroCustoId }))),
-        contratos: n(contratos, i.id),
-      } };
-    });
+    if (!ids.length) return [];
+    // Contado no banco: com 5 anos de contas rateadas, trazer as linhas do rateio levava mais de 3 s
+    const usos = await prisma.$queryRaw<{ id: string; receitas: number; despesas: number; contratos: number }[]>`
+      WITH receitas AS (
+        SELECT centro_custo_id AS centro, id AS conta FROM contas_receber WHERE empresa_id = ${empresaId} AND excluida_em IS NULL AND centro_custo_id = ANY(${ids}::text[])
+        UNION
+        SELECT x.centro_custo_id, c.id FROM conta_receber_rateio_centros x JOIN conta_receber_rateios r ON r.id = x.rateio_id JOIN contas_receber c ON c.id = r.conta_receber_id
+         WHERE x.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND x.centro_custo_id = ANY(${ids}::text[])
+      ), despesas AS (
+        SELECT centro_custo_id AS centro, id AS conta FROM contas_pagar WHERE empresa_id = ${empresaId} AND centro_custo_id = ANY(${ids}::text[])
+        UNION
+        SELECT x.centro_custo_id, r.conta_pagar_id FROM conta_pagar_rateio_centros x JOIN conta_pagar_rateios r ON r.id = x.rateio_id
+         WHERE x.empresa_id = ${empresaId} AND x.centro_custo_id = ANY(${ids}::text[])
+      )
+      SELECT i.id, coalesce(r.n, 0)::int AS receitas, coalesce(d.n, 0)::int AS despesas, coalesce(k.n, 0)::int AS contratos
+        FROM unnest(${ids}::text[]) AS i(id)
+        LEFT JOIN (SELECT centro, count(*) AS n FROM receitas GROUP BY 1) r ON r.centro = i.id
+        LEFT JOIN (SELECT centro, count(*) AS n FROM despesas GROUP BY 1) d ON d.centro = i.id
+        LEFT JOIN (SELECT centro_custo_id AS centro, count(*) AS n FROM contratos WHERE empresa_id = ${empresaId} AND centro_custo_id = ANY(${ids}::text[]) GROUP BY 1) k ON k.centro = i.id`;
+    const porId = new Map(usos.map(({ id, ...uso }) => [id, uso]));
+    return itens.map((i) => ({ ...i, uso: porId.get(i.id)! }));
   },
   async criar(dados, ator) {
     const dup = await centroComNome(ator.empresaId, String(dados.nome));

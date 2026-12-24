@@ -27,7 +27,7 @@ import { NextResponse } from "next/server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import {
-  MSG_FATURAR_ESPERA_CONFERENCIA, entraPorCobrar, etapaDaEmpresa, faturarEsperaConferencia, situacaoConferir, temAlgoACobrar,
+  MSG_FATURAR_ESPERA_CONFERENCIA, etapaDaEmpresa, faturarEsperaConferencia, situacaoConferir,
   type EtapaConferir,
 } from "@/lib/os/conferencia";
 
@@ -77,8 +77,12 @@ export const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
  * por último no "asc" e primeiro no "desc", como o banco ordena. Sem teto: o total e o valor contam todas.
  */
 export async function idsDosRamos(base: Prisma.OrdemServicoWhereInput, ramos: Prisma.OrdemServicoWhereInput[], dir: "asc" | "desc"): Promise<string[]> {
-  const porRamo = await Promise.all(ramos.map((ramo) =>
-    prisma.ordemServico.findMany({ where: { AND: [base, ramo] }, select: { id: true, dataConclusao: true } })));
+  return unirRamos(await lerRamos(base, ramos), dir);
+}
+type OsDoRamo = { id: string; dataConclusao: Date | null };
+const lerRamos = (base: Prisma.OrdemServicoWhereInput, ramos: Prisma.OrdemServicoWhereInput[]): Promise<OsDoRamo[][]> =>
+  Promise.all(ramos.map((ramo) => prisma.ordemServico.findMany({ where: { AND: [base, ramo] }, select: { id: true, dataConclusao: true } })));
+function unirRamos(porRamo: readonly OsDoRamo[][], dir: "asc" | "desc"): string[] {
   const uniao = new Map<string, number>();
   for (const lista of porRamo) for (const o of lista) uniao.set(o.id, o.dataConclusao ? o.dataConclusao.getTime() : Infinity);
   const sinal = dir === "asc" ? 1 : -1;
@@ -95,6 +99,8 @@ function baseDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, bus
   };
 }
 
+/** A posição, em ramosDaFila, do motivo que o previsto ainda confirma */
+const RAMO_DO_PREVISTO = 2;
 /**
  * Os motivos para a OS entrar na fila (basta um; o "esperado" sem material é conferido depois, com o previsto). Cada
  * motivo vira uma consulta própria: com os "existe" dentro de um OU, o banco testava cada OS concluída da empresa uma
@@ -143,33 +149,22 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  * Sem teto: o total da fila e o número do painel contam todas.
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
-  const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
   const base: Prisma.OrdemServicoWhereInput = { ...(await ignorarAcento("OrdemServico", empresaId, baseDaFila(empresaId, quem, situacao, busca))), ...(osId && { id: osId }) };
-  const ids = await idsDosRamos(base, ramosDaFila(cfg), situacao === "pendentes" ? "asc" : "desc");
-  if (!ids.length) return [];
-  const candidatos = await prisma.ordemServico.findMany({
-    where: { id: { in: ids } }, orderBy: ordem,
-    select: {
-      id: true, dataConclusao: true,
-      _count: { select: {
-        materiaisCampo: { where: { removidoEm: null } }, itensOrcamento: true, servicosAdicionais: { where: { statusCobranca: "COBRAR" } },
-      } },
-      atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { materiaisAoConcluir: true } } } },
-    },
+  const porRamo = await lerRamos(base, ramosDaFila(cfg));
+  const ids = unirRamos(porRamo, situacao === "pendentes" ? "asc" : "desc");
+  // Material lançado, tipo Obrigatório ou algo a cobrar já põem a OS na fila. Só a que veio apenas pelo previsto
+  // precisa de conferência: ler os detalhes de todas levava 1 s com anos de OS por conferir
+  const certas = new Set(porRamo.flatMap((lista, i) => (i === RAMO_DO_PREVISTO ? [] : lista.map((o) => o.id))));
+  const duvida = ids.filter((id) => !certas.has(id));
+  if (!duvida.length) return ids;
+  const comTipos = await prisma.ordemServico.findMany({
+    where: { empresaId, id: { in: duvida } },
+    select: { id: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { materiaisAoConcluir: true } } } } },
   });
-  const modosDa = (c: (typeof candidatos)[number]) => c.atividades.map((a) => modoMateriais(a.tipoOs));
-  // parte 5: no modo TODAS, a concluída com algo a cobrar entra mesmo sem material (lib/os/conferencia)
-  const porCobrar = (c: (typeof candidatos)[number]) => entraPorCobrar({
-    concluidaEm: c.dataConclusao,
-    temACobrar: temAlgoACobrar({ itens: c._count.itensOrcamento, materiais: c._count.materiaisCampo, adicionaisACobrar: c._count.servicosAdicionais }),
-  }, cfg, cfg.desde);
-  // Só a OS sem material lançado, num tipo que usa e não Obrigatório, depende do previsto (a que já entra por ter
-  // algo a cobrar não precisa dele)
-  const semLancado = candidatos.filter((c) => !c._count.materiaisCampo && !porCobrar(c) && !materialEsperado(modosDa(c), false) && materialEsperado(modosDa(c), true));
-  const previstos = semLancado.length ? await previstoDasOs(empresaId, semLancado.map((c) => c.id), { soAtendidos: true }) : new Map();
-  return candidatos
-    .filter((c) => c._count.materiaisCampo > 0 || porCobrar(c) || materialEsperado(modosDa(c), (previstos.get(c.id)?.itens.length ?? 0) > 0))
-    .map((c) => c.id);
+  const usam = comTipos.filter((c) => materialEsperado(c.atividades.map((a) => modoMateriais(a.tipoOs)), true)).map((c) => c.id);
+  const previstos = usam.length ? await previstoDasOs(empresaId, usam, { soAtendidos: true }) : new Map();
+  const esperadas = new Set(usam.filter((id) => (previstos.get(id)?.itens.length ?? 0) > 0));
+  return ids.filter((id) => certas.has(id) || esperadas.has(id));
 }
 
 /** As OS que esperam a conferência, no escopo de quem vê (o filtro da lista de OS e o contador). `null` = fila desligada */
