@@ -140,6 +140,8 @@ describe.skipIf(!URL_PG)("PMOC: cinco locais, cada um com o seu responsável (Po
       // Mudou só no local 1: o plano inteiro diz; o relatório do local 2 não cita
       await guardar({ conteudo: comDia(1) });
       expect((await abrir(chave, "2026-10"))!).toContain("Alterado depois da aprovação");
+      const marcado = async (token: string) => /alterad[oa] depois/i.test((await abrir(token))!.replace(/\n/g, " "));
+      expect([await marcado(chave), await marcado(await linkDe({ local: "u1" })), await marcado(meu)]).toEqual([true, true, false]); // e o documento, na coluna "Aprovado por"
       const semMudanca = (await abrir(meu, "2026-10"))!;
       expect([semMudanca.includes("Alterado depois da aprovação"), semMudanca.includes("OS-110"), semMudanca.includes("AC-1")]).toEqual([false, false, false]);
       // Mudou no local 2: o relatório dele diz
