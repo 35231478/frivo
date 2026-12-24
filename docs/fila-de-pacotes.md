@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AU já está tudo na master (#2234, #2235, #2286, #2291, #2319 e #2330, commit `e5517659d`). Na fila: AW, com o AV dentro, e AX, por cima dele.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX.
 
 ## Situação
 
@@ -14,11 +14,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
 | AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
-| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | dentro do PR do AW |
-| AW | 11, com os 8 do AV, e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, sobre a master |
-| AX | 10, até agora | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, por cima do AW | a ponta do ramo | PR próprio, depois do AW |
+| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
+| AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
+| AX | 10, até agora | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
 
-- **AV e AW:** fechados para PR novo. O que chegar agora vai para o AX. Faltam os PRs de Paridade com o Conta Azul.
+- **O que chegar agora:** vai para o AX. Faltam os PRs de Paridade com o Conta Azul.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -140,7 +140,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Conflitos do AV:** cinco arquivos do orçamento, com o texto novo do AV e a trava do limite de desconto.
 - **Passou:** tipos do código inteiro e dos testes, e os testes que os PRs mudaram ou que chegam aos arquivos mudados pelos dois lados.
 - **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os quatro consertos foram para o AX.
-- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas do operacional.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2341.
+- **Falta:** as telas do operacional, a conferir no AX, que contém o AW.
 - **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
 - **Supervisor de empresa nova (#2329):** vê Orçamentos para aprovar o desconto. Com isso, exporta a lista em Excel, vê as fotos da OS no orçamento e consulta orçamentos pela Frivo IA. Perfil já gravado não muda.
 - **Termos aditivos (#2331):** a pesquisa de equipamento ignora acento.
@@ -205,8 +206,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AW, com o AV dentro:** com a CI do PR verde, merge.
-2. **AX:** depois do AW na master, juntar a master e abrir o PR.
-3. **Conserto de tela do AU ou do AW:** entra no AX, para não reiniciar a CI do AW.
-4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **AX:** abrir o PR sobre a master. Com a CI verde, merge.
+2. **Conserto de tela do AU ou do AW:** entra no AX.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
