@@ -12,7 +12,7 @@ import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 /** Define a nova senha do portal pelo link do e-mail (assinado, 1 hora, uso único). */
-export function PortalDefinirSenhaForm({ erroDoLink, convite, email }: { erroDoLink?: string; convite?: { nome: string }; email?: string } = {}) {
+export function PortalDefinirSenhaForm({ erroDoLink, convite, email }: { erroDoLink?: string; convite?: { nome: string }; email?: string }) {
   const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
   const [senha, setSenha] = useState("");
