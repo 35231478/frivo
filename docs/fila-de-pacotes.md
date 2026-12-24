@@ -37,7 +37,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os 273 arquivos ligados aos conflitos também passaram. Tipos sem erro, conferidos no AT, que contém o AS.
 - **Correções já juntas:** as três do AR acima, o centavo do imposto no serviço repetido, as engrenagens do DRE e da Relação no celular e o resumo de Integrações bancárias. Testes ligados verdes (87 arquivos na última junção).
 - **Suíte inteira, build e robô rápido:** verdes na CI do #2291.
-- **Telas:** as do financeiro foram conferidas em 1440 e 390. As do operacional ainda não tinham retorno quando o pacote entrou.
+- **Telas:** as do financeiro foram conferidas em 1440 e 390. As do operacional também, sem defeito que impeça publicar; o conserto do cadastro rápido foi para o AU.
+- **Para o dono do produto:** o km por litro conta o abastecimento por aprovar, e a lista que ele abre mostra só os aprovados.
 - **Passou em outra nuvem:** build de produção, um terço da suíte sem banco (6.815 testes) e o PDF do PMOC de um local e do plano inteiro.
 - **Olhar primeiro:**
   - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
