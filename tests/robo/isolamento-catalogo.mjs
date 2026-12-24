@@ -3,12 +3,19 @@
 /** As duas empresas fictícias (CNPJ de teste, dígitos válidos). */
 export const CANARIOS = { A: { cnpj: "34028316000103" }, B: { cnpj: "33000167000101" } };
 
-/** Um usuário por perfil. `preset` = o perfil pronto de lib/permissoes.ts; NADA = nenhuma permissão. */
+/** O vendedor não é perfil pronto: é o Personalizado mais comum (vende, vê só os próprios, sem custo e sem financeiro). */
+export const PERMISSOES_VENDEDOR = {
+  dashboard: ["visualizar"], clientes: ["visualizar", "criar", "editar"], equipamentos: ["visualizar"], calendario: ["visualizar"],
+  orcamentos: ["visualizar", "criar", "editar", "verSoProprios"], contratos: ["visualizar"],
+};
+
+/** Um usuário por perfil. `preset` = o perfil pronto de lib/permissoes.ts; NADA = nenhuma permissão; VENDEDOR = PERMISSOES_VENDEDOR. */
 export const PERFIS_CANARIO = [
   { id: "administrador", nome: "Administrador", preset: "TUDO" },
   { id: "gestor", nome: "Gestor", preset: "SUPERVISOR" },
   { id: "financeiro", nome: "Financeiro", preset: "FINANCEIRO" },
   { id: "atendente", nome: "Atendente", preset: "ADMINISTRATIVO" },
+  { id: "vendedor", nome: "Vendedor", preset: "VENDEDOR" },
   { id: "auxiliar", nome: "Auxiliar", preset: "AUXILIAR" },
   { id: "tecnico", nome: "Técnico", preset: "TECNICO" },
   { id: "contador", nome: "Contador", preset: "CONTADOR" },

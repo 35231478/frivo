@@ -56,12 +56,13 @@ const HABILITADO = ":not([disabled])";
 
 /**
  * O 1º campo da tela, na ordem em que aparece: caixa de texto, lista ou seletor (o Fornecedor é um botão que abre a
- * lista; o Produto do pedido, também). Chaves, botões e menus não contam. `comDesabilitado`: o 1º mesmo que ainda esteja
+ * lista; o Produto do pedido, também). Chaves, botões e menus não contam, nem os filtros de uma lista dentro da tela
+ * (`data-filtros-da-lista`): a seta para rolar trocaria o filtro. `comDesabilitado`: o 1º mesmo que ainda esteja
  * desabilitado (o seletor carregando).
  */
 export function primeiroCampo(corpo: HTMLElement, { comDesabilitado = false }: { comDesabilitado?: boolean } = {}): HTMLElement | null {
   const sel = CONTROLE.split(", ").map((c) => (comDesabilitado ? c : c + HABILITADO)).join(", ");
-  return corpo.querySelector<HTMLElement>(sel);
+  return [...corpo.querySelectorAll<HTMLElement>(sel)].find((el) => !el.closest("[data-filtros-da-lista]")) ?? null;
 }
 
 /* ───────── O contexto: o voltar e o rodapé ───────── */

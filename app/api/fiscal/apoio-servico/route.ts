@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 
 /**
  * Apoio à seção "Dados fiscais (NFS-e)" do cadastro de serviço: o CNAE principal, o ISS e a classificação do
  * IBS/CBS da empresa (o que o serviço herda quando fica vazio) e os códigos municipais já usados nos serviços (para a
- * busca). Só leitura, só a empresa da sessão; quem vê o cadastro de serviços (basta estar logado) vê.
+ * busca). Só leitura, só a empresa da sessão; quem abre o cadastro de serviços ou cuida do fiscal vê.
  */
 export async function GET() {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  const empresaId = session.user.empresaId;
+  const guard = await exigirAlgumaPermissao([["configuracoes", "visualizar"], ["financeiro", "fiscal"]]);
+  if (guard.erro) return guard.resposta;
+  const empresaId = guard.session.user.empresaId;
   const [empresa, config, servicos, fiscal] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),

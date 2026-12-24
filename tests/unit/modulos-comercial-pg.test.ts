@@ -89,9 +89,9 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Orçamentos e Contratos (PostgreS
       for (const [rota, metodo, params] of [
         ["orcamentos", "GET", {}], ["orcamentos", "POST", {}],
         ["orcamentos/[id]/gerar-os", "POST", { id: "orc1" }], ["orcamentos/[id]/gerar-contrato", "POST", { id: "orc1" }],
-        ["orcamentos/[id]/faturar", "POST", { id: "orc1" }],
+        ["orcamentos/[id]/faturar", "POST", { id: "orc1" }], ["orcamentos/[id]/vendedor", "PATCH", { id: "orc1" }],
       ] as const) {
-        const r = await chamarRota(rota, metodo, metodo === "POST" ? {} : undefined, params);
+        const r = await chamarRota(rota, metodo, metodo === "GET" ? undefined : {}, params);
         expect(r.status, `${metodo} ${rota}`).toBe(403);
         expect(r.json?.modulo, `${metodo} ${rota}`).toBe("orcamentos");
       }
