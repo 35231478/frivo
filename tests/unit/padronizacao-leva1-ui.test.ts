@@ -555,7 +555,9 @@ describe("Tipos de OS no padrão", () => {
     expect($$("table thead th").map(txt).filter(Boolean)).toEqual(expect.arrayContaining(["Tipo", "Descrição", "Equipamento", "Prazo padrão", "Em uso"]));
     // a coluna "Prazo padrão" entrou antes de "Em uso" (os tipos da fixture não têm padrão: "—")
     // R5: a coluna "Pede orçamento" entrou depois de "Equipamento" (sem escolha = Não pede, mesmo sem exigir equipamento)
-    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(0, 6).map(txt))).toEqual([
+    // A primeira célula é a caixa de seleção das ações em lote
+    expect(linhas().map((l) => !!l.querySelector("td:first-child input[type='checkbox']"))).toEqual([true, true]);
+    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 7).map(txt))).toEqual([
       ["Manutenção preventiva", "Visita mensal do contrato", "Exige para concluir", "Não pede", "—", "3 atividades"],
       ["Visita técnica", "—", "Não exige", "Não pede", "—", "1 atividade"],
     ]);
