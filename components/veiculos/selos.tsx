@@ -29,13 +29,14 @@ export function DocumentoSelo({ doc }: { doc: { situacao: "vencido" | "vencendo"
   );
 }
 
-export function RevisaoSelo({ rev }: { rev: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } }) {
+export function RevisaoSelo({ rev }: { rev: { situacao: "vencida" | "proxima"; data: string | null; km: number | null; faltam: number | null } }) {
   const vencida = rev.situacao === "vencida";
   const quando = rev.km != null ? `${rev.km.toLocaleString("pt-BR")} km` : rev.data ? formatarData(rev.data) : "";
+  const falta = rev.faltam != null ? `em ${rev.faltam.toLocaleString("pt-BR")} km` : quando;
   return (
-    <span data-aviso="revisao" title={vencida ? `Revisão vencida (${quando})` : `Revisão em ${quando}`}
+    <span data-aviso="revisao" title={vencida ? `Revisão vencida (${quando})` : rev.faltam != null ? `Revisão aos ${quando}` : `Revisão em ${quando}`}
       className={cn(base, vencida ? "text-atrasado-texto bg-atrasado-claro" : "text-atencao-texto bg-atencao-claro")}>
-      <Wrench className="w-3 h-3" /> {vencida ? "Revisão vencida" : `Revisão ${quando}`}
+      <Wrench className="w-3 h-3" /> {vencida ? "Revisão vencida" : `Revisão ${falta}`}
     </span>
   );
 }

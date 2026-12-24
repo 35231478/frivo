@@ -8,6 +8,8 @@ import {
   TIPOS_VEICULO, datasAviso, lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos, whereAviso,
 } from "@/lib/veiculo-listagem";
 import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
+import { avisoDaRevisao } from "@/lib/veiculos/revisao-aviso";
+import { veiculosPertoDaRevisao } from "@/lib/veiculos/revisao-aviso-server";
 import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 import { chaveDiaBR } from "@/lib/fuso";
 import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client";
@@ -28,11 +30,11 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const empresaId = session.user.empresaId;
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
-  const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
+  const [dias, quitados, perto] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId), veiculosPertoDaRevisao(empresaId)]);
   const semAcento = f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [];
-  const where = montarWhereVeiculos(empresaId, f, {}, dias, semAcento, quitados);
+  const where = montarWhereVeiculos(empresaId, f, {}, dias, semAcento, quitados, perto);
   const { inicioHoje, limite } = datasAviso(new Date(), dias);
-  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias, quitados);
+  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias, quitados, perto);
 
   // ── Página atual (paginação no servidor; fotos NÃO vêm aqui — só se existem) ──
   const [linhas, total] = await Promise.all([
@@ -94,10 +96,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       .filter(Boolean) as { nome: string; data: Date }[];
     const primeiro = candidatos.sort((a, b) => a.data.getTime() - b.data.getTime())[0];
     const situacaoDoc = !primeiro ? null : primeiro.data < inicioHoje ? "vencido" : primeiro.data < limite ? "vencendo" : null;
-    // Revisão: pela data ou pela quilometragem já alcançada
-    const kmVencida = v.proximaRevisaoKm != null && v.quilometragemAtual != null && v.quilometragemAtual >= v.proximaRevisaoKm;
-    const situacaoRev = (v.proximaRevisaoData && v.proximaRevisaoData < inicioHoje) || kmVencida
-      ? "vencida" : v.proximaRevisaoData && v.proximaRevisaoData < limite ? "proxima" : null;
+    const revisao = avisoDaRevisao(v, { inicioHoje, limite });
     return {
       id: v.id,
       placa: v.placa,
@@ -118,9 +117,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       responsavel: v.responsavel?.nome ?? null,
       equipe: v.equipe ? { nome: v.equipe.nome, cor: v.equipe.cor } : null,
       documento: situacaoDoc ? { situacao: situacaoDoc, nome: primeiro.nome, data: primeiro.data.toISOString() } : null,
-      revisao: situacaoRev
-        ? { situacao: situacaoRev, data: v.proximaRevisaoData?.toISOString() ?? null, km: kmVencida ? v.proximaRevisaoKm : null }
-        : null,
+      revisao: revisao && { ...revisao, data: v.proximaRevisaoData?.toISOString() ?? null },
       // null = empresa não usa checklist (sem modelo ativo) ou veículo inativo
       checklistHoje: templatesAtivos > 0 && v.status !== "INATIVO" ? (checklistHoje.get(v.id) ?? "nao") : null,
     };

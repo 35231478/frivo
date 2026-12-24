@@ -443,18 +443,26 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     await v("KM", { quilometragemAtual: 60000, proximaRevisaoKm: 60000, proximaRevisaoData: dia("2027-01-10") }); // o km chegou antes da data
     await v("KMFALTA", { quilometragemAtual: 59999, proximaRevisaoKm: 60000, proximaRevisaoData: dia("2027-01-10") });
     await v("DATA", { proximaRevisaoData: dia("2027-01-21") });
+    // Mês da frota: a revisão só por quilometragem avisa 1.000 km antes, sem data nenhuma
+    await v("KMPERTO", { quilometragemAtual: 59000, proximaRevisaoKm: 60000 });
+    await v("KMLONGE", { quilometragemAtual: 58999, proximaRevisaoKm: 60000 });
+    await v("KMDATA", { quilometragemAtual: 59500, proximaRevisaoKm: 60000, proximaRevisaoData: dia("2026-12-01") }); // a data já passou
     await v("PASSOU", { proximaRevisaoData: dia("2026-12-21") });
     const { lerFiltrosVeiculos, montarWhereVeiculos } = await import("@/lib/veiculo-listagem");
-    const lista = async (aviso: string, status = "") => (await prisma.veiculo.findMany({ where: montarWhereVeiculos("e2", lerFiltrosVeiculos({ aviso, status })), orderBy: { placa: "asc" }, select: { placa: true } })).map((x: any) => x.placa);
+    const { veiculosPertoDaRevisao } = await import("@/lib/veiculos/revisao-aviso-server");
+    const perto = await veiculosPertoDaRevisao("e2");
+    const lista = async (aviso: string, status = "") => (await prisma.veiculo.findMany({ where: montarWhereVeiculos("e2", lerFiltrosVeiculos({ aviso, status }), {}, undefined, [], [], perto), orderBy: { placa: "asc" }, select: { placa: true } })).map((x: any) => x.placa);
     expect(await lista("doc_vencido")).toEqual(["ONTEM"]);
     expect(await lista("doc_vencendo")).toEqual(["D30", "HOJE"]);
-    expect(await lista("revisao_vencida")).toEqual(["KM", "PASSOU"]);
-    expect(await lista("revisao_proxima")).toEqual(["DATA", "KMFALTA"]); // o KM já está vencido (o selo dele diz isso)
+    expect(await lista("revisao_vencida")).toEqual(["KM", "KMDATA", "PASSOU"]);
+    expect(await lista("revisao_proxima")).toEqual(["DATA", "KMFALTA", "KMPERTO"]); // o KM já está vencido (o selo dele diz isso)
+    expect(await lista("revisao")).toEqual(["DATA", "KM", "KMDATA", "KMFALTA", "KMPERTO", "PASSOU"]);
     // O sino conta os mesmos da lista que ele abre: o veículo inativo (vendido, devolvido) não avisa mais
     const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
     const noSino = await lista("documentos");
     expect(noSino).toEqual(["D30", "HOJE", "ONTEM"]);
     expect((await contarAlertasVeiculos("e2")).documentosVencendo).toBe(3);
+    expect(await contarAlertasVeiculos("e2")).toMatchObject({ revisoesVeiculo: 6, revisaoVeiculoId: null });
     expect((await contarAlertasVeiculos("e1")).documentosVencendo).toBe(0);
     // Painel, "Próximos vencimentos": de hoje a 30 dias, sem o inativo; cada linha abre a ficha (a página é /editar)
     const { dadosVencimentos } = await import("@/lib/dashboard/visao-geral-server");
