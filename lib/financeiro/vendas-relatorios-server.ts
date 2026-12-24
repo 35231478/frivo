@@ -17,7 +17,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { rotuloNumero } from "@/lib/financeiro/margem";
 import { chaveDiaCivil } from "@/lib/fuso";
 import {
-  itensVendidos, relacaoVendas, repartir, situacaoDaUrl, tipoItemDaUrl, type ItemBruto, type ValoresSituacao,
+  itensVendidos, quantidadeDaConta, relacaoVendas, repartir, situacaoDaUrl, tipoItemDaUrl, type ItemBruto, type ValoresSituacao,
 } from "@/lib/financeiro/vendas-detalhe";
 import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -251,7 +251,13 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   if (!vendas.length) return new Map();
   const contas = await db.contaReceber.findMany({
     where: { empresaId, id: { in: vendas.map((v) => v.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } } },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } },
+      // As contas da mesma fatura (a de vários contratos tem uma por contrato): a quantidade é da fatura, não de cada conta
+      medicao: { select: { contasReceber: {
+        where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] },
+        select: { id: true, valor: true }, orderBy: { id: "asc" },
+      } } },
+    },
   });
   // O orçamento cobrado em mais de uma conta (a entrada e o saldo): cada uma leva a parte dela da quantidade
   const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
@@ -315,7 +321,9 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         quantidade: Number(i.quantidade), valorTotal: totalDaConta(Number(i.quantidade), Number(i.valorUnitario)),
       }));
     }
-    saida.set(c.id, itens);
+    const daFatura = c.medicaoId ? c.medicao?.contasReceber ?? [] : [];
+    const irmas = daFatura.map((x) => ({ id: x.id, valor: Number(x.valor) }));
+    saida.set(c.id, irmas.length > 1 ? itens.map((i) => ({ ...i, quantidade: quantidadeDaConta(i.quantidade, irmas, c.id) })) : itens);
   }
   return saida;
 }
