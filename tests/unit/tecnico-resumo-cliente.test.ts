@@ -101,6 +101,13 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
     expect(observacaoGeral("Serviço realizado: reparo do duto.\n1 ambiente medido: Sala 1.\nPorta emperrada")).toBe("Porta emperrada");
   });
 
+  it("desinstalação: o aparelho foi retirado, o resumo não diz que ele funciona (nem a IA recebe a contagem)", () => {
+    const e = { servico: "Desinstalação", atendidos: [eq("Vitrine", null, { situacao: "FUNCIONANDO" })], semSituacao: true };
+    expect(textoResumoCliente(e)).toBe("Desinstalação de 1 equipamento no local Vitrine.");
+    expect(dadosResumoClienteIA(e)).toContain("Equipamentos retirados do local");
+    expect(dadosResumoClienteIA(e)).not.toMatch(/Normal|Situação informada/);
+  });
+
   it("sem sala nem setor: o nome cadastrado; sem nome (o título é a descrição do aparelho), não cita tipo nem BTU", () => {
     const comNome = eq(null, null, { titulo: "Split da portaria", situacao: "PARADO" });
     const semNome = eq(null, null, { titulo: "Split Hi-Wall (parede) 12.000 BTU/h", situacao: "PARADO" });

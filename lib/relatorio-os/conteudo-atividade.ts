@@ -29,7 +29,7 @@
 import { documentoParaMostrar, rotuloDocumento } from "@/lib/documento";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { CONFIG_RELATORIO_PADRAO, mostraSecao, type ConfigRelatorioOs } from "@/lib/relatorio-os/config";
-import { higienizacaoDoRelatorio, modeloDoTipo, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
+import { higienizacaoDoRelatorio, modeloEmUso, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
 import { PARTICIPIO_PADRAO, textoEscopo } from "@/lib/relatorio-os/situacao";
 import { resumoDosEquipamentos, situacaoDoBloco, type GrupoResumo, type LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 import { horasReais, type HorasReais } from "@/lib/relatorio-os/horas";
@@ -120,10 +120,10 @@ export type ConteudoComBlocos = ConteudoAtividade & { blocos: BlocoEquipamento[]
 const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
 
 export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoComBlocos {
-  const modelo = modeloDoTipo(x.tipoOs?.modeloRelatorio);
+  const modelo = modeloEmUso(x.tipoOs);
   const config = x.config ?? CONFIG_RELATORIO_PADRAO;
   const ve = (s: Parameters<typeof mostraSecao>[1]) => mostraSecao(config, s);
-  const verSituacao = ve("situacaoEquipamento");
+  const verSituacao = ve("situacaoEquipamento") && !modelo?.semSituacao;
 
   // Os blocos como saem: a situação efetiva (a mesma da tabela) na etiqueta do cabeçalho, nenhuma com a seção
   // desligada; vistoria sem as faixas de antes e depois

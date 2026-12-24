@@ -40,6 +40,8 @@ export interface EntradaResumoCliente {
   oQueFoiFeito?: string | null;
   /** Os ambientes medidos na vistoria, pelo nome */
   ambientes?: readonly string[];
+  /** O aparelho foi retirado (desinstalação): nada a dizer sobre funcionar */
+  semSituacao?: boolean;
 }
 
 /** Até tantos locais pelo nome; mais que isso, "em N locais" */
@@ -224,7 +226,7 @@ export function textoResumoCliente(e: EntradaResumoCliente): string {
     return [...(e.semEquipamento ? linhasSemEquipamento(e) : []), linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
   }
   return [
-    linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosResolvidos(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
+    linhaDoQueFoiFeito(e), linhaExtras, e.semSituacao ? null : linhaDoResultado(m), linhaDosResolvidos(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
   ].filter(Boolean).join("\n");
 }
 
@@ -248,7 +250,8 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
   const linhas: string[] = [];
   linhas.push(`Serviço: ${dado(e.servico) || "não informado"}`);
   linhas.push(`Equipamentos atendidos: ${m.linhas.length}`);
-  linhas.push(`Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
+  linhas.push(e.semSituacao ? "Equipamentos retirados do local: não diga se funcionam nem que não houve problema."
+    : `Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
 
   const porLocal = new Map<string, LinhaResumo[]>();
   for (const l of m.linhas) {
@@ -261,7 +264,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
     const contagem = (["FUNCIONANDO", "COM_RESTRICAO", "PARADO"] as const)
       .map((s) => [s, ls.filter((l) => l.situacao === s).length] as const).filter(([, n]) => n > 0)
       .map(([s, n]) => `${n} ${SITUACAO_IA[s]}`).join(", ");
-    linhas.push(`- ${local}: ${plural(ls.length, "equipamento", "equipamentos")} (${contagem})`);
+    linhas.push(`- ${local}: ${plural(ls.length, "equipamento", "equipamentos")}${e.semSituacao ? "" : ` (${contagem})`}`);
   }
 
   const detalhados = m.linhas.filter((l) => l.defeito || l.encontrado.length || l.precisa);

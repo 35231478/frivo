@@ -3,6 +3,7 @@ import type { ClienteIA, RespostaIA } from "@/lib/ia/assistente";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { SELECT_CHECKLIST, blocoEquipamento, blocosAtendidos, type AtividadeParaBlocos } from "@/lib/relatorio-os/dados";
 import { dadosResumoClienteIA, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { LIMITE_RESUMO, ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { comMedicoesEFotos, linhasMedicoesEFotos, type MedicaoDaVisita } from "@/lib/ia/conclusao-medicoes-fotos";
 
@@ -41,7 +42,7 @@ export async function entradaDaConclusao(atividadeId: string, empresaId: string)
     where: { id: atividadeId, empresaId },
     select: {
       id: true, titulo: true, status: true, criadoEm: true, dataAgendada: true, duracaoMin: true, observacao: true, resumo: true,
-      tipoOs: { select: { nome: true } },
+      tipoOs: { select: { nome: true, modeloRelatorio: true } },
       equipamentos: {
         orderBy: { criadoEm: "asc" },
         select: {
@@ -64,6 +65,7 @@ export async function entradaDaConclusao(atividadeId: string, empresaId: string)
       .map((v) => ({ ...blocoEquipamento(v.equipamento as never, null), motivo: v.observacao }))
       .sort(ordemDosEquipamentos),
     extras: a.servicosAdicionais.map((s) => s.descricao),
+    semSituacao: !!modeloEmUso(a.tipoOs)?.semSituacao,
   };
 }
 

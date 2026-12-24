@@ -8,7 +8,7 @@
 import { faixaNaUnidade, foraDaFaixa } from "@/lib/checklist/faixas";
 import { horaBR } from "@/lib/fuso";
 import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
-import { modeloDoTipo } from "@/lib/relatorio-os/modelos";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 import { textoResumoCliente, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
@@ -75,7 +75,7 @@ export function equipamentoDoResumo(e: EquipamentoTela): EquipamentoDoResumo {
  * do tipo de OS e os não atendidos com o motivo (a observação do técnico).
  */
 export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): ResumoDosEquipamentos {
-  const modelo = modeloDoTipo(x.atividade?.tipoOs?.modeloRelatorio);
+  const modelo = modeloEmUso(x.atividade?.tipoOs);
   return resumoDosEquipamentos(x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos), {
     verSituacao: true,
     ...(modelo && { participio: modelo.participio }),
@@ -102,6 +102,7 @@ export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "a
     semEquipamento: !!x.conclusao.dispensa,
     oQueFoiFeito: x.atividade?.titulo ?? null,
     ambientes: (x.orcamento?.medidas ?? []).map((m) => m.ambiente),
+    semSituacao: !!modeloEmUso(x.atividade?.tipoOs)?.semSituacao,
   };
 }
 
