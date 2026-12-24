@@ -685,6 +685,23 @@ html:has(.app-tecnico-rolagem) body {
   [data-menu-celular] [data-favoritar-menu] { min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center; right: 0; }
 }
 
+/* Mapa no celular: o + e o - com 44 px */
+@media (max-width: 1023.98px) {
+  :root:has([data-escritorio]) .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/*
+ * Conversas da equipe e Atendimento abaixo de lg: o cartão ocupa o que sobra entre o topo e a barra de baixo, com aviso
+ * no topo ou sem ele. A conta fixa (100dvh - 11rem) não via a barra, e o campo da resposta ficava atrás dela. Com a
+ * conversa aberta, o título e as abas da tela dão lugar às mensagens.
+ */
+@media (max-width: 1023.98px) {
+  main:has([data-cartao-conversa]), main div:has([data-cartao-conversa]) { display: flex; flex-direction: column; min-height: 0; }
+  main div:has([data-cartao-conversa]) { flex: 1 1 0; }
+  [data-cartao-conversa] { flex: 1 1 0; height: auto; min-height: 16rem; }
+  div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
+}
+
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
 @layer components {
   [data-opcao-achada] { @apply -mx-3 rounded-lg px-3 bg-acento-claro ring-2 ring-acento/40 transition-colors; }

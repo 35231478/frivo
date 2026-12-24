@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronLeft, ChevronRight, Filter, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw, Route } from "lucide-react";
 import { cn, iniciais } from "@/lib/utils";
+import { BOTAO_SECUNDARIO, BotaoNovo, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
@@ -169,7 +170,25 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
 
   return (
     <div className="space-y-4" data-mapa-tecnicos data-rastreio={dados.rastreio ? "ligado" : "desligado"} data-dia={diaAtual}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      {/* No celular: o título e os três botões numa linha (Filtros, três pontos e Nova), como em docs/padrao-celular.md */}
+      <header className="lg:hidden space-y-1" data-topo-mapa-celular>
+        <div className="flex items-center gap-2">
+          <h1 className="page-title min-w-0 truncate">Mapa</h1>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={BOTAO_SECUNDARIO} data-filtros-celular>
+              <Filter className="w-4 h-4" aria-hidden /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+            </button>
+            <MaisAcoes acoes={[
+              ...(noMapa.length > 0 || pinos.length > 0 ? [{ id: "enquadrar", rotulo: "Enquadrar todos", icone: Maximize2, onClick: () => { setSelecionado(null); setEnquadrar((n) => n + 1); } }] : []),
+              { id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, desabilitado: atualizando ? "Atualizando" : null },
+              ...(dia ? [{ id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true) }] : []),
+            ]} />
+            {podeCriar && <BotaoNovo rotulo="Nova atividade" curto="Nova" href={novaAtividade()} dados={{ "data-nova-celular": "" }} />}
+          </div>
+        </div>
+        <p className="text-xs text-ink-muted">{falhou ? "Sem conexão · " : ""}Última posição conhecida, atualizada às {horaBR(dados.geradoEm)}.</p>
+      </header>
+      <header className="max-lg:hidden flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight">Mapa</h1>
           <p className="text-sm text-ink-muted mt-1">Última posição conhecida de cada técnico. Não é tempo real.</p>
@@ -217,8 +236,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               <InputData value={dia} aria-label="Dia das atividades" className="w-36" onChange={(iso) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) router.push(`?dia=${iso}`); }} />
               <span className="text-sm font-semibold text-ink hidden sm:inline" data-dia-extenso>{diaPorExtenso(dia)}</span>
               <span className="ml-auto flex items-center gap-1.5">
-                <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
-                <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+                <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+                <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
                 <Link href={`?dia=${hoje ?? dia}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-surface-border text-sm font-semibold text-ink hover:bg-surface-alt" data-hoje>Hoje</Link>
               </span>
             </div>

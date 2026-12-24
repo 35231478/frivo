@@ -117,3 +117,19 @@ describe("toque de 44 px só no escritório", () => {
     expect(readFileSync("components/layout/header.tsx", "utf8")).toMatch(/data-sino-menu className="[^"]*z-30/);
   });
 });
+
+describe("conversas no celular", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  it("o cartão ocupa o espaço entre o topo e a barra de baixo, só abaixo de lg", () => {
+    const bloco = css.slice(css.indexOf("* Conversas da equipe e Atendimento abaixo de lg"));
+    expect(bloco.slice(0, bloco.indexOf("[data-cartao-conversa]"))).toContain("@media (max-width: 1023.98px)");
+    expect(bloco).toContain("[data-cartao-conversa] { flex: 1 1 0; height: auto;");
+    for (const arq of ["components/atendimento/atendimento-tela.tsx", "components/chat/conversas-escritorio.tsx"])
+      expect(readFileSync(arq, "utf8"), arq).toContain("data-cartao-conversa");
+  });
+  it("Assumir e Reabrir têm o nome escrito, e o painel do contato respeita o relógio e a barra do iPhone", () => {
+    const tela = readFileSync("components/atendimento/atendimento-tela.tsx", "utf8");
+    expect(tela).toContain("data-assumir-celular");
+    expect(tela).toContain("pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]");
+  });
+});

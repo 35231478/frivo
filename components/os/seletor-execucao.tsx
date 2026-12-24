@@ -107,7 +107,7 @@ export function useExecutorUnico(ligado: boolean, opcoes: OpcoesExecucao, tipoOs
  * cadastro rápido e competências) + veículo puxado automaticamente e editável só nesta OS:
  * equipe → veículo da equipe; colaborador(es) → veículo padrão do responsável; sem vínculo → vazio.
  */
-export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes }: {
+export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes, jaTrocando }: {
   opcoes: OpcoesExecucao;
   tipoOsId: string;
   valor: ValorExecucao;
@@ -118,6 +118,8 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
   conhecidos?: Conhecidos;
   /** Editar atividade: cartão do responsável e lista dos outros colaboradores */
   cartoes?: boolean;
+  /** Com `cartoes`: a lista do responsável já nasce aberta */
+  jaTrocando?: boolean;
 }) {
   // CAMPO-PONTE (Loja de Módulos): quem executa é do núcleo; o veículo é da Frota. Frota
   // desligada: o campo some da OS (e nada é sugerido). O veículo já gravado na atividade fica.
@@ -148,7 +150,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
         <SeletorTecnicos
           tecnicos={opcoes.tecnicos} equipes={opcoes.equipes} tipoOsId={tipoOsId} valor={valor} onChange={mudarTecnicos}
           carregando={opcoes.carregando} onTecnicoCriado={opcoes.adicionarTecnico} onCompetencia={(id) => opcoes.marcarCompetencia(id, tipoOsId)}
-          conhecidos={conhecidos} cartoes={cartoes}
+          conhecidos={conhecidos} cartoes={cartoes} jaTrocando={jaTrocando}
         />
       </div>
       {temFrota && (
