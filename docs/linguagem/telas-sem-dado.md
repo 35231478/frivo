@@ -223,7 +223,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Contratos | `components/contratos/contratos-lista-client.tsx` | sim: “Nenhum contrato cadastrado.” | sim | página | página |
 | Desempenho · Estornos a revisar | `components/comissoes/revisoes-comissao.tsx` | não se aplica: o bloco só aparece com estorno a revisar | sem pesquisa | sim | sim |
 | Editar contrato e Contrato · PMOC do contrato | `components/pmoc/pmoc-do-contrato.tsx` | sim: “Nenhum plano de manutenção ligado a este contrato.” | sem pesquisa | página | página |
-| Editar contrato e Novo contrato · Formulário | `components/forms/contrato-form.tsx` | sim: “Nenhum local coberto.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
+| Editar contrato e Novo contrato · Formulário | `components/forms/contrato-form.tsx` | sim: “Nenhum local coberto.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar contrato e Novo contrato · Prévia da cobrança | `components/contratos/previa-cobranca.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Editar orçamento e Novo orçamento · Materiais da linha | `components/orcamento/materiais-linha.tsx` | sim: “Nenhum material.” | sem pesquisa | página | página |
 | Editar orçamento e Novo orçamento · OS | `components/orcamento/os-vinculadas.tsx` | sim: “Nenhuma OS deste cliente.” | sem pesquisa | página | sim |
@@ -396,7 +396,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · Envio | `components/pmoc/pmoc-envio.tsx` | não se aplica: o envio sempre tem o documento | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · Histórico | `components/pmoc/pmoc-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · planos | `components/pmoc/trocar-rt.tsx` | não se aplica: a janela abre com os planos do responsável que sai | sem pesquisa | sim | sim |
-| PMOC e Novo PMOC · PMOC editor | `components/pmoc/pmoc-editor.tsx` | sim: “Nenhum equipamento neste PMOC.” | sem pesquisa | página | sim |
+| PMOC e Novo PMOC · PMOC editor | `components/pmoc/pmoc-editor.tsx` | sim: “Nenhum equipamento neste PMOC.” | sim | página | sim |
 | PMOC e Novo PMOC · PMOC futuras | `components/pmoc/pmoc-futuras.tsx` | não se aplica: o aviso só aparece com OS futura | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · pmoc prorrogar | `components/pmoc/pmoc-prorrogar.tsx` | não se aplica: sem visita nova, a janela diz que nenhuma entra na agenda | sem pesquisa | página | não se aplica: a prévia que falha mostra o motivo na própria janela |
 | PMOC e Novo PMOC · Renovação | `components/pmoc/pmoc-renovar.tsx` | não se aplica: o plano renovado sempre tem item | sem pesquisa | sim | sim |
@@ -411,7 +411,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Ficha do cliente | `components/clientes/ficha-cliente.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | página |
 | Várias telas · Histórico | `components/clientes/historico-cadastro.tsx` | sim: “Nenhuma alteração registrada.” | sem pesquisa | página | sim |
 | Várias telas · Histórico | `components/clientes/historico-cliente.tsx` | sim: “Nada registrado para este cliente.” | sim | página | sim |
-| Várias telas · Locais | `components/forms/unidades-manager.tsx` | sim: “Nenhum local cadastrado.” | sem pesquisa | página | não se aplica: os locais vêm com a página; a leitura é do endereço da empresa |
+| Várias telas · Locais | `components/forms/unidades-manager.tsx` | sim: “Nenhum local cadastrado.” | sim | página | não se aplica: os locais vêm com a página; a leitura é do endereço da empresa |
 | Várias telas · Locais do cliente | `components/forms/unidades-local.tsx` | sim: “Nenhum outro local.” | sem pesquisa | página | página |
 | Várias telas · Retornos | `components/clientes/proxima-manutencao.tsx` | sim: “Nenhuma manutenção combinada.” | sem pesquisa | página | sim |
 

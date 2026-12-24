@@ -55,8 +55,9 @@ import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
 import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
+import { temAsPalavras } from "@/lib/locais/busca";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -778,16 +779,19 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [outrasUnidades, setOutrasUnidades] = useState(false);
+  const [buscaEquip, setBuscaEquip] = useState("");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     if (somenteLeitura) return;
-    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
+    fetch(`/api/equipamentos?resumo=1&clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
   }, [pmoc.clienteId, somenteLeitura, tentativa]);
 
   const noPmoc = useMemo(() => new Set(pmoc.equipamentos.map((v) => v.equipamento.id)), [pmoc.equipamentos]);
-  const candidatos = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
+  const semBusca = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
+  // 380 equipamentos em 40 locais: acha pelo nome, TAG, tipo, setor ou local. O já marcado continua à vista
+  const candidatos = semBusca.filter((e) => selecionados.has(e.id) || temAsPalavras([rotuloEquip(e), e.marca, e.modelo, e.patrimonio, tipoEquip(e), localEquip(e), e.unidade?.nome].filter(Boolean).join(" "), buscaEquip));
   const daUnidade = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && e.unidadeId === pmoc.unidadeId);
 
   async function adicionar(ids: string[]) {
@@ -912,7 +916,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
             <ErroAoCarregar oque="os equipamentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
           ) : disponiveis === null ? (
             <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipamentos…</p>
-          ) : candidatos.length === 0 ? (
+          ) : semBusca.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
                 ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
@@ -920,6 +924,12 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
             </p>
           ) : (
             <>
+              {semBusca.length > 8 && (
+                <div className="px-4 py-3 border-b border-surface-border">
+                  <Input value={buscaEquip} onChange={(e) => setBuscaEquip(e.target.value)} placeholder={`Pesquisar entre ${semBusca.length} equipamentos`} aria-label="Pesquisar equipamento" autoComplete="off" data-busca-candidatos />
+                </div>
+              )}
+              {candidatos.length === 0 && <SemResultado compacto busca={buscaEquip.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaEquip("")} />}
               <ul className="divide-y divide-surface-border max-h-[420px] overflow-y-auto">
                 {candidatos.map((e) => (
                   <li key={e.id}>
