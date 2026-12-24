@@ -8,7 +8,9 @@
  *  - Compra: salvar dá entrada no estoque e gera as contas a pagar, na hora;
  *  - Pedido de compra: entra como previsão no fluxo de caixa até a mercadoria chegar;
  *  - Cotação: só os itens são obrigatórios;
- *  - Pedido recorrente: o Pedido de compra com Repetir compra ligado.
+ *  - Pedido recorrente: o Pedido de compra com Repetir compra ligado;
+ *  - Cancelada: só o registro, sem estoque nem financeiro. Na compra que já existe, só pede o motivo.
+ * A compra nova também pode atender uma nota já lançada: ela se liga à nota ao salvar, e nada é lançado de novo.
  * O que falta em cada caso é a regra de lib/compras/movimento › faltaNaCompra, a mesma da rota.
  */
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
@@ -30,6 +32,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { toast } from "@/components/ui/avisos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { Dica } from "@/components/ui/dica";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -46,6 +49,7 @@ import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCo
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/lib/compras/recorrencia";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
 
 interface ItemForm {
   _k: string; id: string | null; produtoId: string; descricao: string; quantidade: string; unidade: string; valor: number | null;
@@ -68,6 +72,8 @@ const CUSTOS: { id: keyof CustosCompra; rotulo: string }[] = [
 const DICA_MOVIMENTO = "Cotação: sem efeito no estoque nem no financeiro. Pedido: previsão no fluxo de caixa. Compra: entra no estoque e gera as contas a pagar ao salvar.";
 const DICA_DATA = "A data da compra é a competência das contas a pagar.";
 const DICA_CUSTOS = "Frete, seguro, impostos e outros custos, menos o desconto, entram no custo de cada item pelo valor dele.";
+
+const DICA_NOTA = "A nota já lançada deu a entrada no estoque e as contas a pagar: a compra só se liga a ela.";
 
 const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";
 const TITULO = "text-base font-semibold text-ink";
@@ -123,6 +129,8 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [notas, setNotas] = useState(pedido?.notas ?? []);
+  /** Compra nova: a nota já lançada que ela atende. Liga ao salvar; a entrada e as contas são as da nota */
+  const [nota, setNota] = useState<NotaDisponivel | null>(null);
 
   const linhas = useMemo(() => itens.filter((i, k) => i.descricao.trim() || i.produtoId || k === 0)
     .map((i) => ({ _k: i._k, id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade) ?? 0, unidade: i.unidade.trim() || "un", valorEstimado: i.valor })), [itens]);
@@ -134,7 +142,11 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
 
   const escolha: Escolha = movimento === "PEDIDO" && repetir ? "RECORRENTE" : movimento;
   const cotacao = movimento === "COTACAO", compra = movimento === "COMPRA", cancelada = movimento === "CANCELADA";
-  const comFinanceiro = temFinanceiro && !cotacao && !cancelada;
+  /** A compra que já existe só pede o motivo para virar Cancelada; a nova é registrada inteira */
+  const soMotivo = cancelada && editando;
+  const ligaNota = podeLancar && !editando && !cotacao && !cancelada;
+  const daNota = ligaNota && !!nota, compraDaNota = daNota && compra;
+  const comFinanceiro = temFinanceiro && !cotacao && !cancelada && !compraDaNota;
   const sugestoes = useSugestoesCompra(!editando && !modelo && tipo === "PRODUTO");
 
   useEffect(() => {
@@ -143,6 +155,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
 
   // A categoria e o centro do fornecedor entram sozinhos só no que ainda está vazio
   function escolherFornecedor(id: string) {
+    if (id !== fornecedorId) { setNota(null); erros.limpar("notaCompraId"); }
     setFornecedorId(id);
     if (!id || !temFinanceiro || (categoria && centro)) return;
     fetch(`/api/compras/padrao-fornecedor?fornecedorId=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -187,6 +200,12 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
       return vazia < 0 ? [...l, linha] : l.map((it, k) => (k === vazia ? { ...linha, _k: it._k } : it));
     });
   }
+  // A compra ainda sem itens começa com os da nota
+  function escolherNota(n: NotaDisponivel) {
+    setNota(n); erros.limpar("notaCompraId");
+    if (itens.some((i) => i.produtoId || i.descricao.trim()) || !n.itens.length) return;
+    setItens(n.itens.map((i) => ({ ...novoItem(), produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valor: i.valorUnitario })));
+  }
   function escolherMovimento(v: Escolha) {
     if (v === "RECORRENTE") { setMovimento("PEDIDO"); setRepetir(true); }
     else { setMovimento(v); if (v === "PEDIDO" || v === "CANCELADA") setRepetir(false); }
@@ -206,20 +225,20 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
 
   async function salvar() {
     const d = dados();
-    if (!erros.validar(faltaNaCompra({ ...d, custos, gerarFinanceiro: pagamento.gerar }, chaveHojeBR(), temFinanceiro))) return;
+    if (!erros.validar(faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro))) return;
     // Compra nova com comprador: o aviso dele abre no WhatsApp (a aba nasce no clique, senão o navegador bloqueia)
-    const aba = !editando && compradorId ? abaPendente() : null;
+    const aba = !editando && !cancelada && compradorId ? abaPendente() : null;
     setSalvando(true);
     try {
       const res = editando ? await gravarConferindoMudanca(`/api/pedidos-compra/${pedido.id}`, { ...d, versao: pedido.versao })
         : await enviarConferindoRepetida("/api/pedidos-compra", {
-          ...d, ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null,
+          ...d, notaCompraId: daNota ? nota!.id : null, ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null,
         }, "POST", () => aba?.fechar());
       const r = await res.json().catch(() => ({}));
       if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra."); return; }
       if (r.whatsappUrl) aba?.ir(r.whatsappUrl); else aba?.fechar();
       const { falhas } = arquivos.length ? await enviarAnexos(r.id, arquivos, "/api/pedidos-compra") : { falhas: [] };
-      toast(cancelada ? "Compra cancelada." : "Compra salva.");
+      toast(soMotivo ? "Compra cancelada." : "Compra salva.");
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
       marcarFormularioSalvo();
@@ -252,7 +271,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
             <FormField label="Tipo de compra">
               <div className="flex rounded-lg border border-surface-border overflow-hidden" role="radiogroup" aria-label="Tipo de compra" data-tipo-compra={tipo}>
                 {TIPOS_COMPRA.map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={tipo === t} disabled={parcial || cancelada} onClick={() => setTipo(t)}
+                  <button key={t} type="button" role="radio" aria-checked={tipo === t} disabled={parcial || soMotivo} onClick={() => setTipo(t)}
                     className={cn("flex-1 px-2 py-2 text-sm whitespace-nowrap disabled:opacity-60", tipo === t ? "bg-acento-claro text-acento font-semibold" : "bg-white text-ink-muted hover:bg-surface-alt")}>
                     <span className="sm:hidden xl:inline">{LABEL_TIPO_COMPRA[t]}</span><span className="hidden sm:inline xl:hidden">{t === "PRODUTO" ? "Produtos" : "Serviços"}</span>
                   </button>
@@ -265,11 +284,11 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
                 {!jaRepete && !recebida && <option value="RECORRENTE">Pedido recorrente</option>}
                 <option value="PEDIDO">{LABEL_MOVIMENTO.PEDIDO}</option>
                 {podeLancar && !parcial && <option value="COMPRA">{LABEL_MOVIMENTO.COMPRA}</option>}
-                {editando && !parcial && <option value="CANCELADA">{LABEL_MOVIMENTO.CANCELADA}</option>}
+                {!parcial && <option value="CANCELADA">{LABEL_MOVIMENTO.CANCELADA}</option>}
               </Select>
             </FormField>
             <FormField label="Número do pedido"><Input value={pedido?.numero ?? "Gerado ao salvar"} disabled data-numero-pedido /></FormField>
-            {cancelada ? (
+            {soMotivo ? (
               <FormField label="Motivo do cancelamento" name="motivoCancelamento" required>
                 <Input value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)} maxLength={500} data-motivo-cancelamento />
               </FormField>
@@ -279,8 +298,13 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
               </FormField>
             )}
           </div>
-          {!cancelada && (
+          {!soMotivo && (
             <>
+              {cancelada && (
+                <FormField label="Motivo do cancelamento" name="motivoCancelamento" required>
+                  <Input value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)} maxLength={500} data-motivo-cancelamento />
+                </FormField>
+              )}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <FormField label={compra ? "Data prevista" : "Data prevista para recebimento"} name="prazoNecessario" valor={prazo} required={movimento === "PEDIDO"}>
                   <InputData value={prazo} onChange={setPrazo} aria-label="Data prevista para recebimento" />
@@ -288,7 +312,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
                 <FormField label="Data da compra" name="dataCompra" valor={dataCompra} required={!cotacao} dica={DICA_DATA}>
                   <InputData value={dataCompra} onChange={setDataCompra} aria-label="Data da compra" />
                 </FormField>
-                {compra && (
+                {compra && !daNota && (
                   <>
                     <FormField label="Data de recebimento" name="dataRecebimento" valor={recebidoEm} required>
                       <InputData value={recebidoEm} onChange={setRecebidoEm} aria-label="Data de recebimento" />
@@ -314,7 +338,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
               </div>
               {jaRepete ? (
                 <p className="text-sm text-ink-muted" data-ja-repete>Compra do pedido recorrente <Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{jaRepete.nome}</Link>.</p>
-              ) : (
+              ) : !cancelada && (
                 <div className="space-y-3">
                   <div className="w-fit" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição nasce como pedido de compra." /></div>
                   {repetir && (
@@ -333,7 +357,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
           )}
         </section>
 
-        {!cancelada && (
+        {!soMotivo && (
           <>
             <section className={CARD} aria-labelledby="titulo-itens-compra" data-bloco="itens">
               <h2 id="titulo-itens-compra" className={TITULO}>Itens da compra</h2>
@@ -428,6 +452,20 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
                   <ul className="text-sm space-y-1">{notas.map((n) => <li key={n.notaId}><Link href={`/estoque/notas/${n.notaId}`} className="font-medium text-acento hover:underline">NF {n.numero}</Link><span className="text-ink-muted"> · {n.emitente} · {formatarData(n.dataEmissao)}</span></li>)}</ul>
                 ) : <PrimeiraVez compacto frase="Nenhuma nota vinculada." />}
                 {!recebida && pedido.fornecedor && <VincularNota pedidoId={pedido.id} onFeito={() => { setNotas([]); marcarFormularioSalvo(); window.location.reload(); }} />}
+              </section>
+            )}
+
+            {ligaNota && (
+              <section className={CARD} aria-labelledby="titulo-fiscal-compra" data-bloco="documento-fiscal">
+                <h2 id="titulo-fiscal-compra" className={cn(TITULO, "flex items-center gap-1.5")}>Documento fiscal vinculado <Dica texto={DICA_NOTA} /></h2>
+                <FormField label="Nota vinculada" name="notaCompraId" valor={nota?.id ?? ""} rotuloOculto>
+                  {nota ? (
+                    <div className="flex items-center justify-between gap-3 text-sm" data-nota-escolhida={nota.id}>
+                      <span className="min-w-0"><span className="font-medium text-ink">NF {nota.numero}</span><span className="text-ink-muted"> · {formatarData(nota.dataEmissao)} · {formatarMoeda(nota.valorTotal)}</span></span>
+                      <Button type="button" variant="secondary" size="sm" onClick={() => { setNota(null); erros.limpar("notaCompraId"); }} data-soltar-nota>Desvincular</Button>
+                    </div>
+                  ) : fornecedorId ? <VincularNota fornecedorId={fornecedorId} onEscolher={escolherNota} /> : <PrimeiraVez compacto frase="Escolha o fornecedor para ver as notas." />}
+                </FormField>
               </section>
             )}
 

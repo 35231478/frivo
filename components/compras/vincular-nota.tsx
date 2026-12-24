@@ -6,11 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
 
-interface NotaDisponivel { id: string; numero: string; serie: string; dataEmissao: string; valorTotal: number }
-
-/** Vincular a nota pela compra: as notas do fornecedor já lançadas e sem pedido. O vínculo é o mesmo da tela da nota */
-export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string; onFeito: () => void; disabled?: boolean }) {
+/**
+ * Vincular a nota pela compra: as notas do fornecedor já lançadas e sem pedido. O vínculo é o mesmo da tela da nota. Na
+ * compra que ainda não foi salva (`fornecedorId` e `onEscolher`), a nota só fica escolhida: ela se liga ao salvar.
+ */
+export function VincularNota({ pedidoId, fornecedorId, onFeito, onEscolher, disabled }: {
+  pedidoId?: string; fornecedorId?: string; onFeito?: () => void; onEscolher?: (n: NotaDisponivel) => void; disabled?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
   const [notas, setNotas] = useState<NotaDisponivel[] | null>(null);
   const [erro, setErro] = useState("");
@@ -19,12 +23,13 @@ export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string
   async function abrir() {
     setAberto(true); setNotas(null); setErro("");
     try {
-      const r = await fetch(`/api/pedidos-compra/${pedidoId}/notas-disponiveis`, { cache: "no-store" });
+      const r = await fetch(pedidoId ? `/api/pedidos-compra/${pedidoId}/notas-disponiveis` : `/api/compras/notas-disponiveis?fornecedorId=${encodeURIComponent(fornecedorId ?? "")}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
       if (r.ok && Array.isArray(d)) setNotas(d); else { setNotas([]); setErro(d?.erro ?? "Não foi possível carregar as notas. Tente de novo."); }
     } catch { setNotas([]); setErro("Sem conexão. Tente de novo."); }
   }
   async function vincular(n: NotaDisponivel) {
+    if (onEscolher) { setAberto(false); onEscolher(n); return; }
     setOcupado(n.id); setErro("");
     try {
       const r = await fetch(`/api/compras/notas/${n.id}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedidoId }) });
@@ -33,7 +38,7 @@ export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string
       if (!d?.criados) { setErro("Nenhum item desta nota corresponde aos produtos da compra."); return; }
       setAberto(false);
       toast(`NF ${n.numero} vinculada.`);
-      onFeito();
+      onFeito?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }
 

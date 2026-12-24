@@ -1200,6 +1200,8 @@ export const pedidoCompraSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** PC avulso (sem OS/orçamento): o motivo, ex. "Reposição de estoque" */
   motivo: z.string().trim().max(200).optional().nullable(),
+  /** Nova compra: a nota já lançada do fornecedor que esta compra atende */
+  notaCompraId: z.string().trim().max(64).optional().nullable(),
   ...pedidoCompraCampos,
 });
 
