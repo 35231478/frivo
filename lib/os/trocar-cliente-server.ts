@@ -18,7 +18,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 export class ErroTrocaDeCliente extends Error {}
 
-const SAIDA = "Para outro cliente, cancele esta OS e use Duplicar.";
+const SAIDA = "Para outro cliente, cancele esta OS e use Clonar OS.";
 
 /** Por que esta OS não troca de cliente, ou null. A trava de OS assinada, faturada ou com nota vem antes, na rota */
 export async function motivoNaoTrocarCliente(empresaId: string, osId: string, db: Db = prisma): Promise<string | null> {

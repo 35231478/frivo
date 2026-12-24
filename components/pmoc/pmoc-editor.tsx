@@ -443,7 +443,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                     <>
                       <SeparadorMenu />
                       {principal !== "renovar" && <ItemMenu id="renovar" icone={RefreshCw} onClick={() => { fechar(); setAcaoMenu("renovar"); }}>Renovar</ItemMenu>}
-                      <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); copiarPmoc(pmoc.id, router.push); }}>Criar cópia</ItemMenu>
+                      <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); copiarPmoc(pmoc.id, router.push); }}>Clonar</ItemMenu>
                     </>
                   )}
                   {pmoc.ativo && pode("pmoc", "excluir") && (

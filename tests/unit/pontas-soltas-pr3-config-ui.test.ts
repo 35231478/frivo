@@ -5,7 +5,7 @@
  *  - N11: Esc fecha a confirmação de status do contrato, a prévia de anexo e o leitor de código (Modal da casa);
  *  - C9: o aviso "salve antes de testar" junto ao "Testar configuração" do E-mail transacional;
  *  - C10: trocar o Tipo de um perfil com matriz ajustada pergunta antes; "Cancelar" mantém tudo;
- *  - C11: "Duplicar" perfil trava enquanto grava (clique duplo = uma cópia) e avisa o sucesso;
+ *  - C11: "Clonar" perfil trava enquanto grava (clique duplo = uma cópia) e avisa o sucesso;
  *  - C13: na gaveta de Modelos de e-mail, o link de volta para E-mail transacional;
  *  - C14: "Copiar" da URL do webhook do Inter avisa "URL copiada.".
  */
@@ -210,7 +210,7 @@ describe("C10: trocar o Tipo do perfil", () => {
   });
 });
 
-describe("C11: Duplicar perfil", () => {
+describe("C11: Clonar perfil", () => {
   it("clique duplo grava uma cópia só; o item trava enquanto grava e avisa o sucesso", async () => {
     let soltar!: (v: unknown) => void;
     cadastro.salvar.mockImplementation(() => new Promise((r) => { soltar = r; }));
@@ -224,7 +224,7 @@ describe("C11: Duplicar perfil", () => {
     expect($("[data-duplicar-perfil='p1']")!.getAttribute("aria-disabled")).toBe("true");
     await act(async () => { soltar({ ok: true, item: { id: "p2" } }); });
     await esperar();
-    expect(avisos.toast).toHaveBeenCalledWith('Perfil duplicado: "Supervisor de teste (cópia)".');
+    expect(avisos.toast).toHaveBeenCalledWith('Perfil clonado: "Supervisor de teste (cópia)".');
     expect(cadastro.recarregar).toHaveBeenCalledTimes(1);
     expect($("[data-duplicar-perfil='p1']")!.getAttribute("aria-disabled")).toBeNull();
   });

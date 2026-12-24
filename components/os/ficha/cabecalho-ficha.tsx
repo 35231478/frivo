@@ -211,7 +211,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
-                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
+                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Clonar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}

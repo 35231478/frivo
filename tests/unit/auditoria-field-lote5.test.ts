@@ -18,7 +18,7 @@ describe("auditoria Field, lote 5", () => {
     expect(f).toContain("filtros={<>{botaoOtimizador}<BotaoFiltros");
   });
 
-  it("PMOC: só o Editar na linha (Criar cópia e Inativar no Mais do PMOC aberto), 25 por página e o rodapé do Field", () => {
+  it("PMOC: só o Editar na linha (Clonar e Inativar no Mais do PMOC aberto), 25 por página e o rodapé do Field", () => {
     const p = ler("app/(dashboard)/pmoc/page.tsx");
     expect(p).not.toContain("<PmocCopiarBotao");
     expect(p).not.toContain("<InativarRegistro");
@@ -26,7 +26,7 @@ describe("auditoria Field, lote 5", () => {
     expect(p).toContain("lerPaginacao(sp, TAMANHO_OPERACIONAL)");
     expect(p).toContain('estilo="field" padrao={TAMANHO_OPERACIONAL}');
     const editor = ler("components/pmoc/pmoc-editor.tsx");
-    expect(editor).toContain(">Criar cópia</ItemMenu>");
+    expect(editor).toContain(">Clonar</ItemMenu>");
     expect(editor).toContain(">Inativar</ItemMenu>");
   });
 });

@@ -163,7 +163,7 @@ export function ChecklistTemplatesClient() {
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
       {podeGerenciar && (
-        <button type="button" onClick={() => duplicar(t)} aria-label={`Duplicar ${t.nome}`} title="Duplicar" data-duplicar-modelo={t.id}
+        <button type="button" onClick={() => duplicar(t)} aria-label={`Clonar ${t.nome}`} title="Clonar" data-duplicar-modelo={t.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"><Copy className="w-4 h-4" aria-hidden /></button>
       )}
       {/* Inativar e reativar: o botão padrão dos cadastros (impacto: preenchimentos e o bloqueio do

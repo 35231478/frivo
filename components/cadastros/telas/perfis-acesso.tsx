@@ -63,10 +63,10 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
               gravando.current = true; setDuplicando(true); setErro(""); fechar();
               try {
                 const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
-                if (r.ok) { toast(`Perfil duplicado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
+                if (r.ok) { toast(`Perfil clonado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
               } finally { gravando.current = false; setDuplicando(false); }
             }}>
-            Duplicar
+            Clonar
           </ItemMenu>
         ),
       })}

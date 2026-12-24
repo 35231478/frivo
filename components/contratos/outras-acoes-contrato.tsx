@@ -52,7 +52,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
                 <SeparadorMenu />
               </>
             )}
-            {duplicarHref && <ItemMenu id="duplicar" icone={Copy} href={duplicarHref} onClick={fechar} dados={{ "data-duplicar-contrato": "" }}>Duplicar</ItemMenu>}
+            {duplicarHref && <ItemMenu id="duplicar" icone={Copy} href={duplicarHref} onClick={fechar} dados={{ "data-duplicar-contrato": "" }}>Clonar</ItemMenu>}
             {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
             {pode("documentos", "enviar") && (
               <ItemMenu id="documentacao" icone={FolderOutput} href={hrefNovoEnvio(contrato.clienteId, contrato.status === "ATIVO" ? contrato.id : null)} onClick={fechar} dados={{ "data-atalho-documentacao": "" }}>
