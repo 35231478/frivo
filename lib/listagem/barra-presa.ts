@@ -15,9 +15,9 @@ export const mostraBarraPresa = (m: { filtrosFundo: number; areaTopo: number }) 
 
 /**
  * Quanto o cabeçalho desce para ficar embaixo da barra (a tabela que rola na horizontal não aceita `sticky`): 0 antes
- * de chegar lá, e nunca além da última linha.
+ * de chegar lá, e nunca além da última linha. Sem a barra (`comBarra: false`), encosta no topo da área que rola.
  */
-export function deslocamentoCabecalho(m: { areaTopo: number; tabelaTopo: number; tabelaAltura: number; cabecalhoAltura: number }): number {
-  const desce = m.areaTopo + ALTURA_BARRA_PRESA - ENCAIXE_CABECALHO - m.tabelaTopo;
+export function deslocamentoCabecalho(m: { areaTopo: number; tabelaTopo: number; tabelaAltura: number; cabecalhoAltura: number; comBarra?: boolean }): number {
+  const desce = m.areaTopo + (m.comBarra === false ? 0 : ALTURA_BARRA_PRESA - ENCAIXE_CABECALHO) - m.tabelaTopo;
   return Math.max(0, Math.min(desce, m.tabelaAltura - 2 * m.cabecalhoAltura));
 }
