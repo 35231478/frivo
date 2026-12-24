@@ -4,7 +4,6 @@ import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL, um, type ParamsUrl } from "@/lib/listagem";
 import type { Periodo } from "@/lib/periodo";
-import { chaveDiaBR } from "@/lib/fuso";
 import { trechos } from "@/lib/viagens/conferencia";
 
 /**

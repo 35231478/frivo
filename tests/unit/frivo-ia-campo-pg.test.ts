@@ -227,6 +227,12 @@ describe.skipIf(!URL_PG)("Frivo IA no app do técnico: a rota (PostgreSQL real)"
     const cai = await perguntar({ pergunta: "visitas de hoje" }, [{ erro: new Error("caiu") }]);
     expect(cai.status).toBeGreaterThanOrEqual(500);
     expect(await prisma.iaUso.count({ where: { sucesso: false, origem: "app_pergunta" } })).toBe(1);
+    // O limite de gasto do mês (#2177) vale aqui também: recusa sem ir ao modelo
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", iaLimiteMensalUsd: 0 }, update: { iaLimiteMensalUsd: 0 } });
+    const semSaldo = await perguntar({ pergunta: "visitas de hoje" }, passos);
+    expect([semSaldo.status, semSaldo.pedidos.length]).toEqual([429, 0]);
+    expect(JSON.stringify(semSaldo)).toContain("Limite do mês da Frivo IA atingido");
+    await prisma.configuracao.updateMany({ where: { empresaId: "e1" }, data: { iaLimiteMensalUsd: null } });
     await prisma.iaUso.createMany({ data: Array.from({ length: 40 }, () => ({ empresaId: "e1", usuarioId: "uBeto", modelo: "m", pergunta: "x", sucesso: true, origem: "app_pergunta", criadoEm: new Date() })) });
     expect((await perguntar({ pergunta: "visitas de hoje" }, passos)).status).toBe(429);
   });

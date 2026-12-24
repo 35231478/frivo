@@ -10,7 +10,6 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
-import { AVISO_SEM_FONTE } from "@/lib/ia/falhas";
 import { filtroNumero, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
 import { responderPergunta, type ClienteIA, type KitIA, type RespostaIA, type TurnoHistorico } from "@/lib/ia/assistente";
 import { INSTRUCOES_CAMPO } from "@/lib/ia/campo-instrucoes";
@@ -275,15 +274,15 @@ export async function kitDeCampo(q: QuemPergunta, pergunta: string): Promise<Kit
 }
 
 /** A resposta para a tela do app: as linhas e os trechos saem das ferramentas; o texto do modelo só quando pode */
-export function montarResposta(pergunta: string, r: Pick<RespostaIA, "resposta" | "avisos" | "falha"> & { dados?: unknown[] }): RespostaCampo {
+export function montarResposta(pergunta: string, r: Pick<RespostaIA, "resposta" | "avisos" | "falha" | "semFonte"> & { dados?: unknown[] }): RespostaCampo {
   const dados = (r.dados ?? []) as Resultado[];
   const linhas: LinhaCampo[] = [];
   for (const l of dados.flatMap((d) => d.linhas ?? [])) if (linhas.length < MAX_LINHAS && !linhas.some((o) => o.rotulo === l.rotulo && o.href === l.href)) linhas.push(l);
   const trechos = dados.flatMap((d) => d.trechos ?? []).slice(0, 3);
-  const pode = textoDoModeloPode(pergunta, r.resposta, dados);
+  // Número sem registro (#2050): a frase do modelo já saiu. Com linhas na tela, elas respondem
+  const pode = textoDoModeloPode(pergunta, r.resposta, dados) && !(r.semFonte?.length && linhas.length);
   const resposta = trechos.length ? MSG_DO_MANUAL : pode ? semContatoNemValor(r.resposta) : linhas.length ? MSG_SO_REGISTROS : MSG_SO_MANUAL;
-  // O aviso do número sem registro é do texto do modelo: sem ele na tela, não há o que avisar
-  const avisos = (r.avisos ?? []).filter((a) => a !== AVISO_SEM_FONTE || resposta === r.resposta);
+  const avisos = [...(r.avisos ?? [])];
   if (trechos.length && assuntoPerigoso(pergunta)) avisos.push(MSG.perigoso);
   return { resposta, linhas, ...(trechos.length && { trechos }), ...(avisos.length && { avisos }) };
 }
