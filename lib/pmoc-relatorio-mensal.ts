@@ -16,7 +16,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrenc
 import {
   cumprimentoDoPlano, textoDaExecucao, textoPercentual,
 } from "@/lib/pmoc-cumprimento";
-import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, rtDoPmoc, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel } from "@/lib/pmoc-documento";
+import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, rtDoPmoc, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel, campoDoRecorte, nomeComLocal } from "@/lib/pmoc-documento";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const txt = (v: string | null | undefined) => (v ?? "").trim();
@@ -186,6 +186,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
       { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
       ...camposDoLocal(d),
       { rotulo: "Plano", valor: d.pmoc.nome },
+      ...campoDoRecorte(d),
       { rotulo: "Vigência", valor: expirou ? `${vigenciaTexto} (encerrada)` : vigenciaTexto },
       // DOC-82: o registro com o conselho na frente ("Paula Rezende · CREA GO-…"), como nos outros documentos
       { rotulo: "Responsável Técnico", valor: [txt(rt.nome) || "Não informado", registroRt(rt.crea)].filter(Boolean).join(" · ") },
@@ -210,6 +211,6 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
       aprovacao, alteracao: aprovacao ? alteracao : null,
     },
     geradoEm: dataBR(hoje),
-    nomeArquivo: nomeArquivoRelatorio(d.pmoc.nome, mes),
+    nomeArquivo: nomeArquivoRelatorio(nomeComLocal(d), mes),
   };
 }

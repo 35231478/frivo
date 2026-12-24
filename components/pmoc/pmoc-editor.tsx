@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen, UserCheck,
+  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen, UserCheck, MapPin,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -46,13 +46,14 @@ import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
+import { DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-acompanhamento";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
-import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO, locaisComEquipamento } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
@@ -289,7 +290,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     setForm((f) => ({ ...f, responsavelTecnicoId: d.responsavelTecnicoId ?? "", rtNome: d.rtNome ?? "", rtCrea: d.rtCrea ?? "", artId: d.artId ?? "", artNumero: d.artNumero ?? "" }));
     router.refresh();
   }
-  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "trocar-rt" | "inativar" | null>(null);
+  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "trocar-rt" | "inativar" | "por-local" | null>(null);
 
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
@@ -390,6 +391,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // PMOC B-1: a ação principal do cabeçalho, pelo momento do plano; as outras vão para o menu "Mais"
   const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
   // PMOC C4: os meses que já têm relatório mensal (do início do plano até o mês atual)
+  const locaisDoDocumento = pmoc ? locaisComEquipamento(pmoc) : [];
   const mesesRelatorio = pmoc ? mesesDoRelatorio(pmoc, hojeISO()) : [];
   // Enviar ao cliente pede "Editar"; quem só visualiza vê e baixa
   const podeEnviar = pode("pmoc", "editar");
@@ -446,6 +448,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
+                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documento por local</ItemMenu>}
                   {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && <ItemMenu id="trocar-rt" icone={UserCheck} onClick={() => { fechar(); setAcaoMenu("trocar-rt"); }}>Trocar o responsável técnico</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
@@ -474,6 +477,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 </>
               )}
             </MenuAcoes>
+            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} locais={locaisDoDocumento} meses={mesesRelatorio} onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "prorrogar" && (

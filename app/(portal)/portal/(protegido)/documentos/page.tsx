@@ -69,7 +69,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true, soLocal: local || undefined }, agora) : Promise.resolve([]),
   ]);
 
   // A data é a do serviço (o relatório pode ser gerado dias depois), e a ordem segue a data mostrada
@@ -96,7 +96,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         </div>
       ))}
 
-      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
+      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} local={local || null} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
         {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} texto="O relatório de cada serviço concluído aparece aqui." /> : relatorios.map((r) => {

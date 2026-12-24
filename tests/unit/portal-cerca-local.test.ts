@@ -30,6 +30,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/agenda/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)"], por: "as visitas e o filtro de local" },
   "app/api/portal/chamados/[id]/video/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "enviar e assistir ao vídeo: o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/documentos/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)", "...escopoDoContrato(user)", "locais: meusLocais", "meusLocais, agora"], por: "relatórios, contratos e ARTs, planos e laudos" },
+  "app/(portal)/portal/(protegido)/documentos/local/[id]/page.tsx": { usa: ["redirect(`/portal/documentos?local="], por: "só redireciona: a tela de Documentos ignora o local que não é do contato" },
   "app/(portal)/portal/(protegido)/equipamentos/page.tsx": { usa: ["equipamentosDoPortal(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "a sessão leva o papel e os locais" },
   "app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx": { usa: ["equipamentoDoPortal(sessao.user", "escopoDasOs(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "o equipamento de outro local é 404" },
   "app/(portal)/portal/(protegido)/obras/page.tsx": { usa: ["obrasDoPortal(sessao.user)"], por: "filtroObras com escopoDoLocal" },
