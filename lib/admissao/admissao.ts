@@ -316,9 +316,13 @@ export const DOCUMENTOS_PADRAO: DocumentoPedido[] = [
   { id: "comprovante_escolaridade", rotulo: "Comprovante de escolaridade", obrigatorio: false },
 ];
 
-/** A lista da empresa, ou o padrão quando ela ainda não mexeu. Sempre com rótulo e id limpos. */
+/**
+ * A lista da empresa, ou o padrão quando ela ainda não mexeu (nada gravado). Sempre com rótulo e id limpos. A lista vazia
+ * é escolha da empresa: não pedir documento nenhum. Antes ela voltava ao padrão, calada, depois do aviso de salvo.
+ */
 export function documentosDaEmpresa(config: unknown): DocumentoPedido[] {
-  if (!Array.isArray(config) || config.length === 0) return DOCUMENTOS_PADRAO;
+  if (!Array.isArray(config)) return DOCUMENTOS_PADRAO;
+  if (!config.length) return [];
   const lista: DocumentoPedido[] = [];
   for (const item of config) {
     if (!item || typeof item !== "object") continue;

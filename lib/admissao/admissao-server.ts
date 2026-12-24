@@ -50,6 +50,7 @@ import {
   motivoValido, normalizarForm, obrigatoriosDa, podeIr, podeReenviar, validadeValida,
   type DadosContrato, type DocumentoPedido, type Etapa, type FormAdmissao, type SituacaoAdmissao,
 } from "@/lib/admissao/admissao";
+import { ENVIADO_PELO_LINK } from "@/lib/admissao/admissao-entrega-regras";
 
 export class ErroAdmissao extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -223,13 +224,13 @@ async function serializarComConfig(a: LinhaRh, colaboradorId: string, empresaId:
   return serializarRh(a, await contagemDocs(colaboradorId, cfg), agora, cfg);
 }
 
-/** Os documentos que já chegaram desta admissão (tipo = id do documento pedido pela empresa). */
+/** Os documentos que já chegaram desta admissão: os que a empresa pede (tipo = id do pedido) e os enviados pelo link antes
+ *  de a empresa deixar de pedi-los. */
 async function documentosDa(colaboradorId: string, pedidos: DocumentoPedido[]) {
   const ids = pedidos.map((d) => d.id);
-  if (!ids.length) return [];
   return prisma.colaboradorDocumento.findMany({
     // `excluidoEm: null`: documento excluído na ficha não conta mais como entregue na admissão.
-    where: { colaboradorId, excluidoEm: null, tipo: { in: ids } },
+    where: { colaboradorId, excluidoEm: null, OR: [{ tipo: { in: ids } }, ENVIADO_PELO_LINK] },
     select: { id: true, tipo: true, nome: true, criadoEm: true }, orderBy: { criadoEm: "asc" },
   });
 }
@@ -602,7 +603,7 @@ export async function progressoDaAdmissao(empresaId: string, admissaoId: string,
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const linhas = await documentosDa(a.colaborador.id, cfg.documentos);
   const enviados = linhas.map((l) => l.tipo);
-  const porId = new Map(cfg.documentos.map((d) => [d.id, d]));
+  const porId = new Map([...DOCUMENTOS_PADRAO.map((d) => ({ ...d, obrigatorio: false })), ...cfg.documentos].map((d) => [d.id, d]));
   const pendente = etapaPendente(form, { enviados, obrigatorios: obrigatoriosDa(cfg.documentos) });
   return {
     admissao: serializarRh(a, await contagemDocs(a.colaborador.id, cfg), agora, cfg),

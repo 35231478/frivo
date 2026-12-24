@@ -417,7 +417,9 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
 
   return (
     <div className="space-y-3" data-etapa-campos="DOCUMENTOS">
-      <p className="text-sm text-ink-muted">Foto do documento ou PDF. Aceita mais de um arquivo no mesmo item.</p>
+      {pedidos.length
+        ? <p className="text-sm text-ink-muted">Foto do documento ou PDF. Aceita mais de um arquivo no mesmo item.</p>
+        : <p className="text-sm text-ink-muted" data-sem-documentos>Nenhum documento a enviar nesta etapa.</p>}
       {pedidos.map((doc) => {
         const meus = enviados.filter((e) => e.docId === doc.id);
         return (
