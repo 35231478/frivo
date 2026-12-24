@@ -182,6 +182,7 @@ describe.skipIf(!URL_PG)("A prova da Frivo IA: 150 perguntas contra o banco de t
       const { cliente } = modeloSimulado(c.chamar, { inventar: c.inventar });
       const r = await responderPergunta({ pergunta: c.pergunta, ctx: ctxDe("dono"), cliente });
       expect(r.semFonte?.length, c.inventar).toBeGreaterThan(0);
+      expect(r.resposta, "a frase inventada não vai para a tela").not.toContain(c.inventar);
     }
   });
 

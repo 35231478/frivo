@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import type { Permissoes } from "@/lib/permissoes";
 import {
-  ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
+  ErroIA, LIMITE_POR_HORA, MODELO_REGRA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { avisoIaNoTeste, conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
@@ -75,14 +75,16 @@ export async function POST(req: NextRequest) {
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
     // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
-    if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
-    await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
+    if (resultado.semFonte?.length) console.warn("[frivo-ia] frase com número sem registro, retirada:", resultado.semFonte.join(", "));
+    else if (resultado.corrigidos?.length) console.warn("[frivo-ia] número sem registro, corrigido:", resultado.corrigidos.join(", "));
+    // A pergunta de volta da regra (período de duas leituras) não chegou à IA: não conta no limite nem no custo
+    if (resultado.modelo !== MODELO_REGRA) await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     if (resultado.acoesRecusadas?.length) console.warn("[frivo-ia] preparar sem pedido da pessoa, recusado:", resultado.acoesRecusadas.join(", "));
     // No teste grátis, a partir de 80% dos pedidos: o aviso vai junto da resposta (contado já com este pedido)
     const avisoTeste = await avisoIaNoTeste(ctx.empresaId);
     return NextResponse.json({
       resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [],
-      avisos: resultado.avisos ?? [], ...(resultado.falha && { falha: resultado.falha }), ...(avisoTeste && { avisoTeste }),
+      avisos: resultado.avisos ?? [], ...(resultado.opcoes?.length && { opcoes: resultado.opcoes }), ...(resultado.falha && { falha: resultado.falha }), ...(avisoTeste && { avisoTeste }),
     });
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA(MSG_FALHA.fora_do_ar, 502);

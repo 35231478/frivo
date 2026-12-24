@@ -16,7 +16,7 @@ import { textoDoTipo } from "@/lib/clientes/perfis";
 import { pode } from "@/lib/permissoes";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, acharTecnicosIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prepararExecucao } from "@/lib/os/abertura";
@@ -81,21 +81,22 @@ export async function acharCliente(termo: string, ctx: ContextoIA) {
     where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
     select: { id: true, perfilCliente: true, fornecedor: { select: { perfilFornecedor: true } } },
   }) : []).map((c) => [c.id, c]));
+  const rotulos = rotulosDosClientes(achados);
   const lista = [
-    ...achados.map((c) => {
+    ...achados.map((c, k) => {
       const cliente = tipos.get(c.id)?.perfilCliente ?? true;
       return {
         id: cliente ? c.id : `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, nome: c.nome, nomeFantasia: c.nomeFantasia,
-        tipo: textoDoTipo({ cliente, fornecedor: !!tipos.get(c.id)?.fornecedor?.perfilFornecedor }), falta: !cliente,
+        tipo: textoDoTipo({ cliente, fornecedor: !!tipos.get(c.id)?.fornecedor?.perfilFornecedor }), falta: !cliente, rotulo: rotulos[k],
       };
     }),
-    ...soFornecedor.map((f) => ({ id: `${PREFIXO_SO_FORNECEDOR}${f.id}`, nome: f.nome, nomeFantasia: null, tipo: "Fornecedor", falta: true })),
+    ...soFornecedor.map((f) => ({ id: `${PREFIXO_SO_FORNECEDOR}${f.id}`, nome: f.nome, nomeFantasia: null, tipo: "Fornecedor", falta: true, rotulo: f.nome })),
   ].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 6);
   const mesmo = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const igual = lista.filter((c) => mesmo(c.nome) || mesmo(c.nomeFantasia));
   if (lista.length === 1 || igual.length === 1) return { cliente: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum cliente ativo encontrado com "${t(termo, 60)}".` };
-  return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => `${nomeCli(c) ?? c.nome} (${c.tipo})`) };
+  return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => `${c.rotulo} (${c.tipo})`) };
 }
 
 /** O aviso do cartão quando o cadastro ainda não é Cliente (o mesmo do campo de escolher) */

@@ -1,6 +1,6 @@
 /**
  * Frivo IA, Fase 7 — as PISTAS que a regra tira da pergunta antes do modelo (consulta e regra antes do modelo):
- *  - o período citado, já em datas (e o aviso quando a fala é ambígua);
+ *  - o período citado, já em datas (e a outra leitura, quando a fala é ambígua: a conversa pergunta qual);
  *  - o número de OS citado;
  *  - os clientes e técnicos citados, mesmo sem acento, com erro de digitação ou pelo apelido, e os parecidos quando
  *    há mais de um (a IA pergunta qual, nunca escolhe);
@@ -64,16 +64,22 @@ export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promi
   const trechosCliente = new Set(p.clientes.map((c) => c.citado));
   p.tecnicos = agrupar(melhores(nomesCitados(norm, tecnicos.map((x) => ({ ...x, nomes: [x.nome] })), { pessoa: true })), (x) => x.nome)
     .filter((t) => !trechosCliente.has(t.citado));
+  // "OS do Marco" é a pessoa, não o mês; "fluxo de março" é o mês, não a pessoa
+  if (p.periodo && /^marco\b(?! de \d)/.test(p.periodo.expressao)) {
+    const mes = /março/i.test(pergunta), chamaMarco = (c: Citado) => c.citado.split(" ").includes("marco");
+    if (mes) p.tecnicos = p.tecnicos.filter((c) => c.citado !== "marco");
+    else if ([...p.tecnicos, ...p.clientes].some(chamaMarco)) delete p.periodo;
+  }
   if (eu) p.eu = eu.nome;
   return p;
 }
 
-/** As pistas em texto, para ir junto da pergunta (vazio = sem pistas) */
+/** As pistas em texto, para ir junto da pergunta (vazio = sem pistas). A dúvida de período só chega aqui num pedido de ação: a consulta já perguntou antes (lib/ia/duvida) */
 export function textoDasPistas(p: Pistas): string {
   const linhas: string[] = [];
   if (p.periodo) {
     const q = p.periodo;
-    linhas.push(`Período "${q.expressao}" = ${q.rotulo} (de=${q.de}, ate=${q.ate}${q.mes ? `, mes=${q.mes}` : ""}).${q.ambiguo ? ` Ambíguo: ${q.ambiguo}. Diga na resposta qual período usou.` : ""}`);
+    linhas.push(`Período "${q.expressao}" = ${q.rotulo} (de=${q.de}, ate=${q.ate}${q.mes ? `, mes=${q.mes}` : ""}).${q.ambiguo ? ` Pode ser também ${q.ambiguo.rotulo}.` : ""}`);
   }
   if (p.os) linhas.push(`OS citada: ${p.os}.`);
   for (const c of p.clientes) {

@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { chaveDiaBR } from "@/lib/fuso";
 import type { GrupoRelatorios } from "@/lib/financeiro/relatorios";
-import { normalizarFala, periodoDaFala } from "@/lib/ia/entender";
+import { normalizarFala, periodoDaFala, type PeriodoFala } from "@/lib/ia/entender";
 
 export const MAX_PEDIDO_RELATORIO = 200;
 export const corpoPedidoRelatorio = z.object({ pedido: z.string().trim().min(3, "Descreva o relatório.").max(MAX_PEDIDO_RELATORIO, `Até ${MAX_PEDIDO_RELATORIO} caracteres.`) }).strict();
@@ -74,6 +74,8 @@ const fim = (a: number, m: number) => `${a}-${pad(m)}-${pad(new Date(Date.UTC(a,
 const br = (k: string) => k.split("-").reverse().join("/");
 const meses = (a: number, m: number, a2: number, m2: number, rotulo: string): Periodo => ({ de: `${a}-${pad(m)}-01`, ate: fim(a2, m2), rotulo });
 
+const longe = (p: { de: string; ate: string }, hoje: string) => (p.de > hoje ? Date.parse(p.de) - Date.parse(hoje) : p.ate < hoje ? Date.parse(hoje) - Date.parse(p.ate) : 0);
+
 /** O período da frase: o da conversa (lib/ia/entender) e mais os de relatório: trimestre, semestre, últimos N meses, ano */
 export function periodoDoPedido(norm: string, agora: Date): Periodo | null {
   const [ah, mh] = chaveDiaBR(agora).split("-").map(Number);
@@ -96,7 +98,10 @@ export function periodoDoPedido(norm: string, agora: Date): Periodo | null {
     const [a, t] = !passado ? [ah, atual] : atual === 1 ? [ah - 1, 4] : [ah, atual - 1];
     return meses(a, t * 3 - 2, a, t * 3, `${t}º trimestre de ${a}`);
   }
-  const p = periodoDaFala(norm, agora);
+  const lido = periodoDaFala(norm, agora);
+  // O relatório não pergunta: com duas leituras ("contas a pagar de novembro", em dezembro), abre a mais perto de hoje
+  const outra = lido?.ambiguo, hoje = chaveDiaBR(agora);
+  const p: PeriodoFala | null = lido && outra && longe(outra, hoje) < longe(lido, hoje) ? { ...lido, ...outra } : lido;
   if (p?.mes) { const [a, m] = p.mes.split("-").map(Number); return { ...p, mes: p.mes, rotulo: `${MES_NOME[m - 1]} de ${a}` }; }
   if (p) {
     const inteiro = p.de.endsWith("-01-01") && p.ate.endsWith("-12-31") && p.de.slice(0, 4) === p.ate.slice(0, 4);

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  ACOES_COM_PEDIDO, AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, MSG_FALHA, STATUS_FALHA, acaoSemPedido, instrucoesNosDados, pareceInstrucao,
+  ACOES_COM_PEDIDO, AVISO_TEXTO_SUSPEITO, MSG_FALHA, STATUS_FALHA, acaoSemPedido, instrucoesNosDados, pareceInstrucao,
   respostaCortada, tipoDaFalha, valoresDoTexto,
 } from "@/lib/ia/falhas";
 import { FERRAMENTAS } from "@/lib/ia/ferramentas";
@@ -32,7 +32,7 @@ describe("falha do serviço", () => {
   });
 
   it("mensagens curtas, no tom do sistema, e o status de cada erro", () => {
-    for (const m of [...Object.values(MSG_FALHA), AVISO_TEXTO_SUSPEITO, AVISO_SEM_FONTE]) {
+    for (const m of [...Object.values(MSG_FALHA), AVISO_TEXTO_SUSPEITO]) {
       expect(m.length).toBeLessThan(110);
       expect(m).not.toMatch(/você|!|por favor|com sucesso|Olá/i);
       expect(m.split(/\s+/).length).toBeLessThanOrEqual(25);

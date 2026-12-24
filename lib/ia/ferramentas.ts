@@ -21,7 +21,7 @@ import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
   dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
-import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, acharTecnicosIA, nomeRepetido } from "@/lib/ia/nomes-server";
 import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
@@ -513,6 +513,11 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
   const parsed = f.entrada.safeParse(semNulos(entrada));
   if (!parsed.success) return { ok: false, erro: `Parâmetros inválidos: ${parsed.error.issues.map((x) => x.message).join("; ")}` };
   try {
+    // Nome repetido: a consulta pergunta qual em vez de somar os dois. As de ação e o histórico têm a regra delas (tipo do cadastro, lista com link)
+    if (!nome.startsWith("preparar_") && nome !== "historico_cliente") {
+      const repetido = await nomeRepetido(parsed.data as Record<string, unknown>, ctx.empresaId);
+      if (repetido) return { ok: true, dados: repetido };
+    }
     return { ok: true, dados: await f.executar(parsed.data, ctx) };
   } catch (e) {
     console.error(`[frivo-ia] ferramenta ${nome} falhou:`, e);

@@ -272,11 +272,14 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
         { type: "tool_use", id: "t2", name: "historico_cliente", input: { cliente: "Hospital Santa Clara" } },
       ] },
       { stop_reason: "end_turn", content: [{ type: "text", text: "São 999 contas vencidas." }] },
+      // a conferência pede a correção; o modelo insiste, e a frase não vai para a tela
+      { stop_reason: "end_turn", content: [{ type: "text", text: "São 999 contas vencidas." }] },
     ];
     let passo = 0;
     const cliente = { beta: { messages: { create: async () => ({ model: "m", usage: { input_tokens: 1, output_tokens: 1 }, ...roteiro[passo++] }) } } } as any;
     const r = await responderPergunta({ pergunta: "Quem está devendo?", ctx: ctx(), cliente });
 
+    expect(r.resposta).not.toContain("999");
     const painel = await dadosReceberPagar("e1", { receber: true }, AGORA);
     expect(r.listas.map((l) => l.titulo)).toEqual([expect.stringMatching(/vencid/i), "Ordens de serviço", "Equipamentos", "Contratos"]);
     const vencidas = r.listas[0];

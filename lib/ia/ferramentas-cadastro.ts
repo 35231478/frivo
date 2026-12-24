@@ -53,7 +53,7 @@ async function prepararCliente(i: z.infer<typeof entradaCliente>, ctx: ContextoI
   // Onze números com 9 depois do DDD é celular: vai no campo do WhatsApp
   const celular = fone.length === 11 && fone[2] === "9";
 
-  const parecidos = await acharClientesIA(nome, ctx.empresaId, { take: 5 });
+  const parecidos = await acharClientesIA(nome, ctx.empresaId, { take: 5, todos: true });
   const mesmoNome = parecidos.find((c) => igual(c.nome, nome) || igual(c.nomeFantasia, nome));
   if (mesmoNome) return { erro: `Já existe o cadastro ${nomeCli(mesmoNome)}. Outro com o mesmo nome é pela tela Clientes.`, listas: [lista("Cadastro encontrado", `/clientes/${mesmoNome.id}`, 1, [{ rotulo: nomeCli(mesmoNome)!, href: `/clientes/${mesmoNome.id}` }], 1, undefined, ["cliente", "clientes"])] };
 

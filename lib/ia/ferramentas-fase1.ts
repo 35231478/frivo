@@ -15,7 +15,7 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { acharClientesIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
@@ -289,11 +289,12 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
   const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));
   if (candidatos.length > 1 && exato.length !== 1) {
+    const rotulos = rotulosDosClientes(candidatos);
     return {
       encontrado: false,
-      mensagem: "Há mais de um cliente com esse nome. Peça para o usuário escolher.",
+      escolher: "cliente", opcoes: rotulos, mensagem: "Há mais de um cliente com esse nome. Pergunte qual.",
       ...lista("Clientes encontrados", `/clientes?busca=${encodeURIComponent(termo)}`, candidatos.length,
-        candidatos.map((c) => ({ rotulo: nomeCli(c)!, detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
+        candidatos.map((c, k) => ({ rotulo: rotulos[k], detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
         undefined, ["cliente", "clientes"]),
     };
   }
