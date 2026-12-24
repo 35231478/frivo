@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, MoreHorizontal, PackageCheck, Pencil, RotateCcw, Unlink } from "lucide-react";
 import { ExcluirRegistro, ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
+import { OutrasAcoes, RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
+import { Bloco, Campo, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -62,10 +65,28 @@ export function StatusPedidoBadge({ status, desde }: { status: PedidoTela["statu
   );
 }
 
+/** Um dado do pedido: na página, rótulo em cima do valor; dentro da OS e do orçamento, na mesma linha */
+function Dado({ rotulo, naPagina, largo, dados, children }: { rotulo: string; naPagina: boolean; largo?: boolean; dados?: Record<`data-${string}`, string>; children: ReactNode }) {
+  if (naPagina) return <Campo rotulo={rotulo} className={largo ? "sm:col-span-2 lg:col-span-4" : undefined}><span {...dados}>{children}</span></Campo>;
+  return <div className={largo ? "sm:col-span-2 lg:col-span-3" : undefined}><dt className="text-ink-muted inline">{rotulo}:</dt> <dd className="inline text-ink" {...dados}>{children}</dd></div>;
+}
+
+/** Uma parte do pedido: na página, um cartão branco com o título; no painel da OS e do orçamento, a seção de sempre */
+function Parte({ titulo, icone: Icone, naPagina, dados, children }: { titulo: string; icone?: typeof Mail; naPagina: boolean; dados: Record<`data-${string}`, string>; children: ReactNode }) {
+  if (naPagina) return <Bloco titulo={titulo} dados={dados}>{children}</Bloco>;
+  return (
+    <section {...dados}>
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2">{Icone && <Icone className="w-3.5 h-3.5" />} {titulo}</h4>
+      {children}
+    </section>
+  );
+}
+
 /**
  * O pedido inteiro num painel — na página do pedido e aberto inline na OS/orçamento: situação e origem,
  * Baixar PDF / E-mail / WhatsApp ao fornecedor (cada um no histórico; o envio passa "Solicitado" a "Em cotação"),
- * edição inline até concluir/cancelar, itens e histórico.
+ * edição inline até concluir/cancelar, itens e histórico. Na página (tela cheia), segue o detalhe do lançamento: os blocos
+ * na mesma ordem e as ações no rodapé (docs/financeiro/regua-das-telas.md).
  */
 export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceber }: {
   inicial: PedidoTela;
@@ -93,6 +114,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   const veValores = pedido.veValores !== false;
   // Na página da compra, Editar abre a tela cheia; dentro da OS e do orçamento, continua no próprio painel
   const editarEmTelaCheia = !compacto && !!c?.podeAlterar;
+  const naPagina = useTelaCheia() !== null && !compacto;
 
   async function recarregar() {
     const r = await fetch(`/api/pedidos-compra/${pedido.id}`, { cache: "no-store" });
@@ -200,8 +222,136 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   const hrefEditar = `/compras/pedidos/${pedido.id}/editar`;
   const abrirEdicao = editarEmTelaCheia ? { href: hrefEditar } : { onClick: () => setEditando(true) };
 
+  const itensDoMenu = (fechar: () => void) => (
+    <>
+      {pedido.podeEnviar && <>
+        {itemEnvio("BAIXAR", "Baixar PDF", Download, fechar)}
+        {itemEnvio("EMAIL", "Enviar por e-mail", Mail, fechar)}
+        {itemEnvio("WHATSAPP", "Enviar por WhatsApp", MessageCircle, fechar)}
+      </>}
+      {pedido.podeReceber && !receberPrimeiro && <ItemMenu id="receber" icone={PackageCheck} desabilitado motivo="Escolha o fornecedor (Editar) antes de receber.">Receber</ItemMenu>}
+      {pedido.podeEditar && pedido.podeConcluirSemNf && <ItemMenu id="concluir-sem-nf" icone={CheckCircle2} onClick={() => { fechar(); setConcluindo(true); }}>Concluir sem NF</ItemMenu>}
+      {pedido.podeReabrir && podeEditarAgora && <ItemMenu id="reabrir" icone={RotateCcw} onClick={() => { fechar(); void reabrir(); }}>Reabrir</ItemMenu>}
+      {pedido.podeDuplicar && <ItemMenu id="clonar" icone={Copy} href={`/compras/pedidos/novo?duplicar=${pedido.id}`}>Clonar</ItemMenu>}
+      {pedido.podeEditar && <ItemMenu id="cancelar" icone={Ban} onClick={() => { fechar(); abrirCancelar(); }}>Cancelar</ItemMenu>}
+      <ItemExcluirRegistro tipo="pedido-compra" id={pedido.id} nome={pedido.numero} permitido={!!pedido.podeExcluir} voltarPara="/compras/pedidos" fechar={fechar} />
+    </>
+  );
+  const editar = !podeEditarAgora ? null : editarEmTelaCheia
+    ? <Link href={hrefEditar} className={receberPrimeiro ? "btn-secondary" : "btn-primary"} data-editar-pedido>Editar</Link>
+    : <Button variant={receberPrimeiro ? "secondary" : undefined} onClick={() => setEditando(true)} disabled={!!ocupado} data-editar-pedido>Editar</Button>;
+
+  const fornecedor = (
+    <Dado rotulo="Fornecedor" naPagina={naPagina} largo={!naPagina} dados={{ "data-fornecedor": "" }}>{pedido.fornecedor ? [pedido.fornecedor.nome, pedido.fornecedor.email, pedido.fornecedor.telefone].filter(Boolean).join(" · ") : "A definir"}</Dado>
+  );
+  const dadosDoPedido = (
+    <dl className={cn("grid sm:grid-cols-2 gap-x-6 text-sm", naPagina ? "grid-cols-2 lg:grid-cols-4 gap-y-4" : "grid-cols-1 lg:grid-cols-3 gap-y-2")} data-dados-pedido>
+      {naPagina && <>
+        {fornecedor}
+        <Dado rotulo="Situação" naPagina><StatusPedidoBadge status={pedido.status} desde={pedido.statusEm} /></Dado>
+        <Dado rotulo="Origem" naPagina><OrigemPedido pedido={pedido} /></Dado>
+      </>}
+      <Dado rotulo="Solicitado por" naPagina={naPagina}>{pedido.solicitante.nome} · {formatarData(pedido.criadoEm)}</Dado>
+      <Dado rotulo="Comprador" naPagina={naPagina} dados={{ "data-comprador": "" }}>{pedido.comprador?.nome ?? "—"}</Dado>
+      <Dado rotulo={c ? "Data prevista" : "Prazo necessário"} naPagina={naPagina}>{pedido.prazoNecessario ? formatarData(pedido.prazoNecessario) : "—"}</Dado>
+      {!naPagina && fornecedor}
+      {c && (
+        <>
+          <Dado rotulo="Tipo de compra" naPagina={naPagina}>{LABEL_TIPO_COMPRA[c.tipoCompra]}</Dado>
+          <Dado rotulo="Tipo de movimento" naPagina={naPagina} dados={{ "data-movimento": c.movimento }}>{LABEL_MOVIMENTO[c.movimento]}</Dado>
+          <Dado rotulo="Data da compra" naPagina={naPagina}>{c.dataCompra ? formatarData(c.dataCompra) : "—"}</Dado>
+          {c.recebidaEm && <Dado rotulo="Recebimento" naPagina={naPagina} dados={{ "data-recebida-em": "" }}>{formatarData(c.recebidaEm.data)} às {c.recebidaEm.hora}</Dado>}
+          {c.codigoReferencia && <Dado rotulo="Código de referência" naPagina={naPagina}>{c.codigoReferencia}</Dado>}
+          {c.categoria && <Dado rotulo="Categoria" naPagina={naPagina}>{c.categoria.nome}</Dado>}
+          {c.centroCusto && <Dado rotulo="Centro de custo" naPagina={naPagina}>{c.centroCusto.nome}</Dado>}
+          {c.formaPagamento && <Dado rotulo="Forma de pagamento" naPagina={naPagina}>{LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento}</Dado>}
+          {c.conta && <Dado rotulo="Conta de pagamento" naPagina={naPagina}>{c.conta.nome}</Dado>}
+          {c.recorrencia && <Dado rotulo="Pedido recorrente" naPagina={naPagina}><Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{c.recorrencia.nome}</Link></Dado>}
+          <div className="contents" data-natureza-operacao><Dado rotulo="Natureza da operação" naPagina={naPagina} largo>Atualiza o estoque: {c.tipoCompra === "PRODUTO" && modulos.tem("estoque") ? "sim" : "não"} · Gera financeiro: {c.gerarFinanceiro && modulos.tem("financeiro") ? "sim" : "não"}</Dado></div>
+        </>
+      )}
+      {pedido.observacao && <Dado rotulo="Observação" naPagina={naPagina} largo><span className="whitespace-pre-wrap">{pedido.observacao}</span></Dado>}
+    </dl>
+  );
+  const itensDoPedido = (
+    <div className="overflow-x-auto border border-surface-border rounded-lg">
+      <table className="w-full text-sm" data-itens-pedido>
+        <thead className="bg-surface-alt border-b border-surface-border">
+          <tr>
+            <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Produto / descrição</th>
+            <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Qtd</th>
+            {veValores && <>
+              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Estimado</th>
+              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Preço pago</th>
+            </>}
+          </tr>
+        </thead>
+        <tbody>
+          {pedido.itens.map((i) => (
+            <tr key={i.id} className="border-b border-surface-border last:border-0">
+              <td className="px-3 py-2 text-ink">
+                {i.descricao}
+                {i.produtoNome && i.produtoNome !== i.descricao && <span className="block text-[11px] text-ink-muted">{i.produtoNome}</span>}
+                {veValores && <span className="sm:hidden block text-[11px] text-ink-muted">
+                  Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
+                </span>}
+              </td>
+              <td className="px-3 py-2 text-right text-ink-muted whitespace-nowrap tabular-nums">
+                {qtd(i.quantidade)} {i.unidade}
+                {i.recebido > 0 && (
+                  <span className={cn("block text-[11px] font-semibold", i.recebido >= i.quantidade ? "text-success-700" : "text-acento")} data-recebido-item={i.id}>
+                    recebido {qtd(i.recebido)}{i.recebido < i.quantidade ? ` de ${qtd(i.quantidade)}` : ""}
+                  </span>
+                )}
+              </td>
+              {veValores && <>
+                <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
+                <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
+              </>}
+            </tr>
+          ))}
+        </tbody>
+        {resumo && resumo.total > 0 && resumo.total !== total ? (
+          <tfoot className="text-sm">
+            {/* No celular a tabela tem 2 colunas: o rótulo e o valor, sem célula a mais */}
+            {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas]] as [string, number][])
+              .filter(([, v]) => v !== 0).map(([r, v]) => (
+                <tr key={r}><td className="hidden sm:table-cell" colSpan={2} /><td className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
+              ))}
+            <tr className="border-t border-surface-border">
+              <td className="hidden sm:table-cell" colSpan={2} />
+              <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
+              <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-compra={resumo.total}>{formatarMoeda(resumo.total)}</td>
+            </tr>
+          </tfoot>
+        ) : total > 0 && (
+          <tfoot>
+            <tr className="border-t border-surface-border">
+              <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total estimado</td>
+              {/* No celular a tabela tem 2 colunas: célula a mais deixava o cabeçalho mais curto que o total */}
+              <td className="hidden sm:table-cell" colSpan={2} />
+              <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-estimado>{formatarMoeda(total)}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+
   return (
     <div className="space-y-4" data-painel-pedido={pedido.id}>
+      {naPagina ? (
+        <RodapeTelaCheia>
+          <RodapeAcoes dados={{ "data-acoes-pedido-rodape": "" }}>
+            {!editando && <>
+              {(pedido.podeEnviar || podeEditarAgora || pedido.podeDuplicar || pedido.podeExcluir) && <OutrasAcoes ocupado={!!enviando}>{itensDoMenu}</OutrasAcoes>}
+              {editar}
+              {receberPrimeiro && <Button onClick={() => setRecebendo(true)} disabled={!!ocupado} data-receber-pedido>Receber</Button>}
+              {pedido.podeReabrir && !podeEditarAgora && <Button onClick={reabrir} disabled={!!ocupado} loading={ocupado === "REABRIR"} data-reabrir-pedido>Reabrir</Button>}
+            </>}
+          </RodapeAcoes>
+        </RodapeTelaCheia>
+      ) : (
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           {!compacto && !semNumero && <p className="font-mono text-lg font-bold text-acento">{pedido.numero}</p>}
@@ -281,6 +431,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
           {!editando && !compacto && <ExcluirRegistro tipo="pedido-compra" id={pedido.id} nome={pedido.numero} permitido={!!pedido.podeExcluir} variante="botao" voltarPara="/compras/pedidos" className="min-h-0 py-1.5" />}
         </div>
       </div>
+      )}
       {pedido.podeEnviar && !encerrado && !pedido.fornecedor && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-lg px-3 py-2" data-aviso-sem-fornecedor>
           Sem fornecedor: dá para baixar o PDF. Para enviar por e-mail ou WhatsApp, edite o pedido e escolha um.
@@ -304,106 +455,24 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
         </div>
       ) : (
         <>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 text-sm" data-dados-pedido>
-            <div><dt className="text-ink-muted inline">Solicitado por:</dt> <dd className="inline text-ink">{pedido.solicitante.nome} · {formatarData(pedido.criadoEm)}</dd></div>
-            <div><dt className="text-ink-muted inline">Comprador:</dt> <dd className="inline text-ink" data-comprador>{pedido.comprador?.nome ?? "—"}</dd></div>
-            <div><dt className="text-ink-muted inline">{c ? "Data prevista:" : "Prazo necessário:"}</dt> <dd className="inline text-ink">{pedido.prazoNecessario ? formatarData(pedido.prazoNecessario) : "—"}</dd></div>
-            <div className="sm:col-span-2 lg:col-span-3"><dt className="text-ink-muted inline">Fornecedor:</dt> <dd className="inline text-ink" data-fornecedor>
-              {pedido.fornecedor ? [pedido.fornecedor.nome, pedido.fornecedor.email, pedido.fornecedor.telefone].filter(Boolean).join(" · ") : "A definir"}
-            </dd></div>
-            {c && (
-              <>
-                <div><dt className="text-ink-muted inline">Tipo de compra:</dt> <dd className="inline text-ink">{LABEL_TIPO_COMPRA[c.tipoCompra]}</dd></div>
-                <div><dt className="text-ink-muted inline">Tipo de movimento:</dt> <dd className="inline text-ink" data-movimento={c.movimento}>{LABEL_MOVIMENTO[c.movimento]}</dd></div>
-                <div><dt className="text-ink-muted inline">Data da compra:</dt> <dd className="inline text-ink">{c.dataCompra ? formatarData(c.dataCompra) : "—"}</dd></div>
-                {c.recebidaEm && <div><dt className="text-ink-muted inline">Recebimento:</dt> <dd className="inline text-ink" data-recebida-em>{formatarData(c.recebidaEm.data)} às {c.recebidaEm.hora}</dd></div>}
-                {c.codigoReferencia && <div><dt className="text-ink-muted inline">Código de referência:</dt> <dd className="inline text-ink">{c.codigoReferencia}</dd></div>}
-                {c.categoria && <div><dt className="text-ink-muted inline">Categoria:</dt> <dd className="inline text-ink">{c.categoria.nome}</dd></div>}
-                {c.centroCusto && <div><dt className="text-ink-muted inline">Centro de custo:</dt> <dd className="inline text-ink">{c.centroCusto.nome}</dd></div>}
-                {c.formaPagamento && <div><dt className="text-ink-muted inline">Forma de pagamento:</dt> <dd className="inline text-ink">{LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento}</dd></div>}
-                {c.conta && <div><dt className="text-ink-muted inline">Conta de pagamento:</dt> <dd className="inline text-ink">{c.conta.nome}</dd></div>}
-                {c.recorrencia && <div><dt className="text-ink-muted inline">Pedido recorrente:</dt> <dd className="inline"><Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{c.recorrencia.nome}</Link></dd></div>}
-                <div className="sm:col-span-2 lg:col-span-3" data-natureza-operacao><dt className="text-ink-muted inline">Natureza da operação:</dt> <dd className="inline text-ink">
-                  Atualiza o estoque: {c.tipoCompra === "PRODUTO" && modulos.tem("estoque") ? "sim" : "não"} · Gera financeiro: {c.gerarFinanceiro && modulos.tem("financeiro") ? "sim" : "não"}
-                </dd></div>
-              </>
-            )}
-            {pedido.observacao && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-ink-muted inline">Observação:</dt> <dd className="inline text-ink whitespace-pre-wrap">{pedido.observacao}</dd></div>}
-          </dl>
+          {naPagina ? (
+            <Bloco titulo="Informações da compra">
+              {dadosDoPedido}
+              {veValores && !!(resumo?.total || total) && <ValorGrande rotulo={resumo?.total ? "Total da compra" : "Total estimado"} valor={resumo?.total || total} />}
+            </Bloco>
+          ) : dadosDoPedido}
 
-          <div className="overflow-x-auto border border-surface-border rounded-lg">
-            <table className="w-full text-sm" data-itens-pedido>
-              <thead className="bg-surface-alt border-b border-surface-border">
-                <tr>
-                  <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Produto / descrição</th>
-                  <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Qtd</th>
-                  {veValores && <>
-                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Estimado</th>
-                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Preço pago</th>
-                  </>}
-                </tr>
-              </thead>
-              <tbody>
-                {pedido.itens.map((i) => (
-                  <tr key={i.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-3 py-2 text-ink">
-                      {i.descricao}
-                      {i.produtoNome && i.produtoNome !== i.descricao && <span className="block text-[11px] text-ink-muted">{i.produtoNome}</span>}
-                      {veValores && <span className="sm:hidden block text-[11px] text-ink-muted">
-                        Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
-                      </span>}
-                    </td>
-                    <td className="px-3 py-2 text-right text-ink-muted whitespace-nowrap tabular-nums">
-                      {qtd(i.quantidade)} {i.unidade}
-                      {i.recebido > 0 && (
-                        <span className={cn("block text-[11px] font-semibold", i.recebido >= i.quantidade ? "text-success-700" : "text-acento")} data-recebido-item={i.id}>
-                          recebido {qtd(i.recebido)}{i.recebido < i.quantidade ? ` de ${qtd(i.quantidade)}` : ""}
-                        </span>
-                      )}
-                    </td>
-                    {veValores && <>
-                      <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
-                    </>}
-                  </tr>
-                ))}
-              </tbody>
-              {resumo && resumo.total > 0 && resumo.total !== total ? (
-                <tfoot className="text-sm">
-                  {/* No celular a tabela tem 2 colunas: o rótulo e o valor, sem célula a mais */}
-                  {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas], ["Frete, impostos e desconto da nota", resumo.daNota]] as [string, number][])
-                    .filter(([, v]) => v !== 0).map(([r, v]) => (
-                      <tr key={r}><td className="hidden sm:table-cell" colSpan={2} /><td className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
-                    ))}
-                  <tr className="border-t border-surface-border">
-                    <td className="hidden sm:table-cell" colSpan={2} />
-                    <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-compra={resumo.total}>{formatarMoeda(resumo.total)}</td>
-                  </tr>
-                </tfoot>
-              ) : total > 0 && (
-                <tfoot>
-                  <tr className="border-t border-surface-border">
-                    <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total estimado</td>
-                    {/* No celular a tabela tem 2 colunas: célula a mais deixava o cabeçalho mais curto que o total */}
-                    <td className="hidden sm:table-cell" colSpan={2} />
-                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-estimado>{formatarMoeda(total)}</td>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+          {naPagina ? <Bloco titulo="Itens da compra">{itensDoPedido}</Bloco> : itensDoPedido}
           {previstas.length > 0 && !encerrado && (
             <p className="text-sm text-ink" data-parcelas-previstas><span className="text-ink-muted">{pedido.status === "PARCIAL" ? "Pagamento previsto do restante:" : "Pagamento previsto:"}</span> {previstas.map((p) => `${formatarData(p.vencimento)} · ${formatarMoeda(p.valor)}`).join("; ")}</p>
           )}
         </>
       )}
 
-      <RecebimentosDoPedido pedidoId={pedido.id} recebimentos={pedido.recebimentos ?? []} podeDevolver={!!pedido.podeDevolver} onMudou={recarregar} />
+      <RecebimentosDoPedido noCartao={naPagina} pedidoId={pedido.id} recebimentos={pedido.recebimentos ?? []} podeDevolver={!!pedido.podeDevolver} onMudou={recarregar} />
 
       {pedido.notas.length > 0 && (
-        <section data-notas-pedido>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas de compra</h4>
+        <Parte titulo="Notas de compra" icone={FileText} naPagina={naPagina} dados={{ "data-notas-pedido": "" }}>
           <ul className="space-y-2">
             {pedido.notas.map((n) => (
               <li key={n.notaId} className="border border-surface-border rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2" data-nota-pedido={n.notaId}>
@@ -425,23 +494,23 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               </li>
             ))}
           </ul>
-        </section>
+        </Parte>
       )}
 
       {pedido.notas.length === 0 && pedido.podeDesvincular && !encerrado && !editando && !compacto && pedido.fornecedor && c && (
-        <VincularNota pedidoId={pedido.id} onFeito={() => void recarregar()} disabled={!!ocupado} />
+        naPagina
+          ? <Bloco titulo="Notas de compra" dados={{ "data-notas-pedido": "" }}><VincularNota pedidoId={pedido.id} onFeito={() => void recarregar()} disabled={!!ocupado} /></Bloco>
+          : <VincularNota pedidoId={pedido.id} onFeito={() => void recarregar()} disabled={!!ocupado} />
       )}
 
       {c && !compacto && !editando && (
-        <section data-anexos-pedido>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Anexos</h4>
+        <Parte titulo="Anexos" naPagina={naPagina} dados={{ "data-anexos-pedido": "" }}>
           {pedido.podeEditar || c.podeAlterar ? <AnexosDaConta contaId={pedido.id} rota="/api/pedidos-compra" />
             : c.anexos.length ? <ListaAnexos itens={c.anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: `/api/pedidos-compra/${pedido.id}/anexos/${a.id}` }))} /> : <p className="text-sm text-ink-muted">Nenhum anexo.</p>}
-        </section>
+        </Parte>
       )}
 
-      <section data-historico-pedido>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><History className="w-3.5 h-3.5" /> Histórico</h4>
+      <Parte titulo="Histórico" icone={History} naPagina={naPagina} dados={{ "data-historico-pedido": "" }}>
         {pedido.eventos.length === 0 ? (
           <PrimeiraVez compacto frase="Nenhum registro." />
         ) : (
@@ -455,7 +524,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
             ))}
           </ol>
         )}
-      </section>
+      </Parte>
 
       {recebendo && (
         <ReceberCompra pedido={pedido} aberto onFechar={() => setRecebendo(false)} onFeito={() => { setRecebendo(false); void recarregar(); }} />
