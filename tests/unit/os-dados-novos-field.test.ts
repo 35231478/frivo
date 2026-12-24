@@ -382,7 +382,7 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     const { LinhaGarantiaOs } = await import("@/components/os/ficha/garantia-os");
     const { MSG_GARANTIA_COM_FATURA } = await import("@/lib/garantia/regras");
     const garantia = {
-      emGarantia: false, equipamentos: [], custo: null, motivoNaoMarcar: null as string | null, podeCortesia: false, cortesiaMotivo: null,
+      emGarantia: false, equipamentos: [], custo: null, motivoNaoMarcar: null as string | null, podeCortesia: false, cortesiaMotivo: null, comissaoSoDeOutro: false, orcamentosACobrar: [],
       servico: { osId: "os0", rotulo: "OS-1", fim: "2027-03-09", situacao: "vigente", tecnicos: [{ id: "t1", nome: "Rui" }], pecas: [] },
     };
     const linha = (g: unknown) => createElement(LinhaGarantiaOs, { osId: "os1", garantia: g as never, abertaEm: "2026-12-10T12:00:00.000Z", podeEditar: true });
