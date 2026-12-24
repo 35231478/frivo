@@ -14,7 +14,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { carregarAtividade } from "@/lib/relatorio-server";
-import { gerarRelatorioOsPdf, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf, type FechoRelatorioOs } from "@/lib/relatorio-atividade-pdf";
+import { geralDaOsNoPdf, gerarRelatorioOsPdf, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf, type FechoRelatorioOs } from "@/lib/relatorio-atividade-pdf";
 import { montagemDaAtividade, versaoDoPdf, VERSAO_GERADOR, type GeracaoPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
 import { osCancelada } from "@/lib/publico/cancelado";
@@ -62,17 +62,17 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
   const montagens = (await Promise.all(concluidas.map(async (a) => {
     const dados = await carregarAtividade(a.id, a.tokenRelatorio, { fotos: "referencia" });
     if (!dados) return null;
-    return { atividade: a, montagem: await montagemDaAtividade(dados, agora, urlBase) };
+    return { atividade: a, telaSalva: dados.telaSalva, montagem: await montagemDaAtividade(dados, agora, urlBase) };
   }))).filter((m): m is NonNullable<typeof m> => !!m);
   if (!montagens.length) return { tipo: "vazio" };
 
-  // O que a montagem da atividade não traz: o resumo, a descrição, os não atendidos e as observações da OS e o
+  // O que a montagem da atividade não traz: os previstos, os valores, o resumo, a descrição, os não atendidos e as observações da OS e o
   // formulário de cada atividade. Os mesmos da página do link, com a mesma configuração
   const [daOs, config] = await Promise.all([relatorioPorToken(token, { fotos: "referencia" }), getConfigRelatorio(rel.empresaId)]);
   const os = daOs?.dados, ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
   const comFormulario = (x: DadosRelatorioAtividadePdf, atividadeId: string, secoes = os?.secoes): DadosRelatorioAtividadePdf => {
     const geral = ve("checklistGeral") ? secoes?.find((s) => s.atividadeId === atividadeId)?.geral : null;
-    return geral ? { ...x, formulario: geral.checklist, fotosServico: ve("fotos") ? [...x.fotosServico, ...geral.fotos] : x.fotosServico } : x;
+    return geral ? { ...x, geral: null, formulario: geral.checklist, fotosServico: ve("fotos") ? [...x.fotosServico, ...geral.fotos] : x.fotosServico } : x;
   };
 
   // O aceite é um por OS (a montagem de cada atividade traz o mesmo): sai uma vez, no fim. Cada parte vai sem o
@@ -82,6 +82,7 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
     numero: rel.ordemServico.numero,
     aceite: montagens[0].montagem.semFotos.aceite,
     verificacao: { codigo: codigoVerificacao(token), url: urlBase ? `${urlBase.replace(/\/$/, "")}/relatorio/os/${encodeURIComponent(token)}` : null },
+    geral: os ? geralDaOsNoPdf(os, montagens[0].montagem.semFotos.secoes, montagens[0].telaSalva) : null,
     secoes: { numeros: montagens.map((m) => m.atividade.numero), total: todas.length },
     resumoOs: ve("resultado") ? os?.resumoOs ?? null : null,
     descricao: os?.solicitacao ?? null,

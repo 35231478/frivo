@@ -26,7 +26,7 @@
 import { formatarDocumento } from "@/lib/documento";
 import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
-import { formatarData, formatarInstante } from "@/lib/utils";
+import { formatarData, formatarInstante, formatarMoeda } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { C, Desenho, MARGEM, TOPO_CONTEUDO, cor } from "@/lib/pdf/desenho";
@@ -35,7 +35,8 @@ import { LADO_MINIATURA_PDF, desenharMiniatura, embutirMiniatura } from "@/lib/p
 import { embutirFoto } from "@/lib/pdf/imagem";
 import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf, type LerBytesFoto } from "@/lib/pdf/fotos-pdf";
 import { TITULO_FOTOS_GERAIS, emLinhas, faixasDeFotos, faixasLadoALado, legendaNaFaixa, type FaixaFotos } from "@/lib/relatorio-os/fotos";
-import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio, GrupoChecklist } from "@/lib/relatorio-os/dados";
+import type { AdicionalRelatorio, AssinaturaColetada, BlocoEquipamento, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
+import type { SecoesLigadas } from "@/lib/relatorio-os/config";
 import { alturaResponsavelTecnico, desenharResponsavelTecnico } from "@/lib/pdf/responsavel-tecnico";
 import { linhasContrato, responsavelTecnico, type ContratoDaOs } from "@/lib/relatorio-os/responsavel-tecnico";
 import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
@@ -66,6 +67,8 @@ export interface DadosRelatorioAtividadePdf {
     /** R18: quando concluiu (o "Responsável técnico" sem o "Executado por") */
     concluidaEm?: Date | string | null;
     dataAgendada?: Date | string | null; duracaoMin?: number | null; observacao?: string | null; relatorioTexto?: string | null; resumo?: string | null;
+    /** O veículo da visita (seção "Equipe, técnicos e veículo") */
+    veiculo?: string | null;
   };
   equipamentos: BlocoEquipamento[];
   adicionais: AdicionalRelatorio[];
@@ -88,8 +91,59 @@ export interface DadosRelatorioAtividadePdf {
    * de perfil redonda (data URL PNG) de quem tem uma; `equipe`: o nome da equipe da atividade
    */
   quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string>; equipe: string | null; fotoEquipe?: string | null } | null;
+  /** As seções ligadas em Configurações › Impressão da OS (lib/relatorio-os/config). Ausente: todas ligadas */
+  secoes?: SecoesLigadas | null;
+  /** O formulário da atividade (respostas e fotos que não são de um equipamento) */
+  geral?: { checklist: GrupoChecklist[]; fotos: FotoRelatorio[] } | null;
+  /** As assinaturas colhidas nos formulários da visita */
+  assinaturasColetadas?: AssinaturaNoPdf[];
   numero: string;
   geradoEm: Date;
+}
+
+export type AssinaturaNoPdf = Pick<AssinaturaColetada, "rotulo" | "url"> & Partial<Pick<AssinaturaColetada, "nome" | "data">>;
+
+/** A seção sai? Sem as seções na entrada, todas saem */
+const ve = (x: Pick<DadosRelatorioAtividadePdf, "secoes">, s: keyof SecoesLigadas) => x.secoes?.[s] ?? true;
+
+/**
+ * A visita só com o que está ligado, ANTES de contar e escolher as fotos: a foto de seção desligada não ocupa o teto nem
+ * entra no aviso das que ficaram de fora. As mesmas regras da página (components/relatorio/relatorio-os-documento).
+ */
+function conformeSecoes(x: DadosRelatorioAtividadePdf): DadosRelatorioAtividadePdf {
+  if (!x.secoes) return x;
+  const comFotos = ve(x, "fotos"), comChecklist = ve(x, "equipamentos");
+  const fotos = (f: FotoRelatorio[]) => (comFotos ? f : []);
+  return {
+    ...x,
+    equipamentos: comChecklist || comFotos
+      ? x.equipamentos.map((b) => ({ ...b, fotos: fotos(b.fotos), ...(!comChecklist && { checklist: [], checklistTipo: [], observacoes: [] }) }))
+      : [],
+    adicionais: ve(x, "adicionais") ? x.adicionais.map((a) => ({ ...a, fotos: fotos(a.fotos) })) : [],
+    fotosServico: fotos(x.fotosServico),
+    geral: ve(x, "checklistGeral") && x.geral ? { checklist: x.geral.checklist, fotos: fotos(x.geral.fotos) } : null,
+    assinaturasColetadas: ve(x, "assinaturas") ? x.assinaturasColetadas : [],
+    quemAtendeu: ve(x, "equipe") ? x.quemAtendeu : null,
+  };
+}
+
+/** O que é da OS inteira, já conforme as seções: vazio não sai */
+export interface GeralDaOsNoPdf {
+  previsto: string | null;
+  totais: { servicos: number; produtos: number; total: number } | null;
+  /** As que não são de uma visita (a aprovação do cliente) */
+  assinaturas: AssinaturaNoPdf[];
+}
+
+/** Do relatório da OS (os dados da página) para o PDF, conforme as seções ligadas. Quem nunca salvou a tela segue sem os previstos e as assinaturas, como o PDF sempre saiu */
+export function geralDaOsNoPdf(d: Pick<RelatorioOsDados, "previstoVinculado" | "totais" | "secoes" | "assinaturas">, secoes: SecoesLigadas | null | undefined, telaSalva = true): GeralDaOsNoPdf {
+  const x = { secoes };
+  const dasVisitas = new Set(d.secoes.flatMap((s) => s.assinaturas.map((a) => a.url)));
+  return {
+    previsto: telaSalva && ve(x, "previstoVinculado") ? d.previstoVinculado?.aviso ?? null : null,
+    totais: ve(x, "totais") ? d.totais ?? null : null,
+    assinaturas: telaSalva && ve(x, "assinaturas") ? d.assinaturas.coletadas.filter((a) => !dasVisitas.has(a.url)) : [],
+  };
 }
 
 export interface OpcoesPdfAtividade {
@@ -129,8 +183,8 @@ export const nomeArquivoRelatorio = (numero: string, osNumero: string) => `${tit
 
 type FotoPdf = FotoRelatorio & { img: PDFImage };
 
-/** Os grupos da divisão justa, na ordem do documento: cada equipamento, cada serviço extra e as fotos do serviço */
-const gruposDeFotos = (x: DadosRelatorioAtividadePdf) => [...x.equipamentos.map((b) => b.fotos), ...x.adicionais.map((a) => a.fotos), x.fotosServico];
+/** Os grupos da divisão justa: cada equipamento, cada serviço extra, as fotos do serviço e as do formulário da atividade */
+const gruposDeFotos = (x: DadosRelatorioAtividadePdf) => [...x.equipamentos.map((b) => b.fotos), ...x.adicionais.map((a) => a.fotos), x.fotosServico, x.geral?.fotos ?? []];
 
 async function prepararFotos(doc: PDFDocument, grupos: FotoRelatorio[][], op: OpcoesPdfAtividade): Promise<{ grupos: FotoPdf[][]; contagem: ContagemFotos }> {
   const reduzidas = op.reduzidas ?? new Map<FotoRelatorio, Uint8Array | null>();
@@ -307,7 +361,7 @@ export function colunasDaCapa(n: number): 3 | 4 {
 /** R4: os campos da capa. Cliente com o documento rotulado (CPF ou CNPJ), o LOCAL atendido e só as horas reais */
 function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotulo: string; valor: string }[] {
   const h = c.horas;
-  return [
+  const todos = [
     { rotulo: "Cliente", valor: x.os.cliente.nomeFantasia || x.os.cliente.nome },
     ...(c.documento.valor ? [{ rotulo: c.documento.rotulo, valor: c.documento.valor }] : []),
     { rotulo: "OS", valor: x.os.numero },
@@ -319,6 +373,12 @@ function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotu
     ...(h.fim ? [{ rotulo: "Fim", valor: textoHora(h.fim, h.dia) }] : []),
     ...(textoTempoEmServico(h) ? [{ rotulo: ROTULO_TEMPO_EM_SERVICO, valor: textoTempoEmServico(h)! }] : []),
   ];
+  // As seções desligadas não saem. A data da visita sai sempre, como no cabeçalho da página; "Horários e duração" esconde as horas
+  const fora = new Set([
+    ...(ve(x, "clienteLocal") ? [] : ["Cliente", c.documento.rotulo, "Local", "Contato responsável"]),
+    ...(ve(x, "tempos") ? [] : ["Chegada", "Início", "Fim", ROTULO_TEMPO_EM_SERVICO]),
+  ]);
+  return todos.filter((f) => !fora.has(f.rotulo));
 }
 
 function capa(d: Desenho, x: DadosRelatorioAtividadePdf, n: string = x.numero) {
@@ -330,7 +390,7 @@ function capa(d: Desenho, x: DadosRelatorioAtividadePdf, n: string = x.numero) {
   if (x.conteudo) {
     // R15: o contrato (e o plano PMOC, a ART e o RT) junto dos dados da visita, como na página
     // DOC-72: 3 ou 4 colunas, a que deixa a última linha mais cheia (em 3, com 10 campos, o "Fim" sobrava sozinho)
-    const campos = [...camposCapa(x, x.conteudo), ...linhasContrato(x.os)];
+    const campos = [...camposCapa(x, x.conteudo), ...(ve(x, "clienteLocal") ? linhasContrato(x.os) : [])];
     d.campos(campos, { colunas: colunasDaCapa(campos.length) });
     return;
   }
@@ -434,12 +494,15 @@ const ancoraNoPdf = (x: DadosRelatorioAtividadePdf, id: string) => `eq-${parteDe
 
 function equipamentos(d: Desenho, x: DadosRelatorioAtividadePdf, fotos: FotoPdf[][], capas: (PDFImage | null)[], n: number) {
   const c = x.conteudo;
-  const enxuto = !!c;
-  if (c) x.equipamentos.forEach((b, i) => numeroDe.set(b, c.numeros[b.id] ?? i + 1));
+  // O cabeçalho enxuto conta com a tabela do resumo; sem ela, o bloco diz a identificação, a situação e o que precisa
+  const enxuto = !!c && comTabela(x);
+  if (c && enxuto) x.equipamentos.forEach((b, i) => numeroDe.set(b, c.numeros[b.id] ?? i + 1));
   // O título da seção nunca sozinho no fim da folha: desce junto com o cabeçalho e o começo do primeiro equipamento
   const primeiro = x.equipamentos[0];
   if (primeiro) d.garantir(ALTURA_SECAO + cabecalhoEquipamento(d, primeiro, capas[0], true) + alturaPrimeiroConteudo(d, primeiro, fotos[0], enxuto));
   d.secao(n, `Equipamentos atendidos (${x.equipamentos.length})`);
+  // O checklist igual em todos saiu dos blocos: sem o resumo, sai aqui
+  if (c?.checklistComum && !enxuto && ve(x, "equipamentos")) d.paragrafo(textoComum(c.checklistComum), { tamanho: 9.5, depois: 6 });
   x.equipamentos.forEach((b, i) => {
     // O cabeçalho do equipamento nunca fica sozinho no fim da folha: desce junto com o primeiro conteúdo. Entre um
     // equipamento e o outro, espaço e uma linha (sem caixa)
@@ -469,19 +532,26 @@ function equipamentos(d: Desenho, x: DadosRelatorioAtividadePdf, fotos: FotoPdf[
 /** A célula "Encontrado e o que precisa": o texto do técnico, uma linha por achado, e o que o equipamento precisa */
 export const celulaEncontrado = (l: LinhaResumo) => semDelta([...l.encontrado, ...(l.precisa ? [`Precisa: ${l.precisa}`] : [])].join("\n"));
 
+/** A tabela do resumo, um equipamento por linha: precisa do resumo e dos equipamentos ligados */
+const comTabela = (x: DadosRelatorioAtividadePdf) => ve(x, "resultado") && ve(x, "equipamentos");
+const textoComum = (c: NonNullable<ConteudoAtividade["checklistComum"]>) => `${rotuloComum(c)}: ${semDelta(textoItensComuns(c))}`;
+
 /**
  * O RESUMO NO TOPO (o mesmo da página): a linha de totais (sem zeros), o escopo, o checklist igual em todos ("Em todos
  * os 32") e a tabela NUMERADA com uma linha por equipamento (com defeito primeiro; com mais de um setor, uma tabela por
  * setor, com o nome dele em cima). O número é o do equipamento mais abaixo; com mais de um, a sala leva a ele no toque
  */
 function resumoTopo(d: Desenho, x: DadosRelatorioAtividadePdf, c: ConteudoAtividade, n: number, resumoOs: string | null): boolean {
-  if (!(resumoOs || c.contagem || c.escopo || c.checklistComum || c.linhas.length)) return false;
+  if (!ve(x, "resultado")) return false;
+  const tabela = comTabela(x);
+  if (!(resumoOs || c.contagem || c.escopo || (tabela && (c.checklistComum || c.linhas.length)))) return false;
   d.secao(n, "Resumo");
   if (resumoOs) d.paragrafo(semDelta(resumoOs), { tamanho: 10, depois: 6 });
   if (c.contagem) d.paragrafo(c.contagem, { tamanho: 10.5, fonte: d.negrito, depois: 2 });
   if (c.escopo) d.paragrafo(c.escopo, { tamanho: 9, cor: C.apoio, depois: 2 });
-  if (c.checklistComum) d.paragrafo(`${rotuloComum(c.checklistComum)}: ${semDelta(textoItensComuns(c.checklistComum))}`, { tamanho: 9.5, depois: 2 });
+  if (tabela && c.checklistComum) d.paragrafo(textoComum(c.checklistComum), { tamanho: 9.5, depois: 2 });
   d.y += 6;
+  if (!tabela) return true;
   const sit = c.mostrarSituacao;
   const agrupado = c.grupos.some((g) => g.setor);
   // DOC-72: sem a coluna "Encontrado e o que precisa" quando nenhuma linha tem texto
@@ -586,6 +656,8 @@ export interface FechoRelatorioOs {
   descricao?: string | null;
   /** As observações da OS e do relatório, depois da última visita */
   observacoes?: string[];
+  /** Os previstos (no topo), os valores e as assinaturas da OS (no fim), conforme as seções */
+  geral?: GeralDaOsNoPdf | null;
 }
 
 /**
@@ -605,7 +677,8 @@ export function tituloDaVisita(x: DadosRelatorioAtividadePdf, numero: number, to
   return [`Atividade ${numero} de ${total}`, x.atividade.titulo || x.atividade.tipoOs?.nome, dia ? formatarData(dia) : null].filter(Boolean).join(" · ");
 }
 
-async function gerarRelatorioPdf(xs: DadosRelatorioAtividadePdf[], fechoOs: FechoRelatorioOs, op: OpcoesPdfAtividade): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
+async function gerarRelatorioPdf(entradas: DadosRelatorioAtividadePdf[], fechoOs: FechoRelatorioOs, op: OpcoesPdfAtividade): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
+  const xs = entradas.map(conformeSecoes);
   const x0 = xs[0];
   const varias = xs.length > 1;
   const pdf = await PDFDocument.create();
@@ -635,6 +708,7 @@ async function gerarRelatorioPdf(xs: DadosRelatorioAtividadePdf[], fechoOs: Fech
     if (varias || (fechoOs.secoes?.total ?? 1) > 1) d.paragrafo(tituloDaVisita(x, fechoOs.secoes?.numeros[i] ?? i + 1, fechoOs.secoes?.total ?? xs.length), { tamanho: 9, cor: C.apoio, depois: 6 });
     await visita(pdf, d, x, grupos, lerCapa, ultima ? fechoOs.aceite : null, ultima ? fechoOs.verificacao ?? null : null, varias ? fechoOs.numero : x.numero,
       {
+        previsto: i === 0 ? fechoOs.geral?.previsto ?? null : null, fim: ultima ? fechoOs.geral ?? null : null,
         resumo: i === 0 ? fechoOs.resumoOs?.trim() || null : null, descricao: i === 0 ? fechoOs.descricao?.trim() || null : null,
         naoAtendidos: ultima ? fechoOs.naoAtendidos ?? [] : [], observacoes: ultima ? fechoOs.observacoes ?? [] : [],
       });
@@ -645,6 +719,36 @@ async function gerarRelatorioPdf(xs: DadosRelatorioAtividadePdf[], fechoOs: Fech
   return { bytes: await pdf.save(), nomeArquivo: nomeArquivoRelatorio(fechoOs.numero, x0.os.numero), fotos: contagem };
 }
 
+/** Os valores da OS inteira (já conforme as seções). Devolve o próximo número de seção */
+function geralDaOs(d: Desenho, g: GeralDaOsNoPdf, n: number): number {
+  if (g.totais) {
+    d.secao(n++, "Valores da OS");
+    d.campos([{ rotulo: "Serviços", valor: formatarMoeda(g.totais.servicos) }, { rotulo: "Produtos", valor: formatarMoeda(g.totais.produtos) }, { rotulo: "Total", valor: formatarMoeda(g.totais.total) }], { colunas: 3 });
+  }
+  return n;
+}
+
+const ALTURA_COLHIDA = 42;
+/** As assinaturas colhidas nos formulários e a aprovação do cliente, 3 por linha, com o nome do campo embaixo */
+async function assinaturasColhidas(pdf: PDFDocument, d: Desenho, todas: AssinaturaNoPdf[], n: number): Promise<number> {
+  const prontas = (await Promise.all(todas.map(async (a) => ({ a, img: await embutirFoto(pdf, a.url) })))).filter((p) => p.img);
+  if (!prontas.length) return n;
+  const largura = larguraFoto(d), altura = ALTURA_COLHIDA + 40;
+  d.garantir(ALTURA_SECAO + altura);
+  d.secao(n, "Assinaturas");
+  for (const linha of emLinhas(prontas, POR_LINHA)) {
+    d.garantir(altura);
+    linha.forEach(({ a, img }, k) => {
+      const x = MARGEM + k * (largura + VAO), esc = Math.min(largura / img!.width, ALTURA_COLHIDA / img!.height);
+      d.pagina.drawImage(img!, { x, y: d.altura - d.y - ALTURA_COLHIDA, width: img!.width * esc, height: img!.height * esc });
+      const textos = [a.nome, a.rotulo, a.data && formatarData(a.data, "dd/MM/yyyy 'às' HH:mm")].filter((t): t is string => !!t);
+      textos.forEach((t, i) => d.escrever(d.caber(t, largura, 8), x, d.y + ALTURA_COLHIDA + 4 + i * 11, { tamanho: 8, ...(i > 0 && { cor: C.apoio }) }));
+    });
+    d.y += altura;
+  }
+  return n + 1;
+}
+
 /**
  * Uma visita: a capa, o resumo e as seções do modelo, os equipamentos, os serviços extras, as fotos do serviço, os
  * materiais e a execução técnica com o fecho (o responsável técnico; o cliente e a verificação só quando vierem)
@@ -653,11 +757,11 @@ async function visita(
   pdf: PDFDocument, d: Desenho, x: DadosRelatorioAtividadePdf, grupos: FotoPdf[][], lerCapa: LerBytesFoto<FotoRelatorio>,
   aceite: DadosRelatorioAtividadePdf["aceite"], verificacao: DadosRelatorioAtividadePdf["verificacao"] | null, numero: string,
   /** O que é da OS e não da visita */
-  daOs: { resumo: string | null; descricao: string | null; naoAtendidos: string[]; observacoes: string[] },
+  daOs: { previsto: string | null; fim: GeralDaOsNoPdf | null; resumo: string | null; descricao: string | null; naoAtendidos: string[]; observacoes: string[] },
 ) {
   const c = x.conteudo ?? null;
   const nEq = x.equipamentos.length, nAd = x.adicionais.length;
-  const fotosEq = grupos.slice(0, nEq), fotosAd = grupos.slice(nEq, nEq + nAd), fotosServico = grupos[nEq + nAd];
+  const fotosEq = grupos.slice(0, nEq), fotosAd = grupos.slice(nEq, nEq + nAd), fotosServico = grupos[nEq + nAd], fotosGeral = grupos[nEq + nAd + 1];
   const capas = await Promise.all(x.equipamentos.map(async (b) => embutirMiniatura(pdf, b.fotoCadastro ? await lerCapa(b.fotoCadastro) : null)));
 
   capa(d, x, numero);
@@ -665,6 +769,7 @@ async function visita(
     d.paragrafo("Descrição do serviço", { tamanho: 9, fonte: d.negrito, cor: C.apoio, depois: 2 });
     d.paragrafo(semDelta(daOs.descricao), { tamanho: 9.5, depois: 6 });
   }
+  if (daOs.previsto) d.paragrafo(`Equipamentos: ${daOs.previsto}`, { tamanho: 9.5, fonte: d.negrito, cor: cor(status.atencao.texto), depois: 8 });
   let n = 1;
   // R4: o resumo no topo e as seções do modelo (vistoria, higienização) antes dos equipamentos, como na página
   if (c) {
@@ -672,7 +777,7 @@ async function visita(
     if (higienizacao(d, c, n)) n++;
   }
   // OS sem equipamento (visita técnica, levantamento): sem a seção vazia, como na página
-  if (x.equipamentos.length) equipamentos(d, x, fotosEq, capas, n++);
+  if (x.equipamentos.length && (ve(x, "equipamentos") || ve(x, "fotos"))) equipamentos(d, x, fotosEq, capas, n++);
 
   if (x.adicionais.length) {
     const textoDe = (a: AdicionalRelatorio) => `${a.descricao}${a.equipamento ? ` · ${a.equipamento}` : ""}`;
@@ -698,6 +803,14 @@ async function visita(
     d.secao(n++, `${TITULO_FOTOS_GERAIS} (${fotosServico.length})`);
     gradeFotos(d, fotosServico, POR_LINHA_PEQUENA);
   }
+  // As respostas e as fotos que não são de um equipamento, como na seção da atividade na página
+  const respostas = x.geral?.checklist ?? [];
+  if (respostas.length || fotosGeral.length) {
+    if (!respostas.length) d.garantir(ALTURA_SECAO + alturaPrimeiraLinha(d, fotosGeral));
+    d.secao(n++, "Formulário da atividade");
+    for (const g of respostas) d.tabela([{ titulo: g.formulario, largura: d.util * 0.58 }, { titulo: "Resposta", largura: d.util * 0.42 }], g.itens.map((it) => [semDelta(it.label), semDelta(it.valor) || "-"]), { tamanho: TAM_TABELA });
+    gradeFotos(d, fotosGeral);
+  }
   if (x.materiais.length) {
     d.secao(n++, "Materiais usados");
     d.tabela([{ titulo: "Material", largura: d.util * 0.5 }, { titulo: "Equipamento", largura: d.util * 0.3 }, { titulo: "Quantidade", largura: d.util * 0.2, direita: true }],
@@ -718,6 +831,8 @@ async function visita(
   }
 
   if (c && conclusao(d, c, n)) n++;
+  if (daOs.fim) n = geralDaOs(d, daOs.fim, n);
+  n = await assinaturasColhidas(pdf, d, [...(x.assinaturasColetadas ?? []), ...(daOs.fim?.assinaturas ?? [])], n);
   const a = x.atividade;
   const equipe = (a.tecnicosEquipe ?? []).map((t) => t.tecnico.nome);
   // R4: com o conteúdo, as horas reais já estão na capa (nada de "Agendada para" como se fosse a hora feita) e o
@@ -738,7 +853,8 @@ async function visita(
   const quem: QuemAtendeuPdf | null = pessoas.length ? { pessoas, equipe: x.quemAtendeu?.equipe ?? null, comFoto, fotos: fotosPessoas, fotoEquipe } : null;
   const campos = c ? [
     ...(ex?.servico ? [{ rotulo: "Serviço", valor: ex.servico }] : []),
-    ...(ex?.equipe && !quem ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
+    ...(ex?.equipe && !quem && ve(x, "equipe") ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
+    ...(a.veiculo && ve(x, "equipe") ? [{ rotulo: "Veículo", valor: a.veiculo }] : []),
     ...(c.acompanhante ? [{ rotulo: "Acompanhou no local", valor: [c.acompanhante.nome, c.acompanhante.funcao].filter(Boolean).join(", ") }] : []),
   ] : [
     { rotulo: "Técnico", valor: a.tecnico?.nome ?? "-" },
@@ -748,12 +864,17 @@ async function visita(
     ...(!c && a.duracaoMin ? [{ rotulo: "Duração prevista", valor: `${Math.floor(a.duracaoMin / 60)}h${String(a.duracaoMin % 60).padStart(2, "0")}` }] : []),
   ];
   // Com o conteúdo, só a observação geral do técnico (com o rótulo); sem ele, o texto de antes
-  const texto = c ? (c.observacao ? `${ROTULO_OBSERVACAO}\n${c.observacao}` : "") : (textoDoTecnico(a) ?? (a.resumo ?? "").trim());
+  // O texto do técnico acompanha "Conclusão e próximo passo", como na página
+  const texto = c ? (c.observacao && ve(x, "conclusao") ? `${ROTULO_OBSERVACAO}\n${c.observacao}` : "") : (textoDoTecnico(a) ?? (a.resumo ?? "").trim());
   const linhasTexto = texto ? d.linhas(texto, d.util, TAM_TEXTO) : [];
   // R18: o fecho é o "Responsável técnico" (a assinatura desenhada só a capturada) e, ao lado, o cliente quando já
   // confirmou; o código de verificação vem logo depois, com o QR
   const executores = x.executadoPor ?? [];
-  const responsavel = responsavelTecnico({ contrato: x.os.contrato, pmoc: x.os.pmoc, executores, tecnico: a.tecnico, concluidaEm: a.concluidaEm });
+  // Sem "Assinaturas", o fecho fica só com quem executou ("Executado por"), sem o RT do contrato; sem as duas, não sai
+  const comAssinaturas = ve(x, "assinaturas");
+  const responsavel = responsavelTecnico({
+    contrato: comAssinaturas ? x.os.contrato : null, pmoc: comAssinaturas ? x.os.pmoc : null, executores, tecnico: comAssinaturas ? a.tecnico : null, concluidaEm: a.concluidaEm,
+  });
   const [assinaturaResp, assinaturaCliente] = await Promise.all([embutirFoto(pdf, responsavel?.assinatura ?? null), aceite?.assinatura ? embutirFoto(pdf, aceite.assinatura) : null]);
   const meia = (d.util - 30) / 2;
   // O fecho nunca cai sozinho na última folha: a seção "Execução técnica" desce junto quando cabe numa folha; com
