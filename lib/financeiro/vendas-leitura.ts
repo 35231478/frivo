@@ -77,3 +77,20 @@ export async function lerVendas(empresaId: string, ids: readonly string[], db: D
     vendedor: vendedorId && vendedorNome !== null ? { id: vendedorId, nome: vendedorNome } : null,
   })));
 }
+
+export interface ItemDeFatura {
+  id: string; medicaoId: string; orcamentoId: string | null; ordemServicoId: string | null; tipo: string; servicoId: string | null; produtoId: string | null; descricao: string; quantidade: number; valorTotal: number;
+  servicoNome: string | null; produtoNome: string | null;
+}
+/** Os itens das faturas, na ordem de cada uma */
+export const lerItensDasFaturas = (empresaId: string, medicaoIds: readonly string[], db: Db): Promise<ItemDeFatura[]> => db.$queryRaw<ItemDeFatura[]>`
+  SELECT ${colunas({
+    id: "i.id", medicaoId: "i.medicao_id", orcamentoId: "i.orcamento_id", ordemServicoId: "i.ordem_servico_id", tipo: "i.tipo::text", servicoId: "i.servico_id", produtoId: "i.produto_id", descricao: "i.descricao",
+    quantidade: reais("i.quantidade"), valorTotal: reais("i.valor_total"), servicoNome: "s.nome", produtoNome: "p.nome",
+  })}
+    FROM medicao_itens i
+    JOIN medicoes m ON m.id = i.medicao_id AND m.empresa_id = ${empresaId}
+    LEFT JOIN servicos s ON s.id = i.servico_id
+    LEFT JOIN produtos p ON p.id = i.produto_id
+   WHERE ${dosIds(Prisma.sql`i.medicao_id`, medicaoIds)}
+   ORDER BY i.ordem, i.id`;

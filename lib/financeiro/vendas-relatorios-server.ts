@@ -20,7 +20,7 @@ import {
   itensVendidos, quantidadeDaConta, relacaoVendas, situacaoDaUrl, tipoItemDaUrl, type ItemBruto,
 } from "@/lib/financeiro/vendas-detalhe";
 import { idsDe } from "@/lib/leitura-direta";
-import { lerVendas } from "@/lib/financeiro/vendas-leitura";
+import { lerItensDasFaturas, lerVendas } from "@/lib/financeiro/vendas-leitura";
 import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import {
@@ -173,14 +173,9 @@ const chaveDescricao = (d: string) => `d:${d.trim().toLowerCase().replace(/\s+/g
 export async function itensDasVendas(empresaId: string, vendas: readonly Venda[], db: Db = prisma): Promise<Map<string, ItemBruto[]>> {
   if (!vendas.length) return new Map();
   const contas = await db.contaReceber.findMany({
-    where: { empresaId, id: { in: vendas.map((v) => v.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } },
-      // As contas da mesma fatura (a de vários contratos tem uma por contrato): a quantidade é da fatura, não de cada conta
-      medicao: { select: { contasReceber: {
-        where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] },
-        select: { id: true, valor: true }, orderBy: { id: "asc" },
-      } } },
-    },
+    // A venda avulsa não tem itens: nem é lida, e conta como venda sem itens
+    where: { empresaId, id: { in: vendas.map((v) => v.contaId) }, OR: [{ medicaoId: { not: null } }, { orcamentoId: { not: null } }, { contratoId: { not: null } }] },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } } },
   });
   // O orçamento cobrado em mais de uma conta (a entrada e o saldo): cada uma leva a parte dela da quantidade
   const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
@@ -191,12 +186,14 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const medicoes = [...new Set(contas.map((c) => c.medicaoId).filter((x): x is string => !!x))];
   const orcamentos = [...new Set(contas.filter((c) => !c.medicaoId).map((c) => c.orcamentoId).filter((x): x is string => !!x))];
   const contratos = [...new Set(contas.filter((c) => !c.medicaoId && !c.orcamentoId).map((c) => c.contratoId).filter((x): x is string => !!x))];
-  const [itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
-    medicoes.length ? db.medicaoItem.findMany({
-      where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { id: true, medicaoId: true, orcamentoId: true, ordemServicoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
-      orderBy: [{ ordem: "asc" }, { id: "asc" }],
+  // As contas da mesma fatura (a de vários contratos tem uma por contrato): a quantidade é da fatura, não de cada conta
+  const daMesmaFatura = { empresaId, excluidaEm: null, status: { not: "CANCELADO" as const }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] };
+  const divididas = medicoes.length ? await db.contaReceber.groupBy({ by: ["medicaoId"], where: { ...daMesmaFatura, medicaoId: { not: null } }, having: { id: { _count: { gt: 1 } } } }) : [];
+  const [contasDivididas, itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
+    divididas.length ? db.contaReceber.findMany({
+      where: { ...daMesmaFatura, medicaoId: { in: divididas.map((d) => d.medicaoId!) } }, select: { id: true, medicaoId: true, valor: true }, orderBy: { id: "asc" },
     }) : [],
+    medicoes.length ? lerItensDasFaturas(empresaId, medicoes, db) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
       where: { orcamentoId: { in: orcamentos }, orcamento: { empresaId } },
       select: { orcamentoId: true, servicoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } } },
@@ -229,6 +226,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
     return m;
   };
   const porMedicao = agrupar(itensMed, (i) => i.medicaoId);
+  const porFatura = agrupar(contasDivididas, (x) => x.medicaoId!);
   const porOrcServ = agrupar(servOrc, (i) => i.orcamentoId);
   const porOrcProd = agrupar(prodOrc, (i) => i.orcamentoId);
   const porContrato = agrupar(itensCt, (i) => i.contratoId);
@@ -241,8 +239,8 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
       itens = (porMedicao.get(c.medicaoId) ?? []).map((i) => {
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
-        const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
+        const nome = (produto ? i.produtoNome : i.servicoNome) ?? i.descricao;
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: i.quantidade, valorTotal: i.valorTotal, ...precosMed.get(i.id), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
@@ -264,8 +262,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         quantidade: Number(i.quantidade), valorTotal: totalDaConta(Number(i.quantidade), Number(i.valorUnitario)),
       }));
     }
-    const daFatura = c.medicaoId ? c.medicao?.contasReceber ?? [] : [];
-    const irmas = daFatura.map((x) => ({ id: x.id, valor: Number(x.valor) }));
+    const irmas = ((c.medicaoId && porFatura.get(c.medicaoId)) || []).map((x) => ({ id: x.id, valor: Number(x.valor) }));
     saida.set(c.id, irmas.length > 1 ? itens.map((i) => ({ ...i, quantidade: quantidadeDaConta(i.quantidade, irmas, c.id) })) : itens);
   }
   return saida;

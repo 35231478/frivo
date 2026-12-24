@@ -1,7 +1,7 @@
 /**
  * Cinco anos de dados: as contas que passaram a ser somadas no banco dão o mesmo valor da leitura linha a linha.
  *  - Posição de contas: cada parcela igual à da Relação de contas (baixas em parte, estornadas, com juros, sem baixa gravada);
- *  - custo médio e giro do estoque: iguais à conta feita com todas as movimentações lidas pelo Prisma;
+ *  - custo médio, razão e giro do estoque: iguais à conta feita com todas as movimentações lidas pelo Prisma;
  *  - uso dos centros de custo: cada conta uma vez, com o centro na conta e no rateio;
  *  - vendas: as colunas da leitura direta iguais às relações do Prisma, com o vendedor na ordem fatura, orçamento, contrato.
  * Os registros são sorteados com semente fixa. Os números feitos à mão estão em posicao-situacao-pg e vendas-relatorios-pg.
@@ -134,17 +134,28 @@ describe.skipIf(!URL_PG)("Cinco anos de dados: a soma no banco é a mesma (Postg
     expect((await lancamentosDiretos("e2", PRODUTOS, prisma, {})).length).toBe(0);
   });
 
-  it("Giro do estoque: o saldo de antes do período vem do último lançamento, sem ler os anos anteriores", async () => {
+  it("Razão do estoque: a leitura direta traz os mesmos lançamentos, na mesma ordem; o Giro sai igual à conta feita com eles", async () => {
+    const { lerRazao } = await import("@/lib/estoque/custo-na-data-server");
+    const { custearRazao } = await import("@/lib/estoque/custo-na-data");
     const { giroDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
     const { giroEAbc } = await import("@/lib/estoque/relatorios-estoque");
     const { custosMedios } = await import("@/lib/estoque/custo");
     const { chaveDiaBR } = await import("@/lib/fuso");
-    const movs = (await prisma.movimentacaoEstoque.findMany({ where: { empresaId: "e1" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }] }))
-      .map((m: any) => ({ produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
+    const peloPrisma = async (where: object = {}) => (await prisma.movimentacaoEstoque.findMany({
+      where: { empresaId: "e1", ...where }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
+      select: { id: true, produtoId: true, tipo: true, origem: true, data: true, criadoEm: true, quantidade: true, saldoApos: true, custoUnitario: true, refId: true },
+    })).map((m: any) => ({ ...m, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos), custoUnitario: m.custoUnitario === null ? null : Number(m.custoUnitario) }));
+    const alguns = PRODUTOS.slice(0, 5);
+    expect(await lerRazao("e1")).toEqual(await peloPrisma());
+    expect(await lerRazao("e1", { produtoIds: alguns, antesDe: dia(900) })).toEqual(await peloPrisma({ produtoId: { in: alguns }, data: { lt: dia(900) } }));
+    expect(await lerRazao("e1", { soDoCusto: true })).toEqual(await peloPrisma({ OR: [{ custoUnitario: { not: null } }, { tipo: { in: ["RESERVA", "DEVOLUCAO"] } }] }));
+    expect(await lerRazao("e2")).toEqual([]);
+
     const custos = await custosMedios("e1", PRODUTOS);
     const cadastro = PRODUTOS.map((id, i) => ({ id, nome: `Produto ${i}`, codigo: null, unidade: "UN", categoria: null, custoMedio: custos.get(id) ?? null, reservado: 0 }));
     for (const [de, ate] of [["2025-01-01", "2025-12-31"], ["2026-03-10", "2026-03-20"]]) {
-      const esperado = giroEAbc(cadastro, movs, { de, ate }, "2026-12-21");
+      const razao = await peloPrisma({ data: { lt: new Date(Date.parse(`${ate}T03:00:00Z`) + 86_400_000) } }), valores = custearRazao(razao);
+      const esperado = giroEAbc(cadastro, razao.map((m: any) => ({ ...m, dia: chaveDiaBR(m.data), valor: valores.get(m.id)?.valor ?? null })), { de, ate }, "2026-12-21");
       const r = await giroDaEmpresa("e1", { de, ate }, AGORA);
       expect(esperado.linhas.length).toBeGreaterThan(8);
       expect(r.linhas).toEqual(esperado.linhas);
