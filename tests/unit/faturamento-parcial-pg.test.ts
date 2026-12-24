@@ -241,11 +241,11 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
     expect([Number(m2.valorLiquido), Number(m2.valorRetencoes)]).toEqual([500, 10]);
   });
 
-  it("com desconto: a parte leva o desconto proporcional (total/desconto/líquido fecham) e o saldo é do líquido", async () => {
-    // 1.000 − 10% = 900 líquido; 40% → líquido 360, desconto 40, total 400
+  it("com desconto: a parte sai pelo preço aprovado, sem desconto solto, e o saldo é do líquido", async () => {
+    // 1.000 − 10% = 900 aprovado; 40% → 360 no item e na fatura
     const orc = await novoOrcamento({ servicos: [{ servicoId: "sSN", v: 1000 }], desconto: 10 });
     const m = await medicao((await faturarOrc(orc.id, { parcial: { percentual: 40 } })).json.id);
-    expect([Number(m.valorTotal), Number(m.descontoValor), Number(m.valorLiquido)]).toEqual([400, 40, 360]);
+    expect([Number(m.valorTotal), Number(m.descontoValor), Number(m.valorLiquido)]).toEqual([360, 0, 360]);
     expect(await resumo(orc.id)).toMatchObject({ total: 900, faturado: 360, saldo: 540 });
   });
 

@@ -6,7 +6,7 @@ import {
   MODELOS_PADRAO, calcularCusto, competenciaAnterior, type CustoColaborador, type DadosFolha, type ItemEncargo, type Regime,
 } from "@/lib/folha/calculo";
 import { itensDoModelo } from "@/lib/folha/validacao";
-import { quemEntraNaFolha } from "@/lib/folha/quem-entra";
+import { demitidoNoMes, quemEntraNaFolha } from "@/lib/folha/quem-entra";
 import { comLancamentos, SOMA_VAZIA, somarLancamentos, type SomaLancamentos } from "@/lib/folha/lancamentos";
 
 /**
@@ -65,7 +65,7 @@ export async function usoDosModelos(empresaId: string): Promise<Record<string, n
 }
 
 const selectColaborador = {
-  id: true, nome: true, tipo: true, salario: true, dataAdmissao: true, ativo: true,
+  id: true, nome: true, tipo: true, salario: true, dataAdmissao: true, dataDemissao: true, ativo: true,
   cargo: { select: { nome: true } },
   equipesLideradas: { where: { status: "ATIVA" as const }, select: { nome: true }, orderBy: { nome: "asc" as const } },
   equipesMembro: { where: { status: "ATIVA" as const }, select: { nome: true }, orderBy: { nome: "asc" as const } },
@@ -100,6 +100,7 @@ export interface LinhaFolha {
   /** Sem salário/base e com custo zero: aparece como pendência (com ou sem a ficha de folha aberta) */
   semDados: boolean;
   admitidoNoMes: boolean;
+  demitidoNoMes: boolean;
   /** Os lançamentos do mês (hora extra, bônus, desconto) que já estão dentro do `custo` */
   lancamentos: SomaLancamentos;
   custo: CustoColaborador;
@@ -120,6 +121,7 @@ export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], com
     equipe, regime: dados.regime, modelo: modelo?.nome ?? null,
     semDados: custo.base === 0 && custo.total === 0,
     admitidoNoMes: !!competencia && adm === competencia,
+    demitidoNoMes: !!competencia && demitidoNoMes(c, competencia),
     lancamentos,
     custo,
     beneficios: { vt: dados.valeTransporte ?? 0, va: dados.valeAlimentacao ?? 0, plano: dados.planoSaude ?? 0, outros: dados.outrosBeneficios ?? 0 },
@@ -177,7 +179,7 @@ export async function fecharMes(empresaId: string, competencia: string, criadoPo
     base: l.custo.base, adicionais: l.custo.adicional + l.custo.horasExtras, encargos: l.custo.encargos,
     beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
     horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
-    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios } as any,
+    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios, ...(l.demitidoNoMes && { demitidoNoMes: true }) } as any,
     criadoPor,
   }));
   // Duas pessoas fechando juntas: uma foto por vez (a última vale), sem a segunda cair na chave única. Os dados são lidos

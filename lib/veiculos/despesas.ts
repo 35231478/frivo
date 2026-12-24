@@ -43,10 +43,18 @@ export function lerValorDespesa(v: unknown): number | null {
   return n !== null && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
+/** O dia civil gravado no documento, ou nada quando vazio ou inválido */
+function diaOuNada(v: Date | string | null | undefined): Date | null {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(`${v.slice(0, 10)}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /** O que a tela manda de cada documento, além do que o cadastro do veículo já valida (na mesma ordem) */
 export const extrasDocumentoSchema = z.array(z.object({
   valor: z.union([z.string(), z.number()]).optional().nullable(),
   contaPagarId: z.string().max(40).optional().nullable(),
+  dataInicioValidade: z.string().max(40).optional().nullable(),
 }).passthrough()).max(50).catch([]);
 
 /**
@@ -54,21 +62,25 @@ export const extrasDocumentoSchema = z.array(z.object({
  * de um documento deste veículo (os documentos são regravados a cada salvar; o vínculo vem da tela).
  */
 export function extrasDoDocumento(
-  tipo: string, extra: { valor?: unknown; contaPagarId?: string | null } | undefined, contasDoVeiculo: Set<string>,
-): { valor: number | null; contaPagarId: string | null } {
+  tipo: string, extra: { valor?: unknown; contaPagarId?: string | null; dataInicioValidade?: string | null } | undefined, contasDoVeiculo: Set<string>,
+): { valor: number | null; contaPagarId: string | null; dataInicioValidade: Date | null } {
   const valor = tipoTemDespesa(tipo) ? lerValorDespesa(extra?.valor) : null;
   const conta = extra?.contaPagarId && contasDoVeiculo.has(extra.contaPagarId) ? extra.contaPagarId : null;
-  return { valor, contaPagarId: conta };
+  return { valor, contaPagarId: conta, dataInicioValidade: tipoTemDespesa(tipo) ? diaOuNada(extra?.dataInicioValidade) : null };
 }
 
-export interface DespesaDoDocumento { descricao: string; fornecedor: string; valor: number; vencimento: Date }
+/** A descrição da conta com o veículo: "Troca de óleo · veículo ABC1D23 Strada" (documentos e manutenções) */
+export const descricaoComVeiculo = (texto: string, v: { placa: string; modelo?: string | null }) => `${texto.trim()} · veículo ${[v.placa, v.modelo].filter(Boolean).join(" ")}`;
+
+export interface DespesaDoDocumento { descricao: string; fornecedor: string; valor: number; vencimento: Date; inicio: Date | null }
 
 /**
  * A conta a pagar que o documento pede: só seguro, IPVA e licenciamento, com valor e vencimento. Sem um deles = nenhuma.
+ * `inicio`: o início da validade, que é a competência da conta (D-36); vazio, vale o vencimento.
  * O favorecido nasce com o nome da despesa ("IPVA"); o Financeiro troca pelo fornecedor na conta, se quiser.
  */
 export function despesaDoDocumento(
-  doc: { tipo: string; nome: string; valor: unknown; dataVencimento: Date | string | null | undefined },
+  doc: { tipo: string; nome: string; valor: unknown; dataVencimento: Date | string | null | undefined; dataInicioValidade?: Date | string | null },
   veiculo: { placa: string; modelo?: string | null },
 ): DespesaDoDocumento | null {
   if (!tipoTemDespesa(doc.tipo)) return null;
@@ -76,8 +88,7 @@ export function despesaDoDocumento(
   if (valor == null || !doc.dataVencimento) return null;
   const vencimento = doc.dataVencimento instanceof Date ? doc.dataVencimento : new Date(doc.dataVencimento);
   if (Number.isNaN(vencimento.getTime())) return null;
-  const veiculoTexto = [veiculo.placa, veiculo.modelo].filter(Boolean).join(" ");
-  return { descricao: `${doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo]} · veículo ${veiculoTexto}`, fornecedor: ROTULO_DESPESA_VEICULO[doc.tipo], valor, vencimento };
+  return { descricao: descricaoComVeiculo(doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo], veiculo), fornecedor: ROTULO_DESPESA_VEICULO[doc.tipo], valor, vencimento, inicio: diaOuNada(doc.dataInicioValidade) };
 }
 
 /**
@@ -99,6 +110,30 @@ export function documentoRenovado(conta: { status: string; valorPago: unknown; d
   return !!era && (agora.vencimento.getTime() - era.getTime()) / 86_400_000 >= DIAS_DA_DESPESA_SEGUINTE;
 }
 
+/** Os documentos que são só o pagamento do ano. O seguro não entra: a data dele é o fim da apólice */
+export const TIPOS_DOC_QUITAVEIS = ["IPVA", "CRLV"] as const;
+export const tipoQuitavel = (tipo: string) => (TIPOS_DOC_QUITAVEIS as readonly string[]).includes(tipo);
+
+/**
+ * D-43 (aprovado em 23/12): IPVA e licenciamento com a conta paga param de avisar que vão vencer. A conta quita só o
+ * vencimento dela: quando a data do documento anda para a do ano seguinte, o aviso volta.
+ */
+export function documentoQuitado(
+  doc: { tipo: string; dataVencimento: Date | null }, conta: { status: string; vencimento: Date | null; parcelas?: readonly { status: string }[] } | null | undefined,
+): boolean {
+  if (!tipoQuitavel(doc.tipo) || !doc.dataVencimento || !conta || conta.status !== "PAGO_TOTAL") return false;
+  // Parcelada: só com todas as parcelas pagas (a cancelada não conta)
+  if (conta.parcelas?.some((p) => p.status !== "PAGO_TOTAL" && p.status !== "CANCELADO")) return false;
+  return !conta.vencimento || (doc.dataVencimento.getTime() - conta.vencimento.getTime()) / 86_400_000 < DIAS_DA_DESPESA_SEGUINTE;
+}
+
+/**
+ * A competência da conta que nasce do documento: o mês do início da validade (D-36). O documento renovado em que só o
+ * vencimento andou ainda guarda o início do período anterior: aí não há início novo, e vale o vencimento.
+ */
+export const competenciaDaDespesa = (antes: DespesaDoDocumento | undefined, agora: DespesaDoDocumento): Date | null =>
+  agora.inicio && agora.inicio.getTime() !== antes?.inicio?.getTime() ? agora.inicio : null;
+
 /**
  * O que a conta em aberto muda com o documento: só o que mudou NELE. O valor, o vencimento ou a descrição que o
  * Financeiro acertou na conta ficam, mesmo salvando o veículo depois por outro motivo (a quilometragem, uma foto).
@@ -108,6 +143,8 @@ export function mudancasDaConta(conta: { valorTotal: unknown; dataVencimento: Da
     ...(agora.valor !== antes?.valor && agora.valor !== Number(conta.valorTotal) && { valor: agora.valor }),
     ...(agora.vencimento.getTime() !== antes?.vencimento.getTime() && agora.vencimento.getTime() !== conta.dataVencimento?.getTime() && { vencimento: agora.vencimento }),
     ...(agora.descricao !== antes?.descricao && agora.descricao !== conta.descricao && { descricao: agora.descricao }),
+    // O início da validade só muda a competência quando a pessoa muda o campo: a conta que já existia não muda sozinha
+    ...((agora.inicio?.getTime() ?? null) !== (antes?.inicio?.getTime() ?? null) && { competencia: agora.inicio }),
   };
 }
 

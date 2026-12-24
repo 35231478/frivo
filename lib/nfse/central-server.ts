@@ -3,6 +3,7 @@
  * cards do período e o detalhe da nota. Empresa SEMPRE a da sessão (quem chama passa); nenhum
  * endereço do PlugNotas sai daqui (PDF/XML são baixados pelo nosso servidor: só "tem ou não tem").
  */
+import { periodoTela } from "@/lib/periodo";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
@@ -167,7 +168,7 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
     filtros: {
       q: f.q, situacao: f.situacao ?? "", ambiente: f.ambiente ?? "", clienteId: f.clienteId, servicoId: f.servicoId,
       venda: f.venda, numero: f.numero, rps: f.rps, negociacao: f.negociacao ?? "", ordem: f.ordem, dir: f.dir,
-      periodo: { tipo: f.periodo.tipo, mes: f.periodo.mes, de: f.periodo.de, ate: f.periodo.ate, rotulo: f.periodo.rotulo },
+      periodo: periodoTela(f.periodo),
     },
   };
 }

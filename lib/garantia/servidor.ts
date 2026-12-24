@@ -140,6 +140,8 @@ export interface GarantiaNaOs {
   podeCortesia: boolean;
   /** Na OS de garantia por cortesia, o motivo gravado */
   cortesiaMotivo: string | null;
+  /** D-34: a empresa paga comissão ao técnico e esta garantia não é cortesia (a tela explica quem não recebe) */
+  comissaoSoDeOutro: boolean;
 }
 
 /** O que o topo da OS mostra de garantia (lote 8). Tolerante: quem chama segura o erro e a OS abre sem o selo. */
@@ -149,12 +151,14 @@ export async function garantiaNaOs(
   opts: { verCusto: boolean; temFatura: boolean; podeCortesia?: boolean },
 ): Promise<GarantiaNaOs> {
   const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
-  const [servico, equipamentos, custo] = await Promise.all([
+  const semCortesia = os.emGarantia && !!os.garantiaDeOsId && !os.garantiaCortesiaMotivo;
+  const [servico, equipamentos, custo, regrasDoTecnico] = await Promise.all([
     os.emGarantia && os.garantiaDeOsId
       ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
       : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: os.id }),
     garantiaDosEquipamentos(empresaId, equipamentoIds),
     os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
+    semCortesia ? prisma.comissaoRegra.count({ where: { empresaId, papel: "EXECUTOR", ativo: true } }) : 0,
   ]);
   return {
     emGarantia: os.emGarantia, servico, equipamentos, custo,
@@ -162,5 +166,6 @@ export async function garantiaNaOs(
     // A cortesia só vale para o serviço vencido, sem fatura e com a OS não cancelada (o motivo a tela pede)
     podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !opts.temFatura && os.status !== "CANCELADA",
     cortesiaMotivo: os.emGarantia ? os.garantiaCortesiaMotivo ?? null : null,
+    comissaoSoDeOutro: regrasDoTecnico > 0,
   };
 }

@@ -243,7 +243,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     // as canceladas não contam; a OS do plano conta como prevista mesmo sem o contratoId
     expect(h).toContain('data-acompanhamento-previstas="1/2"');
     expect(h).toContain('data-acompanhamento-ocorrencias="0/1"');
-    expect(h).toContain('data-acompanhamento-prazos="0/0/1"');
+    expect(h).toContain('data-acompanhamento-prazos="0/0/1/0/0"');
     expect(h).toMatch(/data-acompanhamento-progresso="\d+"/);
     const previstas = h.slice(h.indexOf("data-os-previstas"), h.indexOf("data-os-ocorrencias"));
     const ocorrencias = h.slice(h.indexOf("data-os-ocorrencias"));

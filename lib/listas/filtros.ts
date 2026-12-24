@@ -376,6 +376,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (sp.busca) {
     where.OR = [
       { numero: { contains: sp.busca, mode: "insensitive" } },
+      // como no Field: o nome do contrato e o texto da descrição
+      { nome: { contains: sp.busca, mode: "insensitive" } },
+      { descricaoServicos: { contains: sp.busca, mode: "insensitive" } },
       { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
       // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
       { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
@@ -406,6 +409,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
   if (vigencia) where.dataInicio = vigencia;
+  const termino = periodoDiaCivil(sp.terminoDe, sp.terminoAte);
+  // Num AND: a situação "Vencido" ou "Próximos do término" também olha a data de término
+  if (termino) where.AND = [...(where.AND ?? []), { dataFim: termino }];
   const minimoContrato = numeroDaUrl(sp.valorMin), maximoContrato = numeroDaUrl(sp.valorMax);
   if (minimoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), gte: minimoContrato };
   if (maximoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), lte: maximoContrato };

@@ -79,6 +79,25 @@ Configurações › Comissões › **Comissão do técnico** › "Liberar a comi
 
 O gatilho fica congelado na comissão, como o "quando" do vendedor.
 
+### A OS de garantia (D-34, decisão de 23/12/2026)
+
+| Quem atende a OS de garantia | Comissão |
+|---|---|
+| Quem fez o serviço original | Não recebe de novo |
+| Outro técnico | Recebe a parte dele, normal |
+| Qualquer técnico, na garantia por cortesia | Recebe normal |
+
+- **Os dois juntos:** a parte de quem não recebe não passa para o colega. R$ 200,00 a 10%, com dois técnicos: o outro
+  recebe R$ 10,00.
+- **OS com vários aparelhos:** vale quem fez aquele aparelho no serviço original.
+- **Garantia de uma OS que já era garantia:** não recebe quem fez o primeiro serviço nem quem fez a volta.
+- **OS marcada como garantia depois da conclusão:** a comissão liberada é estornada. A que já entrou num fechamento pago
+  não muda.
+- **"Cobrar normalmente"** devolve a comissão.
+- **Extrato do técnico e "Comissões do mês":** a comissão que a garantia não paga sai do previsto.
+
+Conta: `lib/comissoes/garantia-server.ts`. Testes: `com2-executor-pg.test.ts` › "D-34".
+
 ### O retorno no mesmo equipamento
 
 **O que é retorno:** outra OS de um **tipo de retorno**, no mesmo equipamento, aberta até N dias depois do serviço

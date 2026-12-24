@@ -127,7 +127,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
                   <tr key={l.contaId} className="hover:bg-surface-alt/40" data-venda={l.contaId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="block font-medium text-ink">{l.cliente}</span>
-                      <Link href={l.href} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:max-w-[18rem] truncate">{l.descricao}</Link>
+                      <Link href={l.href} title={l.descricao} className="block text-xs text-ink-muted hover:text-acento hover:underline max-w-[9rem] sm:max-w-[18rem] [overflow-wrap:anywhere] sm:truncate">{l.descricao}</Link>
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.origem}</td>
