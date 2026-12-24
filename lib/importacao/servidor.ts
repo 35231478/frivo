@@ -232,6 +232,8 @@ export async function carregarContexto(
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
       if (entidade === "contratos") {
+        const servicos = await prisma.servico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, codigo: true }, orderBy: { nome: "asc" } });
+        refs.servico = servicos.map((s) => ({ valor: s.id, rotulo: s.nome, aceitos: s.codigo ? [s.codigo] : [] }));
         // A planilha só cadastra: o número que já existe vira erro na linha
         const cs = await prisma.contrato.findMany({
           where: { empresaId },
@@ -737,6 +739,10 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
   const situacao = String(dados.situacao ?? "ATIVO");
   const status = statusImportado(situacao) as "SUSPENSO" | "ENCERRADO" | "CANCELADO";
   const autor = usuarioId && (await tx.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
+  const servicoId = (dados.servicoId as string | undefined) ?? null;
+  await validarRefEmpresa("servico", servicoId, empresaId, "Serviço", { db: tx });
+  const diaFaturamento = (dados.diaFaturamento as number | undefined) ?? null;
+  const diaVencimento = (dados.diaVencimento as number | undefined) ?? null;
   const numero = (dados.numero as string | undefined) ?? await proximoNumero(tx, empresaId, "contrato");
   const c = await tx.contrato.create({
     data: {
@@ -744,7 +750,10 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
       tipo: dados.tipo as Prisma.ContratoUncheckedCreateInput["tipo"],
       periodicidade: dados.periodicidade as Prisma.ContratoUncheckedCreateInput["periodicidade"],
       dataInicio: dataDe(dados.dataInicio)!, dataFim: dataDe(dados.dataFim),
-      valorMensal: (dados.valorMensal as number | undefined) ?? null, diaVencimento: (dados.diaVencimento as number | undefined) ?? null,
+      valorMensal: (dados.valorMensal as number | undefined) ?? null, diaVencimento, diaFaturamento, servicoId,
+      // Com o dia da geração, o vencimento vira dia fixo do mês: sem isso valeria o prazo a partir da geração
+      ...(diaFaturamento && diaVencimento ? { tipoVencimento: "DIA_FIXO_MES" as const, diaFixoMes: diaVencimento } : {}),
+      formaPagamento: (dados.formaPagamento as Prisma.ContratoUncheckedCreateInput["formaPagamento"]) ?? null,
       descricaoServicos: (dados.descricaoServicos as string | undefined) ?? null, artNumero: (dados.artNumero as string | undefined) ?? null,
       observacoes: (dados.observacoes as string | undefined) ?? null,
       // DESLIGADO até a revisão (explícito: não depende do padrão do banco)
@@ -753,7 +762,7 @@ async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId:
       notificarClienteRenovacao: false, alertaEmailCliente: false,
       unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) },
     },
-    select: { id: true, numero: true, valorMensal: true, periodicidade: true },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true, servicoId: true },
   });
   // Contratos (itens, 15/12): o valor da planilha vira o item único do contrato
   await gravarItensDoContrato(tx, c.id, itensDaCobranca(c));

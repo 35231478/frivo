@@ -1261,6 +1261,9 @@ const contratos: DefImportacao = {
     { chave: "valor_mensal", tipo: "valor", titulo: "valor_mensal", ajuda: "Valor mensal (fica gravado; a cobrança só começa quando o contrato for ativado)", exemplo: "1.250,00", apelidos: ["valor", "mensalidade", "valor_contrato"] },
     { chave: "periodicidade", titulo: "periodicidade", ajuda: "Mensal, Bimestral, Trimestral, Semestral, Anual… Vazio = Mensal", exemplo: "Mensal", opcoes: OPCOES_PERIODICIDADE.map((o) => o.rotulo), apelidos: ["periodicidade_cobranca", "frequencia_cobranca"] },
     { chave: "dia_vencimento", titulo: "dia_vencimento", ajuda: "Dia do vencimento da mensalidade (1 a 31)", exemplo: "10", apelidos: ["vencimento", "dia_pagamento", "dia_de_vencimento", "dia_do_vencimento", "dia_de_pagamento"] },
+    { chave: "dia_geracao", titulo: "dia_geracao", ajuda: "Dia em que a cobrança é gerada (1 a 31; 31 = último dia do mês). Vazio = o dia do vencimento", exemplo: "1", apelidos: ["dia_da_geracao", "dia_de_geracao", "dia_da_geracao_das_vendas", "dia_faturamento", "dia_de_faturamento", "dia_do_faturamento"] },
+    { chave: "servico", titulo: "servico", ajuda: "Serviço do catálogo que sai na nota, pelo código ou nome (já cadastrado)", exemplo: "", apelidos: ["servico_da_nota", "servico_do_catalogo", "codigo_do_servico"] },
+    { chave: "forma_pagamento", titulo: "forma_pagamento", ajuda: "Boleto, PIX, Transferência, Dinheiro, Cartão ou Cheque", exemplo: "Boleto", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_de_pagamento", "forma_de_recebimento"] },
     { chave: "unidades", titulo: "unidades", ajuda: "Unidades do cliente cobertas, separadas por ; (vazio = a unidade Principal)", exemplo: "Principal", apelidos: ["locais", "unidade", "local"] },
     { chave: "descricao_servicos", titulo: "descricao_servicos", ajuda: "O que o contrato cobre", exemplo: "Manutenção preventiva mensal dos aparelhos", apelidos: ["escopo", "servicos", "descricao"] },
     { chave: "art_numero", titulo: "art_numero", ajuda: "Número da ART do contrato", exemplo: "", apelidos: ["art"] },
@@ -1294,6 +1297,12 @@ const contratos: DefImportacao = {
     if (periodicidade.erro) erros.push(periodicidade.erro);
     const dia = lerNumero(v.dia_vencimento, "dia_vencimento", erros, { inteiro: true });
     if (dia !== undefined && (dia < 1 || dia > 31)) erros.push("dia_vencimento: de 1 a 31.");
+    const geracao = lerNumero(v.dia_geracao, "dia_geracao", erros, { inteiro: true });
+    if (geracao !== undefined && (geracao < 1 || geracao > 31)) erros.push("dia_geracao: de 1 a 31.");
+    const servico = opcao(v.servico, ctx.refs.servico ?? [], "servico");
+    if (servico.erro) erros.push(servico.erro);
+    const forma = opcao(v.forma_pagamento, OPCOES_FORMA_RECEITA, "forma_pagamento");
+    if (forma.erro) erros.push(forma.erro);
     // Unidades do cliente, pelo nome; vazio = a Principal (se o cliente tiver)
     const nomes = lista(v.unidades);
     const unidadeIds: string[] = [];
@@ -1318,12 +1327,17 @@ const contratos: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
     // Sem número não há chave: a mesma planilha enviada de novo cadastraria o contrato outra vez
     const parecido = numeroTxt ? undefined : ctx.mapas?.contratosParecidos?.get(`${clienteId}|${tipo.valor}|${inicio}`);
+    const avisos = [
+      ...(parecido ? [`Possível duplicado: o contrato ${parecido} tem o mesmo cliente, tipo e início. Informe o número para não repetir.`] : []),
+      ...(geracao && dia && dia < geracao ? [`Gera no dia ${geracao} e vence no dia ${dia} do mesmo mês: a cobrança já sai vencida. Confira os dias.`] : []),
+    ];
     return {
       ok: true, rotulo, chaves: numeroTxt ? [chaveNumeroContrato(numeroTxt)] : [],
-      ...(parecido && { avisos: [`Possível duplicado: o contrato ${parecido} tem o mesmo cliente, tipo e início. Informe o número para não repetir.`] }),
+      ...(avisos.length > 0 && { avisos }),
       dados: {
         numero: numeroTxt, clienteId, tipo: tipo.valor, situacao: situacao.valor ?? "ATIVO", dataInicio: inicio, dataFim: fim,
         valorMensal: valor, periodicidade: periodicidade.valor ?? "MENSAL", diaVencimento: dia, unidadeIds,
+        diaFaturamento: geracao, servicoId: servico.valor, formaPagamento: forma.valor,
         descricaoServicos: descricao, artNumero: texto(v.art_numero), observacoes: pLivre(texto(v.observacoes)),
       },
     };
