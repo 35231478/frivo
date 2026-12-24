@@ -13,10 +13,11 @@ import { estoqueDoVeiculo, veiculosComEstoque, type ItemDoVeiculo } from "@/lib/
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { TransferirVeiculo, type ProdutoTransferencia } from "@/components/estoque/transferir-veiculo";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Estoque dos veículos" };
 export const dynamic = "force-dynamic";
@@ -74,7 +75,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
         <AbasDaTela abas={ABAS} />
         <div className="card overflow-hidden">
           {veiculos.length === 0 ? (
-            <ListaVazia mensagem="Nenhum veículo cadastrado. Cadastre os veículos em Frota." />
+            <PrimeiraVez frase="Nenhum veículo cadastrado." acao={pode(u.permissoes, "veiculos", "gerenciar", u.role) && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />
           ) : (
             <TabelaPro
               tela="estoque-veiculos"
@@ -157,7 +158,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
 
       <div className="card overflow-hidden">
         {itens.length === 0 ? (
-          <ListaVazia mensagem={podeTransferir ? "Nada neste veículo ainda. Use Transferir para levar material do almoxarifado." : "Nada neste veículo ainda."} />
+          <PrimeiraVez frase="Nenhum material neste veículo." acao={podeTransferir && <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} />} />
         ) : (
           <TabelaPro
             tela="estoque-veiculo-itens"
@@ -209,7 +210,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
       <section className="card overflow-hidden" data-transferencias-veiculo>
         <h2 className="px-4 py-3 text-sm font-semibold text-ink border-b border-surface-border">Últimas transferências</h2>
         {transferencias.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-ink-subtle italic">Nenhuma transferência ainda.</p>
+          <PrimeiraVez compacto frase="Nenhuma transferência feita." />
         ) : (
           <ul className="divide-y divide-surface-border">
             {transferencias.map((t) => (

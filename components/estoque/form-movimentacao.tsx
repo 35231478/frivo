@@ -177,7 +177,7 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
       <FormField label={exigeMotivo(tipo) ? "Motivo" : "Observação"} name="observacao" required={exigeMotivo(tipo)}>
         <Textarea rows={2} maxLength={500} value={observacao} onChange={(e) => setObservacao(e.target.value)} data-observacao />
       </FormField>
-      {transferencia && locais.filter((l) => l.ativo).length < 2 && <p className="text-sm text-atencao-texto" role="status">Só há um local de estoque. Criar outro em Configurações › Locais de estoque.</p>}
+      {transferencia && locais.filter((l) => l.ativo).length < 2 && <p className="text-sm text-atencao-texto" role="status">Só há um local de estoque. Crie outro em Configurações › Locais de estoque.</p>}
     </section>
   );
 

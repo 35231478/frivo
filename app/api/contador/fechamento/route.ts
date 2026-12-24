@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fecharMes");
   if (guard.erro) return guard.resposta;
   const lido = schema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: lido.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400, headers: SEM_CACHE });
+  if (!lido.success) return NextResponse.json({ erro: lido.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400, headers: SEM_CACHE });
   const u = guard.session.user!;
   try {
     const situacao = await mudarFechamento({ empresaId: u.empresaId, ...lido.data, usuarioId: u.id, usuarioNome: u.name ?? "" });

@@ -30,18 +30,18 @@ async function conferirEscopo(empresaId: string, e: EscopoInventario) {
   const veiculoId = e.localTipo === "VEICULO" ? e.veiculoId || null : null;
   if (e.localTipo === "VEICULO" && !veiculoId) throw new ErroContagem("Escolha o veículo.", 400, "veiculoId");
   const veiculo = veiculoId ? await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true, placa: true } }) : null;
-  if (veiculoId && !veiculo) throw new ErroContagem("Veículo inválido.", 400, "veiculoId");
+  if (veiculoId && !veiculo) throw new ErroContagem("Veículo inválido. Escolha outro.", 400, "veiculoId");
   return { localTipo: e.localTipo, veiculoId, categoriaProdutoId: await conferirCategoria(empresaId, e.categoriaProdutoId), placa: veiculo?.placa ?? null, nome: null as string | null };
 }
 
 async function conferirCategoria(empresaId: string, id: string | null | undefined): Promise<string | null> {
-  if (id && !(await prisma.categoriaProduto.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroContagem("Categoria inválida.", 400, "categoriaProdutoId");
+  if (id && !(await prisma.categoriaProduto.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroContagem("Categoria inválida. Escolha outra.", 400, "categoriaProdutoId");
   return id || null;
 }
 
 /** Os produtos do inventário: ativos, que controlam estoque, da categoria (se escolhida), por nome — como a contagem. */
 export async function produtosDoInventario(ator: AtorContagem, e: EscopoInventario): Promise<{ produtos: ProdutoDoInventario[]; placa: string | null; nome: string | null }> {
-  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário.", 403);
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário. Fale com o administrador.", 403);
   const esc = await conferirEscopo(ator.empresaId, e);
   const produtos = await prisma.produto.findMany({
     where: { empresaId: ator.empresaId, ativo: true, controlaEstoque: true, ...(esc.categoriaProdutoId && { categoriaProdutoId: esc.categoriaProdutoId }) },

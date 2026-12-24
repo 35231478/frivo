@@ -63,8 +63,8 @@ function Corpo({ aplicados }: { aplicados: LinhaAplicado[] }) {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "DESFAZER", ano: l.ano }),
         });
         const d = await x.json().catch(() => ({}));
-        if (x.ok) r.feitos++; else r.falhas.push({ numero: l.numero, erro: d.erro ?? "Não foi possível desfazer." });
-      } catch { r.falhas.push({ numero: l.numero, erro: "Erro de conexão." }); }
+        if (x.ok) r.feitos++; else r.falhas.push({ numero: l.numero, erro: d.erro ?? "Não foi possível desfazer. Tente de novo." });
+      } catch { r.falhas.push({ numero: l.numero, erro: "Sem conexão. Tente de novo." }); }
     }
     setOcupado(false);
     toast(textoDoLote(r, "reajuste desfeito", "reajustes desfeitos"), r.feitos ? undefined : "erro");

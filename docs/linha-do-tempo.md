@@ -42,7 +42,7 @@ Tela nova, no padrão da Linha do tempo do Field Control, no menu Operações en
 | Atualizar | Busca o dia de novo |
 | Nova OS | Abre a Nova OS com o dia (8h). O + na linha de um técnico também traz o técnico |
 | Permitir arrastar atividades | Liga e desliga o arrastar. Só aparece para quem tem Ordens › Editar |
-| Atualizar a cada minuto | Busca de novo sozinha, com a aba visível |
+| Atualizar periodicamente | Busca de novo sozinha, com a aba visível |
 
 Clicar numa barra abre a OS.
 

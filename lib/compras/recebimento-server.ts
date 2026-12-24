@@ -122,7 +122,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
     const servico = pedido?.tipoCompra === "SERVICO";
     const temFinanceiro = modulos.financeiro && (corpo.gerarFinanceiro ?? pedido?.gerarFinanceiro ?? true);
     const quando = instanteDoRecebimento(corpo.data, corpo.hora);
-    if (!pedido) throw new ErroRecebimento(404, "Pedido não encontrado.");
+    if (!pedido) throw new ErroRecebimento(404, "Pedido não encontrado. Atualize a página.");
     if (!(PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(pedido.status)) throw new ErroRecebimento(409, `O pedido ${pedido.numero} não está em aberto: não recebe mais.`);
     if (!pedido.fornecedor) throw new ErroRecebimento(400, "Escolha o fornecedor do pedido (Editar) antes de receber.");
     const doPedido = new Map(pedido.itens.map((i) => [i.id, i]));
@@ -302,7 +302,7 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
         itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true, custoUnitario: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
     });
-    if (!rec) throw new ErroRecebimento(404, "Recebimento não encontrado.");
+    if (!rec) throw new ErroRecebimento(404, "Recebimento não encontrado. Atualize a página.");
     if (rec.pedido.status === "CANCELADO") throw new ErroRecebimento(409, "Pedido cancelado: não recebe devolução.");
     const doRec = new Map(rec.itens.map((i) => [i.id, i]));
     const pedidos = corpo.itens.filter((i) => i.quantidade > 0);

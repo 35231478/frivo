@@ -252,7 +252,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
         body: JSON.stringify({ tipo, nome, email, telefone, descricao, fotos }),
       });
       const d = await res.json();
-      if (!res.ok) { setErro(d.erro ?? "Erro ao enviar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return; }
       setOk(d.chamadoNumero ?? "");
       // Enviado: o rascunho cumpriu o papel
       setNome(""); setEmail(""); setTelefone(""); setDescricao(""); setFotos([]);

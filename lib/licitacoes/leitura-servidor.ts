@@ -44,7 +44,7 @@ export async function lerEdital(op: { empresaId: string; usuarioId: string; lici
     where: { id: licitacaoId, empresaId },
     select: { id: true, numero: true, orgao: true, objeto: true, arquivoNome: true, arquivoTipo: true, conteudo: true, chaveArquivo: true },
   });
-  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   if (!l.arquivoNome || l.arquivoTipo !== "application/pdf") throw new ErroLicitacao(MSG_SEM_EDITAL, 409);
   const bytes = await lerBytes({ conteudo: l.conteudo, chaveArquivo: l.chaveArquivo, tipo: l.arquivoTipo });
   if (!bytes) throw new ErroLicitacao("O edital não foi encontrado no armazenamento. Anexe de novo.", 409);

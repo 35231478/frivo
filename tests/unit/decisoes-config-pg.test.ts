@@ -176,7 +176,7 @@ describe.skipIf(!URL_PG)("Decisões D3, D4, D5 e D12 pelas rotas (PostgreSQL rea
     logar(FINANCEIRO, "e2", "uB");
     expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Tentativa de fora" }, { id: "cp1" })).status).toBe(404);
     logar(SO_VE_FINANCEIRO);
-    expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Sem permissão" }, { id: "cp1" })).status).toBe(403);
+    expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Sem permissão para esta ação. Fale com o administrador." }, { id: "cp1" })).status).toBe(403);
     logar(FINANCEIRO);
     expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Já paga" }, { id: "cpPaga" })).status).toBe(409);
     expect(await contaPagar("cp1")).toMatchObject({ status: "PENDENTE", motivoCancelamento: null });
@@ -245,7 +245,7 @@ describe.skipIf(!URL_PG)("Decisões D3, D4, D5 e D12 pelas rotas (PostgreSQL rea
     logar(permissoesTotais(), "e2", "uB");
     expect((await chamar("cadastros/[entidade]/[id]", "PATCH", { nome: "Invasão" }, { entidade: "tabelas-preco", id: "tbContrato" })).status).toBe(404);
     logar(montarPermissoes({ configuracoes: ["visualizar"] }));
-    expect((await chamar("cadastros/[entidade]", "POST", { nome: "Sem permissão" }, { entidade: "tabelas-preco" })).status).toBe(403);
+    expect((await chamar("cadastros/[entidade]", "POST", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { entidade: "tabelas-preco" })).status).toBe(403);
     expect((await prisma.tabelaPreco.findUnique({ where: { id: "tbContrato" } })).nome).toBe("Contrato Hospital 2027");
   });
 

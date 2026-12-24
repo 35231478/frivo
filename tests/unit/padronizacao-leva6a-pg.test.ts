@@ -129,7 +129,7 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
     const antes = await contratos();
     const r = await criarContrato(DADOS_NOVO);
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para esta ação");
+    expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await contratos()).toBe(antes);
   });
 

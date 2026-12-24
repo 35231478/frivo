@@ -20,7 +20,7 @@ async function carregar(id: string) {
   if (foraDoEscopo) return { resposta: foraDoEscopo } as const;
   const empresaId = guard.session.user!.empresaId;
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { id: true, status: true, validadeEm: true } });
-  if (!o) return { resposta: NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 }) } as const;
+  if (!o) return { resposta: NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 }) } as const;
   return { o, empresaId, usuarioId: guard.session.user!.id } as const;
 }
 

@@ -9,10 +9,12 @@ import { AbasEstoque, ContadoresEstoque, TopoListaEstoque, type TopoEstoqueProps
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { LABEL_USO } from "@/lib/estoque/categoria";
 import { localPadrao, temMaisDeUmLocal, textoSaldoNoLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
@@ -121,24 +123,25 @@ function Corpo(props: ListaEstoqueProps) {
           {/* Os contadores (saldo negativo, sem estoque, abaixo do mínimo): no celular e na lista vazia numa faixa própria */}
           <BarraDaLista esquerda={contadores} className={itens.length ? "md:hidden" : undefined} />
           {itens.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm font-medium text-ink">Nenhum produto encontrado</p>
-              {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”{contagemAbas.todos > 0 && " nesta aba"}.</p>}
-              {contagemAbas.todos > 0 ? (
-                <button type="button" onClick={() => navegar({ aba: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todos>
-                  Ver em Todos ({contagemAbas.todos.toLocaleString("pt-BR")})
-                </button>
-              ) : !busca && (
-                <p className="text-xs text-ink-muted">Entram aqui os produtos que controlam estoque, do cadastro em {props.hrefCadastro
+            semProduto ? (
+              <PrimeiraVez
+                frase="Nenhum produto no estoque."
+                texto={<>Entram aqui os produtos que controlam estoque, do cadastro em {props.hrefCadastro
                   ? <Link prefetch={false} href={props.hrefCadastro} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Estoque › Produtos</Link>
-                  : "Estoque › Produtos"}.</p>
-              )}
-              {/* A empresa sem produto ganha o caminho direto para o primeiro cadastro */}
-              {semProduto && props.podeCadastrar && (
-                <Link href="/estoque/produtos?novo=1" className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>Cadastrar produto</Link>
-              )}
-              <LimparBuscaUrl />
-            </div>
+                  : "Estoque › Produtos"}.</>}
+                // A empresa sem produto ganha o caminho direto para o primeiro cadastro
+                acao={props.podeCadastrar && <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />}
+              />
+            ) : (
+              <SemResultado
+                busca={busca} frase={!busca && contagemAbas.todos > 0 ? "Nenhum produto nesta aba." : undefined}
+                acao={contagemAbas.todos > 0 && (
+                  <button type="button" onClick={() => navegar({ aba: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todos>
+                    Ver em Todos ({contagemAbas.todos.toLocaleString("pt-BR")})
+                  </button>
+                )}
+              />
+            )
           ) : (
             <>
               {comSelecao && (selecao.selecionados.size > 0 || edicao.ativa) && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barra(true)}</div>}
