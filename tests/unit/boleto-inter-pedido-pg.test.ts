@@ -123,6 +123,15 @@ const RECUSA = { status: 400, corpo: { title: "Dados inválidos", violacoes: [{ 
 
 vi.setConfig({ testTimeout: 60_000 });
 
+/** O que o #2086 pôs na emissão, só para o Itaú: trecho de agora e como era antes. Outra letra mudada reprova a trava */
+const DO_ITAU = [
+  [`    // Itaú: o combinado fica no evento, para o PDF que o Frivo monta e para a baixa (no Inter, o evento é o de sempre)
+    const combinado = banco.id === "ITAU"
+      ? textoDoCombinado({ ...enc.encargos, descontoValor: o.descontoValor, vencimento, mensagem: mensagemBoletoDaConta(serieDaConta(conta), o.mensagem) }) : "";
+`, ""],
+  ['" · pela rotina do contrato"}${combinado}`', '" · pela rotina do contrato"}`'],
+] as const;
+
 describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso)", () => {
   let prisma: any, emitirBoletoDaConta: any, rodarPedidos: any, contarSino: any;
   let n = 0;
@@ -195,12 +204,15 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
   ] as const)("chaves desligadas (%s): o caminho de antes", (_nome, geral, daEmpresa) => {
     beforeEach(async () => { vi.stubEnv("BOLETO_INTER_CONFIRMAR", geral); await chaves(daEmpresa, daEmpresa, daEmpresa); });
 
-    it("o código da emissão de sempre é o mesmo, letra por letra: só entraram o desvio marcado e o combinado do Itaú", () => {
+    it("o código da emissão de sempre é o mesmo, letra por letra: só entrou o desvio marcado", () => {
       const fonte = readFileSync(path.join(RAIZ, "lib/financeiro/boleto-server.ts"), "utf8");
       const ini = fonte.indexOf("export async function emitirBoletoDaConta"), fim = fonte.indexOf("const SELECAO_EMITIDA") - "export ".length;
-      const antes = fonte.slice(ini, fim).replace(/  \/\/ \[pedido-confirmado\][\s\S]*?\/\/ \[\/pedido-confirmado\]\n\n/, "")
-        // o combinado do Itaú no evento: vazio nos outros bancos
-        .replace(/    \/\/ Itaú: o combinado fica no evento[^\n]*\n    const combinado = banco\.id === "ITAU"\n[^\n]* : "";\n/, "").replace('"}${combinado}`, usuarioId', '"}`, usuarioId');
+      let antes = fonte.slice(ini, fim).replace(/  \/\/ \[pedido-confirmado\][\s\S]*?\/\/ \[\/pedido-confirmado\]\n\n/, "");
+      // #2086: o combinado do Itaú no evento. Cada trecho sai pelo texto exato e uma vez só; no Inter ele é sempre vazio
+      for (const [trecho, original] of DO_ITAU) {
+        expect(antes.split(trecho)).toHaveLength(2);
+        antes = antes.replace(trecho, () => original);
+      }
       expect(createHash("sha256").update(antes.trim()).digest("hex")).toBe("0a396f7a616cf3b143b584c9abad975ea6ec08fa960dfa47a15cb7b41f973623");
     });
 
