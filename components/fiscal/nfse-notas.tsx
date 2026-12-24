@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send, Ban } from "lucide-react";
+import { AlertTriangle, Ban, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
