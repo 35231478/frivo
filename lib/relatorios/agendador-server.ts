@@ -8,6 +8,8 @@
  */
 import { SELECT_EMPRESA_TIMBRE, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
+import { tipoDaFalha } from "@/lib/rotinas/catalogo";
+import { inicioHojeBR } from "@/lib/fuso";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -294,6 +296,23 @@ export function semNomeRepetido(arquivos: ArquivoAgendado[]): ArquivoAgendado[] 
 
 /* ───────────────────────── Envio ───────────────────────── */
 
+/**
+ * O envio automático que não terminou (a rotina caiu no meio) ou não saiu com o correio fora do ar deixa a chave do dia
+ * livre, sem perder de que dia era: a chave dele ganha este final, e a rotina manda de novo (até DIAS_ATRASO_ENVIO dias).
+ */
+const chaveDaTentativa = (chave: string, envioId: string) => `${chave}:${envioId}`;
+
+/** Quem já recebeu este mesmo relatório nas tentativas anteriores do dia (e no "Enviar agora" depois delas) */
+async function quemJaRecebeu(empresaId: string, agendamentoId: string, chave: string, periodo: string): Promise<Set<string>> {
+  const primeira = await prisma.envioRelatorioAgendado.findFirst({ where: { empresaId, agendamentoId, chaveAutomatica: { startsWith: `${chave}:` } }, orderBy: { criadoEm: "asc" }, select: { criadoEm: true } });
+  if (!primeira) return new Set();
+  const envios = await prisma.envioRelatorioAgendado.findMany({ where: { empresaId, agendamentoId, periodo, criadoEm: { gte: primeira.criadoEm } }, select: { id: true } });
+  const logs = await prisma.emailLog.findMany({
+    where: { empresaId, referenciaTipo: "RELATORIO_AGENDADO", referenciaId: { in: envios.map((e) => e.id) }, status: "ENVIADO" }, select: { para: true },
+  });
+  return new Set(logs.map((l) => l.para.trim().toLowerCase()));
+}
+
 export interface PedidoEnvio {
   empresaId: string;
   agendamentoId: string;
@@ -334,10 +353,13 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     throw e;
   }
 
-  const concluir = async (situacao: SituacaoEnvioAgendado, extra: { arquivos?: string[]; tamanho?: number; pendencias?: string[]; erro?: string | null }) =>
+  const chave = chaveAutomatica(a.id, hoje);
+  const concluir = async (situacao: SituacaoEnvioAgendado, extra: { arquivos?: string[]; tamanho?: number; pendencias?: string[]; erro?: string | null; tentarDeNovo?: boolean }) =>
     envioTela(await prisma.envioRelatorioAgendado.update({
       where: { id: envio.id },
-      data: { situacao, arquivos: extra.arquivos ?? [], tamanhoBytes: extra.tamanho ?? 0, pendencias: extra.pendencias ?? [], erro: extra.erro ?? null, concluidoEm: new Date() },
+      data: { situacao, arquivos: extra.arquivos ?? [], tamanhoBytes: extra.tamanho ?? 0, pendencias: extra.pendencias ?? [], erro: extra.erro ?? null, concluidoEm: new Date(),
+        ...(extra.tentarDeNovo && { chaveAutomatica: chaveDaTentativa(chave, envio.id) }),
+      },
       select: SELECT_ENVIO,
     }));
 
@@ -394,20 +416,26 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     if (!destinatarios.length) return await concluir("FALHOU", { arquivos: nomes, tamanho, pendencias, erro: "Nenhum destinatário com acesso ao sistema. Revise os e-mails do agendamento." });
 
     const erros: string[] = [];
-    let ok = 0;
+    let ok = 0, foraDoAr = false;
+    const jaRecebeu = p.ator ? new Set<string>() : await quemJaRecebeu(p.empresaId, a.id, chave, periodo.rotulo);
     for (const para of destinatarios) {
+      const pessoa = para.trim().toLowerCase();
+      if (jaRecebeu.has(pessoa)) { ok++; continue; }
       const r = await enviarEmail(p.empresaId, {
         tipo: "RELATORIO_AGENDADO", para,
         variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, mensagem_relatorio: mensagemDoEmail(a.mensagem) + listaDoEmail(nomes, pendencias) },
         referenciaId: envio.id, referenciaTipo: "RELATORIO_AGENDADO",
         anexos: arquivos.map((f) => ({ nome: f.nome, conteudo: f.bytes })),
+        // Caiu entre o e-mail sair e o registro dele: o provedor recusa o segundo para a mesma pessoa
+        ...(!p.ator && { chaveUnica: `relatorio:${chave}:${pessoa}` }),
       });
       if (r.ok) ok++;
-      else erros.push(`${para}: ${r.erro ?? "não saiu"}`);
+      else { erros.push(`${para}: ${r.erro ?? "não saiu"}`); foraDoAr ||= tipoDaFalha(r.erro) === "fora-do-ar"; }
     }
     const porEmail = situacaoDosEnvios(ok, destinatarios.length);
     const situacao: SituacaoEnvioAgendado = porEmail === "ENVIADO" && pendencias.length ? "PARCIAL" : porEmail;
-    return await concluir(situacao, { arquivos: nomes, tamanho, pendencias, erro: erros.join("; ") || null });
+    // O correio fora do ar: quem não recebeu recebe na rotina do dia seguinte
+    return await concluir(situacao, { arquivos: nomes, tamanho, pendencias, erro: erros.join("; ") || null, tentarDeNovo: !p.ator && foraDoAr });
   } catch (e) {
     console.error("[agendador] falha no envio", a.id, e);
     return await concluir("FALHOU", { erro: "Não foi possível montar o envio. Tente de novo." });
@@ -425,8 +453,9 @@ export interface OpcoesDaParte { prazoMs?: number; relogio?: () => number }
 /**
  * A rotina diária (cron), em partes: cada agendamento ativo que sai hoje, um de cada vez, até o prazo da parte. O que
  * já saiu hoje (a chave do dia) fica de fora sem gastar tempo; o que sobrou fica para a parte seguinte (`faltam`), que a
- * rota chama logo em seguida. O envio de hoje preso em ENVIANDO (a função caiu no meio) é encerrado com o motivo e sai
- * de novo. Um erro num agendamento não para os outros.
+ * rota chama logo em seguida. O envio preso em ENVIANDO (a função caiu no meio) é encerrado com o motivo e sai de novo,
+ * só para quem ainda não recebeu. O que não saiu com o correio fora do ar é tentado no dia seguinte. Um erro num
+ * agendamento não para os outros.
  */
 export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaParte = {}) {
   const relogio = opcoes.relogio ?? Date.now;
@@ -443,15 +472,27 @@ export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaP
   const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
     .flatMap((a) => diasDeEnvio(quandoDe(a), dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
   const chaves = candidatos.map((a) => chaveAutomatica(a.id, a.dia));
-  // O preso em ENVIANDO: a chave é solta (o histórico guarda a tentativa interrompida) e o agendamento sai de novo
-  const presos = await prisma.envioRelatorioAgendado.updateMany({
-    where: { chaveAutomatica: { in: chaves }, situacao: "ENVIANDO", criadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } },
-    data: { situacao: "FALHOU", erro: MSG_ENVIO_INTERROMPIDO, chaveAutomatica: null, concluidoEm: new Date() },
+  // O preso em ENVIANDO: a chave do dia é solta (o histórico guarda a tentativa interrompida) e o agendamento sai de novo
+  const parados = await prisma.envioRelatorioAgendado.findMany({
+    where: { chaveAutomatica: { in: chaves }, situacao: "ENVIANDO", criadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } }, select: { id: true, chaveAutomatica: true },
   });
+  let retomados = 0;
+  for (const e of parados) {
+    retomados += (await prisma.envioRelatorioAgendado.updateMany({
+      where: { id: e.id, chaveAutomatica: e.chaveAutomatica, situacao: "ENVIANDO" },
+      data: { situacao: "FALHOU", erro: MSG_ENVIO_INTERROMPIDO, chaveAutomatica: chaveDaTentativa(e.chaveAutomatica!, e.id), concluidoEm: new Date() },
+    })).count;
+  }
   const feitos = new Set((await prisma.envioRelatorioAgendado.findMany({ where: { chaveAutomatica: { in: chaves } }, select: { chaveAutomatica: true } })).map((e) => e.chaveAutomatica));
+  // O que não saiu hoje com o correio fora do ar espera o dia seguinte: a parte seguinte da mesma rotina não insiste
+  const falhas = await prisma.envioRelatorioAgendado.findMany({
+    where: { agendamentoId: { in: [...new Set(candidatos.map((c) => c.id))] }, automatico: true, erro: { not: MSG_ENVIO_INTERROMPIDO }, criadoEm: { gte: inicioHojeBR(agora) }, chaveAutomatica: { not: null } },
+    select: { id: true, chaveAutomatica: true },
+  });
+  for (const f of falhas) if (f.chaveAutomatica!.endsWith(`:${f.id}`)) feitos.add(f.chaveAutomatica!.slice(0, -f.id.length - 1));
   // O dia anterior que já saiu não conta como envio de hoje; o de hoje que já saiu conta como "já saiu"
   const hoje = candidatos.filter((a) => a.dia === dia || !feitos.has(chaveAutomatica(a.id, a.dia)));
-  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0, retomados: presos.count, faltam: 0 };
+  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0, retomados, faltam: 0 };
   for (const a of hoje) {
     if (feitos.has(chaveAutomatica(a.id, a.dia))) { resumo.jaSaiu++; continue; }
     if (relogio() >= prazo) { resumo.faltam++; continue; }
