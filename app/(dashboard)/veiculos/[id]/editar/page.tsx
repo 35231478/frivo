@@ -77,6 +77,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       valor: d.valor != null ? Number(d.valor) : null, contaPagarId: d.contaPagarId,
       // D-43: pago; vale enquanto a data for esta
       pago: quitados.includes(d.id),
+      dataInicioValidade: d.dataInicioValidade ? d.dataInicioValidade.toISOString() : null,
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),

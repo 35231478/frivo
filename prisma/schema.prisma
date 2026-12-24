@@ -8584,6 +8584,8 @@ model VeiculoDocumento {
   valor          Decimal?             @db.Decimal(12, 2)
   /// A conta a pagar gerada por este documento (sem FK: a conta é do Financeiro; some ou cancelada, o vínculo é ignorado)
   contaPagarId   String?              @map("conta_pagar_id")
+  /// D-36: o início da validade (seguro, IPVA, licenciamento) é a competência da conta gerada. Vazio = vale o vencimento
+  dataInicioValidade DateTime?        @map("data_inicio_validade") @db.Date
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
   veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)

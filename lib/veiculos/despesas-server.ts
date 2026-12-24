@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { hojeDiaCivil } from "@/lib/fuso";
-import { TIPOS_DOC_QUITAVEIS, VEICULO_AVISO_DIAS_MAX, contaAcompanhaDocumento, documentoQuitado, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
+import { TIPOS_DOC_QUITAVEIS, VEICULO_AVISO_DIAS_MAX, competenciaDaDespesa, contaAcompanhaDocumento, documentoQuitado, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
@@ -63,7 +63,7 @@ export async function contasDosDocumentos(veiculoId: string | null): Promise<Des
   if (!veiculoId) return new Map();
   const docs = await prisma.veiculoDocumento.findMany({
     where: { veiculoId, contaPagarId: { not: null } },
-    select: { contaPagarId: true, tipo: true, nome: true, valor: true, dataVencimento: true, veiculo: { select: { placa: true, modelo: true } } },
+    select: { contaPagarId: true, tipo: true, nome: true, valor: true, dataVencimento: true, dataInicioValidade: true, veiculo: { select: { placa: true, modelo: true } } },
   });
   return new Map(docs.map((d) => [d.contaPagarId!, despesaDoDocumento(d, d.veiculo) ?? undefined]));
 }
@@ -76,7 +76,7 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
   if (!(await temModulo(empresaId, "financeiro"))) return r;
   const veiculo = await prisma.veiculo.findFirst({
     where: { id: veiculoId, empresaId },
-    select: { placa: true, modelo: true, documentos: { select: { id: true, tipo: true, nome: true, valor: true, dataVencimento: true, contaPagarId: true } } },
+    select: { placa: true, modelo: true, documentos: { select: { id: true, tipo: true, nome: true, valor: true, dataVencimento: true, dataInicioValidade: true, contaPagarId: true } } },
   });
   if (!veiculo) return r;
 
@@ -102,12 +102,12 @@ async function lancarDocumento(
   const deAntes = conta ? antes.get(conta.id) : undefined;
   if (conta && !documentoRenovado(conta, deAntes, despesa)) {
     if (!contaAcompanhaDocumento(conta)) return;
-    const { valor, vencimento, descricao } = mudancasDaConta(conta, deAntes, despesa);
-    if (valor === undefined && !vencimento && !descricao) return;
+    const { valor, vencimento, descricao, competencia } = mudancasDaConta(conta, deAntes, despesa);
+    if (valor === undefined && !vencimento && !descricao && competencia === undefined) return;
     await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: conta.id } }, async () => {
       await tx.contaPagar.update({
         where: { id: conta.id },
-        data: { ...(valor !== undefined && { valorTotal: valor, saldoRestante: valor }), ...(vencimento && { dataVencimento: vencimento }), ...(descricao && { descricao }) },
+        data: { ...(valor !== undefined && { valorTotal: valor, saldoRestante: valor }), ...(vencimento && { dataVencimento: vencimento }), ...(descricao && { descricao }), ...(competencia !== undefined && { dataCompetencia: competencia }) },
       });
       // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção
       if (valor !== undefined) await acompanharValorNoRateioPagar(tx, { empresaId, contaId: conta.id, novoTotal: valor });
@@ -116,6 +116,7 @@ async function lancarDocumento(
     r.atualizadas++;
     return;
   }
+  const dataCompetencia = competenciaDaDespesa(deAntes, despesa);
   const nova = await prisma.$transaction(async (tx) => {
     // Um salvar por vez no veículo: cada documento gera uma conta só, mesmo com dois cliques
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`veiculo-despesas:${veiculoId}`}))`;
@@ -127,11 +128,11 @@ async function lancarDocumento(
     });
     const ligadas = new Set((await tx.veiculoDocumento.findMany({ where: { contaPagarId: { in: iguais.map((x) => x.id) } }, select: { contaPagarId: true } })).map((d) => d.contaPagarId));
     const solta = iguais.find((x) => !ligadas.has(x.id));
-    if (!solta) await exigirMesAberto(tx, empresaId, [despesa.vencimento]);
+    if (!solta) await exigirMesAberto(tx, empresaId, [dataCompetencia ?? despesa.vencimento]);
     const criada = solta ?? await tx.contaPagar.create({
       data: {
         empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: despesa.fornecedor, descricao: despesa.descricao,
-        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
+        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento, dataCompetencia,
         contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
         // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
         categoriaId: await categoriaPadraoId(tx, empresaId, "VEICULO"),
