@@ -42,13 +42,13 @@ O número do VRF inclui tentativas repetidas do robô: vale como ordem de grande
 
 | PR | O que muda |
 |---|---|
-| @@LISTAS@@ | Listas prontas: instalação, corretiva, desinstalação, limpeza química e vistoria, para cada equipamento |
-| @@LADO@@ | No VRF e no multi-split, cada unidade responde só os itens dela. A medição da condensadora não trava mais o quarto |
-| @@RESUMO@@ | O resumo ao cliente conta o serviço: defeito resolvido, serviço sem equipamento, desinstalação |
-| @@FAZER@@ | Serviço e problema relatado à vista quando a OS abre direto no equipamento |
-| @@DIA@@ | No dia seguinte, "Pausada: aparelho retirado para limpeza na oficina". OS concluída não vira "reagendada" |
-| @@DUPLA@@ | O cartão do Hoje acompanha o que o colega já fez |
-| @@DESAT@@ | "Resumo desatualizado" na OS, com um toque para atualizar |
+| 35231478/frivo#2126 | Listas prontas: instalação, corretiva, desinstalação, limpeza química e vistoria, para cada equipamento |
+| 35231478/frivo#2127 | No VRF e no multi-split, cada unidade responde só os itens dela. A medição da condensadora não trava mais o quarto |
+| 35231478/frivo#2128 | O resumo ao cliente conta o serviço: defeito resolvido, serviço sem equipamento, desinstalação |
+| 35231478/frivo#2129 | Serviço e problema relatado à vista quando a OS abre direto no equipamento |
+| 35231478/frivo#2137 | No dia seguinte, "Pausada: aparelho retirado para limpeza na oficina". OS de ontem não vira "reagendada" |
+| 35231478/frivo#2131 | O cartão do Hoje acompanha o que o colega já fez |
+| 35231478/frivo#2138 | "Resumo desatualizado" na OS, com um toque para atualizar |
 
 ## Medições por equipamento
 
@@ -78,8 +78,10 @@ faltam R-404A e R-134a, usados em câmara fria e chiller.
 - A OS pausada retoma em outro dia com tudo que já tinha sido feito.
 - "Outra OS em andamento. Pausar e iniciar?" aparece na hora certa.
 
-## Anotado, sem mudança
+## Anotado
 
+- Conferido de novo nos celulares com todas as correções juntas: corretiva (26 toques, 17 sem foto), garantia (27 e 18),
+  desinstalação já com o checklist próprio (23 e 14), elétrica (14 e 11) e VRF em dupla.
 - "Em andamento há 5 h" conta também o tempo pausado.
 - O texto do defeito é pedido de novo ao marcar o equipamento como "Parado".
 - "OS de garantia" no app espera a entrada do 35231478/frivo#1438.
@@ -100,3 +102,5 @@ faltam R-404A e R-134a, usados em câmara fria e chiller.
    Recomendação: sim, na lista de motivos.
 6. **Alerta de câmara fria concluída com temperatura alta?** Depende da faixa de cada câmara.
    Recomendação: guardar a faixa no cadastro da câmara. O app alerta, sem impedir a conclusão.
+7. **A OS de ontem que ninguém iniciou volta ao Hoje?** Hoje ela fica só em Agenda › Dias anteriores.
+   Recomendação: sim, em uma linha "De ontem, sem iniciar", para o técnico não perder a visita.

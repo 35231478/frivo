@@ -276,7 +276,7 @@ Onze serviços de ponta a ponta, do "Cheguei" ao relatório. Toques, medições,
 | Câmera | foto em OS sem equipamento | corrigido | pedia para escolher o equipamento; vai direto para a OS |
 | Concluir | resumo de defeito consertado, serviço sem equipamento e desinstalação | corrigido | o cliente lia recomendação, "Serviço sem equipamento" e "Funcionando normalmente" |
 | Meu dia | cartão "Parado" com o motivo "Outro" | corrigido | mostra o que foi escrito |
-| Meu dia | aviso "reagendada" | corrigido | aparecia em OS concluída ontem |
+| Meu dia | aviso "reagendada" | corrigido | aparecia na virada do dia, em OS de ontem que ninguém mudou |
 | Meu dia | "Equipamentos N de M" em dupla | corrigido | ficava parado no que o colega tinha feito antes |
 | Vistoria | Medir ambiente | ok | chega ao escritório |
 | Materiais | peça fora do veículo | ok | lançada pelo nome |
