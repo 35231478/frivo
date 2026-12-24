@@ -5,10 +5,11 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
-import { PageHeader } from "@/components/ui/page-header";
+import { Dica } from "@/components/ui/dica";
+import { TelaCheia } from "@/components/ui/tela-cheia";
+import { Bloco } from "@/components/financeiro/detalhe/painel-detalhe";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
 import { LancamentosDoMes } from "@/components/folha/lancamentos-do-mes";
-import { FormSection } from "@/components/ui/form-field";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { folhaAtual } from "@/lib/folha/server";
 import { valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
@@ -38,22 +39,14 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
   const linha = (await folhaAtual(user.empresaId, competenciaAtual())).linhas.find((l) => l.id === c.id);
 
   return (
-    <div >
-      <PageHeader
-        title={c.nome}
-        description={`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : ` · ${linha?.demitidoNoMes ? DEMITIDO_NO_MES : "inativo"}`}`}
-        dica={AJUDA}
-        backHref="/financeiro/custo-pessoal"
-        actions={podeCadastro ? <Link href={`/colaboradores/${c.id}/editar`} className="btn-secondary text-sm">Cadastro completo</Link> : undefined}
-      />
-      <div className="bg-white rounded-2xl shadow-card border border-surface-border p-5 sm:p-6 lg:p-8">
-        <FolhaColaborador colaboradorId={c.id} />
-      </div>
-      <div className="mt-6 bg-white rounded-2xl shadow-card border border-surface-border p-5 sm:p-6 lg:p-8" data-secao-lancamentos>
-        <FormSection title="Lançamentos do mês" dica="Hora extra, bônus e desconto deste mês. Entram no custo do mês na lista do Custo de pessoal e na foto do Fechar mês; o resumo acima é só o cadastro.">
+    <TelaCheia titulo={c.nome} dica={AJUDA} lista="/financeiro/custo-pessoal" aoLadoDoTitulo={<span>{`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : ` · ${linha?.demitidoNoMes ? DEMITIDO_NO_MES : "inativo"}`}`}</span>} dados={{ "data-tela-folha": c.id }}>
+      <div className="space-y-4">
+        <Bloco><FolhaColaborador colaboradorId={c.id} rodape={podeCadastro ? <Link href={`/colaboradores/${c.id}/editar`} className="btn-secondary">Cadastro completo</Link> : <></>} /></Bloco>
+        <Bloco titulo="Lançamentos do mês" dados={{ "data-secao-lancamentos": "" }}
+          acao={<Dica rotulo="Lançamentos do mês" texto="Hora extra, bônus e desconto deste mês. Entram no custo do mês na lista do Custo de pessoal e na foto do Fechar mês; o resumo acima é só o cadastro." />}>
           <LancamentosDoMes colaboradorId={c.id} nome={c.nome} valorHoraExtra={linha ? valorHoraExtraSugerido(linha.custo) : 0} />
-        </FormSection>
+        </Bloco>
       </div>
-    </div>
+    </TelaCheia>
   );
 }

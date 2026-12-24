@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronLeft, ChevronRight, FileCheck2, Info, LockOpen, Pencil, Settings2, Wallet } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
@@ -192,12 +193,21 @@ export function LancarFolhaView({ dados, atual }: { dados: TelaDaFolha; /** O m�
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/financeiro/custo-pessoal/configurar-lancamento" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-configurar><Settings2 className="w-4 h-4" /> Configurar</Link>
           {dados.fechada && <button type="button" className="btn-secondary inline-flex items-center gap-1.5 text-sm" onClick={() => setReabrindo(true)} data-reabrir-folha><LockOpen className="w-4 h-4" /> Reabrir mês</button>}
-          <Link href="/financeiro/custo-pessoal" className="btn-secondary text-sm">Custo de pessoal</Link>
         </div>
       </div>
 
-      <div className="flex items-center gap-2" data-competencia={competencia}>
-        <span className="text-sm text-ink-muted">Competência</span>
+      {dados.mesFechado && <AvisoMesFechado mes={competencia} />}
+      {!podeCriar && <Aviso data-sem-permissao>{MSG_LANCAR_SEM_PERMISSAO}</Aviso>}
+      {dados.fechada && !dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
+        <Aviso tom="neutro" data-config-padrao>
+          Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro lançamento.{" "}
+          <Link href="/financeiro/custo-pessoal/configurar-lancamento" className="text-primary-600 font-medium hover:underline">Configurar</Link>
+        </Aviso>
+      )}
+
+      <PainelDaLista>
+      <div className="p-3 space-y-1" data-competencia={competencia}>
+        <p className="text-xs font-medium text-ink-muted">Competência</p>
         <div className="inline-flex items-center rounded-lg border border-surface-border bg-white">
           <Link href={href(competenciaAnterior(competencia))} className="p-2 text-ink-muted hover:text-ink" aria-label="Mês anterior"><ChevronLeft className="w-4 h-4" /></Link>
           <span className="px-2 text-sm font-medium text-ink min-w-40 text-center first-letter:uppercase">{rotulo}</span>
@@ -207,30 +217,21 @@ export function LancarFolhaView({ dados, atual }: { dados: TelaDaFolha; /** O m�
         </div>
       </div>
 
-      {dados.mesFechado && <AvisoMesFechado mes={competencia} />}
-      {!podeCriar && <Aviso data-sem-permissao>{MSG_LANCAR_SEM_PERMISSAO}</Aviso>}
-
       {!dados.fechada ? (
-        <div className="card flex flex-col items-center gap-3 py-12 px-4 text-center" data-folha-aberta>
+        <div className="flex flex-col items-center gap-3 py-12 px-4 text-center" data-folha-aberta>
           <FileCheck2 className="w-6 h-6 text-ink-subtle" aria-hidden />
           <p className="text-sm font-medium text-ink">{msgFolhaAberta(competencia)}</p>
           <Link href="/financeiro/custo-pessoal" className="btn-primary text-sm">Abrir Custo de pessoal</Link>
         </div>
       ) : (
         <>
-          {!dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
-            <Aviso tom="neutro" data-config-padrao>
-              Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro lançamento.{" "}
-              <Link href="/financeiro/custo-pessoal/configurar-lancamento" className="text-primary-600 font-medium hover:underline">Configurar</Link>
-            </Aviso>
-          )}
           {GRUPOS.map((g) => {
             const doGrupo = linhas.filter((l) => l.grupo === g);
             if (!doGrupo.length) return null;
             const livres = doGrupo.filter((l) => podeLancar(l) && l.valor > 0).map((l) => l.chave);
             const quantas = livres.filter((c) => marcadas.has(c)).length;
             return (
-              <section key={g} className="card p-0 overflow-hidden" data-grupo-folha={g}>
+              <section key={g} className="overflow-hidden" data-grupo-folha={g}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-surface-alt text-xs text-ink-muted">
@@ -258,7 +259,7 @@ export function LancarFolhaView({ dados, atual }: { dados: TelaDaFolha; /** O m�
           })}
 
           {previa.informacoes.length > 0 && (
-            <section className="card p-4" data-so-informacao>
+            <section className="p-4" data-so-informacao>
               <h2 className="text-sm font-semibold text-ink mb-2">Só informação</h2>
               <ul className="text-sm divide-y divide-surface-border">
                 {previa.informacoes.map((i) => (
@@ -270,22 +271,28 @@ export function LancarFolhaView({ dados, atual }: { dados: TelaDaFolha; /** O m�
               </ul>
             </section>
           )}
+        </>
+      )}
+      </PainelDaLista>
 
-          <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-folha>
-            <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">
+      {dados.fechada && (
+        <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-folha>
+          <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">
+            <div className="flex items-center gap-4">
+              <Link href="/financeiro/custo-pessoal" className="btn-secondary">Voltar</Link>
               <p className="text-sm text-ink-muted" data-contagem>{escolhidas.length ? plural(escolhidas.length, "conta marcada", "contas marcadas") : "Nada marcado"}</p>
-              <div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">
-                <Total rotulo="Custo da folha" valor={previa.totais.custo} id="custo" />
-                <Total rotulo="Só informação" valor={previa.totais.informacao} id="informacao" />
-                {jaLancado > 0 && <Total rotulo="Já lançado" valor={jaLancado} id="lancado" />}
-                <Total rotulo="A lançar" valor={total} id="lancar" forte />
-                <button type="button" className="btn-primary inline-flex items-center gap-2 max-md:w-full max-md:justify-center" onClick={lancar} disabled={!escolhidas.length || lancando || travada} data-lancar-folha>
-                  <Wallet className="w-4 h-4" /> {lancando ? "Lançando…" : "Lançar no financeiro"}
-                </button>
-              </div>
+            </div>
+            <div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">
+              <Total rotulo="Custo da folha" valor={previa.totais.custo} id="custo" />
+              <Total rotulo="Só informação" valor={previa.totais.informacao} id="informacao" />
+              {jaLancado > 0 && <Total rotulo="Já lançado" valor={jaLancado} id="lancado" />}
+              <Total rotulo="A lançar" valor={total} id="lancar" forte />
+              <button type="button" className="btn-primary inline-flex items-center gap-2 max-md:w-full max-md:justify-center" onClick={lancar} disabled={!escolhidas.length || lancando || travada} data-lancar-folha>
+                <Wallet className="w-4 h-4" /> {lancando ? "Lançando…" : "Lançar no financeiro"}
+              </button>
             </div>
           </div>
-        </>
+        </div>
       )}
 
     </div>
