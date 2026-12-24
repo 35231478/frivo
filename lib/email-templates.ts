@@ -162,12 +162,15 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho · {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>`,
+    botaoLabel: "Acompanhar no portal", botaoVar: "link_portal" },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local · {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>`,
+    botaoLabel: "Acompanhar no portal", botaoVar: "link_portal" },
   // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
   { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada · {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>` },
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
@@ -300,6 +303,13 @@ export interface DadosEmpresaEmail {
 /** O logo vai como anexo em linha (cid): imagem embutida em `data:` o Gmail e o Outlook bloqueiam */
 export const CID_LOGO = "logo-empresa";
 
+/** As linhas de dado do e-mail (rótulo e texto, sem destaque: o local e o técnico da visita). Linha vazia não sai; sem linhas, nada */
+export function quadroDeDados(dados?: readonly { rotulo: string; valor: string | null | undefined }[]): string {
+  const linhas = (dados ?? []).filter((d) => d.valor?.trim()).map((d) =>
+    `<tr><td valign="top" style="padding:3px 16px 3px 0;color:${neutro.secundario};font-size:13px;white-space:nowrap;">${escaparHtml(d.rotulo)}</td><td width="100%" style="padding:3px 0;color:${neutro.texto};font-weight:600;">${escaparHtml(d.valor!.trim())}</td></tr>`);
+  return linhas.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">${linhas.join("")}</table>` : "";
+}
+
 /** As linhas de valor do e-mail, a última em destaque (a fatura com impostos retidos). Sem linhas, nada */
 export function quadroDeValores(valores?: readonly { rotulo: string; valor: string }[]): string {
   if (!valores?.length) return "";
@@ -325,8 +335,9 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
     : "";
   // Quem não passa `logoSrc` (avisos internos) só leva o logo se ele já for um endereço http(s)
   const logoSrc = opts.logoSrc ?? (empresa.logo && /^https?:\/\//i.test(empresa.logo) ? empresa.logo : null);
+  // Fundo branco atrás do logo: o logo escuro sumia no topo com a cor da empresa
   const logo = logoSrc
-    ? `<img src="${escaparHtml(logoSrc)}" alt="${nome}" height="40" style="height:40px;width:auto;max-width:160px;border-radius:6px;vertical-align:middle;margin-right:10px;" />`
+    ? `<td style="padding-right:12px;"><img src="${escaparHtml(logoSrc)}" alt="${nome}" height="40" style="height:40px;width:auto;max-width:160px;padding:5px 8px;background:${neutro.superficie};border-radius:8px;vertical-align:middle;" /></td>`
     : "";
   const endereco = [empresa.endereco, empresa.cidade && `${empresa.cidade}${empresa.estado ? "/" + empresa.estado : ""}`].filter(Boolean).map((x) => escaparHtml(String(x))).join(" — ");
   const contatos = [empresa.telefone, empresa.email, empresa.site].filter(Boolean).map((x) => escaparHtml(String(x))).join(" · ");
@@ -338,7 +349,7 @@ export function montarEmailHtml(opts: { empresa: DadosEmpresaEmail; corpoHtml: s
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${neutro.superficie};border-radius:14px;overflow:hidden;border:1px solid ${neutro.borda};">
         <tr><td style="background:${cor};padding:20px 28px;">
-          ${logo}<span style="color:${neutro.superficie};font-size:18px;font-weight:700;vertical-align:middle;">${nome}</span>
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>${logo}<td style="color:${neutro.superficie};font-size:18px;line-height:1.25;font-weight:700;">${nome}</td></tr></table>
         </td></tr>
         <tr><td style="padding:28px;font-size:15px;line-height:1.6;color:${neutro.texto};">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>${corpoHtml}</td></tr>${botao}</table>
