@@ -145,7 +145,7 @@ export async function gerarPdfBoletoItau(d: DadosPdfItau): Promise<Uint8Array> {
   y -= 104;
   page.drawRectangle({ x: M, y, width: col, height: 104, borderColor: linha, borderWidth: 0.6 });
   page.drawText("Instruções (texto de responsabilidade do beneficiário)", { x: M + 3, y: y + 96, size: 6.5, font: fonte, color: cinza });
-  d.instrucoes.slice(0, 7).forEach((t, i) => texto(page, t, M + 4, y + 80 - i * 12, 9));
+  d.instrucoes.flatMap((t) => emLinhas(t, fonte, 9, col - 8)).slice(0, 7).forEach((t, i) => texto(page, t, M + 4, y + 80 - i * 12, 9));
   ["(-) Desconto / Abatimento", "(+) Mora / Multa", "(=) Valor cobrado", ""].forEach((r, i) => {
     page.drawRectangle({ x: M + col, y: y + 104 - (i + 1) * 26, width: dir, height: 26, borderColor: linha, borderWidth: 0.6 });
     if (r) page.drawText(r, { x: M + col + 3, y: y + 104 - i * 26 - 8, size: 6.5, font: fonte, color: cinza });
@@ -188,6 +188,19 @@ function quebrar(t: string, f: PDFFont, tam: number, max: number): string[] {
   for (const c of t) {
     if (f.widthOfTextAtSize(atual + c, tam) > max) { r.push(atual); atual = ""; }
     atual += c;
+  }
+  if (atual) r.push(atual);
+  return r;
+}
+
+/** Quebra entre palavras (a palavra que não cabe sozinha é cortada) */
+function emLinhas(t: string, f: PDFFont, tam: number, max: number): string[] {
+  const r: string[] = [];
+  let atual = "";
+  for (const p of semCaracteresForaDaFonte(t).split(" ").flatMap((w) => quebrar(w, f, tam, max))) {
+    const junto = atual ? `${atual} ${p}` : p;
+    if (f.widthOfTextAtSize(junto, tam) <= max) { atual = junto; continue; }
+    r.push(atual); atual = p;
   }
   if (atual) r.push(atual);
   return r;

@@ -16,6 +16,7 @@ import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-serve
 import { type Conferencia } from "@/lib/financeiro/boleto-situacao";
 import { partesDoBoletoPago } from "@/lib/financeiro/boleto-problema";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { descontoCombinadoItau } from "@/lib/bancos/itau";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
@@ -76,7 +77,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
 
   if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
     // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
-    const partes = partesDoBoletoPago(banco.id, saldoDaConta(conta), leitura.valorRecebido);
+    const partes = partesDoBoletoPago(banco.id, saldoDaConta(conta), leitura.valorRecebido, banco.id === "ITAU" ? await descontoCombinadoItau(empresaId, conta.id) : 0);
     const contaBancariaId = await banco.contaDeRecebimento(empresaId);
     try {
       const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {

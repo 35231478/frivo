@@ -294,6 +294,24 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(ev.detalhe.replace(/\u00a0/g, " ")).toContain("em aberto R$ 50,00");
   });
 
+  it("desconto combinado na emissão: pago com ele, a conta quita com desconto; o PDF traz multa, juros, desconto e a mensagem", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { descontoValor: 50, mensagem: "Entregar na recepção" });
+    const nn = (await conta(id)).boletoNossoNumero;
+    const pdf = await import("@/lib/bancos/itau-pdf");
+    const gerar = vi.spyOn(pdf, "gerarPdfBoletoItau");
+    expect((await chamar("contas-receber/[id]/boleto/pdf", "GET", { id })).status).toBe(200);
+    const instrucoes = gerar.mock.calls.at(-1)![0].instrucoes!.map((l) => l.replace(/\u00a0/g, " "));
+    gerar.mockRestore();
+    expect(instrucoes[0]).toMatch(/^Após o vencimento, multa de \d+,\d\d% e juros de \d+,\d\d% ao mês\.$/);
+    expect(instrucoes.slice(1)).toEqual(["Desconto de R$ 50,00 até 28/12/2026.", "Entregar na recepção"]);
+    itau.situacao[nn] = "Paga"; itau.pagamento[nn] = { valor: "000000000000065000", data: "2026-12-27" };
+    await (await import("@/lib/financeiro/boleto-conferir-server")).conferirBoletoDaConta("e1", id);
+    const c = await conta(id);
+    expect(c.status).toBe("RECEBIDO");
+    expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.desconto)])).toEqual([[700, 50]]);
+  });
+
   it("com o Inter e o Itaú ligados, a emissão nova continua pelo Inter (o de sempre)", async () => {
     const { criptografar } = await import("@/lib/crypto");
     await prisma.integracaoInter.create({ data: { empresaId: "e1", ativo: true, ambiente: "PRODUCAO", clientId: "cid", clientSecret: criptografar("S"), certificado: criptografar("C"), chavePrivada: criptografar("K") } });

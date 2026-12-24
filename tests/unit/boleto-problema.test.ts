@@ -28,6 +28,9 @@ describe("problemaDoBoleto", () => {
     expect(partesDoBoletoPago("ITAU", 1000, 1026.66)).toEqual({ valor: 1000, jurosMulta: 26.66, desconto: 0 });
     expect(partesDoBoletoPago("ITAU", 700, 700)).toEqual({ valor: 700, jurosMulta: 0, desconto: 0 });
     expect(partesDoBoletoPago("ITAU", 700, null)).toEqual({ valor: 700, jurosMulta: 0, desconto: 0 });
+    // Desconto combinado na emissão: até ele, quita; abaixo dele, falta dinheiro
+    expect(partesDoBoletoPago("ITAU", 340.44, 320.44, 20)).toEqual({ valor: 340.44, jurosMulta: 0, desconto: 20 });
+    expect(partesDoBoletoPago("ITAU", 340.44, 300, 20)).toEqual({ valor: 300, jurosMulta: 0, desconto: 0 });
     expect(partesDoBoletoPago("INTER", 340.44, 300)).toEqual({ valor: 340.44, jurosMulta: 0, desconto: 40.44 });
   });
   it("a marca da linha diz que falta uma parte, e não que a conta não baixou", () => {

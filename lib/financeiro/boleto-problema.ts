@@ -66,13 +66,13 @@ export function problemaDoBoleto(c: ContaComBoleto, agora = new Date()): Problem
 }
 
 /**
- * Pago a menor no Itaú: entrou só uma parte e o resto continua em aberto. O boleto do Itaú sai sem aceitar valor
- * diferente (recebimento_divergente 03) e sem desconto: o que falta não é desconto combinado, é dinheiro a cobrar. No
- * Inter fica a regra de sempre (o que veio a menos entra como desconto e a conta quita).
+ * Pago a menor no Itaú: até o desconto combinado na emissão, a conta quita com desconto. Abaixo disso entrou só uma
+ * parte: o resto continua em aberto, porque é dinheiro a cobrar e não desconto. No Inter fica a regra de sempre (o que
+ * veio a menos entra como desconto e a conta quita).
  */
-export function partesDoBoletoPago(banco: string, saldo: number, recebido: number | null) {
+export function partesDoBoletoPago(banco: string, saldo: number, recebido: number | null, descontoCombinado = 0) {
   const p = partesDoRecebimento(saldo, recebido);
-  return banco === "ITAU" && p.desconto > 0 ? { valor: recebido!, jurosMulta: 0, desconto: 0 } : p;
+  return banco === "ITAU" && p.desconto > descontoCombinado ? { valor: recebido!, jurosMulta: 0, desconto: 0 } : p;
 }
 
 export const TEXTO_PAGO_A_MENOR = "Pago a menor no banco: o que falta segue em aberto. Informe o recebimento ou use Renegociar.";

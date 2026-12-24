@@ -21,6 +21,7 @@ import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financ
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { emDuvida, pedidoConfirmadoNoAmbiente, type SituacaoPedido } from "@/lib/financeiro/boleto-pedido";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
+import { textoDoCombinado } from "@/lib/bancos/itau-combinado";
 
 export class ErroBoleto extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -157,10 +158,13 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
       throw new ErroBoleto((e as Error)?.message || "Não foi possível emitir o boleto. Tente de novo.", 502);
     }
     noBanco.emitido = { boleto, vencimento };
+    // Itaú: o combinado fica no evento, para o PDF que o Frivo monta e para a baixa (no Inter, o evento é o de sempre)
+    const combinado = banco.id === "ITAU"
+      ? textoDoCombinado({ ...enc.encargos, descontoValor: o.descontoValor, vencimento, mensagem: mensagemBoletoDaConta(serieDaConta(conta), o.mensagem) }) : "";
     const atualizada = await tx.contaReceber.update({ where: { id: contaId }, data: dadosDoBoletoEmitido(banco, boleto, vencimento), select: SELECAO_EMITIDA });
     await registrarEventoCR({
       empresaId, contaReceberId: contaId, tipo: "BOLETO_EMITIDO",
-      detalhe: `${banco.nome} · vence ${formatarData(vencimento)}${o.usuarioId ? "" : " · pela rotina do contrato"}`, usuarioId: o.usuarioId,
+      detalhe: `${banco.nome} · vence ${formatarData(vencimento)}${o.usuarioId ? "" : " · pela rotina do contrato"}${combinado}`, usuarioId: o.usuarioId,
     }, tx);
     return atualizada;
   }, { timeout: 45_000, maxWait: 45_000 });
