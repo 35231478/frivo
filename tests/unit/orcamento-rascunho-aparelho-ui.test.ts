@@ -142,6 +142,35 @@ describe("orçamento novo: o que não foi salvo volta", () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it("depois de Descartar edições, sair não pergunta outra vez; mexeu de novo, volta a perguntar", async () => {
+    const [{ ProtegerSaida, confirmarFecharSemSalvar }, { OrcamentoForm }] = await Promise.all([import("@/components/ui/proteger-saida"), import("@/components/forms/orcamento-form")]);
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const abrir = async () => {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), empresaId: "e1", usuarioId: "u1", children: createElement(ProtegerSaida, null, createElement(OrcamentoForm as any, { mode: "novo", ...BASE })) })); });
+      await esperar();
+    };
+    await abrir();
+    await digitar(prazo(), "3 dias úteis");
+    await guardou();
+    const antes = { ...localStorage } as Record<string, string>;
+    await sair(); document.body.innerHTML = "";
+    for (const [k, v] of Object.entries(antes)) localStorage.setItem(k, v);
+    await abrir();
+    // Recuperada e ainda não salva: o × pergunta
+    expect(faixa()).toBeTruthy();
+    expect(confirmarFecharSemSalvar(null)).not.toBeNull();
+    await act(async () => { await Promise.resolve(); });
+    await sair(); document.body.innerHTML = "";
+    for (const [k, v] of Object.entries(antes)) localStorage.setItem(k, v);
+    await abrir();
+    await clicar(faixa()!.querySelector("button"));
+    expect(prazo()?.value).toBe("");
+    expect(confirmarFecharSemSalvar(null)).toBeNull();
+    await digitar(prazo(), "5 dias");
+    expect(confirmarFecharSemSalvar(null)).not.toBeNull();
+  });
+
   it("no mesmo aparelho, outra pessoa não vê o rascunho", async () => {
     await montar();
     await digitar(prazo(), "3 dias úteis");
