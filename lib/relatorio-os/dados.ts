@@ -297,10 +297,13 @@ export interface RelatorioRef { numero: string; observacao: string | null; assin
 export { valorResposta } from "@/lib/relatorio-os/formulario-lido";
 const ehImagem = (url: string | null) => !!url && /^data:image\//.test(url);
 /** Os formulários de uma atividade: os da atividade (sem equipamento) e os do equipamento */
-const formulariosDaAtividade = (a: { id: string; respostas: Resposta[] }) => formulariosDasRespostas(a.id, a.respostas, "ra");
+export const formulariosDaAtividade = (a: { id: string; respostas: Resposta[] }) => formulariosDasRespostas(a.id, a.respostas, "ra");
 const formulariosDoEquipamento = (a: { id: string }, rs: (Resposta & { equipamentoId: string })[]) => formulariosDasRespostas(a.id, rs, "re");
+/** O veículo da visita: "ABC1D23 — Fiat Fiorino" */
+export const veiculoDaAtividade = (v: { placa: string | null; marca?: string | null; modelo?: string | null } | null | undefined): string | null =>
+  v ? [v.placa, [v.marca, v.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null;
 /** As assinaturas colhidas nos formulários de uma visita (os da atividade e os do equipamento) */
-const assinaturasDaAtividade = (a: { id: string; respostas: Resposta[]; respostasEquipamento: (Resposta & { equipamentoId: string })[] }) =>
+export const assinaturasDaAtividade = (a: { id: string; respostas: Resposta[]; respostasEquipamento: (Resposta & { equipamentoId: string })[] }) =>
   assinaturasDosFormularios([...formulariosDaAtividade(a), ...formulariosDoEquipamento(a, a.respostasEquipamento)]);
 
 /**
@@ -531,7 +534,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     const linha = {
       // Leva J: "João Silva — especialista em VRF e Chiller" (Configurações › Impressão da OS, padrão ligado)
       atividade: a.titulo, tecnicos: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
-      veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+      veiculo: veiculoDaAtividade(a.veiculo),
     };
     if ((linha.tecnicos || linha.veiculo) && !equipe.some((x) => x.tecnicos === linha.tecnicos && x.veiculo === linha.veiculo)) equipe.push(linha);
   }
@@ -554,7 +557,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
       data: a.iniciadaEm ?? a.dataAgendada ?? null, inicio, fim, real,
       duracaoMin: inicio && fim ? Math.max(0, Math.round((fim.getTime() - inicio.getTime()) / 60_000)) : real ? null : a.duracaoMin,
       colaborador: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
-      veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+      veiculo: veiculoDaAtividade(a.veiculo),
       conclusao: textoDoTecnico(a) || null,
     };
   };

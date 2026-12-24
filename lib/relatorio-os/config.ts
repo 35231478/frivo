@@ -29,7 +29,7 @@ export const SECOES_RELATORIO = [
   { id: "adicionais", label: "Serviços adicionais", dica: "Serviço extra pedido na visita, em destaque como “Adicional” (na versão interna, com a situação da cobrança)." },
   { id: "checklistGeral", label: "Formulário geral da atividade", dica: "Respostas e fotos que não são de um equipamento (formulário da atividade)." },
   { id: "naoAtendidos", label: "Equipamentos não atendidos", dica: "Equipamentos da OS que não foram marcados como feitos." },
-  { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade." },
+  { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade. No PDF, a data da visita sai sempre, e as horas também até a primeira escolha salva." },
   { id: "observacoes", label: "Observações", dica: "Observações da OS e do relatório." },
   { id: "totais", label: "Valores (serviços + produtos = total)", dica: "A linha de totais, como no Field: a soma das abas Serviços e Produtos da OS e o total. OS sem nenhuma linha de valor não mostra.", opcional: true },
   { id: "assinaturas", label: "Assinaturas", dica: "Assinaturas coletadas e campos para assinatura do responsável e do cliente." },
@@ -113,6 +113,14 @@ export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId):
   const c = config[secao];
   return c.ativo && c.cliente;
 }
+
+/** Cada seção ligada ou não, já com as duas chaves conferidas: vai para o gerador do PDF e entra na versão do PDF guardado */
+export type SecoesLigadas = Record<SecaoRelatorioId, boolean>;
+export const secoesLigadas = (config: ConfigRelatorioOs): SecoesLigadas =>
+  Object.fromEntries(TODAS.map((s) => [s.id, mostraSecao(config, s.id)])) as SecoesLigadas;
+/** No PDF, a empresa que nunca salvou "Horários e duração" segue com as horas da visita, como sempre saíram; salvou, vale a escolha */
+export const secoesNoPdf = (config: ConfigRelatorioOs, salvo: unknown): SecoesLigadas =>
+  ({ ...secoesLigadas(config), ...(!(salvo as Partial<ConfigRelatorioOs> | null)?.tempos && { tempos: true }) });
 
 const secaoSchema = z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict();
 /**
