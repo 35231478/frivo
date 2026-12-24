@@ -28,6 +28,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
+import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
 import { contratoDaRegra, hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
@@ -62,7 +63,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     include: {
       ...INCLUIR_CONTRATO,
       reajustesPreparo: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, orgaoPublico: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
@@ -155,7 +156,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
-      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
+      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={await acrescimosParaVer(empresaId, contrato)}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),

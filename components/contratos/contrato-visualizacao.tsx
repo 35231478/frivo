@@ -41,6 +41,8 @@ import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
 import type { AcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import type { ProximaParcela } from "@/lib/contratos/valor-contrato";
 import { EditarContrato } from "@/components/contratos/editar-contrato";
+import type { Acrescimos } from "@/lib/contratos/acrescimos";
+import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { FaixaRenovacao, RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
@@ -135,6 +137,8 @@ export interface ContratoVisualizacaoProps {
   visitasParadas?: { locais: number; desde: string } | null;
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
+  /** Contrato com órgão público ou Sistema S: quanto o valor subiu por aditivo. null/ausente = particular */
+  acrescimos?: Acrescimos | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
   reajusteDesfazivel?: { id: string; ano: number | null } | null;
 }
@@ -555,7 +559,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   );
 }
 
-function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: ContratoVisualizacaoProps) {
+function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel, acrescimos }: ContratoVisualizacaoProps) {
   return (
     <>
       <FormSection
@@ -563,6 +567,7 @@ function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: Contra
         dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos, as mudanças de valor nos reajustes e as de situação no histórico de situação."
       >
         <div className="space-y-3">
+          {acrescimos && <AvisoAcrescimo a={acrescimos} />}
           {c.reajustes.length > 0
             ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && reajusteDesfazivel ? { contratoId: c.id, ...reajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <PrimeiraVez compacto frase="Nenhum reajuste decidido." data-sem-reajustes />}
