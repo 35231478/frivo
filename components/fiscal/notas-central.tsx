@@ -334,6 +334,7 @@ function Situacao({ n }: { n: NotaLinha }) {
         <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
       {rotuloDoPedido(n.status, n.cancelamentoStatus) && <p className="text-xs text-atencao-texto" data-pedido-cancelamento={n.cancelamentoStatus}>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</p>}
+      {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.vendaMantida} data-venda-mantida><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.vendaMantida}</p>}
     </div>
   );
 }

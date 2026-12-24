@@ -421,7 +421,7 @@
 "420";"Notas fiscais de serviço";"Coluna Venda";"Selo embaixo do número diz se é venda avulsa ou recorrente";"A coluna mostra a origem, sem selo de recorrente";"detalhe";"em PR #1503"
 "421";"Notas fiscais de serviço";"Linhas";"A nota com falha tem uma barra vermelha na lateral da linha";"A linha com falha não se destaca; só a etiqueta e o motivo";"detalhe";"em PR #1503"
 "422";"Notas fiscais de serviço";"Ações da linha";"Botão Ações com texto";"Um olho e um menu de três pontos";"detalhe";"em PR #1503"
-"423";"Notas fiscais de serviço";"Ações da linha";"Cancelar nota funciona e pergunta se cancela só a nota ou a nota e a venda";"Cancelar nota aparece apagado, como em breve";"muda o trabalho da pessoa";"corrigido, já no master (PR #1455)"
+"423";"Notas fiscais de serviço";"Ações da linha";"Cancelar nota funciona e pergunta se cancela só a nota ou a nota e a venda";"Cancelar nota aparece apagado, como em breve";"muda o trabalho da pessoa";"corrigido: a janela pergunta só a nota ou a nota e a venda (PR nfse-cancelar-venda)"
 "424";"Notas fiscais de serviço";"Ações da linha";"A nota cancelada ainda permite baixar DANFSE e XML";"PDF e XML só baixam na nota autorizada";"incomoda";"em PR #1503"
 "425";"Notas fiscais de serviço";"Ações da linha";"Rascunho e nota pronta para envio podem ser vistas e excluídas na lista";"A lista não tem rascunho; excluir só na nota com falha";"incomoda";"em PR #1503"
 "426";"Notas fiscais de serviço";"Visualizar NFS-e";"A nota abre em tela própria";"A nota abre numa janela sobre a lista";"detalhe";"em PR #1503"
