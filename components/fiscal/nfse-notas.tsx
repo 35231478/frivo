@@ -12,7 +12,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
-import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
+import { aguardandoResposta, MAX_DISCRIMINACAO, tomadorDoExterior, type Pendencia } from "@/lib/nfse/nota";
 import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
 import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
@@ -21,7 +21,7 @@ import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
 import { toast } from "@/components/ui/avisos";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
-import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
@@ -429,6 +429,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
   const t = previa?.tomador;
+  // Cliente do exterior: o documento de lá aparece como foi cadastrado, sem máscara de CPF
+  const exterior = !!t && tomadorDoExterior(t);
+  const pessoa = exterior ? "ESTRANGEIRA" : t?.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t?.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA";
   return (
     <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="2xl">
       {!previa ? (
@@ -492,8 +495,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               {t && (
                 <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tomador>
-                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA")} data-tipo-pessoa />
-                    <CampoNota rotulo={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA") === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj ?? "") || "—"}</CampoNota>
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={exterior ? OPCAO_ESTRANGEIRA : OPCOES_PESSOA} valor={pessoa} data-tipo-pessoa />
+                    <CampoNota rotulo={exterior ? "Documento" : pessoa === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{(exterior ? t.cpfCnpj : formatarDocumento(t.cpfCnpj ?? "")) || "—"}</CampoNota>
                     <CampoNota rotulo="Cliente" className="sm:col-span-2" obrigatorio data-tomador-nome>{t.nome}</CampoNota>
                     <CampoNota rotulo="CEP" obrigatorio>{t.cep}</CampoNota>
                     <CampoNota rotulo="Endereço" className="sm:col-span-2" obrigatorio>{t.endereco}</CampoNota>

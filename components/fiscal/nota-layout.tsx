@@ -55,6 +55,7 @@ export function OpcoesNota({ opcoes, valor, rotulo, ...dados }: {
 
 export const TEXTO_RETENCOES_NA_FATURA = "As retenções federais (IR, PIS, COFINS, CSLL, INSS) ficam na fatura de origem.";
 export const OPCOES_PESSOA = [{ id: "FISICA", rotulo: "Física" }, { id: "JURIDICA", rotulo: "Jurídica" }];
+export const OPCAO_ESTRANGEIRA = [{ id: "ESTRANGEIRA", rotulo: "Estrangeira" }];
 export const OPCOES_RECOLHIMENTO = [{ id: "EMPRESA", rotulo: "Minha empresa" }, { id: "CLIENTE", rotulo: "Meu cliente" }];
 
 /** O painel "Totais da nota fiscal" (à direita no desktop; embaixo no celular) */
