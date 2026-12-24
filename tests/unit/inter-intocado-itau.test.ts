@@ -20,7 +20,8 @@ const INTER: Record<string, string> = {
   "app/api/webhooks/inter/route.ts": "8c4fed9e3930a858a133656e043ed3e5c1370d357e61d6010d613c247c6134ad",
   "app/api/inter/sincronizar/route.ts": "a66fa3229f8d459819fecbfd4173000e3558798ad28b12e6a97f0d591697b2c1",
   // Linguagem (6, #1354): só o texto da dica das credenciais ficou mais curto (o guia de linguagem); nada da lógica
-  "components/config/bancos/gaveta-inter.tsx": "4df204800cfd54039918d3ae697924fde8ca5cccc6e8f8e1d546bb7e475c3273",
+  // Proteção da emissão: entraram duas linhas (o import e a seção do teste e das chaves); o resto da gaveta é o mesmo
+  "components/config/bancos/gaveta-inter.tsx": "e8090fd39cb8747f7a550624e590c6e8cf08cb7dede68946503cb745b7e67d9d",
 };
 
 describe("Itaú sem mexer no Inter", () => {

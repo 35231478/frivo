@@ -39,6 +39,7 @@ import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
+import { PREFIXO_NAO_CONCLUIDA } from "@/lib/pausas/regras";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
@@ -791,6 +792,9 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   const iniciadaEm = momentoDaConclusao(relogio);
   const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", iniciadaEm } });
   if (count) {
+    // Retorno: o "não atendido" que o encerramento da visita anterior escreveu não vale nesta (o motivo fica na pausa e no
+    // histórico da OS). Sem isto, a OS concluía sem ninguém fazer o equipamento, e o feito saía com "precisa voltar"
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: ctx.atividade.id, feito: false, observacao: { startsWith: PREFIXO_NAO_CONCLUIDA } }, data: { observacao: null } });
     await prisma.osHistorico.create({
       data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}` },
     });

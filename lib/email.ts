@@ -10,7 +10,7 @@ import { descriptografar } from "@/lib/crypto";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeDados, quadroDeValores, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -72,7 +72,7 @@ async function visualDaEmpresa(empresaId: string) {
 type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
 
 /** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
-async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[] }) {
+async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[]; dados?: { rotulo: string; valor: string | null | undefined }[] }) {
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === tipo);
   const vars: Record<string, string> = {
     empresa_nome: v.dados.nome,
@@ -82,7 +82,7 @@ async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: str
     ...p.variaveis,
   };
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeDados(p.dados) + quadroDeValores(p.valores);
   const logo = await logoEmLinha(v.logoDoCadastro);
   const html = montarEmailHtml({
     empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
@@ -112,6 +112,8 @@ export async function enviarEmail(empresaId: string, p: {
   variaveis: Record<string, string>;
   /** Linhas de valor depois do texto (rótulo e valor; a última em destaque). Saem também no modelo que a empresa editou */
   valores?: { rotulo: string; valor: string }[];
+  /** Linhas de dado depois do texto (o local e o técnico da visita); a vazia não sai. Saem também no modelo que a empresa editou */
+  dados?: { rotulo: string; valor: string | null | undefined }[];
   referenciaId?: string;
   referenciaTipo?: string;
   /**
@@ -364,7 +366,7 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
  * digitável (o banco ainda emitindo), não manda: a rotina tenta de novo.
  */
 export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean } = {}): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
@@ -396,7 +398,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
 }
 
 export async function enviarLembreteVencimento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
@@ -418,7 +420,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
  * "receber lembretes" do cliente vale. Só LÊ o boleto (o link, quando há): a emissão não muda.
  */
 export async function enviarLembreteRegua(contaReceberId: string, etapa: number, unico?: { chaveUnica: string; antesDeEnviar: (para: string) => Promise<unknown> }): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE, semDestinatario: true };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
@@ -466,7 +468,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { pixChave: true } }),
     prisma.contaReceber.findMany({
       where: { id: { in: contas }, empresaId, clienteId, excluidaEm: null }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } },
+      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } },
     }),
   ]);
   if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
@@ -488,7 +490,7 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };

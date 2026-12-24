@@ -20,9 +20,13 @@ export interface TelaBusca {
   /** Permissão própria (a do menu); sem ela, a da rota */
   modulo?: string;
   acao?: Acao;
+  /** Só aparece para quem não vê esta outra tela, que mostra a mesma coisa */
+  senao?: string;
 }
 
 const FIN = "Financeiro";
+/** Uma lista só, com um nome só nos dois menus: quem não tem o Estoque a abre pelo Financeiro */
+const TERMOS_NOTAS = ["notas recebidas", "NFS-e tomadas", "notas de serviço recebidas", "NF-e de compra", "XML de compra", "importar nota"];
 export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Painel financeiro", href: "/financeiro", detalhe: FIN, termos: ["visão geral", "início", "saldo", "a receber e a pagar"], modulo: "financeiro" },
   { rotulo: "Contas a receber", href: "/financeiro/contas-receber", detalhe: FIN, termos: ["receitas", "cobrança", "boleto", "parcelas", "recebimento"], modulo: "financeiro", acao: "contasReceber" },
@@ -34,7 +38,7 @@ export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Visão de competência", href: "/financeiro/competencia", detalhe: FIN, termos: ["competência", "vendas do mês"], modulo: "financeiro", acao: "fluxoCaixa" },
   { rotulo: "Contas financeiras", href: "/financeiro/contas-financeiras", detalhe: FIN, termos: ["conciliação", "conciliar", "conciliação bancária", "extrato bancário", "OFX", "banco", "cartão de crédito", "saldo"], modulo: "financeiro" },
   { rotulo: "Notas fiscais", href: "/financeiro/notas-fiscais", detalhe: FIN, termos: ["NFS-e", "nota fiscal", "emitir nota"], modulo: "financeiro", acao: "fiscal" },
-  { rotulo: "Notas recebidas", href: "/financeiro/notas-recebidas", detalhe: FIN, termos: ["NFS-e tomadas", "notas de serviço recebidas"], modulo: "financeiro" },
+  { rotulo: "Notas de compras", href: "/financeiro/notas-recebidas", detalhe: FIN, termos: TERMOS_NOTAS, modulo: "financeiro", senao: "/estoque/notas" },
   { rotulo: "Faturas", href: "/financeiro/faturas", detalhe: FIN, termos: ["faturamento", "fatura"], modulo: "financeiro" },
   { rotulo: "Inadimplentes", href: "/financeiro/relatorios/inadimplentes", detalhe: `${FIN} › Relatórios`, termos: ["devedores", "atrasados", "cobrança", "lembrete"], modulo: "financeiro", acao: "contasReceber" },
   { rotulo: "Relatórios financeiros", href: "/financeiro/relatorios", detalhe: FIN, termos: ["relatório", "análise"], modulo: "financeiro" },
@@ -56,7 +60,7 @@ export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Equipamentos", href: "/equipamentos", detalhe: "Equipamentos", termos: ["ar-condicionado", "split"] },
   { rotulo: "PMOC", href: "/pmoc", detalhe: "Equipamentos", termos: ["plano de manutenção"] },
   { rotulo: "Estoque", href: "/estoque", detalhe: "Estoque", termos: ["saldos", "produtos em estoque"] },
-  { rotulo: "Notas de compra", href: "/estoque/notas", detalhe: "Estoque", termos: ["NF-e de compra", "XML de compra", "importar nota"] },
+  { rotulo: "Notas de compras", href: "/estoque/notas", detalhe: "Estoque", termos: TERMOS_NOTAS, modulo: "estoque" },
   { rotulo: "Pedidos de compra", href: "/compras/pedidos", detalhe: "Estoque", termos: ["compras", "pedido"] },
 ];
 
@@ -90,7 +94,8 @@ export const LIMITE_TELAS = 5;
 /** As telas que a busca acha e a pessoa pode abrir: as do menu e os cartões de Configurações */
 export function telasDaBusca(q: string, quem: QuemBuscaTela, desligados: ModulosDesligados | null | undefined): { id: string; rotulo: string; detalhe: string; href: string }[] {
   const role = quem.role ?? undefined;
-  const menu = TELAS_BUSCA.filter((t) => podeVerTela(t, quem, desligados))
+  const visiveis = TELAS_BUSCA.filter((t) => podeVerTela(t, quem, desligados));
+  const menu = visiveis.filter((t) => !t.senao || !visiveis.some((o) => o.href === t.senao))
     .map((t) => ({ id: t.href, rotulo: t.rotulo, detalhe: t.detalhe, href: t.href, p: pontos(t.rotulo, t.termos ?? [], q) }));
   const config = ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, quem.permissoes, role))
     .filter((i) => { const m = i.modulo ?? moduloDaRota(i.href.split("#")[0]); return !m || !permissaoDeModuloDesligado(desligados, m, i.acao ?? "visualizar"); })

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -59,8 +59,10 @@ export function LinhaComFiltros({ children }: { children: ReactNode }) {
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
+export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
+  /** Página aberta de dentro de outra: a seta para ela, antes do título */
+  voltar?: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
   ajuda?: ReactNode;
   /** O total de registros com os filtros de agora */
@@ -87,6 +89,11 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
       <div className="flex items-center gap-2 min-w-0">
+        {voltar && (
+          <Link href={voltar} aria-label="Voltar" data-voltar className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-white hover:text-acento sm:size-9 print:hidden">
+            <ChevronLeft className="w-5 h-5" aria-hidden />
+          </Link>
+        )}
         <h1 className="page-title truncate">{titulo}</h1>
         {ajuda}
         {total != null && (
@@ -148,7 +155,7 @@ function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void 
   );
 }
 
-export const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
+export const BOTAO_SECUNDARIO = "inline-flex items-center max-lg:justify-center gap-1.5 h-9 max-lg:min-h-11 max-lg:min-w-11 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
 export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }

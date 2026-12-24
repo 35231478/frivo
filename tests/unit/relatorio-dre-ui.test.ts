@@ -69,13 +69,19 @@ describe("DRE: a tela", () => {
     expect($$("[data-coluna-periodo]").map(txt)).toEqual(["jan/2026", "fev/2026", "abr/2026", "Total 2026"]);
     expect($$("[data-secao-dre], [data-resultado-dre]").map((e) => e.getAttribute("data-secao-dre") ?? e.getAttribute("data-resultado-dre"))).toEqual([
       "RECEITA_BRUTA", "RECEITA_BRUTA_TOTAL", "DEDUCOES", "RECEITA_LIQUIDA", "CUSTOS", "LUCRO_BRUTO", "DESPESAS_OPERACIONAIS", "RESULTADO_OPERACIONAL",
-      "RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "RESULTADO_FINANCEIRO", "OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO",
+      "RECEITAS_FINANCEIRAS", "RESULTADO_COM_RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS", "RESULTADO_FINANCEIRO",
+      "OUTRAS_RECEITAS", "RESULTADO_COM_OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "RESULTADO_LIQUIDO",
     ]);
     expect([cel('[data-secao-dre="RECEITA_BRUTA"]', "2026-01-01"), cel('[data-secao-dre="CUSTOS"]', "2026-01-01"), cel('[data-resultado-dre="LUCRO_BRUTO"]', "2026-01-01")]).toEqual(["10.000,00", "-3.000,00", "7.000,00"]);
     expect(cel('[data-resultado-dre="RESULTADO_LIQUIDO"]', "total")).toBe("25.000,00");
     expect(cel('[data-secao-dre="DEDUCOES"]', "2026-01-01")).toBe("0,00");
     expect($("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
     expect($("[data-acessar-outro]")).toBeTruthy();
+  });
+
+  it("137: os títulos das engrenagens são os do Conta Azul", async () => {
+    await montar();
+    expect($$("[data-titulo-coluna]").map((e) => [e.getAttribute("data-titulo-coluna"), txt(e)])).toEqual([["linhas", "DRE"], ["categorias", "Categoria"], ["meses", "Mês de competência"]]);
   });
 
   it("ano sem lançamento: sem grupo para abrir, o Expandir tudo fica desligado (robô: clique sem efeito)", async () => {
@@ -174,5 +180,32 @@ describe("DRE: a tela", () => {
     expect($("[data-quadro-relatorio]")!.getAttribute("data-quadro-relatorio")).toBe("tela-cheia");
     await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect($("[data-quadro-relatorio]")!.getAttribute("data-quadro-relatorio")).toBe("pagina");
+  });
+});
+
+describe("DRE no celular", () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  /** Cada coluna com 100 px, na ordem da tabela */
+  async function rolagemAoAbrir(celular: boolean) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-04-20T15:00:00Z") });
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: celular && q.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return 100 * [...(this.parentElement?.children ?? [])].indexOf(this);
+    });
+    await montar();
+    return $("[data-rolagem-relatorio]")!.scrollLeft;
+  }
+
+  it("a tabela abre no mês de hoje", async () => { expect(await rolagemAoAbrir(true)).toBe(200); });
+  it("no computador, abre no começo", async () => { expect(await rolagemAoAbrir(false)).toBe(0); });
+
+  it("só o ano à vista; Mais filtros mostra a data, a periodicidade e as análises", async () => {
+    await montar();
+    const barra = $("[data-barra-dre]")!;
+    expect($$("[data-filtro-extra] select, [data-filtro-extra] input").length).toBe(4);
+    expect(barra.className).toContain("[data-filtro-extra]");
+    await clicar($("[data-mais-filtros-dre]"));
+    expect(barra.className).not.toContain("[data-filtro-extra]");
   });
 });

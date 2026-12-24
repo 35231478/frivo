@@ -2,7 +2,7 @@
 
 import { toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
-import { Camera, Loader2, Mic, Square, Trash2, X } from "lucide-react";
+import { Camera, Check, Loader2, Mic, Square, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { confirmar } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
@@ -124,10 +124,25 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
   /** Quem chama já pergunta antes (fotos do serviço): não pergunta duas vezes */
   jaConfirma?: boolean;
 }) {
+  // 23/12: a foto que já subiu e saiu do celular, vista sem sinal, era um ícone de imagem quebrada (parecia perdida).
+  // Diz "Enviada" e aparece sozinha quando o sinal volta
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    setFalhou(false);
+    const denovo = () => setFalhou(false);
+    window.addEventListener("online", denovo);
+    return () => window.removeEventListener("online", denovo);
+  }, [src]);
   return (
     <div className="relative w-20 h-20 shrink-0" data-miniatura>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} width={80} height={80} loading="lazy" decoding="async" className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
+      {falhou ? (
+        <div role="img" aria-label={`${alt}, enviada`} className="w-20 h-20 rounded-lg border border-surface-border bg-surface-alt flex flex-col items-center justify-center gap-1 text-ink-muted" data-miniatura-enviada>
+          <Check className="w-5 h-5" aria-hidden /><span className="text-xs font-semibold">{pendente ? "Foto" : "Enviada"}</span>
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={alt} width={80} height={80} loading="lazy" decoding="async" onError={() => setFalhou(true)} className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
+      )}
       {pendente && <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1 text-xs font-semibold text-white">no celular</span>}
       {onRemover && (
         // Y10: "Excluir" (não "Tirar", que soa como fotografar) e alvo de toque ≥44px (hitbox invisível)

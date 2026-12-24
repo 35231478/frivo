@@ -151,7 +151,7 @@ describe("o ⓘ e o vocabulário", () => {
   it("o custo de pessoal explica no ⓘ do título", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/^const AJUDA = /m);
-    expect(src).toContain("<Dica texto={AJUDA}");
+    expect(src).toContain('titulo="Custo de pessoal" ajuda={AJUDA}'); // o ⓘ do topo dos relatórios (CabecalhoRelatorio)
     // FIN-100: o aviso de gestão (antes uma faixa solta na página) entra no fim do ⓘ: `"…" + `${AVISO_GESTAO} …``
     const ajuda = src.match(/^const AJUDA = "((?:[^"\\]|\\.)*)"/m)![1];
     expect(src).toMatch(/^const AJUDA = "(?:[^"\\]|\\.)*"\s*\+\s*`\$\{AVISO_GESTAO\}/m);
@@ -165,7 +165,7 @@ describe("o ⓘ e o vocabulário", () => {
       // a tela do emitente e a central de notas moram no componente; o resto, na própria página
       const junto: Record<string, string> = { [FISCAL]: "components/config/telas/dados-fiscais.tsx", [NOTAS]: CENTRAL };
       const src = ler(arq) + (junto[arq] ? ler(junto[arq]) : "");
-      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{/);
+      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{|ajuda=/);
     }
   });
 

@@ -116,6 +116,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   documentosImportados: "arquivos importados",
   // Os marcadores do cliente (field, linha 137): marcado depois da importação, o cadastro já está em uso
   marcadores: "marcadores",
+  // Os contatos de quem é só fornecedor (Fornecedor.contatos)
+  contatos: "contatos",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -147,6 +149,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
   // Veículo no Financeiro (D-44): o fornecedor da manutenção segura o desfazer
   manutencoesVeiculo: "manutenções de veículos",
+  // Checklist do veículo: a leitura do hodômetro segura o veículo e o colaborador
+  hodometros: "leituras do hodômetro",
   checklistsDiarios: "checklists diários", colaboradoresPadrao: "colaboradores com este veículo padrão", atividadesOs: "atividades de OS",
   clientesResponsavel: "clientes (responsável técnico)", contratosResponsavel: "contratos (responsável técnico)",
   atividadesEquipe: "atividades de OS", atividadesPresente: "atividades de OS (presente)", atividadesEquipes: "atividades de OS",

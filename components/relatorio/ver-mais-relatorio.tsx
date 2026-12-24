@@ -16,7 +16,7 @@ export function VerMaisRelatorio({ children, verMais, verMenos }: { children: Re
         type="button"
         onClick={() => setAberto((a) => !a)}
         aria-expanded={aberto}
-        className="print:hidden mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento rounded"
+        className="print:hidden mt-1 inline-flex items-center gap-1 text-xs max-md:mt-0 max-md:min-h-[44px] max-md:pr-4 max-md:text-sm font-semibold text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento rounded"
         data-ver-mais-botao
       >
         {aberto ? verMenos : verMais}

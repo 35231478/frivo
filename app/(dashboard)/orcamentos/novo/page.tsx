@@ -32,9 +32,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function NovoOrcamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clienteId?: string; osId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string; item?: string }>;
+  searchParams: Promise<{ clienteId?: string; osId?: string; origemOsId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string; item?: string }>;
 }) {
-  const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda, item } = await searchParams;
+  const { clienteId: clientePedido, osId, origemOsId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda, item } = await searchParams;
   // "Vender" na lista de clientes (como a Nova venda do Conta Azul): ?venda=avulsa abre com Venda avulsa marcada
   const vendaInicial = tipoPedido(venda);
   // Nova venda de produto / de serviço (o menu da lista)
@@ -81,10 +81,12 @@ export default async function NovoOrcamentoPage({
 
   // COM-1: a OS de fora do "Ver só os próprios" não preenche o orçamento (abre como um novo qualquer)
   const osVisivel = osId && (await noEscopo(session.user, "ordem", osId)) ? osId : undefined;
+  // A vistoria ("Fazer orçamento" da lista): o orçamento nasce dela, com as medidas, as fotos e os itens
+  const origemVisivel = origemOsId && (await noEscopo(session.user, "ordem", origemOsId)) ? origemOsId : undefined;
 
   let dados: Awaited<ReturnType<typeof dadosNovoOrcamento>>;
   try {
-    dados = await dadosNovoOrcamento(empresaId, { clienteId, osId: osVisivel, ocorrencias });
+    dados = await dadosNovoOrcamento(empresaId, { clienteId, osId: osVisivel, origemOsId: origemVisivel, ocorrencias });
   } catch (e) {
     if (e instanceof ErroOcorrencias) redirect(`/ocorrencias?aviso=${encodeURIComponent(e.message)}`);
     throw e;
@@ -100,7 +102,7 @@ export default async function NovoOrcamentoPage({
   }
   // Venda recorrente = o contrato, no mesmo formulário (components/contratos/nova-venda-contrato). Fora da conversa, da OS e
   // das ocorrências: nelas o que nasce fica ligado ao orçamento
-  const soVenda = !conversaWhatsapp && !osVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
+  const soVenda = !conversaWhatsapp && !osVisivel && !origemVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
     && empresaTemModulo(await modulosDesligados(empresaId), "contratos");
   const contrato = soVenda ? await dadosDoNovoContrato(session.user) : null;
   return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;

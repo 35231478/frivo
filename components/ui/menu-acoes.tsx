@@ -9,7 +9,7 @@ import { ChevronDown, Loader2, MoreVertical } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
-import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
+import { posicaoFlutuante, rolagemMoveAncora, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { alvoPortal } from "@/lib/ui/portal";
 
 const ALTURA_MENU = 300;
@@ -78,9 +78,10 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   useEffect(() => {
     if (!aberto) return;
     const fechar = () => setAberto(false);
-    window.addEventListener("scroll", fechar, true);
+    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
+    window.addEventListener("scroll", rolar, true);
     window.addEventListener("resize", fechar);
-    return () => { window.removeEventListener("scroll", fechar, true); window.removeEventListener("resize", fechar); };
+    return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
   // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
@@ -134,7 +135,7 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, downl
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
   const simples = useContext(ContextoItemSimples);
-  const icone = simples ? null : <Icone className="w-3.5 h-3.5" />;
+  const icone = simples ? null : <Icone className="w-3.5 h-3.5 shrink-0" />;
   // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
   // Cada item numa linha, alinhado à esquerda (docs/contas-receber/proposta.md, Parte 5): o menu é que cresce
   const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo && !simples ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");

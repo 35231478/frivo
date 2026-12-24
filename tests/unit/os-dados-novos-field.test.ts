@@ -112,11 +112,11 @@ describe("Banco e rotas da parte 7", () => {
 
   it("marcadores e classificações: criar e marcar pedem Editar; só os da empresa contam; o Histórico guarda antes e depois", () => {
     const lista = fonte("app/api/os-marcadores/route.ts");
-    // 23/12: a lista é uma só para OS e clientes; entra quem tem a permissão num dos dois
+    // A lista é uma só para OS, clientes e fornecedores; entra quem tem uma das permissões
     expect(lista).toContain('exigirPermissao("ordens", acao)');
-    expect(lista).toContain('exigirPermissao("clientes", acao)');
-    expect(lista).toMatch(/function GET\(\) \{\s*const guard = await exigirOsOuCliente\("visualizar"\)/);
-    expect(lista).toMatch(/function POST\(req: NextRequest\) \{\s*const guard = await exigirOsOuCliente\("editar"\)/);
+    expect(lista).toContain('["clientes", acao]');
+    expect(lista).toMatch(/function GET\(\) \{\s*const guard = await exigirOsOuCadastro\("visualizar"\)/);
+    expect(lista).toMatch(/function POST\(req: NextRequest\) \{\s*const guard = await exigirOsOuCadastro\("editar"\)/);
     expect(lista).toContain("bloqueioPainelTecnico");
     const os = fonte("app/api/ordens/[id]/marcadores/route.ts");
     expect(os).toContain('escopoBarra("ordem", id)');
@@ -365,6 +365,30 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     await clicar($("[data-salvar-atividade]"));
     const put = chamadas.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.classificacaoId).toBe("c2");
+  });
+
+  it("linha 162: concluída, o que o técnico escreveu no app aparece acima da Descrição da conclusão, só para leitura", async () => {
+    const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
+    const concluida = { ...ATIVIDADE, status: "CONCLUIDA", iniciadaEm: "2026-12-10T12:00:00.000Z", concluidaEm: "2026-12-10T13:00:00.000Z" };
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...concluida, resumo: "Gás completado." }, onSalvo: () => {} }));
+    const bloco = $("[data-resumo-do-tecnico]")!;
+    expect(bloco.textContent).toBe("Resumo do técnicoGás completado.");
+    expect(bloco.querySelector("input, textarea")).toBeNull();
+    expect(bloco.compareDocumentPosition($("[aria-label='Descrição da conclusão']")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($<HTMLTextAreaElement>("[aria-label='Descrição da conclusão']")!.value).toBe("");
+  });
+
+  it("linha 165: a faixa da garantia sai quando a OS já foi faturada como cobrança normal, e fica enquanto dá para marcar", async () => {
+    const { LinhaGarantiaOs } = await import("@/components/os/ficha/garantia-os");
+    const { MSG_GARANTIA_COM_FATURA } = await import("@/lib/garantia/regras");
+    const garantia = {
+      emGarantia: false, equipamentos: [], custo: null, motivoNaoMarcar: null as string | null, podeCortesia: false, cortesiaMotivo: null, comissaoSoDeOutro: false, orcamentosACobrar: [],
+      servico: { osId: "os0", rotulo: "OS-1", fim: "2027-03-09", situacao: "vigente", tecnicos: [{ id: "t1", nome: "Rui" }], pecas: [] },
+    };
+    const linha = (g: unknown) => createElement(LinhaGarantiaOs, { osId: "os1", garantia: g as never, abertaEm: "2026-12-10T12:00:00.000Z", podeEditar: true });
+    await montar(createElement("div", null, createElement("i", { id: "aberta" }, linha(garantia)), createElement("i", { id: "faturada" }, linha({ ...garantia, motivoNaoMarcar: MSG_GARANTIA_COM_FATURA }))));
+    expect($("#aberta [data-marcar-garantia]")).toBeTruthy();
+    expect($("#faturada")!.innerHTML).toBe("");
   });
 
   it("+ Nova classificação cria e já escolhe", async () => {

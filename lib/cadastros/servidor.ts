@@ -7,7 +7,7 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSuge
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
 import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
-import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { criarUmPorVez, ErroNomeRepetido, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
@@ -29,7 +29,7 @@ type Delegate = {
   /** Só os cadastros `excluivel` (excluirCadastro) */
   delete: (a: object) => Promise<Record<string, unknown>>;
 };
-export const tabela = (def: DefCadastro) => (prisma as unknown as Record<string, Delegate>)[def.modelo];
+export const tabela = (def: DefCadastro, db: object = prisma) => (db as unknown as Record<string, Delegate>)[def.modelo];
 
 /** Campo com permissão própria (ex.: dados fiscais da NFS-e = Financeiro › Fiscal) mudado sem ela = 403. */
 function bloqueioDeCampo(def: DefCadastro, ator: Ator, dados: Record<string, unknown>, existente?: Record<string, unknown>) {
@@ -78,6 +78,7 @@ async function whereTela(def: DefCadastro, empresaId: string, f: FiltroLista, fi
 const recusaNome = (erro: string): ResultadoGravacao => ({ ok: false, status: 409, erro, campos: { nome: erro } });
 async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGravacao>): Promise<ResultadoGravacao> {
   try { return await gravar(); } catch (e) {
+    if (e instanceof ErroNomeRepetido) return recusaNome(e.message);
     if ((e as { code?: string })?.code === "P2002") return recusaNome(`Já existe ${def.feminino ? "uma" : "um"} ${def.singular} com esses dados.`);
     throw e;
   }
@@ -181,7 +182,8 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   const especifico = REGRAS[def.entidade]?.criar;
   const r = await semRepetir(def, async () => (especifico
     ? especifico(parsed.data as Record<string, unknown>, ator)
-    : { ok: true, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) }));
+    : { ok: true, item: await criarUmPorVez(def.entidade, ator.empresaId, (tx) => erroNomeRepetido(def, ator.empresaId, parsed.data as Record<string, unknown>, undefined, tx),
+      (tx) => tabela(def, tx).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } })) }));
   if (!r.ok) return r;
   const criado = (await obterBruto(def, ator.empresaId, String(r.item.id))) ?? r.item;
   await naTrilha(def, ator, `Criou ${oCadastro(def)}`, criado, mudancasDoCadastro(def, {}, criado).map((m) => m.replace(": — → ", ": ")));
@@ -338,10 +340,14 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
     // OS igual ao Field (parte 12): o marcador marcado em OS e a classificação escolhida em atividades
     case "os-marcadores": {
       const where = { empresaId, marcadorId: id };
-      const [os, orcs, clientes] = await Promise.all([prisma.osMarcadorVinculo.count({ where }), prisma.orcamentoMarcadorVinculo.count({ where }), prisma.clienteMarcadorVinculo.count({ where })]);
+      const [os, orcs, clientes, fornecedores] = await Promise.all([
+        prisma.osMarcadorVinculo.count({ where }), prisma.orcamentoMarcadorVinculo.count({ where }), prisma.clienteMarcadorVinculo.count({ where }),
+        // Quem já virou cliente conta uma vez só (pelos marcadores do cliente)
+        prisma.fornecedorMarcadorVinculo.count({ where: { ...where, fornecedor: { clienteId: null } } }),
+      ]);
       return [
         { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(orcs, "orçamento", "orçamentos"), total: orcs },
-        { rotulo: pl(clientes, "cliente", "clientes"), total: clientes },
+        { rotulo: pl(clientes, "cliente", "clientes"), total: clientes }, { rotulo: pl(fornecedores, "fornecedor", "fornecedores"), total: fornecedores },
       ];
     }
     // NF-e de produto (PR1): as regras fiscais que valem só nesta natureza
@@ -452,7 +458,7 @@ export async function linhasCadastro(entidade: EntidadeCadastro, ids: string[], 
   const semExplicacao = (rotulo?: string) => rotulo?.split(" — ")[0];
   // Como na tela: o rótulo da opção (Material, não MATERIAL) e Sim/Não (não true/false)
   const texto = (c: (typeof campos)[number], v: unknown) =>
-    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "select" && v != null ? semExplicacao(c.opcoes?.find((o) => o.value === String(v))?.label) ?? fmt(v) : fmt(v);
+    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "data" ? (v instanceof Date ? v.toISOString().slice(0, 10).split("-").reverse().join("/") : "") : c.tipo === "select" && v != null ? semExplicacao(c.opcoes?.find((o) => o.value === String(v))?.label) ?? fmt(v) : fmt(v);
   // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id (vazio = o texto do vazio, ex.: "Todos os clientes")
   const valor = (c: (typeof campos)[number], r: Record<string, unknown>) =>
     c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : texto(c, r[c.key]);

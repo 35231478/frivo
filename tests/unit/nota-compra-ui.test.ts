@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes } from "@/lib/permissoes";
 import { escolherNaBusca } from "../util/busca-select";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -78,7 +79,7 @@ describe("upload do XML", () => {
     expect(avisos.lista).toEqual([["NF 4521/1 importada: 1 de 3 itens já com produto.", "sucesso"]]);
   });
 
-  it("nota repetida: aviso com link para a que já existe; PDF é recusado sem enviar", async () => {
+  it("nota repetida: aviso com link para a que já existe; arquivo que não é XML nem PDF é recusado sem enviar", async () => {
     const { ImportarNota } = await import("@/components/compras/importar-nota");
     await montar(createElement(ImportarNota));
     respostas["/api/compras/notas"] = { status: 409, corpo: { erro: "Esta NF já foi importada em 15/10/2026 (NF 4521 · FRIGELAR · Lançada). Nada foi lançado de novo.", notaId: "n0" } };
@@ -87,10 +88,24 @@ describe("upload do XML", () => {
     expect($('[role="alert"] a')!.getAttribute("href")).toBe("/estoque/notas/n0");
     expect(nav.push).not.toHaveBeenCalled();
     chamadas.length = 0;
-    await escolherArquivo(new File(["%PDF"], "danfe.pdf", { type: "application/pdf" }));
-    expect($('[role="alert"]')!.textContent).toBe("Envie o arquivo .xml da NF-e (não o PDF/DANFE).");
+    await escolherArquivo(new File(["x"], "nota.docx"));
+    expect($('[role="alert"]')!.textContent).toBe("Envie o XML ou o PDF da NF-e.");
     expect(chamadas).toEqual([]);
     expect(avisos.lista).toEqual([]);
+  });
+});
+
+describe("upload do PDF", () => {
+  it("vai no campo do PDF; sem o XML no sistema, oferece digitar a compra", async () => {
+    const { ImportarNota } = await import("@/components/compras/importar-nota");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ compras: ["visualizar", "gerenciar"] }) } as any, createElement(ImportarNota)));
+    respostas["/api/compras/notas"] = { status: 422, corpo: { erro: "NF 4501/1 de Frigelar: o PDF não traz os itens para o lançamento. Envie o XML ou digite a compra.", digitar: "/compras/pedidos/novo?movimento=COMPRA&referencia=NF+4501%2F1" } };
+    await escolherArquivo(new File(["%PDF"], "danfe.pdf", { type: "application/pdf" }));
+    expect((chamadas[0].corpo as FormData).get("pdf")).toBeInstanceOf(File);
+    expect((chamadas[0].corpo as FormData).get("xml")).toBeNull();
+    expect($('[role="alert"]')!.textContent).toContain("NF 4501/1 de Frigelar");
+    expect($("[data-digitar-nota]")!.getAttribute("href")).toBe("/compras/pedidos/novo?movimento=COMPRA&referencia=NF+4501%2F1");
   });
 });
 
@@ -174,6 +189,24 @@ describe("conciliação (de-para)", () => {
     expect(avisos.lista).toEqual([["Nota lançada: entrada no estoque e conta a pagar criadas.", "sucesso"]]);
     expect($('[role="status"]')).toBeNull();
     expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("produto parecido: um clique liga; os pedidos sugeridos são refeitos com o produto, sem salvar", async () => {
+    const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
+    const itens = [ITENS[0], { ...ITENS[1], unidade: "UN", parecido: produto("pCap", "Capacitor 35uF", "un") }, ITENS[2]];
+    respostas["/api/compras/notas/n1/sugestoes"] = { status: 200, corpo: { automaticoId: null, sugestoes: [{ pedidoId: "ped1", numero: "PC-0312", pontos: 80, identico: false, motivos: ["Mesmo fornecedor da NF"], divergencias: ["Capacitor: a NF traz 3 un e o pedido espera 2 un"] }] } };
+    await montar(createElement(ConciliacaoNota, props({ itens })));
+    await passar(1000);
+    const pedidas = () => chamadas.filter((c) => c.url.includes("/sugestoes"));
+    expect(pedidas()).toEqual([]); // nada mudou na tela: valem as sugestões da página
+    expect($('[data-item="2"] [data-vinculo]')!.getAttribute("data-vinculo")).toBe("pendente"); // só sugere, não liga sozinho
+    await clicar($('[data-usar-parecido="2"]'));
+    expect($('[data-item="2"] [data-vinculo]')!.getAttribute("data-vinculo")).toBe("existente");
+    await passar(500);
+    expect(pedidas()).toHaveLength(1);
+    expect(pedidas()[0]).toMatchObject({ url: "/api/compras/notas/n1/sugestoes", metodo: "POST" });
+    expect(pedidas()[0].corpo.itens[1]).toEqual({ itemId: "i2", produtoId: "pCap", fator: 1 });
+    expect($('[data-sugestao-pedido="ped1"] [data-divergencias-pedido]')!.textContent).toBe("Capacitor: a NF traz 3 un e o pedido espera 2 un");
   });
 
   it("ES-04: com o Financeiro desligado, o aviso de lançada não fala em conta a pagar", async () => {

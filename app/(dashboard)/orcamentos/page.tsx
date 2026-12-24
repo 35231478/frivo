@@ -29,7 +29,7 @@ import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
+import { chaveCatalogo, MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -131,7 +131,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -146,6 +146,9 @@ export default async function OrcamentosPage({
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
+    // Filtro Produto/Serviço: só os itens do catálogo que estão em algum orçamento
+    prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -201,6 +204,10 @@ export default async function OrcamentosPage({
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
+          { param: "catalogo", rotulo: "Produto/Serviço", busca: true, vazio: "Nenhum produto ou serviço em orçamento.", opcoes: [
+            ...produtosUsados.map((p) => ({ value: chaveCatalogo("PRODUTO", p.id), label: p.nome })),
+            ...servicosUsados.map((s) => ({ value: chaveCatalogo("SERVICO", s.id), label: s.nome })),
+          ] },
         ]}
       />
 
@@ -219,7 +226,7 @@ export default async function OrcamentosPage({
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
+                  <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
                 </div>
@@ -289,7 +296,7 @@ export default async function OrcamentosPage({
                   ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
-                  status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
+                  status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} venda={!!o.dataVenda} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
                   nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
@@ -308,8 +315,8 @@ export default async function OrcamentosPage({
           />
         </div>
         {/* Sem nenhum, o cabeçalho da tabela continua à vista, como no Conta Azul */}
-        {orcamentos.length === 0 && (temFiltro(sp)
-          ? <SemResultado busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
+        {orcamentos.length === 0 && (temFiltro(sp, ["tipo"])
+          ? <SemResultado filtros={["tipo"]} busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
           : periodo.tipo !== "todos"
             ? <SemResultado frase={`Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}.`} acao={<><VerTodoPeriodo />{podeCriar && novoNoVazio}</>} />
             : <PrimeiraVez frase="Nenhum orçamento cadastrado." acao={podeCriar && novoNoVazio} />)}

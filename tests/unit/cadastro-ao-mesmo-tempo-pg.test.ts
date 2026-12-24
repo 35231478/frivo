@@ -112,6 +112,22 @@ describe.skipIf(!URL_PG)("O mesmo cadastro em duas telas (PostgreSQL real)", () 
     expect([r.status, r.json.mudou, r.json.erro]).toEqual([409, true, "Alterado por outra pessoa. Telefone: (47) 99999-0000."]);
   });
 
+  it("fornecedor: o contato e o marcador que outra pessoa incluiu não somem com o meu Salvar", async () => {
+    await prisma.osMarcador.createMany({ data: ["Peças", "Urgente"].map((nome, i) => ({ id: `mk${i}`, empresaId: "e1", nome, cor: "azul" })) });
+    const f = await prisma.fornecedor.create({ data: { id: "f2", empresaId: "e1", nome: "Casa do Compressor", contatos: { create: { empresaId: "e1", nome: "Rui" } } }, include: { contatos: true, marcadores: true } });
+    const antes = valoresDoFormulario(f) as { contatos: object[] };
+    const salvar = (quem: "uA" | "uB", muda: object) => por(quem, "cadastros-perfis/fornecedor/[id]", { id: "f2" }, { ...antes, ...muda, antes });
+    const novo = (nome: string) => ({ nome, cargo: "", tipo: "OUTRO", telefone: "", whatsapp: "", email: "", principal: false });
+    const b = await salvar("uB", { contatos: [...antes.contatos, novo("Ana")], marcadorIds: ["mk0"] });
+    expect(b.status, JSON.stringify(b.json)).toBe(200);
+    expect((await salvar("uA", { observacoes: "Só boleto" })).status).toBe(200);
+    const agora = await prisma.fornecedor.findUnique({ where: { id: "f2" }, include: { contatos: { orderBy: { nome: "asc" } }, marcadores: true } });
+    expect([agora.observacoes, agora.contatos.map((c: { nome: string }) => c.nome), agora.marcadores.map((m: { marcadorId: string }) => m.marcadorId)]).toEqual(["Só boleto", ["Ana", "Rui"], ["mk0"]]);
+    const r = await salvar("uA", { contatos: [...antes.contatos, novo("Bia")] });
+    expect(r.status).toBe(409);
+    expect(r.json.erro).toMatch(/^Alterado por outra pessoa\. Contatos: (Rui, Ana|Ana, Rui)\.$/);
+  });
+
   it("colaborador: o perfil de acesso e a situação que outra pessoa mudou não voltam atrás", async () => {
     await prisma.cargo.createMany({ data: [{ id: "cg1", empresaId: "e1", nome: "Auxiliar" }, { id: "cg2", empresaId: "e1", nome: "Técnico II" }] });
     await prisma.perfilAcesso.createMany({ data: ["Financeiro", "Só agenda"].map((nome, i) => ({ id: `pa${i + 1}`, empresaId: "e1", nome, tipo: "PERSONALIZADO", permissoes: {} })) });

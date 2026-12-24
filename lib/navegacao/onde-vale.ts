@@ -12,6 +12,7 @@ const EMAIL = { rotulo: "E-mails ao cliente" }, COLABORADORES = { rotulo: "Colab
 export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   empresa: [ORC, RELATORIO, CONTRATOS, NFSE, PORTAL],
   "horario-comercial": [OS, CONTRATOS, { rotulo: "WhatsApp" }],
+  feriados: [OS, CONTRATOS, { rotulo: "WhatsApp" }],
   modulos: [{ rotulo: "Menu de toda a equipe" }, APP, PORTAL],
   "tela-inicial": [{ rotulo: "Entrada no sistema" }, APP],
   numeracao: [ORC, OS, CONTRATOS, FATURAS],
@@ -46,7 +47,7 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   orcamento: [ORC, OS],
   comissoes: [{ rotulo: "Desempenho", href: "/desempenho" }, PAGAR],
   "categorias-financeiras": [RECEBER, PAGAR],
-  "centros-custo": [PAGAR],
+  "centros-custo": [RECEBER, PAGAR, CONTRATOS, { rotulo: "DRE", href: "/financeiro/relatorios/dre" }],
   "faturar-mes": [{ rotulo: "Faturar o mês", href: "/financeiro/faturar" }],
   cobrancas: [RECEBER, { rotulo: "Boleto" }],
   "regua-cobranca": [RECEBER, EMAIL],

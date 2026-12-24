@@ -239,7 +239,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Orçamento · Documento | `components/orcamento/orcamento-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Orçamento · Lista | `components/orcamento/lista-dos-documentos.tsx` | não se aplica: o bloco tem a explicação e o botão Montar a lista | sem pesquisa | sim | sim |
 | Orçamento · Marcadores do contratante | `components/orcamento/marcadores-contratante.tsx` | sim: “Nenhum marcador cadastrado.” | sim | página | página |
-| Orçamento | `app/(dashboard)/orcamentos/[id]/page.tsx` | sim: “Nenhuma OS gerada.” | sem pesquisa | página | página |
+| Orçamento | `app/(dashboard)/orcamentos/[id]/page.tsx` | sim | sem pesquisa | página | página |
 | Orçamento e Orçamentos · Ciclo | `components/orcamento/ciclo-orcamento.tsx` | sim: “Nenhum envio registrado.” | sem pesquisa | página | página |
 | Orçamentos · Topo da lista | `components/orcamento/topo-lista-orcamentos.tsx` | sim: “Nada para escolher.” | sim | página | página |
 | Orçamentos · vistorias sem orcamento | `components/orcamento/vistorias-sem-orcamento.tsx` | sim: “Nenhuma vistoria sem orçamento.” | sim | página | página |
@@ -363,10 +363,10 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Tela | Arquivo | Primeira vez | Sem resultado | Sem permissão | Erro ou sem internet |
 |---|---|---|---|---|---|
 | Cadastro pela foto | `components/equipamentos/cadastro-por-foto.tsx` | não se aplica: a leitura começa pela foto | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
+| Clientes · Ficha impressa | `components/clientes/ficha-impressa.tsx` | não se aplica: a seção só sai com dado preenchido | sem pesquisa | página | página |
 | Clientes · Resumo | `components/clientes/visualizacao-rapida.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | sim |
 | Clientes e fornecedores · Mapa | `components/clientes/topo-lista-clientes.tsx` | não se aplica: não é lista | não se aplica: o filtro oferece as opções fixas | página | sim |
 | Clientes e fornecedores | `app/(dashboard)/clientes/page.tsx` | sim: “fornecedores” | sim | página | página |
-| Clientes · Ficha impressa | `components/clientes/ficha-impressa.tsx` | não se aplica: a seção só sai com dado preenchido | sem pesquisa | página | página |
 | Conferir cadastro | `components/equipamentos/conferir-cadastro-client.tsx` | sim: “Nenhum dado alterado em campo.” | sim | página | página |
 | Conversas e App · Seletor de equipamento | `components/equipamento/seletor-equipamento.tsx` | não se aplica: não é lista | sim | página | página |
 | Equipamento · Anexos | `components/equipamentos/anexos-equipamento.tsx` | sim: “Nenhum anexo neste equipamento.” | sem pesquisa | página | sim |
@@ -432,7 +432,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Admissões | `app/(dashboard)/admissoes/page.tsx` | sim: “Nenhuma admissão em andamento.” | sim | página | página |
 | Checklist de veículo · Histórico | `components/veiculos/checklist-diario.tsx` | a mesma do período | sim | sim | sim |
 | Colaboradores · Equipes | `components/equipes/gaveta-equipes.tsx` | não se aplica: o vazio está no montador de equipes | sem pesquisa | sim | sim |
-| Colaboradores · Montar equipes | `components/equipes/montador-equipes.tsx` | sim: “Nenhuma equipe cadastrada.” | sim | página | página |
+| Colaboradores · Montar equipes | `components/equipes/montador-equipes.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
 | Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | sim: “Nenhum colaborador cadastrado.” | sim | página | página |
 | Configuração | `components/config/admissao-config-client.tsx` | não se aplica: oferece Usar a lista padrão | sem pesquisa | sim | sim |
 | Dados financeiros do colaborador · Dados financeiros | `components/folha/folha-colaborador.tsx` | não se aplica: o cálculo aparece sempre | sem pesquisa | sim | sim |
@@ -470,6 +470,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 |---|---|---|---|---|---|
 | Assinaturas · Custos | `components/assinatura/custos-dono.tsx` | não se aplica: os serviços aparecem sempre | sem pesquisa | sim | sim |
 | Assinaturas · Histórico | `components/assinatura/painel-assinaturas.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
+| Assinaturas · nota fiscal | `components/assinatura/nota-dono.tsx` | sim: “Nenhuma nota recusada.” | sem pesquisa | sim | sim |
 | Assinaturas · Usos | `components/assinatura/cupons-dono.tsx` | sim: “Nenhuma empresa usou este cupom.” | sem pesquisa | sim | sim |
 | Banco Inter | `components/config/bancos/gaveta-inter.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Checklists de veículo · Modelos | `components/config/checklist-templates-client.tsx` | sim: “inativos” | sim | sim | sim |
@@ -495,6 +496,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
+| Plano e faturamento · Resumo do plano | `components/assinatura/plano-e-assinatura.tsx` | não se aplica: a lista é dos recursos de cada plano | sem pesquisa | página | não se aplica: a situação vem com a página; a leitura é só da volta do pagamento |
 | Preferências do WhatsApp | `components/config/whatsapp-preferencias.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Rotinas | `app/(dashboard)/admin/rotinas/page.tsx` | não se aplica: as rotinas aparecem sempre | sem pesquisa | página | página |
 | Tabelas de preços · itens tabela preco | `components/cadastros/editores/itens-tabela-preco.tsx` | sim: “Nenhum item com preço próprio.” | sim | página | sim |

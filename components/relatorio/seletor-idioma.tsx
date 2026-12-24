@@ -22,7 +22,7 @@ export function SeletorIdioma({ base, atual }: { base: string; atual: IdiomaRela
           replace
           scroll={false}
           className={cn(
-            "px-2 py-1 text-xs font-semibold rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento",
+            "inline-flex items-center justify-center px-2 py-1 max-md:min-h-[44px] max-md:min-w-[44px] text-xs font-semibold rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento",
             i === atual ? "bg-primary-700 text-white" : "text-ink-muted hover:bg-surface-page hover:text-ink",
           )}
           data-idioma={i}

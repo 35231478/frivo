@@ -25,7 +25,7 @@ function igualar(v: unknown, tipo: CampoDoCadastro["tipo"]): string {
   if (v === null || v === undefined || v === "") return "";
   if (tipo === "numero") return String(Number(v));
   if (tipo === "dia") return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
-  if (tipo === "conjunto") return Array.isArray(v) ? [...v].map(String).sort().join("|") : "";
+  if (tipo === "conjunto") return Array.isArray(v) ? [...v].map((x) => (x && typeof x === "object" ? JSON.stringify(x, chavesEmOrdem) : String(x))).sort().join("|") : "";
   if (tipo === "lista") return Array.isArray(v) && v.length ? JSON.stringify(v, chavesEmOrdem) : "";
   return String(v).trim();
 }

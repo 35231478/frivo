@@ -165,6 +165,8 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       const [a, b] = await ocorrencias({ ordemServicoId: osId });
       expect([a.situacao, b.situacao]).toEqual(["EM_ANDAMENTO", "EM_ANDAMENTO"]);
       expect(await historico("Situação da ocorrência pela OS")).toHaveLength(2);
+      // com os nomes da tela, não os do banco
+      expect((await historico("Situação da ocorrência pela OS")).map((h: any) => (h.detalhes ?? h).split(": ")[1])).toEqual(["Aberta → Em andamento", "Aberta → Em andamento"]);
       escritorio();
       const r = await chamar("pmocs/[id]/ocorrencias/[ocorrenciaId]", "PUT", { id: "p1", ocorrenciaId: a.id }, {
         data: HOJE, equipamentoId: "eqA", ordemServicoId: osId, descricao: "Vazamento no dreno da evaporadora (texto do escritório).", gravidade: "CRITICA", situacao: "EM_ANDAMENTO",

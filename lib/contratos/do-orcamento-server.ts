@@ -5,6 +5,8 @@
  * A proposta de contrato (tipo PROPOSTA_CONTRATO) segue com a conversão dela (/api/orcamentos/[id]/gerar-contrato).
  */
 import { prisma } from "@/lib/prisma";
+import type { ItemContrato } from "@/lib/contratos/itens";
+import { descricaoDoOrcamento, itensDoOrcamentoNoContrato } from "@/lib/contratos/itens-do-orcamento";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
@@ -27,10 +29,15 @@ export interface ContratoDoOrcamento {
   unidadeIds: string[];
   descricaoServicos: string;
   valorMensal: number | null;
+  /** Os itens e o desconto (R$) do orçamento; vazios quando ele já foi faturado */
+  itens: ItemContrato[];
+  desconto: number | null;
   vendedorId: string | null;
   /** O orçamento já foi faturado (direto, na aprovação ou pela OS) ou é cobrado pela obra dele: o valor dele não vira mensalidade */
   jaFaturado: boolean;
 }
+
+const LINHA = { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true } as const;
 
 type Quem = QuemVe & { empresaId?: string | null };
 
@@ -44,6 +51,9 @@ export async function orcamentoParaContrato(empresaId: string, orcamentoId: stri
     select: {
       id: true, codigo: true, nome: true, descricao: true, tipo: true, status: true, clienteId: true, unidadeId: true, totalGeral: true, vendedorId: true,
       contratoGerado: { select: { numero: true } },
+      servicos: { orderBy: { ordem: "asc" }, select: { servicoId: true, ...LINHA } },
+      produtos: { orderBy: { ordem: "asc" }, select: LINHA },
+      despesas: { orderBy: { ordem: "asc" }, select: LINHA },
     },
   });
   if (!orc || (u && !(await noEscopo({ ...u, empresaId }, "orcamento", orcamentoId)))) {
@@ -61,8 +71,9 @@ export async function orcamentoParaContrato(empresaId: string, orcamentoId: stri
     codigo: orc.codigo,
     clienteId: orc.clienteId,
     unidadeIds: orc.unidadeId ? [orc.unidadeId] : [],
-    descricaoServicos: [orc.nome, orc.descricao].map((t) => t?.trim()).filter(Boolean).join("\n\n"),
+    descricaoServicos: descricaoDoOrcamento(orc.nome, orc.descricao),
     valorMensal: !jaFaturado && Number(orc.totalGeral) > 0 ? Number(orc.totalGeral) : null,
+    ...(jaFaturado ? { itens: [], desconto: null } : itensDoOrcamentoNoContrato(orc)),
     vendedorId: orc.vendedorId,
   };
 }

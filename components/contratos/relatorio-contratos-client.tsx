@@ -1,25 +1,28 @@
 "use client";
 
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import { FiltroBusca } from "@/components/listagem/barra-filtros";
 import { acento, neutro, status } from "@/lib/ui/tokens";
-import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefManutencoes } from "@/lib/financeiro/relatorios";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT, LABELS_PERIODICIDADE } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT } from "@/lib/utils";
 import {
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, ExternalLink,
   CheckCircle2, Clock, AlertTriangle,
 } from "lucide-react";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
 
 interface OsMes { id: string; numero: string; status: string; previsaoConclusao: string | null; tecnicoId: string | null; tecnicoNome: string | null }
 interface Item {
-  contratoId: string; numero: string; cliente: string; clienteId: string; periodicidade: string;
+  contratoId: string; numero: string; cliente: string; clienteId: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; statusMes: StatusMes; progresso: number; dataAgendada: string;
   os: OsMes | null; ultimaManutencao: string | null;
 }
@@ -42,7 +45,7 @@ const COR_FREQ: Record<string, string> = {
 const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o progresso das atividades da OS do plano. Atrasado é previsão vencida sem conclusão.";
 
 /**
- * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a
+ * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): o topo é o dos relatórios, e a troca de mês guarda a
  * origem. Sem ela, a seta volta para Contratos.
  */
 export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, deRelatorios = false }: {
@@ -83,25 +86,34 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
 
   function toggle(id: string) { setExpandido((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
 
+  const exportar = <ExportarDaTela id="manutencoes" extra={{ mes, ano, situacao: fStatus, tecnico: fTecnico, cliente: fCliente }} />;
+  const mesEAno = (
+    <>
+      <button type="button" aria-label="Mês anterior" onClick={() => irPara(mesAnterior.m, mesAnterior.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+      <select aria-label="Mês" value={mes} onChange={(e) => irPara(Number(e.target.value), ano)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
+        {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+      </select>
+      <input type="number" aria-label="Ano" value={ano} onChange={(e) => irPara(mes, Number(e.target.value) || ano)} className="w-24 bg-white border border-surface-border rounded-lg px-3 py-2 text-sm" />
+      <button type="button" aria-label="Próximo mês" onClick={() => irPara(mesSeguinte.m, mesSeguinte.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></button>
+    </>
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <Link href={deRelatorios ? URL_RELATORIOS : "/contratos"} aria-label={deRelatorios ? "Voltar aos relatórios" : "Voltar aos contratos"}
-            className="p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-voltar-manutencoes><ChevronLeft className="w-5 h-5" /></Link>
-          <div className="p-2 bg-surface-alt rounded-lg"><CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>
+      {deRelatorios ? (
+        <CabecalhoRelatorio id="manutencoes" icone={<CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden />} titulo="Manutenções de contratos" ajuda={AJUDA} acoes={exportar} />
+      ) : (
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <Link href="/contratos" aria-label="Voltar aos contratos"
+              className="p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-voltar-manutencoes><ChevronLeft className="w-5 h-5" /></Link>
+            <div className="p-2 bg-surface-alt rounded-lg"><CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden /></div>
+            <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">{exportar}{mesEAno}</div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <ExportarDaTela id="manutencoes" extra={{ mes, ano, situacao: fStatus, tecnico: fTecnico, cliente: fCliente }} />
-          <button type="button" aria-label="Mês anterior" onClick={() => irPara(mesAnterior.m, mesAnterior.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
-          <select aria-label="Mês" value={mes} onChange={(e) => irPara(Number(e.target.value), ano)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
-            {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <input type="number" aria-label="Ano" value={ano} onChange={(e) => irPara(mes, Number(e.target.value) || ano)} className="w-24 bg-white border border-surface-border rounded-lg px-3 py-2 text-sm" />
-          <button type="button" aria-label="Próximo mês" onClick={() => irPara(mesSeguinte.m, mesSeguinte.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></button>
-        </div>
-      </div>
+      )}
+      {deRelatorios && <div className="card px-4 py-3 flex items-center gap-2 flex-wrap" data-barra-manutencoes>{mesEAno}<AtualizarRelatorio /></div>}
 
       {/* Resumo do mês + donut */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -166,7 +178,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-mono font-semibold text-primary-600">{i.numero}</span>
                       <span className="text-sm font-medium text-ink truncate">{i.cliente}</span>
-                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", COR_FREQ[i.periodicidade])}>{LABELS_PERIODICIDADE[i.periodicidade] ?? i.periodicidade}</span>
+                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", COR_FREQ[i.periodicidade])}>{rotuloPeriodicidade(i)}</span>
                     </div>
                     <div className="flex items-center gap-3">
                       {i.valorMensal != null && <span className="text-sm font-semibold text-ink">{formatarMoeda(i.valorMensal)}</span>}

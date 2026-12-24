@@ -70,12 +70,13 @@ export const ATIVIDADES_MAX = 20;
  * `novaNoTopo` + `cabecalho`: no painel, o título vem de fora e o botão "Nova atividade" fica no topo
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
+ * `depoisDaLista`: o que vem depois da última atividade (no Field, elas começam no alto da coluna).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
-  novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
+  novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode; depoisDaLista?: ReactNode;
   /**
    * Ficha da OS (parte 2): o atendimento da visita (equipamentos, relato, checklist, fotos, adicionais, relatório) no
    * topo do cartão aberto. Com ele, as visitas que já começaram abrem sozinhas e a lista de equipamentos (adicionar,
@@ -398,7 +399,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
       {a.resumo && (
         <div>
-          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
+          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do técnico:</p>
           <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
         </div>
       )}
@@ -475,7 +476,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <SemResultado compacto frase="Nenhuma atividade nesta situação." onLimpar={() => setFiltro("")} data-filtro-vazio />
       )}
       {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
-      <LinhaDoTempoAtividades atividades={atividades} />
+      {!field && <LinhaDoTempoAtividades atividades={atividades} />}
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
@@ -534,7 +535,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     <ChipPrazo a={a} />
                     {noCabecalho?.(a)}
-                    {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+                    {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">
                     <TecnicosAtividade a={a} />
@@ -559,6 +560,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         );
       })}
 
+      {field && <LinhaDoTempoAtividades atividades={atividades} />}
+      {depoisDaLista}
       {!novaNoTopo && formularioNova}
       {!novaNoTopo && botaoNova}
 
@@ -815,7 +818,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             )}
             <ChipPrazo a={a} />
             {noRodape}
-            {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+            {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">

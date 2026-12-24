@@ -1,3 +1,4 @@
+import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -137,7 +138,10 @@ export default async function OrcamentoDetalhePage({
   const ehProposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
-  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
+  const comFinanceiro = await temModulo(empresaId, "financeiro");
+  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && comFinanceiro;
+  // O que a aprovação cria sozinha nesta empresa: os textos das abas OS e Cobrança vazias seguem a configuração
+  const naAprovacao = await prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } });
   const podeNfe = (orcamento.status === "APROVADO" || orcamento.status === "CONVERTIDA") && orcamento.produtos.length > 0
     && pode(u.permissoes, "financeiro", "emitirNfe", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -194,7 +198,7 @@ export default async function OrcamentoDetalhePage({
   const dadosDaVenda = await DadosDaVendaAberta({ orcamento });
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
-      <div className="space-y-6 min-w-0">
+      <div className="flex flex-col gap-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
@@ -209,10 +213,11 @@ export default async function OrcamentoDetalhePage({
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
-            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
+            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} /></Campo>
+            <Campo rotulo="Total"><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(Number(orcamento.totalGeral))}</strong></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
-            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo)}</span></Campo>
+            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)}</span></Campo>
             <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
             {/* Field: o modelo do documento que o cliente vê (link, impressão e PDF) */}
             <Campo rotulo="Modelo" dica="Vale no link do cliente, na impressão e no PDF. Sem a lista de materiais, cada serviço sai em uma linha.">
@@ -382,7 +387,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <PrimeiraVez compacto frase="Nenhuma OS gerada." texto="A OS nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
+        <PrimeiraVez compacto {...semOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })} acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
       )}
     </div>
   );
@@ -427,7 +432,8 @@ export default async function OrcamentoDetalhePage({
           </p>
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
-        <PrimeiraVez compacto frase="Nenhuma cobrança gerada." texto="A conta a receber nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
+        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}
+          acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
   );

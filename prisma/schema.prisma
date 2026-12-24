@@ -507,6 +507,7 @@ model Empresa {
   responsavelTecnico      Tecnico?                      @relation("EmpresaResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
   usuarios                Usuario[]
   checklistsDiarios       ChecklistDiario[]
+  hodometros VeiculoHodometro[]
   veiculoPedidosFotos     VeiculoPedidoFotos[]          @relation("VeiculoPedidoFotosEmpresa")
   clientes                Cliente[]
   pedidosCliente          PedidoCliente[]
@@ -534,6 +535,7 @@ model Empresa {
   estoqueTransferenciasLocais EstoqueTransferenciaLocal[]
   locaisEstoque           LocalEstoque[]
   unidadesMedida          UnidadeMedida[]
+  feriados                Feriado[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -608,6 +610,8 @@ model Empresa {
   anexosPedidoCompra      PedidoCompraAnexo[]
   anexosTransferencia     TransferenciaContaAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  fornecedorContatos      FornecedorContato[]
+  fornecedorMarcadores    FornecedorMarcadorVinculo[]
   anexosUnidade           UnidadeAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
@@ -640,6 +644,7 @@ model Empresa {
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
   integracaoInter IntegracaoInter?
+  interTestesEmissao InterTesteEmissao[]
   integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
 
@@ -1060,7 +1065,7 @@ model Configuracao {
 
   /// Horário comercial da empresa: a jornada semanal que "só em horário comercial" usa no prazo de
   /// atendimento dos contratos. JSON { dias: [{ dia (0 = domingo … 6 = sábado), inicio "08:00", fim "18:00" }] };
-  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados ficam à parte.
+  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados: tabela feriados.
   horarioComercial Json? @map("horario_comercial")
 
   /// R5 (teste de campo 05/12): prazo da pendência "Orçamento a fazer", em dias úteis (os dias com expediente no
@@ -1230,6 +1235,30 @@ model IntegracaoInter {
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
   @@map("integracoes_inter")
+}
+
+/// O teste da emissão do Inter feito pela tela (docs/financeiro/boleto-inter-teste-e-chaves.md): um por vez, só com a janela
+/// aberta. Os boletos de teste ficam só aqui, fora das contas a receber
+model InterTesteEmissao {
+  id          String    @id @default(cuid())
+  empresaId   String    @map("empresa_id")
+  /// EM_ANDAMENTO ou CONCLUIDO
+  situacao    String    @default("EM_ANDAMENTO") @db.VarChar(20)
+  /// PODE, NAO_PODE ou SEM_CONCLUSAO (vazio até o fim). Só PODE libera as chaves
+  veredito    String?   @db.VarChar(20)
+  /// lib/financeiro/inter-teste: pedidos, horas, códigos e situação de cada boleto. Nenhum segredo
+  dados       Json
+  /// Quem está com o passo na mão, até quando (duas janelas não andam juntas)
+  ate         DateTime?
+  usuarioId   String?   @map("usuario_id")
+  usuarioNome String?   @map("usuario_nome")
+  criadoEm    DateTime  @default(now()) @map("criado_em")
+  concluidoEm DateTime? @map("concluido_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("inter_testes_emissao")
 }
 
 /// Integrações bancárias de cobrança dos bancos além do Inter (docs/boletos): uma por empresa e banco (ITAU, …).
@@ -1758,6 +1787,7 @@ model Tecnico {
   assinaturas           TecnicoAssinatura[]
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
+  hodometros VeiculoHodometro[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
   perfilAcesso          PerfilAcesso?                   @relation(fields: [perfilAcessoId], references: [id])
   clientesResponsavel   Cliente[]
@@ -2483,6 +2513,9 @@ model Contrato {
   tipo                 TipoContrato
   status               StatusContrato @default(ATIVO)
   periodicidade        Periodicidade  @default(MENSAL)
+  /// "Repetir a cada N meses ou anos" (como no CA) nos intervalos sem nome (4, 18, 24…): os meses, que vencem a periodicidade.
+  /// Vazio = a periodicidade manda, como sempre. Só se lê por passoCobranca. SQL: prisma/sql/2027-07-14_contrato_intervalo_meses.sql
+  intervaloMeses       Int?           @map("intervalo_meses")
   valorMensal          Decimal?       @map("valor_mensal") @db.Decimal(10, 2)
   valorTotal           Decimal?       @map("valor_total") @db.Decimal(10, 2)
   /// Serviço padrão da mensalidade: a medição do contrato nasce com ele no item (NFS-e sem a
@@ -5265,6 +5298,8 @@ model Orcamento {
   // Proposta de contrato (usados quando tipo = PROPOSTA_CONTRATO)
   valorMensal          Decimal?           @map("valor_mensal") @db.Decimal(12, 2)
   frequenciaContrato   Periodicidade?     @map("frequencia_contrato")
+  /// O intervalo da venda recorrente fora das periodicidades de nome próprio (vira o intervaloMeses do contrato)
+  intervaloContrato    Int?               @map("intervalo_contrato")
   diaExecucao          Int?               @map("dia_execucao")
   dataInicioContrato   DateTime?          @map("data_inicio_contrato")
   vigenciaMeses        Int?               @map("vigencia_meses")
@@ -6979,6 +7014,24 @@ model EstoqueTransferencia {
   @@map("estoque_transferencias")
 }
 
+/// Feriado da empresa (Configurações › Feriados): municipal, estadual ou recesso. Dia sem expediente nos prazos, na fila
+/// de visitas e nos avisos do WhatsApp. Os nacionais não ficam aqui: já contam (lib/dias-uteis).
+model Feriado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  data      DateTime @db.Date
+  /// Todo ano no mesmo dia e mês; não = só nesta data (Carnaval, Corpus Christi)
+  todoAno   Boolean  @default(false) @map("todo_ano")
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, data])
+  @@map("feriados")
+}
+
 /// Unidade de medida da empresa (Estoque, padrão Conta Azul). O produto grava a sigla (texto), sem FK: a unidade
 /// inativada sai das novas escolhas e o produto continua com ela. As da lista padrão nascem na primeira leitura.
 model UnidadeMedida {
@@ -7160,6 +7213,9 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  /// Sem cliente ligado, os contatos e os marcadores são daqui; ligado, valem os do cliente
+  contatos          FornecedorContato[]
+  marcadores        FornecedorMarcadorVinculo[]
   /// D-44: as manutenções de veículo feitas por ele
   manutencoesVeiculo VeiculoManutencao[]
   conversoesCompra  ProdutoConversaoCompra[]
@@ -7174,6 +7230,45 @@ model Fornecedor {
 /// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
 /// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
 /// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+/// Os contatos de quem é só fornecedor (o cliente tem os dele, com portal, em ContatoCliente)
+model FornecedorContato {
+  id           String      @id @default(cuid())
+  empresaId    String      @map("empresa_id")
+  fornecedorId String      @map("fornecedor_id")
+  nome         String
+  cargo        String?
+  tipo         TipoContato @default(OUTRO)
+  telefone     String?
+  whatsapp     String?
+  email        String?
+  principal    Boolean     @default(false)
+  criadoEm     DateTime    @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@map("fornecedor_contatos")
+}
+
+/// Os marcadores de quem é só fornecedor (a mesma lista da OS, do orçamento e do cliente)
+model FornecedorMarcadorVinculo {
+  fornecedorId String   @map("fornecedor_id")
+  marcadorId   String   @map("marcador_id")
+  empresaId    String   @map("empresa_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  marcador   OsMarcador @relation(fields: [marcadorId], references: [id], onDelete: Cascade)
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([fornecedorId, marcadorId])
+  @@index([marcadorId])
+  @@index([empresaId])
+  @@map("fornecedor_marcador_vinculos")
+}
+
 model FornecedorAnexo {
   id              String   @id @default(cuid())
   empresaId       String   @map("empresa_id")
@@ -8508,6 +8603,7 @@ model Veiculo {
   documentos          VeiculoDocumento[]
   checklists          ChecklistPreenchido[]
   checklistsDiarios   ChecklistDiario[]
+  hodometros          VeiculoHodometro[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
@@ -8657,12 +8753,41 @@ model ChecklistPreenchido {
   diario       ChecklistDiario?
   /// D13 — as correções do colaborador pelo app (até o fim do dia), com o que mudou
   correcoes    ChecklistCorrecao[]
+  /// A quilometragem informada neste checklist
+  hodometro    VeiculoHodometro?
 
   @@index([empresaId, criadoEm])
   @@index([empresaId, status, criadoEm])
   @@index([empresaId, inativadoEm, criadoEm])
   @@index([veiculoId])
   @@map("checklist_preenchidos")
+}
+
+/// A leitura do hodômetro feita no checklist diário do veículo: uma por checklist (a correção do dia troca a mesma linha).
+/// O relatório de veículos conta os quilômetros rodados por aqui (lib/veiculos/hodometro).
+model VeiculoHodometro {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  veiculoId     String   @map("veiculo_id")
+  tecnicoId     String?  @map("tecnico_id")
+  checklistId   String   @unique @map("checklist_id")
+  dia           DateTime @db.Date
+  /// O número do painel, em km
+  quilometragem Int
+  /// A foto do painel (opcional), já reduzida no aparelho
+  foto          String?  @db.Text
+  /// A hora do toque (relógio do aparelho, conferido)
+  lidoEm        DateTime @map("lido_em")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  veiculo   Veiculo             @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  tecnico   Tecnico?            @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
+  checklist ChecklistPreenchido @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, dia])
+  @@index([veiculoId, lidoEm])
+  @@map("veiculo_hodometros")
 }
 
 /// D13 — a TRILHA da correção do checklist do veículo pelo colaborador no app (só no mesmo dia do checklist). O
@@ -11636,10 +11761,85 @@ model CobrancaFrivo {
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
   assinatura AssinaturaFrivo @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+  nota       NotaFrivo?
 
   @@index([assinaturaId, vencimento])
   @@index([empresaId])
   @@map("cobrancas_frivo")
+}
+
+/// Nota fiscal da mensalidade, automática pelo Asaas (Admin › Assinaturas › Nota fiscal): a configuração do dono, uma
+/// linha só (id = 1). Tudo nasce em branco e desligado: nenhum valor fiscal vem do código. Em branco é diferente de zero.
+model NotaFrivoConfig {
+  id                  Int       @id @default(1)
+  ligada              Boolean   @default(false)
+  ligadaEm            DateTime? @map("ligada_em")
+  servicoNome         String?   @map("servico_nome")
+  /// O serviço pela lista da prefeitura no Asaas (municipalServiceId); sem lista, o código digitado (municipalServiceCode)
+  servicoId           String?   @map("servico_id")
+  servicoCodigo       String?   @map("servico_codigo")
+  /// Código de Tributação Nacional (Portal Nacional), 6 dígitos
+  codigoNacional      String?   @map("codigo_nacional")
+  /// SIMPLES ou NORMAL
+  regime              String?   @db.VarChar(20)
+  aliquotaIss         Decimal?  @map("aliquota_iss") @db.Decimal(7, 4)
+  issRetido           Boolean?  @map("iss_retido")
+  retencaoPis         Decimal?  @map("retencao_pis") @db.Decimal(7, 4)
+  retencaoCofins      Decimal?  @map("retencao_cofins") @db.Decimal(7, 4)
+  retencaoCsll        Decimal?  @map("retencao_csll") @db.Decimal(7, 4)
+  retencaoInss        Decimal?  @map("retencao_inss") @db.Decimal(7, 4)
+  retencaoIr          Decimal?  @map("retencao_ir") @db.Decimal(7, 4)
+  /// Só no regime normal: a situação tributária do PIS/COFINS e as alíquotas da operação
+  pisCofinsSituacao   String?   @map("pis_cofins_situacao")
+  operacaoPis         Decimal?  @map("operacao_pis") @db.Decimal(7, 4)
+  operacaoCofins      Decimal?  @map("operacao_cofins") @db.Decimal(7, 4)
+  codigoNbs           String?   @map("codigo_nbs")
+  ibsCbsSituacao      String?   @map("ibs_cbs_situacao")
+  ibsCbsClassificacao String?   @map("ibs_cbs_classificacao")
+  indicadorOperacao   String?   @map("indicador_operacao")
+  observacoes         String?
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+  atualizadoPor       String?   @map("atualizado_por")
+
+  @@map("notas_frivo_config")
+}
+
+/// A nota fiscal de cada fatura da assinatura (uma linha por fatura), como o Asaas informa. O motivo da recusa só aparece
+/// no painel do dono. SEM_NOTA = fatura paga em que o dono pediu a emissão e o Asaas ainda não tem nota.
+model NotaFrivo {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  cobrancaId   String    @unique @map("cobranca_id")
+  asaasNotaId  String?   @unique @map("asaas_nota_id")
+  situacao     String    @db.VarChar(30)
+  numero       String?
+  pdfUrl       String?   @map("pdf_url")
+  xmlUrl       String?   @map("xml_url")
+  motivo       String?
+  emitidaEm    DateTime? @map("emitida_em")
+  tentativas   Int       @default(0)
+  /// A trava contra dois cliques em "Tentar de novo" (duas notas da mesma fatura)
+  tentandoEm   DateTime? @map("tentando_em")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+
+  cobranca CobrancaFrivo @relation(fields: [cobrancaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([situacao])
+  @@map("notas_frivo")
+}
+
+/// Em quais assinaturas do Asaas a emissão automática está configurada, e com qual versão da configuração
+/// (null = sem emissão automática). O erro é o do último envio.
+model NotaFrivoAssinatura {
+  asaasAssinaturaId String   @id @map("asaas_assinatura_id")
+  empresaId         String   @map("empresa_id")
+  versao            String?
+  erro              String?
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  @@map("notas_frivo_assinaturas")
 }
 
 /// Os avisos (webhooks) do Asaas já recebidos: o id do evento é único, então o aviso repetido não é aplicado duas vezes.
@@ -13429,6 +13629,8 @@ model OsMarcador {
   vinculosOrcamento OrcamentoMarcadorVinculo[]
   /// E os clientes (como as etiquetas do cliente no Field)
   vinculosCliente   ClienteMarcadorVinculo[]
+  /// E quem é só fornecedor (o mesmo cadastro)
+  vinculosFornecedor FornecedorMarcadorVinculo[]
 
   @@unique([empresaId, nome])
   @@map("os_marcadores")

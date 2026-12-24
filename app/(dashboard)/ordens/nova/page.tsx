@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
+import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -242,8 +243,19 @@ export default function NovaOrdemPage() {
 
 
 
+  // O botão fica no alto; a atividade nova entra no fim da coluna e a tela rola até ela
+  function novaAtividade() {
+    const numero = outras.length + 2;
+    setOutras((l) => [...l, visitaNova(proximaChave.current++)]);
+    setTimeout(() => raizRef.current?.querySelector(`[data-visita-nova="${numero}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
+  }
+
+  // Como no orçamento: a OS criada entra no lugar do formulário, carregando a página. Pelo router, a entrada que o
+  // "Sair sem salvar?" guarda no histórico ficava por baixo, e fechar a OS levava a um formulário em branco
+  const abrirCriada = (id: string) => abrirFichaCriada(`/ordens/${id}`, { substituir: true });
+
   async function salvar() {
-    if (criada) { router.push(`/ordens/${criada.id}`); return; }
+    if (criada) { abrirCriada(criada.id); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
@@ -295,7 +307,7 @@ export default function NovaOrdemPage() {
         // O que não subiu fica na tela, com o motivo e o "Tentar de novo"
         if (await enviarPara(os.id, arquivos)) return;
       }
-      router.push(`/ordens/${os.id}`);
+      abrirCriada(os.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
@@ -426,23 +438,21 @@ export default function NovaOrdemPage() {
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
             <div className="space-y-3" data-chamado-do-cliente>
-              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-                <input type="checkbox" checked={chamado} data-e-chamado
-                  onChange={(e) => setChamado(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-                <span>
-                  Chamado do cliente
-                  <span className="block text-xs text-ink-muted">O cliente pediu este atendimento. O prazo de atendimento do contrato conta a partir de agora.</span>
-                </span>
-              </label>
-              {chamado && (
-                <FormGrid>
+              <FormGrid>
+                {/* O mesmo nome da OS aberta (Field, linha 158) */}
+                <FormField label="Acordo de atendimento" hint={chamado ? "Chamado do cliente: o prazo conta a partir de agora." : undefined}>
+                  <Select value={chamado ? "contrato" : ""} onChange={(e) => setChamado(e.target.value === "contrato")} data-e-chamado>
+                    <option value="">Sem acordo</option>
+                    <option value="contrato">Prazo do contrato</option>
+                  </Select>
+                </FormField>
+                {chamado && (
                   <FormField label="Chamado aberto em" hint="Preenchido pelo sistema ao salvar. Não pode ser alterado.">
                     {/* Travado: quem preenche é o sistema, então não há hora inválida para avisar ao formulário */}
                     <InputDataHora aria-label="Chamado aberto em" disabled value={new Date(agora).toISOString()} onChange={() => {}} onProblema={() => {}} />
                   </FormField>
-                </FormGrid>
-              )}
+                )}
+              </FormGrid>
             </div>
           )}
         </FormSection>
@@ -533,7 +543,16 @@ export default function NovaOrdemPage() {
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
-        <FormSection title={`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}>
+        {/* Como no Field: o "Nova atividade" no alto da coluna, ao lado do título */}
+        <div className="space-y-4" data-form-secao>
+          <div className="flex items-center justify-between gap-3 pb-2 border-b border-surface-border">
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}</h3>
+            {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
+              <Button type="button" variant="secondary" onClick={novaAtividade} data-nova-atividade>
+                <Plus className="w-4 h-4" aria-hidden /> Nova atividade
+              </Button>
+            )}
+          </div>
           <div className="rounded-lg border border-surface-border p-4 space-y-4" data-visita-nova="1" role="group" aria-label="Atividade 1">
             <p className="text-sm font-semibold text-ink">Atividade 1</p>
             {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
@@ -542,11 +561,11 @@ export default function NovaOrdemPage() {
                 <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
                   onChange={mudarAgenda} onProblema={aoProblemaHora} />
                 {agendarPara && (
-                  <button type="button" onClick={() => mudarAgenda("")} className="text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
+                  <button type="button" onClick={() => mudarAgenda("")} className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
                 )}
                 {!agendarPara && (
                   <button type="button" onClick={() => mudarAgenda(agendaDeHoje(new Date(), horaPadrao))}
-                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    className="max-lg:min-h-11 text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
                     Agendar para hoje
                   </button>
                 )}
@@ -555,7 +574,7 @@ export default function NovaOrdemPage() {
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
             valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
@@ -567,12 +586,7 @@ export default function NovaOrdemPage() {
             <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
               onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
           ))}
-          {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
-            <Button type="button" variant="secondary" onClick={() => setOutras((l) => [...l, visitaNova(proximaChave.current++)])} data-nova-atividade>
-              <Plus className="w-4 h-4" aria-hidden /> Nova atividade
-            </Button>
-          )}
-        </FormSection>
+        </div>
         </div>
         </div>
 

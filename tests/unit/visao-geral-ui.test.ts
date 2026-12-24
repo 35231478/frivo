@@ -309,6 +309,19 @@ describe("Faturamento", () => {
 describe("Equipe hoje", () => {
   const linha = (extra: object) => ({ chave: "t1", nome: "Lucas Pereira", equipe: "Alfa", concluidas: 1, total: 3, aoVivoDesde: null, atual: null, ...extra });
 
+  it("no celular a tabela dá lugar a um cartão por técnico, que abre a OS atual", () => {
+    render(createElement(SecaoEquipe, { d: { total: 2, outros: 0, linhas: [
+      linha({ atual: { osId: "os1", numero: "OS-1242", cliente: "Hospital", emAndamento: true, hora: "08:00" } }),
+      linha({ chave: "t2", nome: "Thiago Barros" }),
+    ] } } as any));
+    expect($("[data-tabela-equipe]")!.className).toContain("max-sm:hidden");
+    expect($("[data-cartoes-equipe]")!.className).toContain("sm:hidden");
+    const [c1, c2] = [...caixa.querySelectorAll("[data-cartao-equipe]")];
+    expect(c1.querySelector("a")!.getAttribute("href")).toBe("/ordens/os1");
+    for (const t of ["Lucas Pereira", "1 de 3 concluídas", "OS-1242", "Hospital", "Em execução desde 08:00"]) expect(txt(c1)).toContain(t);
+    expect(c2.querySelector("a")).toBeNull();
+  });
+
   it("técnico, equipe, concluídas/total, a atividade atual (abre a OS) e o horário", () => {
     render(createElement(SecaoEquipe, { d: { total: 4, outros: 2, linhas: [
       linha({ atual: { osId: "os1", numero: "OS-1244", cliente: "Edifício Aurora", emAndamento: true, hora: "08:10" } }),
@@ -400,6 +413,14 @@ describe("Topo", () => {
       escolher("[data-campo-destino]", "");
       expect(descricao()).toBe("Reserva"); // a escrita pela pessoa fica
     } finally { globalThis.fetch = fetchDeAntes; }
+  });
+
+  it("o bloco A receber cria a venda, como no Conta Azul; sem Orçamentos no perfil ou no plano, cria a receita", () => {
+    const pagina = ler("app/(dashboard)/financeiro/page.tsx");
+    expect(pagina).toContain('novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")}');
+    expect(pagina).toContain('venda: podeVer("orcamentos", "criar") && empresaTemModulo(desligados, "orcamentos") && gravaAqui');
+    // a mesma permissão da tela de destino
+    expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
   });
 
   it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {

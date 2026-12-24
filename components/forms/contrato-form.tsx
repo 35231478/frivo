@@ -58,14 +58,14 @@ import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
-import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, repeticaoDoPasso, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } from "@/lib/orcamentos/recorrencia";
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
-import { vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
+import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-municipio";
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
@@ -205,7 +205,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
   // Contratos (itens, 15/12): os itens de serviço e o desconto; o valor de cada cobrança é DERIVADO deles (só exibido).
-  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com o valor dele num item.
+  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com os itens e o desconto dele.
   const [itensProprios, setItensProprios] = useState<ItemTabela[]>(() => {
     if (initialData) {
       return itensDaCobranca({ ...initialData, itens: initialData.itens ?? [] })
@@ -215,14 +215,14 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     if (modelo) return itensDaCobranca({ ...modelo, itens: modelo.itens ?? [] }).map((it, i) => linhaDoItem(it, i));
     // Licitação ganha: as linhas da planilha, com o preço final (ou o da proposta)
     if (daLicitacao?.itens.length) return daLicitacao.itens.map((it, i) => linhaDoItem(it, i));
-    if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
+    if (doOrcamento) return doOrcamento.itens.map((it, i) => linhaDoItem(it, i));
     return [];
   });
   // Na Nova venda, os itens são os da venda: trocar o tipo não perde o que já foi digitado
   const itens = naVenda ? naVenda.itens : itensProprios;
   const setItens = naVenda ? naVenda.onItens : setItensProprios;
   const [desconto, setDesconto] = useState<DescontoContrato>(() => ({
-    tipo: base?.descontoTipo ?? null, valor: base?.desconto != null ? Number(base.desconto) : null,
+    tipo: doOrcamento?.desconto ? "VALOR" : base?.descontoTipo ?? null, valor: doOrcamento?.desconto ?? (base?.desconto != null ? Number(base.desconto) : null),
   }));
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>(catalogoServicos);
   const cadastroServico: CadastroCatalogo = {
@@ -289,6 +289,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           status: base.status,
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
           periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
+          intervaloMeses: base.intervaloMeses ?? null,
           valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
           valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
           dataInicio: toDateInput(base.dataInicio),
@@ -318,7 +319,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           nfseReferencia: base.nfseReferencia ?? "CORRENTE",
           diaFaturamento: base.diaFaturamento ?? undefined,
           servicoId: (base as { servicoId?: string | null }).servicoId ?? "",
-          tipoVencimento: base.tipoVencimento ?? undefined,
+          ...vencimentoParaEditar({ ...base, diaFaturamento: base.diaFaturamento == null ? null : Number(base.diaFaturamento) }),
           // PR2 (faturamento como no CA): classificação e pagamento das cobranças
           categoriaId: (base as any).categoriaId ?? "",
           centroCustoId: (base as any).centroCustoId ?? "",
@@ -327,9 +328,6 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          // Sem prazo gravado, o contrato que fatura no dia 1 vence 30 dias depois (diasDoPrazo): o campo mostra o que vale
-          diasAposVencimento: base.diasAposVencimento ?? (Number(base.diaFaturamento) === 1 && base.tipoVencimento !== "DIA_FIXO_MES" ? PRAZO_PADRAO_DIAS : undefined),
-          diaFixoMes: base.diaFixoMes ?? undefined,
           ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
@@ -370,6 +368,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
           periodicidade: "MENSAL",
+          intervaloMeses: null,
           unidadeIds: [],
           numero: numeroSugerido,
           dataInicio: daLicitacao?.dataInicio ?? hoje,
@@ -422,7 +421,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const servicoIdVal = servicoPrincipal(itensContrato);
   const descricaoVal = watch("descricaoServicos") ?? "";
   const numeroVal = watch("numero") ?? "";
-  const periodicidadeVal = watch("periodicidade") ?? "MENSAL";
+  const repeticao = { periodicidade: watch("periodicidade") ?? "MENSAL", intervaloMeses: (watch("intervaloMeses") as number | null | undefined) ?? null };
   const diaFaturamentoVal = watch("diaFaturamento");
   const numeroAutomatico = !isEditing && numeroVal === numeroSugerido;
 
@@ -501,9 +500,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // e da renovação (lib/contratos/renovacao)
   const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
   const valorMensalNum = valorMensalVal;
-  const passo = passoCobranca(watch("periodicidade"));
+  const passo = passoCobranca(repeticao);
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, watch("periodicidade") ?? "MENSAL") : null;
+  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, repeticao) : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -523,7 +522,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const diasAposVal = watch("diasAposVencimento");
   const diaFixoVal = watch("diaFixoMes");
   const [emDias, setEmDias] = useState(() => Number(getValues("diasAposVencimento") ?? 0) > 0);
-  const vencerNo = tipoVencimentoVal === "DIA_FIXO_MES" && diaFixoVal ? String(diaFixoVal) : tipoVencimentoVal !== "DIA_FIXO_MES" && emDias ? "DIAS" : "GERACAO";
+  // Geração no dia 1 sem prazo escolhido: vale o prazo padrão de 30 dias, e o campo diz isso
+  const semPrazoNoDia1 = (diasAposVal == null || String(diasAposVal) === "") && Number(diaFaturamentoVal) === 1;
+  const vencerNo = tipoVencimentoVal === "DIA_FIXO_MES" && diaFixoVal ? String(diaFixoVal) : tipoVencimentoVal !== "DIA_FIXO_MES" && (emDias || semPrazoNoDia1) ? "DIAS" : "GERACAO";
   function mudarVencerNo(v: string) {
     setEmDias(v === "DIAS");
     const fixo = v !== "DIAS" && v !== "GERACAO";
@@ -532,12 +533,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || PRAZO_PADRAO_DIAS) : fixo ? null : 0, mudou);
   }
   const vencimentos = vencimentosPrevistos({
-    inicio: dataInicioVal, fim: dataFimVal, periodicidade: periodicidadeVal, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
+    inicio: dataInicioVal, fim: dataFimVal, ...repeticao, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
     diasAposVencimento: diasAposVal, diaFixoMes: diaFixoVal, diaVencimento: base?.diaVencimento ?? null, ajusteFinsDeSemana: watch("ajusteFinsDeSemana"),
     primeiroVencimento: (watch("primeiroVencimento") as string) || null,
   }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null });
   const primeiraVenda = dataPrimeiraVenda(dataInicioVal, diaFaturamentoVal ? Number(diaFaturamentoVal) : null);
-  const venceAntes = !isEditing && !!vencimentos[0] && !!primeiraVenda && vencimentos[0] < primeiraVenda;
+  const venceAntes = !isEditing && !!vencimentos[0] && !!primeiraVenda && vencimentos[0] < primeiraVenda
+    || isEditing && vencimentoFixoAntesDaGeracao(tipoVencimentoVal, diaFixoVal, diaFaturamentoVal);
 
   // Zod recusou: os erros já estão nos campos (rhf); rola e foca o primeiro, abrindo o bloco dele
   function onError() {
@@ -813,9 +815,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
 
       <div className="card-padded" data-recorrencia>
         <RecorrenciaCampos
-          valor={{ frequencia: periodicidadeVal, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
+          valor={{ passo, inicio: dataInicioVal ?? "", diaGeracao: diaFaturamentoVal ? String(diaFaturamentoVal) : "", meses: termino.meses }}
           onChange={(p) => {
-            if (p.frequencia !== undefined) setValue("periodicidade", p.frequencia as ContratoInput["periodicidade"], mudou);
+            if (p.passo !== undefined) {
+              const r = repeticaoDoPasso(p.passo);
+              setValue("periodicidade", r.periodicidade as ContratoInput["periodicidade"], mudou);
+              setValue("intervaloMeses", r.intervaloMeses, mudou);
+            }
             if (p.inicio !== undefined) setValue("dataInicio", p.inicio, mudou);
             if (p.diaGeracao !== undefined) setValue("diaFaturamento", p.diaGeracao ? Number(p.diaGeracao) : null, mudou);
             if (p.meses !== undefined) setTermino({ emData: false, meses: p.meses });
@@ -828,7 +834,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           inicioTravado={isEditing ? DICA_INICIO_TRAVADO : undefined}
           diaObrigatorio
           vazioDoDia={isEditing && !initialData?.diaFaturamento ? "Dia de faturamento do cliente" : undefined}
-          nomes={{ frequencia: "periodicidade", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
+          nomes={{ frequencia: "intervaloMeses", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
         />
       </div>
 
@@ -856,7 +862,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   <option value="DIAS">Dias após a geração</option>
                   {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </Select>
-                {vencerNo === "DIAS" && <Input {...register("diasAposVencimento")} type="number" min={0} max={365} className="w-24" aria-label="Dias após a geração" />}
+                {vencerNo === "DIAS" && <Input {...register("diasAposVencimento")} type="number" min={0} max={365} className="w-24" placeholder={String(PRAZO_PADRAO_DIAS)} aria-label="Dias após a geração" />}
               </div>
             </FormField>
           </FormGrid>
@@ -1316,7 +1322,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {observacaoDaOrigem}
           {soProxima && (
             <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-so-proxima>
-              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData?.periodicidade, initialData?.nfseReferencia)}</strong>
+              Mudando só a <strong>{descricaoDaParcela(proximaParcela!, initialData, initialData?.nfseReferencia)}</strong>
               {proximaParcela!.vencimento ? `, que vence em ${formatarData(proximaParcela!.vencimento)}` : ""}. O contrato e as outras cobranças continuam iguais.
             </p>
           )}
@@ -1333,7 +1339,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       {perguntaValor && proximaParcela && (
         <DialogoAplicarValor
           aberto proxima={proximaParcela} valorAntes={Number(initialData?.valorMensal ?? 0)} valorDepois={valorMensalVal ?? 0}
-          periodicidade={initialData?.periodicidade} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
+          repeticao={initialData} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
           onEscolher={async (onde) => { setSalvandoValor(true); try { await onSubmit(perguntaValor, onde); } finally { setSalvandoValor(false); } }}
           onFechar={() => setPerguntaValor(null)}
         />

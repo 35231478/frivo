@@ -103,6 +103,9 @@ describe("T1 (14): a identidade da OS — tipo com a cor do cadastro, o local in
   it("sem unidade, o endereço é o local; cliente igual ao local não repete; sem os dados do cliente, nem local nem cliente", () => {
     expect(identidadeDaOs({ ...base, unidade: null, endereco: "Av. Brasil — 500" }, { verDados: true }).local).toBe("Av. Brasil, 500");
     expect(identidadeDaOs({ ...base, cliente: base.unidade }, { verDados: true }).cliente).toBeNull();
+    // 23/12: unidade que não diz o lugar dá a vez ao cliente; com mais de uma, fica
+    expect(identidadeDaOs({ ...base, unidade: "Principal" }, { verDados: true })).toMatchObject({ local: "Secretaria de Educação", cliente: null });
+    expect(identidadeDaOs({ ...base, unidade: "Unidade 2", variasUnidades: true }, { verDados: true })).toMatchObject({ local: "Unidade 2", cliente: "Secretaria de Educação" });
     expect(identidadeDaOs(base, { verDados: false })).toMatchObject({ local: null, cliente: null, tipo: "Preventiva" });
   });
   it("a cor do tipo só vale em hexadecimal (o cadastro é texto livre)", () => {

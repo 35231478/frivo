@@ -100,7 +100,9 @@ describe.skipIf(!URL_PG)("importação com arquivo ruim (PostgreSQL real)", () =
     const br = await enviar("receitas", xlsx([CAB, receita("1", "03/04/2027", 1), receita("1", "31/12/2026 00:00:00", 2)]), "confirmar");
     expect(br.json).toMatchObject({ criados: 2 });
     expect((await prisma.contaReceber.findFirst({ where: { descricao: "Manutenção 1" } })).dataVencimento.toISOString().slice(0, 10)).toBe("2027-04-03");
-    expect(erros(await enviar("receitas", xlsx([CAB, receita("1", "03/04/27")])))[2]).toBe("vencimento: “03/04/27” está sem o ano completo. Escreva 03/04/2027.");
+    // O ano com dois algarismos vale 20aa até dez anos à frente; depois disso o século fica em dúvida
+    expect(erros(await enviar("receitas", xlsx([CAB, receita("1", "03/04/27")])))).toEqual({});
+    expect(erros(await enviar("receitas", xlsx([CAB, receita("1", "03/04/98")])))[2]).toBe("vencimento: “03/04/98” está sem o ano completo. Escreva 03/04/2098.");
   });
 
   it("valor com ponto: 1250.50 entra como mil duzentos e cinquenta e cinquenta; 1.250 ao lado dele é erro, sozinho é milhar", async () => {

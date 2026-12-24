@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Star, Trash2 } from "lucide-react";
+import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Star, Trash2, Upload } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
@@ -11,7 +11,7 @@ import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
-import { AcoesLinha } from "@/components/ui/acoes-linha";
+import { AcoesLinha, BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -188,6 +188,23 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       <MaisAcoes c={c} />
     </AcoesLinha>
   );
+  /** No computador, como no Conta Azul: Editar e Excluir com o nome escrito em cada linha; o resto fica em Ações ▾ */
+  const AcoesComNome = ({ c }: { c: ContaDaLista }) => (
+    <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()} data-acoes-com-nome>
+      {podeEditar && (
+        <button type="button" onClick={() => setEditando(c)} data-editar-conta={c.id} title={`Editar ${c.nome}`} aria-label={`Editar ${c.nome}`}
+          className={cn(BOTAO_NOME, "text-primary-700 hover:border-primary-300 hover:bg-primary-50")}>Editar</button>
+      )}
+      {podeEditar && (c.ativo ? (
+        <button type="button" onClick={() => void excluir(c)} data-excluir-conta={c.id} title={`Excluir ${c.nome}`} aria-label={`Excluir ${c.nome}`}
+          className={cn(BOTAO_NOME, "text-primary-700 hover:border-atrasado hover:text-atrasado-texto hover:bg-atrasado-claro")}>Excluir</button>
+      ) : (
+        <button type="button" onClick={() => void mudarAtivo(c, true)} data-reativar-conta={c.id} title={`Reativar ${c.nome}`} aria-label={`Reativar ${c.nome}`}
+          className={cn(BOTAO_NOME, "text-primary-700 hover:border-primary-300 hover:bg-primary-50")}>Reativar</button>
+      ))}
+      <MaisAcoes c={c} />
+    </div>
+  );
   const Nome = ({ c }: { c: ContaDaLista }) => (
     <span className="inline-flex items-center gap-2 min-w-0">
       <span className={cn("truncate font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>{c.nome}</span>
@@ -233,13 +250,13 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
     // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
     return podeVerDetalhe
-      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="alvo-44 hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
     <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
-      className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
+      className="alvo-44 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline"><Upload className="w-3.5 h-3.5" aria-hidden /> Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
   const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada. Use Nova conta financeira para incluir." : "Nenhuma conta inativa.";
@@ -254,13 +271,28 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {/* Como no Conta Azul: Nova conta financeira e Configurar conciliação (a mesma janela de dentro da conta) */}
             {podeEditar && (
               <Button type="button" onClick={() => setEditando("nova")} data-nova-conta>
-                <Plus className="w-4 h-4" /> Nova conta financeira
+                <Plus className="w-4 h-4" aria-hidden /> <span>Nova<span className="max-sm:sr-only"> conta financeira</span></span>
               </Button>
             )}
             {preferencias && podeVerDetalhe && (
-              <Button type="button" variant="secondary" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
-                <Settings2 className="w-4 h-4" /> Configurar conciliação
-              </Button>
+              <>
+                <Button type="button" variant="secondary" className="max-md:hidden" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
+                  <Settings2 className="w-4 h-4" /> Configurar conciliação
+                </Button>
+                <div className="md:hidden order-first" data-menu-topo-celular>
+                  <MenuAcoes rotulo="Mais ações">
+                    {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                  </MenuAcoes>
+                </div>
+              </>
+            )}
+            {/* No celular, só o Nova conta fica à vista */}
+            {preferencias && podeVerDetalhe && (
+              <span className="sm:hidden" data-mais-opcoes-contas>
+                <MenuAcoes rotulo="Mais opções">
+                  {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                </MenuAcoes>
+              </span>
             )}
           </>
         )}
@@ -302,7 +334,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               // À vista, como no Conta Azul (docs/financeiro/auditoria-padrao-ca.md): o Importar do extrato em cada conta
               { id: "extrato", titulo: "Extrato bancário", largura: 130 },
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
-              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 164, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 224, alinhar: "direita", classe: "py-0.5" },
             ]}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes-contas>
@@ -344,30 +376,30 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                 conciliacoes: <Conciliacoes c={c} />,
                 extrato: <Importar c={c} />,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(c.saldo))} data-saldo>{formatarMoeda(c.saldo)}</span>,
-                acoes: <AcoesComBotao><Acoes c={c} /></AcoesComBotao>,
+                acoes: <AcoesComBotao><AcoesComNome c={c} /></AcoesComBotao>,
               },
             }))}
           />
         )}
 
         {aba === "ativas" && !busca.trim() && (
-          <dl className="border border-surface-border rounded-lg text-sm" data-rodape-contas>
+          <dl className="border border-surface-border rounded-lg text-sm [&_dd]:whitespace-nowrap" data-rodape-contas>
             {([["bancos", "Em bancos"], ["caixinha", "Em caixinha"], ["cartoes", "Cartões de crédito"]] as const).filter(([g]) => grupos[g].quantas > 0).map(([g, rotulo]) => (
               <div key={g} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-grupo={g}>
                 <dt className="text-ink-muted">{rotulo} <span className="text-xs text-ink-subtle">({grupos[g].quantas})</span></dt>
-                <dd className={cn("tabular-nums", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
               </div>
             ))}
             {/* Movimentos sem conta (o "(Em branco)" do Conta Azul): aparecem enquanto houver (pergunta 2) */}
             {emBranco !== 0 && (
               <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-em-branco>
                 <dt className="inline-flex items-center gap-1 text-ink-muted">{ROTULO_SEM_CONTA}<Dica texto={DICA_SEM_CONTA} rotulo={ROTULO_SEM_CONTA} /></dt>
-                <dd className={cn("tabular-nums", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
               </div>
             )}
             <div className="flex items-center justify-between gap-3 px-4 py-3" data-saldo-total>
               <dt className="font-semibold text-ink">Saldo de todas as contas</dt>
-              <dd className={cn("tabular-nums font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
+              <dd className={cn("tabular-nums whitespace-nowrap font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
             </div>
           </dl>
         )}

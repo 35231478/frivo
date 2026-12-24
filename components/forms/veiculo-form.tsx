@@ -43,6 +43,7 @@ import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVen
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -68,6 +69,9 @@ interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataV
 const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
 export interface ContaDaDespesa { numero: string; status: string }
+
+/** O valor do formulário (texto) no campo de dinheiro. Em type="number", "1.500,50" virava 1,50 */
+const reaisOuNulo = (v: string | number | null | undefined) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 function formatarPlaca(v: string): string {
   const s = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
@@ -323,7 +327,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   <FormField label="Vencimento"><InputData value={doc.dataVencimento ?? ""} onChange={(v) => updDoc(i, "dataVencimento", v || null)} /></FormField>
                   {despesa && (
                     <FormField label="Valor" dica="Com valor e vencimento, vira conta a pagar ao salvar.">
-                      <Input type="number" step="0.01" min="0" inputMode="decimal" value={doc.valor} onChange={(e) => updDoc(i, "valor", e.target.value)} placeholder="0,00" data-valor-despesa />
+                      <InputDinheiro valor={reaisOuNulo(doc.valor)} onChange={(v) => updDoc(i, "valor", v == null ? "" : String(v))} data-valor-despesa />
                     </FormField>
                   )}
                 </div>
@@ -803,7 +807,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
             <CampoCadastro papel="fornecedor" soDoTipo value={m.fornecedorId} onChange={(v) => setM((s) => ({ ...s, fornecedorId: v }))} nome="fornecedorId" placeholder="Oficina ou loja" initialLabel={manutencoes.find((x) => x.id === editando)?.fornecedor?.nome} />
           </FormField>
           <FormGrid cols={3}>
-            <FormField label="Custo"><Input type="number" step="0.01" value={m.custo} onChange={(e) => setM((s) => ({ ...s, custo: e.target.value }))} placeholder="0,00" /></FormField>
+            <FormField label="Custo"><InputDinheiro valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
             <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
             <FormField label="Próxima — Km"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
           </FormGrid>

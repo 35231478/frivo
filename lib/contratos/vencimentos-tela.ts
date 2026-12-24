@@ -2,13 +2,14 @@
  * Os vencimentos que o formulário do contrato mostra (como no Conta Azul: "o primeiro e os próximos vencimentos"). Usa a
  * MESMA conta da previsão (lib/financeiro/contrato-previsao): a tela só traduz os campos digitados. Regra pura.
  */
-import { MESES_POR_PERIODICIDADE, competenciasDoContrato, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { PRAZO_PADRAO_DIAS, passoCobranca, competenciasDoContrato, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 
 export interface CamposVencimento {
   /** AAAA-MM-DD */
   inicio: string | null | undefined;
   fim?: string | null;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   diaFaturamento?: unknown;
   tipoVencimento?: string | null;
   diasAposVencimento?: unknown;
@@ -16,6 +17,23 @@ export interface CamposVencimento {
   diaVencimento?: number | null;
   ajusteFinsDeSemana?: string | null;
   primeiroVencimento?: string | null;
+}
+
+/**
+ * O vencimento que o formulário abre. O contrato da planilha traz só o dia do vencimento: ele abre como dia fixo do mês. Sem
+ * isso, o campo dizia "Dia da geração" e, ao escolher o dia da geração, o vencimento da planilha se perdia sem aviso.
+ */
+export function vencimentoParaEditar(c: { diaFaturamento?: number | null; tipoVencimento?: string | null; diasAposVencimento?: number | null; diaFixoMes?: number | null; diaVencimento?: number | null }) {
+  const soDaPlanilha = !c.tipoVencimento && c.diaFaturamento == null && c.diasAposVencimento == null && c.diaFixoMes == null && c.diaVencimento != null;
+  if (soDaPlanilha) return { tipoVencimento: "DIA_FIXO_MES" as const, diaFixoMes: c.diaVencimento!, diasAposVencimento: undefined };
+  // Sem prazo gravado, o contrato que fatura no dia 1 vence 30 dias depois (diasDoPrazo): o campo mostra o que vale
+  const trinta = c.diaFaturamento === 1 && c.tipoVencimento !== "DIA_FIXO_MES" ? PRAZO_PADRAO_DIAS : undefined;
+  return { tipoVencimento: (c.tipoVencimento ?? undefined) as "DIAS_APOS_FATURAMENTO" | "DIA_FIXO_MES" | undefined, diaFixoMes: c.diaFixoMes ?? undefined, diasAposVencimento: c.diasAposVencimento ?? trinta };
+}
+
+/** Dia fixo antes do dia da geração, no mesmo mês: a cobrança já nasce vencida */
+export function vencimentoFixoAntesDaGeracao(tipo: unknown, diaFixo: unknown, diaGeracao: unknown): boolean {
+  return tipo === "DIA_FIXO_MES" && Number(diaFixo) > 0 && Number(diaGeracao) > 0 && Number(diaFixo) < Number(diaGeracao);
 }
 
 const DIA = /^(\d{4})-(\d{2})-(\d{2})/;
@@ -31,7 +49,7 @@ const numero = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number
 export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; quantidade?: number; diaCliente?: number | null; aPartirDe?: string | null }): string[] {
   const inicio = civil(c.inicio), hoje = civil(o.hoje);
   if (!inicio || !hoje) return [];
-  const passo = MESES_POR_PERIODICIDADE[c.periodicidade ?? ""] ?? 1;
+  const passo = passoCobranca(c);
   const fim = civil(c.fim);
   const conta = {
     dataInicio: inicio, primeiroVencimento: civil(c.primeiroVencimento), diaFaturamento: numero(c.diaFaturamento), diaVencimento: c.diaVencimento ?? null,

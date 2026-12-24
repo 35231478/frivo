@@ -79,7 +79,8 @@ type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 export interface FornecedorAvulsoForm { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; observacoes: string | null; perfilFornecedor: boolean;
   razaoSocial?: string | null; codigo?: string | null; rg?: string | null; dataNascimento?: Date | string | null; celular?: string | null; pais?: string | null;
   inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
-  cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null }
+  cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
+  contatos?: { id: string; nome: string; cargo: string | null; tipo: string; telefone: string | null; whatsapp: string | null; email: string | null; principal: boolean }[]; marcadores?: Marcador[] }
 interface CadastroAchado { tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
 
@@ -188,7 +189,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   });
   const perfilFornecedor = perfis.fornecedor;
   const [erroPerfis, setErroPerfis] = useState("");
-  const [marcadores, setMarcadores] = useState<Marcador[]>([]);
+  const [marcadores, setMarcadores] = useState<Marcador[]>(avulso?.marcadores ?? []);
   const soFornecedor = !initialData && !perfis.cliente;
   const podeCliente = pode("clientes", isEditing ? "editar" : "criar");
   const podeSalvar = soFornecedor ? podeFornecedor : podeCliente;
@@ -198,7 +199,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [unidadesNovas, setUnidadesNovas] = useState<UnidadeLocal[]>([]);
   const [anexosNovos, setAnexosNovos] = useState<AnexoLocal[]>([]);
-  const [contatosNovos, setContatosNovos] = useState<ContatoLocal[]>([]);
+  const [contatosNovos, setContatosNovos] = useState<ContatoLocal[]>(() => (avulso?.contatos ?? []).map(({ id, ...c }) => ({
+    _tempId: id, ...c, cargo: c.cargo ?? "", telefone: c.telefone ?? "", whatsapp: c.whatsapp ?? "", email: c.email ?? "",
+  })));
   const [razaoSocialBloqueada, setRazaoSocialBloqueada] = useState(false);
   // Autofill da consulta de CNPJ na edição: o endereço/contato da consulta viram sugestão para os
   // managers (abrem o formulário já preenchido ao clicar em "Novo"); o nonce dispara o efeito.
@@ -531,6 +534,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado,
       // No fornecedor, "nome" é o de exibição e a razão social tem a coluna dela
       ...(pj ? { nome: v.nomeFantasia, razaoSocial: v.nome } : { nome: v.nome, razaoSocial: null }),
+      contatos: contatosNovos.map(({ _tempId, ...c }) => c), marcadorIds: marcadores.map((m) => m.id),
     };
   };
   const fornecedorAoAbrir = useRef<ReturnType<typeof montarFornecedor> | null>(null);
@@ -626,7 +630,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         ) : (
           <CabecalhoCliente
             titulo={nomeExibido}
-            subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
+            subtitulo={isEditing ? subtituloDoCliente(initialData!, consulta) : []}
             voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
             sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
             itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
@@ -645,7 +649,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
 
-        <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-hidden" : undefined} data-uma-pagina={consulta ? undefined : ""}>
+        <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-clip" : undefined} data-uma-pagina={consulta ? undefined : ""}>
           {/* Abas: no celular rolam de lado (uma linha), sem quebrar em três */}
           {consulta && <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
             {ABAS.map((t) => {
@@ -757,11 +761,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               {erroPerfis && <p className="text-xs text-atrasado" role="alert" data-erro-perfis>{erroPerfis}</p>}
             </fieldset>
           </div>
-          {/* Os marcadores do cliente (a lista da OS e do orçamento): na edição gravam na hora; no cadastro novo, junto com ele */}
-          {perfis.cliente && (
-            <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
-              iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar")} onMudar={setMarcadores} />
-          )}
+          {/* Os marcadores do cadastro (a lista da OS e do orçamento), de cliente e de fornecedor: na edição do cliente gravam
+              na hora; no cadastro novo e no que é só fornecedor, junto com ele */}
+          <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
+              iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar") || podeFornecedor} onMudar={setMarcadores} />
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>
@@ -929,9 +932,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           </div>
         </SecaoCadastro>
 
-        {/* Tela única: as seções do cliente só com a etiqueta Cliente (desmarcar esconde; nada é apagado) */}
-        {perfis.cliente && (<>
-
+        {/* Os contatos valem para cliente e para fornecedor, como no Conta Azul */}
         <div id="contatos" className="scroll-mt-24" data-secao-contatos>
         <SecaoCadastro {...secao("contatos")} titulo="Contatos" icone={<Users className="w-4 h-4" />} selo={isEditing ? contatosAtivos.length : contatosNovos.length}>
           {isEditing ? (
@@ -944,6 +945,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         </SecaoCadastro>
         </div>
 
+        {/* Tela única: as seções do cliente só com a etiqueta Cliente (desmarcar esconde; nada é apagado) */}
+        {perfis.cliente && (<>
         {/* LOCAIS: os locais do cliente (unidades no banco), ligados às OS, aos equipamentos, aos contratos e ao PMOC.
             Quem pode editar o cliente adiciona, edita e inativa daqui; na consulta, a lista está na aba Geral. */}
         <SecaoCadastro {...secao("enderecos")} titulo="Locais" icone={<MapPin className="w-4 h-4" />} dica={DICA_LOCAIS}
