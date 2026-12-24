@@ -36,7 +36,7 @@ export function CampoHodometro({ valor, onChange, anterior, fotoEnviada = false,
   return (
     <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-hodometro>
       <label className="block space-y-1">
-        <span className="text-sm font-medium text-ink">Quilometragem do painel</span>
+        <span className="text-sm font-medium text-ink">Quilometragem do painel{!valor.semLeitura && <span className="text-atrasado" aria-hidden>*</span>}</span>
         <Input value={valor.texto} onChange={(e) => onChange({ ...valor, texto: e.target.value })} inputMode="numeric" autoComplete="off" maxLength={12}
           disabled={valor.semLeitura} placeholder={anterior != null ? `Anterior: ${anterior.toLocaleString("pt-BR")}` : "Ex.: 45.230"} aria-describedby={aviso ? "aviso-hodometro" : undefined} data-hodometro-km />
       </label>
