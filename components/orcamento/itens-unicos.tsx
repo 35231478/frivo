@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { PavimentosProvider, usePavimentos } from "@/components/orcamento/pavimentos";
+import { PavimentosProvider, usePavimentos, type DescontosDosPavimentos } from "@/components/orcamento/pavimentos";
 import { totalDoItem } from "@/lib/orcamentos/calculo";
 import { ItensTabela, type CadastroCatalogo, type CatalogoItem, type ItemTabela, type TabelaPrecoCliente } from "@/components/orcamento/itens-tabela";
 import { valorDaLinha, type CobrancaMateriais } from "@/lib/orcamentos/materiais";
@@ -14,7 +14,8 @@ const deProduto = (x: ItemTabela) => x.grupo === "PRODUTO";
  * materiais, só de leitura) e, a cada mudança, se separam de novo. O erro do servidor em "produtos.0" cai na linha certa.
  */
 export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, onServicos, onProdutos, catalogoServicos, catalogoProdutos, cadastros,
-  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto }: {
+  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto, descontos }: {
+  descontos?: DescontosDosPavimentos;
   titulo: string; dica?: string;
   servicos: ItemTabela[]; produtos: ItemTabela[]; pecasDerivadas: ItemTabela[];
   onServicos: (l: ItemTabela[]) => void; onProdutos: (l: ItemTabela[]) => void;
@@ -37,7 +38,7 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
   const { linhas, aoMudar, ctx } = usePavimentos(doServico, dosProdutos, valor, (l) => {
     onServicos(l.filter((x) => !deProduto(x)));
     onProdutos(l.filter((x) => deProduto(x) && !x.derivada));
-  });
+  }, descontos);
   const doServidor = new Map([...servicos.map((s, i) => [s.id, `servicos.${i}`] as const), ...[...produtos, ...pecasDerivadas].map((p, i) => [p.id, `produtos.${i}`] as const)]);
   return (
     <PavimentosProvider value={ctx}>

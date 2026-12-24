@@ -27,6 +27,7 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco } from "@/components/orcamento/totais-bloco";
+import { lerDescontosPorPavimento, repartirPorPavimento, type DescontoDoPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
@@ -50,6 +51,7 @@ import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { grupoDaLinha, linhasNaTela, temGrupos } from "@/lib/orcamentos/grupos";
+import { round2 } from "@/lib/arredondar";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
@@ -159,6 +161,8 @@ interface OrcamentoInicial extends VendaInicial {
   tipoDescontoServicos: TipoDesconto;
   descontoProdutos: number;
   tipoDescontoProdutos: TipoDesconto;
+  /** Desconto por pavimento, como está gravado (lib/orcamentos/desconto-pavimento) */
+  descontosPavimento?: unknown;
   /** Alíquota de ISS congelada neste orçamento */
   issAliquota: number;
   servicos: ItemTabela[];
@@ -317,7 +321,7 @@ interface DadosDoRascunho {
   escolhaCliente: string; nomeEscolhido: string | null; descricao: string; prazoExecucao: string; formaPagamento: string; observacao: string;
   garantiaServico: string; garantiaPecas: string; naoIncluso: string; normas: string[]; unidadeId: string; contatoClienteId: string;
   validadeEm: string; frete: number; issAliquota: number; atualizarIss: boolean; servicos: ItemTabela[]; produtos: ItemTabela[]; ordensIds: string[];
-  motivoPrecoTabela: string; desconto: Desconto | null; querDetalhar: boolean; tipoPedido: TipoItemSimples; venda: VendaGuardada;
+  motivoPrecoTabela: string; desconto: Desconto | null; descontosPavimento?: DescontoDoPavimento[]; querDetalhar: boolean; tipoPedido: TipoItemSimples; venda: VendaGuardada;
 }
 interface GuardadoNoAparelho { chave: string | null; rascunho: Rascunho<DadosDoRascunho> | null; descartar: () => void }
 
@@ -631,7 +635,7 @@ function Formulario({
   const pedirMotivo = precosDeTabelaAlterados.length > 0 || servidorPediuMotivo;
   const itensDoCalculo = useMemo(() => ({
     // Serviço com materiais: base + ajuste dos inclusos (ou o manual) — lib/orcamentos/materiais.ts
-    servicos: servicos.filter((s) => s.descricao.trim()).map((s) => (s.materiais?.length ? { quantidade: s.quantidade, valorUnitario: valorDaLinha(s, regraMateriais).valorUnitario, valorTotal: valorDaLinha(s, regraMateriais).valorTotal } : s)),
+    servicos: servicos.filter((s) => s.descricao.trim()).map((s) => (s.materiais?.length ? { quantidade: s.quantidade, valorUnitario: valorDaLinha(s, regraMateriais).valorUnitario, valorTotal: valorDaLinha(s, regraMateriais).valorTotal, pavimento: s.pavimento } : s)),
     produtos: [...produtos.filter((p) => p.descricao.trim()), ...pecasDerivadas],
   }), [servicos, produtos, pecasDerivadas, regraMateriais]);
   const { subtotalServicos, subtotalProdutos } = useMemo(() => calcularOrcamento(itensDoCalculo), [itensDoCalculo]);
@@ -641,8 +645,16 @@ function Formulario({
     descontoServicos: Number(inicial?.descontoServicos ?? 0), tipoDescontoServicos: inicial?.tipoDescontoServicos ?? "VALOR" as TipoDesconto,
     descontoProdutos: Number(inicial?.descontoProdutos ?? 0), tipoDescontoProdutos: inicial?.tipoDescontoProdutos ?? "VALOR" as TipoDesconto,
   });
-  const [desconto, setDesconto] = useState<Desconto | null>(() => r ? r.desconto : descontoUnicoDe(descontoGravado, subtotalServicos, subtotalProdutos));
-  const descontos = desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
+  const [desconto, setDesconto] = useState<Desconto | null>(() => r ? r.desconto : lerDescontosPorPavimento(inicial?.descontosPavimento)?.geral ?? descontoUnicoDe(descontoGravado, subtotalServicos, subtotalProdutos));
+  // Opcional: o desconto de cada pavimento. O da venda passa a valer sobre o que sobra
+  const [descontosPavimento, setDescontosPavimento] = useState<DescontoDoPavimento[]>(() => (r ? r.descontosPavimento : lerDescontosPorPavimento(inicial?.descontosPavimento)?.pavimentos) ?? []);
+  const comPavimento = useMemo(() => repartirPorPavimento({ pavimentos: descontosPavimento, geral: desconto ?? { valor: 0, tipo: "VALOR" } }, itensDoCalculo.servicos, itensDoCalculo.produtos), [descontosPavimento, desconto, itensDoCalculo]);
+  const descontos = comPavimento.gravar ? comPavimento.colunas : desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
+  const descontosDosPavimentos = useMemo(() => ({ lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
+    setDescontosPavimento(l);
+    // Registro antigo com um desconto em cada lista: ao usar o do pavimento, os dois viram um só, com a mesma soma
+    if (!desconto) setDesconto({ valor: round2(calcularOrcamento({ ...itensDoCalculo, ...descontoGravado }).descontoTotal), tipo: "VALOR" });
+  } }), [descontosPavimento, comPavimento, desconto, itensDoCalculo, descontoGravado]);
   // O frete é da venda de produto; já digitado, continua à vista mesmo sem produto na lista
   const comFrete = !embutido && tipo !== "PROPOSTA_CONTRATO" && (frete > 0 || produtos.length > 0 || pecasDerivadas.length > 0);
   const despesasDoTotal = (inicial?.outrasDespesas ?? 0) + (embutido ? Number(inicial?.frete ?? 0) : comFrete ? frete : 0);
@@ -729,7 +741,7 @@ function Formulario({
     dados: {
       modoVenda, tipo, parcelas, enviarAoSalvar, proposta, nome, escolhaCliente, nomeEscolhido, descricao, prazoExecucao, formaPagamento, observacao,
       garantiaServico, garantiaPecas, naoIncluso, normas, unidadeId, contatoClienteId, validadeEm, frete, issAliquota, atualizarIss, servicos, produtos,
-      ordensIds, motivoPrecoTabela, desconto, querDetalhar, tipoPedido, venda: venda.paraGuardar,
+      ordensIds, motivoPrecoTabela, desconto, descontosPavimento, querDetalhar, tipoPedido, venda: venda.paraGuardar,
     },
   });
 
@@ -888,6 +900,7 @@ function Formulario({
       ...(embutido ? {} : corpoDaVenda(venda, modoVenda)),
       ...(mode === "novo" && !embutido && venda.vendedorId && venda.vendedorId !== dadosVenda?.vendedorId ? { vendedorId: venda.vendedorId } : {}),
       ...descontos,
+      ...(comPavimento.gravar && { descontosPavimento: comPavimento.gravar }),
       ...(embutido || tipo === "PROPOSTA_CONTRATO" ? {} : { frete: comFrete ? frete : 0 }),
       atualizarIss,
       servicos: servPayload,
@@ -1016,6 +1029,7 @@ function Formulario({
       rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
       desconto={desconto}
       onDesconto={setDesconto}
+      descontoPavimentos={round2(comPavimento.partes.reduce((s, p) => s + p.valor, 0))}
       frete={comFrete ? { valor: frete, onChange: setFrete } : undefined}
       issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
       onUsarIssEmpresa={() => { setIssAliquota(issHoje.aliquota); setAtualizarIss(true); }}
@@ -1346,6 +1360,7 @@ function Formulario({
           tabelaDoClienteId={tabelaDoClienteId}
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
+          descontos={descontosDosPavimentos}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}

@@ -809,6 +809,11 @@ export const orcamentoSchema = z.object({
   tipoDescontoServicos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
   descontoProdutos: descontoGrupo,
   tipoDescontoProdutos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
+  /** Desconto por pavimento (lib/orcamentos/desconto-pavimento): com ele, o servidor refaz os dois acima */
+  descontosPavimento: z.object({
+    pavimentos: z.array(z.object({ pavimento: z.string().max(200), valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) })).max(200),
+    geral: z.object({ valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) }),
+  }).optional().nullable(),
   /** Na edição: trocar a alíquota de ISS congelada no orçamento pela atual da empresa */
   atualizarIss: z.boolean().default(false),
   servicos: z.array(orcamentoItemSchema).default([]),

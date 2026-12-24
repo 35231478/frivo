@@ -57,7 +57,10 @@ export function agruparItens<T extends DoGrupo>(itens: readonly T[], valor: (ite
 }
 
 /** O título de um pavimento ou de um ambiente, com o subtotal dele */
-export interface Faixa { nivel: "pavimento" | "ambiente"; pavimento: string | null; ambiente: string | null; nome: string; subtotal: number }
+export interface Faixa { nivel: "pavimento" | "ambiente"; pavimento: string | null; ambiente: string | null; nome: string; subtotal: number;
+  /** O desconto do pavimento, em R$ (lib/orcamentos/desconto-pavimento) */
+  desconto?: number;
+}
 
 /** As linhas na ordem dos grupos, cada uma com os títulos que vêm antes dela. Sem pavimento nenhum: como vieram, sem título */
 export function linhasComFaixas<T extends DoGrupo>(itens: readonly T[], valor: (item: T) => number): { item: T; faixas: Faixa[] }[] {
