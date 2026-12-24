@@ -6,6 +6,7 @@
 import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { contratosNaCompetencia } from "@/lib/contratos/troca-repeticao-server";
 import { valoresDaCompetencia } from "@/lib/contratos/valor-parcela-server";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -120,9 +121,12 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     });
   };
 
+  // Trocou a repetição no meio da vigência: vale como ele cobra neste mês (lib/contratos/troca-repeticao)
+  const noMes = new Map((await contratosNaCompetencia(prisma, contratos, ano, mes)).map((c) => [c.id, c]));
   for (const c of contratos) {
-    const cobra = contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c));
-    linhaDe(c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : SEM_COBRANCA);
+    const ct = noMes.get(c.id);
+    const cobra = !!ct && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct));
+    linhaDe(ct ?? c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : SEM_COBRANCA);
   }
   // Execuções de contratos que deixaram de ser automáticos (ou de estar ativos) continuam visíveis
   for (const e of execucoes) if (!vistos.has(e.contratoId)) linhaDe(e.contrato, null);
@@ -153,11 +157,12 @@ export type ContratoManualDoMes = {
 };
 
 export async function contratosManuaisDoMes(empresaId: string, ano: number, mes: number): Promise<ContratoManualDoMes[]> {
-  const contratos = (await prisma.contrato.findMany({
+  const manuais = await prisma.contrato.findMany({
     where: { empresaId, status: "ATIVO", faturamentoAutomatico: false },
     select: { id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     orderBy: { numero: "asc" },
-  })).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
+  });
+  const contratos = (await contratosNaCompetencia(prisma, manuais, ano, mes)).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   if (!contratos.length) return [];
   const ids = contratos.map((c) => c.id);
   const viva = { status: { not: "CANCELADA" as const } };

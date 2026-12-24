@@ -22,7 +22,8 @@ import { campoTravadoMudou } from "@/lib/contratos/edicao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import { diferencas } from "@/lib/auditoria/trilha";
-import { repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
+import { textoDaTroca } from "@/lib/contratos/troca-repeticao";
+import { passoCobranca, repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 type Params = { params: Promise<{ id: string }> };
@@ -241,7 +242,12 @@ async function editar(req: NextRequest, { params }: Params) {
   if (contratoGeraFinanceiro(atualizado.status)) {
     // As previsões abertas acompanham o contrato (valor, vencimento, vigência) e depois
     // nascem os meses que entraram na vigência (idempotente).
-    await sincronizarPrevisoesDoContrato(id, existente, session.user!.id).catch((e) => console.error("[contrato] sincronizar previsões", id, e));
+    const sinc = await sincronizarPrevisoesDoContrato(id, existente, session.user!.id).catch((e) => console.error("[contrato] sincronizar previsões", id, e));
+    // Trocou a repetição no meio de um período já cobrado: o Histórico diz o que aconteceu com os meses do meio
+    const daTroca = sinc && passoCobranca(existente) !== passoCobranca(atualizado) ? textoDaTroca(sinc.troca.cobertos, sinc.troca.avulsos) : null;
+    if (daTroca) {
+      await prisma.contratoHistoricoStatus.create({ data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: `Cobranças: ${daTroca}`, usuarioId: session.user!.id } });
+    }
     await gerarPrevisaoContratoContasReceber(id, session.user!.id).catch(() => 0);
     // O contrato NÃO gera OS periódica: ela vem do plano de manutenção (PMOC), ligado a este contrato
   } else {

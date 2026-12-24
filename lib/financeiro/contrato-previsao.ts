@@ -99,7 +99,7 @@ export function textoFrequencia(passo: number): string {
   return `a cada ${passo} meses`;
 }
 
-const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** Soma meses a uma competência (mes 1–12) */
 export function somarMeses(ano: number, mes: number, n: number): { ano: number; mes: number } {
   const t = ano * 12 + (mes - 1) + n;
@@ -289,6 +289,7 @@ export function descricaoItemContrato(c: Repeticao & { numero: string; nfseRefer
   return `Contrato ${c.numero} — ${passo <= 1 ? "mensalidade" : "cobrança"} Ref. ${rotuloReferencia(ano, mes, passo, c.nfseReferencia)}`;
 }
 export const motivoForaDoPeriodo = (numero: string, passo: number) => `Contrato ${numero} cobra ${textoFrequencia(passo)}: esta competência não tem cobrança`;
+export const motivoJaCoberto = (numero: string) => `Contrato ${numero}: este mês já está numa cobrança feita`;
 export const detalheCancelamento = (motivo: string) => `${PREFIXO_EVENTO_CONTRATO}${motivo}. A previsão sai do Contas a Receber.`;
 export const detalheReaberta = (numero: string) => `${PREFIXO_EVENTO_CONTRATO}contrato ${numero} vale de novo nesta competência. A previsão volta.`;
 
@@ -319,6 +320,8 @@ export function planoSincronizacao(
   hoje: { ano: number; mes: number },
   diaCliente?: number | null,
   reajuste?: { desde: { ano: number; mes: number }; valorAnterior: number },
+  /** Trocou a repetição (lib/contratos/troca-repeticao): os meses já cobertos por uma cobrança feita e as avulsas que ficam */
+  troca?: { cobertos: ReadonlySet<number>; avulsos: ReadonlySet<number> },
 ): PlanoSincronizacao {
   const plano: PlanoSincronizacao = { atualizar: [], cancelar: [], preservadas: 0 };
   const valor = valorMensalDe(contrato);
@@ -330,6 +333,10 @@ export function planoSincronizacao(
       continue;
     }
     const passo = passoCobranca(contrato);
+    const indice = p.refAno * 12 + p.refMes - 1;
+    // A avulsa fica com o valor e o vencimento de antes: é a cobrança do ritmo antigo
+    if (troca?.avulsos.has(indice)) continue;
+    if (troca?.cobertos.has(indice)) { plano.cancelar.push({ id: p.id, motivo: motivoJaCoberto(contrato.numero) }); continue; }
     if (!contratoCobraNaCompetencia(contrato.dataInicio, contrato.dataFim, p.refAno, p.refMes, passo)) {
       plano.cancelar.push({ id: p.id, motivo: motivoForaDoPeriodo(contrato.numero, passo) });
       continue;
