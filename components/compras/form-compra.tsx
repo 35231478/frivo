@@ -72,11 +72,13 @@ const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5
 const TITULO = "text-base font-semibold text-ink";
 const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData(d) };
 
-export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFinanceiro, podeLancar }: {
+export function FormCompra({ pedido, modelo, inicial, movimentoInicial = "PEDIDO", temFinanceiro, podeLancar }: {
   /** Editando esta compra; sem ela, uma nova */
   pedido?: PedidoTela;
   /** Duplicar: a compra nova começa com os dados desta */
   modelo?: PedidoTela;
+  /** A nota importada em PDF: o fornecedor, a data e o número já preenchidos */
+  inicial?: { fornecedorId: string; codigoReferencia: string; dataCompra: string };
   movimentoInicial?: "COTACAO" | "PEDIDO" | "COMPRA";
   /** Módulo Financeiro ligado: sem ele, não há categoria nem pagamento */
   temFinanceiro: boolean;
@@ -100,12 +102,12 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
   const [tipo, setTipo] = useState<TipoCompra>(c?.tipoCompra ?? "PRODUTO");
   // A cópia de uma compra começa como Pedido: a mercadoria nova ainda não chegou
   const [movimento, setMovimento] = useState<MovimentoTela>(pedido ? c!.movimento : modelo ? (c?.movimento === "COTACAO" ? "COTACAO" : "PEDIDO") : movimentoInicial);
-  const [fornecedorId, setFornecedorId] = useState(de?.fornecedor?.id ?? "");
+  const [fornecedorId, setFornecedorId] = useState(de?.fornecedor?.id ?? inicial?.fornecedorId ?? "");
   const [prazo, setPrazo] = useState(pedido?.prazoNecessario ?? "");
-  const [dataCompra, setDataCompra] = useState(pedido ? c?.dataCompra ?? pedido.criadoEm.slice(0, 10) : hoje);
+  const [dataCompra, setDataCompra] = useState(pedido ? c?.dataCompra ?? pedido.criadoEm.slice(0, 10) : inicial?.dataCompra || hoje);
   const [recebidoEm, setRecebidoEm] = useState(c?.recebidaEm && editando ? c.recebidaEm.data : hoje);
   const [recebidoHora, setRecebidoHora] = useState(() => (c?.recebidaEm && editando ? c.recebidaEm.hora : horaBR(new Date())));
-  const [codigo, setCodigo] = useState(editando ? c?.codigoReferencia ?? "" : "");
+  const [codigo, setCodigo] = useState(editando ? c?.codigoReferencia ?? "" : inicial?.codigoReferencia ?? "");
   const [centro, setCentro] = useState(c?.centroCusto?.id ?? "");
   const [categoria, setCategoria] = useState(c?.categoria?.id ?? "");
   const [itens, setItens] = useState<ItemForm[]>(() => (de?.itens.length ? de.itens.map((i) => doPedido(i, !editando)) : [novoItem()]));
@@ -138,6 +140,11 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
 
   useEffect(() => {
     fetch("/api/compras/compradores").then((r) => r.json()).then((d) => setCompradores(Array.isArray(d) ? d : [])).catch(() => setCompradores([]));
+  }, []);
+
+  useEffect(() => {
+    if (inicial?.fornecedorId) escolherFornecedor(inicial.fornecedorId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, []);
 
   // A categoria e o centro do fornecedor entram sozinhos só no que ainda está vazio
