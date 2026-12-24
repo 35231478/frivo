@@ -1,6 +1,7 @@
 "use client";
 
-import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { ItemExcluirRegistro, usePodeExcluir } from "@/components/exclusao/excluir-registro";
+import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -20,7 +21,7 @@ import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garan
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
   ChevronLeft, ChevronRight, ClipboardPlus, CalendarCheck, CalendarClock, Hash, ShieldCheck,
-  Cpu, MapPin, StickyNote, PencilLine, LayoutDashboard, Paperclip, X, ListChecks,
+  Cpu, MapPin, StickyNote, PencilLine, LayoutDashboard, Paperclip, X, ListChecks, MoreHorizontal,
 } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { AnexosEquipamento } from "@/components/equipamentos/anexos-equipamento";
@@ -124,6 +125,8 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   // Quem só cria equipamentos também precisa gerar o QR depois (não tem acesso à edição)
   const podeGerarQr = temQr && (podeEditar || pode("equipamentos", "criar"));
   const podeAbrirOs = pode("ordens", "criar");
+  const podeExcluir = usePodeExcluir("equipamento");
+  const podeTirar = podeExcluir || (e.ativo && pode("equipamentos", "excluir"));
   const podeEtiqueta = temQr && pode("qrcodes", "visualizar");
   // EQP-01: um botão só ("QR Code") para ver, imprimir, baixar, gerar, vincular e desvincular
   const podeQr = { podeVincular: podeGerarQr, podeDesvincular: temQr && podeEditar, podeImprimir: podeEtiqueta };
@@ -197,10 +200,22 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 {aba !== "dados" && <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />}
               </div>
             </div>
+            {/* O que tira o equipamento do uso fica no menu, ao lado do fechar: a linha dos botões cabe em 390 */}
+            {podeTirar && (
+              <MenuAcoes rotulo="Mais opções" largura="min-w-44" dadosGatilho={{ "data-opcoes-equipamento": "" }} gatilho={<MoreHorizontal className="w-5 h-5" aria-hidden />}
+                classeGatilho="shrink-0 inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+                {(fechar) => (
+                  <>
+                    {e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo variante="item" fechar={fechar} />}
+                    <ItemExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} voltarPara="/equipamentos" fechar={fechar} />
+                  </>
+                )}
+              </MenuAcoes>
+            )}
             {/* No painel sobre a lista (como no Field): o X volta à lista, como o Esc */}
             {painel && (
               <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-equipamento
-                className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+                className="shrink-0 inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
                 <X className="w-5 h-5" aria-hidden />
               </button>
             )}
@@ -227,8 +242,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 <Pencil className="w-4 h-4" /> Editar
               </Link>
             )}
-            <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
-            <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
+            {!e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={false} variante="botao" />}
           </div>
         </div>
 
