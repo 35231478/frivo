@@ -4,15 +4,15 @@
 ## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 15 novas da OS do começo ao fim)
 
 - **168 linhas** na lista de diferenças do Field.
-- **119 corrigidas, já no master**, e mais 12 em PR.
-- **5 por corrigir**: 158, 159, 161, 164, 167.
+- **119 corrigidas, já no master**, e mais 17 em PR.
+- **Nenhuma por corrigir.**
 - As outras 32 ficam como estão: 31 por decisão do Edione ou regra já adotada (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
 
 | Situação | Linhas |
 |---|---:|
 | Corrigidas, já no master | 119 |
-| Corrigidas, em PR esperando aprovação | 12 |
-| Falta corrigir | 5 |
+| Corrigidas, em PR esperando aprovação | 17 |
+| Falta corrigir | 0 |
 | Ficam diferentes, por decisão ou regra já adotada | 31 |
 | Fora, com o motivo na linha | 1 |
 | **Total** | **168** |

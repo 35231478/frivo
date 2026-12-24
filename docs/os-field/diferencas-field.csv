@@ -156,14 +156,14 @@
 155,Nova OS,Nova atividade,Botão no alto da coluna Atividades,Botão embaixo de todas as atividades,detalhe,em PR: #1649
 156,Nova OS,Janela,"Painel lateral, com o menu e a lista à vista","Tela cheia, como o Novo orçamento e a Nova venda",detalhe,"fica: tela cheia é o padrão dos formulários do Frivo, como no Conta Azul"
 157,Nova OS,Responsável da atividade,Pode ficar para depois,Equipe ou colaborador é obrigatório ao criar,incomoda,fica: regra atual do Frivo; decisão de negócio anotada para o Edione
-158,Nova OS,Acordo de atendimento,Escolhe ao criar,Só na OS aberta,incomoda,corrigir
-159,Nova OS,Escolha da equipe,Uma frase curta e o botão,Duas frases sobre competência e um campo a mais embaixo de quem foi escolhido,detalhe,corrigir: o mesmo campo serve à Agenda; mudar sem mexer nela
+158,Nova OS,Acordo de atendimento,Escolhe ao criar,Só na OS aberta,incomoda,em PR: #1704
+159,Nova OS,Escolha da equipe,Uma frase curta e o botão,Duas frases sobre competência e um campo a mais embaixo de quem foi escolhido,detalhe,em PR: #1704
 160,Nova OS,Alto da coluna Atividades,As atividades começam no alto,O aviso de serviço anterior em garantia vem antes das atividades,detalhe,"fica: a garantia precisa ser vista antes de escolher quem executa (lote da garantia, aprovado)"
-161,"OS aberta, Geral",Alto da coluna Atividades,As atividades começam no alto,"Planejar visitas e Linha do tempo das atividades vêm antes, na OS com vários equipamentos ou visitas",incomoda,corrigir
+161,"OS aberta, Geral",Alto da coluna Atividades,As atividades começam no alto,"Planejar visitas e Linha do tempo das atividades vêm antes, na OS com vários equipamentos ou visitas",incomoda,em PR: #1701
 162,Editar atividade,Descrição da conclusão,Traz o que o técnico escreveu ao concluir,Vinha vazia; o texto do técnico só aparecia em Ver o atendimento,muda o trabalho,em PR: #1647
 163,"OS aberta, Geral",Cartão da atividade,Sem etiqueta de formulário no cartão,"""Formulário respondido"" aparecia mesmo com 0 formulários; era o texto do técnico",incomoda,em PR: #1647
-164,"Mapa, 390",Botões do alto,Falta print do celular,Cinco botões soltos em três linhas empurram o mapa para baixo,incomoda,corrigir
+164,"Mapa, 390",Botões do alto,Falta print do celular,Cinco botões soltos em três linhas empurram o mapa para baixo,incomoda,em PR: #1702
 165,OS aberta,Aviso de garantia,Não tem,"A faixa continuava em todas as abas depois de faturar, com o botão travado",incomoda,em PR: #1647
 166,"OS aberta, Cobrança",Fatura,Não tem a aba,"A mesma fatura aparecia duas vezes, com duas situações: Pedido recebido e A emitir",incomoda,em PR: #1647
-167,"Relatório do cliente, 390",Botões do alto,Falta print do celular,"Idioma, Imprimir, E-mail e WhatsApp ocupam três linhas antes do relatório",detalhe,corrigir
+167,"Relatório do cliente, 390",Botões do alto,Falta print do celular,"Idioma, Imprimir, E-mail e WhatsApp ocupam três linhas antes do relatório",detalhe,em PR: #1703
 168,Nova OS,Identificador,Campo travado com a palavra Automático,Não mostra; o número aparece ao criar,detalhe,"fica: o campo não aceita nada, só ocuparia espaço"
