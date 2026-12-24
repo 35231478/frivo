@@ -76,6 +76,20 @@ describe("lançar a folha no financeiro", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("D-42: demitido no mês vem desmarcado, com o motivo na linha; a guia diz que tem demitido; marcar à mão lança", async () => {
+    const dados = tela();
+    dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [{ ...pessoa("Davi", 2000), horasExtras: 200, custoTotal: 2360, demitido: true }, pessoa("Caio", 3000)] });
+    await montar(dados);
+    expect(["SALARIO:Davi", "SALARIO:Caio", "FGTS"].map((c) => linha(c).dataset.marcada)).toEqual(["0", "1", "1"]);
+    expect(linha("SALARIO:Davi").querySelector("[data-demitido-no-mes]")!.textContent).toBe("demitido neste mês. O acerto é pago na rescisão.");
+    expect(linha("SALARIO:Davi").textContent).toContain("horas extras");
+    expect(linha("SALARIO:Caio").querySelector("[data-demitido-no-mes]")).toBeNull();
+    expect(linha("FGTS").textContent).toContain("2 colaboradores · 1 demitido neste mês");
+    expect(total("lancar")).toBe("R$ 3.400,00");
+    await clicar('[data-conta-folha="SALARIO:Davi"] input');
+    expect(total("lancar")).toBe("R$ 5.600,00");
+  });
+
   it("editar muda a linha e o total, e o valor editado é o que vai", async () => {
     await montar(tela());
     await clicar('[data-conta-folha="SALARIO:Caio"] [data-editar]');

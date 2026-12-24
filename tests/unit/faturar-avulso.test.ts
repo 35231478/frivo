@@ -94,9 +94,9 @@ describe("faturaDoOrcamento (como o cliente aprovou)", () => {
     const soma = Math.round(f.linhas.reduce((s, l) => s + l.valorTotal, 0) * 100);
     expect(soma).toBe(Math.round(f.valorTotal * 100));
     expect(Math.round(f.valorTotal * 100) - Math.round(f.descontoValor * 100)).toBe(Math.round(f.valorLiquido * 100));
-    // Serviço com ISS embutido (5%): sai mais caro que o preço interno
-    expect(f.linhas[1].valorTotal).toBeGreaterThan(600);
-    expect(f.linhas[2].valorTotal).toBe(150);
+    // O preço aprovado: 600 − 10% + 5% de ISS = 567; a peça de 150 com os R$ 20 do grupo = 130; nada de desconto solto
+    expect(f.linhas.map((l) => l.valorTotal)).toEqual([94.49, 567, 130]);
+    expect(f.descontoValor).toBe(0);
   });
   it("sem ISS e sem desconto: os itens como estão; orçamento vazio → nada", () => {
     const f = faturaDoOrcamento({ ...base, issAliquota: 0, descontoServicos: 0, descontoProdutos: 0 });
