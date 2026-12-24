@@ -1043,8 +1043,9 @@ async function osCanceladasPeloContrato(contratoId: string, agora: Date) {
  * e quantas canceladas pelo contrato ficam como estão porque a data já passou.
  */
 export async function impactoVoltaDoContrato(contratoId: string, agora = new Date()) {
-  const [voltam, passadas] = await Promise.all([
+  const [voltam, cobrancas, passadas] = await Promise.all([
     osCanceladasPeloContrato(contratoId, agora),
+    cobrancasDeAntesDoCancelamento(contratoId, agora),
     prisma.ordemServico.count({
       where: {
         contratoId, status: "CANCELADA", medicaoItens: { none: {} },
@@ -1053,7 +1054,46 @@ export async function impactoVoltaDoContrato(contratoId: string, agora = new Dat
       },
     }),
   ]);
-  return { osVoltam: voltam.map((o) => o.numero), osPassadas: passadas };
+  return { osVoltam: voltam.map((o) => o.numero), osPassadas: passadas, cobrancasVoltam: cobrancas.length, valorCobrancas: cobrancas.reduce((s, c) => s + Number(c.valor), 0) };
+}
+
+/**
+ * O contrato cancelado por engano e ativado de novo: as cobranças que o cancelamento tirou do mês dele e dos meses de
+ * antes, ainda não faturadas. O serviço foi prestado: suspenso ou encerrado, elas teriam ficado (previsoesQueSaemDoContrato).
+ * As do mês corrente em diante voltam por `gerarPrevisaoContratoContasReceber`; as do tempo em que ele esteve cancelado, não.
+ */
+async function cobrancasDeAntesDoCancelamento(contratoId: string, agora: Date) {
+  const saida = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId }, orderBy: { createdAt: "desc" }, select: { statusNovo: true } });
+  if (saida?.statusNovo !== "CANCELADO") return [];
+  const hoje = partesBR(agora);
+  const contas = await prisma.contaReceber.findMany({
+    where: { contratoId, status: "CANCELADO", medicaoId: null, lancamentoId: null, excluidaEm: null, refAno: { not: null }, refMes: { not: null }, canceladaEm: { not: null } },
+    select: { id: true, empresaId: true, valor: true, refAno: true, refMes: true, canceladaEm: true }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
+  });
+  // Só as que saíram no último cancelamento (saem todas juntas), não as de um cancelamento antigo
+  const ultima = Math.max(0, ...contas.map((c) => c.canceladaEm!.getTime()));
+  const n = (ano: number, mes: number) => ano * 12 + mes;
+  const voltam: typeof contas = [];
+  for (const c of contas) {
+    if (ultima - c.canceladaEm!.getTime() > 10 * 60_000) continue;
+    const ref = n(c.refAno!, c.refMes!), corte = partesBR(c.canceladaEm!);
+    if (ref <= n(corte.ano, corte.mes + 1) && ref < n(hoje.ano, hoje.mes + 1) && await canceladaPeloContrato(c)) voltam.push(c);
+  }
+  const fechadas = voltam.length ? await mesFechadoDasContas(voltam[0].empresaId, "receber", voltam.map((c) => c.id)) : new Map<string, string>();
+  return voltam.filter((c) => !fechadas.has(c.id));
+}
+
+/** Devolve a Previsto as cobranças de `cobrancasDeAntesDoCancelamento` (chamar ANTES de gravar a volta no histórico). O mês fechado fica como está */
+export async function devolverCobrancasDoCancelamento(contratoId: string, numero: string, usuarioId?: string | null, agora = new Date()): Promise<number> {
+  let voltaram = 0;
+  for (const c of await cobrancasDeAntesDoCancelamento(contratoId, agora)) {
+    voltaram += await prisma.$transaction((tx) => comMesAberto(tx, c.empresaId, { receber: { id: c.id } }, async () => {
+      const r = await tx.contaReceber.updateMany({ where: { id: c.id, status: "CANCELADO", medicaoId: null }, data: { status: "PREVISTO", canceladaEm: null, motivoCancelamento: null } });
+      if (r.count) await tx.contaReceberEvento.create({ data: { empresaId: c.empresaId, contaReceberId: c.id, tipo: "REABERTA", detalhe: detalheReaberta(numero), usuarioId: usuarioId ?? null } });
+      return r.count;
+    })).catch(() => 0);
+  }
+  return voltaram;
 }
 
 /**

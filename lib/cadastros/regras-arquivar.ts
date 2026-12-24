@@ -298,6 +298,9 @@ export interface VoltaContrato {
   osVoltam: string[];
   /** canceladas pela saída cuja data já passou: ficam canceladas */
   osPassadas: number;
+  /** cobranças ainda não faturadas, até o mês do cancelamento, que ele tirou */
+  cobrancasVoltam?: number;
+  valorCobrancas?: number;
 }
 
 /** O que acontece ao voltar para Ativo (lib/financeiro-server › reabrirOsDoContrato), dito antes. */
@@ -312,6 +315,11 @@ export function avisosVoltaContrato(v: VoltaContrato): string[] {
     const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
     const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
     a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
+  }
+  if (v.cobrancasVoltam) {
+    const um = v.cobrancasVoltam === 1, qtd = pl(v.cobrancasVoltam, "cobrança", "cobranças"), valor = formatarMoeda(v.valorCobrancas ?? 0);
+    const voltam = um ? "Volta" : "Voltam", saem = um ? "sai" : "saem";
+    a.push(`${voltam} ${qtd} de antes do cancelamento (${valor}): ${saem} no Faturar o mês.`);
   }
   return a;
 }
