@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Barcode, CheckCircle2, FileText, Package, Tag, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Barcode, CheckCircle2, FileText, Package, Tag, Undo2, Wallet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
@@ -19,6 +19,8 @@ import { COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { ConciliacaoNota, type ItemConciliacao } from "@/components/compras/conciliacao-nota";
 import type { FinanceiroNota } from "@/components/compras/financeiro-nota";
 import { PedidoDaNota, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
+import { DevolverNota } from "@/components/compras/devolver-nota";
+import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
@@ -29,7 +31,7 @@ import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
-const AJUDA = "Ligue cada item da nota a um produto do cadastro e lance: a nota vira entrada no estoque e conta a pagar. Depois de lançada, ela não se apaga; corrija pela conta a pagar ou por um ajuste de estoque.";
+const AJUDA = "Ligue cada item da nota a um produto do cadastro e lance: a nota vira entrada no estoque e conta a pagar. Depois de lançada, ela não se apaga; para corrigir, use Devolver ao fornecedor.";
 
 const diaBr = (d: Date) => formatarData(d); // dia de Brasília
 /** "19/10/2026 às 22:15" no horário de Brasília (o mesmo do aviso de nota repetida) */
@@ -69,6 +71,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const ligaObra = verObras && (gerencia || compras);
   // Os pedidos ligados item a item (o cartão Pedido de compra da nota lançada)
   const vinculos = lancada ? await vinculosDaNota(u.empresaId, nota.id) : [];
+  const devolucao = lancada ? (await devolucoesDasNotas(u.empresaId, [nota])).get(nota.id) : undefined;
 
   return (
     <div className="space-y-5">
@@ -90,6 +93,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
             <p className="text-xl font-bold tabular-nums text-ink">{formatarMoeda(Number(nota.valorTotal))}</p>
             <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[nota.status])} data-status-nota={nota.status}>{LABEL_STATUS_NOTA[nota.status]}</span>
             {/* Importada por engano: descarta (a lançada segue pelo estorno) */}
+            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} /></div>}
             {!lancada && gerencia && <div><DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} /></div>}
           </div>
         </div>
@@ -106,7 +110,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
       )}
 
       {lancada ? (
-        <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
+        <Resultado nota={nota} devolvido={devolucao?.devolvido ?? 0} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
@@ -258,7 +262,7 @@ async function avisosDeCusto(empresaId: string, nota: Nota) {
  * O pedido da nota só ganha a linha no cartão quando NÃO está no cartão Pedido de compra (o vinculado item a item já
  * aparece lá, com o link): sobra o pedido escolhido que não casou com nenhum item.
  */
-function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vinculos, pedido }: { nota: Nota; financeiroLigado: boolean; veContasPagar: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
+function Resultado({ nota, devolvido, financeiroLigado, veContasPagar, movs, avisos, vinculos, pedido }: { nota: Nota; devolvido: number; financeiroLigado: boolean; veContasPagar: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
   const convertidos = nota.itens.filter((i) => i.produto && (Number(i.fatorConversao) !== 1 || !mesmaUnidade(i.unidade, i.produto.unidade)));
   // fiscal da nota ≠ cadastro (o vazio já foi preenchido no lançamento; o que sobra é diferença — ficou o do cadastro)
   const divergenciasFiscais = nota.itens.flatMap((i) => {
@@ -268,15 +272,21 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
     return pares.flatMap(([rotulo, daNota, doCadastro]) => (daNota && doCadastro && daNota.trim() !== doCadastro.trim()
       ? [`${p.nome}: ${rotulo} do cadastro (${doCadastro}) é diferente da nota (${daNota}) — mantido o do cadastro.`] : []));
   });
-  const totalContas = nota.contasPagar.reduce((t, c) => t + Number(c.valorTotal), 0);
+  const totalContas = nota.contasPagar.reduce((t, c) => t + (c.status === "CANCELADO" ? 0 : Number(c.valorTotal)), 0);
+  const entradas = movs.filter((m) => Number(m.quantidade) > 0).length;
   const comPreco = nota.itens.filter((i) => i.produto && precoRascunho(i));
   const pedidoNoCartao = !!nota.pedidoCompra && vinculos.some((v) => v.pedidoId === nota.pedidoCompra!.id);
   const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <Link href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</Link>.</p>;
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">
-        <CheckCircle2 className="w-4 h-4" /> Nota lançada: {movs.length === 1 ? "1 entrada" : `${movs.length} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.
+        <CheckCircle2 className="w-4 h-4" /> Nota lançada: {entradas === 1 ? "1 entrada" : `${entradas} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.
       </p>
+      {devolvido > 0 && (
+        <p className="flex items-center gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-devolvido-nota={devolvido}>
+          <Undo2 className="w-4 h-4 shrink-0" aria-hidden /> Devolvido ao fornecedor: {formatarMoeda(devolvido)}
+        </p>
+      )}
       {convertidos.length > 0 && (
         <div className="text-xs text-primary-800 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2 space-y-0.5" data-conversoes>
           {convertidos.map((i) => (
@@ -317,7 +327,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
               <li key={m.id} className="px-4 py-2.5 flex justify-between gap-3" data-entrada={m.produto.id}>
                 <div className="min-w-0">
                   <Link href={`/estoque/${m.produto.id}`} className="font-medium text-ink hover:text-primary-600 truncate block">{m.produto.nome}</Link>
-                  <p className="text-xs text-ink-muted tabular-nums">+{formatarQtd(Number(m.quantidade))} {m.produto.unidade} × {m.custoUnitario != null ? moeda4(Number(m.custoUnitario)) : "—"}</p>
+                  <p className="text-xs text-ink-muted tabular-nums">{Number(m.quantidade) < 0 ? `Devolução: −${formatarQtd(-Number(m.quantidade))}` : `+${formatarQtd(Number(m.quantidade))}`} {m.produto.unidade} × {m.custoUnitario != null ? moeda4(Number(m.custoUnitario)) : "—"}</p>
                 </div>
                 <p className="text-xs text-ink-muted text-right shrink-0">saldo<br /><span className="font-semibold text-ink tabular-nums">{formatarQtd(Number(m.saldoApos))}</span></p>
               </li>
@@ -342,7 +352,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
                   <p className="text-xs text-ink-muted">{c.descricao} · vence {c.dataVencimento ? diaBr(c.dataVencimento) : "—"}
                     {c.linhaDigitavel && <span className="ml-1 inline-flex items-center gap-0.5 text-primary-700" data-conta-boleto><Barcode className="w-3 h-3" /> boleto</span>}</p>
                 </div>
-                <p className="font-semibold tabular-nums">{formatarMoeda(Number(c.valorTotal))}</p>
+                <p className="font-semibold tabular-nums">{c.status === "CANCELADO" ? <span className="text-ink-subtle font-normal">Cancelada</span> : formatarMoeda(Number(c.valorTotal))}</p>
               </li>
             ))}
           </ul>
