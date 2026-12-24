@@ -438,6 +438,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Obra · Orçado e realizado | `components/projetos/orcado-realizado.tsx` | não se aplica: as linhas do orçado aparecem sempre | sem pesquisa | página | página |
 | Obra · OS | `components/projetos/projeto-os.tsx` | sim: “Nenhuma OS gerada.” | sim | sim | sim |
 | Obra · Planilha | `components/projetos/planilha-grade.tsx` | sim: “Nenhuma outra obra tem esta planilha.” | sem pesquisa | sim | sim |
+| Obra · Teste de pressão e vácuo | `components/projetos/teste-pressao.tsx` | sim: “Nenhum equipamento na obra.” | sem pesquisa | sim | sim |
 | Obras | `app/(dashboard)/projetos/page.tsx` | sim: “Nenhuma obra cadastrada.” | sim | página | página |
 | Régua de cobrança | `components/config/regua-cobranca-config.tsx` | sim | sem pesquisa | página | sim |
 

@@ -4,7 +4,7 @@ import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, ChevronDown, Ban, Link2, Unlink, CalendarPlus } from "lucide-react";
+import { CalendarClock, ChevronDown, Ban, Gauge, Link2, Unlink, CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ import type { PreviaEtapa } from "@/lib/projetos/geracao";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import type { OsCandidata, OsDaObraTela } from "@/lib/projetos/os-server";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { TestePressao } from "@/components/projetos/teste-pressao";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 /** "1 OS movida", "3 OS movidas" (PRJ-11: sem "(s)") */
@@ -100,6 +101,8 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
   const { pode } = usePermissoes();
   const [qtd, setQtd] = useState(numTexto(o.quantidadeExecutada));
   const [salvando, setSalvando] = useState(false);
+  const [testando, setTestando] = useState(false);
+  const podeTestar = podeLigar && !["CONCLUIDA", "CANCELADA"].includes(o.status);
   const podeQtd = (podeEditar || pode("ordens", "editar")) && o.quantidadePrevista !== null && o.status !== "CANCELADA";
 
   async function salvarQtd() {
@@ -132,7 +135,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
       </div>
       <div className="min-w-0 col-span-2 sm:col-span-1 row-start-2 sm:row-start-auto">
         <p className="text-sm text-ink break-words">{o.etapa ?? "Sem etapa"}{o.origem === "VINCULADA" && <span className="ml-1.5 text-[11px] font-semibold bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full" data-ligada>Avulsa</span>}</p>
-        <p className="text-xs text-ink-muted">{o.executor ?? "Sem técnico"}</p>
+        <p className="text-xs text-ink-muted">{o.executor ?? "Sem técnico"}{o.teste > 0 && <span data-os-teste>{` · Teste de pressão e vácuo: ${o.teste} ${o.teste === 1 ? "equipamento" : "equipamentos"}`}</span>}</p>
       </div>
       <div className="flex items-center gap-1.5 flex-wrap justify-end sm:justify-start row-start-1 col-start-2 sm:row-start-auto sm:col-start-auto">
         <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>
@@ -149,6 +152,10 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
             </label>
           ) : <span className="text-xs text-ink-muted" data-qtd-executada-texto>{numTexto(o.quantidadeExecutada) || "0"} {o.unidadeQuantidade ?? ""}</span>
         )}
+        {podeTestar && (
+          <button type="button" onClick={() => setTestando(true)} aria-label={`Teste de pressão e vácuo na ${o.numero}`} title="Teste de pressão e vácuo" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt" data-teste-pressao><Gauge className="w-4 h-4" aria-hidden /></button>
+        )}
+        {testando && <TestePressao projetoId={projetoId} vinculoId={o.vinculoId} numero={o.numero} onFechar={() => setTestando(false)} />}
         {podeLigar && o.origem === "VINCULADA" && (
           <button type="button" onClick={desligar} aria-label={`Remover a ${o.numero} da obra`} title="Remover da obra" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-desligar-os><Unlink className="w-4 h-4" aria-hidden /></button>
         )}

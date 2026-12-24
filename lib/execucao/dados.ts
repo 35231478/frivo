@@ -14,7 +14,8 @@ import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/pergun
 import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
-import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { comFormularios, respostasEquipamentoDaAtividade } from "@/lib/formularios/modelo-novo";
+import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
@@ -387,10 +388,10 @@ export async function portaoConsumoMaterial(empresaId: string, osId: string): Pr
 /**
  * Formulários, modelo único: o formulário de cada tipo de equipamento neste tipo de OS. Os vínculos vêm do modelo
  * novo (formulario_vinculos) quando a cópia já foi feita para a empresa; senão, de form_type_mappings, como antes.
+ * O formulário escolhido para a atividade (OS da obra) vale no lugar do vínculo.
  */
 async function formulariosDosTipos(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: string[]) {
-  if (!tipoOsId) return [];
-  return comFormularios(await vinculosDosTipos(empresaId, [tipoOsId], tipoIds), (ids) =>
+  return comFormularios(await vinculosDaAtividade(empresaId, atividadeId, tipoOsId, tipoIds), (ids) =>
     prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: ids } }, select: selecaoForm(atividadeId) }));
 }
 
