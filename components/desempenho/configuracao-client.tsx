@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Copy, ExternalLink, Loader2, Lock, Pencil, Plus, Trash2, Tv, UserPlus } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -408,7 +409,11 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
     const retornoDias = Number(dias);
     if (!Number.isInteger(retornoDias) || retornoDias < 1 || retornoDias > RETORNO_DIAS_MAX) { setErro(`Prazo do retorno: de 1 a ${RETORNO_DIAS_MAX} dias.`); return; }
     setSalvando(true);
-    const falha = await chamar("/api/desempenho/configuracao", "PUT", { retornoDias, tiposRetorno: tipos });
+    // O prazo é o mesmo das Comissões: outra pessoa pode ter mudado lá enquanto esta tela estava aberta
+    const r = await gravarConferindoMudanca("/api/desempenho/configuracao", {
+      retornoDias, tiposRetorno: [...tipos].sort(), antes: { retornoDias: cfg.ajustes.retornoDias, tiposRetorno: [...cfg.ajustes.tiposRetorno].sort() },
+    }).catch(() => null);
+    const falha = r?.ok ? null : r ? ((await r.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.") : "Sem conexão. Tente de novo.";
     setSalvando(false);
     if (falha) { setErro(falha); return; }
     toast("Ajustes salvos.");

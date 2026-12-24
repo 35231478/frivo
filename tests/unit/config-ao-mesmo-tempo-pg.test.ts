@@ -83,6 +83,20 @@ describe.skipIf(!URL_PG)("A mesma configuração em duas telas (PostgreSQL real)
     if (campo !== "grupoId") expect((await mandar("uA", { ...mudanca, gravarPorCima: true })).status).toBe(200);
   });
 
+  it("compra recorrente: a tela antiga não religa a regra pausada nem volta a data que a rotina já gerou", async () => {
+    como("uA");
+    const criada = await chamar("compras/recorrentes", "POST", {}, { nome: "Fluido do mês", frequencia: "MENSAL", intervalo: 1, proximaEm: "2027-01-05", itens: [{ descricao: "Fluido R-410A", quantidade: 2, unidade: "un", valorEstimado: 50 }] });
+    expect(criada.status, JSON.stringify(criada.json)).toBeLessThan(300);
+    const id = criada.json.id as string, item = [{ produtoId: null, descricao: "Fluido R-410A", quantidade: 2, unidade: "un", valorEstimado: 50 }];
+    const aberto = { nome: "Fluido do mês", fornecedorId: null, compradorId: null, motivo: null, observacao: null, frequencia: "MENSAL", intervalo: 1, proximaEm: "2027-01-05", fimEm: null, ativo: true, itens: item };
+    await prisma.pedidoCompraRecorrencia.update({ where: { id }, data: { proximaEm: new Date("2027-02-05T00:00:00.000Z"), ativo: false } });
+    const r = await chamar("compras/recorrentes/[id]", "PUT", { id }, { ...aberto, observacao: "Pedir de manhã", antes: aberto });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json).toMatchObject({ observacao: "Pedir de manhã", ativo: false, proximaEm: "2027-02-05" });
+    const recusa = await chamar("compras/recorrentes/[id]", "PUT", { id }, { ...aberto, proximaEm: "2027-01-20", antes: aberto });
+    expect([recusa.status, recusa.json.erro]).toEqual([409, "Alterado por outra pessoa. Próxima data: 05/02/2027."]);
+  });
+
   it("clientes da tabela: quem a outra pessoa ligou continua, e quem ela tirou não volta", async () => {
     const p = { entidade: "tabelas-preco", id: "tp1" }, rota = "cadastros/[entidade]/[id]/clientes";
     const ligados = async () => (await prisma.cliente.findMany({ where: { tabelaPrecoId: "tp1" }, orderBy: { id: "asc" } })).map((c: any) => c.id);
