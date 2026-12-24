@@ -45,8 +45,8 @@ export function VincularNota({ pedidoId, fornecedorId, onFeito, onEscolher, disa
   return (
     <>
       <Button type="button" variant="secondary" size="sm" onClick={abrir} disabled={disabled} data-vincular-nota><Link2 className="w-4 h-4" /> Vincular nota</Button>
-      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Vincular nota" tamanho="md">
-        <div className="p-5 space-y-3" data-modal-vincular-nota>
+      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Vincular nota" tamanho="md" folha>
+        <div className="space-y-3" data-modal-vincular-nota>
           {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
           {notas === null ? <p className="text-sm text-ink-muted">Carregando…</p> : notas.length === 0 ? (
             <p className="text-sm text-ink-muted" data-sem-nota-disponivel>Nenhuma nota lançada deste fornecedor sem pedido.</p>
@@ -60,7 +60,7 @@ export function VincularNota({ pedidoId, fornecedorId, onFeito, onEscolher, disa
               ))}
             </ul>
           )}
-          <div className="flex justify-end"><Button type="button" variant="secondary" onClick={() => setAberto(false)}>Voltar</Button></div>
+          <div className="flex sm:justify-end"><Button type="button" variant="secondary" onClick={() => setAberto(false)}>Voltar</Button></div>
         </div>
       </Modal>
     </>
