@@ -13,6 +13,10 @@ describe("sair de Ativo", () => {
     ]);
     expect(sp(avisosSaidaContrato({ ...saida, osAtrasadas: ["OS-1"] }))).toEqual(["Tem 1 OS atrasada que não começou (OS-1): continua na agenda até concluir ou cancelar."]);
   });
+  it("a cobrança já emitida e em aberto é dita: a saída não mexe nela", () => {
+    expect(sp(avisosSaidaContrato({ ...saida, emitidas: 1, valorEmitidas: 990.9 }))).toEqual(["Continua em aberto 1 cobrança já emitida (R$ 990,90): receba ou cancele em Contas a receber."]);
+    expect(sp(avisosSaidaContrato({ ...saida, emitidas: 2, valorEmitidas: 1500 }))).toEqual(["Continuam em aberto 2 cobranças já emitidas (R$ 1.500,00): receba ou cancele em Contas a receber."]);
+  });
 });
 
 describe("entrar em Ativo", () => {

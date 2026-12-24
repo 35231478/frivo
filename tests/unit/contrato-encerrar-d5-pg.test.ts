@@ -176,9 +176,13 @@ describe.skipIf(!URL_PG)("Encerrar com proporcional e multa sugeridos (D5, Postg
   it("o mês já faturado: não há proporcional a sugerir (só a multa)", async () => {
     const id = await novo({ multaRescisaoTipo: "VALOR", multaRescisao: 500 });
     await prisma.contaReceber.updateMany({ where: { contratoId: id, refAno: 2027, refMes: 3 }, data: { status: "A_RECEBER" } });
-    const s = (await sugestao(id)).sugestao;
+    const r = await sugestao(id), s = r.sugestao;
     expect(s.proporcional).toBeNull();
     expect(s.multa.valor).toBe(500);
+    // A cobrança emitida continua valendo para o cliente: o aviso diz, no Encerrar e no Cancelar
+    const dito = (x: { avisos: string[] }) => x.avisos.map((a) => a.replace(/\u00a0/g, " ")).find((a) => a.includes("já emitida"));
+    expect(dito(r)).toBe("Continua em aberto 1 cobrança já emitida (R$ 900,00): receba ou cancele em Contas a receber.");
+    expect(dito(await sugestao(id, "CANCELADO"))).toBe(dito(r));
   });
 
   it("sem Financeiro › Contas a receber: a multa não é sugerida e o PATCH a recusa", async () => {

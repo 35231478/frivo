@@ -995,10 +995,11 @@ const EM_ORDEM_DE_DATA: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ previ
  * já andaram e seguem. Mesmos filtros de `encerrarFinanceiroDoContrato`, só que sem gravar nada.
  */
 export async function impactoSaidaDoContrato(contratoId: string, novoStatus: string, agora = new Date()) {
-  const [osACancelar, previsoes, ficam, abertas] = await Promise.all([
+  const [osACancelar, previsoes, ficam, emitidas, abertas] = await Promise.all([
     prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: EM_ORDEM_DE_DATA }),
     prisma.contaReceber.aggregate({ where: previsoesQueSaemDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
     prisma.contaReceber.aggregate({ where: previsoesQueFicamDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
+    prisma.contaReceber.aggregate({ where: { contratoId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } }, _count: { _all: true }, _sum: { valor: true, valorRecebido: true } }),
     prisma.ordemServico.findMany({
       where: { contratoId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, NOT: osFuturasIntocadasDoContrato(contratoId, agora) },
       select: { numero: true, status: true, atividades: { where: { status: { not: "AGENDADA" } }, select: { id: true }, take: 1 } }, orderBy: EM_ORDEM_DE_DATA,
@@ -1013,6 +1014,8 @@ export async function impactoSaidaDoContrato(contratoId: string, novoStatus: str
     valorPrevisoes: Number(previsoes._sum.valor ?? 0),
     ficam: ficam._count._all,
     valorFicam: Number(ficam._sum.valor ?? 0),
+    emitidas: emitidas._count._all,
+    valorEmitidas: Number(emitidas._sum.valor ?? 0) - Number(emitidas._sum.valorRecebido ?? 0),
     osSeguem: osSeguem.map((o) => o.numero),
     osAtrasadas: osAtrasadas.map((o) => o.numero),
   };
