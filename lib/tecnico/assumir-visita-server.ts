@@ -52,6 +52,7 @@ export async function colegasDeEquipe(empresaId: string, tecnicoId: string, db: 
 /** De quem a visita veio, se este técnico a assumiu e não devolveu (o último registro dele no histórico da OS) */
 async function assumidasPor(db: Db, usuarioId: string, osIds: string[]): Promise<Map<string, { id: string; nome: string }>> {
   if (!osIds.length) return new Map();
+  // sem-empresa: quem chama passa só OS já lidas pela empresa
   const linhas = await db.osHistorico.findMany({
     where: { usuarioId, ordemServicoId: { in: osIds }, acao: { in: [ACAO_ASSUMIDA, ACAO_DEVOLVIDA] } }, orderBy: { criadoEm: "asc" }, select: { acao: true, alteracoes: true },
   });
@@ -116,7 +117,7 @@ async function trocarResponsavel(q: { empresaId: string; usuarioId: string }, at
     await gravarTecnicos(tx, a.id, {
       responsavel: nova.responsavelId, outros: nova.tecnicoIds.filter((t) => t !== nova.responsavelId), equipeId: a.equipeId, equipeIds: a.equipes.map((e) => e.equipeId),
     }, { avisarSaida: false, avisarEntrada: false });
-    const nomes = new Map((await tx.tecnico.findMany({ where: { id: { in: [de, para] } }, select: { id: true, nome: true } })).map((t) => [t.id, t.nome]));
+    const nomes = new Map((await tx.tecnico.findMany({ where: { empresaId: q.empresaId, id: { in: [de, para] } }, select: { id: true, nome: true } })).map((t) => [t.id, t.nome]));
     const nome = (id: string) => nomes.get(id) ?? "sem técnico";
     await tx.osHistorico.create({ data: {
       ordemServicoId: a.ordemServico.id, usuarioId: q.usuarioId, acao, detalhes: `“${a.titulo}”: de ${nome(de)} para ${nome(para)}`,

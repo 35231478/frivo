@@ -159,7 +159,7 @@ describe("g4-02: versaoConfigApp (a mesma conta na página e no Meu dia)", () =>
     const rota = readFileSync(path.join(RAIZ, "app/api/tecnico/meu-dia/route.ts"), "utf8");
     expect(pagina).toContain("configVersao: versaoConfigApp(configApp)");
     expect(rota).toContain("const configVersao = versaoConfigApp(config);");
-    expect(rota).toMatch(/outroAparelho, pedidosFotos, veiculosDespesa: veiculos, configVersao \}/);
+    expect(rota).toMatch(/outroAparelho, pedidosFotos, veiculosDespesa: veiculos, .*configVersao \}/);
   });
 });
 
@@ -188,7 +188,10 @@ describe("g4-30: toda gravação da fila tem nome na Sincronização", () => {
     expect([ROTULO_OPERACAO.iniciar, ROTULO_OPERACAO.naoConcluida, ROTULO_OPERACAO.scan, ROTULO_OPERACAO.fotoOs])
       .toEqual(["Atividade iniciada", "Atividade não concluída", "Etiqueta lida", "Foto da atividade"]);
     // "Serviço extra" é o nome da tela de execução (fica); "Foto do serviço" sozinho era a foto da atividade
-    expect(Object.values(ROTULO_OPERACAO).filter((r) => /Visita|QR Code|atendimento|Foto do serviço(?! extra)/.test(r))).toEqual([]);
+    // Assumir visita (#2296) é o nome da opção em Configurações e no Hoje: o rótulo segue a tela
+    expect([ROTULO_OPERACAO.assumirVisita, ROTULO_OPERACAO.devolverVisita]).toEqual(["Visita assumida", "Visita devolvida"]);
+    const { assumirVisita: _a, devolverVisita: _d, ...outros } = ROTULO_OPERACAO;
+    expect(Object.values(outros).filter((r) => /Visita|QR Code|atendimento|Foto do serviço(?! extra)/.test(r))).toEqual([]);
   });
 
   it("tipo sem rótulo (gravação nova de outra versão): \"Gravação\", nunca o nome interno", async () => {

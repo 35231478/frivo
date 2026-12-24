@@ -105,6 +105,12 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/retornos/lista-server.ts": [1, "avisa"],
   "lib/rotinas/servidor.ts": [2, "recentes"],
   "lib/tecnico/antes-de-comecar-server.ts": [3, "recentes"],
+  // As visitas não iniciadas desde o último dia de semana, de um técnico só; as demais seguem em Agenda, Dias anteriores
+  "lib/tecnico/dia.ts": [1, "recentes"],
+  // As visitas de hoje dos colegas da mesma equipe, por horário
+  "lib/tecnico/assumir-visita-server.ts": [1, "recentes"],
+  // As 200 alterações mais novas do cadastro do veículo
+  "lib/veiculos/trilha-server.ts": [1, "recentes"],
   "lib/whatsapp/atendimento-server.ts": [1, "pagina"],
   "lib/whatsapp/cliente-server.ts": [1, "recentes"],
   "lib/whatsapp/identificar-server.ts": [1, "amostra"],
