@@ -217,6 +217,13 @@ export function dataPagamentoItau(json: any, reserva: Date): Date {
   return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T15:00:00.000Z`) : reserva;
 }
 
+/**
+ * O que a pessoa colou do e-mail do banco, sem o que vem junto: o nome do campo ("Client ID:", "Secret:", "Bearer"),
+ * aspas e quebras de linha no meio. Credencial não tem espaço.
+ */
+export const semRotulo = (v: string) => v.trim()
+  .replace(/^(client[_ -]?id|(client[_ -]?)?secret|token([_ -]tempor[aá]rio)?)\s*[:=]\s*/i, "").replace(/^bearer\s+/i, "").replace(/[\s"'“”]/g, "");
+
 /** A recusa do banco em português, com os campos quando ele manda */
 export function textoErroItau(json: any): string {
   const msg = primeiro(json, "mensagem", "message", "detail", "error_description", "title") ?? "";

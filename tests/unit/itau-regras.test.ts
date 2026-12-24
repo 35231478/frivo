@@ -3,11 +3,12 @@
  * (docs/boletos/itau/README.md): beneficiário, id do boleto, valores, corpo da emissão, linha ↔ código de barras,
  * leitura da situação, aviso de pagamento e o token do nosso OAuth2.
  */
+import { lerRespostaDoCertificado } from "@/lib/bancos/itau-api";
 import { describe, expect, it } from "vitest";
 import {
   assinarTokenAviso, avisosDoCorpoItau, codigoBarrasDaLinha, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, credencialBasic,
   dacNossoNumeroItau, dataPagamentoItau, idBeneficiarioItau, idBoletoItau, integracaoDoTokenAviso, linhaDoCodigoBarras, linhaFormatada,
-  partesDoIdBoletoItau, percentualItau, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
+  partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { faltasDoItau } from "@/lib/bancos/registro";
 import { barrasIntercalado25 } from "@/lib/bancos/itau-pdf";
@@ -110,6 +111,20 @@ describe("leitura da consulta", () => {
     expect(["Pagamento efetuado", "Baixado por liquidação", "Liquidado"].map(lida)).toEqual(["PAGO", "PAGO", "PAGO"]);
     // Situação que ninguém documentou: nada muda na conta
     expect(["Pagamento devolvido", "Em análise"].map(lida)).toEqual(["DESCONHECIDA", "DESCONHECIDA"]);
+  });
+  it("o que vem colado do e-mail: rótulo, Bearer, aspas e quebra de linha saem; a credencial fica igual", () => {
+    expect(["  abc-123 ", "Client ID: abc-123", "client_id=abc-123", "Secret: abc-123", "Client Secret: abc-123", "Bearer abc-123", "Token temporário: Bearer abc-\n123", "\"abc-123\""].map(semRotulo)).toEqual(Array(8).fill("abc-123"));
+    expect(semRotulo("eyJhbGciOi.J9_-x/y+z==")).toBe("eyJhbGciOi.J9_-x/y+z==");
+    expect(semRotulo("secretaria-01")).toBe("secretaria-01");
+  });
+  it("a resposta do certificado em texto (guia) e em JSON; só com o certificado, sem segredo; sem certificado, recusa", () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----";
+    const certo = { clientSecret: "s-9", certificado: `${pem}\n` };
+    for (const r of [`Secret: s-9\n${pem}\n`, `s-9\r\n${pem}`, `${pem}\nSecret: s-9`, { secret: "s-9", certificado: pem }, { data: { client_secret: "s-9", crt: `${pem}\n` } }, { conteudo: `Secret: s-9\n${pem}` }, `Secret: s-9\\n${pem.replace(/\n/g, "\\n")}`]) {
+      expect(lerRespostaDoCertificado(r)).toEqual(certo);
+    }
+    expect(lerRespostaDoCertificado({ certificado: pem })).toEqual({ clientSecret: null, certificado: `${pem}\n` });
+    for (const r of ["", null, { mensagem: "ok" }, "Secret: s-9"]) expect(() => lerRespostaDoCertificado(r)).toThrow("não trouxe o certificado");
   });
   it("valor pago e dia do pagamento do último lançamento; sem pagamento, a data de reserva", () => {
     const c = consulta("Paga", [{ valor_pago_total_cobranca: "707.00", data_inclusao_pagamento: "2026-12-18" }]);
