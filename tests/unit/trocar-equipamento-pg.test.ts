@@ -66,6 +66,15 @@ describe.skipIf(!URL_PG)("trocar por outro (PostgreSQL real)", () => {
 
   const NOVO = { marca: "Daikin", modelo: "FTX", numeroSerie: "D-1", patrimonio: "TAG 7", dataTroca: "2026-12-24", garantiaAte: "2027-12-24", motivo: "Compressor queimado" };
 
+  it("quem sai sem marca, modelo nem nome (esperam a visita) fica pelo tipo no histórico do novo", async () => {
+    await prisma.equipamento.update({ where: { id: "b" }, data: { nome: null, marca: "", modelo: "", numeroSerie: "B-9" } });
+    const r = await chamar("b", NOVO);
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const { trocasDoEquipamento } = await import("@/lib/equipamento/trocar-server");
+    expect((await trocasDoEquipamento("e1", r.json.id)).noLugarDe).toEqual({ id: "b", rotulo: "Split · S/N B-9" });
+    expect((await trocasDoEquipamento("e1", "b")).trocadoPor).toEqual({ id: r.json.id, rotulo: "Daikin FTX · S/N D-1" });
+  });
+
   it("o novo entra nas mesmas OS futuras, o antigo fica inativo com o histórico dele", async () => {
     const pmoc = await plano();
     await feita("ANT-1", "c1", "sul", "a", "2026-03-10T15:00:00Z");
