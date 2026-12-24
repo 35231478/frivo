@@ -17,7 +17,7 @@ Base local, duas empresas fictícias. Rodadas em dois bancos: um com nomes difer
 
 - 50 rotas de leitura (quase todas de arquivo) não têm registro de teste que abra nem para a própria empresa. Foram conferidas pelo código: todas usam a empresa ou o usuário de quem chama. A consulta de CNPJ é pública e não lê dado de empresa.
 - Das 9.947 tentativas pelo corpo, 8.730 não foram aceitas. Em 1.217 a rota respondeu com sucesso, e o robô leu o banco depois de cada uma: nenhum registro ficou ligado à outra empresa. Nesses casos a rota não usou o código, em vez de responder com erro.
-- O robô rodou na master `39751f83b`. O teste do código (abaixo) rodou também na master `6880f31fb`.
+- O robô rodou na master `39751f83b`. O teste do código (abaixo) rodou também na master `03548ef22`.
 - Falha entre empresas: nenhuma encontrada.
 
 ## O que passa a impedir uma falha nova

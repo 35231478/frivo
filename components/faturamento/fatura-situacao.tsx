@@ -32,8 +32,8 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebi
         <Campo rotulo="Situação"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{rotuloSituacao ?? LABELS_STATUS_MEDICAO[status] ?? status}</span></Campo>
         <Campo rotulo="Vencimento"><span className="tabular-nums">{vencimento ? formatarData(vencimento) : "—"}</span></Campo>
         {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
-        <Campo rotulo={status === "PAGO" ? "Recebido" : "A receber"} className="lg:text-right">
-          <span className="font-display text-2xl font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</span>
+        <Campo rotulo={status === "PAGO" ? "Recebido" : "A receber"} className="max-lg:col-span-2 lg:text-right">
+          <span className="font-display text-2xl font-semibold tabular-nums whitespace-nowrap" data-a-receber-fatura>{formatarMoeda(aReceber)}</span>
           {recebido > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-recebido-fatura>Recebido {formatarMoeda(recebido)}</span>}
         </Campo>
         <Campo rotulo="Total"><span className="tabular-nums" data-total-fatura>{formatarMoeda(total)}</span></Campo>
