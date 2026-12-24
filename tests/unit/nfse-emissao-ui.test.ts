@@ -246,7 +246,12 @@ describe("o modal Emitir NFS-e", () => {
     const totais = [...modal()!.querySelectorAll("[data-totais-nota]")];
     expect(totais.map((x) => texto(x.querySelector("h3")))).toEqual(["Totais da nota 1 de 2", "Totais da nota 2 de 2"]);
     const tot = (i: number, k: string) => texto(totais[i].querySelector(`[data-total-nota="${k}"] span:last-child`));
-    expect(["servico", "desconto", "iss", "subtraem", "liquido"].map((k) => tot(0, k))).toEqual(["R$ 400,00", "−R$ 40,00", "R$ 18,00", "−R$ 0,00", "R$ 360,00"]);
+    expect(["servico", "desconto", "iss", "subtraem", "liquido"].map((k) => tot(0, k))).toEqual(["R$ 400,00", "−R$ 40,00", "R$ 18,00", "R$ 0,00", "R$ 360,00"]);
+    // Nada a subtrair: sem o sinal e sem o vermelho; com ISS retido, os dois voltam
+    const cor = (i: number) => totais[i].querySelector('[data-total-nota="subtraem"] span:last-child')!.className;
+    expect(cor(0)).not.toContain("text-atrasado-texto");
+    expect(tot(1, "subtraem")).toMatch(/^−R\$\s?[1-9]/);
+    expect(cor(1)).toContain("text-atrasado-texto");
     expect((g[0].querySelector("textarea") as HTMLTextAreaElement).value).toBe("Higienização | Ref.: Medição MED-2026-0012");
     expect(texto(modal())).toContain("Produtos (R$ 100,00) não entram na NFS-e.");
     expect(texto(confirmar())).toBe("Emitir 2 notas (homologação)");
