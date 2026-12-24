@@ -7,10 +7,11 @@
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
 import { round2, totalDaConta } from "@/lib/arredondar";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
-import type { CustosCompra, MovimentoTela, TipoCompra } from "@/lib/compras/movimento";
+import { SEM_CUSTOS, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { numeroDigitado } from "@/lib/forms/erros";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
@@ -127,6 +128,30 @@ export function podeEditarPedido(user: UsuarioPedido, pedido: PedidoAcesso): boo
     || (!!pedido.ordemServicoId && pode(p, "ordens", "editar", user.role))
     || (!!pedido.orcamentoId && pode(p, "orcamentos", "editar", user.role))
     || (!!pedido.projetoId && pode(p, "projetos", "editar", user.role));
+}
+
+/**
+ * Valores do pedido (estimado, real, cotações, recebimentos e parcelas): Compras, Financeiro, quem edita o pedido ou quem vê o
+ * custo de compra (lib/estoque/custo-acesso). Quem só enxerga a OS, o orçamento ou a obra vê o andamento, sem preço.
+ */
+export function veValoresDoPedido(user: UsuarioPedido, pedido: PedidoAcesso): boolean {
+  const p = user.permissoes as Permissoes;
+  return pode(p, "compras", "visualizar", user.role) || pode(p, "financeiro", "visualizar", user.role)
+    || podeEditarPedido(user, pedido) || usuarioVeCustoDeCompra(user);
+}
+
+/** O pedido para quem não vê os valores: itens, quantidades, situação e datas; nada de preço */
+export function pedidoSemValores(t: PedidoTela): PedidoTela {
+  return {
+    ...t, veValores: false,
+    itens: t.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null, valorCompra: null, valorPago: null })),
+    recebimentos: [],
+    ...(t.compra && { compra: {
+      ...t.compra, custos: SEM_CUSTOS, parcelas: [], totalItens: 0, total: 0, conta: null, formaPagamento: null,
+      resumo: undefined, faltaCustos: undefined, previstas: [],
+    } }),
+    eventos: t.eventos.map((e) => (e.detalhe?.includes("R$") ? { ...e, detalhe: null } : e)),
+  };
 }
 
 /** Comprador responsável: só quem tem Compras */
@@ -340,6 +365,8 @@ export interface PedidoTela {
   podeReceber?: boolean;
   /** Compras › gerenciar: devolver ao fornecedor o que veio no recebimento sem NF */
   podeDevolver?: boolean;
+  /** false = os valores não vieram (`pedidoSemValores`) */
+  veValores?: boolean;
   podeEditar: boolean;
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */

@@ -87,6 +87,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   const modulos = useModulos();
   const veNota = modulos.tem("estoque") && pode("estoque", "visualizar");
   const c = pedido.compra;
+  const veValores = pedido.veValores !== false;
   // Na página da compra, Editar abre a tela cheia; dentro da OS e do orçamento, continua no próprio painel
   const editarEmTelaCheia = !compacto && !!c?.podeAlterar;
 
@@ -315,8 +316,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                 <tr>
                   <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Produto / descrição</th>
                   <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Qtd</th>
-                  <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Estimado</th>
-                  <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Preço pago</th>
+                  {veValores && <>
+                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Estimado</th>
+                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Preço pago</th>
+                  </>}
                 </tr>
               </thead>
               <tbody>
@@ -325,9 +328,9 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                     <td className="px-3 py-2 text-ink">
                       {i.descricao}
                       {i.produtoNome && i.produtoNome !== i.descricao && <span className="block text-[11px] text-ink-muted">{i.produtoNome}</span>}
-                      <span className="sm:hidden block text-[11px] text-ink-muted">
+                      {veValores && <span className="sm:hidden block text-[11px] text-ink-muted">
                         Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
-                      </span>
+                      </span>}
                     </td>
                     <td className="px-3 py-2 text-right text-ink-muted whitespace-nowrap tabular-nums">
                       {qtd(i.quantidade)} {i.unidade}
@@ -337,8 +340,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
+                    {veValores && <>
+                      <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
+                    </>}
                   </tr>
                 ))}
               </tbody>

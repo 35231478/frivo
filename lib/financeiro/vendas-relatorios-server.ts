@@ -122,6 +122,20 @@ function origemDaVenda(c: { medicao: { numero: string } | null; orcamento: { cod
 }
 
 /**
+ * O valor do lançamento parcelado: a soma das parcelas que valem, como na Competência, na DRE e no Gráfico de vendas
+ * (vendas-periodo-server). A parcela cancelada leva a parte dela da venda; o lançamento guarda o valor de origem.
+ */
+async function valorDosParcelados(empresaId: string, contas: readonly { id: string; status: string }[], db: Db): Promise<Map<string, number>> {
+  const ids = contas.filter((c) => c.status === "PARCELADO").map((c) => c.id);
+  if (!ids.length) return new Map();
+  const somas = await db.contaReceber.groupBy({
+    by: ["lancamentoId"], where: { empresaId, lancamentoId: { in: ids }, excluidaEm: null, status: { not: "CANCELADO" } }, _sum: { valor: true },
+  });
+  const porLancamento = new Map(somas.map((s) => [s.lancamentoId!, cent(Number(s._sum.valor ?? 0))]));
+  return new Map(ids.map((id) => [id, porLancamento.get(id) ?? 0]));
+}
+
+/**
  * As vendas com competência entre `de` e `ate` (o filtro largo no banco; o dia exato, pela regra da competência).
  * `comSituacao`: com o recebido, o em aberto e o vencido de cada uma (a lista de "sem comprar" não precisa).
  */
@@ -147,13 +161,16 @@ export async function vendasDaEmpresa(
   ]);
   const retido = new Map<string, number>();
   for (const r of retencoes) retido.set(r.contaId, (retido.get(r.contaId) ?? 0) + cent(r.total));
-  const noPeriodo = contas.filter((c) => { const dia = diaDaReceita(c); return dia >= dias.de && dia <= dias.ate; });
+  const doDia = contas.filter((c) => { const dia = diaDaReceita(c); return dia >= dias.de && dia <= dias.ate; });
+  const parcelados = await valorDosParcelados(empresaId, doDia, db);
+  // Com todas as parcelas canceladas, não sobra venda
+  const noPeriodo = doDia.filter((c) => parcelados.get(c.id) !== 0);
   const sit = o.comSituacao ? await situacoes(empresaId, noPeriodo, hojeBR(agora), db) : null;
   return noPeriodo.map((c) => {
     const vendedor = c.medicao?.vendedor ?? c.orcamento?.vendedor ?? c.contrato?.vendedor ?? c.medicao?.contrato?.vendedor ?? null;
     return {
       contaId: c.id, clienteId: c.clienteId ?? "", cliente: nomeCliente(c.cliente), dia: diaDaReceita(c),
-      valor: (cent(Number(c.valor)) + (retido.get(c.id) ?? 0)) / 100,
+      valor: ((parcelados.get(c.id) ?? cent(Number(c.valor))) + (retido.get(c.id) ?? 0)) / 100,
       vendedorId: vendedor?.id ?? null, vendedor: vendedor?.nome ?? null,
       descricao: c.descricao, origem: origemDaVenda(c), href: hrefContaReceber(c.id),
       ...(sit ? { situacao: sit.get(c.id) } : {}),

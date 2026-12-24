@@ -205,6 +205,40 @@ describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreS
     expect((await doc(outro)).contaReceberId).toBeTruthy();
   });
 
+  it("a página do lançamento: vai para a tela e para a observação da conta, só no arquivo com vários", async () => {
+    const { id } = await entrar("notas-dezembro", [leitura({ valor: 61, pagina: 1 }), leitura({ valor: 62, pagina: 2 })]);
+    const [, segunda] = await partes(id);
+    expect((await srv.detalheDoDocumento("e1", segunda.id))!.leitura).toMatchObject({ pagina: 2 });
+    const { id: so } = await entrar("nota-so", [leitura({ valor: 63, pagina: 1 })]);
+    const feitas = await Promise.all([segunda.id, so].map((x) => srv.lancarDocumento("e1", "u-e1", x)));
+    const obs = await Promise.all(feitas.map((x) => prisma.contaPagar.findUnique({ where: { id: x.contaId }, select: { observacao: true } })));
+    expect(obs.map((o) => o.observacao)).toEqual(["Importado de notas-dezembro.pdf, página 2.", "Importado de nota-so.pdf."]);
+  });
+
+  it("parcelar, ratear e repetir pelo formulário da fila: o lançamento sai junto, com um anexo; a 2ª vez não grava nada", async () => {
+    await prisma.categoriaFinanceira.create({ data: { id: "cat-frete", empresaId: "e1", nome: "Frete", tipo: "DESPESA" } });
+    const corpo = { fornecedor: "Peças do Vale", descricao: "Compressor", valorTotal: 300, dataVencimento: "2027-02-10", categoriaId: "cat-frota" };
+    const casos = [
+      ["parcelar", { parcelas: [2, 3, 4].map((m) => ({ vencimento: `2027-0${m}-10`, valor: 100 })) }, 3],
+      ["ratear", { rateio: [{ categoriaId: "cat-frota", valor: 200, centros: [] }, { categoriaId: "cat-frete", valor: 100, centros: [] }] }, 1],
+      ["repetir", { repeticao: { unidade: "MES", passo: 1, ocorrencias: 4, primeiroVencimento: "2027-02-10" } }, 4],
+    ] as const;
+    const contas = () => prisma.contaPagar.count({ where: { empresaId: "e1" } });
+    for (const [caso, extra, quantas] of casos) {
+      const { id } = await entrar(`form-${caso}`, [leitura({ valor: 300 })]);
+      const antes = await contas();
+      const pedido = { corpo: { ...corpo, ...extra, documentoImportadoId: id } };
+      const r = await chamar("contas-pagar", "POST", pedido);
+      expect([caso, r.status, r.json?.erro]).toEqual([caso, 201, undefined]);
+      expect(await contas(), caso).toBe(antes + quantas);
+      const d = await doc(id);
+      expect(d, caso).toMatchObject({ situacao: "LANCADO" });
+      expect(await prisma.contaPagarAnexo.count({ where: { contaPagarId: d.contaPagarId ?? "nenhuma" } }), caso).toBe(1);
+      expect((await chamar("contas-pagar", "POST", pedido)).status, caso).toBe(409);
+      expect(await contas(), caso).toBe(antes + quantas);
+    }
+  });
+
   it("a regra de Importações: separada da conciliação, grava sozinha só o que está inteiro e sem parecido", async () => {
     const regra = { tipo: "DESPESA", nome: "Posto da frota", conciliar: true, categoriaId: "cat-frota", condicoes: [{ campo: "CONTRAPARTE", operador: "CONTEM", valor: "auto posto" }, { campo: "VALOR", operador: "MENOR", valor: "500" }] };
     expect((await chamar(AUTO, "POST", { corpo: regra })).status).toBe(201);

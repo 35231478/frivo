@@ -181,7 +181,7 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
       const resumo = { CANCELADO: { v: 100, q: 1 }, PREVISTO: { v: 5700, q: 5 }, APROVADO: { v: 9000, q: 4 }, TOTAL: { v: 14700, q: 9 } };
       await montar(createElement(SelecaoMassaProvider, { entidade: "orcamentos", idsPagina: itens.map((i) => i.id), total: 10, children: [
         ...itens.map((i) => createElement(Caixa, { id: i.id, key: i.id })),
-        createElement(PainelTotaisOrcamentos, { key: "p", itens, resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" } }),
+        createElement(PainelTotaisOrcamentos, { key: "p", itens, resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, ref: null, dias: { de: "2026-11-01", ate: "2026-11-30" }, rotulo: "Novembro de 2026" } }),
       ] }));
       const valor = (k: string) => txt($(`[data-painel-linha=${k}] [data-painel-valor]`));
       expect($("[data-painel-totais]")).toBeNull();
