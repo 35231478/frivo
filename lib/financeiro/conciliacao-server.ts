@@ -18,6 +18,7 @@ import { lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
+import { linhasComDevolucao, MSG_DEVOLUCAO } from "@/lib/financeiro/conciliacao-devolucao";
 import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -621,6 +622,20 @@ export async function conciliar(
 export type LinhaDoLote = { itemId: string } & (
   | { chave: string } | { novo: DadosNovoLancamento } | { transferencia: { outraContaId: string; descricao?: string | null } });
 
+/** Das linhas do lote, as que têm devolução entre as pendentes da conta: a mesma regra da conciliação automática */
+async function devolvidasDoLote(empresaId: string, ids: string[], db: typeof prisma): Promise<Set<string>> {
+  const contas = await db.extratoItem.groupBy({ by: ["contaBancariaId"], where: { empresaId, id: { in: ids } } });
+  const devolvidas = new Set<string>();
+  for (const { contaBancariaId } of contas) {
+    const itens = await db.extratoItem.findMany({
+      where: { empresaId, contaBancariaId, ...ITEM_PENDENTE },
+      select: { id: true, data: true, valor: true, descricao: true, documento: true },
+    });
+    for (const id of linhasComDevolucao(itens.map(linhaDaTela))) devolvidas.add(id);
+  }
+  return devolvidas;
+}
+
 /**
  * Lote do Conciliar (a barra de seleção): cada linha na sua transação, pelo mesmo caminho do Conciliar de uma linha
  * só; o que não der, volta com o motivo e não segura os outros. `recusa` (a rota): o que esta pessoa não pode, por linha.
@@ -632,8 +647,9 @@ export async function conciliarLote(
   const feitos: string[] = [];
   const falhas: { itemId: string; erro: string }[] = [];
   const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, podeReceber: p.podeReceber, podePagar: p.podePagar };
+  const devolvidas = await devolvidasDoLote(p.empresaId, p.pares.map((l) => l.itemId), db);
   for (const l of p.pares) {
-    const recusa = await p.recusa?.(l);
+    const recusa = (devolvidas.has(l.itemId) ? MSG_DEVOLUCAO.lote : null) ?? await p.recusa?.(l);
     if (recusa) { falhas.push({ itemId: l.itemId, erro: recusa }); continue; }
     const r = "chave" in l ? await conciliar({ ...quem, itemId: l.itemId, chave: l.chave }, agora, db)
       : "novo" in l ? await novoLancamento({ ...quem, marcarTipo: p.marcarTipo, itemId: l.itemId, dados: l.novo }, agora, db)

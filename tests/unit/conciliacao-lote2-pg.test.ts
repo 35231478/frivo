@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { MSG_DEVOLUCAO } from "@/lib/financeiro/conciliacao-devolucao";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_conc_lote2_${process.pid}`;
@@ -199,6 +200,15 @@ describe.skipIf(!URL_PG)("Conciliação como no Conta Azul, lote 2 (PostgreSQL r
     ]);
     expect(r.json).toMatchObject({ novos: 5, conciliados: 1 });
     expect(await Promise.all(["D1", "D2", "D3", "D4", "D5"].map(situacao))).toEqual(["PENDENTE", "PENDENTE", "PENDENTE", "PENDENTE", "CONCILIADO"]);
+    expect((await prisma.contaReceber.findUnique({ where: { id: "RD" } })).status).toBe("A_RECEBER");
+    // O Conciliar em lote segue a mesma regra, venha a linha de onde vier
+    await receber("RN2", 157, "2026-12-17");
+    expect((await importar("c4", [["D6", "2026-12-17", 157, "PIX OUTRO"]])).json).toMatchObject({ novos: 1 });
+    const id = async (idBanco: string) => (await prisma.extratoItem.findFirst({ where: { idBanco, contaBancariaId: "c4" } })).id;
+    const [d1, d3, d6] = [await id("D1"), await id("D3"), await id("D6")];
+    const lote = await chamar(`${BASE}/lote`, "POST", { pares: [{ itemId: d1, chave: "cr:RD" }, { itemId: d3, chave: "cp:PD" }, ...((await situacao("D6")) === "PENDENTE" ? [{ itemId: d6, chave: "cr:RN2" }] : [])] });
+    expect(lote.json.falhas).toEqual([d1, d3].map((itemId) => ({ itemId, erro: MSG_DEVOLUCAO.lote })));
+    expect(await Promise.all([d1, d3, d6].map(async (x) => (await prisma.extratoItem.findUnique({ where: { id: x } })).situacao))).toEqual(["PENDENTE", "PENDENTE", "CONCILIADO"]);
     expect((await prisma.contaReceber.findUnique({ where: { id: "RD" } })).status).toBe("A_RECEBER");
   });
 
