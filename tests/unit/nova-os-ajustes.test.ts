@@ -286,12 +286,12 @@ describe("F3: a Nova OS como a gaveta do Field", () => {
   it("abre com a 1ª atividade para hoje; outra atividade entra, é cobrada quando falta quem executa e vai junto com os detalhes", async () => {
     respostas["/api/classificacoes-atividade"] = { status: 200, corpo: [{ id: "cl1", nome: "Corretiva" }] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await clicar($("[data-nova-atividade]")); // antes de escolher a equipe: a segunda nasce sem ninguém
     await equipe(visita(1), "eq2");
     await clicar(visita(1).querySelector("[data-abrir-detalhes-visita]"));
     await escolher(visita(1).querySelector("[data-classificacao-visita]"), "cl1");
     await digitar(visita(1).querySelector("[data-duracao-visita]"), "90");
     await digitar(visita(1).querySelector("[data-observacao-visita]"), "Levar escada");
-    await clicar($("[data-nova-atividade]"));
     expect(secao("Atividades (2/20)")).not.toBeNull();
     await abrirOs();
     expect(post()).toBeUndefined(); // falta quem executa a segunda
@@ -304,6 +304,56 @@ describe("F3: a Nova OS como a gaveta do Field", () => {
     expect(outrasAtividades).toHaveLength(1);
     expect(outrasAtividades[0]).toMatchObject({ equipeId: "eq1", dataAgendada: null });
     expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
+  });
+
+  it("a atividade a mais já nasce com a equipe da anterior; a data fica para escolher", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await equipe(visita(1), "eq2");
+    await clicar($("[data-nova-atividade]"));
+    await abrirOs();
+    const { execucao, outrasAtividades } = post()!.corpo;
+    expect(execucao.equipeId).toBe("eq2");
+    expect(outrasAtividades).toEqual([expect.objectContaining({ equipeId: "eq2", tecnicoIds: execucao.tecnicoIds, dataAgendada: null })]);
+  });
+
+  it("quem trabalha sozinho já vem na atividade: a OS abre sem escolher ninguém", async () => {
+    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }] };
+    respostas["/api/equipes"] = { status: 200, corpo: [] };
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await abrirOs();
+    expect(post()!.corpo.execucao.tecnicoIds).toEqual(["t1"]);
+  });
+
+  it("trocar o cliente: a garantia marcada, o acordo e o contrato do anterior caem; o tipo, a descrição e a equipe ficam", async () => {
+    const servico = (osId: string) => ({ osId, rotulo: "OS-1", situacao: "vigente", fim: "2027-03-01", concluidaEm: "2026-12-01T12:00:00Z", dias: 90, tecnicos: [], pecas: [], porLocal: true });
+    respostas["/api/garantia/consulta"] = (url) => ({ status: 200, corpo: { servico: servico(url.includes("unB") ? "osB" : "osA"), equipamentos: [], podeCortesia: false } });
+    respostas["/api/unidades"] = (url) => ({ status: 200, corpo: url.includes("c2") ? [{ id: "unB", nome: "Loja" }] : [{ id: "un1", nome: "Matriz" }] });
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await equipe(visita(1), "eq2");
+    await clicar($("[data-abrir-como-garantia]"));
+    expect($<HTMLInputElement>("[data-abrir-como-garantia]")!.checked).toBe(true);
+    await escolherNoSelect("Cliente", "Padaria");
+    // o serviço do outro cliente também está em garantia, mas ninguém marcou a dele
+    expect($<HTMLInputElement>("[data-abrir-como-garantia]")!.checked).toBe(false);
+    await abrirOs();
+    expect(post()!.corpo).toMatchObject({ clienteId: "c2", unidadeId: "unB", descricao: "Preventiva", execucao: { equipeId: "eq2", tipoOsId: "tp1" } });
+    expect("emGarantia" in post()!.corpo).toBe(false);
+  });
+
+  it("os locais do cliente anterior somem na hora, antes de os do novo chegarem", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    const normal = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (String(url).startsWith("/api/unidades?clienteId=c2") ? new Promise(() => {}) : normal(url, init))));
+    expect(txt(campo("Local"))).not.toContain("Carregando");
+    await escolherNoSelect("Cliente", "Padaria");
+    await clicar(campo("Local")!.querySelector("button"));
+    expect(txt(campo("Local"))).not.toContain("Matriz");
+  });
+
+  it("o tipo com formulário obrigatório avisa antes de salvar", async () => {
+    respostas["/api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Preventiva", ativo: true, formTypeMappings: [{ tipoEquipamentoId: "te1", formularioTemplate: { nome: "Vistoria de split" } }] }] };
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    expect(txt($("[data-formulario-obrigatorio]"))).toBe("Formulário obrigatório deste tipo de OS: Vistoria de split. Preenchido em cada equipamento vinculado.");
   });
 
   it("o Nova atividade fica no alto da coluna, ao lado do título, como no Field", async () => {

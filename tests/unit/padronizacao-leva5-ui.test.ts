@@ -250,7 +250,7 @@ const dadosDaAbertura = (sug: unknown) => {
   // Cadastro único, fase 2: o cliente da OS é o campo único, que busca em todos os cadastros
   respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", nomeFantasia: null, cpfCnpj: null, tipo: "Cliente", falta: false }] };
   respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Preventiva", ativo: true }, { id: "tp2", nome: "Corretiva", ativo: true }] };
-  respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }, { id: "tp2" }], veiculoId: null }] };
+  respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }, { id: "tp2" }], veiculoId: null }, { id: "t2", nome: "Ana Souza", competencias: [], veiculoId: null }] }; // com um colaborador só, ele já vem escolhido
   respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
   respostas["GET /api/veiculos?resumo=1"] = { status: 200, corpo: [] };
   respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 200, corpo: sug };
