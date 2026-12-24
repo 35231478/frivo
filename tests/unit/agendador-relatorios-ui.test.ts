@@ -235,6 +235,26 @@ describe("Novo agendamento e Editar agendamento", () => {
     expect(faixa()).toBe("Todo ano, no dia 31 de março. Próximo envio: quarta-feira, 31/03/2027, de manhã.");
   });
 
+  it("e-mail que não é de usuário da empresa: avisa quais antes de gravar; Voltar não grava, confirmar grava", async () => {
+    const corpos: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+      const c = JSON.parse(init.body); corpos.push(c.conferirDestinatarios);
+      return c.conferirDestinatarios ? json({ erro: "x", deFora: ["fora@contabil.exemplo"] }, 409) : json({ agendamento: AG }, 201);
+    }));
+    await form({ inicial: { ...NOVO, nome: "Fechamento", itens: AG.itens } });
+    avisos.confirmou = false;
+    await clicar($("[data-salvar-agendamento]"));
+    expect(corpos).toEqual([true]);
+    expect(avisos.perguntas[0]).toMatchObject({ titulo: "E-mail fora da empresa", confirmarTexto: "Ativar agendamento", cancelarTexto: "Voltar" });
+    expect(avisos.perguntas[0].mensagem).toContain("fora@contabil.exemplo");
+    expect(avisos.toasts).toEqual([]);
+    expect($("[data-erro-agendamento]")).toBeNull();
+    avisos.confirmou = true;
+    await clicar($("[data-salvar-agendamento]"));
+    expect(corpos).toEqual([true, true, false]);
+    expect(avisos.toasts).toContain("Agendamento ativado.");
+  });
+
   it("o erro do servidor aparece no campo e no rodapé; editar usa PATCH e Salvar agendamento", async () => {
     const pedidos: any[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => { pedidos.push([url, init.method]); return json({ erro: "Confira os campos.", campos: { destinatarios: "Informe ao menos um e-mail.", relatorios: "Escolha ao menos um relatório." } }, 400); }));

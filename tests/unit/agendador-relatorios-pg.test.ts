@@ -115,6 +115,23 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
   };
   const excluir = async (id: string) => (await rotaId.DELETE(new NextRequest(`http://localhost/api/relatorios/agendamentos/${id}`, { method: "DELETE" }), ctx(id))).status;
 
+  it("a tela confere os destinatários: diz quais não são de usuário ativo da empresa e só salva depois de confirmar", async () => {
+    await prisma.usuario.create({ data: { id: "uFora", empresaId: "e1", nome: "Saiu", email: "saiu@climatotal.exemplo", senha: "x", role: "OPERADOR", ativo: false } });
+    const corpo = base({ destinatarios: ["RUI@climatotal.exemplo", "contador@escritorio.exemplo", "otavio@outra.exemplo", "saiu@climatotal.exemplo"] });
+    const r = await criar({ ...corpo, conferirDestinatarios: true });
+    expect(r.status).toBe(409);
+    expect(r.d.deFora).toEqual(["contador@escritorio.exemplo", "otavio@outra.exemplo", "saiu@climatotal.exemplo"]);
+    expect(await listar()).toEqual([]);
+    // Só usuário da empresa: salva sem perguntar. E a edição pergunta também
+    const salvo = await criar({ ...base({ destinatarios: ["Rui@ClimaTotal.exemplo"] }), conferirDestinatarios: true });
+    expect(salvo.status).toBe(201);
+    expect((await patch(salvo.d.agendamento.id, { ...corpo, conferirDestinatarios: true })).status).toBe(409);
+    expect((await listar())[0].destinatarios).toEqual(["rui@climatotal.exemplo"]);
+    expect((await patch(salvo.d.agendamento.id, { ...corpo, conferirDestinatarios: false })).status).toBe(200);
+    expect(await excluir(salvo.d.agendamento.id)).toBe(200);
+    await prisma.usuario.delete({ where: { id: "uFora" } });
+  });
+
   let fechamento: string;
 
   it("cria, normaliza os e-mails e lista só a da empresa; a outra empresa não vê nem mexe (404)", async () => {

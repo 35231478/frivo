@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, FileText, Handshake, Landmark, Layers, Loader2, Pencil, ShieldCheck, ShieldX, Trash2, Undo2, XCircle } from "lucide-react";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -86,6 +87,8 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
   const [acao, setAcao] = useState<AcaoLote | null>(null);
   const [editando, setEditando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  useMenuTeclado(caixa, botao, aberto, () => setAberto(false));
   // O lote aberto já mudou contas? (o resultado chegou com alguma feita)
   const mudouRef = useRef(false);
   function fecharExecucao(mudou: boolean) {
@@ -113,7 +116,7 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
   const semMarcadas = n ? null : SEM_CONTAS;
   return (
     <div ref={caixa} className="relative">
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
+      <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg">
         <Layers className="w-4 h-4" /> Ações em lote
         {emCima ? <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} /> : <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} />}

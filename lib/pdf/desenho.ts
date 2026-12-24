@@ -424,6 +424,8 @@ export class Desenho {
     links?: (string | null | undefined)[][];
     /** Sem os títulos e com o fundo de destaque: a linha de total, embaixo de outra tabela com as mesmas colunas */
     linhaDeTotal?: boolean;
+    /** O título de seção em cima da tabela: vai para a folha do cabeçalho e da primeira linha, qualquer que seja a altura delas */
+    secao?: string;
     /** O que fecha a tabela (o total): sai sempre na folha da última linha */
     fecho?: FechoTabela;
     /** O estilo de cada linha: o recuo da 1ª coluna, o negrito e o fundo (a do nível de cima, a de subtotal) */
@@ -464,7 +466,9 @@ export class Desenho {
     if (!op.linhaDeTotal) {
       // O cabeçalho leva junto a primeira linha (ou o começo dela): nunca fica sozinho no fim da folha
       const primeira = Math.max(1, ...(linhas[0] ?? []).map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal).length));
-      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (op.grupo?.(0) ? ALTURA_DO_GRUPO : 0) + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0));
+      const comeco = alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (op.grupo?.(0) ? ALTURA_DO_GRUPO : 0) + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0);
+      if (op.secao) this.titulo(op.secao, comeco);
+      this.garantir(comeco);
       cabecalho();
     }
     const anterior = this.aoQuebrar;

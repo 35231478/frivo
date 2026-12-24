@@ -6,6 +6,7 @@ import { reconciliarEmpresa } from "@/lib/nfse/webhook-server";
 import { registrarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
+import { vezDaVigia, vigiarRotinas } from "@/lib/rotinas/vigia";
 import { conferirAlarmesWhatsappPeloSino, conferirEsquecidasPeloSino } from "@/lib/push/eventos";
 import { prisma } from "@/lib/prisma";
 import { mudarLidos } from "@/lib/alertas/lidos-server";
@@ -45,6 +46,8 @@ export async function GET() {
   // O mesmo para os alarmes do WhatsApp (PR 5): conversa sem resposta ou sem OS além do tempo da empresa
   conferirEsquecidasPeloSino(empresaId);
   conferirAlarmesWhatsappPeloSino(empresaId);
+  // Rotinas: se o agendador inteiro parar, nenhuma rodada confere as outras; o sino confere, no máximo de hora em hora
+  if (vezDaVigia()) after(async () => { await vigiarRotinas(); });
 
   // A contagem é a mesma do painel de pendências (lib/alertas/sino-server), inteira: o número do sino, a aba Pendências e
   // a tela Pendências dão o mesmo total (lib/alertas/resumo)

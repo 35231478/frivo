@@ -100,6 +100,11 @@ describe("Nova movimentação", () => {
     await clicar($("[data-salvar-movimentacao]"));
     expect(enviados).toEqual([]);
     expect(texto()).toContain("Informe a quantidade.");
+    // A linha em branco no fim não conta (o Tab da última linha cria uma); com a quantidade e sem o produto, conta
+    expect(texto()).not.toContain("Escolha o produto.");
+    await mudar(quantidade(1), "3");
+    await clicar($("[data-salvar-movimentacao]"));
+    expect(enviados).toEqual([]);
     expect(texto()).toContain("Escolha o produto.");
   });
 
