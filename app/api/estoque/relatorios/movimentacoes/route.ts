@@ -9,9 +9,12 @@ import { movimentacoesDaEmpresa } from "@/lib/estoque/relatorios-estoque-server"
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar das Movimentações de estoque (lib/estoque/relatorios-estoque.ts) em PDF, planilha ou CSV, com o período, o
- * tipo e a origem da tela (todas as linhas, até LIMITE_EXPORTAR). Estoque › visualizar; o custo só para quem vê custo.
+ * tipo e a origem da tela (todas as linhas). Estoque › visualizar; o custo só para quem vê custo.
  * GET /api/estoque/relatorios/movimentacoes?formato=pdf|xlsx|csv&tipo=&origem=&de=&ate= (ou mes, periodo)
  */
 export async function GET(req: NextRequest) {
@@ -31,6 +34,5 @@ export async function GET(req: NextRequest) {
   const tabela = tabelaMovimentacoes(r.linhas, r.resumo, {
     rotuloPeriodo: r.periodo.rotulo, tipo: r.tipo, origem: r.origem, comCusto, arquivo: arquivoEstoque("movimentacoes-de-estoque", r.periodo.dias, r.periodo.mes),
   });
-  if (r.truncado) tabela.filtros.push(`As ${r.linhas.length.toLocaleString("pt-BR")} mais recentes de ${r.total.toLocaleString("pt-BR")}`);
   return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

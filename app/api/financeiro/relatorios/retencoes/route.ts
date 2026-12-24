@@ -5,6 +5,10 @@ import { nomeArquivoRetencoes, planilhaRetencoes, tabelaRetencoes } from "@/lib/
 import { relatorioRetencoesDaEmpresa } from "@/lib/financeiro/relatorio-retencoes-server";
 import { exportarTabela } from "@/lib/relatorios/rota";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { corpoDoArquivo } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 /**
  * Exportar em Excel (sem `formato`), PDF ou CSV o relatório de retenções na fonte (lib/financeiro/relatorio-retencoes): as abas Notas (o formato do
@@ -20,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (formato === "pdf" || formato === "csv") return exportarTabela(formato, tabelaRetencoes(r), guard.session.user, new Date());
   const corpo = gerarXlsx(planilhaRetencoes(r));
   await registrarExportacao(guard.session.user, "Relatório de retenções na fonte", { formato: "xlsx", filtro: r.mes ? `${String(r.mes).padStart(2, "0")}/${r.ano}` : String(r.ano) });
-  return new NextResponse(new Uint8Array(corpo), {
+  return new NextResponse(corpoDoArquivo(new Uint8Array(corpo)), {
     status: 200,
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

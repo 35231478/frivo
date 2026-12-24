@@ -20,6 +20,9 @@ import { filtrosPorExtenso, nomesDoRelatorio } from "@/lib/relatorios-operaciona
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { nomesDaListaAberta, relatorioTabela, secaoRespostas, secoesAtividades, secoesAvaliacoes, secoesClimatizacao, secoesColaboradores, secoesDespesas, secoesFormularios, secoesLista, secoesMapa, secoesOrcamentos, secoesOrdens, secoesPontuacao, secoesPrazos, secoesVeiculos, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * O Exportar dos Relatórios do Operacional: a aba (ou a lista de um número) com os filtros da tela, em PDF, planilha ou
  * CSV. As mesmas leituras da tela, com o mesmo escopo: o técnico exporta só o que é dele.

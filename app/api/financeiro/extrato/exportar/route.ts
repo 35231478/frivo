@@ -10,6 +10,10 @@ import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha, valorNaLista } from "@/lib/financeiro/extrato";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { corpoDoTexto } from "@/lib/pdf/fluxo";
+
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
 
 /**
  * Exportar do extrato: a lista da tela inteira (período, conta e filtros da URL), não só a página visível, com o saldo
@@ -45,7 +49,7 @@ export async function GET(req: NextRequest) {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   await registrarExportacao(g.session.user!, "Extrato", { linhas: linhas.length - 1, formato: "csv" });
-  return new NextResponse("﻿" + csv, {
+  return new NextResponse(corpoDoTexto("﻿" + csv), {
     status: 200,
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="extrato.csv"' },
   });

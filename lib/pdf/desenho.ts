@@ -99,7 +99,12 @@ export class Desenho {
     this.escreve = new Set(normal.getCharacterSet());
   }
 
+  /** O texto já limpo: cada célula passa aqui de duas a quatro vezes (medir, quebrar, escrever) */
+  private limpos = new Map<string, string>();
+
   limpo(texto: string): string {
+    const pronto = this.limpos.get(texto);
+    if (pronto !== undefined) return pronto;
     let out = "";
     const por = (t: string) => { for (const c of t) if (c === "\n" || this.escreve.has(c.codePointAt(0)!)) out += c; };
     // NFC: o acento digitado separado da letra (texto colado do Mac) vira a letra acentuada que a fonte tem
@@ -109,6 +114,7 @@ export class Desenho {
       // O equivalente simples: "₂" → "2", "⅜" → "3/8", "℃" → "°C", "ő" → "o". O que não tem (emoji) sai
       else por([...ch.normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => TROCAS[c] ?? c).join(""));
     }
+    this.limpos.set(texto, out);
     return out;
   }
 
@@ -262,6 +268,9 @@ export class Desenho {
   linhas(texto: string, largura: number, tamanho: number, fonte: PDFFont = this.normal): string[] {
     const out: string[] = [];
     for (const paragrafo of this.limpo(texto).split("\n")) {
+      // O parágrafo que cabe inteiro (a maioria das células) não é medido palavra por palavra
+      const inteiro = paragrafo.trim().replace(/\s+/g, " ");
+      if (fonte.widthOfTextAtSize(inteiro, tamanho) <= largura) { out.push(inteiro); continue; }
       let atual = "";
       for (const palavra of paragrafo.split(/\s+/).filter(Boolean)) {
         let resto = palavra;

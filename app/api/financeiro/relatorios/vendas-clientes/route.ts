@@ -8,6 +8,9 @@ import { vendasClientesDaEmpresa } from "@/lib/financeiro/vendas-relatorios-serv
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar das Vendas por cliente (lib/financeiro/vendas-relatorios.ts) em PDF, planilha ou CSV: os maiores clientes do
  * período ou os clientes sem comprar, como na tela. A permissão é a da tela (Contas a receber); só a empresa de quem chama.

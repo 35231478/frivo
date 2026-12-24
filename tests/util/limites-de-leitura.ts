@@ -45,7 +45,6 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/contratos/acompanhamento-server.ts": [1, "avisa"],
   "lib/contratos/reajuste-server.ts": [1, "recentes"],
   "lib/estoque/contagem-server.ts": [1, "busca"],
-  "lib/estoque/relatorios-estoque-server.ts": [1, "avisa"],
   "lib/estoque/veiculos-server.ts": [1, "recentes"],
   "lib/clientes/busca-telefone-server.ts": [1, "busca"],
   "lib/notificacoes/servidor.ts": [1, "rotina"],

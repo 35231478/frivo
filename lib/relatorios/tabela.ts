@@ -56,10 +56,13 @@ export interface RelatorioTabela {
   arquivo: string;
 }
 
+// Um formatador só: criar um por célula pesava no relatório de milhares de linhas
+const DUAS_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const UMA_CASA = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** "12.345,67" (sem o R$: a coluna já diz que é dinheiro) */
-export const valorTabela = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const valorTabela = (v: number) => DUAS_CASAS.format(v);
 /** "12,3%" */
-export const percentualTabela = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+export const percentualTabela = (v: number) => `${UMA_CASA.format(v)}%`;
 
 /** A célula como texto (o PDF): dinheiro com duas casas, percentual com uma; vazio "–". O dinheiro zerado sai "0,00", como na tela */
 export function textoDaCelula(v: string | number | null | undefined, tipo: TipoColunaTabela = "texto", formato?: FormatoColuna): string {

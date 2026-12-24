@@ -9,6 +9,9 @@ import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da Posição de contas por cliente/fornecedor (lib/financeiro/posicao-contas.ts) em PDF, planilha ou CSV, com
  * o período, o lado e a busca da tela. A permissão é a da tela; só a empresa de quem chama.
