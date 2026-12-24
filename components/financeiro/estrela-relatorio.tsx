@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 import { BarraEdicao, useEdicaoNoLugar } from "@/components/relatorios/edicao-no-lugar";
+import { useRelatorioLembrado } from "@/components/relatorios/use-relatorio-lembrado";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { hrefEditar } from "@/lib/relatorios/editar";
 
@@ -46,6 +47,7 @@ export function TituloComEstrela({ id, nome, editar, salvar = true, children }: 
   const naTela = salvar && editar === undefined && !href;
   const edicao = useEdicaoNoLugar(naTela ? sp : null);
   const editando = naTela && !somenteLeitura && edicao.editando;
+  useRelatorioLembrado(id);
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS_RELATORIOS);
   return (
     <>

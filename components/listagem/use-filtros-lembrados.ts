@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TAMANHO_PADRAO } from "@/lib/listagem";
 import { chaveHojeBR } from "@/lib/fuso";
-import { abriuLimpa, chaveFiltrosLembrados, comNavegacao, filtroDeHoje, lembrado } from "@/lib/listagem/filtros-lembrados";
+import { abriuLimpa, chaveFiltrosLembrados, comNavegacao, filtroDeHoje, lembrado, semOPadrao } from "@/lib/listagem/filtros-lembrados";
 import { lerTamanhoPreferido } from "@/components/listagem/listagem-ui";
 
 function lerStorage(chave: string): string | null {
@@ -14,6 +14,8 @@ function lerStorage(chave: string): string | null {
 function gravarStorage(chave: string, valor: string) {
   try { window.localStorage.setItem(chave, valor); } catch { /* modo privado, cota cheia: segue sem lembrar */ }
 }
+
+const SEM_PADRAO: Readonly<Record<string, string>> = {};
 
 /**
  * FILTROS LEMBRADOS — o hook único de todas as listas com filtro na URL (useListagemUrl, que serve o
@@ -27,8 +29,13 @@ function gravarStorage(chave: string, valor: string) {
  * "abriu limpa", não são guardados e ficam como estão ao restaurar.
  * `pausado`: a lista está montada, mas o endereço não é o dela (a lista de OS por baixo do painel da OS, Field
  * parte 1b): não restaura nem grava, senão o endereço da OS (ex.: `?aba=anexos`) viraria filtro lembrado.
+ * `padrao`: o que o link da tela já traz com o valor de sempre (o ano de hoje num relatório): conta como tela limpa, e só
+ * se guarda o valor diferente. `semTamanho`: a tela não usa os itens por página das listas.
  */
-export function useFiltrosLembrados(tela: string, ativo = true, navegacao: readonly string[] = [], pausado = false) {
+export function useFiltrosLembrados(
+  tela: string, ativo = true, navegacao: readonly string[] = [], pausado = false,
+  { padrao = SEM_PADRAO, semTamanho = false }: { padrao?: Readonly<Record<string, string>>; semTamanho?: boolean } = {},
+) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -37,19 +44,20 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
   const chave = ativo && usuarioId && empresaId ? chaveFiltrosLembrados(empresaId, usuarioId, tela) : null;
   const restaurou = useRef(false);
   const restaurando = useRef(false);
+  const escolhas = semOPadrao(sp.toString(), padrao);
 
   useEffect(() => {
     if (pausado || restaurou.current) return;
     restaurou.current = true;
     let p = new URLSearchParams(sp.toString());
     let mudou = false;
-    if (chave && abriuLimpa(sp.toString(), navegacao)) {
+    if (chave && abriuLimpa(escolhas, navegacao)) {
       const salvo = filtroDeHoje(lerStorage(chave), chaveHojeBR());
       if (salvo) { p = new URLSearchParams(comNavegacao(salvo, sp.toString(), navegacao)); mudou = true; }
     }
     // Itens por página: a preferência lembrada (se nem a URL nem o filtro lembrado disserem outro)
     const pref = lerTamanhoPreferido();
-    if (!p.has("por") && pref && pref !== TAMANHO_PADRAO) { p.set("por", String(pref)); mudou = true; }
+    if (!semTamanho && !p.has("por") && pref && pref !== TAMANHO_PADRAO) { p.set("por", String(pref)); mudou = true; }
     if (mudou) {
       restaurando.current = true;
       router.replace(`${pathname}?${p}`, { scroll: false });
@@ -61,10 +69,10 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
     if (!chave || pausado) return;
     // Enquanto restaura, não grava por cima a URL ainda vazia
     if (restaurando.current) {
-      if (abriuLimpa(sp.toString(), navegacao)) return;
+      if (abriuLimpa(escolhas, navegacao)) return;
       restaurando.current = false;
     }
-    gravarStorage(chave, lembrado(sp.toString(), chaveHojeBR(), navegacao));
+    gravarStorage(chave, lembrado(escolhas, chaveHojeBR(), navegacao));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp, chave, pausado]);
 }
