@@ -9,6 +9,8 @@ import { PERMISSOES_PORTAL, whatsappLink } from "@/lib/utils";
 import { mensagemDoAcesso } from "@/lib/portal/senha-provisoria";
 import { KeyRound, Mail, MessageCircle, Check, AlertCircle, ShieldOff, Copy, RefreshCw, Ban, LockOpen } from "lucide-react";
 import { PERMISSOES_SO_DO_ADMINISTRADOR, type PapelPortal } from "@/lib/portal/escopo-local";
+import { contemTexto } from "@/lib/portal/pessoas";
+import { LOCAIS_SEM_BUSCA } from "@/components/portal/seletor-de-local";
 
 export interface AcessoChange {
   temAcesso: boolean;
@@ -74,6 +76,10 @@ export function PortalAcessoContato({
   );
   // Locais (#607, PR 3). O papel só vai no pedido quando alguém mexe aqui: o contato de hoje continua sem papel
   // Sem papel (os contatos de hoje): nenhuma opção marcada; o contato vê todos os locais, como sempre foi
+  // Rede com muitos locais: a lista ganha busca, e o que já foi marcado fica à vista
+  const [buscaLocal, setBuscaLocal] = useState("");
+  const muitosLocais = locaisDoCliente.length > LOCAIS_SEM_BUSCA;
+  const locaisVisiveis = muitosLocais ? locaisDoCliente.filter((l) => contemTexto(l.nome, buscaLocal)) : locaisDoCliente;
   const [alcance, setAlcance] = useState<Alcance | null>(papelInicial === "LOCAL" ? "ALGUNS" : papelInicial === "ADMINISTRADOR" ? "TODOS" : null);
   const [locais, setLocais] = useState<string[]>(locaisIniciais.map((l) => l.unidadeId));
   const [localPadrao, setLocalPadrao] = useState<string | null>(locaisIniciais.find((l) => l.padrao)?.unidadeId ?? locaisIniciais[0]?.unidadeId ?? null);
@@ -252,7 +258,16 @@ export function PortalAcessoContato({
           )}
           {alcance === "ALGUNS" && (
             <div className="mt-2 ml-6 space-y-1" data-escolha-locais>
-              {locaisDoCliente.map((l) => (
+              {muitosLocais && (
+                <div className="space-y-1" data-busca-locais>
+                  <Input type="search" value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder="Pesquisar local" aria-label="Pesquisar local" autoComplete="off"
+                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+                  <p className="text-[11px] text-ink-muted" role="status" data-locais-marcados>{locaisDoCliente.filter((l) => locais.includes(l.id)).map((l) => l.nome).join(", ") || "Nenhum local marcado"}</p>
+                </div>
+              )}
+              <div className={muitosLocais ? "max-h-56 overflow-y-auto rounded-lg border border-surface-border px-2 py-1" : "space-y-1"}>
+              {muitosLocais && !locaisVisiveis.length && <p className="py-2 text-sm text-ink-muted">Nenhum local com esse nome.</p>}
+              {locaisVisiveis.map((l) => (
                 <label key={l.id} className="flex items-center gap-2 text-sm text-ink min-h-[32px]">
                   <input
                     type="checkbox" checked={locais.includes(l.id)} data-local={l.id}
@@ -266,6 +281,7 @@ export function PortalAcessoContato({
                   {l.nome}
                 </label>
               ))}
+              </div>
               {locais.length > 1 && (
                 <label className="block text-[11px] font-semibold text-ink pt-1">
                   Local padrão do chamado

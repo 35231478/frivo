@@ -44,9 +44,9 @@ const linha = (nome: string) => [...caixa.querySelectorAll(".border.rounded-lg.p
 const abrir = async (nome: string) => clicar([...linha(nome).querySelectorAll("button")].find((b) => texto(b).includes("Gerenciar acesso ao portal")));
 const ultimoPut = () => pedidos.filter((p) => p.metodo === "PUT").at(-1)!;
 
-async function montar() {
+async function montar(consulta = false) {
   const { PortalContatos } = await import("@/components/forms/portal-contatos");
-  await act(async () => { raiz.render(createElement(PortalContatos, { clienteId: "cli1", ativo: true, onGerenciar: () => {} })); });
+  await act(async () => { raiz.render(createElement(PortalContatos, { clienteId: "cli1", ativo: true, consulta, onGerenciar: () => {} })); });
   await esperar();
 }
 
@@ -58,6 +58,40 @@ describe("Cliente › Portal: papel, locais e limite", () => {
     expect([...caixa.querySelectorAll("[data-papel-portal]")].map((e) => texto(e))).toEqual([
       "Administrador · todos os locais", "Usuário de local · Unidade Sul", "Todos os locais",
     ]);
+  });
+
+  it("rede com 40 locais e um contato por local: a pesquisa acha a pessoa e o local, sem acento, e o marcado fica à vista", async () => {
+    const locais = Array.from({ length: 40 }, (_, i) => ({ id: `u${i + 1}`, nome: i === 3 ? "Unidade Alto da Glória" : `Unidade ${String(i + 1).padStart(2, "0")}` }));
+    respostas["GET /api/clientes/cli1/portal-acessos"].corpo = { ...ACESSOS, limite: 44, locais };
+    respostas["GET /api/clientes/cli1/contatos"].corpo = locais.map((l, i) => ({ id: `r${i + 1}`, nome: `Pessoa ${String(i + 1).padStart(2, "0")}`, email: `p${i + 1}@x.test`, temAcesso: true, papelPortal: "LOCAL", locaisPortal: [{ unidadeId: l.id, padrao: true }] }));
+    await montar();
+    const digitar = async (el: HTMLElement | null, v: string) => { expect(el).toBeTruthy(); await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); }); };
+    expect(caixa.querySelectorAll("[data-papel-portal]")).toHaveLength(40);
+    await digitar($("[data-busca-contatos]"), "gloria");
+    expect(caixa.querySelectorAll("[data-papel-portal]")).toHaveLength(1);
+    await abrir("Pessoa 04");
+    await digitar($("[data-busca-locais] input"), "unidade 10");
+    expect(caixa.querySelectorAll("[data-escolha-locais] [data-local]")).toHaveLength(1);
+    await clicar($('[data-local="u10"]'));
+    expect(texto($("[data-locais-marcados]"))).toBe("Unidade Alto da Glória, Unidade 10");
+    await digitar($("[data-busca-contatos]"), "ninguém");
+    expect(texto()).toContain("Nenhum contato encontrado.");
+  });
+
+  it("na ficha em consulta, a pesquisa funciona e os acessos seguem desligados", async () => {
+    respostas["GET /api/clientes/cli1/contatos"].corpo = Array.from({ length: 12 }, (_, i) => ({ id: `r${i + 1}`, nome: `Pessoa ${i + 1}`, email: `p${i + 1}@x.test`, temAcesso: true, papelPortal: "LOCAL", locaisPortal: [] }));
+    await montar(true);
+    expect($("[data-busca-contatos]")!.closest("fieldset")).toBeNull();
+    const travas = [...caixa.querySelectorAll("fieldset")] as HTMLFieldSetElement[];
+    expect(travas.map((f) => f.disabled)).toEqual([true, true]);
+    for (const b of caixa.querySelectorAll("button, input:not([data-busca-contatos])")) expect(b.closest("fieldset"), b.outerHTML.slice(0, 80)).not.toBeNull();
+  });
+
+  it("com poucos contatos e locais, a aba é a de antes: sem pesquisa", async () => {
+    await montar();
+    await abrir("Rui");
+    expect($("[data-busca-contatos]")).toBeNull();
+    expect($("[data-busca-locais]")).toBeNull();
   });
 
   it("salvar o limite manda o número", async () => {
