@@ -18,7 +18,7 @@ Em Ver quem está atrasado e em Abrir a ficha, contam até o último toque, sem 
 | Corrigir uma resposta | 7 | 7 | 52 | 49 |
 | Reabrir uma OS concluída | não existia | 5 | – | 35 |
 | Pedir material | 8 + 5 rolagens | 8 + 2 rolagens | 45 | 41 |
-| Aprovar uma despesa de campo | não existia | 5 + 1 rolagem | – | 25 |
+| Aprovar uma despesa de campo, com a permissão ligada | não existia | 5 + 1 rolagem | – | 25 |
 | Ver os horários da equipe | 2, sem o horário de cada um | 3, com o horário de cada um | 20 | 22 |
 | Olhar o veículo | 4 + 1 rolagem | 4 + 1 rolagem | 24 | 23 |
 | Responder no chat | 4 | 4 | 23 | 23 |
