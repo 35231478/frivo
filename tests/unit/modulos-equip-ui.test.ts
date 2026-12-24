@@ -214,6 +214,19 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     expect(txt($('[role="dialog"]'))).toContain("QR Code QR-10001");
   });
 
+  it("Mais opções: Inativar e Excluir saem da linha dos botões; o inativo tem Reativar à vista", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    const el = createElement(EquipamentoPerfil as any, props);
+    await montar(el, []);
+    expect($("[data-alternar-equipamento]")).toBeNull();
+    expect($("[data-excluir-registro]")).toBeNull();
+    await act(async () => { $("[data-opcoes-equipamento]")!.click(); });
+    await esperar();
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(txt)).toEqual(["Inativar", "Excluir"]);
+    await remontar(createElement(EquipamentoPerfil as any, { ...props, equipamento: { ...equipamento, ativo: false } }), []);
+    expect(txt($("[data-alternar-equipamento]"))).toBe("Reativar");
+  });
+
   it("EQP-01: com ?qr=1 e o módulo desligado, nada abre", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, { ...props, qrAberto: true }), ["qrcodes"]);

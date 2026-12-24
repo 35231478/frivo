@@ -130,6 +130,18 @@ export async function exigirNotaRecebida() {
 }
 
 /**
+ * Despesas de campo: abrem para quem vê (ou lança) o financeiro OU para quem tem "Equipes › Aprovar despesas de campo", que
+ * é permissão do núcleo. Aprovar gera conta a pagar: com o módulo Financeiro desligado, 403 para todos.
+ */
+export async function exigirDespesasCampo(lista: [modulo: string, acao: Acao][]) {
+  const guard = await exigirAlgumaPermissao(lista);
+  if (guard.erro) return guard;
+  const barrado = await exigirModuloNaApi((guard.session.user as any).empresaId, "financeiro");
+  if (barrado) return { erro: true as const, resposta: barrado };
+  return guard;
+}
+
+/**
  * Portão de módulo para a rota que NÃO passa por `exigirPermissao` — as que conferem `pode()` na mão
  * porque aceitam várias portas (os pedidos de compra, que a OS e o orçamento também criam), e as dos
  * módulos que NÃO têm par próprio no RBAC (App do colaborador, Mapa, Portal: o gate deles é pela rota).

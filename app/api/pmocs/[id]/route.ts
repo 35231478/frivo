@@ -7,6 +7,7 @@ import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { ErroPmoc, SELECT_PMOC, artDoPmoc, dadosArt, mudancaDaArt, paraData, dadosB1, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
 import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
+import { planoAntesDaTroca, registrarTrocaNoEditar } from "@/lib/pmoc-troca-rt-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 import { levarExecutorAsFuturas, textoTroca } from "@/lib/pmoc-executor-futuras-server";
@@ -62,6 +63,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // gravavam "Plano publicado" duas vezes no histórico; agora só quem mudou a situação registra
     const mudouStatus = d.status !== existente.status
       && (await prisma.pmoc.updateMany({ where: { id, empresaId, status: existente.status }, data: { status: d.status } })).count === 1;
+    const antesDaTroca = await planoAntesDaTroca(id, empresaId);
     await prisma.pmoc.update({
       where: { id },
       data: {
@@ -71,6 +73,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ...artDoCadastro, ...dadosArt(d), ...dadosB1(d),
       },
     });
+    // Mudou o RT do plano publicado: os meses de antes continuam com o anterior
+    if (antesDaTroca) await registrarTrocaNoEditar(prisma, antesDaTroca, guard.session.user!.id);
     // Etapa 3: o histórico do plano guarda a publicação e as mudanças no arquivo da ART
     const usuarioId = guard.session.user!.id;
     // Decisão C.2 (30/11): ligou, trocou ou desligou o contrato — as OS do plano ainda abertas acompanham

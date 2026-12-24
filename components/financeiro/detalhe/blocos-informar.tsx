@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { Input } from "@/components/ui/input";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -31,6 +32,8 @@ export interface DadosDoLancamento {
   rateio: LinhaRateioView[] | null;
   /** O lápis: as mesmas regras do Editar */
   podeLapis: boolean;
+  /** Conciliado com o extrato do banco: só a descrição tem o lápis (lib/financeiro/lancamento-conciliado) */
+  soDescricao?: boolean;
 }
 
 const LADO = {
@@ -51,7 +54,7 @@ export function InformacoesDoLancamento({ d, categorias, onGravado }: { d: Dados
   /** O PUT só com o campo mudado; as travas são do servidor */
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
-      const res = await fetch(`${L.rota}/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
+      const res = await gravarConferindoMudanca(`${L.rota}/${d.id}`, campos);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");
@@ -94,7 +97,7 @@ export function InformacoesDoLancamento({ d, categorias, onGravado }: { d: Dados
             <Campo rotulo="Descrição">
               <EditorInline rotulo="Descrição" dados={{ "data-informar-descricao": "" }} valor={d.descricao}
                 aoAbrir={() => setDescricao(d.descricao)} podeSalvar={!!descricao.trim()}
-                onSalvar={d.podeLapis ? () => gravar({ descricao: descricao.trim() }, "Descrição alterada.") : undefined}
+                onSalvar={d.podeLapis || d.soDescricao ? () => gravar({ descricao: descricao.trim(), ...(d.soDescricao && { antes: { descricao: d.descricao } }) }, "Descrição alterada.") : undefined}
                 campo={<Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus />} />
             </Campo>
           </dl>

@@ -31,6 +31,7 @@ export interface RelatorioAgendavel {
   alcance: AlcanceRelatorio;
 }
 
+const PESSOAL = "Pessoal", SERVICOS = "Serviços";
 const DRE = "DRE", FLUXO = "Fluxo de caixa", ANALISE = "Análise financeira", VENDAS = "Vendas", COMPRAS = "Compras", ESTOQUE = "Estoque";
 export const GRUPO_PERSONALIZADOS = "Personalizados";
 /** Os relatórios prontos do montador entram com o nome e o grupo deles */
@@ -69,6 +70,7 @@ export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   doModelo("produtos-detalhe"),
   doModelo("produtos-vendedor"),
   doModelo("cmv"),
+  { id: "faturamento-contratos", nome: "Faturamento de contratos", grupo: VENDAS, alcance: "mes" },
   { id: "situacao-contratos", nome: "Situação dos contratos", grupo: VENDAS, alcance: "periodo" },
   { id: "situacao-orcamentos", nome: "Situação dos orçamentos", grupo: VENDAS, alcance: "periodo" },
   { id: "impostos-notas", nome: "Impostos por nota fiscal", grupo: VENDAS, alcance: "periodo" },
@@ -78,9 +80,13 @@ export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   { id: "compras-notas", nome: "Relação das compras", grupo: COMPRAS, alcance: "periodo" },
   doModelo("compras-fornecedor"),
   { id: "compras-itens", nome: "Relação dos produtos comprados", grupo: COMPRAS, alcance: "periodo" },
+  { id: "posicao-estoque", nome: "Posição de estoque", grupo: ESTOQUE, alcance: "dia" },
   { id: "giro-abc", nome: "Giro de estoque", grupo: ESTOQUE, alcance: "periodo" },
   { id: "curva-abc", nome: "Curva ABC", grupo: ESTOQUE, alcance: "periodo" },
   { id: "movimentacoes-estoque", nome: "Movimentações de estoque", grupo: ESTOQUE, alcance: "periodo" },
+  { id: "custo-pessoal", nome: "Custo de pessoal", grupo: PESSOAL, alcance: "mes" },
+  { id: "manutencoes", nome: "Manutenções de contratos", grupo: SERVICOS, alcance: "mes" },
+  { id: "cumprimento-prazos", nome: "Cumprimento de prazos", grupo: SERVICOS, alcance: "periodo" },
 ];
 /** Os que só entram num agendamento como base de um relatório personalizado (não aparecem na lista) */
 export const BASES_DE_PERSONALIZADO: readonly string[] = LIVRES.map((m) => m.id);

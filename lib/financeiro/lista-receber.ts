@@ -5,7 +5,7 @@
  *  - a ORDEM das colunas (as do banco e as que só a regra sabe calcular: "A receber", "Situação", "Forma");
  *  - as COLUNAS da tabela e a preferência gravada antes do PR 6 (ids que mudaram).
  */
-import { statusVisualReceber } from "@/lib/financeiro-status";
+import { contaDeFatura, statusVisualReceber } from "@/lib/financeiro-status";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import type { Prisma } from "@prisma/client";
@@ -152,6 +152,7 @@ const ORDEM_SITUACAO = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "PREVISTO", "PAGO",
 
 export interface LinhaOrdem {
   id: string; status: string; valor: unknown; valorRecebido?: unknown; dataVencimento: Date | string | null; formaPagamento: string | null;
+  medicaoId?: string | null; lancamento?: { medicaoId?: string | null } | null;
   /** A posição na série (parcela, ocorrência ou contrato), só na ordem pela coluna "Parcela" */
   parcela?: number | null;
 }
@@ -167,7 +168,7 @@ export function ordenarNaRegra<T extends LinhaOrdem>(linhas: T[], o: { chave: Or
     if (o.chave === "total") return Number(c.valor);
     if (o.chave === "parcela") return c.parcela ?? null;
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
-    const sv = statusVisualReceber(c.status, c.dataVencimento, agora);
+    const sv = statusVisualReceber(c.status, c.dataVencimento, agora, contaDeFatura(c));
     const i = ORDEM_SITUACAO.indexOf(sv.chave);
     // Vencidas: a de mais dias primeiro (o "-dias" desempata dentro do grupo)
     return (i < 0 ? ORDEM_SITUACAO.length : i) * 100_000 - (sv.chave === "VENCIDO" ? Math.min(99_999, sv.diasAtraso) : 0);

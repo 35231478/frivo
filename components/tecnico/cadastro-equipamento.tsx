@@ -15,7 +15,7 @@ import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import {
-  MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, UNIDADES_CAPACIDADE, apresentarCadastro, mesmaSerie, montarCapacidade, seriesNoAparelho,
+  MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, msgMarcaModelo, UNIDADES_CAPACIDADE, apresentarCadastro, mesmaSerie, montarCapacidade, seriesNoAparelho,
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
 import { grafiaExistente } from "@/lib/texto/comparar";
@@ -514,6 +514,11 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
 
   async function salvar() {
     if (!tipo) { setErro(MSG_TIPO_OBRIGATORIO); return; }
+    const faltam = [...(marca.trim() ? [] : ["marca" as const]), ...(modelo.trim() ? [] : ["modelo" as const])];
+    // A23, salvar sem esperar: com a etiqueta fotografada e a leitura por vir, a marca e o modelo entram dela (leiturasDepois)
+    const l = leituras.equipamento;
+    const vemDaEtiqueta = !!imagens.current.equipamento && (l?.tipo === "lendo" || (l?.tipo === "aviso" && !!l.esperaSinal));
+    if (faltam.length && !vemDaEtiqueta) { setErro(msgMarcaModelo(faltam)); return; }
     setErro(""); setSalvando(true);
     const ou = (v: string) => v.trim() || undefined;
     const fotos = [fotoEquip, fotoEtiqueta, ehExterno ? null : fotoExterna].filter((f): f is string => !!f);
@@ -648,12 +653,12 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
 
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
-            <span className={rotulo}>Marca</span>
-            <input value={marca} onChange={(e) => setMarca(e.target.value)} maxLength={80} aria-label="Marca" data-marca placeholder="Ex.: LG" className={campo} />
+            <span className={rotulo}>Marca <span className="text-atrasado">*</span></span>
+            <input value={marca} onChange={(e) => { setMarca(e.target.value); setErro(""); }} maxLength={80} aria-label="Marca" aria-required data-marca placeholder="Ex.: LG" className={campo} />
           </label>
           <label className="block space-y-1">
-            <span className={rotulo}>Modelo</span>
-            <input value={modelo} onChange={(e) => setModelo(e.target.value)} maxLength={120} aria-label="Modelo" data-modelo className={campo} />
+            <span className={rotulo}>Modelo <span className="text-atrasado">*</span></span>
+            <input value={modelo} onChange={(e) => { setModelo(e.target.value); setErro(""); }} maxLength={120} aria-label="Modelo" aria-required data-modelo className={campo} />
           </label>
         </div>
 

@@ -120,7 +120,7 @@ export default async function OrcamentosPage({
     return (
       <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
         <div className="space-y-3">
-          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />} />
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias atalhos={<AtalhosOrcamentos vistorias={quantas} vendoVistorias />}>
           <div className="card overflow-hidden">
             <ConteudoUrl>
               <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
@@ -131,13 +131,14 @@ export default async function OrcamentosPage({
               </div>
             )}
           </div>
+          </TopoListaOrcamentos>
         </div>
       </ListaUrl>
     );
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -146,6 +147,9 @@ export default async function OrcamentosPage({
     verVistorias ? contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Chip "Vendedor": quem já é o vendedor de algum orçamento
+    prisma.orcamento.findMany({ where: { empresaId, vendedorId: { not: null } }, distinct: ["vendedorId"], select: { vendedor: { select: { id: true, nome: true } } } })
+      .then((l) => l.flatMap((o) => o.vendedor ?? []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
     // chip "Contratante" (só quem já é contratante de algum orçamento)
     prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }, { vinculosCliente: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
@@ -206,13 +210,13 @@ export default async function OrcamentosPage({
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
+          { param: "vendedorId", rotulo: "Vendedor", opcoes: vendedores.map((v) => ({ value: v.id, label: v.nome })), busca: true, vazio: "Nenhum orçamento com vendedor." },
           { param: "catalogo", rotulo: "Produto/Serviço", busca: true, vazio: "Nenhum produto ou serviço em orçamento.", opcoes: [
             ...produtosUsados.map((p) => ({ value: chaveCatalogo("PRODUTO", p.id), label: p.nome })),
             ...servicosUsados.map((s) => ({ value: chaveCatalogo("SERVICO", s.id), label: s.nome })),
           ] },
         ]}
-      />
-
+      >
       <div className="card overflow-hidden">
         <ConteudoUrl>
         <QuadrosOrcamentos resumo={resumo} />
@@ -332,6 +336,7 @@ export default async function OrcamentosPage({
           </div>
         )}
       </div>
+      </TopoListaOrcamentos>
     </div>
     </ListaUrl>
     <BarraAcoesMassa lugar="celular" extra={extra(true)} />

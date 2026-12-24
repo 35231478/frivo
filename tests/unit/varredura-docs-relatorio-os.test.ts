@@ -32,7 +32,7 @@ const secao = (h: string) => {
   return i < 0 ? "" : h.slice(i, h.indexOf("</section>", i));
 };
 const ACEITE: NonNullable<RelatorioOsDados["aceite"]> = {
-  nome: "Dra. Paula", confirmadoEm: new Date("2026-11-02T13:00:00Z"), metodo: "ASSINATURA", ip: null, assinatura: null,
+  nome: "Dra. Paula", confirmadoEm: new Date("2026-11-02T13:00:00Z"), metodo: "ASSINATURA", assinatura: null,
   colhidoPor: null, ressalva: null, avaliacao: null, avaliacaoComentario: null,
 };
 

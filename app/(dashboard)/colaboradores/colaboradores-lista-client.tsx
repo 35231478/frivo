@@ -133,11 +133,12 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
 
   // Mais ações: o que antes eram botões soltos no alto (Importar planilha, Exportar para o Excel, Equipes).
-  // A planilha (entrada e saída) só para quem gerencia a equipe: dados pessoais
+  // A planilha (entrada e saída) só para quem gerencia a equipe: dados pessoais. A de saída leva o CPF: perfil com "Ocultar
+  // CPF, RG e documentos" não a baixa, e o servidor recusa
   const maisAcoes: AcaoLista[] = [
     ...(podeGerenciar ? [
       { id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "colaboradores" } },
-      { id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/colaboradores/exportar", download: true, dados: { "data-exportar-colaboradores": "" } },
+      ...(f.semDadosPessoais ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/colaboradores/exportar", download: true, dados: { "data-exportar-colaboradores": "" } } satisfies AcaoLista]),
     ] satisfies AcaoLista[] : []),
     { id: "equipes", rotulo: "Equipes", icone: UsersRound, onClick: () => setEquipesAberta(true), separar: podeGerenciar, dados: { "data-abrir-equipes": "" } },
   ];

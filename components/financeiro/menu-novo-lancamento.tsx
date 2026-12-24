@@ -34,7 +34,7 @@ export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceb
 
   if (somenteLeitura) return null;
   return (
-    <MenuAcoes rotulo="Nova" largura="min-w-56" dadosGatilho={{ "data-nova": "menu" }}
+    <MenuAcoes rotulo="Nova" semIcones largura="min-w-56" dadosGatilho={{ "data-nova": "menu" }}
       classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"
       gatilho={<><Plus className="w-4 h-4" /> Nova <ChevronDown className="w-4 h-4" /></>}>
       {(fechar) => (

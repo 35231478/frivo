@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
   const [salvando, setSalvando] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const mudar = (p: Partial<ReembolsoConfig>) => setCfg((c) => ({ ...c, ...p }));
+  const gravar = useGravarConfig("/api/despesas-campo/politica", inicial);
 
   function montar(): ReembolsoConfig | null {
     const e: Record<string, string> = {};
@@ -65,7 +67,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     if (!dados) { toast("Confira os campos marcados.", "erro"); return; }
     setSalvando(true);
     try {
-      const r = await fetch("/api/despesas-campo/politica", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
+      const r = await gravar(dados);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo. Vale para as próximas despesas e aprovações.");

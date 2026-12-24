@@ -6,6 +6,7 @@
  *  - centro inativo com valor aparece; sem centro vai para "Sem centro de custo"; cancelada, outro mês e outra
  *    empresa ficam de fora;
  *  - o total de cada linha fecha com a DRE de competência do mesmo mês;
+ *  - cada valor abre os lançamentos dele, com a soma igual no centavo; sem a permissão Folha, o salário entra somado;
  *  - o Exportar (PDF, planilha e CSV) sai pela rota com a permissão do Fluxo de caixa; sem ela, 403.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/dre-centros-pg
  */
@@ -260,6 +261,67 @@ describe.skipIf(!URL_PG)("DRE por centro de custo (PostgreSQL real)", () => {
     expect(ultimo(v.linhas.at(-1), 4)).toBe(2100);
     // A competência de março não muda com a baixa
     expect(linha(await dreCentrosDaEmpresa("e1", MARCO, AGORA), "RESULTADO_LIQUIDO").at(-1)).toBe(12366.66);
+  });
+
+  it("cada valor da tela abre os lançamentos que o formam, e a soma é o valor, nos dois regimes e com pílula", async () => {
+    const { dreCentrosDaEmpresa, lancamentosDoValorCentros } = await import("@/lib/financeiro/dre-centros-server");
+    let conferidos = 0;
+    for (const sp of [MARCO, { mes: "2026-05", regime: "caixa" }, { ...MARCO, centros: "ccB" }, { de: "2026-02-01", ate: "2026-04-30" }] as any[]) {
+      const d: any = await dreCentrosDaEmpresa("e1", sp, AGORA);
+      const ids = [...d.colunas.map((c: any) => c.id), "total"];
+      const linhas = d.linhas.flatMap((l: any) => (l.tipo === "resultado" ? [l] : [l.secao, ...l.secao.grupos.flatMap((g: any) => [g, ...g.categorias])]));
+      for (const l of linhas) for (const [i, centro] of ids.entries()) {
+        const v = await lancamentosDoValorCentros("e1", sp, { linha: l.id, centro }, AGORA);
+        expect(v!.total, `${JSON.stringify(sp)} ${l.rotulo} ${centro}`).toBe(l.valores[i]);
+        expect(Math.round(v!.linhas.reduce((t, x) => t + x.valor * 100, 0)) / 100).toBe(l.valores[i]);
+        conferidos++;
+      }
+    }
+    expect(conferidos).toBeGreaterThan(100);
+    // A conta com rateio entra com a parte, e o valor inteiro ao lado
+    const m = await lancamentosDoValorCentros("e1", MARCO, { linha: "CUSTOS", centro: "ccB" }, AGORA);
+    expect(m!.linhas.map((x) => [x.valor, x.valorConta]).sort()).toEqual([[-1000, null], [-1000, -3333.34]]);
+    expect(m).toMatchObject({ total: -2000, links: [{ rotulo: "Visão de competência do período", href: "/financeiro/competencia?de=2026-03-01&ate=2026-03-31" }] });
+    expect(m!.periodo).toMatch(/^Obra Beta · março de 2026$/i);
+    // O valor que não existe mais, e o centro e a conta de outra empresa
+    expect(await lancamentosDoValorCentros("e1", MARCO, { linha: "nada", centro: "ccA" }, AGORA)).toBeNull();
+    expect(await lancamentosDoValorCentros("e1", MARCO, { linha: "CUSTOS", centro: "ccOutra" }, AGORA)).toBeNull();
+    expect(JSON.stringify(await lancamentosDoValorCentros("e2", MARCO, { linha: "RECEITA_BRUTA", centro: "total" }, AGORA))).not.toContain("Indústria Exemplo");
+  });
+
+  it("a rota dos lançamentos: lista e planilha com o mesmo total; 404 no valor que saiu; 403 sem o Fluxo de caixa", async () => {
+    const { GET } = await import("@/app/api/financeiro/relatorios/dre-centro-custo/lancamentos/route");
+    const { hrefValorDreCentros } = await import("@/lib/financeiro/dre-centros");
+    const url = hrefValorDreCentros({ mes: "2026-03" }, "RESULTADO_LIQUIDO", "sem-centro");
+    expect(url).toBe("/api/financeiro/relatorios/dre-centro-custo/lancamentos?mes=2026-03&linha=RESULTADO_LIQUIDO&centro=sem-centro");
+    const pedir = (u: string) => GET(new NextRequest(`http://localhost${u}`));
+    const r = await pedir(url);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ total: 500 });
+    const csv = await (await pedir(`${url}&formato=csv`)).text();
+    expect(csv).toMatch(/Total;.*500,00/);
+    expect((await pedir(url.replace("sem-centro", "ccVazio"))).status).toBe(404);
+    logar("e1", montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR");
+    expect((await pedir(url)).status).toBe(403);
+    logar();
+  });
+
+  it("sem a permissão Folha, o salário entra somado: nem a lista nem a pílula de nomes mostram o colaborador", async () => {
+    await prisma.categoriaFinanceira.create({ data: { id: "catSal", empresaId: "e1", nome: "Salários", tipo: "DESPESA", grupoId: "g404" } });
+    for (const [fornecedor, valor] of [["Bia Técnica", 2100.1], ["Caio Técnico", 1900.2]] as const) {
+      n += 1;
+      await prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${n}`, fornecedor, descricao: `Salário ${fornecedor}`, valorTotal: valor, saldoRestante: valor, status: "PENDENTE", categoriaId: "catSal", centroCustoId: "ccA", dataCompetencia: dia("2026-07-05"), dataVencimento: dia("2026-07-05") } });
+    }
+    const { dreCentrosDaEmpresa, lancamentosDoValorCentros } = await import("@/lib/financeiro/dre-centros-server");
+    const JULHO = { mes: "2026-07" }, alvo = { linha: "RESULTADO_LIQUIDO", centro: "ccA" };
+    const com = await lancamentosDoValorCentros("e1", JULHO, alvo, AGORA), sem = await lancamentosDoValorCentros("e1", JULHO, alvo, AGORA, undefined, { semFolha: true });
+    expect(com!.linhas).toHaveLength(2);
+    expect(JSON.stringify(com)).toContain("Bia Técnica");
+    expect(sem).toMatchObject({ total: -4000.3, linhas: [{ valor: -4000.3, href: null, nome: "" }] });
+    const tela = await dreCentrosDaEmpresa("e1", JULHO, AGORA, undefined, { semFolha: true });
+    expect(JSON.stringify([sem, tela])).not.toMatch(/Bia|Caio/);
+    expect(linha(tela, "RESULTADO_LIQUIDO")).toEqual(linha(await dreCentrosDaEmpresa("e1", JULHO, AGORA), "RESULTADO_LIQUIDO"));
+    await prisma.contaPagar.deleteMany({ where: { categoriaId: "catSal" } });
   });
 
   it("período personalizado soma os meses", async () => {

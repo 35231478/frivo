@@ -66,6 +66,21 @@ describe("o local aberto", () => {
     expect(pedidos.find((p) => p.metodo === "PUT")).toMatchObject({ url: "/api/unidades/l1", corpo: { _marcarPrincipal: true } });
     expect(nav.refresh).toHaveBeenCalled();
   });
+  it("Excluir fica no menu de opções, ao lado do fechar, e não solto na linha dos botões", async () => {
+    await ficha({}, { principal: false });
+    expect($("[data-excluir-local]")).toBeNull();
+    await clicar("[data-opcoes-local]");
+    expect($("[role=menu] [data-excluir-local]")!.textContent).toBe("Excluir");
+    await clicar("[data-excluir-local]");
+    expect(pedidos.some((p) => p.url === "/api/unidades/l1/excluir" && p.metodo === "GET")).toBe(true);
+    expect($("[role=menu]")).toBeNull();
+  });
+  it("o principal não tem o menu; Anexos mostra o 0, como no Field", async () => {
+    await ficha();
+    expect($("[data-opcoes-local]")).toBeNull();
+    expect($('[data-aba="anexos"]')!.textContent).toContain("0");
+    expect($('[data-aba="atendimento"]')!.textContent).not.toContain("0");
+  });
   it("Vínculos e Histórico; sem a tabela, Anexos avisa", async () => {
     await ficha({ anexos: null });
     await clicar('[data-aba="vinculos"]');
@@ -136,5 +151,23 @@ describe("a lista", () => {
     await lista({ exportar: false, etiquetas: false, novo: false });
     expect($("[data-nova-localizacao]")).toBeNull();
     expect($("[data-mais-acoes]")).toBeNull();
+  });
+});
+
+describe("a lista: ordem, símbolo do cliente e lápis", () => {
+  const lista = async (novo: boolean) => {
+    const { LocalizacoesLista } = await import("@/components/localizacoes/localizacoes-lista");
+    const linha = { id: "l1", nome: "Matriz", principal: true, ativo: true, clienteId: "c1", cliente: "Padaria", clienteLogo: "/api/clientes/c1/logo?v=1", endereco: null, cidade: null, contato: null, telefone: null, equipamentos: 0, documento: null, criadoEm: "2026-01-05T12:00:00Z" };
+    await montar(createElement(LocalizacoesLista, { linhas: [linha], opcoes: { clientes: [], cidades: [] }, total: 1, pagina: 1, porPagina: 25, q: "", verEquipamentos: true, pode: { exportar: true, etiquetas: true, novo } } as any));
+  };
+  it("abre das mais novas para as mais antigas, com a logo do cliente e o lápis de quem edita", async () => {
+    await lista(true);
+    expect([...document.querySelectorAll("thead th[aria-sort]")].filter((t) => t.getAttribute("aria-sort") !== "none").map((t) => [t.textContent?.trim(), t.getAttribute("aria-sort")])).toEqual([["Criado em", "descending"]]);
+    expect($('td a[href="/clientes/c1"] img')!.getAttribute("src")).toBe("/api/clientes/c1/logo?v=1");
+    expect($('[data-editar-local="l1"]')!.getAttribute("href")).toBe("/localizacoes/l1");
+  });
+  it("quem não edita não vê o lápis", async () => {
+    await lista(false);
+    expect($("[data-editar-local]")).toBeNull();
   });
 });

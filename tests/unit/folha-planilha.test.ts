@@ -55,7 +55,7 @@ describe("leitura de planilha", () => {
 
   it("formatos inválidos dão mensagem clara", () => {
     expect(() => lerPlanilha(Buffer.alloc(0))).toThrow(ErroPlanilha);
-    expect(() => lerPlanilha(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "a.xls")).toThrow(/xls/);
+    expect(() => lerPlanilha(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "a.xls")).toThrow(/inválido|corrompido/);
     expect(() => lerPlanilha(Buffer.from("PK\u0003\u0004 lixo"), "a.xlsx")).toThrow(/inválido|corrompido/);
     expect(() => lerPlanilha(Buffer.from("qualquer coisa"), "foto.pdf")).toThrow(ErroPlanilha);
     expect(() => lerPlanilha(Buffer.alloc(3 * 1024 * 1024, 65))).toThrow(/2 MB/);

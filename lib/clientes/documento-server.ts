@@ -28,7 +28,7 @@ export async function clienteComMesmoDocumento(empresaId: string, doc: string | 
   if (d.length !== 11 && d.length !== 14) return null;
   // Os dois últimos dígitos ficam juntos em qualquer formato ("…-81" ou "…81"): estreita a busca; o resto compara aqui
   const candidatos = await prisma.cliente.findMany({
-    where: { empresaId, cpfCnpj: { contains: d.slice(-2) }, ...(excetoId ? { id: { not: excetoId } } : {}) },
+    where: { empresaId, tipoPessoa: { not: "ESTRANGEIRA" }, cpfCnpj: { contains: d.slice(-2) }, ...(excetoId ? { id: { not: excetoId } } : {}) },
     select: { id: true, cpfCnpj: true, nome: true, nomeFantasia: true, ativo: true },
   });
   return candidatos.find((c) => digitos(c.cpfCnpj ?? "") === d) ?? null;
