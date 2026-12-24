@@ -407,19 +407,26 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         <Menu className="w-5 h-5" />
       </button>
 
-      {/* Breadcrumb */}
-      <nav className="hidden sm:flex items-center gap-1.5 text-sm min-w-0">
+      {/* O caminho, numa linha. O nome da tela sai sempre inteiro: a pesquisa encolhe primeiro (o bloco da direita cede antes)
+          e, se ainda faltar espaço, somem a empresa e depois o meio, do começo para o fim. Cada parte que não cabe quebra
+          para a linha de baixo, fora da vista; ao chegar nela pelo teclado, ela aparece */}
+      <nav
+        className="hidden sm:flex flex-row-reverse flex-wrap justify-end content-start gap-x-1.5 gap-y-4 h-6 leading-6 text-sm min-w-0 overflow-hidden"
+        aria-label="Caminho" data-trilha onBlur={(e) => { e.currentTarget.scrollTop = 0; }}
+      >
         {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
-        <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
-          {usuario.empresaNome}
-        </Link>
+        <span className={PARTE_DA_TRILHA} style={{ order: breadcrumb.length }}>
+          <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem]" data-trilha-empresa>
+            {usuario.empresaNome}
+          </Link>
+          {breadcrumb.length > 0 && <SetaDaTrilha />}
+        </span>
         {breadcrumb.map((item, idx) => {
           const isLast = idx === breadcrumb.length - 1;
           return (
-            <span key={item.href} className="flex items-center gap-1.5 min-w-0">
-              <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+            <span key={item.href} className={PARTE_DA_TRILHA} style={{ order: breadcrumb.length - 1 - idx }}>
               {isLast ? (
-                <span className="font-semibold text-ink truncate" title={item.label}>{item.label}</span>
+                <span className="font-semibold text-ink truncate" title={item.label} data-trilha-tela>{item.label}</span>
               ) : !item.temPagina ? (
                 <span className="text-ink-muted truncate" title={item.label} data-trilha-sem-pagina>{item.label}</span>
               ) : (
@@ -431,12 +438,13 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
                   {item.label}
                 </Link>
               )}
+              {!isLast && <SetaDaTrilha />}
             </span>
           );
         })}
       </nav>
 
-      <div className="flex items-center gap-1 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 sm:shrink-[999]">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
 
@@ -497,6 +505,10 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
     </header>
   );
 }
+
+/** Uma parte do caminho: nunca encolhe por causa das outras; só corta se, sozinha, passar da linha inteira */
+const PARTE_DA_TRILHA = "flex items-center gap-1.5 max-w-full shrink-0 whitespace-nowrap";
+const SetaDaTrilha = () => <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />;
 
 /** A medição da nota mais recente (onde ficam as notas); sem ela, a lista de medições */
 const hrefMedicao = (id: string | null | undefined) => (id ? `/financeiro/medicoes/${id}` : "/financeiro/medicoes");
