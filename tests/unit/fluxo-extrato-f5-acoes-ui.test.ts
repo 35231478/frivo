@@ -83,6 +83,14 @@ describe("a etiqueta da conta com rateio", () => {
   });
 });
 
+describe("Relatórios ▾ do extrato", () => {
+  it("em janeiro, olhando dezembro, o Fluxo de caixa mensal abre o ano de dezembro", async () => {
+    await montar({ hoje: "2027-01-05" });
+    await clicar($("[data-relatorios]"));
+    expect($('[data-item="fluxo-mensal"]')!.getAttribute("href")).toBe("/financeiro/fluxo-caixa?visao=mensal&ano=2026");
+  });
+});
+
 describe("F5: marcar e o lote do extrato", () => {
   it("o saldo inicial não se marca; marcados, a barra conta e mostra as seis ações na ordem do Conta Azul", async () => {
     await montar();

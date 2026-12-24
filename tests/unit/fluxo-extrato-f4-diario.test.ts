@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { movimentosRealizados, type PagamentoCaixa, type RecebimentoCaixa, type TransferenciaCaixa } from "@/lib/financeiro/movimentos";
 import { linhasEmAberto, montarExtrato, type ContaDoExtrato, type PagarEmAberto, type ReceberEmAberto } from "@/lib/financeiro/extrato";
+import { tabelaFluxoDiario } from "@/lib/financeiro/fluxo-exportar";
 import {
   colunaDaLinha, escalaComSinal, escalaDoFluxo, hrefDiaNoExtrato, hrefFluxoDiario, mesDoFluxo, montarFluxoDiario, nomesDasContas,
 } from "@/lib/financeiro/fluxo-diario";
@@ -61,6 +62,16 @@ describe("F4: cada dia do mês", () => {
     expect(f.dias.filter((x) => x.ehHoje).map((x) => x.dia)).toEqual([HOJE]);
     expect(dia(f, "2026-12-11").futuro).toBe(true);
     expect(dia(f, HOJE).futuro).toBe(false);
+  });
+
+  it("a conta que começa no mês: o saldo inicial aparece, e anterior + inicial + colunas = saldo final", () => {
+    const f = fluxo();
+    expect([f.saldoAnterior, f.saldoInicial]).toEqual([1000, 500]); // o Itaú começa em 08/12
+    const t = f.totais;
+    expect(f.saldoAnterior + f.saldoInicial + t.recebimentos - t.pagamentos + t.transferenciasEntrada - t.transferenciasSaida).toBe(f.saldoFinal);
+    expect(fluxo(new Set(["inter"])).saldoInicial).toBe(0);
+    const linhas = tabelaFluxoDiario({ ...f, mes: "2026-12", periodo: { rotulo: "Dezembro de 2026" }, contas, escolhidas: new Set(["inter", "itau"]) } as never).secoes[0].linhas;
+    expect(linhas[1].celulas).toEqual(["Saldo inicial", null, null, null, null, 500]);
   });
 
   it("até ontem, o realizado; hoje, o realizado e o que vence hoje; depois, o previsto; a vencida em aberto fica fora", () => {

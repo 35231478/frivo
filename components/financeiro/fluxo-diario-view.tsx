@@ -171,8 +171,9 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
             </ul>
           )}
         />
-        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 md:grid-cols-6 gap-3 text-sm" data-totais-fluxo>
+        <div className={cn("px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 gap-3 text-sm", p.saldoInicial ? "md:grid-cols-7" : "md:grid-cols-6")} data-totais-fluxo>
           <p><span className="block text-xs text-ink-muted">Saldo do mês anterior</span><strong className="tabular-nums text-ink" data-saldo-anterior>{formatarMoeda(p.saldoAnterior)}</strong></p>
+          {!!p.saldoInicial && <p><span className="block text-xs text-ink-muted">Saldo inicial</span><strong className="tabular-nums text-ink" data-saldo-inicial>{formatarMoeda(p.saldoInicial)}</strong></p>}
           {COLUNAS.map((c) => (
             <p key={c.id}><span className="block text-xs text-ink-muted">{c.titulo}</span>
               <strong className={cn("tabular-nums", c.saida && p.totais[c.id] ? "text-atrasado" : "text-ink")} data-total={c.id}>{formatarMoeda(c.saida ? -p.totais[c.id] : p.totais[c.id])}</strong></p>

@@ -166,6 +166,8 @@ function ExtratoTela(p: ExtratoViewProps) {
   const card = filtros.card;
   // A gaveta da transferência: "nova" ou o id da que está sendo editada (null = fechada)
   const [transferencia, setTransferencia] = useState<string | null>(null);
+  // O fluxo do ano que está na tela: em janeiro, quem olha dezembro abre o ano de dezembro
+  const hrefMensal = hrefFluxoMensal(Number((periodo.dias?.ate ?? p.hoje).slice(0, 4)));
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
@@ -416,7 +418,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                  <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefMensal}>Fluxo de caixa mensal</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
@@ -431,7 +433,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
             {() => (
               <>
-                <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefMensal}>Fluxo de caixa mensal</ItemMenu>
                 <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
               </>
             )}
