@@ -453,7 +453,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
-  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
+  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : def.acoesComNome && !cartao ? acoesComNome(item) : contaAzul ? acoesContaAzul(item, cartao) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
     <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
@@ -742,7 +742,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 ...((aba === "todos" || contaAzul || def.situacaoSempre) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: def.tituloSituacao ?? "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 contaAzul || (situacaoForaDaLinha && !def.acoesComNome && !padraoCa)
-                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: contaAzul || !acoesLinha ? 124 : 156, alinhar: "direita" as const, classe: "py-0.5" }
+                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.acoesComNome ? 184 : contaAzul || !acoesLinha ? 124 : 156, alinhar: "direita" as const, classe: "py-0.5" }
                   : { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.acoesComNome ? 184 : larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
