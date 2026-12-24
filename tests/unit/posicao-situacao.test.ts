@@ -97,6 +97,6 @@ describe("Situação dos orçamentos", () => {
     expect(montarSituacaoOrcamentos({ orcamentos: [o("RASCUNHO", 1, "2026-01-01", "A")] }).aprovacao).toEqual({ quantidade: null, valor: null });
     const t = tabelaSituacaoOrcamentos(s, { rotuloPeriodo: "2026", arquivo: "x" });
     expect(t.secoes.map((x) => x.titulo)).toEqual(["Por etapa", "Taxa de aprovação", "Orçamentos"]);
-    expect(t.secoes[1].linhas.map((l) => l.celulas)).toEqual([["Em quantidade", "50,0%"], ["Em valor", "99,8%"]]);
+    expect(t.secoes[1].linhas.map((l) => l.celulas)).toEqual([["Em quantidade", 50], ["Em valor", 99.8]]);
   });
 });
