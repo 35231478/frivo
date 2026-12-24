@@ -73,14 +73,18 @@ export function perdasParaTela<P extends { valor?: number }>(perdas: P, veFinanc
   return resto as P;
 }
 
-export interface ItemNovo { id: "os" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
+export interface ItemNovo { id: "os" | "reclamacao" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
 
-/** O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão. */
-export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean): ItemNovo[] {
+/**
+ * O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão.
+ * `ocorrencias`: as Pendências técnicas estão ligadas na empresa (sem elas, a reclamação não tem onde ficar).
+ */
+export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean, ocorrencias = false): ItemNovo[] {
   if (!ativo) return [];
   const q = `clienteId=${encodeURIComponent(clienteId)}`;
   const itens: (ItemNovo & { ok: boolean })[] = [
     { id: "os", rotulo: "Ordem de serviço", href: `/ordens/nova?${q}`, ok: pode("ordens", "criar") },
+    { id: "reclamacao", rotulo: "Reclamação do cliente", href: `/ocorrencias?registrar=reclamacao&${q}`, ok: ocorrencias && pode("ocorrencias", "tratarReclamacao") },
     { id: "orcamento", rotulo: "Orçamento", href: `/orcamentos/novo?${q}`, ok: pode("orcamentos", "criar") },
     { id: "contrato", rotulo: "Contrato", href: `/contratos/novo?${q}`, ok: pode("contratos", "criar") },
     { id: "documentacao", rotulo: "Envio de documentação da equipe", href: `/documentacao-equipe/novo?${q}`, ok: pode("documentos", "enviar") },
