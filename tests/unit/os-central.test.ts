@@ -134,8 +134,9 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
     expect(situacaoPagamento(os([conta("RECEBIDO", "2026-10-01"), conta("RECEBIDO", "2026-10-02")]), 0)).toBe("PAGO");
     expect(situacaoPagamento(os([conta("RECEBIDO", "2026-10-01"), conta("A_RECEBER", "2020-01-01")]), 0)).toBe("VENCIDO");
     expect(situacaoPagamento(os([conta("A_RECEBER", "2099-01-01")]), 0)).toBe("A_RECEBER");
-    // previsão de contrato ainda não liberada não é cobrança vencida
-    expect(situacaoPagamento(os([conta("PREVISTO", "2020-01-01")]), 0)).toBe("PREVISTO");
+    // a conta da fatura ainda sem a nota: prevista até vencer; vencida, aparece como vencida
+    expect(situacaoPagamento(os([conta("PREVISTO", "2099-01-01")]), 0)).toBe("PREVISTO");
+    expect(situacaoPagamento(os([conta("PREVISTO", "2020-01-01")]), 0)).toBe("VENCIDO");
     // conta cancelada não conta; medição cancelada não conta
     expect(situacaoPagamento(os([conta("CANCELADO", "2020-01-01")]), 0)).toBe("PREVISTO");
     expect(situacaoPagamento(base({ medicoes: [{ status: "CANCELADA", valorTotal: 1, contasReceber: [conta("A_RECEBER", "2020-01-01")] }] }), 0)).toBe("SEM_COBRANCA");

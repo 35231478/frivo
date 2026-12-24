@@ -14,6 +14,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { cn, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { diasDoCartao, faturaQueVence, parcelasNasFaturas, rotuloMesFatura, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
 import { motivoParcelas, parcelasParaTotal } from "@/lib/compras/movimento";
 import {
   OPCOES_PARCELAMENTO, diaValido, dividirEmParcelas, rotuloParcelamento, somaParcelas, vencimentoPadrao, type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
@@ -37,17 +38,22 @@ export function usePagamentoCompra(inicial: PagamentoInicial, total: number, bas
   const [intervalo, setIntervaloBruto] = useState("mensal");
   // As parcelas gravadas (ou editadas) valem até trocar a condição, o 1º vencimento ou o intervalo
   const [editadas, setEditadas] = useState<ParcelaPlano[] | null>(ps.length ? ps : null);
-  const vencimento = primeiro || (base ? vencimentoPadrao(base, condicao) : "");
+  // Compra no cartão (padrão Conta Azul): o vencimento é o da fatura em que a compra cai; dá para trocar
+  const [cartao, setCartao] = useState<ReturnType<typeof diasDoCartao>>(null);
+  const vencimento = primeiro || (base ? (cartao ? vencimentoNoCartao(base, cartao) : vencimentoPadrao(base, condicao)) : "");
+  const fatura = cartao && vencimento ? faturaQueVence(vencimento, cartao) : null;
   const n = condicao === "AVISTA" ? 1 : condicao;
   const [totalDasEditadas, setTotalDasEditadas] = useState(() => somaParcelas(ps));
   const plano = useMemo<ParcelaPlano[]>(() => {
     if (!(total > 0)) return [];
     if (editadas) return totalDasEditadas === total ? editadas : parcelasParaTotal(editadas, total);
-    return diaValido(vencimento) ? dividirEmParcelas(total, n, vencimento, intervaloDe(intervalo)) : [];
-  }, [total, editadas, totalDasEditadas, vencimento, n, intervalo]);
+    if (!diaValido(vencimento)) return [];
+    const ps = dividirEmParcelas(total, n, vencimento, intervaloDe(intervalo));
+    return cartao && intervalo === "mensal" ? parcelasNasFaturas(ps, cartao) : ps;
+  }, [total, editadas, totalDasEditadas, vencimento, n, intervalo, cartao]);
   const motivo = gerar && total > 0 ? motivoParcelas(total, plano) : null;
   return {
-    gerar, setGerar, forma, setForma, conta, setConta, condicao, vencimento, intervalo, plano, motivo, total,
+    gerar, setGerar, forma, setForma, conta, setConta, setCartao, fatura, condicao, vencimento, intervalo, plano, motivo, total,
     setCondicao: (c: Parcelamento) => { setCondicaoBruta(c); setEditadas(null); setPrimeiroBruto(""); },
     setPrimeiro: (v: string) => { setPrimeiroBruto(v); setEditadas(null); },
     setIntervalo: (v: string) => { setIntervaloBruto(v); setEditadas(null); },
@@ -77,14 +83,14 @@ export function BlocoPagamento({ p, obrigatorio = true, compacto }: { p: Pagamen
               </Select>
             </FormField>
             <FormField label="Conta de pagamento">
-              <SeletorCadastro entidade="contas-bancarias" valor={p.conta} vazio="Conta padrão" onChange={(v) => p.setConta(v)} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={p.conta} vazio="Conta padrão" onChange={(v) => p.setConta(v)} aoConhecer={(c) => p.setCartao(diasDoCartao(c))} nome="contaBancariaId" />
             </FormField>
             <FormField label="Condição de pagamento" required={obrigatorio}>
               <Select value={String(p.condicao)} data-condicao-pagamento onChange={(e) => p.setCondicao(e.target.value === "AVISTA" ? "AVISTA" : Number(e.target.value))}>
                 {OPCOES_PARCELAMENTO.map((o) => <option key={o} value={o}>{rotuloParcelamento(o)}</option>)}
               </Select>
             </FormField>
-            <FormField label={parcelado ? "1º vencimento" : "Vencimento"} name={parcelado ? undefined : "parcelas"} valor={p.vencimento} required={obrigatorio}>
+            <FormField label={parcelado ? "1º vencimento" : "Vencimento"} name={parcelado ? undefined : "parcelas"} valor={p.vencimento} required={obrigatorio} hint={p.fatura ? `Fatura de ${rotuloMesFatura(p.fatura)}` : undefined}>
               <InputData value={p.vencimento} onChange={p.setPrimeiro} aria-label={parcelado ? "1º vencimento" : "Vencimento"} />
             </FormField>
             {parcelado && (

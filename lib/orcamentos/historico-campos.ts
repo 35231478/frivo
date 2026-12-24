@@ -9,7 +9,7 @@ export const TIPO_CAMPOS = "CAMPOS";
 export interface MudancaDeCampo { campo: string; antes: string; depois: string }
 
 /** Uma linha de item como o histórico a conta: "2 × R$ 980,00" */
-export interface ItemDoRetrato { grupo: "Produto" | "Serviço" | "Despesa"; descricao: string; valor: string; observacao?: string | null; materiais?: string | null }
+export interface ItemDoRetrato { grupo: "Produto" | "Serviço" | "Despesa"; descricao: string; valor: string; observacao?: string | null; materiais?: string | null; /** "Térreo · Recepção" */ pavimento?: string | null }
 export interface RetratoDoOrcamento { campos: [rotulo: string, valor: string | null | undefined][]; itens: ItemDoRetrato[] }
 
 const MAX_LINHAS = 60;
@@ -17,7 +17,8 @@ const MAX_VALOR = 160;
 /** Quanto do texto igual fica antes do pedaço que mudou, num texto longo */
 const CONTEXTO = 30;
 const limpo = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
-const cortado = (s: string) => (s.length > MAX_VALOR ? `${s.slice(0, MAX_VALOR - 1).trimEnd()}…` : s);
+const curto = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+const cortado = (s: string) => curto(s, MAX_VALOR);
 
 /** Texto longo: só o pedaço que mudou, para o antes e o depois não saírem iguais no corte */
 export function trechoQueMudou(antes: string, depois: string): [string, string] {
@@ -38,29 +39,49 @@ const mudanca = (campo: string, a: string | null | undefined, d: string | null |
   return [{ campo: limpo(campo).slice(0, 120), antes, depois }];
 };
 
+/** Do par mais certo para o menos: a linha idêntica, a do mesmo lugar (a observação), a do mesmo valor, a que sobrou */
+const PARES: ((a: ItemDoRetrato, d: ItemDoRetrato) => boolean)[] = [
+  (a, d) => a.valor === d.valor && limpo(a.observacao) === limpo(d.observacao) && limpo(a.materiais) === limpo(d.materiais),
+  (a, d) => !!limpo(d.observacao) && limpo(a.observacao) === limpo(d.observacao),
+  (a, d) => a.valor === d.valor,
+  () => true,
+];
+
 /**
  * Os itens: o de mesma descrição é o mesmo item (quantidade, preço, observação e materiais comparados); o que sobra na
- * mesma posição do grupo foi trocado; o resto entrou ou saiu.
+ * mesma posição do grupo foi trocado; o resto entrou ou saiu. O mesmo item em vários ambientes (a proposta de um prédio)
+ * leva a observação no nome, para o histórico dizer qual das linhas mudou.
  */
 function mudancasDosItens(antes: ItemDoRetrato[], depois: ItemDoRetrato[]): MudancaDeCampo[] {
   const saida: MudancaDeCampo[] = [];
   for (const grupo of ["Produto", "Serviço", "Despesa"] as const) {
     const a = antes.filter((x) => x.grupo === grupo), d = depois.filter((x) => x.grupo === grupo);
-    const usados = new Set<number>(), novos = new Map<number, ItemDoRetrato>();
+    const vezes = (l: ItemDoRetrato[]) => l.reduce((m, x) => m.set(limpo(x.descricao), (m.get(limpo(x.descricao)) ?? 0) + 1), new Map<string, number>());
+    const [emA, emD] = [vezes(a), vezes(d)];
+    const nomeDe = (x: ItemDoRetrato) => {
+      const nome = limpo(x.descricao), onde = limpo(x.observacao);
+      const repetido = (emA.get(nome) ?? 0) > 1 || (emD.get(nome) ?? 0) > 1;
+      return repetido && onde ? `${curto(nome, 60)} (${curto(onde, 40)})` : nome;
+    };
+    const parDe = new Map<number, number>(), usados = new Set<number>();
+    for (const combina of PARES) d.forEach((item, i) => {
+      if (parDe.has(i)) return;
+      const k = a.findIndex((x, n) => !usados.has(n) && limpo(x.descricao) === limpo(item.descricao) && combina(x, item));
+      if (k >= 0) { parDe.set(i, k); usados.add(k); }
+    });
+    const novos = new Map<number, ItemDoRetrato>();
     d.forEach((item, i) => {
-      const iguais = a.map((x, k) => k).filter((k) => !usados.has(k) && limpo(a[k].descricao) === limpo(item.descricao));
-      // Descrição repetida: primeiro a linha idêntica, depois a primeira que sobrou
-      const k = iguais.find((n) => a[n].valor === item.valor) ?? iguais[0];
+      const k = parDe.get(i);
       if (k === undefined) { novos.set(i, item); return; }
-      usados.add(k);
-      const nome = cortado(limpo(item.descricao));
+      const nome = cortado(nomeDe(a[k]));
       saida.push(
         ...mudanca(`${grupo}: ${nome}`, a[k].valor, item.valor),
         ...mudanca(`Observação: ${nome}`, a[k].observacao, item.observacao),
         ...mudanca(`Materiais: ${nome}`, a[k].materiais, item.materiais),
+        ...mudanca(`Pavimento: ${nome}`, a[k].pavimento, item.pavimento),
       );
     });
-    const inteiro = (x: ItemDoRetrato) => `${limpo(x.descricao)} · ${x.valor}`;
+    const inteiro = (x: ItemDoRetrato) => `${nomeDe(x)} · ${x.valor}`;
     a.forEach((x, k) => {
       if (usados.has(k)) return;
       const trocado = novos.get(k);

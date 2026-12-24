@@ -28,7 +28,7 @@ const mov = (id: string, dia: string, valor: number, o: Partial<MovimentoCartao>
 // jan/2027: 300,30 com 100 pago (falta 200,30); fev/2027 (aberta): 50; dez/2026: paga
 const MOVIMENTOS = [
   mov("z", "2026-11-20", 70), mov("pz", "2026-12-08", 70, { origem: "TRANSFERENCIA", tipo: "ENTRADA", nome: "Inter PJ" }),
-  mov("a", "2026-12-20", 100.1), mov("b", "2027-01-04", 200.2), mov("c", "2027-01-05", 50),
+  mov("a", "2026-12-20", 100.1), mov("b", "2027-01-04", 200.2), mov("c", "2027-01-06", 50),
   mov("p", "2027-01-10", 100, { origem: "TRANSFERENCIA", tipo: "ENTRADA", nome: "Inter PJ" }),
 ];
 const PAGAR = { cartaoId: "cartao", hoje: "2027-01-20", contaPadraoId: "cc", contas: [{ id: "cx", nome: "Caixa" }, { id: "cc", nome: "Inter PJ" }] };

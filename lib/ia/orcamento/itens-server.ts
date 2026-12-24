@@ -20,7 +20,7 @@ import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
 import { TIPO_DESLOCAMENTO, type LinhaDosDocumentos, type TipoLinha } from "@/lib/ia/orcamento/itens";
 import { descricaoDeslocamento } from "@/lib/ia/orcamento/preco";
 import { chaveDaLinha, chavesDaTabelaDoCliente, comPreco } from "@/lib/ia/orcamento/preco-server";
-import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { veCustoNaListaDaIa } from "@/lib/orcamentos/estoque-margem-server";
 export type { LinhaDosDocumentos };
 import { ErroDocumentoIA, garantirArquivoIa, textoDaPlanilha } from "@/lib/ia/orcamento/documentos-server";
 import {
@@ -259,13 +259,13 @@ export async function criarDeslocamento(empresaId: string, orcamentoId: string, 
 
 /**
  * As linhas sugeridas (não descartadas) do orçamento, prontas para o editor; o cadastro é conferido de novo aqui.
- * Entrega C: para quem pode ver custo de compra, cada linha leva o custo e o preço pelo custo (o item que está na
+ * Entrega C: para quem tem Ver custo e margem, cada linha leva o custo e o preço pelo custo (o item que está na
  * tabela de preço do cliente fica com o preço do contrato). `veCusto` ausente: lido da sessão.
  */
 export async function linhasParaOEditor(empresaId: string, orcamentoId: string, opcoes: { veCusto?: boolean } = {}): Promise<LinhaDosDocumentos[]> {
   const itens = (await listarItens(empresaId, orcamentoId)).filter((i) => i.situacao === "SUGERIDO");
   if (!itens.length) return [];
-  const veCusto = opcoes.veCusto ?? usuarioVeCustoDeCompra((await (await import("@/lib/auth")).auth())?.user);
+  const veCusto = opcoes.veCusto ?? veCustoNaListaDaIa((await (await import("@/lib/auth")).auth())?.user);
   const cad = await cadastroDoOrcamento(empresaId, orcamentoId);
   const validos = itens.map((i) => ({ ...i, cadastro: i.cadastro && doTipo(cad, i.tipo).some((c) => c.id === i.cadastro!.id) ? i.cadastro : null }));
   const [precos, tabela] = veCusto

@@ -188,9 +188,10 @@ describe("na dúvida: campo vazio com 2 a 3 sugestões", () => {
     expect(tipoNaTela()).toBe("CASSETE");
     expect($("[data-sugestoes-tipo]")).toBeNull();
     expect($("[data-tipo-origem]")).toBeNull(); // escolhido pelo técnico: sem rótulo de origem
+    await digitar($("[data-marca]"), "LG"); await digitar($("[data-modelo]"), "ATNQ36"); // obrigatórios no app
     await salvar();
     const [op] = await cadastros();
-    expect(op.dados).toEqual({ id: op.dados.id, tipo: "CASSETE" }); // escolher na dúvida não é correção
+    expect(op.dados).toEqual({ id: op.dados.id, tipo: "CASSETE", marca: "LG", modelo: "ATNQ36" }); // escolher na dúvida não é correção
   });
 
   it("modelo dividido na empresa (2 cassete, 2 hi-wall): vazio, os dois primeiro", async () => {

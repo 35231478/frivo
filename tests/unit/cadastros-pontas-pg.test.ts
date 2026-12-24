@@ -111,7 +111,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
   });
 
   /* ───────── Conta a pagar ───────── */
-  it("conta a pagar: paga não cancela nem edita (409); em aberto cancela; com pagamento parcial não (409)", async () => {
+  it("conta a pagar: paga não cancela nem muda valor e descrição (409); em aberto cancela; com pagamento parcial não (409)", async () => {
     const cp = (id: string, status: string, valorPago = 0) => ({ id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Refrigeração Sul", descricao: "Gás", valorTotal: 1000, valorPago, saldoRestante: 1000 - valorPago, status });
     await prisma.contaPagar.createMany({ data: [cp("cpPaga", "PAGO_TOTAL", 1000), cp("cpAberta", "PENDENTE"), cp("cpParcial", "PAGO_PARCIAL", 300), cp("cpCanc", "CANCELADO")] });
     como();
@@ -120,7 +120,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     expect((await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } })).status).toBe("PAGO_TOTAL");
 
     expect(await rota("api/contas-pagar/[id]", "PUT", { descricao: "Mudou", valorTotal: 5 }, { id: "cpPaga" }))
-      .toEqual({ status: 409, json: { erro: "Conta já paga não muda: lance um estorno ou um ajuste." } });
+      .toEqual({ status: 409, json: { erro: "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento." } });
     expect((await rota("api/contas-pagar/[id]", "PUT", { descricao: "Mudou" }, { id: "cpCanc" })).status).toBe(409);
     const paga = await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } });
     expect([paga.descricao, Number(paga.valorTotal)]).toEqual(["Gás", 1000]);
@@ -175,8 +175,11 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
       "Tem 1 orçamento em aberto.",
       "Tem 1 conta a receber em aberto: a cobrança continua.",
     ]);
+    // o contrato suspenso também conta: pode voltar a valer
+    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "c2" })).json).toEqual({ bloqueio: null, avisos: ["Tem 1 contrato suspenso (CT-L4-002)."] });
     // cliente sem nada em andamento: nenhum aviso
-    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "c2" })).json).toEqual({ bloqueio: null, avisos: [] });
+    await prisma.cliente.create({ data: { id: "cLivre", empresaId: "e1", nome: "Cliente Sem Pendência" } });
+    expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "cLivre" })).json).toEqual({ bloqueio: null, avisos: [] });
     // de outra empresa: 404 (sem dizer que existe)
     expect((await rota("api/clientes/[id]/impacto", "GET", undefined, { id: "cE2" })).status).toBe(404);
     // quem não pode inativar não consulta

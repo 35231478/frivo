@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { MSG_CORREIO_SEM_RESPOSTA } from "@/lib/email-provedor";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_assinatura_plano_${process.pid}`;
@@ -150,6 +151,7 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
 
   it("IA no teste: o limite do plano vale só no teste sem pagamento", async () => {
     quando("2027-01-10T13:00:00Z");
+    const limite = await import("@/lib/ia/limite-server");
     expect(await plano.iaNoTeste("eC")).toEqual({ usados: 0, limite: 2, fase: "livre" });
     const uso = (usuarioId: string, sucesso: boolean, quando: string, pergunta = "?") => ({ empresaId: "eC", usuarioId, modelo: "ficticio", pergunta, sucesso, criadoEm: new Date(quando) });
     await prisma.iaUso.createMany({ data: [
@@ -167,13 +169,16 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     ] });
     expect(await plano.iaNoTeste("eC")).toEqual({ usados: 1, limite: 2, fase: "livre" });
     expect(await plano.conferirIaNoTeste("eC")).toBeNull();
-    expect(await plano.avisoIaNoTeste("eC")).toBeNull();
+    expect(await limite.situacaoDoLimite("eC")).toEqual({ fase: "livre", texto: null });
     // Refazer o resumo é pedido da pessoa: conta
     await prisma.iaUso.create({ data: uso("uC2", true, "2027-01-06T12:00:00Z", "[os] resumo IA — refazer") });
     expect(await plano.iaNoTeste("eC")).toEqual({ usados: 2, limite: 2, fase: "acabou" });
     const acabou = "Os 2 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.";
     expect(await plano.conferirIaNoTeste("eC")).toBe(acabou);
-    expect(await plano.avisoIaNoTeste("eC")).toBe(acabou);
+    expect(await limite.situacaoDoLimite("eC")).toEqual({ fase: "acabou", texto: acabou });
+    // O resumo automático não é pedido da pessoa: o fim do teste não o recusa (só o limite de gasto recusa)
+    expect(await limite.conferirLimiteIa("eC")).toBe(acabou);
+    expect(await limite.conferirLimiteIa("eC", { automatica: true })).toBeNull();
     // Pela rota: recusa antes de chamar a IA (nada sai para a rede)
     process.env.ANTHROPIC_API_KEY = "chave-ficticia-nao-usada";
     como("uC", "eC");
@@ -195,6 +200,8 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     const enviar = vi.fn(async (_e: string, para: string, assunto: string, html: string) => { enviados.push({ para, assunto, html }); return { ok: true }; });
     // O teste vai até 31/01 (o último dia)
     expect(await avisos.avisarFimDoTeste(new Date("2027-01-24T13:00:00Z"), enviar)).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 0 });
+    // O correio fora do ar não gasta o aviso: sai na rodada seguinte
+    expect(await avisos.avisarFimDoTeste(new Date("2027-01-25T12:00:00Z"), async () => ({ ok: false, erro: MSG_CORREIO_SEM_RESPOSTA }))).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 1 });
     expect(await avisos.avisarFimDoTeste(new Date("2027-01-25T13:00:00Z"), enviar)).toEqual({ avisosEnviados: 1, avisosSoNoSistema: 0 });
     expect(enviados.map((e) => e.para).sort()).toEqual(["davi@c.exemplo", "eva@c.exemplo"]);
     expect(enviados[0].assunto).toBe("Frivo: o teste grátis termina em 7 dias");

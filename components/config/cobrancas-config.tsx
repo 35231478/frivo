@@ -1,6 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ENCARGOS } from "@/lib/config/padroes";
 import { useEffect, useState, type ComponentProps } from "react";
@@ -56,6 +57,8 @@ function useCobrancas(aoSalvar?: () => void) {
   const [leitura, setLeitura] = useState<"lendo" | "ok" | "falhou">("lendo");
   const [mudou, setMudou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const montar = () => Object.fromEntries(MEIOS_COBRANCA.map((m) => [m, { multaPercentual: lerPercentual(textos[m].multa), jurosPercentualMes: lerPercentual(textos[m].juros) }]));
+  const gravar = useGravarConfig("/api/configuracoes/cobrancas", montar(), { pronto: leitura === "ok" });
   const lerDeNovo = () => { setLeitura("lendo"); setTentativa((n) => n + 1); };
 
   useEffect(() => {
@@ -73,9 +76,9 @@ function useCobrancas(aoSalvar?: () => void) {
     const motivo = motivoNaoSalvarEncargos(textos);
     if (motivo) { setErro(motivo); return; }
     setErro(""); setSalvando(true);
-    const corpo = Object.fromEntries(MEIOS_COBRANCA.map((m) => [m, { multaPercentual: lerPercentual(textos[m].multa), jurosPercentualMes: lerPercentual(textos[m].juros) }]));
+    const corpo = montar();
     try {
-      const res = await fetch("/api/configuracoes/cobrancas", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const res = await gravar(corpo);
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast(MSG_COBRANCAS.salvo);
       setMudou(false);
@@ -161,7 +164,7 @@ export function GavetaCobrancas({ aberta, onFechar }: { aberta: boolean; onFecha
 function ConteudoGaveta({ onFechar }: { onFechar: () => void }) {
   const c = useCobrancas(onFechar);
   return (
-    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" alteracoesNaoSalvas={c.mudou}
+    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" setaVoltar alteracoesNaoSalvas={c.mudou}
       rodape={
         <>
           <Button type="button" variant="secondary" onClick={onFechar} data-cancelar-cobrancas>{c.podeEditar ? "Cancelar" : "Fechar"}</Button>

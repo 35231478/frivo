@@ -73,7 +73,9 @@ describe("Página App do colaborador", () => {
     const [url, init] = fetchFalso.mock.calls[0];
     expect(url).toBe("/api/configuracoes");
     expect(init.method).toBe("PUT");
-    const corpo = JSON.parse(init.body);
+    // 41ª volta: vai junto o que a tela abriu, para conferir se outra pessoa mudou
+    const { antes, ...corpo } = JSON.parse(init.body);
+    expect(Object.keys(antes)).toEqual(expect.arrayContaining(Object.keys(corpo)));
     expect(corpo).toMatchObject({ appEsconderValores: false, appFotoSomenteCamera: true, appUmDispositivo: true, appExibirDadosCliente: true });
     // só colunas app* no corpo (não vaza id/empresaId)
     expect(Object.keys(corpo).every((k) => k.startsWith("app"))).toBe(true);

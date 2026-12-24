@@ -10,6 +10,7 @@
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { ehNotaBaixa } from "@/lib/alertas/sino";
 import { ligadoComRegra, regraPara, type RegrasApp } from "@/lib/push/regras-app";
@@ -18,7 +19,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -58,7 +59,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Aceite com ressalva e relatório aprovado", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas, ou aprovou o relatório. O técnico recebe só o aceite da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
-  { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
+  { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || podeAprovarDespesasCampo(q.permissoes, q.role ?? undefined) },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
@@ -66,6 +67,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "PAGAMENTO_RECEBIDO", rotulo: "Pagamento recebido", dica: "Boleto pago no banco ou recebimento registrado por outra pessoa. Tocar abre a conta.", podeReceber: (q) => escritorio(q) && veReceber(q) },
   { id: "CONTA_VENCE", rotulo: "Contas que vencem hoje", dica: "Um aviso por dia, de manhã, com as contas a pagar e a receber que vencem no dia.", podeReceber: (q) => escritorio(q) && (vePagar(q) || veReceber(q)) },
+  { id: "IA_LIMITE", rotulo: "Limite da Frivo IA", dica: "O uso da Frivo IA no mês passou de 80% ou chegou ao limite da empresa.", podeReceber: (q) => escritorio(q) && p(q, "configuracoes", "gerenciar") },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },

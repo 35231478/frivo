@@ -9,8 +9,10 @@ import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
+import type { LocalParaBuscar } from "@/lib/locais/busca";
+import { SeletorLocal } from "@/components/ui/seletor-local";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
@@ -47,7 +49,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   const editando = !!inicial?.id;
   const [f, setF] = useState<ProjetoFormDados>(inicial ?? VAZIO);
   const [valorTexto, setValorTexto] = useState(valorParaTexto(inicial?.valorFechado ?? null));
-  const [unidades, setUnidades] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
+  const [unidades, setUnidades] = useState<LocalParaBuscar[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   // A obra como esta gaveta a abriu (lib/ao-mesmo-tempo/cadastro): a tela por trás pode recarregar com ela aberta
@@ -95,7 +97,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   return (
     <ErrosDoFormulario valor={erros}>
       <Drawer
-        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={editando ? "Editar obra" : "Nova obra"}
+        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={editando ? "Editar obra" : "Nova obra"} tamanho="grande"
         rodape={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
@@ -105,36 +107,34 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
       >
         <form ref={erros.ref} noValidate onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="space-y-4" data-gaveta-projeto>
           {erros.temErros && <ResumoDeErros />}
-          <FormField label="Título" required name="titulo">
-            <Input value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} maxLength={160} placeholder="Ex.: Climatização do edifício-sede" data-campo-titulo />
-          </FormField>
-          <FormField label="Cliente" required name="clienteId" valor={f.clienteId}>
-            <ClienteCombobox soDoTipo value={f.clienteId} initialLabel={inicial?.clienteNome ?? undefined}
-              onChange={(id) => { setF((a) => ({ ...a, clienteId: id, unidadeId: a.clienteId === id ? a.unidadeId : null })); setAlterado(true); }} />
-          </FormField>
-          <FormField label="Local" name="unidadeId">
-            <Select value={f.unidadeId ?? ""} onChange={(e) => mudar("unidadeId", e.target.value || null)} disabled={!f.clienteId} aria-label="Local da obra" data-campo-local>
-              <option value="">{f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"}</option>
-              {unidades.map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
-            </Select>
-          </FormField>
-          <FormField label="Responsável" name="responsavelId">
-            <Select value={f.responsavelId ?? ""} onChange={(e) => mudar("responsavelId", e.target.value || null)} aria-label="Responsável pela obra" data-campo-responsavel>
-              <option value="">Sem responsável</option>
-              {paraEscolher(usuarios, inicial?.responsavelId).map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
-            </Select>
-          </FormField>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormGrid cols={4}>
+            <FormField label="Título" required name="titulo" className="sm:col-span-2">
+              <Input value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} maxLength={160} placeholder="Ex.: Climatização do edifício-sede" data-campo-titulo />
+            </FormField>
+            <FormField label="Cliente" required name="clienteId" valor={f.clienteId} className="sm:col-span-2">
+              <ClienteCombobox soDoTipo value={f.clienteId} initialLabel={inicial?.clienteNome ?? undefined}
+                onChange={(id) => { setF((a) => ({ ...a, clienteId: id, unidadeId: a.clienteId === id ? a.unidadeId : null })); setAlterado(true); }} />
+            </FormField>
+            <FormField label="Local" name="unidadeId" className="sm:col-span-2">
+              <SeletorLocal value={f.unidadeId ?? ""} onChange={(v) => mudar("unidadeId", v || null)} locais={unidades} disabled={!f.clienteId} rotulo="Local da obra" atributos={{ "data-campo-local": "" }}
+                vazio={f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"} />
+            </FormField>
+            <FormField label="Responsável" name="responsavelId" className="sm:col-span-2">
+              <Select value={f.responsavelId ?? ""} onChange={(e) => mudar("responsavelId", e.target.value || null)} aria-label="Responsável pela obra" data-campo-responsavel>
+                <option value="">Sem responsável</option>
+                {paraEscolher(usuarios, inicial?.responsavelId).map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
+              </Select>
+            </FormField>
             <FormField label="Início previsto" name="dataInicio" formato="data">
               <InputData value={f.dataInicio ?? ""} onChange={(v) => mudar("dataInicio", v || null)} aria-label="Início previsto" />
             </FormField>
             <FormField label="Fim previsto" name="dataFim" formato="data">
               <InputData value={f.dataFim ?? ""} onChange={(v) => mudar("dataFim", v || null)} aria-label="Fim previsto" />
             </FormField>
-          </div>
-          <FormField label="Valor fechado (R$)" name="valorFechado" formato="valor">
-            <Input inputMode="decimal" value={valorTexto} onChange={(e) => { setValorTexto(e.target.value.replace(/[^\d.,]/g, "")); setAlterado(true); }} placeholder="0,00" className="sm:max-w-[220px]" data-campo-valor />
-          </FormField>
+            <FormField label="Valor fechado (R$)" name="valorFechado" formato="valor">
+              <Input inputMode="decimal" value={valorTexto} onChange={(e) => { setValorTexto(e.target.value.replace(/[^\d.,]/g, "")); setAlterado(true); }} placeholder="0,00" data-campo-valor />
+            </FormField>
+          </FormGrid>
           {editando && (
             <FormField label="Descrição" name="descricao">
               <Textarea value={f.descricao ?? ""} onChange={(e) => mudar("descricao", e.target.value)} rows={3} maxLength={4000} placeholder="Escopo da obra" />

@@ -6,9 +6,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import {
-  detalheConferida, montarGrupos, TIPO_DUPLICIDADE_CONFERIDA, URL_DESPESAS_DUPLICADAS,
+  detalheConferida, DIAS_PAGAS_EM_DOBRO, montarGrupos, TIPO_DUPLICIDADE_CONFERIDA, URL_DESPESAS_DUPLICADAS,
   type ContaDuplicidade, type GrupoDuplicidade,
 } from "@/lib/financeiro/despesas-duplicadas";
+import { chaveHojeBR } from "@/lib/fuso";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -27,10 +28,10 @@ interface LinhaBanco {
 }
 
 /**
- * As contas que têm uma "gêmea" (uma das duas em aberto): mesmo fornecedor (cadastro, ou o nome quando nenhuma das duas tem
+ * As contas que têm uma "gêmea" (uma das duas em aberto, ou as duas pagas e vencidas de `pagasDesde` em diante): mesmo fornecedor (cadastro, ou o nome quando nenhuma das duas tem
  * cadastro), mesmo valor, mesmo dia de vencimento, lançamento diferente. O agrupamento final é o puro (montarGrupos).
  */
-async function candidatas(empresaId: string): Promise<ContaDuplicidade[]> {
+async function candidatas(empresaId: string, pagasDesde: string): Promise<ContaDuplicidade[]> {
   const linhas = await prisma.$queryRaw<LinhaBanco[]>`
     SELECT c.id, c.numero, c.descricao, c.fornecedor_id, c.fornecedor, c.valor_total AS valor,
            to_char(c.data_vencimento, 'YYYY-MM-DD') AS vencimento, c.status::text AS status, c.lancamento_id,
@@ -45,7 +46,8 @@ async function candidatas(empresaId: string): Promise<ContaDuplicidade[]> {
           WHERE a.empresa_id = c.empresa_id
             AND a.id <> c.id
             AND a.status::text <> 'CANCELADO'
-            AND (a.status::text IN ('PENDENTE', 'VENCIDO', 'PAGO_PARCIAL') OR c.status::text IN ('PENDENTE', 'VENCIDO', 'PAGO_PARCIAL'))
+            AND (a.status::text IN ('PENDENTE', 'VENCIDO', 'PAGO_PARCIAL') OR c.status::text IN ('PENDENTE', 'VENCIDO', 'PAGO_PARCIAL')
+                 OR to_char(c.data_vencimento, 'YYYY-MM-DD') >= ${pagasDesde})
             AND a.valor_total = c.valor_total
             AND a.data_vencimento::date = c.data_vencimento::date
             AND COALESCE(a.lancamento_id, a.id) <> COALESCE(c.lancamento_id, c.id)
@@ -61,7 +63,8 @@ async function candidatas(empresaId: string): Promise<ContaDuplicidade[]> {
 }
 
 export async function gruposDuplicados(empresaId: string): Promise<GrupoDuplicidade[]> {
-  return montarGrupos(await candidatas(empresaId));
+  const pagasDesde = chaveHojeBR(-DIAS_PAGAS_EM_DOBRO);
+  return montarGrupos(await candidatas(empresaId, pagasDesde), pagasDesde);
 }
 
 export const SEM_DESPESAS_DUPLICADAS = { despesasDuplicadas: 0, despesasDuplicadasHref: URL_DESPESAS_DUPLICADAS };

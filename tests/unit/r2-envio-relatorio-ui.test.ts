@@ -83,7 +83,7 @@ describe("Configurações › Envio do relatório", () => {
     expect($("[data-previa-mensagem]")!.textContent).toBe("Relatório da OS 4471:\nhttps://exemplo.com.br/r/aB3dE5fG7hJ9");
     respostas["PUT /api/configuracoes/envio-relatorio"] = { status: 200, corpo: { modo: "AUTOMATICO", mensagem: "Relatório da OS {{numero_os}}:\n{{link_relatorio}}" } };
     await clicar($("[data-salvar-envio-relatorio]"));
-    expect(posts()).toEqual([{ url: "/api/configuracoes/envio-relatorio", metodo: "PUT", corpo: { modo: "AUTOMATICO", mensagem: "Relatório da OS {{numero_os}}:\n{{link_relatorio}}" } }]);
+    expect(posts()).toEqual([{ url: "/api/configuracoes/envio-relatorio", metodo: "PUT", corpo: { modo: "AUTOMATICO", mensagem: "Relatório da OS {{numero_os}}:\n{{link_relatorio}}", antes: { modo: "CONFERIR", mensagem: MENSAGEM_PADRAO } } }]);
   });
 
   it("sem o campo do link não salva e diz por quê; o erro do servidor aparece", async () => {

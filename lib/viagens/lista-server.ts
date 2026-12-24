@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL, um, type ParamsUrl } from "@/lib/listagem";
@@ -64,13 +65,28 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
     where: { empresaId, tecnicoId: { in: tecnicos }, dia: { in: dias }, veiculoId: { not: null } }, select: { tecnicoId: true, dia: true, veiculoId: true },
   }) : [];
   const veiculoDoDia = new Map(doDia.map((c) => [`${c.tecnicoId}:${c.dia.getTime()}`, c.veiculoId]));
+  // A troca de veículo no meio do dia: a viagem é do veículo do último checklist feito antes da saída
+  const checklists = doDia.length ? await prisma.checklistPreenchido.findMany({
+    where: { empresaId, colaboradorId: { in: tecnicos }, inativadoEm: null, criadoEm: { gte: new Date(Math.min(...dias.map(Number))), lt: new Date(Math.max(...dias.map(Number)) + 27 * 3_600_000) } },
+    orderBy: { criadoEm: "asc" }, select: { colaboradorId: true, veiculoId: true, criadoEm: true },
+  }) : [];
+  const feitos = new Map<string, { em: Date; veiculoId: string }[]>();
+  for (const c of checklists) {
+    const chave = `${c.colaboradorId}:${diaCivilDeChave(chaveDiaBR(c.criadoEm))!.getTime()}`;
+    feitos.set(chave, [...(feitos.get(chave) ?? []), { em: c.criadoEm, veiculoId: c.veiculoId }]);
+  }
+  const veiculoNaSaida = (tecnicoId: string | null, dia: Date, saida: Date) => {
+    const chave = `${tecnicoId}:${dia.getTime()}`, doUltimo = veiculoDoDia.get(chave);
+    const lista = doUltimo ? feitos.get(chave) ?? [] : [];
+    return (lista.filter((c) => c.em <= saida).at(-1) ?? lista[0])?.veiculoId ?? doUltimo ?? null;
+  };
   const porId = new Map(veiculos.map((v) => [v.id, nomeVeiculo(v)]));
 
   const todas = saidas.map((s): Viagem => {
     const a = s.atividade, o = a.ordemServico;
     const depois = (d: Date | null | undefined) => (d && d >= s.registradoEm ? d : null);
     const chegada = depois(a.avisosCliente.find((c) => c.dia.getTime() === s.dia.getTime())?.registradoEm) ?? depois(a.iniciadaEm);
-    const vId = a.veiculoId ?? veiculoDoDia.get(`${a.tecnicoId}:${s.dia.getTime()}`) ?? a.tecnico?.veiculoId ?? null;
+    const vId = a.veiculoId ?? veiculoNaSaida(a.tecnicoId, s.dia, s.registradoEm) ?? a.tecnico?.veiculoId ?? null;
     return {
       id: s.id, osId: o.id, os: rotuloDaOs(o.chamadoNumero ?? o.numero), cliente: (o.cliente.nomeFantasia ?? "").trim() || o.cliente.nome, destino: o.unidade?.nome ?? null,
       saida: s.registradoEm.toISOString(), chegada: chegada?.toISOString() ?? null, minutos: duracaoDaViagem(s.registradoEm, chegada),

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { ListaDoDia } from "@/components/dashboard/lista-do-dia";
 import { Painel } from "@/components/dashboard/ui";
 import { COR_SITUACAO, ROTULO_SITUACAO, estiloSituacao } from "@/lib/operacao/situacao";
 import {
-  concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixasDoDia, fimPrevisto, hrefCalendarioDia, hrefPainelDia,
+  concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixaDeAgora, faixasDoDia, fimPrevisto, naoIniciadaHa, hrefCalendarioDia, hrefPainelDia,
   rotuloDoDia, situacaoNoPainel, tecnicosDoGrupo, textoConcluidas, type AtividadePainel,
 } from "@/lib/dashboard/operacao-dia";
 import { horaBR } from "@/lib/fuso";
@@ -19,9 +20,10 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const MAX_ROSTOS = 3;
 
-function LinhaAtividade({ a }: { a: AtividadePainel }) {
+function LinhaAtividade({ a, agora, quem }: { a: AtividadePainel; agora: string | null; /** Celular: quem executa (no computador, a Linha do tempo) */ quem?: string | null }) {
   const fim = fimPrevisto(a);
   const situacao = situacaoNoPainel(a.situacao);
+  const atraso = agora ? naoIniciadaHa(a, agora) : null;
   return (
     <li>
       <Link href={`/ordens/${a.osId}`} data-atividade-painel={a.id}
@@ -34,6 +36,8 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-ink sm:truncate" data-servico>{a.tipo ?? a.titulo}</span>
           <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
+          <span className="lg:hidden block text-xs text-ink-muted" data-quem-executa>{quem ?? "Sem técnico"}</span>
+          {atraso && <span className="block text-xs font-medium text-atrasado tabular-nums" data-nao-iniciada>{atraso}</span>}
         </span>
         {/* O selo da situação, com a bolinha na mesma cor da barra e da contagem (como no Início do Field) */}
         <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink"
@@ -51,7 +55,9 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
   const total = concluidasDoDia(d.atividades);
   const contagem = contagemPorSituacao(d.atividades);
   const faixas = faixasDoDia(d.atividades);
-  const seta = "inline-flex items-center justify-center w-8 h-8 rounded-md border border-surface-border bg-white text-ink hover:bg-surface-alt";
+  // O atraso e a hora de agora só valem no dia de hoje
+  const agora = d.dia === d.hoje ? d.agora : null;
+  const seta = "inline-flex items-center justify-center w-8 h-8 max-lg:w-11 max-lg:h-11 rounded-md border border-surface-border bg-white text-ink hover:bg-surface-alt";
   return (
     <Painel id="operacao" titulo="Operação do dia" link={verCalendario ? { rotulo: "Ver no calendário", href: hrefCalendarioDia(d.dia) } : null}>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-6 lg:gap-8">
@@ -94,7 +100,7 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
 
         <div className="min-w-0" data-lista-dia>
           {faixas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma atividade neste dia." /> : (
-            <div className="max-h-[26rem] overflow-y-auto -mr-2 pr-2 space-y-4">
+            <ListaDoDia key={d.dia} faixa={agora ? faixaDeAgora(faixas, agora) : null}>
               {faixas.map((f) => (
                 <div key={f.rotulo} data-faixa={f.rotulo}>
                   <p className="text-xs font-medium text-ink-muted mb-1">{f.rotulo}</p>
@@ -116,14 +122,14 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
                           </div>
                         )}
                         <ul className={juntas ? "divide-y divide-surface-linha" : undefined}>
-                          {g.atividades.map((a) => <LinhaAtividade key={a.id} a={a} />)}
+                          {g.atividades.map((a) => <LinhaAtividade key={a.id} a={a} agora={agora} quem={a.tecnicoIds.map((id) => d.tecnicos[id]?.nome).filter(Boolean).join(", ") || null} />)}
                         </ul>
                       </div>
                     );
                   })}
                 </div>
               ))}
-            </div>
+            </ListaDoDia>
           )}
         </div>
       </div>

@@ -78,8 +78,8 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
       createElement("div", { id: "nfse" }, createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }))));
     expect(txt(principal())).toBe("Emitir nota");
     expect(principal()!.hasAttribute("data-proximo-emitir-nota")).toBe(true);
-    // Um botão só no topo: o próximo passo e o "Mais ações"
-    expect([...caixa.querySelectorAll("[data-acoes-medicao] > *")].map((e) => txt(e))).toEqual(["Emitir nota", "Mais ações"]);
+    // O rodapé da tela cheia: Voltar à esquerda, Outras ações e, por último, um botão cheio só, o próximo passo
+    expect([...caixa.querySelectorAll("[data-acoes-medicao] button")].map((e) => txt(e))).toEqual(["Voltar", "Outras ações", "Emitir nota"]);
     expect(await itensDoMenu()).toEqual(["Enviar ao cliente", "Registrar NF emitida", "Informar recebimento", "Cancelar fatura"]);
 
     await act(async () => { $("[data-proximo-emitir-nota]")!.click(); });
@@ -177,6 +177,36 @@ describe("o Emitir NFS-e espera a aprovação (ponto 2)", () => {
     await montar(createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO", secundario: true, motivoTravado: motivoNaoEmitirNota({ status: "PC_RECEBIDO" }) }));
     expect($<HTMLButtonElement>("[data-acao=emitir-nfse]")!.disabled).toBe(false);
     expect($("[data-motivo-nfse]")).toBeNull();
+  });
+});
+
+// Mês dos enganos (rodada 11): com a nota emitida, "Cancelar fatura" parava e a fatura não tinha como cancelar a nota
+describe("cancelar a nota pela fatura", () => {
+  const nota = (o: Record<string, unknown>) => ({
+    id: "n1", status: "CONCLUIDO", statusLabel: "Emitida", ambiente: "PRODUCAO", codigoLc116: "14.01", codigoTributacao: null, aliquotaIss: 2, issRetido: false,
+    valorServicos: 100, valorDesconto: 0, discriminacao: "x", protocolo: null, numero: "900", codigoVerificacao: null, autorizadaEm: null, motivo: null,
+    criadoEm: "2026-12-08T12:00:00Z", medicao: null, contaReceber: null, emitidaPor: null, itens: [], eventos: [], ...o,
+  });
+  const comNotas = (notas: unknown[]) => vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    chamadas.push(url);
+    const corpo = url.endsWith("/cancelamento") ? { erro: "Resposta de teste" } : { medicaoId: "m1", podeEmitir: true, medicaoCancelada: false, notas, previa: null };
+    return new Response(JSON.stringify(corpo), { status: url.endsWith("/cancelamento") ? 500 : 200, headers: { "Content-Type": "application/json" } });
+  }));
+
+  it("a nota autorizada tem o botão, que abre a mesma janela da central", async () => {
+    comNotas([nota({})]);
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    await montar(createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }));
+    await act(async () => { $("[data-acao=cancelar-nota]")!.click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1);
+    expect(chamadas).toContain("/api/fiscal/notas/n1/cancelamento");
+  });
+
+  it("nota cancelada ou recusada não tem o botão", async () => {
+    comNotas([nota({ status: "CANCELADO" }), nota({ id: "n2", status: "REJEITADO" })]);
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    await montar(createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }));
+    expect($("[data-acao=cancelar-nota]")).toBeNull();
   });
 });
 

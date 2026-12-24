@@ -232,7 +232,7 @@ async function trocarBanco(i: EntradaMudanca, ctx: ContextoIA): Promise<Resultad
   const antes = (c: ContaAchada) => (c.contaBancariaId ? nomes.get(c.contaBancariaId) : null) ?? "sem conta";
   return selar(ctx, i.lado === "pagar" ? "trocar_conta_pagar" : "trocar_conta_receber", { lote: { acao: "conta", ids: s.entram.map((c) => c.id), contaBancariaId: b.banco.id }, para: b.banco.nome },
     `Alterar conta${s.entram.length > 1 ? ` de ${s.entram.length} lançamentos` : ""}`, [
-      ...dividir(s.entram, (c) => `${c.numero}, ${t(c.quem || c.descricao, 60)}, ${formatarMoeda(c.saldo)} (antes: ${antes(c)})`),
+      ...dividir(s.entram, (c) => `${c.numero}, ${t(c.quem || c.descricao, 60)}, ${formatarMoeda(c.saldo)}: ${b.banco.nome} (antes: ${antes(c)})`),
       `Conta de ${i.lado === "pagar" ? "pagamento" : "recebimento"}: ${b.banco.nome}`,
     ], s.avisos, registros(s.entram));
 }

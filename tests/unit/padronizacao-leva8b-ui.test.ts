@@ -74,7 +74,7 @@ describe("faturar só para quem pode", () => {
     for (const marca of ["data-enviar-email", "data-aprovar-manual", "data-registrar-pagamento", "data-cancelar-medicao", "data-editar-medicao"]) {
       expect($(`[${marca}]`), marca).toBeNull();
     }
-    expect(botoes()).toEqual(["Ver página do cliente"]);
+    expect(botoes()).toEqual(["Voltar", "Ver página do cliente"]);
   });
 
   it("com Financeiro › medições, o passo do status aparece", async () => {
@@ -167,7 +167,7 @@ describe("cancelar pergunta antes", () => {
 });
 
 describe("cancelar a fatura com NFS-e autorizada (FX-02)", () => {
-  const recusa = { status: 409, corpo: { erro: "NFS-e autorizada nesta fatura: 9001. Cancele a nota na prefeitura antes de cancelar a fatura.", codigo: "NOTA_AUTORIZADA" } };
+  const recusa = { status: 409, corpo: { erro: "NFS-e autorizada nesta fatura: 9001. Cancele a nota no quadro Notas fiscais antes de cancelar a fatura.", codigo: "NOTA_AUTORIZADA" } };
   const enviados = () => chamadas.filter((c) => c.corpo?.acao === "CANCELAR").map((c) => c.corpo.notaCancelada ?? false);
 
   it("pergunta pela nota e só então cancela", async () => {

@@ -9,6 +9,7 @@
  *    Reativar, com a quantidade, e a gravação; só o que falta para ele, nada mais do plano muda).
  * Tudo sob a mesma trava por plano do cronograma (`pg_advisory_xact_lock`): não corre junto com um "Reagendar".
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { agendarLote, notificarOsCancelada } from "@/lib/push/eventos";
@@ -89,7 +90,7 @@ export async function futurasComEquipamento(equipamentoId: string, empresaId: st
 export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: Ator, porque: string, agora: Date = new Date(), soDoPlano?: string): Promise<RetiradaPlano[]> {
   const planos = await prisma.pmocEquipamento.findMany({ where: { equipamentoId, ...(soDoPlano ? { pmocId: soDoPlano } : {}), pmoc: { empresaId: ator.empresaId } }, select: { pmocId: true } });
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ator.empresaId }, select: { nome: true, marca: true, modelo: true } });
-  const rotulo = eq ? eq.nome || `${eq.marca} ${eq.modelo}`.trim() : "equipamento";
+  const rotulo = eq ? nomeOuFabricante(eq) : "equipamento";
   const resultado: RetiradaPlano[] = [];
   const avisos: (() => Promise<unknown>)[] = [];
   for (const { pmocId } of planos) {
@@ -165,14 +166,14 @@ export async function futurasParaRecolocar(equipamentoId: string, empresaId: str
 }
 
 /** D-18, a gravação: o equipamento (já reativado) entra nas OS futuras abertas do plano, ou ganha a OS que falta */
-export async function recolocarEquipamentoNasFuturas(equipamentoId: string, ator: Ator, agora: Date = new Date()): Promise<RecolocacaoPlano[]> {
+export async function recolocarEquipamentoNasFuturas(equipamentoId: string, ator: Ator, agora: Date = new Date(), porque = "reativado: voltou às OS futuras"): Promise<RecolocacaoPlano[]> {
   const r: RecolocacaoPlano[] = [];
   for (const pmocId of (await planosDoEquipamento(equipamentoId, ator.empresaId)) ?? []) {
     const feito = await executarCronograma(pmocId, ator, "criar", agora, equipamentoId);
     const n = feito ? feito.criadas.length + feito.incluidos : 0;
     if (n) {
       const nome = (await prisma.pmoc.findUnique({ where: { id: pmocId }, select: { nome: true } }))?.nome ?? "plano";
-      await registrarHistorico(prisma, { pmocId, usuarioId: ator.usuarioId, acao: "Equipamento reativado: voltou às OS futuras", detalhes: `${plural(n, "OS futura", "OS futuras")}${feito!.criadas.length ? ` (${plural(feito!.criadas.length, "OS nova", "OS novas")})` : ""}.` });
+      await registrarHistorico(prisma, { pmocId, usuarioId: ator.usuarioId, acao: `Equipamento ${porque}`, detalhes: `${plural(n, "OS futura", "OS futuras")}${feito!.criadas.length ? ` (${plural(feito!.criadas.length, "OS nova", "OS novas")})` : ""}.` });
       r.push({ pmocId, nome, n });
     }
   }

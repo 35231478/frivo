@@ -16,7 +16,7 @@ import { ITENS_CONFIGURACOES, ROTAS_PAGINA_CONFIG } from "@/lib/navegacao/config
 type Entrada = (typeof VISTAS)["operacional"][number]["entries"][number];
 const itensDe = (e: Entrada) => ("tipo" in e ? e.itens : [e]);
 const grupos = (vista: "operacional" | "financeiro") =>
-  VISTAS[vista].flatMap((s) => s.entries).map((e) => ("tipo" in e ? [e.label, e.itens.map((i) => i.label)] : [null, [e.label]]));
+  VISTAS[vista].flatMap((s) => s.entries).map((e) => ("tipo" in e ? [e.label, e.itens.filter((i) => !i.daOutraVista).map((i) => i.label)] : [null, [e.label]]));
 
 /** A página de uma rota do painel: app/(dashboard)/<rota>/page.tsx (sem query nem âncora) */
 const temPagina = (href: string) => existsSync(join(process.cwd(), "app/(dashboard)", href.split(/[?#]/)[0], "page.tsx"));
@@ -39,6 +39,11 @@ describe("menu lateral de 16/12: Operacional", () => {
       // Relatórios da operação, como no Field (23/12): o Cumprimento de prazos é a aba Prazos
       [null, ["Relatórios"]],
     ]);
+  });
+
+  it("24/12: fora da estrutura, só Despesas de campo, para quem as aprova sem ver o financeiro", () => {
+    const atalhos = [...VISTAS.operacional, ...VISTAS.financeiro].flatMap((s) => s.entries).flatMap(itensDe).filter((i) => i.daOutraVista);
+    expect(atalhos.map((i) => [i.label, i.qualquer, i.exceto])).toEqual([["Despesas de campo", [["equipes", "aprovarDespesas"]], ["financeiro", "visualizar"]]]);
   });
 
   it("cada item do menu (Operacional e Financeiro) abre uma página que existe", () => {

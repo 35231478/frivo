@@ -586,11 +586,15 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
   });
 });
 
+/** A marca e o modelo, obrigatórios no cadastro pelo app */
+const etiqueta = async () => { await digitar($("[data-marca]"), "LG"); await digitar($("[data-modelo]"), "S4-Q12"); };
+
 describe("correção T3: setor e ambiente — a grafia que a localização já tem", () => {
   it("'bloco administrativo' grava 'Bloco Administrativo'; 'auditorio' grava 'Auditório'; o novo fica como digitado", async () => {
     ajustar = (r) => ({ ...r, cadastro: { ...r.cadastro, setores: ["Bloco Administrativo", "Bloco B"], ambientes: [] } });
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await digitar($("[data-setor]"), "  bloco   administrativo ");
     await digitar($("[data-ambiente]"), "auditorio"); // o ambiente vem da lista da unidade (eqN, "Auditório")
     await clicar($("[data-salvar-equipamento]"));
@@ -600,6 +604,7 @@ describe("correção T3: setor e ambiente — a grafia que a localização já t
   it("setor que a localização não tem: o digitado, aparado", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await digitar($("[data-setor]"), " Bloco  C ");
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
@@ -641,6 +646,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     expect(botaoFotoExterna.className).not.toMatch(/dashed/); // botão secundário comum
     expect($("[data-ligada-a-campo]")).toBeNull(); // nenhuma condensadora na unidade: sem "Ligada a"
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await digitar($("[data-externa-marca]"), "LG");
     await digitar($("[data-externa-serie]"), "EXT-9");
     await digitar($("[data-externa-local]"), "Telhado");
@@ -653,6 +659,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
   it("sem abrir a seção, o cadastro sai como antes (sem externa, sem ligação)", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await clicar($("[data-salvar-equipamento]"));
     const [c] = await gravadas("cadastrarEquipamento");
     expect(c.dados.externa).toBeUndefined();
@@ -699,6 +706,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     ajustar = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, CONDENSADORA] });
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await clicar($("[data-abrir-externa]"));
     const sel = $("[data-ligada-a-campo]") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Nenhuma (split 1 para 1)", "Condensadora VRF — Telhado"]);
@@ -715,6 +723,7 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     ajustar = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, CONDENSADORA] });
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await etiqueta();
     await clicar($("[data-abrir-externa]"));
     await digitar($("[data-externa-serie]"), " cond-777 "); // a regra de sempre: sem ligar para maiúsculas e espaços nas pontas
     expect($("[data-externa-ja-cadastrada]")).toBeTruthy();

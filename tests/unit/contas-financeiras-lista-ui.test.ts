@@ -23,10 +23,10 @@ import { AGENCIA_VALIDA, MSG, errosDosDados, limparAgencia } from "@/lib/finance
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), busca: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {}, prefetch: () => {} }),
-  usePathname: () => "/financeiro/contas-financeiras", useSearchParams: () => new URLSearchParams(""),
+  usePathname: () => "/financeiro/contas-financeiras", useSearchParams: () => new URLSearchParams(nav.busca),
 }));
 const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async (_o: unknown) => false) }));
 vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
@@ -228,6 +228,12 @@ describe("A lista de contas financeiras", () => {
     expect(txt(celula("caixa", "banco"))).toBe("Sem banco");
   });
 
+  it("o Caixinha não tem Importar (não há banco nem extrato); as outras têm, e ele também se já importou um", async () => {
+    await montar([ITAU, CAIXA, { ...CAIXA, id: "antigo", conciliacao: { pendencias: 0 } }]);
+    const tem = (id: string) => !!$(`[data-importar-extrato="${id}"]`);
+    expect(["itau", "caixa", "antigo"].map(tem)).toEqual([true, false, true]);
+  });
+
   it("Editar e Excluir escritos na linha, como no Conta Azul, com o nome da conta no rótulo; o Editar abre a gaveta, não a página", async () => {
     await montar([ITAU, PRINCIPAL]);
     const acoes = celula("itau", "acoes")!;
@@ -283,6 +289,18 @@ describe("A lista de contas financeiras", () => {
     expect(o.mensagem).toContain("QA Conta Itau");
     expect(o.confirmarTexto).toBe("Excluir");
     expect(chamadas.filter((c) => c.metodo === "DELETE")).toHaveLength(0);
+  });
+
+  it("?novo=1 (o botão do Painel financeiro sem conta): abre o cadastro uma vez e tira o parâmetro; só para quem edita", async () => {
+    nav.busca = "novo=1"; nav.replace.mockClear();
+    try {
+      await montar([]);
+      expect(nav.replace).toHaveBeenCalledWith("/financeiro/contas-financeiras", { scroll: false });
+      expect($("[role=dialog]")).not.toBeNull();
+      act(() => root.unmount()); caixa.remove();
+      await montar([], { podeEditar: false });
+      expect($("[role=dialog]")).toBeNull();
+    } finally { nav.busca = ""; }
   });
 
   it("as abas ficam à vista mesmo sem conta inativa", async () => {

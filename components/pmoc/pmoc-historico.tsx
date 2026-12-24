@@ -40,7 +40,7 @@ export function PmocHistorico({ pmocId }: { pmocId: string }) {
                 <History className="w-4 h-4 text-ink-subtle mt-0.5 shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-ink">{h.acao}</p>
-                  {h.detalhes && <p className="text-sm text-ink-muted break-words">{h.detalhes}</p>}
+                  {h.detalhes && <p className="text-sm text-ink-muted break-words whitespace-pre-line">{h.detalhes}</p>}
                   {h.plano && (
                     <Link href={`/pmoc/${h.plano.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-plano-ligado>
                       Abrir {h.plano.nome} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden />

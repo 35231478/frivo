@@ -30,7 +30,7 @@ import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
+import { contaDeFatura, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
   hrefContrato, hrefFatura, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
@@ -99,7 +99,7 @@ export interface DetalheConta {
   parcelaNumero?: number | null; parcelaTotal?: number | null; lancamentoId?: string | null;
   recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
   contratoParcela?: number | null; contratoParcelaTotal?: number | null;
-  lancamento?: { id: string; numero: string; valor: number } | null;
+  lancamento?: { id: string; numero: string; valor: number; medicaoId?: string | null } | null;
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
   /** PR A: o que as ações precisam quando a conta não está na página da lista */
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
@@ -146,7 +146,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
 /** A categoria como os detalhes mostram: a do cadastro, a de antes do cadastro ou o traço */
 const nomeDaCategoria = (d: DetalheConta) => (d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—");
 /** Os blocos do "Informar recebimento" */
-function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDoLancamento {
+export function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDoLancamento {
   return {
     tipo: "receita", id: d.id, pessoa: d.cliente.nome, codigoReferencia: d.codigoReferencia ?? null, competencia: d.dataCompetencia ?? null,
     categoriaId: d.categoriaId ?? null, categoria: nomeDaCategoria(d),
@@ -329,7 +329,7 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
       <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       <div className="flex flex-wrap items-center justify-end gap-2" data-acoes-detalhes>
         {ehParcela ? (
-          <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
+          <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
             gatilho={<>Outras ações <ChevronDown className="w-4 h-4" /></>}>
             {(f) => (
               <>
@@ -662,7 +662,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
 
 function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirConta: (id: string) => void): LinhaMovimento[] {
   const { regras, abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco } = acoes;
-  const sv = situacaoNaTela(statusVisualReceber(d.status, d.dataVencimento));
+  const sv = situacaoNaTela(statusVisualReceber(d.status, d.dataVencimento, undefined, contaDeFatura(d)));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—";
   const temBoleto = !!d.boleto && d.boleto.status !== "CANCELADO";
   // O ícone do boleto (como no Conta Azul): abre a cobrança (linha digitável, PDF, enviar, conferir)
@@ -673,7 +673,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
     </button>
   ) : null;
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
-    <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
+    <MenuAcoes rotulo="Ações" semIcones largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
       {itens}
     </MenuAcoes>
   );
@@ -682,7 +682,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
   // O lançamento parcelado: uma linha por parcela (o dinheiro e as ações estão nelas)
   if (d.status === "PARCELADO") {
     for (const p of d.parcelas ?? []) {
-      const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento));
+      const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, contaDeFatura(d)));
       linhas.push({
         id: `parcela-${p.id}`, vencimento: data(p.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta,
         valor: p.valor, juros: 0, desconto: 0, situacao: { rotulo: svp.label, classe: svp.classe, detalhe: juntar(`Parcela ${rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}`, textoVencida(svp)) },
@@ -821,7 +821,7 @@ function ListaParcelas({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id
   return (
     <ul className="divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-detalhe-parcelas>
       {d.parcelas!.map((p) => {
-        const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento));
+        const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, contaDeFatura(d)));
         const atual = p.id === d.id;
         const linha = (
           <>

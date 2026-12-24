@@ -47,13 +47,14 @@ describe("as ações da linha, na ordem do Conta Azul", () => {
       clonar: "/financeiro/contas-receber/nova?clonar=cr1", comprovante: null,
     });
   });
-  it("a tela liga cada item (e o Editar da conciliada abre a janela com o aviso)", () => {
+  it("a tela liga cada item (e o Editar da conciliada abre a tela cheia com o aviso)", () => {
     const v = ler("components/financeiro/extrato-view.tsx");
     for (const t of ["Editar lançamento", "Desfazer conciliação", "Ver comprovante", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"]) expect(v).toContain(t);
     expect(v).toMatch(/l\.conciliada\s*\?\s*setConciliado\(/);
     const j = ler("components/financeiro/editar-lancamento-conciliado.tsx");
     expect(j).toContain("Desfazer a conciliação");
-    expect(j).toContain("{ descricao: descricao.trim(), antes: { descricao: l.descricao } }");
+    expect(j).toContain("soDescricao: true");
+    expect(ler("components/financeiro/detalhe/blocos-informar.tsx")).toContain("antes: { descricao: d.descricao }");
   });
 });
 

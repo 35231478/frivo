@@ -333,13 +333,17 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Equipamentos + QR Codes (PostgreS
       expect(await campo.cadastroParaRetrato("e1", true, os, [])).toBeNull();
     });
 
-    it("o sino responde igual: não há contagem de Equipamentos nem de QR Codes para calar", async () => {
+    it("o sino responde igual: não há contagem de Equipamentos nem de QR Codes para calar; só a mesa do RT, do PMOC, sai junto", async () => {
       const antes = await chamar("alertas", "GET");
       expect(antes.status).toBe(200);
       await desligar("equipamentos");
       const depois = await chamar("alertas", "GET");
       expect(depois.status).toBe(200);
-      expect(depois.json).toEqual(antes.json);
+      // A mesa do RT é do PMOC, que depende de Equipamentos: os dois avisos dela saem junto. O resto é idêntico
+      const { pmocDevolvidos, pmocParaAprovar, ...fora } = antes.json.foraDoNumero;
+      expect([pmocDevolvidos, pmocParaAprovar]).toEqual([0, 0]);
+      expect(depois.json).toEqual({ ...antes.json, foraDoNumero: fora });
+      expect(depois.json.foraDoNumero).not.toHaveProperty("pmocParaAprovar");
     });
   });
 

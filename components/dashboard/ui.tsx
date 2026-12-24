@@ -28,9 +28,9 @@ export function TituloSecao({ id, titulo, acao }: { id: string; titulo: string; 
 /** O cartão branco de um número: o valor grande e centrado, o rótulo embaixo e, opcional, uma linha a mais */
 export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }: {
   id: string; valor: React.ReactNode; rotulo: string; href?: string; extra?: React.ReactNode;
-  tom?: "neutro" | "entrada" | "saida";
+  tom?: "neutro" | "entrada" | "saida" | "atencao";
 }) {
-  const cor = tom === "entrada" ? "text-ok" : tom === "saida" ? "text-atrasado" : "text-ink";
+  const cor = tom === "entrada" ? "text-ok" : tom === "saida" ? "text-atrasado" : tom === "atencao" ? "text-atencao" : "text-ink";
   const numero = (
     <>
       <span className={cn("block font-display font-medium tracking-tight leading-none text-[22px] sm:text-[28px]", cor)}>{valor}</span>
@@ -61,7 +61,7 @@ export function Painel({ id, titulo, children, className, link, menu = [] }: {
       <header className="px-5 py-3.5 border-b border-surface-linha flex items-center justify-between gap-3">
         <h2 id={`secao-${id}`} className="text-[15px] font-medium text-ink">{titulo}</h2>
         <div className="flex items-center gap-2 shrink-0">
-          {link && <Link href={link.href} className="text-[13px] text-acento hover:underline" data-link-secao={id}>{link.rotulo}</Link>}
+          {link && <Link href={link.href} className="text-[13px] text-acento hover:underline max-lg:inline-flex max-lg:items-center max-lg:min-h-11 max-lg:-my-2" data-link-secao={id}>{link.rotulo}</Link>}
           <MenuPainel id={id} titulo={titulo} itens={menu} />
         </div>
       </header>

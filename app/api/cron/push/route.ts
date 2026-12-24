@@ -33,5 +33,5 @@ export async function GET(req: NextRequest) {
     let esquecidas = 0;
     for (const n of porEmpresa.values()) esquecidas += n;
     return { ligado: true, empresas: empresas.length, esquecidas };
-  });
+  }, req);
 }

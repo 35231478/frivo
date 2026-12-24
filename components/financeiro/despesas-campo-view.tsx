@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, Clock3, FastForward, FileSpreadsheet, Image as ImageIcon, Info, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaResumo } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paramsDe } from "@/lib/listagem";
@@ -39,11 +41,11 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
-const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hourglass; cor: string }[] = [
-  { id: "PENDENTE", nome: "A aprovar", icone: Hourglass, cor: "text-atencao" },
-  { id: "APROVADA", nome: "Aprovadas", icone: CheckCircle2, cor: "text-ok" },
-  { id: "RECUSADA", nome: "Recusadas", icone: Ban, cor: "text-atrasado" },
-  { id: "TODAS", nome: "Todas", icone: ListChecks, cor: "text-primary-600" },
+const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; cor: string }[] = [
+  { id: "PENDENTE", nome: "A aprovar", cor: "text-atencao-texto" },
+  { id: "APROVADA", nome: "Aprovadas", cor: "text-ok-texto" },
+  { id: "RECUSADA", nome: "Recusadas", cor: "text-atrasado-texto" },
+  { id: "TODAS", nome: "Todas", cor: "text-acento" },
 ];
 // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
 const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
@@ -66,7 +68,15 @@ const podeAntecipar = (d: DespesaEscritorio) => d.status === "APROVADA" && d.pag
  * vira conta a pagar JÁ PAGA na conta ou no cartão que pagou (decisão de 12/12), ligada à despesa. Recusar pede o
  * motivo. Aprovar/recusar em massa só as sem sinal (a paga pela empresa, só com a conta sugerida).
  */
-export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false, abas = [] }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean; abas?: AbaDaTela[] }) {
+export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFinanceiro = true, podeAnteciparReembolso = false, abas = [] }: {
+  /** Aprovar e recusar */
+  podeDecidir: boolean;
+  /** Corrigir, reabrir, desaprovar, excluir, categorias e política (Financeiro › Fluxo de caixa) */
+  podeGerir?: boolean;
+  /** Vê o financeiro: a planilha, as categorias e os links para a conta a pagar */
+  verFinanceiro?: boolean;
+  podeAnteciparReembolso?: boolean; abas?: AbaDaTela[];
+}) {
   // A situação e os filtros vão para a URL e são lembrados ao voltar (o mesmo das outras listas); padrão: a aprovar
   const { navegar } = useListagemUrl({ chave: "despesas-campo", qAtual: "" });
   const sp = useSearchParams();
@@ -129,7 +139,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     } catch { /* segue sem a lista de categorias */ }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
-  useEffect(() => { void carregarCats(); }, [carregarCats]);
+  useEffect(() => { if (verFinanceiro) void carregarCats(); }, [carregarCats, verFinanceiro]);
   useEffect(() => {
     fetch("/api/tecnicos").then((r) => (r.ok ? r.json() : [])).then((d) => setColaboradores(Array.isArray(d) ? d.map((t: { id: string; nome: string }) => ({ id: t.id, nome: t.nome })) : [])).catch(() => {});
   }, []);
@@ -143,7 +153,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     toast("Despesa reaberta."); decidiu();
   }
 
-  const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d));
+  const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d) && !d.propria);
   const marcar = (id: string, v: boolean) => setMarcadas((m) => { const n = new Set(m); if (v) n.add(id); else n.delete(id); return n; });
 
   async function decidirEmMassa(acao: "aprovar" | "recusar", motivo?: string) {
@@ -198,17 +208,17 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const rapidoExcluidas = { param: "situacao", valor: "EXCLUIDAS", rotulo: "Excluídas", quantidade: qtdExcluidas, dica: "As que o colaborador excluiu pelo app antes da decisão e as que o escritório excluiu, nos últimos 90 dias." };
   return (
     <div data-tela="despesas-campo" className="space-y-3">
-      <PageHeader title="Despesas de campo" backHref="/financeiro" acaoCurta
+      <PageHeader title="Despesas de campo" backHref={verFinanceiro ? "/financeiro" : "/pendencias"} acaoCurta
         dica="Aprovada, a despesa paga pelo colaborador vira reembolso na conta a pagar dele; a paga pela empresa vira conta a pagar já paga. Despesa com alerta fica fora da aprovação em massa."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
-        actions={(
+        actions={verFinanceiro && (
           <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
                 {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`} download>Exportar planilha</ItemMenu>}
-                {podeDecidir && <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>}
-                {podeDecidir && <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>}
+                {podeGerir && <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>}
+                {podeGerir && <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>}
               </>
             )}
           </MenuAcoes>
@@ -216,6 +226,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar */}
       <AbasDaTela abas={abas} />
 
+      <PainelDaLista>
       {filtro === "EXCLUIDAS" ? (
         <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
       ) : (
@@ -225,17 +236,15 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {situacoes && (
-        <GradeCards colunas={4}>
-          {CARDS.map((c) => (
-            <CardResumo key={c.id} id={c.id} rotulo={c.nome} icone={c.icone} cor={c.cor} q={situacoes[c.id].q} v={situacoes[c.id].v} unidade={["despesa", "despesas"]}
-              legenda={c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${situacoes.PENDENTE.q} ${situacoes.PENDENTE.q === 1 ? "despesa" : "despesas"} · ${formatarMoeda(situacoes.aReembolsar)} de reembolso` : undefined}
-              ativo={filtro === c.id} onClick={() => setFiltro(filtro === c.id && c.id !== "TODAS" ? "TODAS" : c.id)} />
-          ))}
-        </GradeCards>
+        <FaixaResumo quantidadeNoRotulo unidade={["despesa", "despesas"]} ativo={filtro} onEscolher={(id) => setFiltro(filtro === id && id !== "TODAS" ? "TODAS" : id as Filtro)}
+          itens={CARDS.map((c) => ({
+            id: c.id, rotulo: c.nome, cor: c.cor, q: situacoes[c.id].q, v: situacoes[c.id].v,
+            dica: c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${formatarMoeda(situacoes.aReembolsar)} de reembolso.` : undefined,
+          }))} />
       )}
 
       {podeDecidir && filtro === "PENDENTE" && elegiveis.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-white px-3 py-2" data-barra-massa>
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2" data-barra-massa>
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
             <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
@@ -251,13 +260,13 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {erroLista && (
-        <div className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
+        <div><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
       )}
       {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
-        <ul className="space-y-2" data-excluidas>
+        <ul className="divide-y divide-surface-border" data-excluidas>
           {excluidas.map((x, i) => (
-            <li key={`${x.id}-${i}`} className="rounded-card bg-white border border-surface-border p-4 space-y-1" data-despesa-excluida={x.id}>
+            <li key={`${x.id}-${i}`} className="px-4 py-3 space-y-1" data-despesa-excluida={x.id}>
               <p className="font-semibold text-ink">{x.colaborador}</p>
               <p className="text-sm text-ink-muted">{x.detalhes}</p>
               <p className="text-xs text-ink-subtle" data-excluida-por>{x.porEscritorio
@@ -273,14 +282,14 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-surface-border">
           {lista.map((d) => {
             const c = d.contexto;
-            const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d);
+            const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d) && !d.propria;
             return (
-              <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
+              <li key={d.id} className={cn("px-4 py-3 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" && "bg-atencao-claro/40")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
-                {podeDecidir && d.status === "PENDENTE" && (
+                {podeDecidir && d.status === "PENDENTE" && !d.propria && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
                     <input type="checkbox" className="w-5 h-5" disabled={!elegivel} checked={marcadas.has(d.id)} onChange={(e) => marcar(d.id, e.target.checked)}
                       aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com alerta: decida esta sozinha"} title={elegivel ? undefined : "Com alerta: decida esta sozinha"} data-marcar={d.id} />
@@ -318,21 +327,22 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                   {d.pagamento === "PROPRIO" && c?.semDadosPagamento && (
                     <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta nasce incompleta.</p>
                   )}
+                  {podeDecidir && d.propria && d.status === "PENDENTE" && <p className="text-xs text-ink-muted" data-despesa-propria>Despesa própria: a aprovação é de outra pessoa.</p>}
                   {d.status === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo>Motivo: {d.motivoRecusa}</p>}
                   {d.status !== "PENDENTE" && d.decididoEm && (
                     <p className="text-xs text-ink-subtle">{d.status === "APROVADA" ? "Aprovada" : "Recusada"}{d.decididoPor ? ` por ${d.decididoPor}` : ""} em {formatarDataHora(d.decididoEm)}</p>
                   )}
                   {d.reembolso && (
-                    <Link href={`/financeiro/contas-pagar/${d.reembolso.id}`} className="inline-block text-sm text-acento hover:underline" data-conta-reembolso>
+                    <LinkConta id={d.reembolso.id} abre={verFinanceiro}>
                       Reembolso: {d.reembolso.numero}{d.reembolso.dia ? ` · ${d.reembolso.status === "PAGO_TOTAL" ? "pago" : `vence ${dataBR(d.reembolso.dia)}`}` : ""}{d.reembolso.tipo ? ` (${TIPO_REEMBOLSO[d.reembolso.tipo] ?? ""})` : ""}
-                    </Link>
+                    </LinkConta>
                   )}
                   {!d.reembolso && d.contaPagar && (
-                    <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="inline-block text-sm text-acento hover:underline" data-conta-reembolso>
+                    <LinkConta id={d.contaPagar.id} abre={verFinanceiro}>
                       {d.pagamento === "EMPRESA"
                         ? <>Conta a pagar: {d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</>
                         : <>Reembolso: {d.contaPagar.numero}</>}
-                    </Link>
+                    </LinkConta>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:justify-end">
@@ -346,16 +356,16 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                   {podeDecidir && d.status === "PENDENTE" && (
                     <>
                       <Button variant="secondary" size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setRecusando(d)} data-recusar><X className="w-4 h-4" /> Recusar</Button>
-                      <Button size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+                      {!d.propria && <Button size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>}
                     </>
                   )}
-                  {podeDecidir && d.status === "RECUSADA" && (
+                  {podeGerir && d.status === "RECUSADA" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => void reabrir(d)} data-reabrir-despesa><Undo2 className="w-4 h-4" /> Reabrir</Button>
                   )}
                   {podeAnteciparReembolso && podeAntecipar(d) && d.reembolso?.tipo !== "ANTECIPADO" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setAntecipando(d)} data-antecipar><FastForward className="w-4 h-4" /> Antecipar</Button>
                   )}
-                  {podeDecidir && d.status === "APROVADA" && (
+                  {podeGerir && d.status === "APROVADA" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setDesaprovando(d)} data-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>
                   )}
                 </div>
@@ -365,10 +375,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         </ul>
       )}
       {/* FIN-92: paginada no servidor (antes parava em 500, sem aviso) */}
-      {lista && filtro !== "EXCLUIDAS" && <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} />}
+      {lista && filtro !== "EXCLUIDAS" && <div className="px-4 py-3 empty:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} /></div>}
+      </PainelDaLista>
 
       {aberta && (
-        <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
+        <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir} podeGerir={podeGerir} verFinanceiro={verFinanceiro}
           podeAntecipar={podeAnteciparReembolso && podeAntecipar(aberta) && aberta.reembolso?.tipo !== "ANTECIPADO"}
           onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)}
           onDesaprovar={() => setDesaprovando(aberta)} onReabrir={() => void reabrir(aberta)} onExcluir={() => setExcluindo(aberta)} onCorrigir={() => setCorrigindo(aberta)} />
@@ -380,7 +391,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
             titulo: `${cupom.categoriaNome} · ${formatarMoeda(cupom.valor)}`, detalhes: [cupom.colaborador, dataBR(cupom.data), cupom.os?.numero],
           }]} />
       )}
-      {aprovando && <ModalAprovar d={aprovando} cats={cats} podeAntecipar={podeAnteciparReembolso} onFechar={() => setAprovando(null)} onFeito={() => { setAprovando(null); decidiu(); }} />}
+      {aprovando && <ModalAprovar d={aprovando} cats={cats} verFinanceiro={verFinanceiro} podeAntecipar={podeAnteciparReembolso} onFechar={() => setAprovando(null)} onFeito={() => { setAprovando(null); decidiu(); }} />}
       {corrigindo && <ModalCorrigir d={corrigindo} onFechar={() => setCorrigindo(null)} onFeito={() => { setCorrigindo(null); decidiu(); }} />}
       {recusando && <ModalRecusar d={recusando} onFechar={() => setRecusando(null)} onFeito={() => { setRecusando(null); decidiu(); }} />}
       {antecipando && <ModalAntecipar d={antecipando} onFechar={() => setAntecipando(null)} onFeito={() => { setAntecipando(null); decidiu(); }} />}
@@ -394,29 +405,38 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
 
 /** A gaveta da despesa: tudo para decidir sem abrir outras telas — a foto grande, a OS, a atividade naquele dia, onde
  *  o colaborador estava, os sinais, as correções (D7), a antecipação e para onde vai o reembolso. */
-function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onReabrir, onExcluir, onCorrigir }: {
-  d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeAntecipar: boolean;
+/** O número da conta a pagar: link para quem vê o financeiro, texto para quem só aprova a despesa */
+function LinkConta({ id, abre, naLinha = false, children }: { id: string; abre: boolean; naLinha?: boolean; children: React.ReactNode }) {
+  const cls = naLinha ? "" : "inline-block text-sm";
+  const dados = naLinha ? {} : { "data-conta-reembolso": "" };
+  return abre
+    ? <Link href={`/financeiro/contas-pagar/${id}`} className={`${cls} text-acento hover:underline`.trim()} {...dados}>{children}</Link>
+    : <span className={cls || undefined} {...dados}>{children}</span>;
+}
+
+function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeGerir, verFinanceiro, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onReabrir, onExcluir, onCorrigir }: {
+  d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeGerir: boolean; verFinanceiro: boolean; podeAntecipar: boolean;
   onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onReabrir: () => void; onExcluir: () => void; onCorrigir: () => void;
 }) {
-  const podeDesaprovar = podeDecidir && d.status === "APROVADA";
+  const podeDesaprovar = podeGerir && d.status === "APROVADA";
   const c = d.contexto;
   const linha = (rotulo: string, valor: React.ReactNode, attr?: string) => (
     <div className="flex gap-3 py-1.5" data-linha={attr}><dt className="w-36 shrink-0 text-sm text-ink-muted">{rotulo}</dt><dd className="text-sm text-ink min-w-0">{valor}</dd></div>
   );
   return (
     <Drawer aberto onFechar={onFechar} titulo={`${d.colaborador} · ${d.categoriaNome} · ${formatarMoeda(d.valor)}`}
-      rodape={podeDecidir || podeAntecipar ? (
+      rodape={podeGerir || podeAntecipar || (podeDecidir && d.status === "PENDENTE") ? (
         <div className="flex w-full flex-wrap justify-end gap-2">
           {/* O escritório exclui (qualquer situação, com motivo); aprovada, a conta gerada é desfeita */}
-          {podeDecidir && <Button variant="secondary" className="mr-auto" onClick={onExcluir} data-gaveta-excluir><Trash2 className="w-4 h-4" /> Excluir</Button>}
-          {podeDecidir && d.podeCorrigir && <Button variant="secondary" onClick={onCorrigir} data-gaveta-corrigir><Pencil className="w-4 h-4" /> Corrigir</Button>}
+          {podeGerir && <Button variant="secondary" className="mr-auto" onClick={onExcluir} data-gaveta-excluir><Trash2 className="w-4 h-4" /> Excluir</Button>}
+          {podeGerir && d.podeCorrigir && <Button variant="secondary" onClick={onCorrigir} data-gaveta-corrigir><Pencil className="w-4 h-4" /> Corrigir</Button>}
           {podeDecidir && d.status === "PENDENTE" && (
             <>
               <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
-              <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+              {!d.propria && <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>}
             </>
           )}
-          {podeDecidir && d.status === "RECUSADA" && <Button variant="secondary" onClick={onReabrir} data-gaveta-reabrir><Undo2 className="w-4 h-4" /> Reabrir</Button>}
+          {podeGerir && d.status === "RECUSADA" && <Button variant="secondary" onClick={onReabrir} data-gaveta-reabrir><Undo2 className="w-4 h-4" /> Reabrir</Button>}
           {podeDesaprovar && <Button variant="secondary" onClick={onDesaprovar} data-gaveta-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>}
           {podeAntecipar && <Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button>}
         </div>
@@ -450,8 +470,8 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
           {c && linha("Onde estava", <><span className="flex items-center gap-1"><Clock3 className="w-3.5 h-3.5" aria-hidden /> Lançada em {formatarDataHora(c.lancadaEm)}: {c.momento}</span>
             {c.distancia && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden /> {c.distancia} (posição do app na hora)</span>}</>, "onde")}
           {d.pagamento === "PROPRIO" && c && linha("Reembolso para", <span className={c.semDadosPagamento ? "text-atrasado-texto" : undefined}>{c.destino}</span>, "destino")}
-          {d.reembolso && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.reembolso.id}`} className="text-acento hover:underline">{d.reembolso.numero}{d.reembolso.dia ? ` · vence ${dataBR(d.reembolso.dia)}` : ""}{d.reembolso.tipo ? ` · ${TIPO_REEMBOLSO[d.reembolso.tipo] ?? ""}` : ""}</Link>)}
-          {!d.reembolso && d.pagamento === "EMPRESA" && d.contaPagar && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="text-acento hover:underline">{d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</Link>, "conta-empresa")}
+          {d.reembolso && linha("Conta a pagar", <LinkConta id={d.reembolso.id} abre={verFinanceiro} naLinha>{d.reembolso.numero}{d.reembolso.dia ? ` · vence ${dataBR(d.reembolso.dia)}` : ""}{d.reembolso.tipo ? ` · ${TIPO_REEMBOLSO[d.reembolso.tipo] ?? ""}` : ""}</LinkConta>)}
+          {!d.reembolso && d.pagamento === "EMPRESA" && d.contaPagar && linha("Conta a pagar", <LinkConta id={d.contaPagar.id} abre={verFinanceiro} naLinha>{d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</LinkConta>, "conta-empresa")}
           {d.antecipacao && linha("Antecipado", <>{formatarDataHora(d.antecipacao.em)}{d.antecipacao.motivo ? `: ${d.antecipacao.motivo}` : ""}</>, "antecipacao")}
           {d.status !== "PENDENTE" && d.decididoEm && linha(d.status === "APROVADA" ? "Aprovada" : "Recusada", <>{d.decididoPor ? `${d.decididoPor} · ` : ""}{formatarDataHora(d.decididoEm)}{d.motivoRecusa ? ` · ${d.motivoRecusa}` : ""}</>)}
         </dl>
@@ -491,7 +511,7 @@ interface Previa { quando: QuandoTipo; dia: string; agrupa: boolean; destino: st
 interface PreviaEmpresa { dia: string; meio: string | null; contas: ContaDaEmpresa[]; sugerida: string | null; centros: { id: string; nome: string }[]; centroPadrao: string | null }
 const MEIO_DO_APP: Record<string, string> = { CARTAO: "cartão da empresa", DINHEIRO: "dinheiro da empresa" };
 
-function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: DespesaEscritorio; cats: Categorias | null; podeAntecipar: boolean; onFechar: () => void; onFeito: () => void }) {
+function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito }: { d: DespesaEscritorio; cats: Categorias | null; verFinanceiro: boolean; podeAntecipar: boolean; onFechar: () => void; onFeito: () => void }) {
   const doBolso = d.pagamento === "PROPRIO";
   const [categoriaId, setCategoriaId] = useState(cats?.efetivas[d.categoria] ?? "");
   const [previa, setPrevia] = useState<Previa | null>(null);
@@ -558,7 +578,7 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
                 ? <p className="text-atencao-texto" data-previa-falhou>Não foi possível calcular o dia do reembolso agora. A aprovação segue a regra de reembolso da empresa.</p>
                 : <p className="text-ink-muted">Calculando o dia do reembolso…</p>}
             </div>
-            {contaPropria && (
+            {contaPropria && verFinanceiro && (
               <label className="block space-y-1">
                 <span className="text-sm font-semibold text-ink">Categoria financeira</span>
                 <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
@@ -601,15 +621,17 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
                     </Select>
                   </label>
                 ) : (
-                  <p className="text-sm text-atrasado-texto" data-sem-contas>Nenhuma conta financeira ativa. Cadastre o caixa, a conta ou o cartão em <Link href="/financeiro/contas-financeiras" className="text-acento hover:underline">Contas financeiras</Link>.</p>
+                  <p className="text-sm text-atrasado-texto" data-sem-contas>Nenhuma conta financeira ativa. {verFinanceiro ? <>Cadastre o caixa, a conta ou o cartão em <Link href="/financeiro/contas-financeiras" className="text-acento hover:underline">Contas financeiras</Link>.</> : "Peça ao financeiro para cadastrar a conta ou o cartão."}</p>
                 )}
-                <label className="block space-y-1">
-                  <span className="text-sm font-semibold text-ink">Categoria financeira</span>
-                  <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
-                    <option value="">{d.categoriaNome} (nova)</option>
-                    {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                  </Select>
-                </label>
+                {verFinanceiro && (
+                  <label className="block space-y-1">
+                    <span className="text-sm font-semibold text-ink">Categoria financeira</span>
+                    <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
+                      <option value="">{d.categoriaNome} (nova)</option>
+                      {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                    </Select>
+                  </label>
+                )}
                 <label className="block space-y-1">
                   <span className="text-sm font-semibold text-ink">Centro de custo</span>
                   <Select value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de custo" data-centro-custo>

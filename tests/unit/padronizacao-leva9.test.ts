@@ -282,7 +282,8 @@ describe("a leva não tocou na lógica", () => {
     // EQ-11 (Edione, 17/12): "Perfil" virou "Grupo do ranking" nas mensagens (premiacoes-server.ts, só texto)
     // SEG-34: a imagem da premiação sai com nosniff e sandbox (só cabeçalhos; nenhuma conta mudou)
     // Auditoria (#1417): a exportação do fechamento passou a ficar registrada (quem e quando); o CSV é o mesmo
-    const mudouDeProposito = ["app/api/desempenho/fechamentos/[id]/exportar/route.ts", "lib/desempenho/premiacoes-server.ts", "app/api/tecnico/desempenho/route.ts", "app/api/tecnico/desempenho/premiacoes/[id]/imagem/route.ts", "app/api/desempenho/premiacoes/[id]/imagem/route.ts","lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
+    // 41ª volta: os ajustes conferem se outra pessoa mudou antes de gravar (a conta é a mesma)
+    const mudouDeProposito = ["app/api/desempenho/configuracao/route.ts", "app/api/desempenho/fechamentos/[id]/exportar/route.ts", "lib/desempenho/premiacoes-server.ts", "app/api/tecnico/desempenho/route.ts", "app/api/tecnico/desempenho/premiacoes/[id]/imagem/route.ts", "app/api/desempenho/premiacoes/[id]/imagem/route.ts","lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

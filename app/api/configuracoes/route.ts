@@ -1,3 +1,5 @@
+import { juntarConfig } from "@/lib/ao-mesmo-tempo/config";
+import { lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { GARANTIA_SERVICO_DIAS_MAX } from "@/lib/garantia/regras";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -28,6 +30,20 @@ import { MSG_PORTAL_LOGO_TAMANHO, MSG_PORTAL_LOGO_TIPO, PORTAL_LOGO_MAX, PORTAL_
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
   z.string().trim().max(max, "Texto muito longo. Reduza o texto.").nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
+
+/** O nome que a tela mostra, para dizer o que a outra pessoa mudou (o liga e desliga não precisa) */
+const ROTULOS_GERAIS: Record<string, string> = {
+  garantiaServicoDias: "Garantia do serviço (dias)", appFotosGeraisLimite: "Limite de fotos gerais", appCorrigirEquipamento: "Correção dos dados do equipamento",
+  appAlertaAndamentoHoras: "Alerta de atividade aberta (horas)", appOsSimultaneas: "OS ao mesmo tempo", appPushRegras: "Avisos do app",
+  appRaioChegadaM: "Distância da chegada", appPrimeiroAcesso: "Primeiro acesso", appLocaisExterna: "Locais da unidade externa", appSituacaoEquipamento: "Situação do equipamento",
+  portalCorPrimaria: "Cor primária do portal", portalLogo: "Logo do portal", portalBoasVindas: "Mensagem de boas-vindas",
+  preventivaToleranciaDias: "Tolerância da preventiva (dias)", portalVideosPorChamado: "Vídeos por chamado", portalVideosPorDia: "Vídeos por dia",
+  issAliquota: "Alíquota de ISS (%)", orcamentoValidadeDias: "Validade padrão (dias)", pedidoClienteDiasAlerta: "Aviso do pedido do cliente (dias)",
+  orcamentoPendenciaDias: "Prazo do orçamento a fazer (dias)", pedidoLembretesDias: "Dias dos lembretes", orcamentoGarantiaServico: "Garantia dos serviços",
+  orcamentoGarantiaPecas: "Garantia das peças", orcamentoNaoIncluso: "Não incluso", orcamentoNormas: "Normas atendidas",
+  orcamentoCobrancaMateriais: "Como os materiais entram na cobrança", materiaisToleranciaPct: "Tolerância dos materiais (%)",
+  conferenciaQuais: "Quais OS passam pela conferência", conversaOsDiasLeitura: "Dias de leitura da conversa",
+};
 
 const configuracaoSchema = z.object({
   clienteEmailObrigatorio: z.boolean().optional(),
@@ -240,7 +256,8 @@ export async function PUT(req: NextRequest) {
   }
 
   const empresaId = session.user!.empresaId;
-  const body = await req.json();
+  const envio = await lerEnvioDaRota(req);
+  const body = envio.corpo as Record<string, unknown>;
 
   // Remove campos de controle antes de validar (id/empresaId não são editáveis aqui) e os que têm
   // tela/rota própria (QR Code, impressão da OS e horário comercial) — a tela manda a configuração inteira de volta
@@ -308,7 +325,7 @@ export async function PUT(req: NextRequest) {
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
     // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
     folhaFinanceiro: _folhaFin,
-    // Frivo IA, Fase 3 — o limite de gasto mensal da IA não tem tela ainda (SQL ou rota própria); a tela geral não sobrescreve
+    // Frivo IA, Fase 3 — o limite de gasto mensal da IA é do dono do Frivo (Admin › Assinaturas › Custos); a tela geral não sobrescreve
     iaLimiteMensalUsd: _iaLimite,
     ...entrada
   } = semCampoMorto(body);
@@ -320,6 +337,13 @@ export async function PUT(req: NextRequest) {
   }
   const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;
   delete dados.orcamentoMostrarValoresMateriais;
+  // 41ª volta: o que esta pessoa não mexeu não é regravado (outra pode ter mudado); o que as duas mudaram, pergunta
+  if (envio.antes) {
+    const gravada = await prisma.configuracao.findUnique({ where: { empresaId } });
+    const { fica, mudou } = juntarConfig({ envio, lido: dados, antesLido: configuracaoSchema.safeParse(envio.antes).data, gravado: gravada ?? {}, rotulos: ROTULOS_GERAIS });
+    if (mudou) return NextResponse.json(mudou, { status: 409 });
+    for (const c of fica) delete (dados as Record<string, unknown>)[c];
+  }
   // C-8: o logo do portal é aberto em toda página do cliente. Antes, aceitava qualquer texto, de qualquer tamanho
   // (um link externo ou uma imagem de 20 MB). Agora é imagem de verdade (tipo pelos bytes), até 1 MB, como o logo da
   // empresa; o logo que já está gravado volta igual e passa

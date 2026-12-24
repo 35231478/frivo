@@ -48,7 +48,7 @@ describe("resumo automático da conclusão (G1: escrito para o cliente)", () => 
   });
 
   it("serviço sem equipamento (dispensa): diz isso; sem nada registrado: vazio", () => {
-    expect(resumoAutomatico({ equipamentos: [], adicionais: [], materiais: [], conclusao: { ...conclusao(0), dispensa: { motivo: "TIPO" } } } as any)).toBe("Serviço sem equipamento.");
+    expect(resumoAutomatico({ equipamentos: [], adicionais: [], materiais: [], conclusao: { ...conclusao(0), dispensa: { motivo: "TIPO" } }, atividade: { titulo: "Reparo do duto", tipoOs: { nome: "Elétrica e dutos" } } } as any)).toBe("Serviço realizado: reparo do duto.");
     expect(resumoAutomatico({ equipamentos: [], adicionais: [], materiais: [], conclusao: conclusao(0) } as any)).toBe("");
   });
 });

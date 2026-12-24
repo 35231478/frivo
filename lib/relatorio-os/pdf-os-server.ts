@@ -19,9 +19,12 @@ import { montagemDaAtividade, versaoDoPdf, VERSAO_GERADOR, type GeracaoPdf } fro
 import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { mostraSecao, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 
-/** A versão do PDF da OS: muda com o gerador; e "os-1", quando a montagem das seções muda */
-export const VERSAO_GERADOR_OS = `${VERSAO_GERADOR}+os-1`;
+/** A versão do PDF da OS: muda com o gerador; e "os-2", quando a montagem das seções muda */
+export const VERSAO_GERADOR_OS = `${VERSAO_GERADOR}+os-2`;
 
 export type PedidoPdfDaOs =
   | { tipo: "nao-encontrado" }
@@ -63,6 +66,15 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
   }))).filter((m): m is NonNullable<typeof m> => !!m);
   if (!montagens.length) return { tipo: "vazio" };
 
+  // O que a montagem da atividade não traz: o resumo, a descrição, os não atendidos e as observações da OS e o
+  // formulário de cada atividade. Os mesmos da página do link, com a mesma configuração
+  const [daOs, config] = await Promise.all([relatorioPorToken(token, { fotos: "referencia" }), getConfigRelatorio(rel.empresaId)]);
+  const os = daOs?.dados, ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
+  const comFormulario = (x: DadosRelatorioAtividadePdf, atividadeId: string, secoes = os?.secoes): DadosRelatorioAtividadePdf => {
+    const geral = ve("checklistGeral") ? secoes?.find((s) => s.atividadeId === atividadeId)?.geral : null;
+    return geral ? { ...x, formulario: geral.checklist, fotosServico: ve("fotos") ? [...x.fotosServico, ...geral.fotos] : x.fotosServico } : x;
+  };
+
   // O aceite é um por OS (a montagem de cada atividade traz o mesmo): sai uma vez, no fim. Cada parte vai sem o
   // aceite e sem a verificação dela
   const semFecho = (x: DadosRelatorioAtividadePdf): DadosRelatorioAtividadePdf => ({ ...x, aceite: null, verificacao: null });
@@ -71,9 +83,13 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
     aceite: montagens[0].montagem.semFotos.aceite,
     verificacao: { codigo: codigoVerificacao(token), url: urlBase ? `${urlBase.replace(/\/$/, "")}/relatorio/os/${encodeURIComponent(token)}` : null },
     secoes: { numeros: montagens.map((m) => m.atividade.numero), total: todas.length },
+    resumoOs: ve("resultado") ? os?.resumoOs ?? null : null,
+    descricao: os?.solicitacao ?? null,
+    naoAtendidos: ve("naoAtendidos") ? (os?.naoAtendidos ?? []).map((e) => [e.titulo, e.local].filter(Boolean).join(", ")) : [],
+    observacoes: ve("observacoes") ? os?.observacoes ?? [] : [],
   };
   const hash = createHash("sha256").update(VERSAO_GERADOR_OS);
-  for (const m of montagens) hash.update(versaoDoPdf(semFecho(m.montagem.semFotos), m.montagem.capas));
+  for (const m of montagens) hash.update(versaoDoPdf(comFormulario(semFecho(m.montagem.semFotos), m.atividade.id), m.montagem.capas));
   const { verificacao: _url, ...fechoNaVersao } = fecho; // o endereço muda com a base (local, prévia); o código não
   hash.update(JSON.stringify({ ...fechoNaVersao, codigo: fecho.verificacao?.codigo }));
 
@@ -81,10 +97,12 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
     versao: hash.digest("hex"),
     gerar: async (op) => {
       // Só aqui as fotos são lidas: cada atividade de novo, com a carga completa
+      // A foto que é resposta do formulário da atividade vem da carga da OS (só quando existe: ela lê todas as fotos)
+      const comFotos = os?.secoes.some((s) => s.geral.fotos.length) ? (await relatorioPorToken(token))?.dados.secoes : os?.secoes;
       const partes = await Promise.all(montagens.map(async ({ atividade: a, montagem }) => {
         const completa = await carregarAtividade(a.id, a.tokenRelatorio);
         if (!completa) throw new Error("A atividade deixou de existir durante o pedido.");
-        return semFecho(montagem.montar(completa));
+        return comFormulario(semFecho(montagem.montar(completa)), a.id, comFotos);
       }));
       return (await gerarRelatorioOsPdf(partes, fecho, op)).bytes;
     },

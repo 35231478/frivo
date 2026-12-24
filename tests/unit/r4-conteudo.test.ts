@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { agruparResumo, montarConteudoAtividade, type EntradaConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
-import { modeloDoTipo, tituloDoRelatorio, higienizacaoDoRelatorio, higienizacaoSalva, valorModeloValido, MODELOS_RELATORIO, MODELOS_NA_TELA } from "@/lib/relatorio-os/modelos";
+import { modeloDoTipo, modeloEmUso, tituloDoRelatorio, higienizacaoDoRelatorio, higienizacaoSalva, valorModeloValido, MODELOS_RELATORIO, MODELOS_NA_TELA } from "@/lib/relatorio-os/modelos";
 import { ROTULO_SITUACAO, textoContagem, textoEscopo, situacaoValida } from "@/lib/relatorio-os/situacao";
 import { horasReais, textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
 import { correcaoDoTexto, observacaoGeral, textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
@@ -64,7 +64,7 @@ describe("título pelo tipo de serviço", () => {
       expect(modeloDoTipo(id)).toBeNull();
       expect(valorModeloValido(id)).toBe(false);
     }
-    expect(MODELOS_NA_TELA.map((m) => m.id)).toEqual(["VISTORIA", "HIGIENIZACAO"]);
+    expect(MODELOS_NA_TELA.map((m) => m.id)).toEqual(["VISTORIA", "HIGIENIZACAO", "DESINSTALACAO"]);
     expect(valorModeloValido(null)).toBe(true);
     expect(valorModeloValido("OUTRO")).toBe(false);
   });
@@ -144,6 +144,20 @@ describe("resumo no topo", () => {
     expect(c.blocos.map((b) => [b.id, b.situacao])).toEqual([["2", "PARADO"], ["3", "COM_RESTRICAO"], ["1", "FUNCIONANDO"]]);
     expect(c.observacao).toBe("Equipamentos da ala sul vistoriados.");
   });
+  it("desinstalação: o aparelho foi retirado, o cliente não lê 'funcionando' (pelo modelo escolhido ou pelo nome do tipo)", () => {
+    for (const tipoOs of [{ nome: "Retirada", modeloRelatorio: "DESINSTALACAO" }, { nome: "Desinstalação de split", modeloRelatorio: null }]) {
+      const c = montarConteudoAtividade(entrada({ tipoOs, blocos: [bloco("1")] }));
+      expect(c.titulo).toBe("Relatório de desinstalação");
+      expect(c.contagem).toBe("1 equipamento desinstalado");
+      expect(c.conclusao?.texto).toBe("1 equipamento desinstalado.");
+      expect(c.mostrarSituacao).toBe(false);
+      expect(c.blocos[0].situacao).toBeNull();
+    }
+    // os outros nomes seguem no padrão; o modelo escolhido vence o nome
+    expect(modeloEmUso({ nome: "Instalação", modeloRelatorio: null })).toBeNull();
+    expect(modeloEmUso({ nome: "Desinstalação", modeloRelatorio: "VISTORIA" })?.id).toBe("VISTORIA");
+    expect(modeloEmUso(null)).toBeNull();
+  });
   it("a palavra da linha de totais vem do modelo: vistoriados, higienizados; sem modelo, atendidos", () => {
     expect(montarConteudoAtividade(entrada({ tipoOs: { nome: "Higienização", modeloRelatorio: "HIGIENIZACAO" } })).contagem).toMatch(/^3 equipamentos higienizados/);
     expect(montarConteudoAtividade(entrada({ tipoOs: { nome: "Corretiva", modeloRelatorio: null } })).contagem).toMatch(/^3 equipamentos atendidos/);
@@ -193,9 +207,9 @@ describe("resumo organizado (revisão do Edione, vistoria OS-4474)", () => {
     expect([a.situacao, b.situacao]).toEqual(["COM_RESTRICAO", "FUNCIONANDO"]);
     expect(c.contagem).toBe("2 equipamentos vistoriados · 1 em atenção");
   });
-  it("medição fora do esperado sem observação: o item com 'fora do esperado'", () => {
+  it("medição fora do esperado sem observação: o item com o valor lido", () => {
     const c = montarConteudoAtividade(entrada({ blocos: [bloco("1", { checklistTipo: [{ atividade: "V", itens: [{ texto: "Corrente", status: null, observacao: null, medicao: { valor: 9, unidade: "A", fora: true }, audio: false }] }] })] }));
-    expect(c.linhas[0].encontrado).toEqual(["Corrente fora do esperado"]);
+    expect(c.linhas[0].encontrado).toEqual(["Corrente: 9 A (fora do esperado)"]);
     expect(c.linhas[0].situacao).toBe("COM_RESTRICAO");
   });
   it("com mais de um setor, agrupa por setor (o pior caso primeiro; sem setor no fim) e tira o setor da linha", () => {
