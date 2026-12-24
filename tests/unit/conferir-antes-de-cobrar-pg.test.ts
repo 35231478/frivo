@@ -45,6 +45,8 @@ describe.skipIf(!URL_PG)("a cobrança pergunta ao banco antes de sair (PostgreSQ
   } });
 
   beforeAll(async () => {
+    // Quarta-feira comum, no horário da régua: o teste não depende do dia em que roda
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-04-07T12:31:00Z") });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
@@ -61,6 +63,7 @@ describe.skipIf(!URL_PG)("a cobrança pergunta ao banco antes de sair (PostgreSQ
   }, 240_000);
   beforeEach(async () => { enviados.length = 0; banco.consultas.length = 0; banco.ativo = true; await prisma.contaReceber.updateMany({ data: { excluidaEm: new Date() } }); });
   afterAll(async () => {
+    vi.useRealTimers();
     await prisma?.$disconnect();
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
