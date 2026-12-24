@@ -588,7 +588,7 @@ function Formulario({
 
   // "Orçamento E2": a regra de cobrança dos materiais — a do orçamento (edição) ou a da empresa (novo); o servidor
   // decide de novo ao gravar (o navegador não escolhe), aqui é só para a tela mostrar o mesmo que vai ser gravado
-  const regraMateriais = regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais);
+  const regraMateriais = useMemo(() => regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais), [inicial, padroes?.cobrancaMateriais]);
   const pecasDerivadas = useMemo<ItemTabela[]>(() => servicos.flatMap((s) => pecasDosMateriais(s.materiais, regraMateriais).map((p, i) => ({
     id: `peca:${s.id}:${i}`, catalogoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade,
     valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
@@ -1342,6 +1342,7 @@ function Formulario({
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
+          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoProdutos, verCusto, situacao, regraMateriais]}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />
