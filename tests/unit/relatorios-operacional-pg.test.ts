@@ -187,6 +187,9 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
       expect(lista.total, l.nome).toBe(l.atividades);
       expect(lista.horas).toBeCloseTo(l.horas, 6);
       expect(lista.linhas.reduce((x: number, y: any) => x + y.horas, 0)).toBeCloseTo(l.horas, 6);
+      const ordens = await s.listaDoNumero(c, r("os-atendidas", { colab: l.id }), null) as any;
+      expect(ordens.total, l.nome).toBe(l.ordens);
+      expect(ordens.linhas.map((x: any) => x.id).sort()).toEqual([...new Set(lista.linhas.map((x: any) => x.osId))].sort());
       const notas = await s.listaDoNumero(c, r("avaliacoes", { colab: l.id }), null) as any;
       expect([notas.total, notas.media], l.nome).toEqual([l.avaliacoes, l.media]);
     }

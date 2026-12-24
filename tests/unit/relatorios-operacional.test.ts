@@ -36,8 +36,8 @@ const PAINEL = {
   mediaGeral: 4.5, avaliacoes: 2,
 };
 const AVALIACAO = { osId: "o1", numero: "OS-0001", cliente: "Hospital Fictício", nota: 5, comentario: "Atendimento rápido.", confirmadoEm: new Date("2026-12-22T15:00:00Z"), colaboradores: ["Marta Fictícia"] };
-const LINHA = { id: "t1", nome: "Marta Fictícia", foto: null, media: 4.5, avaliacoes: 2, atividades: 12, horas: 58.55 };
-const ZERADA = { id: "t2", nome: "Carlos Fictício", foto: null, media: null, avaliacoes: 0, atividades: 1, horas: 0 };
+const LINHA = { id: "t1", nome: "Marta Fictícia", foto: null, media: 4.5, avaliacoes: 2, atividades: 12, ordens: 9, horas: 58.55 };
+const ZERADA = { id: "t2", nome: "Carlos Fictício", foto: null, media: null, avaliacoes: 0, atividades: 1, ordens: 1, horas: 0 };
 vi.mock("@/lib/relatorios-operacional/servidor", () => ({
   painelAtividades: vi.fn(async () => PAINEL),
   painelAvaliacoes: vi.fn(async () => ({ total: 2, media: 4.5, porNota: { 1: 0, 2: 0, 3: 0, 4: 1, 5: 1 }, serie: PAINEL.media, melhores: [AVALIACAO], piores: [AVALIACAO] })),
@@ -175,6 +175,8 @@ describe("Relatórios do Operacional: a página", () => {
     const l = links(html).filter((h) => h.includes("colab=t1"));
     expect(l.some((h) => h.includes("lista=avaliacoes"))).toBe(true);
     expect(l.some((h) => h.includes("lista=concluidas"))).toBe(true);
+    expect(l.some((h) => h.includes("lista=os-atendidas"))).toBe(true);
+    expect(t).toContain("OS atendidas");
     expect(links(html).some((h) => h.includes("colab=t2") && h.includes("lista=avaliacoes"))).toBe(false);
   });
 
@@ -232,7 +234,7 @@ describe("Relatórios do Operacional: as regras puras", () => {
   it("a planilha: a distribuição fecha no total e a tabela leva o tempo em horas e em texto", () => {
     const tipos = secoesAtividades(PAINEL as any).find((s) => s.titulo === "Por tipo de OS")!;
     expect(tipos.linhas.map((l) => l.celulas)).toEqual([["Preventiva", 9, 75], ["Sem tipo", 3, 25], ["Total", 12, 100]]);
-    expect(secoesColaboradores({ linhas: [LINHA] } as any)[0].linhas[0].celulas).toEqual(["Marta Fictícia", 4.5, 2, 12, "58h 33min", 58.55]);
+    expect(secoesColaboradores({ linhas: [LINHA] } as any)[0].linhas[0].celulas).toEqual(["Marta Fictícia", 4.5, 2, 12, 9, "58h 33min", 58.55]);
     expect(relatorioTabela("avaliacoes", null, [], [], "2026-12-23")).toMatchObject({ titulo: "Relatório de avaliações", arquivo: "relatorio-avaliacoes-2026-12-23" });
   });
 });
