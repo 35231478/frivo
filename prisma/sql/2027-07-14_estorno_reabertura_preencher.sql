@@ -2,7 +2,7 @@
 --
 -- OPCIONAL: sem este arquivo o sistema funciona, e os estornos novos já voltam certos. Com ele, destravam os antigos:
 --   1. a fatura sem nota paga e estornada parou em "Aprovada", sem o botão de emitir nem o de registrar a nota. Ela volta
---      a "Pronta para a nota"; se o cliente exige o pedido de compra e a fatura não tem o número, a "Aguardando pedido";
+--      a "Liberada"; se o cliente exige o pedido de compra e a fatura não tem o número, a "Aguardando pedido";
 --   2. a cobrança dessa fatura volta a "Previsto", como era antes da baixa;
 --   3. a mensalidade do contrato recebida e estornada ficou "A receber" sem fatura, e o Faturar o mês pula o contrato
 --      naquele mês. Ela volta a "Previsto".

@@ -7,7 +7,7 @@ descartável da base de QA, com dados fictícios.
 
 | Nº | Defeito | Como reproduzir | Depois |
 |---|---|---|---|
-| Z1 | Fatura paga e estornada fica presa, sem nota possível | Fatura aprovada e sem nota: informe o recebimento e estorne. Ao emitir, a tela diz "precisa estar aprovada. Hoje está Aprovada", e o Registrar nota some do menu | Volta a "Pronta para a nota". Se o cliente exige o pedido de compra e ele não chegou, volta a esperar pelo pedido |
+| Z1 | Fatura paga e estornada fica presa, sem nota possível | Fatura aprovada e sem nota: informe o recebimento e estorne. Ao emitir, a tela diz "precisa estar aprovada. Hoje está Aprovada", e o Registrar nota some do menu | Volta a "Liberada", com o Emitir nota. Se o cliente exige o pedido de compra e ele não chegou, volta a esperar pelo pedido |
 | Z2 | Mensalidade recebida e estornada some do Faturar o mês | Receba a mensalidade prevista de um contrato e estorne: o contrato deixa de aparecer naquele mês, como se já tivesse sido cobrado | A cobrança volta a "Previsto", e o contrato aparece de novo |
 | Z3 | Fatura renegociada continua "Paga" depois do estorno | Renegocie a cobrança de uma fatura com nota, receba a nova conta e estorne: a fatura fica "Paga", e a medição da obra, "Recebida" | As duas voltam ao que eram, também quando a conta foi renegociada mais de uma vez |
 
