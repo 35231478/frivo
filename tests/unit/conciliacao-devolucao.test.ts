@@ -87,6 +87,8 @@ describe("a tela", () => {
     await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-par=pix] [data-arquivar]")!.click(); });
     await esperar();
     expect(corpos[0][1].ids).toEqual(["pix"]);
+    // A linha arquivada sai na hora; a releitura seguinte vale (aqui, ela veio de volta)
+    await montar([PIX, VOLTA], false);
     await montar([PIX, VOLTA], false);
     expect(caixa.querySelector<HTMLButtonElement>("[data-arquivar-dois]")!.disabled).toBe(true);
   });

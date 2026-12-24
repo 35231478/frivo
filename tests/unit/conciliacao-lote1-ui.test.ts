@@ -76,9 +76,9 @@ const PARES = [
 const CADASTROS = [{ id: "catR", nome: "Serviços", tipo: "RECEITA", ativo: true }, { id: "catD", nome: "Tarifas", tipo: "DESPESA", ativo: true }];
 const SUG = { i4: { origem: "HISTORICO" as const, descricao: null, categoriaId: "catD", contraparteId: null, centroCustoId: null } };
 
-async function montar(p = perms(), sugestoes: any = SUG, comJuros: any = undefined) {
+async function montar(p = perms(), sugestoes: any = SUG, comJuros: any = undefined, pares: any[] = PARES) {
   const aba = createElement(AbaPendentes, {
-    conta: CONTA, pares: PARES, resumo: { todos: 4, recebimentos: 3, pagamentos: 1 }, sugestoes, comJuros,
+    conta: CONTA, pares, resumo: { todos: 4, recebimentos: 3, pagamentos: 1 }, sugestoes, comJuros,
     aviso: null, importou: true, hoje: "2026-12-10", contas: [CONTA, { ...CONTA, id: "c2", nome: "Caixinha" }],
   });
   const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false }, children: aba as ReactNode });
@@ -190,6 +190,41 @@ describe("os cartões", () => {
   });
 });
 
+describe("a linha conciliada sai na hora, sem esperar a releitura da página", () => {
+  const linhas = () => [...document.querySelectorAll<HTMLElement>("[data-par]")].map((x) => x.dataset.par);
+  const contador = (c: string) => $(`[data-contador='${c}']`)!.textContent;
+
+  it("gravou: sai da lista e dos contadores; a releitura que já estava a caminho não a traz de volta, a seguinte vale", async () => {
+    await montar();
+    await clicar("[data-par=i1] [data-conciliar]");
+    expect(linhas()).not.toContain("i1");
+    expect(linhas()).toHaveLength(3);
+    expect([contador("TODOS"), contador("RECEBIMENTOS"), contador("PAGAMENTOS")]).toEqual(["Todos3", "Recebimentos2", "Pagamentos1"]);
+    await montar(perms(), SUG, undefined, [...PARES]);
+    expect(linhas()).not.toContain("i1");
+    await montar(perms(), SUG, undefined, [...PARES]); // desfeita: a conta relida depois traz a linha de novo
+    expect(linhas()).toContain("i1");
+    expect(contador("TODOS")).toBe("Todos4");
+  });
+
+  it("recusou: a linha fica e nada diz que conciliou", async () => {
+    resposta = (url) => (url.includes("/api/financeiro/conciliacao/") ? json({ erro: "Este mês está fechado." }, 409) : json([]));
+    await montar();
+    await clicar("[data-par=i1] [data-conciliar]");
+    expect(linhas()).toContain("i1");
+    expect(contador("TODOS")).toBe("Todos4");
+    expect(avisos.toast.mock.calls.map(([m]) => m)).toEqual(["Este mês está fechado."]);
+  });
+
+  it("em lote: saem só as que o servidor diz que gravou", async () => {
+    await montar();
+    await clicar("[data-selecionar-todos]");
+    await clicar("[data-lote-conciliar]");
+    expect(linhas()).not.toContain("i1");
+    expect(linhas()).toEqual(expect.arrayContaining(["i2", "i3", "i4"]));
+  });
+});
+
 describe("o débito que parece uma conta paga com juros", () => {
   const POLAR = candidato({ chave: "cp:z", origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: "2026-12-01", valor: 6, nome: "Polar Peças", numero: "CP-9", lancamentoId: "z" });
   const JUROS = { i4: { conta: POLAR, juros: 0.5 } };
@@ -216,7 +251,7 @@ describe("o débito que parece uma conta paga com juros", () => {
     expect(avisos.toast.mock.calls.some(([m]) => String(m).includes("parece paga com juros"))).toBe(true);
     await digitar("[data-par=i4] [data-campo-conc=descricao]", "Tarifa nova");
     await clicar("[data-selecionar-todos]"); await clicar("[data-lote-conciliar]");
-    expect(corpos.at(-1)!.corpo.pares.map((x: any) => x.itemId)).toEqual(["i1", "i4", "i2"]);
+    expect(corpos.at(-1)!.corpo.pares.map((x: any) => x.itemId)).toEqual(["i4", "i2"]); // a i1 já saiu: o servidor confirmou no primeiro lote
   });
 
   it("sem o poder de lançar despesa, o botão fica travado", async () => {
