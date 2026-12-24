@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { avisosDoMaterialAoCancelar } from "@/lib/os/cancelar-material-server";
 
 /**
  * Pré-checagem do modal de inativar OS (o botão padrão dos cadastros): a OS já em medição não é
@@ -16,5 +17,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (foraDoEscopo) return foraDoEscopo;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
   if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
-  return NextResponse.json({ bloqueio: await motivoBloqueioInativacao(id), avisos: [] });
+  // O material separado e o usado não voltam sozinhos ao estoque: o aviso diz o que fica por fazer
+  return NextResponse.json({ bloqueio: await motivoBloqueioInativacao(id), avisos: await avisosDoMaterialAoCancelar(guard.session.user!.empresaId, id) });
 }

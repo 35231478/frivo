@@ -1,3 +1,4 @@
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { prisma } from "@/lib/prisma";
 import { arred, type TipoMov } from "@/lib/estoque/regras";
 import { acaoDoMovimento, rotuloDoVeiculo, type LinhaMovimentacao } from "@/lib/os/movimentacoes";
@@ -10,7 +11,7 @@ import { acaoDoMovimento, rotuloDoVeiculo, type LinhaMovimentacao } from "@/lib/
 export async function movimentacoesDaOs(empresaId: string, osId: string): Promise<LinhaMovimentacao[] | null> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true } });
   if (!os) return null;
-  const produto = { select: { nome: true, codigo: true, unidade: true } } as const;
+  const produto = { select: { nome: true, codigo: true, sku: true, unidade: true } } as const;
   const [razao, carregado] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, origem: "OS", refId: osId },
@@ -38,8 +39,8 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
   const doDeposito = razao.map((m): LinhaMovimentacao => {
     const q = arred(Number(m.quantidade));
     return {
-      id: m.id, onde: "deposito", data: m.data.toISOString(), produto: m.produto.nome, codigo: m.produto.codigo ?? null, unidade: m.produto.unidade,
-      quantidade: q, acao: acaoDoMovimento(m.tipo as TipoMov, q),
+      id: m.id, onde: "deposito", data: m.data.toISOString(), produto: m.produto.nome, codigo: codigoDoProduto(m.produto), unidade: m.produto.unidade,
+      quantidade: q, acao: acaoDoMovimento(m.tipo as TipoMov, q, m.observacao),
       // o uso em campo com o veículo guarda a placa no local_id: diz de onde saiu
       local: m.localId ? `Estoque da empresa · ${local.get(m.localId) ?? rotuloDoVeiculo(veiculo.get(m.localId))}` : "Estoque da empresa",
       usuario: m.usuario?.nome ?? null, observacao: m.observacao,
@@ -48,7 +49,7 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
   const doVeiculo = carregado.map((t): LinhaMovimentacao => {
     const q = arred(Number(t.quantidade));
     return {
-      id: t.id, onde: "inventario", data: t.criadoEm.toISOString(), produto: t.produto.nome, codigo: t.produto.codigo ?? null, unidade: t.produto.unidade,
+      id: t.id, onde: "inventario", data: t.criadoEm.toISOString(), produto: t.produto.nome, codigo: codigoDoProduto(t.produto), unidade: t.produto.unidade,
       quantidade: q, acao: q >= 0 ? "Carregado no veículo" : "Voltou do veículo", local: rotuloDoVeiculo(veiculo.get(t.veiculoId)),
       usuario: t.criadoPorId ? pessoa.get(t.criadoPorId) ?? null : null, observacao: null,
     };

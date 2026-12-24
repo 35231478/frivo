@@ -153,7 +153,7 @@ describe("Estoque desligado na OS: some a ponte com o razão, fica o material do
     await montar(createElement(OsSeparacao as any, { osId: "os1", materiais: MATERIAIS, resumo: resumoSeparacao(MATERIAIS), podeSeparar: true, podeConsumir: true, temEstoque: false }), ["estoque"]);
     expect($$("[data-material-estado]")).toHaveLength(2);
     expect(tela()).toContain("Gás R410A");
-    expect(tela()).toContain("Material da OS");
+    expect(txt($("[data-os-separacao] h3"))).toBe("Consumo");
     expect($('[data-acao="informar-consumo"]')).toBeTruthy();
     expect($$("[data-previsto-de]")).toHaveLength(2);
   });
