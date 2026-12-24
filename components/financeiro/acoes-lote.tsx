@@ -16,6 +16,8 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { BoletoAoReceber } from "@/components/financeiro/boleto-ao-receber";
+import { boletoAindaVale, cancelarBoletoAntes } from "@/lib/financeiro/boleto-ao-receber";
 import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import {
   ACOES_DA_LISTA, avisoDoLote, CAMPOS_DA_LISTA, motivoAcaoApagada, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloCampoData, rotuloLote, textoIgnoradas,
@@ -163,6 +165,10 @@ function baixarArquivo(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Por que a conta com boleto valendo ficou fora do Definir como recebido */
+const FORA_JA_PAGA_NO_BOLETO = "Já paga pelo boleto no banco: baixada por ele.";
+const FORA_BOLETO_NAO_CANCELADO = "O boleto não foi cancelado no banco: nada foi lançado.";
+
 function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
   lista: Lista; acao: AcaoLote; contaPadraoId: string | null; onFechar: (mudou: boolean) => void;
   /** Avisa assim que o resultado tem conta alterada, para o X e o Esc do modal também atualizarem a lista */
@@ -182,6 +188,10 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
   const [dias, setDias] = useState("30");
   const [motivo, setMotivo] = useState("");
   const [valor, setValor] = useState<number | null>(null);
+  const [cancelarBoletos, setCancelarBoletos] = useState(true);
+  // Quantos boletos já foram vistos, enquanto o banco responde um a um; e os já cancelados, se for preciso tentar de novo
+  const [cancelando, setCancelando] = useState(0);
+  const jaCancelados = useRef(new Set<string>());
   const [erro, setErro] = useState("");
   // Erro de validação no campo (some quando a pessoa corrige)
   const [tentou, setTentou] = useState(false);
@@ -204,6 +214,12 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lista, acao, modo, campo, dias, novoVenc, novaPrev, contaBancariaId, valor],
   );
+  // Recebidas por fora do boleto: os que ainda valem no banco são cancelados antes, um a um, se a pessoa deixar marcado
+  const comBoleto = useMemo(() => {
+    if (lista.tipo !== "receber" || acao !== "baixar") return [];
+    const vai = new Set(resumo.elegiveis.map((e) => e.id));
+    return lista.contas.filter((c) => vai.has(c.id) && boletoAindaVale(c)).map((c) => ({ id: c.id, numero: c.numero }));
+  }, [lista, acao, resumo]);
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
   const verbo = (k: number) => (k === 1 ? rot.feito[0] : rot.feito[1]);
 
@@ -215,11 +231,28 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
     onFechar(r.feitas.length > 0 && acao !== "cobranca");
   }
 
+  /** Cancela no banco os boletos que ainda valem. Devolve o que não pode ser lançado: já pago pelo boleto ou não cancelado */
+  async function cancelarBoletosAntes(): Promise<Resultado["ignoradas"]> {
+    const fora: Resultado["ignoradas"] = [];
+    for (const [k, c] of comBoleto.entries()) {
+      if (jaCancelados.current.has(c.id)) continue;
+      setCancelando(k + 1);
+      const b = await cancelarBoletoAntes(c.id);
+      if (b.situacao !== "erro") onMudou();
+      if (b.situacao === "cancelado") jaCancelados.current.add(c.id);
+      else fora.push({ ...c, motivo: b.situacao === "pago" ? FORA_JA_PAGA_NO_BOLETO : FORA_BOLETO_NAO_CANCELADO });
+    }
+    setCancelando(0);
+    return fora;
+  }
+
   async function confirmar() {
     if (invalido) { setTentou(true); return; }
     setErro(""); setEtapa("enviando");
     try {
-      const ids = lista.contas.map((c) => c.id);
+      const fora = comBoleto.length && cancelarBoletos ? await cancelarBoletosAntes() : [];
+      const ids = lista.contas.map((c) => c.id).filter((id) => !fora.some((f) => f.id === id));
+      if (!ids.length) { concluir({ feitas: [], ignoradas: fora, total: 0 }); return; }
       if (acao === "boletos") {
         const r = await fetch("/api/contas-receber/lote/boletos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
         const d = await r.json().catch(() => ({}));
@@ -249,7 +282,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir. Tente de novo."); setEtapa("form"); return; }
-      concluir(d as Resultado);
+      concluir({ ...(d as Resultado), ignoradas: [...fora, ...(d as Resultado).ignoradas] });
     } catch {
       setErro("Sem conexão: nada foi alterado. Tente de novo."); setEtapa("form");
     }
@@ -324,6 +357,8 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
           </FormGrid>
           {/* Sem escolha, cada baixa usa a conta bancária da sua conta; a que não tem fica de fora, com o motivo */}
           <CampoContaBancaria lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId} vazio="A de cada conta" />
+          {comBoleto.length > 0 && <BoletoAoReceber lote quantos={comBoleto.length} cancelar={cancelarBoletos} onCancelar={setCancelarBoletos} desabilitado={etapa === "enviando"} />}
+          {cancelando > 0 && <p className="text-sm text-ink-muted tabular-nums" role="status" data-cancelando-boletos>Cancelando os boletos no banco: {cancelando} de {comBoleto.length}.</p>}
         </>
       )}
 

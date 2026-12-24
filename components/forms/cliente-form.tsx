@@ -8,7 +8,6 @@ import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { clienteSchema, CODIGO_CADASTRO_MAX, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
 import { ehPessoaFisica, nomesAoTrocarTipo, nomesNoFormulario, nomesParaGravar } from "@/lib/clientes/nomes-formulario";
 import { SecaoCadastro } from "@/components/clientes/secao-cadastro";
@@ -72,6 +71,7 @@ import { FichaCliente } from "@/components/clientes/ficha-cliente";
 import type { ObraEntregueFicha } from "@/lib/projetos/entrega-server";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const DICA_PERFIS = "Cliente: OS, orçamentos, contratos e contas a receber. Fornecedor: contas a pagar e compras. Desmarcar não apaga nada.";
 const MOTIVO_SEM_PERFIL_FORNECEDOR = "Pede Financeiro › Fluxo de caixa ou Configurações › Gerenciar";
@@ -194,7 +194,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const soFornecedor = !initialData && !perfis.cliente;
   const podeCliente = pode("clientes", isEditing ? "editar" : "criar");
   const podeSalvar = soFornecedor ? podeFornecedor : podeCliente;
-  const [enviandoFornecedor, setEnviandoFornecedor] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // "Mesmo CPF/CNPJ abre o cadastro que já existe, nunca cria outro": o achado aparece embaixo do campo
   const [achado, setAchado] = useState<CadastroAchado | null>(null);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
@@ -473,6 +473,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (perguntarAtualizarLocal(initialData!, data, localPrincipal)) payload.atualizarLocalPrincipal = await confirmar({ ...PERGUNTA_LOCAL_PRINCIPAL });
     }
 
+    if (!comecar()) return;
     try {
       const url = isEditing ? `/api/clientes/${initialData!.id}` : "/api/clientes";
       // Na edição, o que outra pessoa mudou no mesmo cadastro continua; o que as duas mudaram, pergunta
@@ -497,15 +498,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const saved = await res.json().catch(() => ({}));
       // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
       if (saved?.avisoPerfil) toast(saved.avisoPerfil, saved.perfilFornecedor?.acao === "recusado" ? "erro" : "info");
+      vaiSair();
       // Cadastro NOVO: aterrissa na ficha do criado (UX-2/E5): "Nova OS", contatos e locais seguem dali
       if (!isEditing && saved?.id) return abrirFichaCriada(`/clientes/${saved.id}?criado=1`);
-      marcarFormularioSalvo();
       // Em tela cheia, volta para onde a pessoa estava (a lista com os filtros ou a ficha)
       if (telaCheia) { toast("Cadastro salvo."); telaCheia.voltar({ salvo: true, recarregar: fichaHref }); return; }
       // Aberta por um link (fora do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo,
       // já no painel dela
       if (painel) { router.push(voltar.href); router.refresh(); } else window.location.assign(voltar.href);
-    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   // Tela única: marca/desmarca a etiqueta no formulário (pelo menos uma); só o salvar grava
@@ -544,11 +545,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const partesAoAbrir = useRef<ReturnType<typeof partesDoFornecedor> | null>(null);
   if (avulso && !partesAoAbrir.current) partesAoAbrir.current = partesDoFornecedor();
   async function salvarFornecedor() {
-    if (!podeSalvar || enviandoFornecedor) return;
+    if (!podeSalvar || salvando) return;
     erros.limparTudo();
     const v = getValues();
     if (empresa && !(v.nomeFantasia ?? "").trim()) { erros.validar({ nomeFantasia: "Informe o nome fantasia." }); return; }
-    setEnviandoFornecedor(true);
+    if (!comecar()) return;
     try {
       // A lista que a pessoa não mexeu não vai: o contato ou o marcador que outra pessoa pôs enquanto isso continua
       const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
@@ -561,11 +562,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         if (empresa && r?.campos?.nome) { r.campos.nomeFantasia = r.campos.nome; delete r.campos.nome; }
         erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return;
       }
-      marcarFormularioSalvo();
+      vaiSair();
       toast("Cadastro salvo.");
       if (telaCheia) telaCheia.voltar({ salvo: true }); else window.location.assign("/clientes?perfil=fornecedores");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
-    finally { setEnviandoFornecedor(false); }
+    finally { terminar(); }
   }
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
@@ -611,7 +612,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           cliente), o Cancelar dela: volta para onde a pessoa estava, com o mesmo aviso */}
       {telaCheia ? <SairDaTela aoSairFora={() => router.push(voltar.href)} className="min-h-[44px]" />
         : <Link href={voltar.href} className="btn-secondary min-h-[44px]" data-cancelar-cliente>Cancelar</Link>}
-      <Button type="button" variant="primary" className="min-h-[44px]" loading={isSubmitting || enviandoFornecedor} onClick={salvar} data-salvar-cliente>
+      <Button type="button" variant="primary" className="min-h-[44px]" loading={isSubmitting || salvando} onClick={salvar} data-salvar-cliente>
         <FileCheck className="w-4 h-4" /> Salvar
       </Button>
     </>

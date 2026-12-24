@@ -46,7 +46,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
 
   return (
     <div className="space-y-3" data-relatorio-retencoes>
-      <CabecalhoRelatorio id="retencoes" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo="Retenções na fonte" ajuda={AJUDA}
+      <CabecalhoRelatorio id="retencoes" titulo="Retenções na fonte" ajuda={AJUDA}
         sub="Uma linha por nota, com cada imposto que o cliente reteve." />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-retencoes>

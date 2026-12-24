@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Scale } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
@@ -77,7 +77,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
-      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} icone={<Scale className="w-5 h-5 text-ink-muted" />} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS} />
+      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-dre-centros>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={caixa ? "Data da baixa" : "Competência"} dica={caixa ? "Pela data em que o dinheiro entrou ou saiu, como a Visão de caixa." : "Pela data de competência dos lançamentos, como a DRE."} />

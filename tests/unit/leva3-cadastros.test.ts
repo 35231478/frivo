@@ -289,6 +289,17 @@ describe("tipos de equipamento", () => {
     expect((await chamar(equip, "PUT", { id: "eq2" }, { ...base, tipo: "CHILLER" })).status).toBe(200);
   });
 
+  it("caçada, 38ª volta: salvar o equipamento pela tela não apaga a data de fabricação (a tela não tem o campo)", async () => {
+    const equip = () => import("@/app/api/equipamentos/[id]/route");
+    const base = { unidadeId: "u1", marca: "Libell", modelo: "B2", tipo: "OUTRO", tipoEquipamentoId: "te-velho" };
+    const fabricado = new Date("2019-05-10T00:00:00Z");
+    linha("equipamento", "eq1")!.dataFabricacao = fabricado;
+    expect((await chamar(equip, "PUT", { id: "eq1" }, base)).status).toBe(200);
+    expect(linha("equipamento", "eq1")!.dataFabricacao).toEqual(fabricado);
+    expect((await chamar(equip, "PUT", { id: "eq1" }, { ...base, dataFabricacao: "" })).status).toBe(200);
+    expect(linha("equipamento", "eq1")!.dataFabricacao).toBeNull();
+  });
+
   it("seletor: tipo inativo do equipamento aparece “(inativo)”; para equipamento novo não aparece", async () => {
     const { opcoesTipoEquipamento } = await import("@/lib/cadastros/tipos-equipamento");
     const tipos = db.t.tipoEquipamentoCustom.filter((t) => t.empresaId === "e1") as any[];

@@ -19,7 +19,6 @@ import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { pausasAbertas } from "@/lib/pausas/servidor";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
-import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import type { QuemVe } from "@/lib/escopo/proprios";
@@ -39,6 +38,7 @@ import { totaisDaOs } from "@/lib/relatorio-os/totais";
 import { tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { idsNaOrdemDoTipo } from "@/lib/os/ordem-por-tipo-server";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
+import { FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
@@ -94,7 +94,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, nome: true }, orderBy: { numero: "asc" } }),
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (contagem e R$)
     // + quantas OS têm pedido do portal para conferir (o filtro rápido "Pedido recebido — conferir")
-    usaPedidoCliente(empresaId).then(async (u) => (u ? { ...(await resumoOsAguardando(where)), conferir: (await osEmConferencia(empresaId)).length } : null)),
+    usaPedidoCliente(empresaId).then(async (u) => (u ? { ...(await resumoOsAguardando(where)), conferir: await prisma.ordemServico.count({ where: await whereOrdensDaLista(empresaId, { ...sp, pedido: FILTRO_CONFERIR_PEDIDO }, agora, quem) }) } : null)),
     // Leva I: quantas OS não têm agendamento (o filtro rápido "Sem agendamento"; o período não as alcança)
     whereOrdensDaLista(empresaId, { ...sp, agenda: FILTRO_SEM_AGENDAMENTO }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // PJ4.2 (item 17): quantas OS (no escopo de quem vê) têm material de campo a conferir — o filtro rápido

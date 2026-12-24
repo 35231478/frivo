@@ -163,7 +163,7 @@ describe("As Solicitações dos clientes: portal, QR Code e WhatsApp", () => {
   });
 
   it("o atalho da tela completa e o rótulo da origem", () => {
-    expect(URL_SOLICITACOES).toContain("origem=PORTAL_CLIENTE,WHATSAPP");
+    expect(URL_SOLICITACOES).toBe("/solicitacoes");
     expect(LABELS_ORIGEM_OS.WHATSAPP).toBe("WhatsApp");
   });
 });
