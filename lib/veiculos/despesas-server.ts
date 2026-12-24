@@ -9,10 +9,12 @@
  *
  * Nada apaga conta: documento removido ou sem valor deixa a conta como está (o Financeiro cancela, se for o caso).
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
-import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
+import { hojeDiaCivil } from "@/lib/fuso";
+import { TIPOS_DOC_QUITAVEIS, VEICULO_AVISO_DIAS_MAX, contaAcompanhaDocumento, documentoQuitado, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
@@ -21,6 +23,36 @@ import { ErroMesFechado, comMesAberto, exigirMesAberto } from "@/lib/financeiro/
 export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<number> {
   const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { veiculoAvisoDias: true } }).catch(() => null);
   return diasAvisoVeiculo(c?.veiculoAvisoDias);
+}
+
+/** D-43: os ids dos documentos da empresa cuja conta já foi paga (documentoQuitado): ficam fora dos avisos da frota. Só os que já podem avisar (o prazo máximo da empresa) */
+export async function documentosQuitados(empresaId: string): Promise<string[]> {
+  const docs = await prisma.veiculoDocumento.findMany({
+    where: { veiculo: { empresaId }, tipo: { in: [...TIPOS_DOC_QUITAVEIS] }, contaPagarId: { not: null }, dataVencimento: { lte: hojeDiaCivil(new Date(), VEICULO_AVISO_DIAS_MAX) } },
+    select: { id: true, tipo: true, dataVencimento: true, contaPagarId: true },
+  });
+  if (!docs.length) return [];
+  const contas = await prisma.contaPagar.findMany({
+    where: { empresaId, id: { in: [...new Set(docs.map((d) => d.contaPagarId!))] }, status: "PAGO_TOTAL" },
+    select: { id: true, status: true, dataVencimento: true, vencimentoOriginal: true, parcelas: { select: { status: true } } },
+  });
+  // O vencimento que a conta cobriu: o mais tarde entre o de agora e o original (o Financeiro pode ter mudado a data para pagar)
+  const maisTarde = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b);
+  const porId = new Map(contas.map((c) => [c.id, { status: c.status, vencimento: maisTarde(c.dataVencimento, c.vencimentoOriginal), parcelas: c.parcelas }]));
+  return docs.filter((d) => documentoQuitado(d, porId.get(d.contaPagarId!))).map((d) => d.id);
+}
+
+/**
+ * As contas a pagar que vieram do veículo: dos documentos (seguro, IPVA, licenciamento) e das manutenções (D-44). Os dois
+ * guardam o id da conta, sem FK. Um lugar só para a coluna Origem, o filtro, a planilha, o Extrato e o detalhe.
+ */
+export async function idsDasContasDeVeiculo(empresaId: string, contas: { in?: string[] } = {}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<string[]> {
+  const where = { veiculo: { empresaId }, contaPagarId: contas.in ? { in: contas.in } : { not: null } };
+  const [docs, manutencoes] = await Promise.all([
+    db.veiculoDocumento.findMany({ where, select: { contaPagarId: true } }),
+    db.veiculoManutencao.findMany({ where, select: { contaPagarId: true } }),
+  ]);
+  return [...new Set([...docs, ...manutencoes].flatMap((d) => (d.contaPagarId ? [d.contaPagarId] : [])))];
 }
 
 /** O que cada documento com conta pedia ANTES deste salvar (conta → despesa): os documentos são regravados a cada salvar */

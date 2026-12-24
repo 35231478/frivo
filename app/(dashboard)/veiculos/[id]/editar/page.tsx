@@ -9,7 +9,7 @@ import { CabecalhoVeiculo } from "@/components/veiculos/cabecalho-veiculo";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { temModulo } from "@/lib/modulos/servidor";
-import { contasDaFicha, diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { contasDaFicha, diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 
 export const metadata: Metadata = { title: "Editar veículo" };
 
@@ -25,7 +25,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     where: { id, empresaId },
     include: {
       documentos: { orderBy: { criadoEm: "asc" } },
-      manutencoes: { orderBy: { dataRealizacao: "desc" } },
+      manutencoes: { orderBy: { dataRealizacao: "desc" }, include: { fornecedor: { select: { id: true, nome: true } } } },
       // Só os ativos: o inativado sai do histórico e das ocorrências (a aba lista os inativos à parte)
       checklists: {
         where: { inativadoEm: null },
@@ -54,10 +54,12 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   // Despesas do veículo (PR 6): os dias de aviso da empresa; o Valor só com o Financeiro; o link da conta, de quem o vê
   const u = session.user;
-  const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
+  const [diasAviso, geraConta, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro"), documentosQuitados(empresaId)]);
   const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
-    ? await contasDaFicha(empresaId, veiculo.documentos.map((d) => d.contaPagarId))
+    ? await contasDaFicha(empresaId, [...veiculo.documentos, ...veiculo.manutencoes].map((d) => d.contaPagarId))
     : {};
+  // D-44: lançar a manutenção é criar conta a pagar (a permissão da Nova despesa)
+  const lancaManutencao = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role) && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
 
   const initialData = {
     ...veiculo,
@@ -73,6 +75,8 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl,
       dataVencimento: d.dataVencimento ? d.dataVencimento.toISOString() : null,
       valor: d.valor != null ? Number(d.valor) : null, contaPagarId: d.contaPagarId,
+      // D-43: pago; vale enquanto a data for esta
+      pago: quitados.includes(d.id),
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),
@@ -90,7 +94,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
           Este veículo está <strong>inativo</strong>: não aparece na lista padrão nem no checklist. Use “Reativar” para voltar a usá-lo.
         </div>
       )}
-      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa}
+      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa} lancaManutencao={lancaManutencao}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
         somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>

@@ -7160,6 +7160,8 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  /// D-44: as manutenções de veículo feitas por ele
+  manutencoesVeiculo VeiculoManutencao[]
   conversoesCompra  ProdutoConversaoCompra[]
 
   @@unique([empresaId, documento])
@@ -8556,10 +8558,17 @@ model VeiculoManutencao {
   proximaData    DateTime?             @map("proxima_data")
   proximaKm      Int?                  @map("proxima_km")
   anexoUrl       String?               @map("anexo_url") @db.Text
+  /// D-44: a oficina ou a loja (prisma/sql/2027-07-13_manutencao_veiculo_financeiro.sql)
+  fornecedorId   String?               @map("fornecedor_id")
+  /// D-44: a conta a pagar lançada por esta manutenção (sem FK, como em VeiculoDocumento: cancelada, o vínculo é ignorado)
+  contaPagarId   String?               @map("conta_pagar_id")
   criadoEm       DateTime              @default(now()) @map("criado_em")
 
-  veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  veiculo    Veiculo     @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
 
+  @@index([fornecedorId])
+  @@index([contaPagarId])
   @@map("veiculo_manutencoes")
 }
 

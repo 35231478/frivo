@@ -61,6 +61,9 @@ export function extrasDoDocumento(
   return { valor, contaPagarId: conta };
 }
 
+/** A descrição da conta com o veículo: "Troca de óleo · veículo ABC1D23 Strada" (documentos e manutenções) */
+export const descricaoComVeiculo = (texto: string, v: { placa: string; modelo?: string | null }) => `${texto.trim()} · veículo ${[v.placa, v.modelo].filter(Boolean).join(" ")}`;
+
 export interface DespesaDoDocumento { descricao: string; fornecedor: string; valor: number; vencimento: Date }
 
 /**
@@ -76,8 +79,7 @@ export function despesaDoDocumento(
   if (valor == null || !doc.dataVencimento) return null;
   const vencimento = doc.dataVencimento instanceof Date ? doc.dataVencimento : new Date(doc.dataVencimento);
   if (Number.isNaN(vencimento.getTime())) return null;
-  const veiculoTexto = [veiculo.placa, veiculo.modelo].filter(Boolean).join(" ");
-  return { descricao: `${doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo]} · veículo ${veiculoTexto}`, fornecedor: ROTULO_DESPESA_VEICULO[doc.tipo], valor, vencimento };
+  return { descricao: descricaoComVeiculo(doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo], veiculo), fornecedor: ROTULO_DESPESA_VEICULO[doc.tipo], valor, vencimento };
 }
 
 /**
@@ -97,6 +99,23 @@ export function documentoRenovado(conta: { status: string; valorPago: unknown; d
   // Sem o documento de antes (ficou um tempo sem valor), vale o vencimento da conta
   const era = antes?.vencimento ?? conta.dataVencimento;
   return !!era && (agora.vencimento.getTime() - era.getTime()) / 86_400_000 >= DIAS_DA_DESPESA_SEGUINTE;
+}
+
+/** Os documentos que são só o pagamento do ano. O seguro não entra: a data dele é o fim da apólice */
+export const TIPOS_DOC_QUITAVEIS = ["IPVA", "CRLV"] as const;
+export const tipoQuitavel = (tipo: string) => (TIPOS_DOC_QUITAVEIS as readonly string[]).includes(tipo);
+
+/**
+ * D-43 (aprovado em 23/12): IPVA e licenciamento com a conta paga param de avisar que vão vencer. A conta quita só o
+ * vencimento dela: quando a data do documento anda para a do ano seguinte, o aviso volta.
+ */
+export function documentoQuitado(
+  doc: { tipo: string; dataVencimento: Date | null }, conta: { status: string; vencimento: Date | null; parcelas?: readonly { status: string }[] } | null | undefined,
+): boolean {
+  if (!tipoQuitavel(doc.tipo) || !doc.dataVencimento || !conta || conta.status !== "PAGO_TOTAL") return false;
+  // Parcelada: só com todas as parcelas pagas (a cancelada não conta)
+  if (conta.parcelas?.some((p) => p.status !== "PAGO_TOTAL" && p.status !== "CANCELADO")) return false;
+  return !conta.vencimento || (doc.dataVencimento.getTime() - conta.vencimento.getTime()) / 86_400_000 < DIAS_DA_DESPESA_SEGUINTE;
 }
 
 /**

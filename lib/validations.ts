@@ -607,6 +607,8 @@ export const veiculoManutencaoSchema = z.object({
   proximaData: z.string().optional().nullable(),
   proximaKm: kmOpcional,
   anexoUrl: z.string().optional().nullable(),
+  /** D-44: a oficina ou a loja (cadastro de fornecedores) */
+  fornecedorId: z.string().trim().max(50).optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
