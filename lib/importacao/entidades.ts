@@ -1021,7 +1021,10 @@ const estoque: DefImportacao = {
 
 /* ───────── Colaboradores (id_sistema → CPF). Só o cadastro operacional: nunca salário, acesso ou dados bancários ───────── */
 const OPCOES_FUNCAO: OpcaoRef[] = Object.entries(LABELS_FUNCAO).map(([valor, rotulo]) => ({
-  valor, rotulo, aceitos: ({ TECNICO_CAMPO: ["tecnico", "técnico", "tecnico de refrigeracao", "campo", "auxiliar", "auxiliar tecnico", "ajudante", "instalador", "mecanico de refrigeracao"], RESPONSAVEL_TECNICO: ["rt", "responsavel"], ADMINISTRATIVO: ["adm", "escritorio", "financeiro", "comercial", "atendimento"], MOTORISTA: [], OUTRO: [] } as Record<string, string[]>)[valor] ?? [],
+  valor, rotulo, aceitos: ({ TECNICO_CAMPO: ["tecnico", "técnico", "tecnico de refrigeracao", "campo", "auxiliar", "auxiliar tecnico", "ajudante", "instalador", "mecanico de refrigeracao",
+    "tecnica", "tecnica de campo", "tecnica de refrigeracao", "instaladora", "mecanico", "mecanica", "refrigerista"], RESPONSAVEL_TECNICO: ["rt", "responsavel"], ADMINISTRATIVO: ["adm", "escritorio", "financeiro", "comercial", "atendimento",
+    "administrativa", "administrador", "administradora", "assistente administrativo", "assistente administrativa", "auxiliar administrativo", "auxiliar administrativa", "atendente", "comprador", "compradora", "diretor", "diretora",
+    "dono", "dona", "gerente", "proprietario", "proprietaria", "recepcao", "recepcionista", "secretario", "secretaria", "socio", "socia", "vendas", "vendedor", "vendedora"], MOTORISTA: [], OUTRO: [] } as Record<string, string[]>)[valor] ?? [],
 }));
 const OPCOES_TIPO_EQUIPE: OpcaoRef[] = [{ valor: "CAMPO", rotulo: "Campo", aceitos: ["externo"] }, { valor: "ADMINISTRATIVO", rotulo: "Administrativo", aceitos: ["interno", "escritorio", "adm"] }];
 /**
@@ -1105,6 +1108,12 @@ function juntarConferencias(...fs: ((l: LinhaAnalisada[], ctx?: ContextoImportac
 const formatarCpf = (d: string) => d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 const minimoDigitos = (t: string, n: number) => t.replace(/\D/g, "").length >= n;
 
+/** Desligado no sistema anterior (pela situação ou pela data de demissão que já passou): não é da equipe de hoje */
+const desligadoNaOrigem = (v: Record<string, Celula>): boolean => {
+  if (inativoNaOrigem(v) || /^(demitid[oa]|desligad[oa]|dispensad[oa])$/.test(chaveNome(texto(v.situacao) ?? ""))) return true;
+  const d = lerData(v.demissao, "demissao", []);
+  return !!d && d <= chaveHojeBR();
+};
 const colaboradores: DefImportacao = {
   entidade: "colaboradores", singular: "colaborador", plural: "colaboradores", chaveDescricao: "id_sistema ou CPF",
   baixar: "Baixar colaboradores já cadastrados (para editar em massa)",
@@ -1130,6 +1139,7 @@ const colaboradores: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  colunasLidas: [COLUNA_SITUACAO, { chave: "demissao", titulo: "demissao", tipo: "data", exemplo: "", apelidos: ["data_de_demissao", "data_demissao", "desligamento", "data_de_desligamento"], ajuda: "Data da demissão no sistema anterior: quem já saiu fica de fora" }],
   chavesQueExistem: [chaveIdQueExiste("colaborador")],
   conferirPlanilha: emailRepetidoNaPlanilha,
   exportar: (t, refs) => ({
@@ -1163,6 +1173,8 @@ const colaboradores: DefImportacao = {
     // O CPF é a identidade do colaborador: não muda pela planilha
     if (doId && kCpf && !doCpf && !ambiguo) erros.push("cpf: diferente do CPF deste colaborador. O CPF não muda pela planilha — corrija na ficha do colaborador.");
     const novo = !doId && !doCpf;
+    // Quem já saiu entraria ativo, podendo ser escalado e contando no limite do plano
+    if (desligadoNaOrigem(v) && novo && !ambiguo) return { ok: false, rotulo, erros: ["Desligado no sistema anterior: não entra na equipe."], fora: true };
     const avisos: string[] = [];
     const telefone = texto(v.telefone);
     if (telefone && !minimoDigitos(telefone, 8)) erros.push(`telefone: “${telefone}” está incompleto.`);
