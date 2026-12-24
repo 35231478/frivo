@@ -70,11 +70,11 @@ async function escrever(sel: string, valor: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
-async function montar() {
+async function montar(extra: object = {}) {
   const { FormInventario } = await import("@/components/estoque/contagem/form-inventario");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => { root!.render(createElement(FormInventario, {
-    planilha: true, locais: LOCAIS as any, pessoas: [{ id: "u1", nome: "Caio" }], categorias: [{ id: "cat-gas", nome: "Gás" }], usuarioId: "u1",
+    planilha: true, locais: LOCAIS as any, pessoas: [{ id: "u1", nome: "Caio" }], categorias: [{ id: "cat-gas", nome: "Gás" }], usuarioId: "u1", ...extra,
   })); });
   await esperar();
 }
@@ -85,6 +85,14 @@ const paraPlanilha = async (local = "ALMOXARIFADO:") => {
 };
 
 describe("Novo inventário via planilha", () => {
+  it("aberto pelas Ações de um veículo, o local já vem escolhido; veículo desconhecido, o almoxarifado", async () => {
+    await montar({ veiculoInicial: "v1" });
+    expect($<HTMLSelectElement>('[data-campo-nome="veiculoId"] select')!.value).toBe("VEICULO:v1");
+    await act(async () => root?.unmount()); caixa.remove();
+    await montar({ veiculoInicial: "outro" });
+    expect($<HTMLSelectElement>('[data-campo-nome="veiculoId"] select')!.value).toBe("ALMOXARIFADO:");
+  });
+
   it("sem quem conta; baixar com o escopo, prévia ao enviar, criar e abrir o resumo", async () => {
     await montar();
     expect($('[data-campo-nome="responsavelId"]')).toBeNull();

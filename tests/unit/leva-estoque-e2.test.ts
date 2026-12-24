@@ -270,7 +270,7 @@ describe("importar o XML", () => {
 
   it("nota emitida para outro CNPJ é recusada", async () => {
     const r = await importar(XML1.replace("<CNPJ>12345678000190</CNPJ><xNome>CLIMA TOTAL LTDA</xNome>", "<CNPJ>55666777000100</CNPJ><xNome>OUTRA EMPRESA</xNome>"));
-    expect([r.status, r.json.erro]).toEqual([400, "Esta NF foi emitida para o CNPJ/CPF 55.666.777/0001-00 (OUTRA EMPRESA), não para a sua empresa."]);
+    expect([r.status, r.json.erro]).toEqual([400, "Esta NF foi emitida para o CNPJ/CPF 55.666.777/0001-00 (OUTRA EMPRESA), não para esta empresa."]);
     expect(T("notaCompra")).toEqual([]);
     expect(T("fornecedor").filter((f) => f.empresaId === "e1")).toEqual([]);
   });
