@@ -1,16 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
+import { PERMISSOES_MAPA } from "@/lib/operacao/mapa-acesso";
 import { mapaDoEscritorio } from "@/lib/os/andamento-ao-vivo-server";
 import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { versaoDoDia } from "@/lib/operacao/versao-do-dia-server";
 
 /**
- * Operações › Mapa: a última posição conhecida de cada técnico de campo da empresa. Só a gestão
- * (Equipes › Gerenciar) — o técnico não tem esta permissão e fica confinado ao /tecnico.
+ * Operações › Mapa: a última posição conhecida de cada técnico de campo da empresa. Quem gerencia
+ * a equipe ou tem "Equipes › Ver o mapa" — o técnico não tem esta permissão e fica confinado ao /tecnico.
  * Com "Rastrear localização dos técnicos" desligado, nenhuma posição sai daqui.
  */
 export async function GET(req: NextRequest) {
-  const guard = await exigirPermissao("equipes", "gerenciar");
+  const guard = await exigirAlgumaPermissao(PERMISSOES_MAPA);
   if (guard.erro) return guard.resposta;
   const semMapa = await exigirModuloNaApi(guard.session.user.empresaId, "mapa");
   if (semMapa) return semMapa;

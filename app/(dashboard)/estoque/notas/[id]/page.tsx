@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { podeLancarNotaDeCompra } from "@/lib/compras/lancar-acesso";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -56,11 +57,13 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const nota = await carregarNota(u.empresaId, id);
   if (!nota) notFound();
   const gerencia = pode(u.permissoes, "estoque", "gerenciar", u.role);
-  // Lançar gera conta a pagar: pede Financeiro › fluxo de caixa — só com o módulo Financeiro ligado
+  // Lançar gera conta a pagar: pede Fluxo de caixa ou Compras › Lançar notas de compra — só com o módulo Financeiro ligado
   // (desligado, a nota entra no estoque sem conta, e quem gerencia o estoque lança)
   const financeiroLigado = await temModulo(u.empresaId, "financeiro");
   // O perfil somente leitura (Contador) vê a nota, o XML e o DANFE, mas não lança
   const financeiro = !u.somenteLeitura && (!financeiroLigado || pode(u.permissoes, "financeiro", "fluxoCaixa", u.role));
+  // Lançar: também quem tem "Compras › Lançar notas de compra", sem o resto do financeiro. Devolver segue no fluxo de caixa
+  const lanca = !u.somenteLeitura && (!financeiroLigado || podeLancarNotaDeCompra(u.permissoes, u.role));
   // A conta a pagar da nota lançada vira link só para quem abre o Contas a pagar (módulo ligado e Financeiro ›
   // Visualizar, a mesma barreira da lista); os outros veem o número em texto (varredura 16/12, ES-06)
   const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);
@@ -113,12 +116,12 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
         <ConciliacaoNota
           notaId={nota.id} fornecedorId={nota.fornecedorId}
           itens={await itensParaConciliar(u.empresaId, nota)}
-          pedidos={financeiro && compras ? await pedidosAbertos(u.empresaId) : []}
+          pedidos={lanca && compras ? await pedidosAbertos(u.empresaId) : []}
           sugestoes={sugestoesParaTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
-          podeLancar={financeiro && !cancelada}
-          cancelada={financeiro && cancelada}
-          motivoSemLancar={financeiro ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
+          podeLancar={lanca && !cancelada}
+          cancelada={lanca && cancelada}
+          motivoSemLancar={lanca ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Compras › Lançar notas de compra."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
           outrasAcoes={<DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} />}

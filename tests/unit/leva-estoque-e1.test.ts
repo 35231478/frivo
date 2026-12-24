@@ -581,7 +581,7 @@ describe("permissão Estoque", () => {
     expect(pode(permissoesVazias(), "estoque", "gerenciar", "ADMIN")).toBe(true);
     // E4.1: "separar" (Separar material) entrou no módulo; o supervisor novo já separa
     // ESTOQUE-CONTAGEM: "Contar estoque" e "Aprovar contagem" entraram desligadas em todo modelo (o dono liga)
-    const semContagem = { contar: false, aprovarContagem: false };
+    const semContagem = { contar: false, aprovarContagem: false, cadastrarProdutos: false };
     expect(PRESETS.SUPERVISOR.estoque).toEqual({ visualizar: true, gerenciar: true, separar: true, ...semContagem });
     expect(PRESETS.FINANCEIRO.estoque).toEqual({ visualizar: true, gerenciar: false, separar: false, ...semContagem });
     expect(PRESETS.TECNICO.estoque).toEqual({ visualizar: false, gerenciar: false, separar: false, ...semContagem });
