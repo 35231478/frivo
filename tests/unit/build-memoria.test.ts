@@ -114,6 +114,15 @@ describe("next.config: tipos e lint no next build", () => {
     expect(c.eslint?.ignoreDuringBuilds).toBe(false);
   });
 
+  it("na Vercel um processo só gera as páginas (sobra memória para a coleta dos arquivos); CI e local ficam no padrão", async () => {
+    type Cpus = { experimental?: { cpus?: number } };
+    vi.stubEnv("VERCEL", "1");
+    expect((await carregar() as Cpus).experimental?.cpus).toBe(1);
+    vi.resetModules();
+    vi.stubEnv("VERCEL", "");
+    expect((await carregar() as Cpus).experimental).not.toHaveProperty("cpus");
+  });
+
   it("compila num processo à parte (devolve a memória antes das páginas) e com a otimização de memória do webpack", async () => {
     const c = (await import("../../next.config")).default as { experimental?: { webpackBuildWorker?: boolean; webpackMemoryOptimizations?: boolean } };
     expect(c.experimental?.webpackBuildWorker).toBe(true);

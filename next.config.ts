@@ -305,7 +305,9 @@ export const nextConfig: NextConfig = {
   devIndicators: false,
   typescript: { ignoreBuildErrors: semTiposNoBuild },
   eslint: { ignoreDuringBuilds: naVercel },
-  experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
+  // Na Vercel, um processo só coleta e gera as páginas: a etapa roda junto com "Collecting build traces" (4,5 GB), e com
+  // três processos não sobrava 1 GB nos 8 da máquina (24/12, docs/build-memoria.md)
+  experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true, ...(naVercel ? { cpus: 1 } : {}) },
   // Na Vercel (produção) e no build do CI sem o cache do webpack: ver semCacheDoWebpack
   webpack: (config, { dev, isServer, nextRuntime }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;

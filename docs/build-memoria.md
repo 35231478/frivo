@@ -183,7 +183,20 @@ porque lá o teto é 12288 MB.
 **O que mudou:** o teto na Vercel foi de 4096 para **5632 MB**. A máquina continua a de 8 GB. A regra é sobrar pelo menos
 1 GB com todos os processos somados.
 
-**Medição:** pendente. Entra nesta seção, com 5120, 5632 e 6144.
+**Medição** (Pacote AW, `VERCEL=1`, 4 CPUs, build num grupo de 8 GB, soma do RSS a cada 0,2 s; uma rodada de cada):
+
+| Teto | Processos das páginas | Pico na compilação | **Pico total (RSS)** | Sobra dos 8 GB | Tempo |
+|---|---|---|---|---|---|
+| 5632 | 3 (padrão) | 6,60 GB | **7,59 GB** | 0,41 GB | 805 s |
+| 5632 | 2 | 6,56 GB | **7,27 GB** | 0,73 GB | 763 s |
+| **5632** | **1 (escolhido)** | 6,31 GB | **6,95 GB** | **1,05 GB** | 801 s |
+
+**O que os números dizem:**
+- O pico do build é a geração das páginas, e não a compilação. A etapa "Collecting build traces" ocupa até 4,6 GB no
+  processo principal e roda ao mesmo tempo que os processos das páginas.
+- Por isso, na Vercel, um processo só coleta e gera as páginas (`experimental.cpus: 1` no `next.config.ts`). O tempo ficou
+  igual: quem demora é a coleta. CI e local seguem no padrão.
+- A sobra passa da regra por 0,05 GB. O projeto cresce todo dia: a saída de verdade é reduzir o que a compilação segura.
 
 ## 24/12: a causa, o arquivo comum e o CI igual à Vercel
 
