@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       enviadoEm: true, visualizadoEm: true, assinadoEm: true, assinadoPor: true, recusadoEm: true,
       prazoExecucao: true, formaPagamento: true, garantiaServico: true, garantiaPecas: true, naoIncluso: true, normas: true,
       totalServicos: true, totalProdutos: true, totalGeral: true, descontoServicos: true, tipoDescontoServicos: true,
-      descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
+      descontoProdutos: true, tipoDescontoProdutos: true, descontosPavimento: true, issAliquota: true,
       empresa: {
         select: {
           nome: true, nomeFantasia: true, cnpj: true, email: true, telefone: true, celular: true,
@@ -34,8 +34,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
           endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
         },
       },
-      servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
-      produtos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
+      servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, ordem: true, pavimento: true, ambiente: true } },
+      produtos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, ordem: true, pavimento: true, ambiente: true } },
       // Parte 18c: as despesas (deslocamento, estadia...), já dentro do totalGeral
       totalDespesas: true,
       despesas: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },

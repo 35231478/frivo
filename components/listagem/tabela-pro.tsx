@@ -10,11 +10,13 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem/abrir-linha";
 import { PLANILHA } from "@/lib/planilha";
+import { pisoDoConteudo } from "@/lib/listagem/caber";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
 import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, sobraParaQuemCorta, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
+import { useSobraEspalhada } from "@/components/listagem/espalhar-sobra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, colunasVistas, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -46,6 +48,13 @@ import {
  * fixas; Ctrl/⌘ + clique e o botão do meio abrem em nova aba; a linha entra no Tab e abre no Enter.
  * O link do número/nome continua existindo (botão direito › abrir em nova aba).
  */
+/**
+ * O texto que não quebra nem tem reticências próprias para na borda da coluna, e não por cima da vizinha. No papel sai inteiro.
+ * As reticências contam até o respiro da direita: sem ele (a vizinha tem o dela), a data que passava 4 px continua inteira.
+ * A cópia que mede as colunas (medirColunas) não tem a marca e guarda o respiro: as larguras não mudam.
+ */
+const NA_COLUNA = "overflow-x-clip text-ellipsis print:overflow-visible";
+const ATE_A_BORDA = "[table[data-tabela-planilha]_&]:pr-0";
 /**
  * Coluna presa à direita: fundo sólido (o conteúdo que rola por baixo não aparece) acompanhando a zebra, o realce do
  * mouse e a seleção da linha, com uma sombra fina na borda esquerda.
@@ -375,7 +384,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const pisoDe = (c: ColunaPro): number | undefined => {
     const l = larguraDesenho(c);
     if (c.fixa || c.semTitulo || c.encolhe === false || typeof l !== "number") return undefined;
-    return pisoDaColuna(c.titulo, l, { ordenavel: !!(c.ordenar && ordenacao), minimo: c.minimo, valor: c.alinhar === "direita" });
+    return pisoDaColuna(c.titulo, l, { ordenavel: !!(c.ordenar && ordenacao), minimo: c.minimo ?? pisoDoConteudo(c.titulo), valor: c.alinhar === "direita" });
   };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
@@ -582,6 +591,14 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const ultimaPresa = presas ? [...presas.keys()].at(-1) : undefined;
   const classePresa = (c: ColunaPro, base: string) => (presas?.has(c.id) ? cn(base, c.id === ultimaPresa && PRESA_SOMBRA) : undefined);
   const estiloPresa = (c: ColunaPro) => (presas?.has(c.id) ? { left: presas.get(c.id) } : undefined);
+  // Monitor largo: o que sobra vai para todas as colunas, e não só para uma (lib/listagem/espalhar). Na lista de largura
+  // real, a que crescia sozinha (`cresce`) guarda a largura dela e divide a sobra com as outras
+  const queCresce = larguraReal ? visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1) : undefined;
+  const espalhadas = useSobraEspalhada(rolagemRef, transborda ? 0 : larguraVisivel, linhas, visiveis.map((c) => ({
+    id: c.id, largura: largura(c), parada: !!c.fixa || pref.larguras[c.id] !== undefined || arrastando?.id === c.id,
+    cresce: larguraReal ? c === queCresce : larguraDesenho(c) === undefined, reserva: larguraReal ? larguraDesenho(c) : c.reserva,
+  })));
+  const larguraNaTela = (c: ColunaPro) => espalhadas.get(c.id) ?? largura(c);
 
   // No papel vai sempre a tabela (a folha A4 é mais estreita que o "md" da tela e mostraria os cartões)
   const esconder = quebra === "sm" ? "sm:hidden print:hidden" : "md:hidden print:hidden";
@@ -706,7 +723,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
         <div ref={rolagemRef} className={cn(grudaNoAlto ? "overflow-visible" : "overflow-x-auto", "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible")} data-rolagem-tabela>
           <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
-              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={largura(c) ? { width: largura(c) } : undefined} />)}
+              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={larguraNaTela(c) ? { width: larguraNaTela(c) } : undefined} />)}
             </colgroup>
             <thead ref={cabecalhoRef} className={cabecalhoPreso && transborda ? "relative z-[4] print:!transform-none" : undefined}>
               <tr className={PLANILHA.cabecalho}>
@@ -794,7 +811,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                   } : undefined}
                   {...l.atributos}>
                   {visiveis.map((c) => (
-                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
+                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", !c.fixa && !c.grudada && cn(NA_COLUNA, (c.alinhar ?? "esquerda") === "esquerda" && ATE_A_BORDA), c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       title={l.titulos?.[c.id]} data-celula={c.id} data-fixa={c.fixa ? "" : undefined} data-grudada={c.grudada ? "" : undefined}>
                       {l.celulas[c.id]}

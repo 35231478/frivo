@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
@@ -369,12 +370,12 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
               </FormField>
             </div>
 
-            <section className="space-y-2" data-itens-nfe>
+            <section className="space-y-2" data-itens-nfe {...LINHAS_TECLADO}>
               <h3 className="text-sm font-semibold text-ink">Produtos</h3>
               {editaLinhas && (
                 <div className="space-y-2">
                   {linhas.map((l, i) => (
-                    <div key={l.chave} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_6rem_8rem_auto] items-end" data-linha-nfe={i}>
+                    <div key={l.chave} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_6rem_8rem_auto] items-end" data-linha-nfe={i} {...linhaDoTeclado(!!l.produtoId)}>
                       <FormField label="Produto" rotuloOculto={i > 0}>
                         <SeletorCadastro entidade="produtos" semCriar valor={l.produtoId} placeholder="Escolha o produto"
                           onChange={(v, item) => setLinhas((ls) => ls.map((x) => x.chave === l.chave
@@ -391,7 +392,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
                       </FormField>
                     </div>
                   ))}
-                  <Button variant="outline" size="sm" onClick={() => setLinhas((ls) => [...ls, { chave: ++seq.current, produtoId: "", quantidade: 1, valorUnitario: null }])} data-acao="mais-produto">
+                  <Button variant="outline" size="sm" onClick={() => setLinhas((ls) => [...ls, { chave: ++seq.current, produtoId: "", quantidade: 1, valorUnitario: null }])} data-acao="mais-produto" data-nova-linha>
                     <Plus className="w-4 h-4" />Adicionar produto
                   </Button>
                 </div>

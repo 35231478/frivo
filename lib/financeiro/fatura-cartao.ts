@@ -4,8 +4,8 @@
  * O cartão é uma conta financeira do tipo CARTAO_CREDITO, com o dia de fechamento e o dia de vencimento. A fatura é
  * identificada pelo MÊS DO VENCIMENTO ("2027-02" = a fatura que vence em fevereiro de 2027).
  *
- *  - O ciclo: entram na fatura os lançamentos do dia do fechamento anterior até a véspera do fechamento dela. O dia
- *    do fechamento já é da fatura seguinte (o "melhor dia de compra" dos bancos).
+ *  - O ciclo: entram na fatura os lançamentos do dia seguinte ao fechamento anterior até o dia do fechamento dela
+ *    (padrão Conta Azul: a compra feita no dia do fechamento ainda é da fatura atual).
  *  - Mês curto: o dia 31 (ou 30, 29) vira o último dia do mês.
  *  - O vencimento: no mesmo mês do fechamento quando o dia do vencimento é depois do dia do fechamento; senão, no mês
  *    seguinte.
@@ -22,7 +22,7 @@
  *  - Saldo anterior (padrão Conta Azul): o que falta de uma fatura passa para a seguinte quando ela fecha, somado aos
  *    lançamentos do mês, sem criar lançamento. A dívida está sempre em UMA fatura só: a última que fechou. O saldo inicial
  *    do cartão entra do mesmo jeito na primeira fatura (negativo = o cartão devia; positivo = crédito).
- *  - A situação: Aberta (antes do fechamento), Fechada (a pagar, até o vencimento), Vencida, Paga em parte, Paga, Passou
+ *  - A situação: Aberta (até o dia do fechamento), Fechada (a pagar, até o vencimento), Vencida, Paga em parte, Paga, Passou
  *    para a próxima (o que faltava já está na fatura seguinte).
  */
 
@@ -47,7 +47,7 @@ export function diaNoMes(mes: string, dia: number): string {
   const ultimo = new Date(Date.UTC(ano, m, 0)).getUTCDate();
   return `${mes}-${dois(Math.min(dia, ultimo))}`;
 }
-const diaAnterior = (dia: string) => new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const diaSeguinte = (dia: string) => new Date(Date.parse(`${dia}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /** Os dias do cartão (os dois de 1 a 31). Sem um deles, não há fatura (a tela pede para completar o cadastro) */
 export interface DiasCartao { diaFechamento: number | null | undefined; diaVencimento: number | null | undefined }
@@ -58,11 +58,11 @@ export const cartaoComDias = (c: DiasCartao): c is { diaFechamento: number; diaV
 export interface CicloFatura {
   /** "AAAA-MM": o mês do vencimento (a identidade da fatura) */
   mes: string;
-  /** O primeiro dia que entra (o fechamento anterior) */
+  /** O primeiro dia que entra (o dia seguinte ao fechamento anterior) */
   inicio: string;
-  /** O último dia que entra (a véspera do fechamento) */
+  /** O último dia que entra (o do fechamento) */
   fim: string;
-  /** O dia do fechamento (já é da próxima) */
+  /** O dia do fechamento (ainda entra; a fatura fecha quando ele termina) */
   fechamento: string;
   vencimento: string;
 }
@@ -73,15 +73,15 @@ const mesDoFechamento = (mesVencimento: string, d: { diaFechamento: number; diaV
 
 export function cicloDaFatura(mes: string, d: { diaFechamento: number; diaVencimento: number }): CicloFatura {
   const fechamento = diaNoMes(mesDoFechamento(mes, d), d.diaFechamento);
-  const inicio = diaNoMes(mesDoFechamento(somarMeses(mes, -1), d), d.diaFechamento);
-  return { mes, inicio, fim: diaAnterior(fechamento), fechamento, vencimento: diaNoMes(mes, d.diaVencimento) };
+  const inicio = diaSeguinte(diaNoMes(mesDoFechamento(somarMeses(mes, -1), d), d.diaFechamento));
+  return { mes, inicio, fim: fechamento, fechamento, vencimento: diaNoMes(mes, d.diaVencimento) };
 }
 
 /** A fatura em que cai um lançamento do dia ("AAAA-MM-DD"): o mês do vencimento */
 export function faturaDoDia(dia: string, d: { diaFechamento: number; diaVencimento: number }): string {
   const mes = dia.slice(0, 7);
-  // O fechamento deste mês: antes dele, a fatura que fecha neste mês; no dia ou depois, a que fecha no próximo
-  const mesFechamento = dia < diaNoMes(mes, d.diaFechamento) ? mes : somarMeses(mes, 1);
+  // O fechamento deste mês: até ele, a fatura que fecha neste mês; depois, a que fecha no próximo
+  const mesFechamento = dia <= diaNoMes(mes, d.diaFechamento) ? mes : somarMeses(mes, 1);
   return d.diaVencimento > d.diaFechamento ? mesFechamento : somarMeses(mesFechamento, 1);
 }
 
@@ -164,7 +164,7 @@ export const ROTULO_SITUACAO_FATURA: Record<SituacaoFatura, string> = {
 /** A situação no dia de hoje */
 export function situacaoDaFatura(f: { total: number; pago: number; fechamento: string; vencimento: string }, hoje: string): SituacaoFatura {
   const total = cent(f.total), pago = cent(f.pago);
-  if (hoje < f.fechamento) return "ABERTA";
+  if (hoje <= f.fechamento) return "ABERTA";
   if (total <= 0) return pago > 0 ? "PAGA" : "SEM_LANCAMENTOS";
   if (pago >= total) return "PAGA";
   if (pago > 0) return "PAGA_PARCIAL";
@@ -228,7 +228,7 @@ function distribuirPagamentosSemFatura(
     const base = { id: m.id, dia: m.dia, descricao: m.descricao, nome: m.nome };
     const partes: [string, number][] = [];
     let resto = inteiro;
-    const fechadas = [...devido.keys()].filter((mes) => cicloDaFatura(mes, d).fechamento <= m.dia).sort();
+    const fechadas = [...devido.keys()].filter((mes) => cicloDaFatura(mes, d).fechamento < m.dia).sort();
     // O crédito da fatura paga a mais passa para a seguinte (como em faturasDoCartao): o que falta já o desconta
     let credito = 0;
     for (const mes of fechadas) {
@@ -292,7 +292,7 @@ export function faturasDoCartao(
     const ciclo = cicloDaFatura(mes, d);
     const lancamentos = (lanc.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero));
     const pagamentos = (pags.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia));
-    const fechou = hoje >= ciclo.fechamento;
+    const fechou = hoje > ciclo.fechamento;
     const credito = creditoCent;
     // A que ainda não fechou não leva a dívida: ela continua na última fechada (na primeira de todas, não há outra)
     const divida = fechou || i === 0 ? dividaCent : 0;
@@ -301,7 +301,7 @@ export function faturasDoCartao(
     const sobra = credito + pago - total;
     creditoCent = Math.max(0, sobra);
     dividaCent = fechou ? Math.max(0, -sobra) : 0;
-    const passou = i + 1 < todos.length && hoje >= cicloDaFatura(todos[i + 1], d).fechamento ? dividaCent : 0;
+    const passou = i + 1 < todos.length && hoje > cicloDaFatura(todos[i + 1], d).fechamento ? dividaCent : 0;
     const base = { total: reais(total), pago: reais(pago), fechamento: ciclo.fechamento, vencimento: ciclo.vencimento };
     return {
       ...ciclo, futura: ciclo.inicio > hoje, lancamentos, pagamentos, ...base, saldoAnterior: reais(divida), creditoAnterior: reais(credito),
@@ -321,7 +321,7 @@ export const MSG_FATURA = {
   semDias: "Informe o dia de fechamento e o dia de vencimento do cartão para ver as faturas.",
   naoECartao: "Esta conta não é um cartão de crédito.",
   vazia: "Nenhum lançamento nesta fatura.",
-  ciclo: "Entram os lançamentos do fechamento anterior até a véspera do fechamento. O dia do fechamento já é da próxima fatura.",
+  ciclo: "A compra feita no dia do fechamento ainda entra nesta fatura.",
   pagamento: "O pagamento é a transferência da conta corrente para o cartão. O \"Pagar fatura\" grava a fatura escolhida; a transferência lançada por fora paga as faturas fechadas que ainda devem, da mais antiga para a mais nova.",
 } as const;
 

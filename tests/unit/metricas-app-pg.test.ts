@@ -161,6 +161,15 @@ describe.skipIf(!URL_PG)("Item 9: métricas do app (PostgreSQL real)", () => {
     expect(p90.total.toquesPorEquipamento).toEqual({ valor: 524 / 3, base: 3 });
   });
 
+  it("42ª volta: os últimos N dias são dias inteiros, com hoje; o número não muda entre a manhã e a noite", async () => {
+    // Concluída às 10h de 01/12 (Brasília): de 07/12, é o primeiro dos últimos 7 dias
+    await prisma.ordemServico.create({ data: { id: "oBorda", empresaId: "e1", numero: "OS-0005", clienteId: "c1", criadoPorId: "uG", descricao: "Limpeza", status: "CONCLUIDA" } });
+    await prisma.atividadeOs.create({ data: { id: "aBorda", empresaId: "e1", ordemServicoId: "oBorda", titulo: "Limpeza", tecnicoId: "t1", status: "CONCLUIDA", concluidaEm: new Date("2026-12-01T13:00:00Z") } });
+    const base = async (agora: string) => (await painel.carregarPainelMetricas("e1", 7, new Date(agora))).total.osComMateriais.base;
+    expect([await base("2026-12-07T12:00:00Z"), await base("2026-12-08T01:00:00Z"), await base("2026-12-08T12:00:00Z")]).toEqual([2 + 1, 2 + 1, 2]);
+    await prisma.ordemServico.delete({ where: { id: "oBorda" } });
+  });
+
   it("multiempresa: o painel de uma empresa não vê nada da outra", async () => {
     const p = await painel.carregarPainelMetricas("e2", 30, AGORA);
     expect(p.total.osComMateriais).toEqual({ valor: 1, base: 1 });

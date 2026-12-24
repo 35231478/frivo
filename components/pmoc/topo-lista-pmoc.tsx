@@ -10,6 +10,7 @@ import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/li
 import { URL_MESA_RT } from "@/lib/pmoc-mesa-rt";
 import { PmocConfigModal } from "@/components/pmoc/pmoc-config-botao";
 import { TrocarRt } from "@/components/pmoc/trocar-rt";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 /**
  * O ALTO DO PMOC (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita Filtros (Status,
@@ -28,7 +29,7 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
   const router = useRouter();
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", sp.get("status"), status),
       render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={status} />,
     },
     { id: "atrasadas", label: "OS atrasadas", params: ["atrasadas"], etiqueta: () => "Só com OS atrasadas", render: () => <FiltroCanceladosUrl navegar={navegar} param="atrasadas" rotulo="Só com OS atrasadas" /> },

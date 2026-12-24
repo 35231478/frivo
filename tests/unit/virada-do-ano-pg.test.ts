@@ -85,6 +85,34 @@ describe.skipIf(!URL_PG)("A virada do ano (PostgreSQL real, relógio simulado)",
     expect(await status()).toBe("ATRASADO");
   });
 
+  it("a proposta sem início vira contrato no dia de Brasília: dezembro é cobrado", async () => {
+    await relogio("2027-01-01T01:00:00Z"); // 31/12 às 22h
+    await prisma.orcamento.create({ data: { id: "orc1", empresaId: "e1", clienteId: "c1", codigo: "ORC-1", nome: "Manutenção", criadoPorId: "uA", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: "tok1", totalGeral: 1200, valorMensal: 1200, dataFimContrato: new Date("2027-12-31T00:00:00Z") } });
+    const { contratoId } = certo(await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "orc1" }, {}));
+    const c = await prisma.contrato.findUnique({ where: { id: contratoId } });
+    expect(c.dataInicio.toISOString()).toBe("2026-12-31T00:00:00.000Z"); // o dia, sem a hora
+    const contas = await prisma.contaReceber.findMany({ where: { contratoId }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
+    expect([contas[0].refMes, contas[0].refAno]).toEqual([12, 2026]);
+    // A data escolhida na proposta continua valendo
+    await prisma.orcamento.create({ data: { id: "orc2", empresaId: "e1", clienteId: "c1", codigo: "ORC-2", nome: "Manutenção", criadoPorId: "uA", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: "tok2", totalGeral: 900, valorMensal: 900, dataInicioContrato: new Date("2027-02-10T00:00:00Z") } });
+    const outro = certo(await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "orc2" }, {}));
+    expect(dia((await prisma.contrato.findUnique({ where: { id: outro.contratoId } })).dataInicio)).toBe("2027-02-10");
+  });
+
+  it("quem é admitido em 31/12 às 22h entra na folha de dezembro", async () => {
+    const { marcarAdmitido } = await import("@/lib/admissao/admissao-server");
+    const { quemEntraNaFolha, admissaoNoMeio } = await import("@/lib/folha/quem-entra");
+    const agora = new Date("2027-01-01T01:00:00Z");
+    await relogio(agora.toISOString());
+    await prisma.tecnico.create({ data: { id: "tAdm", empresaId: "e1", nome: "Bianca Reis", cpf: "98765432100", telefone: "11988887777", tipoEquipe: "ADMINISTRATIVO", ativo: false } });
+    await prisma.admissao.create({ data: { id: "adm1", empresaId: "e1", colaboradorId: "tAdm", token: "tok-adm", situacao: "ENVIADO_CONTADOR", expiraEm: new Date("2027-02-01T00:00:00Z") } });
+    await marcarAdmitido({ empresaId: "e1", usuarioId: "uA" }, "adm1", agora);
+    const t = await prisma.tecnico.findUnique({ where: { id: "tAdm" } });
+    expect([t.ativo, t.dataAdmissao.toISOString()]).toEqual([true, "2026-12-31T00:00:00.000Z"]);
+    expect(await prisma.tecnico.count({ where: { AND: [{ id: "tAdm", empresaId: "e1" }, quemEntraNaFolha("2026-12")] } })).toBe(1);
+    expect(admissaoNoMeio(t.dataAdmissao, "2026-12")).toBe("2026-12-31");
+  });
+
   it("o pedido de compra do dia 31: uma vez só na virada, 28/02 em fevereiro e 31 de novo em março", async () => {
     await relogio("2026-12-22T12:00:00Z");
     const regra = { nome: "Gás do mês", frequencia: "MENSAL", intervalo: 1, proximaEm: "2026-12-31", itens: [{ descricao: "Gás R410A", quantidade: 1 }] };

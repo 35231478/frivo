@@ -51,7 +51,7 @@ describe.skipIf(!URL_PG)("Cobrança C6: faturas do cartão (PostgreSQL real)", (
       prisma.pagamentoContaPagar.create({ data: { contaPagarId, valor, dataPagamento: dia(d), contaBancariaId, ...o } });
     await conta("cp1", "e1", 100.1); await pagar("cp1", 100.1, "2026-12-20", "cartao");
     await conta("cp2", "e1", 200.2); await pagar("cp2", 200.2, "2027-01-04", "cartao");
-    await conta("cp3", "e1", 50); await pagar("cp3", 50, "2027-01-05", "cartao");
+    await conta("cp3", "e1", 50); await pagar("cp3", 50, "2027-01-06", "cartao");
     // Fora da fatura: paga no caixa; estornada; de conta cancelada; de outra empresa
     await conta("cp4", "e1", 70); await pagar("cp4", 70, "2027-01-06", "cx");
     await conta("cp5", "e1", 80); await pagar("cp5", 80, "2027-01-06", "cartao", { estornadoEm: dia("2027-01-07") });

@@ -4,6 +4,8 @@ import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -101,7 +103,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
         </section>
       )}
 
-      <div className="flex justify-end"><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></div>
+      <RodapeTelaCheia><RodapeAcoes><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></RodapeAcoes></RodapeTelaCheia>
     </div>
   );
 }

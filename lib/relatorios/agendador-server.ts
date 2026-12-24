@@ -42,6 +42,10 @@ import {
 } from "@/lib/relatorios/agendador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
+/** Há destinatário que não é usuário da empresa: nada foi salvo, a tela mostra quais são e pede a confirmação */
+export class DestinatariosDeFora extends Error {
+  constructor(public emails: string[]) { super("Há e-mail que não é de usuário da empresa."); }
+}
 export class ErroAgendador extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
 }
@@ -155,6 +159,13 @@ async function quemSaiu(empresaId: string, emails: string[]): Promise<Set<string
   return new Set([...usuarios, ...tecnicos].map(chave).filter((e) => !ativos.has(e)));
 }
 
+/** Os destinatários que não são de usuário ativo da empresa, na ordem digitada */
+async function semUsuario(empresaId: string, emails: string[]): Promise<string[]> {
+  const usuarios = await prisma.usuario.findMany({ where: { empresaId, ativo: true, email: { in: emails, mode: "insensitive" } }, select: { email: true } });
+  const daCasa = new Set(usuarios.map((u) => u.email.trim().toLowerCase()));
+  return emails.filter((e) => !daCasa.has(e.trim().toLowerCase()));
+}
+
 /** Só mexe quem vê todos os relatórios do agendamento (o personalizado excluído não impede: não há o que ver) */
 const podeMexer = (relatorios: string[], ator: Quem, ligado: (m: string) => boolean, ps: Personalizados) =>
   relatorios.every((r) => { const base = baseDoItem(r, ps); return base === null || podeEnviar(base, ator, ligado); });
@@ -170,6 +181,10 @@ export async function salvarAgendamento(ator: AtorAgendador, id: string | null, 
   const lido = lerAgendamento(corpo, (r) => podem.has(baseDoItem(r, ps) ?? ""), hojeBR(agora));
   if (!lido.ok) throw new ErroAgendador("Confira os campos.", 400, lido.campos);
   const { itens, inicio, ...resto } = lido.dados;
+  if ((corpo as { conferirDestinatarios?: unknown } | null)?.conferirDestinatarios === true) {
+    const deFora = await semUsuario(ator.empresaId, resto.destinatarios);
+    if (deFora.length) throw new DestinatariosDeFora(deFora);
+  }
   const dados = {
     ...resto, relatorios: relatoriosDosItens(itens), itens: itens as unknown as Prisma.InputJsonValue, inicio: inicio ? new Date(`${inicio}T00:00:00Z`) : null,
     responsavelId: ator.id, responsavelNome: ator.nome,

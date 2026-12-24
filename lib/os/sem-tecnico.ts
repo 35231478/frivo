@@ -2,8 +2,9 @@
  * OS SEM TÉCNICO — a regra única (painel de pendências, sino e o filtro /ordens?tecnico=sem).
  *
  * Conta a OS em aberto que alguém precisa atribuir:
- *  - com atividade em aberto (agendada ou em andamento) sem técnico; ou
- *  - ainda sem nenhuma atividade (a cancelada não conta).
+ *  - com atividade em aberto (agendada ou em andamento) sem técnico;
+ *  - ainda sem nenhuma atividade (a cancelada não conta); ou
+ *  - com atividade em aberto de técnico inativo ou demitido: ninguém vai atender até trocar o técnico.
  * A OS com todas as atividades concluídas não entra: ela espera o fechamento, não um técnico.
  * O técnico da atividade é o responsável (`tecnicoId`); a equipe sempre tem um responsável.
  * A solicitação do cliente ainda não aceita também não: ela tem o aviso próprio ("Solicitações de clientes").
@@ -30,6 +31,7 @@ export function whereOsSemTecnico(agora: Date = new Date()) {
     status: { in: [...STATUS_OS_EM_ABERTO] },
     OR: [
       { atividades: { some: { status: { in: [...ATIVIDADE_EM_ABERTO] }, tecnicoId: null } } },
+      { atividades: { some: { status: { in: [...ATIVIDADE_EM_ABERTO] }, tecnico: { ativo: false } } } },
       { atividades: { none: { status: { not: "CANCELADA" as const } } } },
     ],
     // PMOC B-1: a OS gerada pelo cronograma do PMOC só conta a partir do MÊS em que acontece (a do mês corrente e as

@@ -8,6 +8,7 @@
  *  - VISTORIA: situação por equipamento ("3 equipamentos vistoriados · 2 com defeito"); sem as faixas
  *    "Antes/Depois do serviço".
  *  - HIGIENIZAÇÃO: produto usado (fabricante e registro), método, fotos de antes e depois.
+ *  - DESINSTALAÇÃO: o aparelho foi retirado: sem situação (antes o cliente lia "Funcionando normalmente após o serviço").
  *  - PREVENTIVA/PMOC, CORRETIVA e INSTALAÇÃO: só no modelo (o tipo e o nome das seções), sem tela nem conteúdo ainda.
  *
  * O resumo do topo (totais e a tabela por equipamento, com defeitos primeiro) vale para TODOS os tipos de OS
@@ -15,7 +16,7 @@
  */
 import { PARTICIPIO_PADRAO, type Participio } from "@/lib/relatorio-os/situacao";
 
-export type ModeloRelatorioId = "VISTORIA" | "HIGIENIZACAO" | "PREVENTIVA" | "CORRETIVA" | "INSTALACAO";
+export type ModeloRelatorioId = "VISTORIA" | "HIGIENIZACAO" | "DESINSTALACAO" | "PREVENTIVA" | "CORRETIVA" | "INSTALACAO";
 
 export interface ModeloRelatorio {
   id: ModeloRelatorioId;
@@ -29,6 +30,8 @@ export interface ModeloRelatorio {
   antesDepois: boolean;
   /** A linha de totais do resumo: ["equipamento vistoriado", "equipamentos vistoriados"] */
   participio: Participio;
+  /** O aparelho não fica funcionando (foi retirado): o app não pede a Situação e o relatório não a mostra */
+  semSituacao?: boolean;
   /** As seções próprias do modelo (os nomes; as implementadas ligam e desligam em SECOES_ATIVIDADE) */
   secoes: readonly { id: string; nome: string }[];
 }
@@ -43,6 +46,11 @@ export const MODELOS_RELATORIO: Record<ModeloRelatorioId, ModeloRelatorio> = {
     id: "HIGIENIZACAO", nome: "Higienização", titulo: "Relatório de higienização", implementado: true, antesDepois: true,
     participio: ["equipamento higienizado", "equipamentos higienizados"],
     secoes: [{ id: "higienizacaoProduto", nome: "Produto usado" }, { id: "higienizacaoMetodo", nome: "Método" }, { id: "antesDepois", nome: "Antes e depois" }],
+  },
+  DESINSTALACAO: {
+    id: "DESINSTALACAO", nome: "Desinstalação", titulo: "Relatório de desinstalação", implementado: true, antesDepois: true, semSituacao: true,
+    participio: ["equipamento desinstalado", "equipamentos desinstalados"],
+    secoes: [{ id: "antesDepois", nome: "Antes e depois" }],
   },
   // Reservados: só o tipo e o nome das seções (sem tela nem conteúdo nesta etapa)
   PREVENTIVA: {
@@ -72,6 +80,17 @@ export const MODELOS_NA_TELA: ModeloRelatorio[] = Object.values(MODELOS_RELATORI
 export function modeloDoTipo(valor: string | null | undefined): ModeloRelatorio | null {
   const m = MODELOS_RELATORIO[(valor ?? "") as ModeloRelatorioId];
   return m?.implementado ? m : null;
+}
+
+/**
+ * O modelo em uso de um tipo de OS: o escolhido na configuração; sem escolha, a desinstalação se reconhece pelo nome
+ * (só para o TEXTO, como lib/tecnico/camera-antes-depois › servicoDeLimpeza). Os outros nomes seguem no padrão.
+ */
+export function modeloEmUso(tipoOs: { nome?: string | null; modeloRelatorio?: string | null } | null | undefined): ModeloRelatorio | null {
+  const escolhido = modeloDoTipo(tipoOs?.modeloRelatorio);
+  if (escolhido) return escolhido;
+  const nome = (tipoOs?.nome ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return /\bdesinstala/.test(nome) ? MODELOS_RELATORIO.DESINSTALACAO : null;
 }
 
 /** O que pode ser gravado no tipo de OS (null limpa) */
