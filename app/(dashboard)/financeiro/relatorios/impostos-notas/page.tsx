@@ -4,6 +4,7 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_IMPOSTOS_NOTAS } from "@/lib/financeiro/impostos-notas";
 import { impostosNotasDaEmpresa } from "@/lib/financeiro/impostos-notas-server";
+import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
 import { ImpostosNotasView } from "@/components/financeiro/impostos-notas-view";
 
 export const metadata: Metadata = { title: TITULO_IMPOSTOS_NOTAS };
@@ -19,5 +20,7 @@ export default async function ImpostosNotasPage({ searchParams }: { searchParams
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
   const r = await impostosNotasDaEmpresa(u.empresaId, sp);
-  return <ImpostosNotasView periodo={r.periodo} filtro={r.filtro} situacao={r.situacao} clientes={r.clientes} cliente={r.cliente} linhas={r.linhas} total={r.total} />;
+  // A tela recebe só a página das notas; os totais e o Exportar são de todas
+  const { linhas, ...pagina } = paginaDoRelatorio(r.linhas, sp);
+  return <ImpostosNotasView periodo={r.periodo} filtro={r.filtro} situacao={r.situacao} clientes={r.clientes} cliente={r.cliente} linhas={linhas} pagina={pagina} total={r.total} />;
 }
