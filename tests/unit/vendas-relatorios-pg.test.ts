@@ -50,6 +50,8 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
   };
 
   beforeAll(async () => {
+    // As páginas e o Exportar leem o dia de hoje: parado em 21/12/2026, senão a conta que vence em 28/12 vira vencida
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(AGORA);
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
@@ -118,6 +120,7 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
   }, 180_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     if (!prisma) return;
     await prisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma.$disconnect();
