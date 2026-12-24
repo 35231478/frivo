@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
   }
   const marcadorIds = [...new Set(parsed.data.marcadorIds ?? [])];
   if (marcadorIds.length && (await prisma.osMarcador.count({ where: { empresaId, id: { in: marcadorIds }, ativo: true } })) !== marcadorIds.length)
-    return NextResponse.json({ erro: "Marcador inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
   const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");

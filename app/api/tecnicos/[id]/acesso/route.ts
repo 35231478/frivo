@@ -103,7 +103,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const tecnico = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { email: true } });
-  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(await estado(tecnico.email, await usuarioLigado(empresaId, tecnico.email)));
 }
 
@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const tecnico = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, nome: true, email: true } });
-  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
   const ator = { role: guard.session.user!.role, permissoes: guard.session.user!.permissoes as Permissoes };
@@ -192,7 +192,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const tecnico = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, nome: true, email: true } });
-  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const acao = body?.acao;
   const email = (tecnico.email ?? "").trim();
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     await trilha(eu, tecnico.nome, "Cancelou o convite do app de");
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
-  if (acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  if (acao !== "convidar") return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario);
   if (recusa) return recusa;

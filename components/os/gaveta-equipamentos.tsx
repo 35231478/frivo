@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import {
   alternarTodos, detalheEquipamento, filtrarEquipamentos, locaisComEquipamento, rotuloEquipamento, type EquipamentoResumo,
 } from "@/lib/os/vincular-equipamentos";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -37,6 +38,8 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   const [lista, setLista] = useState<EquipamentoResumo[] | null>(null);
   const [rascunho, setRascunho] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [local, setLocal] = useState("");
   const [cadastrando, setCadastrando] = useState(false);
   // Os que já vinham escolhidos ao abrir: aparecem primeiro na lista
@@ -59,13 +62,13 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   useEffect(() => {
     if (!aberto || !clienteId) return;
     let vivo = true;
-    setLista(null);
+    setLista(null); setFalhou(false);
     fetch(`/api/equipamentos?clienteId=${encodeURIComponent(clienteId)}&resumo=1`)
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (vivo) setLista(Array.isArray(d) ? d : []); })
-      .catch(() => { if (vivo) setLista([]); });
+      .catch(() => { if (vivo) { setLista([]); setFalhou(true); } });
     return () => { vivo = false; };
-  }, [aberto, clienteId]);
+  }, [aberto, clienteId, tentativa]);
 
   const todos = useMemo(() => lista ?? [], [lista]);
   const locais = useMemo(() => locaisComEquipamento(todos), [todos]);
@@ -211,23 +214,10 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
             )}
 
             {visiveis.length === 0 && (
-              <div className="text-center py-6 text-sm text-ink-muted" data-gaveta-sem-resultado>
-                {busca ? (
-                  <>
-                    <p>Nenhum equipamento encontrado para “{busca}”{nomeLocal ? ` em ${nomeLocal}` : ""}.</p>
-                    <button type="button" onClick={() => setBusca("")} className="mt-2 font-semibold text-acento hover:underline">Limpar busca</button>
-                  </>
-                ) : (
-                  <>
-                    <p>Nenhum equipamento em {nomeLocal ?? "este local"}.</p>
-                    {noLocal.length === 0 && local && (
-                      <button type="button" onClick={() => setLocal("")} className="mt-2 font-semibold text-acento hover:underline" data-ver-todos-locais>
-                        Ver os de todos os locais
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
+              falhou ? <ErroAoCarregar compacto oque="os equipamentos" onTentar={() => setTentativa((n) => n + 1)} />
+                : busca ? <SemResultado compacto frase={`Nenhum equipamento encontrado para “${busca}”${nomeLocal ? ` em ${nomeLocal}` : ""}.`} rotulo="Limpar busca" onLimpar={() => setBusca("")} data-gaveta-sem-resultado />
+                : <PrimeiraVez compacto frase={`Nenhum equipamento em ${nomeLocal ?? "este local"}.`} data-gaveta-sem-resultado
+                    acao={noLocal.length === 0 && local && <button type="button" onClick={() => setLocal("")} className="text-sm font-semibold text-acento hover:underline" data-ver-todos-locais>Ver os de todos os locais</button>} />
             )}
 
             <ul className="space-y-1.5" aria-label="Equipamentos do cliente">

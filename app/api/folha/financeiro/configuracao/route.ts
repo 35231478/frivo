@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "folha");
   if (guard.erro) return guard.resposta;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     await salvarConfigDaFolha(guard.session.user.empresaId, parsed.data as ConfigFolha);
   } catch (e) {

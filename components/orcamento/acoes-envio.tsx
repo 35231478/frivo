@@ -54,7 +54,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
     setLinkManual(null);
     try {
       const { ok, dados } = await pedirEnvio(orcamentoId, "LINK");
-      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link.", "erro"); return; }
+      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link. Tente de novo.", "erro"); return; }
       const final = dados.publicUrl || url;
       if ((await copia) && final === url) toast("Link copiado.");
       else {

@@ -44,7 +44,7 @@ async function montar() {
 }
 const total = () => caixa.querySelector("[data-total-atividades]")!.textContent;
 async function escolher(rotulo: string, valor: string) {
-  const s = caixa.querySelector<HTMLSelectElement>(`[data-filtro="${rotulo}"]`)!;
+  const s = document.querySelector<HTMLSelectElement>(`[data-corpo-filtro] select[aria-label="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
@@ -59,9 +59,9 @@ describe("VO-12 — total da Linha do tempo", () => {
 
   it("com o filtro de técnico conta só as atividades das linhas que ficaram", async () => {
     await montar();
-    await escolher("Técnico", "tBia");
+    await escolher("Colaborador", "tBia");
     expect(total()).toBe("2 atividades em 15/12/2026");
-    await escolher("Técnico", "tAna");
+    await escolher("Colaborador", "tAna");
     expect(total()).toBe("2 atividades em 15/12/2026");
   });
 

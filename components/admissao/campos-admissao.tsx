@@ -151,7 +151,7 @@ export function VerificarEmail({ form, set, token, verificado, onVerificado, sem
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível enviar o código."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível enviar o código. Tente de novo."); return; }
       // O motivo de fora (provedor, modelo inativo) não diz nada ao candidato: a tela dá o caminho
       if (!d.enviado) { setAviso(MSG_CODIGO_NAO_ENVIADO); return; }
       setPedido(true);
@@ -401,7 +401,7 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
         body: JSON.stringify({ docId: doc.id, nome: file.name, arquivoUrl }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível enviar o arquivo."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível enviar o arquivo. Tente de novo."); return; }
       onMudou();
     } catch { setErro("Não foi possível ler o arquivo. Tente de novo."); } finally { setOcupado(null); }
   }
@@ -410,7 +410,7 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
     setErro(""); setOcupado(id);
     try {
       const res = await fetch(`/api/publico/admissao/${token}/documentos/${id}`, { method: "DELETE" });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d?.erro ?? "Não foi possível apagar."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d?.erro ?? "Não foi possível apagar. Tente de novo."); return; }
       onMudou();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }

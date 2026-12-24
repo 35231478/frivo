@@ -6,10 +6,10 @@ import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, Snowflake } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, ChipResumo, ListaVazia, SelectFiltro } from "@/components/listagem/listagem-ui";
+import { CampoBusca, ChipResumo, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
-import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
+import { diaBR } from "@/components/portal/portal-ui";
 import { hojeISO } from "@/lib/pmoc";
 import { VerMaisLote } from "@/components/ui/em-lotes";
 import { cortarGrupos, LOTE, quantosMostrar } from "@/lib/listagem/em-lotes";
@@ -20,6 +20,7 @@ import {
   marcaEscondidaPorPadrao, opcoesFiltrosPortal, temProgramacao, textoDoContador,
   type EquipamentoPortal, type SituacaoEquipPortal,
 } from "@/lib/portal/equipamentos";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const TELA = "portal-equipamentos";
 const href = (e: EquipamentoPortal) => `/portal/equipamentos/${e.id}`;
@@ -223,7 +224,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
   if (!equipamentos.length) {
     return (
       <div className="bg-white rounded-card border border-surface-border shadow-card">
-        <PortalVazio icone={Snowflake} titulo="Nenhum equipamento cadastrado" texto={`Os equipamentos aparecem aqui quando a ${empresaNome} os cadastra.`} />
+        <PrimeiraVez icone={Snowflake} frase="Nenhum equipamento cadastrado." texto={`Os equipamentos aparecem aqui quando a ${empresaNome} os cadastra.`} />
       </div>
     );
   }
@@ -265,7 +266,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
         </div>
 
         {!filtrados.length ? (
-          <ListaVazia mensagem="Nenhum equipamento encontrado" busca={busca || undefined} onLimpar={limpar} />
+          <SemResultado busca={busca} onLimpar={limpar} />
         ) : grupos ? (
           <div data-grupos-local>
             {grupos.map((g) => (

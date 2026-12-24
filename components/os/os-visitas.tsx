@@ -16,6 +16,7 @@ import {
   diaDaSemana, incluirDia, planejarVisitas, resumoDoPlano, tirarDia,
   type EstadoVisitasTela, type PlanoDeVisitas, type Resultado, type VisitaAtual, type VisitaTela,
 } from "@/lib/os/visitas";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const br = (dia: string | null) => (dia ? dia.split("-").reverse().join("/") : "sem data");
@@ -48,6 +49,7 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
   const { pode } = usePermissoes();
   const podeEditar = pode("ordens", "editar");
   const [estado, setEstado] = useState<EstadoVisitasTela | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const [aberta, setAberta] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -58,8 +60,10 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
   const carregar = useCallback(async () => {
     try {
       const res = await fetch(`/api/ordens/${osId}/visitas`);
-      if (res.ok) setEstado(await res.json());
-    } catch { /* sem as visitas a OS continua utilizável */ }
+      if (res.status === 403) return; // o planejamento é do escritório: para os outros, o bloco não existe
+      if (!res.ok) throw new Error(String(res.status));
+      setEstado(await res.json()); setFalhou(false);
+    } catch { setFalhou(true); /* sem as visitas a OS continua utilizável */ }
   }, [osId]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -69,7 +73,7 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
     try {
       const res = await fetch(`/api/ordens/${osId}/visitas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar as visitas."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar as visitas. Tente de novo."); return false; }
       setEstado(d.estado); setDialogo(null); setMarcados(new Set()); setDestino("");
       toast(feito);
       onMudou?.();
@@ -78,7 +82,7 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
   }
   const abrir = (d: Dialogo) => { setErro(""); setDialogo(d); };
 
-  if (!estado) return null;
+  if (!estado) return falhou ? <ErroAoCarregar compacto oque="as visitas" onTentar={() => { setFalhou(false); void carregar(); }} /> : null;
   const { plano, visitas, progresso } = estado;
 
   // Sem plano: só o convite, quando há o que dividir

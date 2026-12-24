@@ -73,7 +73,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
     const r = await lerCrlvComIa(imagem);
     if (!r.ok) { setErro(`${r.erro} Preencha os campos manualmente abaixo.`); setEtapa("inicio"); return; }
     if (!r.dados.legivel) {
-      setErro(`Não deu para ler o documento${r.dados.problema_imagem ? ` (${r.dados.problema_imagem})` : ""}. Tente outra foto, com o documento inteiro e sem reflexo, ou preencha manualmente.`);
+      setErro(`Não foi possível ler o documento${r.dados.problema_imagem ? ` (${r.dados.problema_imagem})` : ""}. Tente outra foto, com o documento inteiro e sem reflexo, ou preencha manualmente.`);
       setEtapa("inicio"); return;
     }
     const campos = r.dados.campos ?? {};

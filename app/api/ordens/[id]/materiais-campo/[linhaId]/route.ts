@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const body = await req.json().catch(() => null);
   const q = quantidadeSchema.safeParse(body?.quantidade);
-  if (!q.success) return NextResponse.json({ erro: q.error.issues[0]?.message ?? "Quantidade inválida." }, { status: 400 });
+  if (!q.success) return NextResponse.json({ erro: q.error.issues[0]?.message ?? "Quantidade inválida. Confira o campo." }, { status: 400 });
   try {
     return responder(await corrigirMaterialEscritorio(g.session.user.empresaId, id, linhaId, g.session.user.id, q.data));
   } catch (e) {

@@ -66,7 +66,7 @@ describe("Arquivo recebido", () => {
   });
 
   it("todos recusados pelo servidor: continuam no aparelho", async () => {
-    await montar([pdf("a.pdf")], true, () => Response.json({ recebidos: [], repetidos: [], recusados: [{ nome: "a.pdf", erro: "Arquivo vazio." }] }, { status: 201 }));
+    await montar([pdf("a.pdf")], true, () => Response.json({ recebidos: [], repetidos: [], recusados: [{ nome: "a.pdf", erro: "Arquivo vazio. Envie outro." }] }, { status: 201 }));
     await tocar("[data-mandar-fila]");
     expect(push).not.toHaveBeenCalled();
     expect(guardados.lista.map((f) => f.name)).toEqual(["a.pdf"]);

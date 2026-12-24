@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Package } from "lucide-react";
-import { BotaoVoltar, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -12,6 +12,7 @@ import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { DESDES_FRENTE, chaveDoTrecho } from "@/lib/tecnico/agenda";
 import { oQueLevarNoDia, quantidadeComUnidade, resumoDoQueLevar, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A lista: o material à esquerda, quantidade e unidade à direita (o que o técnico confere ao carregar). */
 function ListaDeMateriais({ itens }: { itens: MaterialPrevisto[] }) {
@@ -134,7 +135,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
       </header>
       {/* Com o "O que levar" desligado, a vista nem abre (volta ao Meu dia: app-tecnico › vistaDesligada) */}
       {!itens.length ? (
-        <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted" data-levar-vazio>Nada previsto para levar neste dia.</p>
+        <div className={CARTAO}><PrimeiraVez frase="Nada previsto para levar neste dia." data-levar-vazio /></div>
       ) : (
         <>
           <div className="space-y-1.5">

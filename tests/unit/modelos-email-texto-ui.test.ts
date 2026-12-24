@@ -132,7 +132,7 @@ describe("o editor em texto", () => {
     await editar("c");
     expect(txt($("[data-previa-para]"))).toBe("Para: joao.silva@exemplo.com.br");
     expect(txt($("[data-previa-de]"))).toBe("De: aviso@clima.com.br");
-    expect(txt($("[data-previa-assunto]"))).toBe("Boleto de Manutenção preventiva — vencimento 10/07/2026 — Sua Empresa");
+    expect(txt($("[data-previa-assunto]"))).toBe("Boleto de Manutenção preventiva, vencimento 10/07/2026 · Sua Empresa");
     expect(previa()).toContain("<strong>João Silva</strong>");
     expect(previa()).toContain("Baixar boleto");
     expect($("iframe")!.getAttribute("sandbox")).not.toContain("allow-scripts");
