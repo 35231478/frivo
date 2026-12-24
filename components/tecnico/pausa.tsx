@@ -69,7 +69,7 @@ export function useRetomar(x: ExecucaoTela, registrar: Registrar) {
  * Na OS o "Retomar" é o botão principal do rodapé (`semRetomar`); no equipamento ele fica na faixa.
  */
 /** Quem está no app pode gravar a execução? Fora do ProvedorTecnico (peças soltas nos testes), pode. */
-function usePodeGravar(): boolean {
+export function usePodeGravar(): boolean {
   try { return useTecnico().usuario?.podeGravar !== false; } catch { return true; }
 }
 

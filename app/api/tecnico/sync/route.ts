@@ -18,9 +18,10 @@ import { registrarContato } from "@/lib/chat/presenca-servidor";
 /**
  * Varredura do app (22/12): o que é da PRÓPRIA pessoa, nunca de uma OS — o primeiro acesso (conferência, ciência da
  * LGPD) e a assinatura do colaborador. Quem só consulta OS (OS › Visualizar) também grava estes: é a mesma porta do
- * PUT /api/tecnico/assinatura e do "Confira seus dados". O resto da fila continua exigindo editar ou concluir OS.
+ * PUT /api/tecnico/assinatura e do "Confira seus dados". As fotos do veículo também: o pedido é feito a esta pessoa, a
+ * responsável pelo veículo (atenderPedidoFotos confere). O resto da fila continua exigindo editar ou concluir OS.
  */
-const DA_PESSOA: ReadonlySet<string> = new Set(["primeiroAcesso", "minhaAssinatura"]);
+const DA_PESSOA: ReadonlySet<string> = new Set(["primeiroAcesso", "minhaAssinatura", "fotosVeiculo"]);
 const MSG_SO_CONSULTA = "Sem permissão para esta ação. Fale com o administrador.";
 /** A operação ainda não validada (cada uma é conferida em processarLote): só o que a triagem precisa ler */
 const campo = (o: unknown, k: "tipo" | "id") => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined);

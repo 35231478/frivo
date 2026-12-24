@@ -9,6 +9,7 @@ import { CabecalhoSecao } from "@/components/tecnico/abas-os";
 import { rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { usePodeGravar } from "@/components/tecnico/pausa";
 import { lerNumero } from "@/components/tecnico/equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
@@ -43,7 +44,9 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
   /** undefined = todos da atividade; string = só os deste equipamento */ equipamentoId?: string;
   nomeEquipamento?: (id: string) => string | null;
 }) {
-  const so = x.bloqueada;
+  // Quem só consulta a OS (OS › Visualizar, o Auxiliar) vê a lista: o catálogo e o lançamento o servidor recusa
+  const podeGravar = usePodeGravar();
+  const so = x.bloqueada || !podeGravar;
   const todos = x.materiais ?? [];
   const lista = equipamentoId === undefined ? todos : todos.filter((m) => m.equipamentoId === equipamentoId);
   const [aberto, setAberto] = useState<MaterialTela | "novo" | null>(null);
