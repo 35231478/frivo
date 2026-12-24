@@ -69,7 +69,7 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
     podeLancar
       ? { id: "notas", rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1", dados: { "data-ir-notas": "" } }
-      : { id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } },
+      : { id: "notas", rotulo: "Notas de compras", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } },
   ];
   return (
     <>
