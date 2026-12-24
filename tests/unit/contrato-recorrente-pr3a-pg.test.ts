@@ -270,6 +270,34 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     await prisma.contrato.update({ where: { id: d.id }, data: { status: "ENCERRADO" } });
   });
 
+  it("muitos contratos: para no prazo, a parte seguinte continua e não repete o que a rodada já tratou", async () => {
+    const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
+    const { comRelogio, relogioDaRodada } = await import("@/lib/rotinas/tempo");
+    const cts = [];
+    for (let i = 0; i < 3; i++) cts.push(await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true }));
+    const ids = cts.map((c) => c.id);
+    email.resposta = { ok: true };
+    const parte = async (n: number, desde: Date | null, semTempo = false) => {
+      const r = { ...relogioDaRodada("faturar-contratos", n, desde), ...(semTempo ? { prazo: 0 } : {}) };
+      return { ...(await comRelogio(r, () => rodarFaturamentoContratos())), faltam: r.faltam };
+    };
+    const faturas = () => prisma.medicao.count({ where: { contratoId: { in: ids } } });
+    const mensagens = async () => { const m = await prisma.medicao.findMany({ where: { contratoId: { in: ids } }, select: { id: true } }); return email.enviados.filter((x) => m.some((y: any) => y.id === x)).length; };
+    em("2026-11-17T11:23:00.000Z");
+    const desde = new Date();
+    const primeira = await parte(1, null, true);
+    expect([primeira.novas, primeira.processadas, primeira.faltam >= 3, await faturas()]).toEqual([3, 0, true, 0]);
+    em("2026-11-17T11:27:00.000Z");
+    const segunda = await parte(2, desde);
+    expect([segunda.novas, segunda.faltam, await faturas(), await mensagens()]).toEqual([0, 0, 3, 3]);
+    // Seguem abertas (esperam o cliente aprovar), mas não voltam nesta rodada; no dia seguinte, voltam
+    expect((await parte(3, desde)).processadas).toBe(0);
+    em("2026-11-18T11:23:00.000Z");
+    expect((await parte(1, null)).processadas).toBeGreaterThanOrEqual(3);
+    expect([await faturas(), await mensagens()]).toEqual([3, 3]);
+    await prisma.contrato.updateMany({ where: { id: { in: ids } }, data: { status: "ENCERRADO" } });
+  });
+
   it("aprovação do cliente: manda por e-mail e espera; o cliente aprova pelo link; a rodada seguinte conclui. E-mail que não sai vira pendência no sino; medição cancelada encerra", async () => {
     const b = await criar({ clienteId: "c7", diaFaturamento: 20, faturamentoAutomatico: true });
     const c = await criar({ clienteId: "c8", diaFaturamento: 20, faturamentoAutomatico: true });
