@@ -155,7 +155,7 @@ describe("Formulários", () => {
     expect($("[data-novo-formulario]")).not.toBeNull();
     expect($$("[data-menu-formulario]")).toHaveLength(4); // tabela + cartões do celular
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Arquivar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Arquivar"]); // o Excluir fica à vista na linha
     await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
     expect(somenteLeitura()).toEqual([]);
     expect($$("[data-formulario] [data-abrir-formulario]").map((b) => b.getAttribute("aria-label"))).toEqual(["Editar Checklist de instalação", "Editar Vistoria de entrega"]);
