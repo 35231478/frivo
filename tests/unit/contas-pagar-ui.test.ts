@@ -240,7 +240,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect($("button", c2)).not.toBeNull(); // o ⋮
   });
 
-  it("⋮ único (o mesmo menu de Contas a Receber): o que o status permite; quitada não paga nem edita", async () => {
+  it("⋮ único (o mesmo menu de Contas a Receber): o que o status permite; quitada não paga nem cancela", async () => {
     await montarTela({ contas: [base, { ...base, id: "cp3", numero: "CP-2026-0103", status: "PAGO_TOTAL", valorPago: 1200, saldoRestante: 0 }] });
     const itens = async (id: string) => {
       await clicar($(`[data-linha-conta=${id}] [data-acao=menu]`));
@@ -253,16 +253,17 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
     // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
     expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar"]);
-    // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
+    // Quitada: não paga, mas edita (categoria, competência e centro de custo mudam sem estorno). "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
-    // CE-06: na quitada, Editar e Cancelar ficam desligados, com o motivo
+    expect(await itens("cp3")).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar"]);
+    // CE-06: na quitada, o Cancelar fica desligado, com o motivo; o Editar abre
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]"));
-    for (const id of ["editar", "cancelar"]) expect($(`[data-menu-acoes] [data-item=${id}]`)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
+    expect($("[data-menu-acoes] [data-item=cancelar]")!.getAttribute("title")).toMatch(/[Ee]storn/);
+    expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("aria-disabled")).not.toBe("true");
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]")); // fecha
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
