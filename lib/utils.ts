@@ -426,7 +426,7 @@ export const LABELS_RESPONSAVEL_PRAZO: Record<string, string> = {
 export const LABELS_CANAL_NOTIFICACAO: Record<string, string> = {
   WHATSAPP: "WhatsApp",
   EMAIL: "E-mail",
-  SISTEMA: "Sistema",
+  SISTEMA: "Sem aviso",
 };
 
 export const LABELS_STATUS_OS_PRAZO: Record<string, string> = {
