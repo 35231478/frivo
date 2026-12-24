@@ -201,7 +201,7 @@ describe("PMOC: o where da lista (o mesmo da busca)", () => {
 
 describe("PMOC: a ordenação da lista é lista branca", () => {
   it("as colunas ordenáveis são as da tabela, e o padrão é inativo no fim + vence primeiro", () => {
-    expect(Object.keys(ORDEM_PMOC).sort()).toEqual(["cliente", "equipamentos", "local", "nome", "validade"]);
+    expect(Object.keys(ORDEM_PMOC).sort()).toEqual(["cliente", "equipamentos", "inicio", "local", "nome", "validade"]);
     expect(ORDEM_PADRAO_PMOC).toEqual([{ ativo: "desc" }, { dataExpiracao: "asc" }]);
   });
 

@@ -1,24 +1,30 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Pencil, MapPin } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
-import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
+import { contarCobertos, dataBR, dataISO, hojeISO, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
-import { configPmoc } from "@/lib/pmoc-documento-server";
+import { configPmoc, destinosDosClientes } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
 import { textoPercentual } from "@/lib/pmoc-cumprimento";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
-import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import {
   ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
 } from "@/components/listagem/lista-url";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { AcoesLinhaPmoc } from "@/components/pmoc/acoes-linha-pmoc";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { StatusPill } from "@/components/ui/status-pill";
+import { configArt } from "@/lib/arts/art-server";
+import { diasAvisoLaudo, laudosAtuaisDosLocais } from "@/lib/pmoc-laudos-server";
+import { artDoPlano, laudoDoPlano, localizacaoDoPlano, situacaoDoMesDoPlano, type TomDaColuna } from "@/lib/pmoc-lista";
+import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 
@@ -26,6 +32,9 @@ export const metadata: Metadata = { title: "PMOC" };
 
 /** Princípio 7: a base legal sai do corpo da tela e vira o ⓘ do título. */
 const AJUDA = "Plano de Manutenção, Operação e Controle dos sistemas de climatização, exigido pela Lei 13.589/2018. Cada plano reúne o local, os equipamentos cobertos, o cronograma e o responsável técnico, e gera o documento para o cliente.";
+
+/** A cor do texto da ART e do laudo no cartão e na tabela (o número da ART em dia fica neutro) */
+const TEXTO_DO_TOM: Record<TomDaColuna, string> = { ok: "", previsto: "", atencao: "text-atencao-texto font-medium", atrasado: "text-atrasado-texto font-medium" };
 
 export default async function PmocListaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -48,29 +57,39 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const pmocs = await prisma.pmoc.findMany({
     where,
     select: {
-      id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true,
+      id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true, unidadeId: true,
+      rtNome: true, rtCrea: true, artNumero: true, contratoId: true,
+      art: { select: { tipo: true, termino: true, encerradaEm: true, itens: { select: { unidadeId: true, contratoId: true, termino: true, encerradoEm: true } } } },
       contrato: { select: { status: true } }, // D4: pausado ou encerrado pelo contrato
-      cliente: { select: { nome: true, nomeFantasia: true } },
-      unidade: { select: { nome: true, cidade: true, estado: true } },
+      cliente: { select: { nome: true, nomeFantasia: true, logo: true } },
+      unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
     },
     orderBy, skip, take,
   });
+  const agora = new Date();
   // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
-  const numeros = await numerosDosPlanos(pmocs);
-  const cumprido = (p: (typeof pmocs)[number]) => textoPercentual(numeros.get(p.id)?.percentual ?? null);
-  const atrasadas = (p: (typeof pmocs)[number]) => numeros.get(p.id)?.osAtrasadas ?? 0;
-  // A coluna conta só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
-  const cobertos = (p: (typeof pmocs)[number]) => contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId);
-
-  const local = (u: { nome: string; cidade: string | null; estado: string | null }) => [u.nome, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
-  // Como no Field, só o Editar na linha: Criar cópia e Inativar ficam no "Mais" do PMOC aberto (pmoc-editor)
-  const acoes = (p: (typeof pmocs)[number]) => (
-    <div className={cn("flex items-center justify-end", ENTRE_ALVOS)}>
-      <Link prefetch={false} href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
-        className={cn(ALVO_TOQUE, "p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt")}><Pencil className="w-4 h-4" aria-hidden /></Link>
-    </div>
-  );
+  const [numeros, laudos, destinos, cfgArt, avisoLaudo] = await Promise.all([
+    numerosDosPlanos(pmocs), laudosAtuaisDosLocais(empresaId, pmocs.map((p) => p.unidadeId)),
+    podeEditar ? destinosDosClientes(pmocs.map((p) => p.clienteId), empresaId) : null, configArt(empresaId), diasAvisoLaudo(empresaId),
+  ]);
+  const mes = hojeISO(agora).slice(0, 7);
+  const linhas = pmocs.map((p) => {
+    const n = numeros.get(p.id);
+    return {
+      p, cumprido: textoPercentual(n?.percentual ?? null), devidas: n?.devidas ?? 0, atrasadas: n?.osAtrasadas ?? 0,
+      // Só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
+      cobertos: contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId),
+      local: localizacaoDoPlano(p.unidade), doMes: situacaoDoMesDoPlano(mes, n?.mes), rt: p.rtNome?.trim() || null,
+      art: artDoPlano(p, cfgArt.avisoDias, agora), laudo: laudoDoPlano(laudos.get(p.unidadeId), avisoLaudo, agora),
+      acoes: (
+        <AcoesLinhaPmoc destino={destinos?.get(p.clienteId) ?? null}
+          plano={{ id: p.id, nome: p.nome, status: p.status, ativo: p.ativo, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }} />
+      ),
+    };
+  });
+  const nomeInteiro = (c: { nome: string; nomeFantasia: string | null }) => (c.nomeFantasia && c.nomeFantasia !== c.nome ? `${c.nomeFantasia} · ${c.nome}` : c.nome);
+  const vazio = <span className={PLANILHA.apagado}>—</span>;
 
   return (
     <ListaUrl chave="pmoc" paramBusca="busca" qAtual={f.busca}>
@@ -94,68 +113,92 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
           </div>
         ) : (
         <>
-        {/* Celular: um cartão por plano */}
+        {/* Celular: um cartão por plano (docs/padrao-celular.md); o toque em qualquer ponto dele abre o plano */}
+        <LugarBarraCartoes tela="pmoc" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
-          {pmocs.map((p) => (
-            <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
-              <div className="flex items-start justify-between gap-2">
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <Link prefetch={false} href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
-                  {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
-                </span>
-                <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
-              </div>
-              <p className="text-sm text-ink-muted">{nomeExibido(p.cliente)}</p>
-              <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {local(p.unidade)}</p>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-ink-subtle">
-                  Validade {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)} · {cobertos(p)} {cobertos(p) === 1 ? "equipamento" : "equipamentos"}
-                </span>
-                {acoes(p)}
-              </div>
-              {numeros.get(p.id)?.devidas ? (
-                <p className="text-xs text-ink-muted" data-cumprimento-card>
-                  Cumprido {cumprido(p)}
-                  {atrasadas(p) > 0 && <span className="text-atrasado-texto font-semibold"> · {atrasadas(p) === 1 ? "1 OS atrasada" : `${atrasadas(p)} OS atrasadas`}</span>}
+          {linhas.map(({ p, ...l }) => (
+            <li key={p.id} data-pmoc-card={p.id} className={cn("relative flex items-start gap-2 pl-4 pr-2 py-3", !p.ativo && "opacity-60")}>
+              <div className="min-w-0 flex-1 space-y-1">
+                <Link prefetch={false} href={`/pmoc/${p.id}`} className="block font-semibold text-ink break-words after:absolute after:inset-0">{p.nome}</Link>
+                <p className="text-sm text-ink-muted break-words">{nomeExibido(p.cliente)}</p>
+                <p className="text-xs text-ink-muted break-words">{l.local}</p>
+                <p className="text-xs text-ink-muted tabular-nums">
+                  {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)} · {l.cobertos} {l.cobertos === 1 ? "equipamento" : "equipamentos"}
                 </p>
-              ) : null}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
+                  {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                  {l.doMes && <StatusPill tom={l.doMes.tom} tamanho="sm" data-mes-card={l.doMes.situacao}>{tituloCompetencia(mes).split(" ")[0]}: {l.doMes.texto.toLowerCase()}</StatusPill>}
+                </div>
+                {l.devidas > 0 && (
+                  <p className="text-xs text-ink-muted" data-cumprimento-card>
+                    Cumprido {l.cumprido}
+                    {l.atrasadas > 0 && <span className="text-atrasado-texto font-semibold"> · {l.atrasadas === 1 ? "1 OS atrasada" : `${l.atrasadas} OS atrasadas`}</span>}
+                  </p>
+                )}
+                <p className="flex flex-wrap gap-x-3 text-xs text-ink-muted" data-documentos-card>
+                  <span>{l.rt ? `RT ${l.rt}` : "Sem RT"}</span>
+                  <span className={l.art ? TEXTO_DO_TOM[l.art.tom] : undefined}>{l.art ? `ART ${[l.art.texto, l.art.aviso].filter(Boolean).join(" ")}` : "Sem ART"}</span>
+                  <span className={l.laudo ? TEXTO_DO_TOM[l.laudo.tom] : undefined}>{l.laudo ? `Laudo ${l.laudo.texto.toLowerCase()}` : "Sem laudo"}</span>
+                </p>
+              </div>
+              <div className="relative z-[1]">{l.acoes}</div>
             </li>
           ))}
         </ul>
         <TabelaProUrl
-          tela="pmoc" padrao="validade" atributos={{ "data-tabela-pmoc": true }}
+          tela="pmoc" padrao="validade" larguraReal atributos={{ "data-tabela-pmoc": true }}
           barra={<span>{total === 1 ? "1 PMOC" : `${total} PMOC`}</span>}
           colunas={[
-            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
-            { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 160, classe: "truncate" },
-            { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate", oculta: true }, // B-2: dá lugar ao Cumprido e às OS atrasadas (volta em "Colunas")
-            { id: "equipamentos", titulo: "Equip.", largura: 84, alinhar: "centro", ordenar: "equipamentos" }, // B-2: título curto para caberem o Cumprido e as OS atrasadas em 1366 px
-            { id: "status", titulo: "Status", largura: 150 },
+            // As do Field, na ordem dele; depois as nossas. O que não cabe rola para o lado, com o nome e as ações presos
+            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, largura: 260, cresce: true },
+            { id: "cliente", titulo: "Cliente", ordenar: "cliente", largura: 190 },
+            { id: "local", titulo: "Localização", ordenar: "local", largura: 210, classe: "truncate" },
+            { id: "status", titulo: "Situação", largura: 108 },
+            { id: "inicio", titulo: "Data de início", largura: 112, ordenar: "inicio" },
+            { id: "validade", titulo: "Data de término", largura: 116, ordenar: "validade" },
+            { id: "mes", titulo: "Mês atual", dica: "As manutenções previstas para este mês", largura: 124 },
+            { id: "atrasadas", titulo: "OS atrasadas", largura: 92, alinhar: "centro" },
             { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
-            { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
-            { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },
-            { id: "acoes", titulo: "Editar", fixa: true, semTitulo: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
+            { id: "equipamentos", titulo: "Equip.", dica: "Equipamentos cobertos", largura: 84, alinhar: "centro", ordenar: "equipamentos" },
+            { id: "rt", titulo: "RT", dica: "Responsável técnico", largura: 160, classe: "truncate" },
+            { id: "art", titulo: "ART", largura: 210, classe: "truncate" },
+            { id: "laudo", titulo: "Laudo", dica: "Laudo da qualidade do ar do local", largura: 124 },
+            { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 64, alinhar: "direita", classe: "py-0.5" },
           ]}
-          linhas={pmocs.map((p) => ({
+          linhas={linhas.map(({ p, ...l }) => ({
             id: p.id, atributos: { "data-pmoc-id": p.id }, classe: p.ativo ? undefined : "opacity-60", href: `/pmoc/${p.id}`,
-            titulos: { cliente: p.cliente.nomeFantasia ? `${p.cliente.nomeFantasia} · ${p.cliente.nome}` : p.cliente.nome, local: local(p.unidade) },
+            titulos: {
+              nome: p.nome, cliente: nomeInteiro(p.cliente), local: l.local, mes: l.doMes?.titulo,
+              rt: [l.rt, p.rtCrea?.trim()].filter(Boolean).join(" · ") || undefined, art: l.art?.titulo, laudo: l.laudo?.titulo,
+            },
             celulas: {
               nome: (
                 <span className="flex items-center gap-2 min-w-0">
                   <Link prefetch={false} href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
-                  {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                  {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
               ),
-              cliente: <span className={PLANILHA.apagado}>{nomeExibido(p.cliente)}</span>,
-              local: <span className={PLANILHA.apagado}>{local(p.unidade)}</span>,
-              equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{cobertos(p)}</span>,
+              cliente: (
+                <span className="flex items-center gap-2 min-w-0">
+                  <AvatarCliente nome={nomeExibido(p.cliente)} logoUrl={p.cliente.logo} size={22} title={nomeInteiro(p.cliente)} />
+                  <span className={cn(PLANILHA.apagado, "truncate")}>{nomeExibido(p.cliente)}</span>
+                </span>
+              ),
+              local: <span className={PLANILHA.apagado}>{l.local}</span>,
               status: <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />,
-              cumprido: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-cumprido>{cumprido(p)}</span>,
-              atrasadas: atrasadas(p) > 0
-                ? <span className="tabular-nums font-semibold text-atrasado-texto" data-os-atrasadas>{atrasadas(p)}</span>
+              inicio: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataInicio)}</span>,
+              validade: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataExpiracao)}</span>,
+              mes: l.doMes ? <StatusPill tom={l.doMes.tom} tamanho="sm" data-mes-do-plano={l.doMes.situacao}>{l.doMes.texto}</StatusPill> : vazio,
+              atrasadas: l.atrasadas > 0
+                ? <span className="tabular-nums font-semibold text-atrasado-texto" data-os-atrasadas>{l.atrasadas}</span>
                 : <span className={cn(PLANILHA.apagado, "tabular-nums")} data-os-atrasadas>0</span>,
-              validade: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}</span>,
-              acoes: acoes(p),
+              cumprido: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-cumprido>{l.cumprido}</span>,
+              equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{l.cobertos}</span>,
+              rt: l.rt ? <span className={PLANILHA.apagado}>{l.rt}</span> : vazio,
+              art: l.art ? <span className={cn(PLANILHA.apagado, "tabular-nums", TEXTO_DO_TOM[l.art.tom])} data-art-do-plano={l.art.tom}>{[l.art.texto, l.art.aviso].filter(Boolean).join(" · ")}</span> : vazio,
+              laudo: l.laudo ? <StatusPill tom={l.laudo.tom} tamanho="sm" data-laudo-do-plano={l.laudo.texto}>{l.laudo.texto}</StatusPill> : vazio,
+              acoes: l.acoes,
             },
           }))}
         />

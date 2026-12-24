@@ -18,11 +18,11 @@ describe("auditoria Field, lote 5", () => {
     expect(f).toContain("filtros={<>{botaoOtimizador}<BotaoFiltros");
   });
 
-  it("PMOC: só o Editar na linha (Criar cópia e Inativar no Mais do PMOC aberto), 25 por página e o rodapé do Field", () => {
+  // 23/12, com o print da lista do Field: a linha tem o menu de ações dele (antes, só o Editar)
+  it("PMOC: o menu de ações na linha, 25 por página e o rodapé do Field", () => {
     const p = ler("app/(dashboard)/pmoc/page.tsx");
-    expect(p).not.toContain("<PmocCopiarBotao");
-    expect(p).not.toContain("<InativarRegistro");
-    expect(p).toContain('{ id: "acoes", titulo: "Editar", fixa: true, semTitulo: true, largura: 52');
+    expect(p).toContain("<AcoesLinhaPmoc");
+    expect(p).toContain('{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 64');
     expect(p).toContain("lerPaginacao(sp, TAMANHO_OPERACIONAL)");
     expect(p).toContain('estilo="field" padrao={TAMANHO_OPERACIONAL}');
     const editor = ler("components/pmoc/pmoc-editor.tsx");

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { carregarOs } from "@/lib/pmoc-cronograma-server";
 import type { ExecucaoExistente } from "@/lib/pmoc-cronograma";
-import { cumprimentoDoPlano } from "@/lib/pmoc-cumprimento";
+import { cumprimentoDoPlano, type ContagemCumprimento } from "@/lib/pmoc-cumprimento";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -18,6 +18,8 @@ export interface NumerosDoPlano {
   osAtrasadas: number;
   /** Manutenções devidas (o "de quantas" do percentual) */
   devidas: number;
+  /** As manutenções do mês corrente (null = o plano não tem nenhuma neste mês) */
+  mes: ContagemCumprimento | null;
 }
 
 /** As execuções (com a OS) de cada plano */
@@ -46,7 +48,7 @@ export async function numerosDosPlanos(
   const hoje = hojeISO(agora);
   return new Map(pmocs.map((p) => {
     const c = cumprimentoDoPlano(porPlano.get(p.id) ?? [], { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje);
-    return [p.id, { percentual: c.total.percentual, osAtrasadas: c.osAtrasadas.length, devidas: c.total.devidas }];
+    return [p.id, { percentual: c.total.percentual, osAtrasadas: c.osAtrasadas.length, devidas: c.total.devidas, mes: c.porMes.get(hoje.slice(0, 7)) ?? null }];
   }));
 }
 
