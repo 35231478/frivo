@@ -216,8 +216,8 @@ function CompararVersoes({ base, versoes, inicial, onFechar }: { base: string; v
             )}
             <dl className="rounded-xl border border-surface-border px-3 py-2 text-sm" data-resumo-comparado>
               {[...dados.resumo, { rotulo: "Total", de: dados.totalDe, para: dados.totalPara }].map((r) => (
-                <div key={r.rotulo} className={cn("grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 py-1 tabular-nums md:grid-cols-[minmax(0,1fr)_9rem_9rem]", r.rotulo === "Total" && "border-t border-surface-border font-semibold")} data-resumo={r.rotulo}>
-                  <dt className="text-ink">{r.rotulo}</dt>
+                <div key={r.rotulo} className={cn("grid grid-cols-2 gap-x-4 py-1.5 tabular-nums md:grid-cols-[minmax(0,1fr)_9rem_9rem] md:py-1", r.rotulo === "Total" && "border-t border-surface-border font-semibold")} data-resumo={r.rotulo}>
+                  <dt className="col-span-2 text-ink [overflow-wrap:anywhere] md:col-span-1">{r.rotulo}</dt>
                   <dd className="text-right text-ink-muted">{formatarMoeda(r.de)}</dd>
                   <dd className={cn("text-right", r.de !== r.para ? "font-semibold text-ink" : "text-ink-muted")}>{formatarMoeda(r.para)}</dd>
                 </div>
