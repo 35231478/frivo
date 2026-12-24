@@ -19,7 +19,7 @@ import { painelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import { painelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server";
 import { painelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { painelPrazos } from "@/lib/relatorios-operacional/prazos-server";
-import { painelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
+import { painelVeiculosDaTela } from "@/lib/relatorios-operacional/veiculos-server";
 import { nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { nomesDaListaAberta, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
@@ -68,7 +68,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
                 : aba === "orcamentos" ? painelOrcamentos(ctx).then((painel) => ({ tipo: "orcamentos" as const, painel }))
                   : aba === "ordens" ? painelOrdens(ctx).then((painel) => ({ tipo: "ordens" as const, painel }))
                     : aba === "prazos" ? prazos(ctx, sp)
-                      : aba === "veiculos" ? painelVeiculos(ctx).then((painel) => ({ tipo: "veiculos" as const, painel }))
+                      : aba === "veiculos" ? painelVeiculosDaTela(ctx, acesso.abas.includes("despesas")).then((painel) => ({ tipo: "veiculos" as const, painel }))
                         : aba === "despesas" ? painelDespesasDaTela(ctx, acesso.abas.includes("orcamentos")).then((painel) => ({ tipo: "despesas" as const, painel }))
                           : aba === "climatizacao" ? painelClimatizacao(ctx, acesso.pmoc).then((painel) => ({ tipo: "climatizacao" as const, painel }))
                       : painelAtividades(ctx).then((painel) => ({ tipo: "atividades" as const, painel })),

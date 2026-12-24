@@ -15,7 +15,7 @@ import { painelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import { painelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server";
 import { painelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { painelPrazos } from "@/lib/relatorios-operacional/prazos-server";
-import { painelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
+import { painelVeiculosDaTela } from "@/lib/relatorios-operacional/veiculos-server";
 import { filtrosPorExtenso, nomesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { nomesDaListaAberta, relatorioTabela, secaoRespostas, secoesAtividades, secoesAvaliacoes, secoesClimatizacao, secoesColaboradores, secoesDespesas, secoesFormularios, secoesLista, secoesMapa, secoesOrcamentos, secoesOrdens, secoesPontuacao, secoesPrazos, secoesVeiculos, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   else if (aba === "orcamentos") secoes = secoesOrcamentos(await painelOrcamentos(ctx));
   else if (aba === "ordens") secoes = secoesOrdens(await painelOrdens(ctx));
   else if (aba === "prazos") secoes = secoesPrazos(await painelPrazos(ctx));
-  else if (aba === "veiculos") secoes = secoesVeiculos(await painelVeiculos(ctx));
+  else if (aba === "veiculos") secoes = secoesVeiculos(await painelVeiculosDaTela(ctx, acesso.abas.includes("despesas")));
   else if (aba === "despesas") secoes = secoesDespesas(await painelDespesasDaTela(ctx, acesso.abas.includes("orcamentos")));
   else if (aba === "climatizacao") secoes = secoesClimatizacao(await painelClimatizacao(ctx, acesso.pmoc));
   else secoes = secoesAtividades(await painelAtividades(ctx));

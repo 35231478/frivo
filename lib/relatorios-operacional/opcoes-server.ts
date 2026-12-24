@@ -5,6 +5,7 @@ import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { COM_LOCAL, filtrosDaAba, SEM_LOCAL, SEM_TIPO, VARIOS_TIPOS, type AbaRelatorio, type ParamFiltro, type RecorteLista } from "./abas";
 import { whereOsDoColaborador, type ContextoRelatorio } from "./contexto";
+import { ROTULO_CUSTO_VEICULO, ROTULO_SEM_VEICULO, SEM_VEICULO, type GrupoCustoVeiculo } from "./custo-veiculo";
 import { TIPOS_DE_DESPESA } from "./despesas-server";
 import { nomesDaLista } from "./formularios-server";
 
@@ -76,7 +77,7 @@ export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista |
     cliente: cliente ? cliente.nomeFantasia || cliente.nome : null, colaborador: tecnico(f.tecnicoId), tipo: tipo(f.tipoOsId), listaColab: tecnico(r?.colab), listaTipo: tipo(r?.tipo), ...daLista,
     local: r?.local === COM_LOCAL ? "No mapa" : r?.local === SEM_LOCAL ? "Sem endereço no mapa" : unidade ? `${unidade.cliente.nomeFantasia || unidade.cliente.nome} (${unidade.nome})` : null,
     vendedor: vendedor?.nome ?? null, contrato: contrato?.numero ?? null,
-    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), listaVeiculo: placa(r?.veiculo), listaCategoria: categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
+    veiculo: placa(f.veiculoId), categoria: categoria(f.categoria), listaVeiculo: r?.veiculo === SEM_VEICULO ? ROTULO_SEM_VEICULO : placa(r?.veiculo), listaCategoria: r?.lista === "vei-custos" ? ROTULO_CUSTO_VEICULO[r.cat as GrupoCustoVeiculo] ?? null : categoria(r?.cat), listaEquipamento: equipamento ? rotuloDoEquipamento(equipamento) : null,
   };
 }
 

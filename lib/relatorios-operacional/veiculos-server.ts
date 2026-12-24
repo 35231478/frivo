@@ -15,6 +15,7 @@ import { hodometrosDoPeriodo } from "@/lib/veiculos/hodometro-server";
 import type { ListaVeiculo, RecorteLista } from "./abas";
 import { whereColaborador } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
+import { painelCustos, type PainelCustos } from "./veiculos-custo-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 
 export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number;
@@ -30,6 +31,8 @@ export interface PainelVeiculos {
   serie: SerieGrafico;
   /** Os usados no período, do mais para o menos usado */
   veiculos: LinhaVeiculoRelatorio[];
+  /** O custo por veículo, para quem vê o Financeiro; null = sem acesso, ou com o filtro Colaborador */
+  custos?: PainelCustos | null;
 }
 
 interface Uso { id: string; veiculoId: string; dia: string; trajetos: [number, number][] }
@@ -106,7 +109,7 @@ async function lerFrota(ctx: ContextoRelatorio, usos: readonly Uso[]): Promise<L
 }
 
 /** Cada veículo está em um cartão só: usado no período ou, sem uso, em manutenção ou parado */
-const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos">, (v: LinhaVeiculoRelatorio) => boolean> = {
+const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos" | "vei-custos">, (v: LinhaVeiculoRelatorio) => boolean> = {
   "vei-uso": (v) => v.usado, "vei-parados": (v) => !v.usado && v.status !== "MANUTENCAO", "vei-manutencao": (v) => !v.usado && v.status === "MANUTENCAO", "vei-todos": () => true,
 };
 
@@ -121,6 +124,14 @@ export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeic
     serie: serieDoPeriodo(ctx.filtros.periodo.dias, usos.map((u) => u.dia), (is) => is.length),
     veiculos: frota.filter((v) => v.usado).sort((a, b) => b.dias - a.dias || b.horas - a.horas || a.placa.localeCompare(b.placa)),
   };
+}
+
+/** A aba, com o custo por veículo para quem vê o Financeiro */
+export async function painelVeiculosDaTela(ctx: ContextoRelatorio, veCustos: boolean): Promise<PainelVeiculos> {
+  const [painel, custos] = await Promise.all([
+    painelVeiculos(ctx), veCustos ? hodometrosDoPeriodo(ctx.empresaId, ctx.filtros.periodo.dias, ctx.filtros.veiculoId).then((h) => painelCustos(ctx, h?.rodados ?? null)) : null,
+  ]);
+  return { ...painel, custos };
 }
 
 /* ───────── as listas ───────── */

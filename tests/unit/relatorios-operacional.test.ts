@@ -80,7 +80,14 @@ vi.mock("@/lib/relatorios-operacional/ordens-server", () => ({
 
 vi.mock("@/lib/relatorios-operacional/veiculos-server", async (orig) => ({
   ...(await orig<object>()),
-  painelVeiculos: vi.fn(async () => ({
+  painelVeiculosDaTela: vi.fn(async (_c: unknown, veCustos: boolean) => ({
+    custos: veCustos ? {
+      veiculos: [
+        { id: "v1", placa: "FIC0A01", modelo: "Furgão fictício", grupos: { combustivel: 200, pedagio: 0, manutencao: 50, documentos: 0 }, total: 250, km: 500, porKm: 0.5 },
+        { id: null, placa: "Sem veículo", modelo: "", grupos: { combustivel: 0, pedagio: 12.5, manutencao: 0, documentos: 0 }, total: 12.5, km: null, porKm: null },
+      ],
+      grupos: { combustivel: 200, pedagio: 12.5, manutencao: 50, documentos: 0 }, total: 262.5, aprovar: { quantas: 1, valor: 71.4 }, semConta: { quantas: 0, valor: 0 },
+    } : null,
     emUso: 1, parados: 2, manutencao: 1, total: 4, usos: 3, horas: 110 + 20 / 60, serie: SERIE(1, 0),
     veiculos: [{ id: "v1", placa: "FIC0A01", modelo: "Furgão fictício", status: "ATIVO", usado: true, dias: 3, horas: 110 + 20 / 60 }],
   })),
@@ -355,6 +362,15 @@ describe("Relatórios: Veículos, Despesas e Climatização", () => {
     expect(daLista(html, "vei-usos").filter((l) => l.veiculo).every((l) => l.veiculo === "v1")).toBe(true);
     expect(texto(html)).toContain("110h 20min");
     expect(texto(html)).toContain("Veículo: FIC0A01");
+  });
+
+  it("Veículos: o custo por veículo abre os lançamentos de cada número e diz o que ficou fora", async () => {
+    const html = await pagina("aba=veiculos&periodo=30d");
+    const abertas = daLista(html, "vei-custos").map((l) => [l.veiculo ?? "", l.cat ?? ""].join("|"));
+    expect(new Set(abertas)).toEqual(new Set(["v1|combustivel", "v1|manutencao", "v1|", "sem|pedagio", "sem|", "|combustivel", "|pedagio", "|manutencao", "|"]));
+    expect(daLista(html, "vei-custos").every((l) => l.periodo === "30d")).toBe(true);
+    expect(texto(html)).toMatch(/R\$\s?0,50 por km/);
+    expect(texto(html)).toMatch(/Fora da soma: R\$\s?71,40 em despesas de campo por aprovar\./);
   });
 
   it("Despesas: os totais em reais, o tipo e o colaborador abrem a lista", async () => {
