@@ -138,7 +138,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
     <div className="space-y-2" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
+        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
         maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
         larguraBusca="sm:w-44 xl:w-48"
         maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
