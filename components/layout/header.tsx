@@ -51,6 +51,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Início",
   localizacoes: "Localizações",
   "atividades-do-dia": "Atividades do dia",
+  solicitacoes: "Solicitações",
   recentes: "Acessados recentemente",
   viagens: "Histórico de viagens",
   admin: "Administração",

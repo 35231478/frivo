@@ -253,6 +253,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Proposta | `app/(impressao)/licitacoes/[id]/proposta/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Reajustes a aplicar · Reajustes | `components/contratos/reajustes-view.tsx` | sim: “Nenhum reajuste para decidir.” | sem pesquisa | página | página |
 | Reajustes a aplicar · Reajustes aplicados | `components/contratos/reajustes-aplicados.tsx` | não se aplica: o bloco só aparece com reajuste aplicado | sem pesquisa | página | página |
+| Solicitações · solicitacoes | `components/solicitacoes/solicitacoes-client.tsx` | sim: “Nenhuma solicitação selecionada” | sim | página | página |
 | Tabela de preço · Contratos | `components/cadastros/editores/contratos-da-tabela.tsx` | sim: “Nenhum contrato ativo para adicionar.” | sim | página | sim |
 | Várias telas · Documento da medição | `components/medicao/medicao-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documento da proposta | `components/orcamento/proposta-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
