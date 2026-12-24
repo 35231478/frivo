@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoOsMarcadas } from "@/components/veiculos/aviso-os-marcadas";
@@ -529,6 +530,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           })}
         </nav>
 
+        {/* Veículo quebrou: fora do fieldset, porque quem só vê o veículo também pode trocar o das visitas */}
+        {isEditing && veiculoId && aba === "identificacao" && pode("ordens", "editar") && (
+          <div className="px-5 sm:px-6 lg:px-8 pt-5 -mb-4">
+            <VisitasDoVeiculo veiculoId={veiculoId} status={initialData?.status ?? "ATIVO"} podeMudarStatus={!somenteLeitura && form.status === "ATIVO"} onManutencao={() => upd("status", "MANUTENCAO")} onTrocou={() => router.refresh()} />
+          </div>
+        )}
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
@@ -552,7 +559,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   </Select>
                 </FormField>
               </FormGrid>
-              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} />}
+              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} passaJunto={pode("ordens", "editar")} />}
               {/* "Inativo" no seletor faz o mesmo que o botão Inativar: impacto, bloqueio e motivo */}
               {isEditing && <AvisoInativacaoStatus url={`/api/veiculos/${veiculoId}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
               <FormGrid cols={3}>

@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { cn } from "@/lib/utils";
+import { seguirParaOProximo } from "@/components/ui/proximo-campo";
 import { filtrarCodigos, type OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
  */
 export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disabled, semResultado = "Nenhum código encontrado: o digitado vale como está." }: Props) {
   const listaId = useId();
+  const caixaRef = useRef<HTMLDivElement>(null);
   const [aberto, setAberto] = useState(false);
   const [ativo, setAtivo] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +49,7 @@ export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disab
     } else if (e.key === "Enter" && aberto && filtradas[ativo]) {
       e.preventDefault();
       escolher(filtradas[ativo]);
+      seguirParaOProximo(caixaRef.current);
     } else if (e.key === "Escape" && aberto) {
       // Fecha só a lista (sem isso o Esc chega na gaveta e fecha o formulário inteiro)
       e.preventDefault();
@@ -57,7 +60,7 @@ export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disab
 
   let grupoAnterior: string | undefined;
   return (
-    <div className="relative">
+    <div className="relative" ref={caixaRef}>
       <Input
         ref={inputRef} id={id} value={value} disabled={disabled} placeholder={placeholder} autoComplete="off"
         role="combobox" aria-expanded={aberto} aria-controls={listaId} aria-autocomplete="list"

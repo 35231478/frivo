@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
 import { temModulo } from "@/lib/modulos/servidor";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
+import { recuperacaoNaoSaiu } from "@/lib/acesso/recuperacao";
 import { limparTentativas } from "@/lib/acesso/limite";
 import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
@@ -162,7 +163,10 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
       referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
     }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
     if (r.ok) enviados++;
-    else console.warn(`[portal] link de nova senha não enviado (contato ${c.id}): ${r.erro}`);
+    else {
+      console.warn(`[portal] link de nova senha não enviado (contato ${c.id}): ${r.erro}`);
+      await recuperacaoNaoSaiu(c.empresaId, c.nome, r.erro, "nova senha do portal do cliente");
+    }
   }
   return enviados;
 }

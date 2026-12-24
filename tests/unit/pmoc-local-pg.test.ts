@@ -79,6 +79,13 @@ describe.skipIf(!URL_PG)("PMOC: o documento de um local (PostgreSQL real)", () =
     contato(["u2"]);
     expect(tags((await pdf(P, "local=u2")).texto)).toEqual(["AC-2"]);
     expect([(await pdf(P, "local=u1")).status, (await pdf(P, "local=u3")).status, (await pdf(R, "mes=2026-10&local=u1")).status, (await pdf(R, "mes=2026-10&local=u2")).status]).toEqual([404, 404, 404, 404]);
+    // O Usuário do local em que o plano está gravado recebe o registro do mês só do local dele, mesmo sem pedir
+    contato(["u1"]); const mes = (await pdf(R, "mes=2026-10")).texto;
+    expect(["OS-101", "OS-102"].map((x) => mes.includes(x))).toEqual([true, false]);
+    // O documento também: sem pedir local, vem só o dele; quem responde pelos dois recebe o plano inteiro
+    expect(tags((await pdf(P, "")).texto)).toEqual(["AC-1"]);
+    contato(["u2"]); expect(tags((await pdf(P, "")).texto)).toEqual(["AC-2"]);
+    contato(["u1", "u2"]); expect(tags((await pdf(P, "")).texto)).toEqual(["AC-1", "AC-2"]);
     contato(null, "c2"); expect((await pdf(P, "local=u2")).status).toBe(404);
   });
   it("a tela de Documentos filtrada por local: só o plano que cobre o local, com as visitas dele", async () => {
@@ -89,6 +96,11 @@ describe.skipIf(!URL_PG)("PMOC: o documento de um local (PostgreSQL real)", () =
     expect(await ler("u2")).toEqual([["p1", "u2*", "OS-102", false]]);
     expect(await ler("u3")).toEqual([]);
     expect(await ler("u2", ["u2"])).toEqual([["p1", "u2*", "", true]]);
+    // As visitas dos outros locais não aparecem para o Usuário do local do plano; quem responde por dois vê os dois
+    expect(await ler(undefined, ["u1"])).toEqual([["p1", "u1*", "OS-101", false]]);
+    await prisma.equipamento.update({ where: { id: "q3" }, data: { pmocs: { create: { pmocId: "p1" } } } });
+    expect(await ler(undefined, ["u2", "u3"])).toEqual([["p1", "u2*,u3*", "", true]]);
+    await prisma.pmocEquipamento.deleteMany({ where: { equipamentoId: "q3" } });
     // A ART anexada vai no fim do documento: o cartão do Usuário de local não diz que falta o arquivo
     const art = async () => (await planosDoPortal("e1", "c1", { verOS: true, locais: ["u2"], comDocumentoDeOutroLocal: true }, AGORA)).map((p) => [p.temArt, p.artNoDocumento]);
     expect(await art()).toEqual([[false, false]]);

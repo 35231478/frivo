@@ -9,7 +9,9 @@
  * - a NFS-e sai pela emissão de sempre (medição trancada; nota viva não deixa sair outra);
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
@@ -62,7 +64,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       medicaoId = ja.id;
     } else {
       if (ct.status !== "ATIVO" || !ct.faturamentoAutomatico) {
-        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? `O contrato não está ativo (${ct.status}).` : "O faturamento automático foi desligado no contrato.");
+        await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? "O contrato não está ativo. Reative o contrato para cobrar." : "O faturamento automático foi desligado no contrato.");
         return false;
       }
       // QA-32: a mensalidade já está numa conta lançada sem medição (recebida direto ou lançada à mão): não cobra de novo
@@ -122,7 +124,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       if (r === "pendencia") return false;
       if (!r) {
         const agora = await prisma.medicao.findUnique({ where: { id: m.id }, select: { status: true } });
-        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada (está como ${agora?.status ?? "apagada"}).`);
+        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada. Abra a fatura e confira a situação.`);
       }
       return true;
     }
@@ -272,7 +274,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
       if (boletoItauPodeTerSaido(e.message)) { await pendencia(ex, `O boleto não saiu (${c.numero}: ${e.message}) Depois, use "Tentar de novo".`); return false; }
       if (e instanceof BoletoRecusado) { recusados.push(`${c.numero}: ${e.message}`); continue; }
       if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
-      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }
+      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Já existe um boleto")) continue; // a tela emitiu no meio: não emite outro
       throw e;
     }
@@ -327,9 +329,9 @@ export async function avancarPelaMedicao(medicaoId: string, agora = new Date()) 
   return processarExecucao(ex.id, agora);
 }
 
-/** A rotina de faturamento de contratos só anda com os dois módulos ligados (a mesma regra da rodada do dia) */
+/** A rotina de faturamento de contratos só anda com a empresa em uso e os dois módulos ligados (a mesma regra da rodada do dia) */
 async function rotinaLigada(empresaId: string) {
-  return (await temModulo(empresaId, "financeiro")) && (await temModulo(empresaId, "contratos"));
+  return (await soEmUso([empresaId])).length > 0 && (await temModulo(empresaId, "financeiro")) && (await temModulo(empresaId, "contratos"));
 }
 
 /**
@@ -384,7 +386,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // não gera competência nem cobrança enquanto o módulo estiver off. Religando, ela volta a rodar
   // a partir dali, sem despejar de uma vez o que deixou de acontecer: `competenciaDevida` olha o
   // mês corrente, então não há retroativo acumulado esperando para explodir no primeiro dia.
-  const comFinanceiro = new Set(await empresasComModulo([...new Set(todos.map((c) => c.empresaId))], "financeiro"));
+  const comFinanceiro = new Set(await empresasComModulo(await soEmUso(todos.map((c) => c.empresaId), agora), "financeiro"));
   // Loja de Módulos: o faturamento é DO CONTRATO — com Contratos desligado a empresa também fica de fora (sem retroativo)
   const comContratos = new Set(await empresasComModulo([...comFinanceiro], "contratos"));
   const contratos = todos.filter((c) => comFinanceiro.has(c.empresaId) && comContratos.has(c.empresaId));
@@ -421,10 +423,10 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // A execução que já estava aberta ao desligar (aprovar, emitir nota, boleto, e-mail) também PAUSA:
   // fica onde está e segue do ponto em que parou quando os dois módulos voltarem.
   const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
-  const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(empresasAbertas, "financeiro"), "contratos"));
+  const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(empresasAbertas, agora), "financeiro"), "contratos"));
   const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
-  for (const e of abertas) {
+  for (const e of enquantoDerTempo(abertas)) {
     const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }

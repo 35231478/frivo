@@ -9,7 +9,7 @@ import type { DevolucaoDaNota } from "@/lib/compras/devolucao-nota-server";
 
 /** Devolver ao fornecedor, na nota lançada: o mesmo diálogo da compra sem NF */
 export function DevolverNota({ notaId, devolucao, contas, jaAberto = false }: {
-  notaId: string; devolucao: DevolucaoDaNota; contas: { status: string }[];
+  notaId: string; devolucao: DevolucaoDaNota; contas: { status: string; saldoRestante: number }[];
   /** Veio do Devolver da lista Compras (?devolver=1): o diálogo já abre */
   jaAberto?: boolean;
 }) {

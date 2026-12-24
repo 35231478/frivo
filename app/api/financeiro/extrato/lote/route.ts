@@ -8,13 +8,14 @@ import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido, separarPorLista } from "@/lib/financeiro/extrato-acoes";
 import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
 import { recusaFolha, recusaFolhaDoPagamento } from "@/lib/financeiro/sigilo-folha-server";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 /**
  * Ações em lote do extrato (POST /api/financeiro/extrato/lote, PR F5). A permissão é a do extrato (Fluxo de caixa);
  * as linhas de Contas a receber pedem também a de Contas a receber (sem ela, saem como ignoradas). O pedido é
  * validado uma vez, antes de tocar em qualquer registro. Devolve o que foi feito e o que ficou de fora, com o motivo.
  */
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine(diaQueExiste, "Data inválida");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine(diaQueExiste, "Data inválida. Confira o dia, o mês e o ano.");
 const schema = z.object({
   acao: z.enum(ACOES_LOTE_EXTRATO),
   linhas: z.array(z.string().min(3).max(50)).min(1, "Nenhum lançamento selecionado").max(MAX_LOTE, `No máximo ${MAX_LOTE} lançamentos por vez.`),
@@ -49,10 +50,7 @@ export async function POST(req: NextRequest) {
       acao: d.acao, linhas: d.linhas, data: d.data ?? null, contaBancariaId, motivo: d.motivo ?? null,
     });
     console.info(JSON.stringify({ evento: "acao_em_lote", quando: new Date().toISOString(), lista: "extrato", acao: d.acao, usuarioId: u.id, empresaId: u.empresaId, pedidas: d.linhas.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length }));
-    if (r.quitadas.length) {
-      const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-      for (const id of r.quitadas) await enviarConfirmacaoPagamento(id).catch(() => {});
-    }
+    await confirmarQuitadas(r.quitadas);
     return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas });
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });

@@ -6,7 +6,7 @@ import { corrigirDespesaEscritorio } from "@/lib/execucao/corrigir-despesa-serve
 
 type Params = { params: Promise<{ id: string }> };
 
-/** POST { valor, categoria, motivo } — o escritório corrige a despesa antes de pagar (o colaborador é avisado). */
+/** POST { valor, categoria, litros?, veiculoId?, motivo } — o escritório corrige a despesa antes de pagar (o colaborador é avisado). */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;

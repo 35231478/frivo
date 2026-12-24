@@ -7,6 +7,7 @@ import { CalendarClock, TriangleAlert, UserRoundCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
+import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { InputHora } from "@/components/ui/input-hora";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
@@ -14,6 +15,9 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { DistribuirVisitas, type Destinos } from "@/components/atividades/distribuir-visitas";
+import { chaveDiaBR as diaDaVisita } from "@/lib/fuso";
+import { formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
 import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
@@ -27,6 +31,11 @@ import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type 
 interface Item { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean }
 
 const DICA_AVISO = "Vai o e-mail \"Visita remarcada\" com o novo dia e a hora para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
+const DICA_AVISO_TROCA = "Vai o e-mail \"Outro técnico na visita\", com o mesmo dia e hora, para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
+
+/** O pedido do lote com o que é próprio de cada ação (o motivo; quem fica com cada visita) */
+const pedirLote = (extras: object, { body, ...pedido }: { method: string; headers: Record<string, string>; body: string }) =>
+  fetch("/api/atividades/lote", { ...pedido, body: JSON.stringify({ ...JSON.parse(body), ...extras }) });
 
 export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   linhas: LinhaAtividade[];
@@ -42,8 +51,14 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   const [hora, setHora] = useState("");
   // A hora começada e incompleta não pode passar por vazia ("fica na hora que já tem")
   const [horaTexto, setHoraTexto] = useState("");
+  // Chuva: o próximo dia com expediente em um toque, e o motivo para o Histórico e o e-mail
+  const [proximoDia, setProximoDia] = useState("");
+  const [motivo, setMotivo] = useState("");
   const [de, setDe] = useState("");
   const [para, setPara] = useState("");
+  // Técnico faltou: cada visita para quem está livre e perto (o padrão) ou todas para um técnico só
+  const [umSo, setUmSo] = useState(false);
+  const [destinos, setDestinos] = useState<Destinos>({});
   const [avisar, setAvisar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
@@ -65,6 +80,14 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
     setNaTela(Object.fromEntries(escolhidas.filter((l) => l.agendada).map((l) => [l.id, { dia: chaveDiaBR(l.agendada!), hora: l.semHorario ? null : horaBR(l.agendada!) }])));
     if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
+    // Chuva: o próximo dia útil e o motivo; técnico que faltou: cada visita com quem está livre e perto, sem avisar o cliente de fábrica
+    if (a === "remarcar") { setMotivo(""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
+  }
+  async function verProximoDia() {
+    setProximoDia("");
+    const ultimo = escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
+    const d = await fetch(`/api/despacho/proximo-dia?depois=${ultimo}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (typeof d?.dia === "string") setProximoDia(d.dia);
   }
   function fechar() {
     if (enviando) return;
@@ -73,13 +96,15 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     if (mudou) { limpar(); router.refresh(); }
   }
 
-  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
+  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !umSo ? (!de ? "Escolha quem sai." : !Object.values(destinos).some(Boolean) ? "Escolha quem entra em pelo menos uma visita." : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
 
   async function enviar(ids: string[], confirmarConflito = false) {
     if (!acao || faltando) return;
     setEnviando(true); setErro("");
     try {
-      const r = await fetch("/api/atividades/lote", {
+      const extras = acao === "remarcar" ? { motivo: motivo.trim() || undefined }
+        : { avisarClientes: avisar, para: umSo ? para : undefined, destinos: umSo ? undefined : Object.fromEntries(ids.map((i) => [i, destinos[i]])) };
+      const r = await pedirLote(extras, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
           ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito, naTela }
@@ -131,7 +156,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
         document.body,
       )}
 
-      <Modal aberto={!!acao} onFechar={fechar} titulo={acao ? `${ROTULO_ACAO_LOTE[acao]}${acao === "trocar-tecnico" ? " de" : ""} ${n} ${n === 1 ? "visita" : "visitas"}` : ""} tamanho="sm">
+      <Modal aberto={!!acao} onFechar={fechar} titulo={acao ? `${ROTULO_ACAO_LOTE[acao]}${acao === "trocar-tecnico" ? " de" : ""} ${n} ${n === 1 ? "visita" : "visitas"}` : ""} tamanho={acao === "trocar-tecnico" ? "md" : "sm"}>
         {acao && (
           <div className="space-y-3 text-sm" data-janela-lote={acao}>
             {!itens && acao === "remarcar" && (
@@ -140,8 +165,17 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                   <span data-lote-dia><InputData value={dia} onChange={setDia} aria-label="Novo dia" /></span>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">
-                  <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem." rotulo="Hora" /></span>
+                  <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem; a visita sem hora continua sem hora." rotulo="Hora" /></span>
                   <span data-lote-hora><InputHora value={hora} onChange={setHora} onTexto={setHoraTexto} aria-label="Hora" /></span>
+                </label>
+                {proximoDia && dia !== proximoDia && (
+                  <button type="button" onClick={() => setDia(proximoDia)} className="col-span-2 max-lg:min-h-11 text-left text-xs font-medium text-acento hover:underline" data-proximo-dia>
+                    Próximo dia útil: {formatarData(`${proximoDia}T12:00:00-03:00`, "EEEE, dd/MM")}
+                  </button>
+                )}
+                <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-muted">Motivo (opcional)
+                  <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={80} placeholder="Chuva" list="motivos-remarcar" data-motivo-remarcar />
+                  <datalist id="motivos-remarcar"><option value="Chuva" /><option value="Pedido do cliente" /><option value="Falta de peça" /></datalist>
                 </label>
               </div>
             )}
@@ -150,16 +184,23 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Sai
                   <BuscaSelect value={de} onChange={(v) => setDe(v || "")} options={colaboradores} placeholder="Escolha" rotulo="Sai" />
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-ink-muted">Entra
-                  <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
+                <label className="flex flex-col gap-1 text-xs text-ink-muted">Quem entra
+                  <select value={umSo ? "um" : "livres"} onChange={(e) => setUmSo(e.target.value === "um")} data-modo-troca className="h-9 max-lg:h-11 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink">
+                    <option value="livres">Quem está livre e perto</option>
+                    <option value="um">Um técnico só</option>
+                  </select>
                 </label>
+                {!umSo && <div className="col-span-2"><DistribuirVisitas linhas={escolhidas} de={de} destinos={destinos} onChange={setDestinos} /></div>}
+                {umSo && <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-muted">Entra
+                  <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
+                </label>}
                 <p className="col-span-2 text-xs text-ink-muted">O dia e a hora não mudam. Quem sai e quem entra recebem aviso no app; a visita que já começou fica.</p>
               </div>
             )}
-            {!itens && acao === "remarcar" && (
+            {!itens && (
               <label className="flex items-center gap-2 text-sm text-ink" data-lote-avisar>
                 <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} className="w-4 h-4 accent-acento" />
-                Avisar os clientes por e-mail <Dica texto={DICA_AVISO} rotulo="Avisar os clientes" />
+                Avisar os clientes por e-mail <Dica texto={acao === "remarcar" ? DICA_AVISO : DICA_AVISO_TROCA} rotulo="Avisar os clientes" />
               </label>
             )}
             {!itens && acao === "remarcar" && <p className="text-xs text-ink-muted">O técnico recebe o aviso no app. A visita que já começou não muda.</p>}
@@ -191,7 +232,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={fechar} disabled={enviando}>{itens ? "Fechar" : "Cancelar"}</Button>
               {!itens && (
-                <Button size="sm" onClick={() => enviar(escolhidas.map((l) => l.id))} disabled={enviando || !!faltando} title={faltando || undefined} data-confirmar-lote>
+                <Button size="sm" onClick={() => enviar(escolhidas.filter((l) => acao === "remarcar" || umSo || destinos[l.id]).map((l) => l.id))} disabled={enviando || !!faltando} title={faltando || undefined} data-confirmar-lote>
                   {enviando ? "Salvando…" : "Confirmar"}
                 </Button>
               )}

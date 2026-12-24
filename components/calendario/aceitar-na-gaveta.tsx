@@ -13,11 +13,10 @@ import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { isoParaBr } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 import { lerDuracao } from "@/lib/os/nova-os";
 import { deLocalBR } from "@/lib/fuso";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { agendaDeHoje } from "@/lib/os/nova-os";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
@@ -106,7 +105,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
     const faltando: ErrosDeCampo = {};
     if (!DIA.test(dia)) faltando.dataHora = "Escolha o dia do atendimento.";
     if (!HORA.test(hora)) faltando.horaAceite = hora ? MSG_HORA_INVALIDA : "Escolha a hora do atendimento.";
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = msgSemExecutor(execucao); }
     if (!erros.validar(faltando)) return;
     setSalvando(true);
     try {

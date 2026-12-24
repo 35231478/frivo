@@ -23,7 +23,7 @@ export default async function SituacaoOrcamentosPage({ searchParams }: { searchP
   const pg = paginaDoRelatorio(s.orcamentos, sp);
   return (
     <SituacaoOrcamentosView
-      periodo={s.periodo} etapa={s.etapa} etapas={s.etapas} total={s.total} aprovacao={s.aprovacao} orcamentos={pg.linhas}
+      periodo={s.periodo} etapa={s.etapa} etapas={s.etapas} total={s.total} aprovacao={s.aprovacao} motivos={s.motivos} orcamentos={pg.linhas}
       pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
     />
   );

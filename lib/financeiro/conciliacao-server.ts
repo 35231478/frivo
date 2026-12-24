@@ -15,7 +15,7 @@
  */
 import { semAcento } from "@/lib/listagem";
 import { cicloDaFatura, diasDoCartao, faturaDoLancamento, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
-import { lotesDeIds } from "@/lib/lotes-ids";
+import { emLotesDeIds, lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
@@ -27,11 +27,13 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { agendarJunto, comLoteDePush } from "@/lib/push/eventos";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
-import { baixaRevisada, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
+import { baixaRevisada, MSG_DIFERENCA, recebidoComTarifa, revisaoMexida, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
 import { type FiltroBusca, MSG_TRAZER, servirNaBusca, TETO_BUSCA, DIAS_ANTECIPADA, DIAS_ATRASADA, foraDoPeriodo, foraPelaPesquisa } from "@/lib/financeiro/conciliacao-buscar";
 import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
@@ -40,17 +42,20 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
-import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
+import { lerOfx, MAX_BYTES_OFX, MSG_OFX, separarCodigoRepetido, textoDoOfx } from "@/lib/financeiro/ofx";
 import {
   avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
   automacoesEmOrdem, paresSugeridos, PREFERENCIAS_AUTOMATICA_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
-  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
+  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PessoaDoBanco, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
 import { linhasRepetidas, MOTIVO_REPETIDA } from "@/lib/financeiro/conciliacao-automatica";
 import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import type { SugestaoComJuros } from "@/lib/financeiro/conciliacao-juros";
+import { debitosComJuros } from "@/lib/financeiro/conciliacao-juros-server";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { lancarTarifa } from "@/lib/financeiro/conciliacao-tarifa-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -102,7 +107,7 @@ export interface ResultadoImportacao {
 }
 
 /**
- * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo; a que
+ * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador, data e valor) não entra de novo; a que
  * veio com outro identificador, mas com a mesma data, descrição e valor de uma linha de outra importação, entra já
  * arquivada (lib/financeiro/conciliacao-automatica, linhasRepetidas), e volta pelo Restaurar.
  */
@@ -113,9 +118,9 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
   if (!leitura.ok) return falha(400, leitura.erro);
-  const { linhas, inicio, fim, saldo } = leitura.extrato;
-  if (!linhas.length) return falha(400, MSG_OFX.vazio);
-  const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
+  const { inicio, fim, saldo } = leitura.extrato;
+  if (!leitura.extrato.linhas.length) return falha(400, MSG_OFX.vazio);
+  const de = inicio ?? leitura.extrato.linhas[0].data, ate = fim ?? leitura.extrato.linhas.at(-1)!.data;
   const r = await db.$transaction(async (tx) => {
     const imp = await tx.extratoImportacao.create({
       data: {
@@ -126,6 +131,14 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       },
       select: { id: true },
     });
+    // Duas importações da mesma conta ao mesmo tempo entram em fila: a segunda já vê as linhas da primeira
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extrato:${conta.id}`}))`;
+    // O banco que recomeça a contagem a cada arquivo usa o mesmo identificador em linhas diferentes: elas ganham outro
+    const doBanco = leitura.extrato.linhas;
+    const comOId = (await emLotesDeIds(doBanco.map((l) => l.idBanco), (idBanco) => tx.extratoItem.findMany({
+      where: { empresaId: p.empresaId, contaBancariaId: conta.id, idBanco: { in: idBanco } }, select: { idBanco: true, data: true, valor: true },
+    }))).map((i) => ({ idBanco: i.idBanco, data: chaveDiaCivil(i.data), valor: Number(i.valor) }));
+    const linhas = separarCodigoRepetido(doBanco, comOId);
     // As que a conta já tinha nesses dias, fora as que vieram agora com o mesmo identificador (lidas antes de gravar)
     const ids = new Set(linhas.map((l) => l.idBanco));
     const existentes = (await tx.extratoItem.findMany({
@@ -280,15 +293,15 @@ export async function candidatosDaConta(
   ]);
   // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
   const folha = semFolha ? await contasDeFolha(empresaId, [...pagamentos.map((p) => p.contaPagar.id), ...pagar.map((c) => c.id)], db) : new Set<string>();
-  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
+  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", razaoSocial: null, numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
     if (!realizadoNoDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
-    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: r.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(r.data), categoria: c.categoriaFinanceira?.nome ?? null,
-      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), lancamentoId: c.id });
+      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), tarifa: Number(r.tarifa ?? 0), lancamentoId: c.id });
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
@@ -312,7 +325,7 @@ export async function candidatosDaConta(
   for (const c of receber) {
     const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id });
   }
   for (const c of pagar) {
@@ -338,6 +351,20 @@ export interface TelaConciliacao {
   arquivadas: number;
   /** O que o Novo lançamento de cada linha já traz (automação ou a última conciliação da mesma descrição) */
   sugestoes: Record<string, SugestaoLancamento>;
+  /** O débito sem par que parece uma conta vencida paga com juros (lib/financeiro/conciliacao-juros): só sugestão */
+  comJuros: Record<string, SugestaoComJuros>;
+}
+
+/** Os clientes e fornecedores da empresa, para a sugestão não trocar a pessoa que o banco escreveu na linha */
+export async function pessoasDoBanco(empresaId: string, db: Db): Promise<PessoaDoBanco[]> {
+  const [clientes, fornecedores] = await Promise.all([
+    db.cliente.findMany({ where: { empresaId }, select: { nome: true, nomeFantasia: true } }),
+    db.fornecedor.findMany({ where: { empresaId }, select: { nome: true, razaoSocial: true } }),
+  ]);
+  return [
+    ...clientes.map((c) => ({ tipo: "ENTRADA" as const, nome: nomeExibido(c), nomes: [c.nome, c.nomeFantasia] })),
+    ...fornecedores.map((f) => ({ tipo: "SAIDA" as const, nome: f.nome, nomes: [f.nome, f.razaoSocial] })),
+  ];
 }
 
 /** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
@@ -358,15 +385,20 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const candidatos = linhas.length
     ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
     : [];
-  const pares = paresSugeridos(linhas, candidatos, preferencias);
-  const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
+  const pessoas = linhas.length ? await pessoasDoBanco(empresaId, db) : [];
+  const pares = paresSugeridos(linhas, candidatos, preferencias, pessoas);
+  const semPar = linhas.filter((l) => !pares.has(l.id));
+  const [sugestoes, comJuros] = await Promise.all([
+    sugestoesDasLinhas(empresaId, semPar, db),
+    debitosComJuros(empresaId, contaId, semPar, new Set([...pares.values()].map((c) => c.chave)), db, semFolha, pessoas),
+  ]);
   const porMes = new Map<string, number>();
   for (const a of antes) { const m = chaveDiaCivil(a.data).slice(0, 7); porMes.set(m, (porMes.get(m) ?? 0) + 1); }
   return {
     pares: linhas.map((linha) => ({ linha, par: pares.get(linha.id) ?? null })),
     resumo: resumoDasPendentes(linhas),
     aviso: avisoMesesAnteriores([...porMes].map(([mes, quantidade]) => ({ mes, quantidade })), dias.de.slice(0, 7)),
-    preferencias, arquivadas, sugestoes,
+    preferencias, arquivadas, sugestoes, comJuros: Object.fromEntries(comJuros),
   };
 }
 
@@ -437,8 +469,8 @@ async function linhaParaConciliar(tx: Tx, empresaId: string, itemId: string, usu
 }
 type LinhaTrancada = Awaited<ReturnType<typeof linhaParaConciliar>>;
 
-/** Quem concilia: a pessoa e, quando foi ao importar (sem clique), a marca de automática */
-interface QuemConcilia { empresaId: string; usuarioId: string | null; automatica?: boolean }
+/** Quem concilia: a pessoa e, quando foi ao importar (sem clique), a marca de automática; `quitadas` junta as contas que a baixa quitou */
+interface QuemConcilia { empresaId: string; usuarioId: string | null; automatica?: boolean; quitadas?: string[] }
 
 /** `criou`: o que esta conciliação fez no Frivo (o Desfazer das automáticas devolve cada lançamento a como estava) */
 async function ligar(tx: Tx, p: QuemConcilia, item: LinhaTrancada, alvo: { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string }, criou: "BAIXA" | "LANCAMENTO" | null = null) {
@@ -466,6 +498,12 @@ async function emTransacao<T extends object>(fn: (tx: Tx) => Promise<T>, db: typ
     if ((e as { code?: string })?.code === "P2011") return falha(400, MSG.cliente, { clienteId: MSG.cliente });
     throw e;
   }
+}
+
+/** Depois da transação que valeu: a Confirmação de pagamento das contas quitadas; no lote, todas juntas no fim */
+function avisando<T extends object>(quitadas: string[], r: Resultado<T>): Resultado<T> {
+  if (r.ok && quitadas.length) agendarJunto("confirmacao-pagamento", quitadas, confirmarQuitadas);
+  return r;
 }
 
 /** "Conta: Caixa → Banco do Brasil (recebimento de 07/12/2026, conciliação bancária)" no histórico do lançamento */
@@ -514,8 +552,17 @@ async function ligarChave(
       await tx.contaReceberRecebimento.update({ where: { id: r.id }, data: { contaBancariaId: conta } });
       await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: r.contaReceberId, tipo: "EDITADA", detalhe: mudouDeConta(r.contaBancaria?.nome, item, "recebimento", r.data), usuarioId: p.usuarioId }, tx);
     }
+    // O boleto baixado pelo valor cheio que o banco creditou líquido: a tarifa entra no recebimento (o Desfazer a tira)
+    let dinheiro = dinheiroDoRecebimento(r);
+    if (revisar && "chave" in revisar && revisaoMexida(revisar)) {
+      if (cent(r.tarifa)) throw new ErroConta(409, MSG_DIFERENCA.comTarifa);
+      const t = recebidoComTarifa(dinheiro, revisar);
+      if ("erro" in t) throw new ErroConta(409, t.erro);
+      await lancarTarifa(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, recebimento: r, tarifa: t.tarifa });
+      dinheiro = t.dinheiro;
+    }
     await ligar(tx, p, item, { recebimentoId: r.id });
-    return cent(dinheiroDoRecebimento(r));
+    return cent(dinheiro);
   }
   if (alvo.origem === "PAGAMENTO") {
     const pg = await tx.pagamentoContaPagar.findFirst({
@@ -562,6 +609,7 @@ async function ligarChave(
       jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), tarifa: reais(partes.tarifa),
       origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
     });
+    if (b.quitou) p.quitadas?.push(alvo.id);
     await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "BAIXA");
     return partes.valor + partes.jurosMulta - partes.desconto - partes.tarifa;
   }
@@ -613,22 +661,26 @@ export async function conciliar(
   const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
   if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
   const revisoes = new Map((p.revisoes ?? []).map((r) => [r.chave, r]));
-  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || !abertas.some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  // A conta em aberto se revisa inteira; o recebimento já lançado, só com a tarifa, que é mexer nele: pede o poder de lançar
+  const recebidos = alvos.filter((a) => a!.origem === "RECEBIMENTO");
+  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || ![...abertas, ...recebidos].some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  if (p.podeReceber === false && recebidos.some((a) => revisoes.has(`r:${a!.id}`))) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
   const trazer = p.trazerDeOutraConta ? { podeReceber: p.podeReceber !== false, podePagar: p.podePagar !== false } : undefined;
-  return emTransacao(async (tx) => {
+  const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, automatica: p.automatica, quitadas: [] as string[] };
+  return avisando(quem.quitadas, await emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
     let soma = 0;
     if (p.ajuste) {
-      for (const alvo of alvos) if (alvo !== abertas[0]) soma += await ligarChave(tx, p, item, alvo!, undefined, trazer);
+      for (const alvo of alvos) if (alvo !== abertas[0]) soma += await ligarChave(tx, quem, item, alvo!, undefined, trazer);
       const banco = Math.abs(item.centavos) - soma;
       if (banco <= 0) throw new ErroConta(409, MSG_REVISAR.semDiferenca);
-      soma += await ligarChave(tx, p, item, abertas[0]!, { banco, ajuste: p.ajuste }, trazer);
+      soma += await ligarChave(tx, quem, item, abertas[0]!, { banco, ajuste: p.ajuste }, trazer);
     } else {
-      for (const [i, alvo] of alvos.entries()) soma += await ligarChave(tx, p, item, alvo!, revisoes.get(chaves[i]), trazer);
+      for (const [i, alvo] of alvos.entries()) soma += await ligarChave(tx, quem, item, alvo!, revisoes.get(chaves[i]), trazer);
     }
     if (soma !== Math.abs(item.centavos)) throw new ErroConta(409, chaves.length > 1 || revisoes.size ? MSG_F11.diferenca : MSG.valorDiferente);
     return { itemId: item.id };
-  }, db);
+  }, db));
 }
 
 /** Uma linha do lote: o par encontrado, o Novo lançamento já preenchido ou a Nova transferência já preenchida */
@@ -646,14 +698,17 @@ export async function conciliarLote(
   const feitos: string[] = [];
   const falhas: { itemId: string; erro: string }[] = [];
   const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, podeReceber: p.podeReceber, podePagar: p.podePagar };
-  for (const l of p.pares) {
-    const recusa = await p.recusa?.(l);
-    if (recusa) { falhas.push({ itemId: l.itemId, erro: recusa }); continue; }
-    const r = "chave" in l ? await conciliar({ ...quem, itemId: l.itemId, chave: l.chave }, agora, db)
-      : "novo" in l ? await novoLancamento({ ...quem, marcarTipo: p.marcarTipo, itemId: l.itemId, dados: l.novo }, agora, db)
-      : await novaTransferencia({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: l.itemId, ...l.transferencia }, agora, db);
-    if (r.ok) feitos.push(l.itemId); else falhas.push({ itemId: l.itemId, erro: r.erro });
-  }
+  // Os avisos aos clientes saem no fim do lote, um e-mail por cliente
+  await comLoteDePush(async () => {
+    for (const l of p.pares) {
+      const recusa = await p.recusa?.(l);
+      if (recusa) { falhas.push({ itemId: l.itemId, erro: recusa }); continue; }
+      const r = "chave" in l ? await conciliar({ ...quem, itemId: l.itemId, chave: l.chave }, agora, db)
+        : "novo" in l ? await novoLancamento({ ...quem, marcarTipo: p.marcarTipo, itemId: l.itemId, dados: l.novo }, agora, db)
+        : await novaTransferencia({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: l.itemId, ...l.transferencia }, agora, db);
+      if (r.ok) feitos.push(l.itemId); else falhas.push({ itemId: l.itemId, erro: r.erro });
+    }
+  });
   return { feitos, falhas };
 }
 
@@ -697,7 +752,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     // só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico do cadastro). Aqui só confere (permissão,
     // empresa, inativo), sem gravar; a etiqueta é marcada na MESMA transação que cria a conta e a baixa
     if (marca) {
-      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro." });
+      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro. Fale com o administrador.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro. Fale com o administrador." });
       const r = await conferirEscolhaSemGravar(db, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
       if (!r.ok) return falha(r.status, r.motivo, { [campoContraparte]: r.motivo });
     } else if (entrada) {
@@ -709,14 +764,15 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     throw e;
   }
   const descricao = d.descricao.trim().slice(0, 300);
-  return emTransacao(async (tx) => {
+  const quitadas: string[] = [];
+  return avisando(quitadas, await emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
     await exigirMesAberto(tx, p.empresaId, [item.data]);
     const valor = reais(Math.abs(item.centavos));
     if (marca && p.marcarTipo) {
       // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado
       const r = await resolverEscolha(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
-      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado." : r.motivo);
+      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado. Atualize a página." : r.motivo);
       d = { ...d, contraparteId: r.id };
       if (entrada) cliente = await tx.cliente.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { cpfCnpj: true } });
       else {
@@ -738,6 +794,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       const b = await registrarRecebimento(tx, {
         empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
       });
+      if (b.quitou) quitadas.push(conta.id);
       await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "LANCAMENTO");
       return { itemId: item.id, contaId: conta.id };
     }
@@ -758,7 +815,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     });
     await ligar(tx, p, item, { pagamentoId: b.pagamento.id }, "LANCAMENTO");
     return { itemId: item.id, contaId: conta.id };
-  }, db);
+  }, db));
 }
 
 /**

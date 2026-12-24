@@ -139,6 +139,13 @@ describe("Modelos de documento: o editor", () => {
     expect(txt($("[data-campos-desconhecidos]"))).toContain("sem ser preenchido");
   });
 
+  it("editar avisa que a mudança vale para os próximos; modelo novo não mostra o aviso", async () => {
+    await abrirEditor();
+    expect($("[data-modelo-proximos]")).toBeNull();
+    await abrirEditor({ id: "m1", nome: "Termo", tipo: "TERMO", texto: "Recebi o notebook.", temItens: false, exigeAssinatura: true, validadeDias: null, ativo: true });
+    expect(txt($("[data-modelo-proximos]"))).toContain("próximos documentos");
+  });
+
   it("clicar num campo o insere no texto", async () => {
     await abrirEditor();
     await clicar($("[data-campo-modelo='cargo']"));

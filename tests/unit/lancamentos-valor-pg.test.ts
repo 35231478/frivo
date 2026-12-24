@@ -110,6 +110,30 @@ describe.skipIf(!URL_PG)("O valor abre os lançamentos que o formam (PostgreSQL 
     await prisma?.$disconnect();
   });
 
+  it("o ano contra o ano anterior: o encerrado contra o ano inteiro; o que corre, contra os mesmos meses, com os filtros", async () => {
+    const { relatorioDreDaEmpresa } = await import("@/lib/financeiro/dre-relatorio-server");
+    const em = async (agora: string, sp: Record<string, string>) => (await relatorioDreDaEmpresa("e1", "competencia", sp, {}, new Date(agora))).anoAnterior ?? {};
+    const inteiro = (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026" }, {}, AGORA)).linhas;
+    // 2027 encerrado: todas as linhas de 2026, com o total de cada uma
+    const la = await em("2028-01-03T15:00:00.000Z", { ano: "2027" });
+    for (const l of inteiro) {
+      const x = l.tipo === "resultado" ? l : l.secao;
+      expect(cent(la[x.id] ?? 0), x.id).toBe(cent(x.valores.at(-1)!));
+    }
+    expect(la.RECEITA_BRUTA).toBe(6500);
+    // 2027 ainda correndo, com lançamento só em janeiro: contra janeiro de 2026
+    await prisma.contaPagar.create({ data: {
+      empresaId: "e1", numero: "CP-2027", fornecedor: "Frio Peças", descricao: "Material", valorTotal: 100, valorPago: 0, saldoRestante: 100, status: "PENDENTE", categoriaId: "mat",
+      dataCompetencia: dia("2027-01-10"), dataVencimento: dia("2027-01-20"),
+    } });
+    try {
+      // Em toda periodicidade: a Anual comparava janeiro com os doze meses, e a Trimestral, com três
+      for (const periodicidade of ["mensal", "bimestral", "trimestral", "semestral", "anual"]) expect((await em("2027-01-15T15:00:00.000Z", { ano: "2027", periodicidade })).RECEITA_BRUTA, periodicidade).toBe(4200);
+      const beta = (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026", centro: "ccB" }, {}, AGORA)).receitaBruta.at(-1)!;
+      expect([beta > 0, (await em("2028-01-03T15:00:00.000Z", { ano: "2027", centro: "ccB" })).RECEITA_BRUTA]).toEqual([true, beta]);
+    } finally { await prisma.contaPagar.deleteMany({ where: { numero: "CP-2027" } }); }
+  });
+
   /** Confere toda célula da DRE contra os lançamentos dela; devolve quantas têm valor */
   async function conferirDre(base: "competencia" | "caixa", sp: Record<string, string | string[]>, o = {}) {
     const { relatorioDreDaEmpresa, lancamentosDaCelulaDre } = await import("@/lib/financeiro/dre-relatorio-server");

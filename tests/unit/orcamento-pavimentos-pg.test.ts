@@ -57,6 +57,29 @@ describe.skipIf(!URL_PG)("Pavimentos do orçamento (PostgreSQL real)", () => {
     expect(Object.keys(retratoDe(sem).produtos[0])).not.toContain("pavimento");
   });
 
+  it("o desconto por pavimento é gravado com a soma certa, volta para o formulário e a versão, e acompanha a troca de uma linha", async () => {
+    const [{ POST }, { orcamentoParaOFormulario }, { editarLinhaDoOrcamento }, { retratoDe }] = await Promise.all([
+      import("@/app/api/orcamentos/route"), import("@/lib/orcamentos/inicial-server"), import("@/lib/orcamentos/editar-linha-server"), import("@/lib/ia/orcamento/ajuste-server")]);
+    const descontosPavimento = { pavimentos: [{ pavimento: "Térreo", valor: 10, tipo: "PERCENTUAL" }], geral: { valor: 0, tipo: "VALOR" } };
+    const l = (descricao: string, valorUnitario: number, ordem: number, pavimento: string) => ({ descricao, quantidade: 1, valorUnitario, ordem, pavimento });
+    const res = await POST(new NextRequest("http://localhost/api/orcamentos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      clienteId: "cA", nome: "Com desconto", descontosPavimento, servicos: [l("Instalação térreo", 600, 1, "Térreo"), l("Instalação cobertura", 400, 2, "Cobertura")], produtos: [l("Split térreo", 1200, 0, "Térreo")],
+    }) }));
+    expect(res.status).toBe(201);
+    const novo = (await res.json()).id;
+    const ler = () => prisma.orcamento.findUnique({ where: { id: novo }, include: { servicos: { orderBy: { ordem: "asc" }, include: { materiais: true } }, produtos: true, despesas: true } });
+    let o = await ler();
+    expect([o.totalGeral, o.desconto, o.descontoServicos, o.descontoProdutos].map(Number)).toEqual([2020, 180, 60, 120]);
+    expect((await orcamentoParaOFormulario("e1", novo, { verCusto: true }))!.inicial.descontosPavimento).toEqual(descontosPavimento);
+    expect(retratoDe(o).descontosPavimento).toEqual(descontosPavimento);
+    // 600 vira 1.000: o desconto de 10% do Térreo passa de 180 para 220
+    const r: any = await editarLinhaDoOrcamento("e1", novo, o.servicos[0].id, { valorUnitario: 1000 }, { id: "u1", role: "ADMIN", permissoes: permissoesTotais() });
+    expect(r).toMatchObject({ ok: true, totalGeral: 2380 });
+    o = await ler();
+    expect([o.desconto, o.descontoServicos, o.descontoProdutos].map(Number)).toEqual([220, 100, 120]);
+    expect(o.descontosPavimento).toEqual(descontosPavimento);
+  });
+
   it("Gerar OS leva os itens no pavimento deles, na mesma ordem", async () => {
     await prisma.orcamento.update({ where: { id }, data: { status: "APROVADO" } });
     const [{ gerarOsDoOrcamento }, { prepararExecucao }] = await Promise.all([import("@/lib/orcamentos/gerar-os-server"), import("@/lib/os/abertura")]);

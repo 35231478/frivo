@@ -4,6 +4,7 @@ import { ItemExcluirRegistro, usePodeExcluir } from "@/components/exclusao/exclu
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { textoFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -360,6 +361,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             { label: "Potência", valor: e.potencia },
             { label: "Fase", valor: e.fase },
             { label: "Corrente nominal", valor: e.correnteNominal },
+            ...(textoFaixaDoEquipamento(e) ? [{ label: "Faixa de temperatura", valor: textoFaixaDoEquipamento(e) }] : []),
             { label: "Instalação", valor: e.dataInstalacao ? formatarData(e.dataInstalacao) : null },
           ]} />
           {/* T3 (17): a unidade externa (split 1 para 1: os dados aqui; multi-split/VRF: a condensadora ligada).
@@ -459,10 +461,11 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
         <Icone className="hidden sm:block w-3.5 h-3.5 shrink-0" aria-hidden /> {rotulo}
       </p>
       <p className={cn("text-[15px] sm:text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
-      <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-2">{detalhe}</p>
+      {/* No celular a coluna é estreita e não há dica do mouse: o texto aparece inteiro */}
+      <p className="text-[11px] text-ink-muted mt-0.5 sm:line-clamp-2 [overflow-wrap:anywhere]">{detalhe}</p>
     </>
   );
-  const classe = "block text-left p-2.5 sm:p-4 min-w-0";
+  const classe = "flex flex-col items-start text-left p-2.5 sm:p-4 min-w-0";
   if (href) return <Link href={href} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;

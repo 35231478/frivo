@@ -17,6 +17,7 @@ import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/co
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
+import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
@@ -37,7 +38,7 @@ import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
 import { atravessouMeiaNoite, contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
 import {
-  AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
+  AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, NaoIniciadas, SecaoInicio,
   situacaoNoInicio, usePuxarParaAtualizar,
 } from "@/components/tecnico/inicio-dia";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -209,6 +210,8 @@ interface RespostaMeuDia {
   /** De quem é a lista (o login); ausente em listas antigas */
   usuarioId?: string;
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
+  /** As agendadas para ontem (ou o último dia de semana) que ninguém iniciou; ausente em listas antigas */
+  naoIniciadas?: CartaoTela[];
   /** Empresa nova: quem administra pode fazer a própria ficha de colaborador (só sem técnico) */
   euAtendo?: boolean;
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
@@ -401,7 +404,7 @@ export function MeuDia() {
     // 24/12: depois delas, a Agenda e as OS dos próximos dias (abrir de manhã sem sinal mostra o dia de hoje)
     if (!x.doAparelho && x.dados) {
       const podeGravar = usuario.podeGravar, { dia } = x.dados;
-      void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS })
+      void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores, ...(x.dados.naoIniciadas ?? [])].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS })
         .then(() => (x.dados?.tecnico && dia ? prepararProximosDias(motor, dia) : 0))
         .then((n) => { if (n && podeGravar) return motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS); })
         .catch(() => { /* sem sinal no meio: a próxima abertura completa */ });
@@ -422,7 +425,7 @@ export function MeuDia() {
   const diaDaTela = useRef(diaDeAgora);
   useEffect(() => { if (diaDaTela.current === diaDeAgora) return; diaDaTela.current = diaDeAgora; void carregar(); }, [diaDeAgora, carregar]);
 
-  const { guardados, lidos } = useGuardadosLidos([...(lista?.dados?.anteriores ?? []), ...(lista?.dados?.atividades ?? [])].map((c) => c.atividadeId));
+  const { guardados, lidos } = useGuardadosLidos([...(lista?.dados?.anteriores ?? []), ...(lista?.dados?.atividades ?? []), ...(lista?.dados?.naoIniciadas ?? [])].map((c) => c.atividadeId));
   // A lista só aparece com a fila e as OS do aparelho já lidas: senão a OS concluída sem sinal apareceria "a fazer" e
   // pularia de lugar em seguida. Depois que apareceu, não volta ao esqueleto por causa disso
   const apareceu = useRef(false);
@@ -431,7 +434,11 @@ export function MeuDia() {
   const r = apareceu.current ? lista : null;
   // 23/12: a visita encerrada sem concluir sai do dia na hora, sem sinal também (o escritório dá a nova data)
   const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
-  const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: doDia(r.dados.anteriores) };
+  // 24/12: a que ninguém iniciou ontem fica na linha discreta; com o "Cheguei" ou o início (neste aparelho), entra no dia
+  const deOntem = doDia(r?.dados?.naoIniciadas ?? []).map((c) => ({ c, s: situacaoDoCartao(c, fila, { guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm }) }));
+  const naoIniciadas = deOntem.filter(({ s }) => s.status === "AGENDADA" && s.estado !== "chegou").map(({ c }) => c);
+  const comecou = deOntem.filter(({ s }) => s.status === "EM_ANDAMENTO" || s.status === "CONCLUIDA" || s.estado === "chegou").map(({ c }) => c);
+  const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: [...doDia(r.dados.anteriores), ...comecou] };
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
@@ -494,6 +501,9 @@ export function MeuDia() {
         </SecaoInicio>
       )}
 
+      {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
+      {d && d.tecnico && <PerguntarDoDia />}
+
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
@@ -503,6 +513,11 @@ export function MeuDia() {
         </SecaoInicio>
       )}
       {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d?.dia && naoIniciadas.length > 0 && (
+        <NaoIniciadas lista={naoIniciadas} hoje={d.dia}>
+          {naoIniciadas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+        </NaoIniciadas>
+      )}
       {d && g.encerradas.length > 0 && (
         <SecaoInicio titulo="Concluídas" data-secao-encerradas>
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}

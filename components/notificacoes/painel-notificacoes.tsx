@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { textoDoTotal } from "@/lib/alertas/resumo";
 import { ListaNotificacoes } from "@/components/notificacoes/lista-notificacoes";
 import { useNotificacoes } from "@/components/notificacoes/use-notificacoes";
 import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
@@ -27,7 +28,7 @@ function abaInicial(naoLidas: number, pendencias: number): AbaDoSino {
  * com o caminho para a tela inteira de cada uma no rodapé.
  */
 export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes = 0, onFechar, onNaoLidas }: {
-  pendencias: React.ReactNode; totalPendencias: number; /** Quantas o sino mostrava por ler ao abrir */ naoLidasAntes?: number; onFechar: () => void; onNaoLidas: (n: number) => void;
+  pendencias: React.ReactNode; totalPendencias: number; /** Quantas estavam por ler ao abrir */ naoLidasAntes?: number; onFechar: () => void; onNaoLidas: (n: number) => void;
 }) {
   const [aba, setAba] = useState<AbaDoSino>(() => abaInicial(naoLidasAntes, totalPendencias));
   const escolherAba = (nova: AbaDoSino) => {
@@ -36,7 +37,7 @@ export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes 
   };
   const { pagina, erro, marcar, marcarTodas, recarregar } = useNotificacoes(aba === "favoritas" ? "favoritas" : "todas");
   const naoLidas = pagina?.naoLidas;
-  // O número do sino acompanha a marca na hora
+  // O ponto do sino acompanha a marca na hora
   useEffect(() => { if (naoLidas !== undefined) onNaoLidas(naoLidas); }, [naoLidas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const abas: { id: AbaDoSino; rotulo: string; n: number }[] = [
@@ -59,7 +60,7 @@ export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes 
         {abas.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => escolherAba(a.id)} data-aba-sino={a.id}
             className={cn("px-2 py-2.5 max-lg:min-h-11 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
-            {a.rotulo} <span className="tabular-nums">({a.n})</span>
+            {a.rotulo} <span className="tabular-nums">({textoDoTotal(a.n)})</span>
           </button>
         ))}
       </div>

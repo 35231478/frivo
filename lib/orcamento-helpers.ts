@@ -1,9 +1,11 @@
+import { Prisma } from "@prisma/client";
 import { saudacao } from "./mensagens/saudacao";
 import type { OrcamentoInput } from "./validations";
 import { calcularDataFimContrato } from "./utils";
 import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo, type TotaisOrcamento } from "./orcamentos/calculo";
 import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcamentos/materiais";
 import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
+import { lerDescontosPorPavimento, repartirPorPavimento } from "./orcamentos/desconto-pavimento";
 import { grupoDaLinha, posicoesValidas } from "./orcamentos/grupos";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
 import { repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
@@ -29,6 +31,12 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
   const porGrupo = data.descontoServicos === undefined && data.descontoProdutos === undefined && data.desconto > 0
     ? { ...descontoGeralPorGrupo(subtotal(servicosEfetivos), subtotal(todosProdutos), data.desconto, data.tipoDesconto), tipoDescontoServicos: "VALOR" as const, tipoDescontoProdutos: "VALOR" as const }
     : { descontoServicos: data.descontoServicos ?? 0, tipoDescontoServicos: data.tipoDescontoServicos, descontoProdutos: data.descontoProdutos ?? 0, tipoDescontoProdutos: data.tipoDescontoProdutos };
+  // Com desconto por pavimento, os dois descontos saem da conta refeita aqui, e não do que veio pronto da tela
+  const doPavimento = lerDescontosPorPavimento(data.descontosPavimento);
+  const repartido = doPavimento && repartirPorPavimento(doPavimento,
+    servicosEfetivos.map((s, i) => ({ ...s, ...grupoDaLinha(prep.linhas[i].linha) })),
+    [...produtosDoUsuario, ...prep.pecas.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, ...grupoDaLinha(prep.linhas[p.idxServico].linha) }))]);
+  if (repartido) Object.assign(porGrupo, repartido.colunas);
 
   // Parte 18c: as despesas não passam pelo formulário (têm a tabela delas na aba Itens), mas entram no total geral
   const totais: TotaisOrcamento = calcularOrcamento({ servicos: servicosEfetivos, produtos: todosProdutos, issAliquota, despesas, ...porGrupo });
@@ -54,6 +62,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
       tipoDescontoServicos: porGrupo.tipoDescontoServicos,
       descontoProdutos: porGrupo.descontoProdutos,
       tipoDescontoProdutos: porGrupo.tipoDescontoProdutos,
+      descontosPavimento: repartido?.gravar ? repartido.gravar as unknown as Prisma.InputJsonValue : Prisma.DbNull,
       issAliquota: totais.issAliquota,
       valorIss: totais.valorIss,
       totalServicos: totais.subtotalServicos,
@@ -94,7 +103,8 @@ export interface BaseCondicoes {
 const textoOuNulo = (v: string | null | undefined) => v?.trim() || null;
 
 /** Condições que saem no documento do cliente (prazo, pagamento, garantias, não incluso, normas) */
-export const camposCondicoes = (data: OrcamentoInput, base: BaseCondicoes = {}) => ({
+type CamposCondicoes = Partial<Pick<OrcamentoInput, "tipo" | "prazoExecucao" | "formaPagamento" | "parcelas" | "garantiaServico" | "garantiaPecas" | "naoIncluso" | "normas">>;
+export const camposCondicoes = (data: CamposCondicoes, base: BaseCondicoes = {}) => ({
   prazoExecucao: textoOuNulo(data.prazoExecucao),
   formaPagamento: textoOuNulo(data.formaPagamento),
   // Venda avulsa parcelada: só no orçamento comum (a venda recorrente cobra pelo contrato). Não veio = o gravado

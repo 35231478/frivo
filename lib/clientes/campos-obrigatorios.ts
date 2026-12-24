@@ -33,6 +33,9 @@ export function camposExigidos(prefs: PreferenciasCadastroCliente | null | undef
 
 export const msgCampoObrigatorio = (rotulo: string) => `Informe o ${rotulo}: obrigatório nas preferências da empresa.`;
 
+/** "Exigir pelo menos um endereço": o endereço principal (rua, CEP ou cidade) ou um local */
+export const MSG_EXIGIR_ENDERECO = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+
 const vazio = (v: unknown) => v == null || String(v).trim() === "";
 
 /**

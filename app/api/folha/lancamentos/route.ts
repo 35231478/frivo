@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const colaboradorId = sp.get("colaboradorId") ?? "";
   const competencia = sp.get("competencia") || competenciaAtual();
   if (!colaboradorId) return NextResponse.json({ erro: "Colaborador não informado" }, { status: 400 });
-  if (!competenciaValida(competencia)) return NextResponse.json({ erro: "Competência inválida (AAAA-MM)" }, { status: 400 });
+  if (!competenciaValida(competencia)) return NextResponse.json({ erro: "Competência inválida. Confira o mês e o ano." }, { status: 400 });
   return tratar(async () => NextResponse.json(await listarLancamentos(empresaId, colaboradorId, competencia)));
 }
 

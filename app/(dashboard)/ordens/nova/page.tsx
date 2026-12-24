@@ -17,11 +17,11 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { CalendarClock, Link2, Lock, Plus, Wrench, X } from "lucide-react";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
+import { QuemEstaLivre } from "@/components/os/nova/quem-esta-livre";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { AvisoGarantiaNovaOs, useGarantiaDaNovaOs } from "@/components/os/garantia-nova-os";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { GavetaEquipamentos } from "@/components/os/gaveta-equipamentos";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { detalheEquipamento, rotuloEquipamento, type EquipamentoResumo } from "@/lib/os/vincular-equipamentos";
@@ -119,6 +119,8 @@ export default function NovaOrdemPage() {
   const [chamado, setChamado] = useState(false);
   // A hora de abertura do chamado é a do sistema (o servidor grava ao salvar): aqui ela só é mostrada
   const agora = useAgora();
+  // Até a lista chegar, o campo diz que carrega: dizia "Nenhum tipo de OS cadastrado", com o Cadastrar agora ao lado
+  const [carregandoTipos, setCarregandoTipos] = useState(true);
   const diasDoTipo = tiposOs.find((t) => t.id === tipoOsId)?.prazoExecucaoDias ?? null;
   const sugerido = prazoPadrao(agendarPara || null, diasDoTipo);
   const prazoSugerido = sugerido ? chaveDiaCivil(sugerido) : "";
@@ -153,7 +155,7 @@ export default function NovaOrdemPage() {
   const execDoServico = tecnicoDoServico ? aplicarExecutor({ tipo: "tecnico", id: tecnicoDoServico }, opcoesExecucao, "") : null;
 
   useEffect(() => {
-    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setCarregandoTipos(false));
   }, []);
 
   // Pré-preenchimento opcional via URL (ex.: "Abrir OS" na ficha do equipamento)
@@ -283,7 +285,7 @@ export default function NovaOrdemPage() {
     // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
     if (!tipoOsId) faltando.tipoOsId = MSG_SEM_TIPO_OS;
     if (horaRuim) faltando.agendarPara = horaRuim;
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = msgSemExecutor(execucao); }
     // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
     const bloqueiam = semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoOsId);
     if (bloqueiam.length) faltando.execucao = msgSemCompetencia(bloqueiam.map((t) => t.nome));
@@ -424,7 +426,7 @@ export default function NovaOrdemPage() {
               <SelectCadastroRapido
                 value={tipoOsId} onChange={setTipoOsId}
                 opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
-                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS"
+                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS" carregando={carregandoTipos}
                 campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
                 criar={async (v) => {
                   const t = await TIPO_OS.criar(v);
@@ -603,6 +605,9 @@ export default function NovaOrdemPage() {
             )}
           </FormField>
             <AvisoConflito quando={agendarPara} tecnicoIds={execucao.tecnicoIds} duracaoMin={detalhes.duracaoMin} />
+            <QuemEstaLivre quando={agendarPara} tipoOsId={tipoDoFiltro} unidadeId={form.unidadeId} duracaoMin={detalhes.duracaoMin} escolhido={temExecutor(execucao)}
+              urgente={form.prioridade === "URGENTE"} onAgora={mudarAgenda}
+              onEscolher={(id) => { const v = aplicarExecutor({ tipo: "tecnico", id }, opcoesExecucao, tipoDoFiltro); if (v) { setExecucao(v); setFaltaExecutor(false); } }} />
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (

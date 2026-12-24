@@ -21,7 +21,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { validarFormato, type ErrosDeCampo } from "@/lib/forms/erros";
-import { digitos } from "@/lib/documento";
+import { digitos, formatarDocumento } from "@/lib/documento";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
@@ -127,7 +127,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const gravados = () => ({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
-    cnpj: initialEmpresa.cnpj,
+    cnpj: formatarDocumento(initialEmpresa.cnpj ?? ""),
     email: initialEmpresa.email,
     telefone: initialEmpresa.telefone ?? "",
     celular: initialEmpresa.celular ?? "",
@@ -172,16 +172,17 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     setCfg((c) => ({ ...c, [key]: !c[key] }));
   }
 
-  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number }) => {
-    setEmp((f) => ({ ...f, latitude: coords.lat, longitude: coords.lng }));
+  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number } | null) => {
+    setEmp((f) => ({ ...f, latitude: coords?.lat ?? null, longitude: coords?.lng ?? null }));
   }, []);
 
-  useAutoGeocode(
+  const { problema: semPosicao, conhecer } = useAutoGeocode(
     { logradouro: emp.endereco, numero: emp.numero, cidade: emp.cidade, estado: emp.estado },
-    handleAutoGeocode,
+    handleAutoGeocode, { temPosicao: emp.latitude != null && emp.longitude != null },
   );
 
   function handleEnderecoSelect(e: EnderecoSelecionado) {
+    conhecer(e);
     setEmp((f) => ({
       ...f, endereco: e.logradouro, numero: e.numero, bairro: e.bairro,
       cidade: e.cidade, estado: e.estado, cep: e.cep,
@@ -273,8 +274,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   }
 
   async function salvarConfig() {
-    setSalvandoConfig(true);
     if (parte === "empresa") return;
+    const garantia = cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO;
+    if (parte === "os" && !errosConfig.validar({
+      ...((garantia as unknown) === "" ? { garantiaServicoDias: "Informe os dias da garantia." }
+        : garantia > GARANTIA_SERVICO_DIAS_MAX && { garantiaServicoDias: `No máximo ${GARANTIA_SERVICO_DIAS_MAX} dias.` }),
+    })) return;
+    setSalvandoConfig(true);
     try {
       const res = await gravarConfig(preferencias());
       if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
@@ -373,7 +379,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           {/* Como no Conta Azul: Produto mostra a inscrição estadual, e Serviço, a municipal */}
-          <FormField label="Minha empresa vende" name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
+          <FormField label="Minha empresa vende" dica="Produto mostra a inscrição estadual, e Serviço, a municipal, aqui e no cabeçalho dos documentos. Não muda as notas fiscais nem o menu." name="vendeProduto" valor={`${emp.vendeProduto}|${emp.vendeServico}`}>
             <div className="flex flex-wrap gap-x-6 min-h-[42px] items-center" data-empresa-vende>
               {([["vendeProduto", "Produto"], ["vendeServico", "Serviço"]] as const).map(([k, rotulo]) => (
                 <label key={k} className="inline-flex items-center gap-2 text-sm text-ink">
@@ -434,7 +440,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
 
           {emp.endereco && emp.cidade && emp.estado && (
-            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} cep={emp.cep} />
+            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} posicao={{ lat: emp.latitude, lng: emp.longitude }} problema={semPosicao} />
           )}
           {emp.latitude && emp.longitude && (
             <p className="text-xs text-ink-muted">Coordenadas: {emp.latitude.toFixed(6)}, {emp.longitude.toFixed(6)}</p>
@@ -507,7 +513,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </div>
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
-          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
+          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Faturar e Gerar medição também esperam a devolução da sobra. Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
           <div data-cfg-previsto-orcamento>
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
@@ -515,9 +521,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           {/* Lote 8: o prazo da garantia do serviço (a OS de garantia não cobra; fora do prazo, cobra) */}
           <div className="max-w-xs pt-2" data-cfg-garantia-servico>
             <FormField label="Garantia do serviço (dias)" name="garantiaServicoDias"
-              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada.">
-              <Input inputMode="numeric" value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
-                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: n === "" ? 0 : Math.min(GARANTIA_SERVICO_DIAS_MAX, Number(n)) })); }} />
+              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada. 0 = garantia só no dia da conclusão."
+              hint="Ao mudar, a garantia das OS já concluídas é recalculada.">
+              <Input inputMode="numeric" maxLength={5} value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
+                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: (n === "" ? "" : Number(n)) as unknown as number })); }} />
             </FormField>
           </div>
         </ToggleGroup>
@@ -558,7 +565,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>
-            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
+            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. Também vale para a devolução ao fornecedor e a exclusão da compra. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
               checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
           </div>
           <div data-cfg-aprovar-inventario>

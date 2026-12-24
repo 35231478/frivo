@@ -85,7 +85,7 @@ export const percentualDe = (q: number, contratada: number) => (contratada > 0 ?
 /** A quantidade de um % do contratado (4 casas) */
 export const quantidadeDoPercentual = (pct: number, contratada: number) => r4((pct / 100) * contratada);
 
-export const MSG_QUANTIDADE_MEDICAO = "Quantidade inválida.";
+export const MSG_QUANTIDADE_MEDICAO = "Quantidade inválida. Confira o campo.";
 export const msgPassaDe100 = (l: Pick<LinhaMedicao, "quantidadeContratada" | "quantidadeAnterior">, unidade?: string | null) =>
   `Passa de 100% do item: o saldo é ${textoNumero(Math.max(0, r4(l.quantidadeContratada - l.quantidadeAnterior)))}${unidade ? ` ${unidade}` : ""}.`;
 
@@ -172,7 +172,7 @@ export function avisoPeriodoFuturo(periodoInicio: string | null | undefined, hoj
 
 export const MSG_INICIO = "Informe o início do período.";
 export const MSG_FIM = "Informe o fim do período.";
-export const MSG_FIM_ANTES_INICIO = "O fim não pode ser antes do início.";
+export const MSG_FIM_ANTES_INICIO = "O fim não pode ser antes do início. Confira as datas.";
 const periodo = {
   periodoInicio: z.string({ required_error: MSG_INICIO }).regex(DATA, MSG_INICIO),
   periodoFim: z.string({ required_error: MSG_FIM }).regex(DATA, MSG_FIM),
@@ -248,7 +248,7 @@ export function resumoValores(v: ValoresMedicao): string {
 
 export const CANAIS_ENVIO_MEDICAO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalEnvioMedicao = (typeof CANAIS_ENVIO_MEDICAO)[number];
-export const enviarMedicaoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_MEDICAO, { errorMap: () => ({ message: "Canal de envio inválido." }) }), ...opcoesDiarioEnvio });
+export const enviarMedicaoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_MEDICAO, { errorMap: () => ({ message: "Canal de envio inválido. Atualize a página e tente de novo." }) }), ...opcoesDiarioEnvio });
 /** Pode ir ao cliente: o rascunho (vira Enviada) e a enviada (reenvio) */
 export const podeEnviarMedicao = (s: string) => s === "RASCUNHO" || s === "ENVIADA";
 /** O escritório marca como aprovada: a enviada (ou o rascunho, quando o cliente aprovou por fora) */

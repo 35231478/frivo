@@ -7,6 +7,9 @@
  *    cada quantidade dividindo exato por esses meses, o item vai com a quantidade do mês. Senão, vai a quantidade total
  *    e a tela avisa para ajustar.
  */
+/** Pela Lei 14.133 quem compra é órgão público. O Sistema S compra por regulamento próprio e não é órgão público. */
+export const compradorEhOrgaoPublico = (regulamento: string | null | undefined): boolean => regulamento === "LEI_14133";
+
 export interface LicitacaoParaContrato {
   licitacao: {
     id: string; numero: string; objeto: string; clienteId: string | null;
@@ -76,4 +79,18 @@ export function contratoDaLicitacao(f: LicitacaoParaContrato): ContratoDaLicitac
     porMes,
     precoFinal: linhas.length > 0 && linhas.every((i) => i.precoFinal != null),
   };
+}
+
+/**
+ * As quantidades totais do edital viram as de cada cobrança (sem isso, o valor da ata inteira seria cobrado todo mês).
+ * Quantidade que divide exato: divide a quantidade. "1 serviço global" e a que não divide: fica a quantidade e divide o
+ * preço, no centavo.
+ */
+export function porCobranca<T extends { quantidade: number; valorUnitario: number }>(itens: readonly T[], cobrancas: number): T[] {
+  if (!(cobrancas > 1)) return [...itens];
+  return itens.map((i) => {
+    const q = centavos(i.quantidade / cobrancas);
+    return q > 0 && Math.abs(q * cobrancas - i.quantidade) < 1e-6 && i.quantidade >= cobrancas
+      ? { ...i, quantidade: q } : { ...i, valorUnitario: centavos(i.valorUnitario / cobrancas) };
+  });
 }

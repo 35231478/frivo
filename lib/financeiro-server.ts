@@ -1,3 +1,5 @@
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { mesesDaTroca } from "@/lib/contratos/troca-repeticao";
@@ -5,6 +7,7 @@ import { contasDaTroca } from "@/lib/contratos/troca-repeticao-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
 import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
@@ -806,17 +809,18 @@ export async function rolarHorizonteDePrevisoes(o: { empresaId?: string } = {}) 
   });
   // Loja de Módulos: a previsão é do CONTRATO no FINANCEIRO — empresa com qualquer um dos dois desligado fica de
   // fora da rodada. Religando, a rodada seguinte gera só o horizonte que falta (é idempotente), sem retroativo.
-  const empresas = [...new Set(todosContratos.map((c) => c.empresaId))];
+  const empresas = await soEmUso(todosContratos.map((c) => c.empresaId));
   const ligadas = new Set(await empresasComModulo(await empresasComModulo(empresas, "contratos"), "financeiro"));
   const contratos = todosContratos.filter((c) => ligadas.has(c.empresaId));
   let previsoes = 0;
   let falhas = 0;
-  for (const c of contratos) {
+  for (const c of enquantoDerTempo(contratos)) {
     try {
       previsoes += await gerarPrevisaoContratoContasReceber(c.id, null);
     } catch (e) {
       falhas++;
       console.error("[horizonte] contrato", c.id, (e as Error)?.message);
+      await falhaNaRotina(c.empresaId, e);
     }
   }
   return { contratos: contratos.length, previsoes, falhas };
@@ -995,10 +999,11 @@ const EM_ORDEM_DE_DATA: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ previ
  * já andaram e seguem. Mesmos filtros de `encerrarFinanceiroDoContrato`, só que sem gravar nada.
  */
 export async function impactoSaidaDoContrato(contratoId: string, novoStatus: string, agora = new Date()) {
-  const [osACancelar, previsoes, ficam, abertas] = await Promise.all([
+  const [osACancelar, previsoes, ficam, emitidas, abertas] = await Promise.all([
     prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: EM_ORDEM_DE_DATA }),
     prisma.contaReceber.aggregate({ where: previsoesQueSaemDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
     prisma.contaReceber.aggregate({ where: previsoesQueFicamDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
+    prisma.contaReceber.aggregate({ where: { contratoId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } }, _count: { _all: true }, _sum: { valor: true, valorRecebido: true } }),
     prisma.ordemServico.findMany({
       where: { contratoId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, NOT: osFuturasIntocadasDoContrato(contratoId, agora) },
       select: { numero: true, status: true, atividades: { where: { status: { not: "AGENDADA" } }, select: { id: true }, take: 1 } }, orderBy: EM_ORDEM_DE_DATA,
@@ -1013,6 +1018,8 @@ export async function impactoSaidaDoContrato(contratoId: string, novoStatus: str
     valorPrevisoes: Number(previsoes._sum.valor ?? 0),
     ficam: ficam._count._all,
     valorFicam: Number(ficam._sum.valor ?? 0),
+    emitidas: emitidas._count._all,
+    valorEmitidas: Number(emitidas._sum.valor ?? 0) - Number(emitidas._sum.valorRecebido ?? 0),
     osSeguem: osSeguem.map((o) => o.numero),
     osAtrasadas: osAtrasadas.map((o) => o.numero),
   };

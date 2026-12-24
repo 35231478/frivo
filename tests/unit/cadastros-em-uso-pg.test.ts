@@ -207,7 +207,7 @@ describe.skipIf(!URL_PG)("cadastros depois de em uso (PostgreSQL real)", () => {
       fd.append("arquivo", new File([new Uint8Array(gerarXlsx([{ nome: "P", linhas: t }]))], "x.xlsx")); fd.append("etapa", "confirmar");
       const r = await (await mod.POST(new NextRequest("http://localhost/api/x", { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) })).json() as any;
       // Nenhuma linha mudou: ficam todas de fora (#1383) e nada é gravado
-      expect(r).toEqual({ erro: "Nada a gravar: tudo já está no Frivo." });
+      expect(r).toEqual({ erro: "Nada para importar: tudo já está no Frivo." });
       expect(await prisma[modelo].findMany({ where: e1, orderBy: { id: "asc" }, select: { id: true, nome: true, valorPadrao: true, ativo: true } })).toEqual(antes);
     }
   });

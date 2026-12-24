@@ -392,6 +392,18 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
     });
   });
 
+  it("assinado no aparelho da equipe (24/12): a linha do tempo diz de quem é o aparelho; o cliente no próprio aparelho, só o nome", async () => {
+    logar();
+    const o = await criar();
+    expect((await aprovar(o.tokenPublico)).status).toBe(200);
+    expect((await eventos(o.id)).find((e: any) => e.tipo === "APROVADO")).toMatchObject({ detalhe: "Juliana Ramos, no aparelho de Ana" });
+    deslogar();
+    const p = await criar();
+    expect((await aprovar(p.tokenPublico)).status).toBe(200);
+    expect((await eventos(p.id)).find((e: any) => e.tipo === "APROVADO")).toMatchObject({ detalhe: "Juliana Ramos" });
+    logar();
+  });
+
   describe("status pela equipe (PUT)", () => {
     const put = (id: string, status: string) => chamar("orcamentos/[id]", "PUT", { status }, { id });
 
@@ -411,6 +423,15 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(db.recusadoEm).toBeInstanceOf(Date);
       expect(db.respostaVistaEm).toBeInstanceOf(Date);
       expect((await eventos(o.id)).at(-1)).toMatchObject({ detalhe: "Enviado → Recusado" });
+    });
+
+    it("'Cliente recusou' com o motivo (24/12): grava o que o cliente disse e escreve na linha do tempo; motivo em outra situação não vale", async () => {
+      const o = await criar();
+      expect((await chamar("orcamentos/[id]", "PUT", { status: "REPROVADO", motivo: "  Preço acima do orçado " }, { id: o.id })).status).toBe(200);
+      expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({ status: "REPROVADO", recusaMotivo: "Preço acima do orçado" });
+      expect((await eventos(o.id)).at(-1)).toMatchObject({ detalhe: "Enviado → Recusado. Motivo: Preço acima do orçado" });
+      const e = await criar();
+      expect((await chamar("orcamentos/[id]", "PUT", { status: "RASCUNHO", motivo: "x" }, { id: e.id })).status).toBe(400);
     });
 
     it("aprovar é só do cliente; reenviar com validade vencida não; mesmo status = nada muda", async () => {

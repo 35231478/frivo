@@ -42,6 +42,8 @@ export interface PreviaDesfazer {
   bloqueio: Record<Exclude<ModoDesfazer, "MANTER">, string | null>;
   /** Transferência: as linhas do banco da OUTRA conta ligadas a ela (voltam para as pendentes ao excluir) */
   outrasLinhas: number;
+  /** A tarifa que esta conciliação lançou nos recebimentos (reais): sai em qualquer opção */
+  tarifa: number;
 }
 
 export const MSG_DESFAZER = {
@@ -52,6 +54,7 @@ export const MSG_DESFAZER = {
   /** O que fica no estorno e na exclusão quando a pessoa não escreve o motivo (como no Conta Azul, um clique conclui) */
   motivoPadrao: "Conciliação desfeita",
   modoInvalido: "Escolha como desfazer a conciliação.",
+  tarifaSai: (valor: string) => `A tarifa de ${valor} lançada nesta conciliação também sai.`,
   semLancamento: "O lançamento ligado a esta linha já não vale: a linha só volta para as pendentes.",
 } as const;
 

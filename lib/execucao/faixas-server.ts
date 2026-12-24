@@ -12,9 +12,9 @@ import {
 } from "@/lib/checklist/faixas";
 
 type Dec = Prisma.Decimal | null;
-const n = (d: Dec) => (d === null ? null : d.toNumber());
+const n = (d: Dec | number) => (d === null || typeof d === "number" ? d : d.toNumber());
 
-export interface ItemComFaixa { texto: string; tipoResposta: string; unidade: string | null; grandeza: string | null; valorMin: Dec; valorMax: Dec }
+export interface ItemComFaixa { texto: string; tipoResposta: string; unidade: string | null; grandeza: string | null; valorMin: Dec | number; valorMax: Dec | number }
 export const SELECT_FAIXA = { grandeza: true, valorMin: true, valorMax: true } as const;
 
 /** A faixa do item na unidade da resposta e se o valor ficou fora (sem valor ou sem faixa: nada). */

@@ -196,7 +196,7 @@ export async function carregarNota(empresaId: string, id: string) {
       },
       contasPagar: {
         orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-        select: { id: true, numero: true, valorTotal: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
+        select: { id: true, numero: true, valorTotal: true, saldoRestante: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
       },
       pedidoCompra: { select: { id: true, numero: true } },
       usuario: { select: { nome: true } },
@@ -590,7 +590,7 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
     // Conta de OUTRA NF não trava: entrega parcial = uma NF (e uma dívida) por entrega.
     if (pedidoCompraId) {
       const pedido = await tx.pedidoCompraInterno.findFirst({ where: { id: pedidoCompraId, empresaId }, select: { id: true, numero: true, contasPagar: { where: { notaCompraId: null }, select: { numero: true }, take: 1 } } });
-      if (!pedido) throw new ErroNota("Pedido de compra inválido.");
+      if (!pedido) throw new ErroNota("Pedido de compra inválido. Escolha outro.");
       if (geraContas && pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
     }
 

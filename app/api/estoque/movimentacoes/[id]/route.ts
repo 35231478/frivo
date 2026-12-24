@@ -8,7 +8,7 @@ import { editarManual, excluirManual, NaoEncontrada } from "@/lib/estoque/movime
 type Params = { params: Promise<{ id: string }> };
 
 const recusa = (e: unknown) => {
-  if (e instanceof NaoEncontrada) return NextResponse.json({ erro: "Movimentação não encontrada." }, { status: 404 });
+  if (e instanceof NaoEncontrada) return NextResponse.json({ erro: "Movimentação não encontrada. Atualize a página." }, { status: 404 });
   if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
   throw e;
 };

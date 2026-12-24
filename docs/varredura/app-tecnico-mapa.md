@@ -33,7 +33,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Meu dia | direção A, OS do momento em destaque | ok | |
 | Meu dia | Continuar, Retomar, Como chegar | ok | |
 | Meu dia | "Próximo" do cartão × "Próximo equipamento" da OS | pendente | o cartão diz Sala A01 (começada, falta 3); a OS diz Sala A05 (a primeira a fazer) |
-| Meu dia | OS atrasada de dias anteriores, não iniciada | decisão | não aparece no Meu dia nem nos dias da Agenda; só em "Dias anteriores" (Atrasada 3 dias) |
+| Meu dia | OS do último dia de trabalho que ninguém iniciou | corrigido | volta ao Hoje em uma linha discreta no fim ("4 OS não iniciadas ontem"); um toque abre. As mais antigas seguem em "Dias anteriores" |
 | Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
 | Meu dia | OS reagendada pelo escritório: faixa "OS-1288 reagendada para 23/12 · Entendi" | corrigido | a OS sumia sem aviso: o pedido da lista do dia saía sem dizer o que o celular tinha (o Meu dia pegava carona no pedido do porteiro) |
 | Meu dia | OS já começada e reagendada pelo escritório | ok | continua no dia, em "Parado" ("Em andamento desde 10:28 · Abrir") |
@@ -59,9 +59,11 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | linha do equipamento | corrigido | "Split Sala B01 · Split 12.000" repetia a sala e o tipo |
 | Equipamento | checklist: Atenção (foto e texto), Tudo normal, fotos pedidas | ok | |
 | Equipamento | medições com vírgula (118,5) | ok | |
+| Equipamento | medição abaixo de zero (câmara a -18 °C) | corrigido | o teclado de números do iPhone não tem o sinal de menos; o botão "−" fica ao lado do campo |
 | Equipamento | fechar o app no meio da observação ou da medição | corrigido | o texto digitado se perdia |
 | Equipamento | voltar do Android com a câmera aberta | ok | fecha a câmera e fica no equipamento |
 | Equipamento | rodapé "Voltar para a atividade" (sem Concluir dentro) | ok | |
+| Configurações: Tipos de equipamento | Aplicar listas prontas | corrigido | todos os tipos de uma vez, com prévia; o que a empresa já montou não muda |
 | Dois técnicos no mesmo equipamento | Carla marca Atenção; Paulo, com a tela mostrando o OK antigo, toca no OK | corrigido | o toque desmarcava e apagava a Atenção da Carla (o item ficava sem resposta); agora o desmarcar só vale se a resposta ainda for a que a tela mostrava |
 | Dois técnicos no mesmo equipamento | aviso "Carla também mexeu neste equipamento" | ok | |
 | Equipamento | "Tudo normal: marca OK os 1 itens…" (nome para leitor de tela) | corrigido | "marca OK o item ainda sem resposta" |
@@ -74,6 +76,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Assinatura | traçar, 5 estrelas, aceite | ok | |
 | Relatório do cliente | resumo, equipamentos, Atenção, fotos antes/depois, aceite | ok | |
 | Relatório do cliente | prévia do link (WhatsApp) | ok | título e site com o nome da empresa, sem a marca Frivo |
+| Escritório: OS | aparelho desinstalado ainda ativo | corrigido | aviso na OS com "Inativar" em um toque e "Desfazer"; sai do ativo e do PMOC. Nunca sai sozinho |
 | Concluída | "Concluída às 09:10", Reabrir, Próxima parada | ok | |
 | Sem sinal | Cheguei e fotos ficam no aparelho; o sinal volta e sobe | ok | "Sem sinal (1)" → "Sincronizado" |
 | Sessão vencida | gravação no aparelho, entrar de novo | ok | "Entre de novo. Sessão expirada. Nada foi perdido."; a foto subiu depois de entrar |
@@ -84,6 +87,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | OS de cadastro (0 equipamentos) | Adicionar equipamento › Escanear, Escolher do local (45), Cadastrar novo | ok | |
 | Cadastrar equipamento | tipo, marca, capacidade, sala (sugestões), setor, foto | ok | gravou em equipamentos com a foto e já vinculado à OS |
 | Cadastrar equipamento | Unidade externa (marca, série, local Telhado) | ok | externa_marca, externa_numero_serie e externa_local gravados |
+| Câmara fria | temperatura interna fora da faixa do cadastro | corrigido | aviso ao medir e em Concluir, sem impedir; a faixa fica no cadastro do equipamento |
 | Cadastrar equipamento | depois de cadastrar: Abrir o equipamento, Cadastrar outro igual | ok | |
 | Perfil | Comissões, Despesas, Dados de pagamento, Meus dados, Assinatura, Avisos, App de rota, Localização, Sincronização | ok | |
 | Perfil | Contagem de estoque | fora | abre a tela do escritório (/estoque/contagens), fora do app, com o "Voltar" de 20 px de altura |

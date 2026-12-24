@@ -1,27 +1,28 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 131 novas)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 143 novas)
 
-- **284 linhas** na lista de diferenças do Field.
-- **177 corrigidas, já no master**, e mais 47 em PR. Já foram aprovadas as de #1919, #1937 a #1940 e #1977 a #1985.
-- **1 por corrigir** (229): os filtros Situação e Localização dos orçamentos entram depois do #1937 e do #1978; os de equipamento pedem coluna nova.
+- **296 linhas** na lista de diferenças do Field.
+- **194 corrigidas, já no master**, e mais 40 em PR: já aprovadas as de #1977 a #1984; #2107 a #2113 e #2178 a #2186 são as mais novas.
+- **Nenhuma por corrigir.** Os filtros por equipamento e tipo no relatório de Orçamentos (296) pedem coluna nova.
 - 2 esperam um print do Field.
-- As outras 57 ficam como estão: 56 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
+- As outras 60 ficam como estão: 59 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 177 |
-| Corrigidas, em PR | 47 |
-| Falta corrigir | 1 |
+| Corrigidas, já no master | 194 |
+| Corrigidas, em PR | 40 |
+| Falta corrigir | 0 |
 | Falta print do Field | 2 |
-| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 56 |
+| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 59 |
 | Espera decisão do Edione (196) | 1 |
-| **Total** | **284** |
+| **Total** | **296** |
 
-Por peso, corrigidas: muda o trabalho, 44 de 47; incomoda, 123 de 129; detalhe, 57 de 108. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 51 de 54; incomoda, 126 de 132; detalhe, 57 de 110. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
+As 17 que entraram com o #2069 foram conferidas pelo código que está no master, sem abrir a tela de novo.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
 119 (só vale para empresa nova) e 147 (pede alguém com o app aberto).
 <!-- /placar -->
@@ -441,9 +442,29 @@ Dia de demonstração com 14 técnicos e 50 atividades. Em quanto tempo cada tel
 | Linha do tempo e Agenda | 20 segundos | 20 segundos |
 | Mapa, Atividades do dia, Atividades e Ordens de serviço | 60 segundos | 60 segundos |
 | Sino | 2 minutos | 60 segundos (#2109) |
-| OS aberta | só ao recarregar | só ao recarregar; ao gravar, confere o que outra pessoa mudou |
+| OS aberta | só ao recarregar | 20 segundos (#2179); ao gravar, confere o que outra pessoa mudou |
 
 O tempo começa quando o celular envia: sem internet, o registro espera a conexão voltar.
+
+### O dia que deu errado (24/12, linhas 285 a 296)
+
+Oito casos no dia de demonstração, com 14 técnicos e 50 atividades. Os toques partem da lista, da OS ou do veículo já aberto;
+onde não havia caminho pronto, contam pelo mais curto. O tempo é estimativa: 3 segundos por toque e 2 por tela que abre.
+
+| Caso | Como era | O que faltava | Agora |
+|---|---|---|---|
+| Técnico faltou, 5 visitas | 30 toques, 1min40, sem saber quem estava livre | Quem está livre e perto, visita por visita | 4 toques, 15 s (#2180) |
+| Veículo quebrou, 4 visitas | 24 toques, 1min20 | A lista das visitas do veículo e a troca de uma vez | 2 toques, 8 s (#2181) |
+| Cliente cancelou em cima da hora | 9 toques, 35 s, sem sugestão | Quem cabe no horário e perto | 2 toques, 8 s (#2183) |
+| Emergência que fura a fila | 8 toques, 28 s, com a sugestão de quem atendeu por último | Quem está livre agora | 7 toques, 25 s, com a pessoa certa (#2178) |
+| Chuva, 3 externas | 8 toques, 28 s, procurando o dia útil | O próximo dia útil e o motivo no aviso | 7 toques, 23 s (#2180) |
+| Visita que estourou, 2 seguintes | 4 toques, 16 s, com a conta de cabeça | O atraso em cadeia | 2 toques, 8 s (#2182) |
+| Técnico assume a visita do colega | 2 toques no escritório; no app, não existe | Assumir pelo app | Enviado à sessão do app |
+| Cliente diz que ninguém foi | 5 toques em 4 telas, 25 s, mais a resposta escrita à mão | Hora, lugar e fotos juntos | 2 toques, 8 s (#2185) |
+
+Em todos, o aviso ao cliente é uma escolha à vista. Vem desmarcado quando só muda a pessoa e marcado quando muda a hora;
+no encaixe vem desmarcado, porque a visita se confirma antes por telefone.
+
 
 ## Falta print
 
@@ -479,3 +500,4 @@ seguinte.
 27. **Reembolsos**: um reembolso a pagar aberto e a aba Histórico de pagamentos com itens.
 28. **Histórico de viagens**: a gaveta de filtros e a lista com viagens.
 29. **Início**: o que muda com a tela aberta, um técnico sem sinal e a pesquisa por telefone, endereço e série.
+30. **O dia que deu errado**: trocar o técnico de várias atividades, remarcar várias, trocar o veículo, abrir uma OS de emergência e a atividade que passou do horário na Linha do tempo.

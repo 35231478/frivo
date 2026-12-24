@@ -87,7 +87,7 @@ export function valoresGravados(json: unknown): ValoresVariacao {
 
 const preco = z.preprocess(
   (v) => (v === "" || v == null ? null : typeof v === "string" ? numeroDigitado(v) ?? NaN : v),
-  z.number({ invalid_type_error: "Preço inválido." }).min(0, "Preço não pode ser negativo.").max(99_999_999, "Preço muito alto.").nullable(),
+  z.number({ invalid_type_error: "Preço inválido. Confira o campo." }).min(0, "Preço não pode ser negativo. Informe zero ou mais.").max(99_999_999, "Preço muito alto.").nullable(),
 );
 
 /** O que a tela manda: os atributos e, por combinação (pela chave), o preço e o GTIN (vazio = o do principal / nenhum) */

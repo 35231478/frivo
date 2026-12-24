@@ -84,6 +84,14 @@ describe("sino: o toque marca como lido", () => {
     expect(gravacoes().map((g) => [g.campo, g.assinatura])).toEqual([["osSemTecnico", "3:os1"], ["prazosVencidos", "2:"]]);
   });
 
+  it("Esc fecha o sino e devolve o foco ao botão dele", async () => {
+    await sino({ osSemTecnico: 1, osSemTecnicoId: "os1", total: 1, totalGeral: 1 });
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect($("[data-sino-menu]")).toBeNull();
+    expect($("[data-aba-sino]")).toBeNull();
+    expect(document.activeElement).toBe(botaoSino());
+  });
+
   it("o que o servidor já deu por lido chega apagado e fora do número; aviso zerado não grava nada", async () => {
     await sino({ pedidosPendentes: 4, chamadosPortal: 1, total: 1, totalGeral: 5, lidos: ["pedidosPendentes"] });
     expect(numero()).toBe("1");

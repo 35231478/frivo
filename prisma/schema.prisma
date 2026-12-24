@@ -2398,6 +2398,9 @@ model Equipamento {
   fase                String?
   correnteNominal     String?         @map("corrente_nominal")
   observacoesTecnicas String?         @map("observacoes_tecnicas")
+  /// Câmara fria: a faixa de temperatura esperada, em °C (prisma/sql/2027-07-15_equipamento_faixa_temperatura.sql). Só avisa
+  temperaturaMin      Float?          @map("temperatura_min")
+  temperaturaMax      Float?          @map("temperatura_max")
   // Local em hierarquia: Cliente -> Unidade (unidadeId) -> Setor -> Ambiente (coluna `localizacao`)
   setor               String?
   localizacao         String?
@@ -5041,6 +5044,10 @@ model DespesaCampo {
   antecipadaEm      DateTime? @map("antecipada_em")
   antecipadaPorId   String?   @map("antecipada_por_id")
   antecipacaoMotivo String?   @map("antecipacao_motivo")
+  /// Os litros do cupom, só no COMBUSTIVEL (opcional)
+  litros         Decimal?  @db.Decimal(8, 3)
+  /// O veículo da despesa (COMBUSTIVEL, PEDAGIO e ESTACIONAMENTO): nasce com o do dia. Vazio: nenhum, ou lançada antes
+  veiculoId      String?   @map("veiculo_id")
   clientId       String    @map("client_id")
   criadoEm       DateTime  @default(now()) @map("criado_em")
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
@@ -5051,6 +5058,7 @@ model DespesaCampo {
   contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
   reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
   contaBancaria ContaBancaria?   @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  veiculo      Veiculo?          @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
   foto         DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
@@ -5059,6 +5067,7 @@ model DespesaCampo {
   @@index([ordemServicoId])
   @@index([reembolsoContaId])
   @@index([contaBancariaId])
+  @@index([veiculoId])
   @@map("despesas_campo")
 }
 
@@ -5429,6 +5438,9 @@ model Orcamento {
   tipoDescontoServicos    TipoDesconto      @default(VALOR) @map("tipo_desconto_servicos")
   descontoProdutos        Decimal           @default(0) @map("desconto_produtos") @db.Decimal(12, 2)
   tipoDescontoProdutos    TipoDesconto      @default(VALOR) @map("tipo_desconto_produtos")
+  /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
+  /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
+  descontosPavimento      Json?             @map("descontos_pavimento")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
@@ -5789,7 +5801,7 @@ model OrcamentoVersao {
   /// 1, 2, 3... por orçamento
   numero      Int
   nome        String
-  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "REABRIR" (a enviada que voltou a rascunho) | "MANUAL"
   origem      String
   /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
   dados       Json
@@ -8705,6 +8717,7 @@ model Veiculo {
   checklists          ChecklistPreenchido[]
   checklistsDiarios   ChecklistDiario[]
   hodometros          VeiculoHodometro[]
+  despesasCampo       DespesaCampo[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")

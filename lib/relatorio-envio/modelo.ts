@@ -4,7 +4,7 @@
  *  - automático, quando a OS termina: o modelo OS concluída, se a empresa o tem carregado e ativo.
  * Ligar o modelo não faz sair e-mail que não saía nem troca o texto de quem editou só o Relatório de serviço.
  */
-import { TEMPLATES_PADRAO } from "@/lib/email-templates";
+import { MODELOS_DE_ACESSO, TEMPLATES_PADRAO } from "@/lib/email-templates";
 
 export const TEMPLATE_RELATORIO = "RELATORIO_SERVICO";
 export const TEMPLATE_AUTOMATICO = "OS_CONCLUIDA";
@@ -31,9 +31,10 @@ const ASSUNTOS_ANTIGOS: Readonly<Record<string, string>> = {
 };
 const assuntoAntigo = (t: { tipo: string; assunto?: string }) => !!t.assunto && t.assunto.replace(" \u2014 ", " · ") === ASSUNTOS_ANTIGOS[t.tipo];
 
-/** A cópia nunca editada do texto antigo vale como o texto de fábrica de hoje, na tela e no envio. O editado fica como está. */
-export function modeloAtual<T extends { tipo: string; corpo: string; assunto?: string }>(t: T): T {
-  const m = assuntoAntigo(t) ? { ...t, assunto: fabrica(t.tipo).assunto } : t;
+/** A cópia nunca editada do texto antigo vale como o texto de fábrica de hoje, na tela e no envio. O editado fica como está. O modelo de acesso (senha, convite, código) está sempre ativo. */
+export function modeloAtual<T extends { tipo: string; corpo: string; assunto?: string; ativo?: boolean }>(t: T): T {
+  const a = t.ativo === false && MODELOS_DE_ACESSO.has(t.tipo) ? { ...t, ativo: true } : t;
+  const m = assuntoAntigo(a) ? { ...a, assunto: fabrica(a.tipo).assunto } : a;
   return m.tipo === TEMPLATE_AUTOMATICO && CORPOS_ANTIGOS.includes(m.corpo) ? { ...m, corpo: fabrica(m.tipo).corpo } : m;
 }
 

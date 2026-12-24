@@ -41,7 +41,7 @@ export interface ResultadoLoteExtrato {
   ignoradas: { id: string; numero: string; motivo: string }[];
 }
 
-const NAO_ENCONTRADO = "Não encontrado (ou de outra empresa).";
+const NAO_ENCONTRADO = "Registro não encontrado. Atualize a página.";
 const PRAZO_TX_MS = 55_000;
 const SUFIXO = " (ação em lote do extrato)";
 /** O recebimento que veio da liquidação do boleto fica na conta do boleto (caçada FI4-1) */

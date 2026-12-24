@@ -21,7 +21,7 @@ import { armazenamento } from "@/lib/arquivos/armazenamento";
 import { chaveDaEmpresa } from "@/lib/arquivos/chave";
 import { apagarNuncaReferenciado, enderecoAssinado, guardar, LIMITE_REPASSAR_BYTES, type Guardado } from "@/lib/arquivos/servidor";
 import { gerarRelatorioAtividadePdf, MAX_BYTES_FOTOS, MAX_FOTOS_PDF, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf, type OpcoesPdfAtividade } from "@/lib/relatorio-atividade-pdf";
-import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
+import { veiculoDaAtividade, type FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import type { carregarAtividade } from "@/lib/relatorio-server";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
@@ -39,8 +39,11 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
  * ("CO₂", "Δt"), acento separado da letra e texto maior que a folha. rel-cliente-5: 3 fotos por linha, como no Field.
  * rel-cliente-6: três fileiras de fotos por folha e o toque na sala, na tabela do resumo, que leva ao equipamento.
  * rel-cliente-7: as faixas de uma ou duas fotos dividem a linha.
+ * rel-cliente-8: as seções de Configurações › Impressão da OS valem no PDF (antes só na tela, no link e no portal). Entram
+ * o formulário da atividade, as assinaturas dele e o veículo; no PDF da OS, os valores, os não atendidos, os previstos e
+ * as observações. As seções ligadas vão na entrada: mudar uma opção muda a versão, e o PDF guardado é gerado de novo.
  */
-export const VERSAO_GERADOR = "rel-cliente-7";
+export const VERSAO_GERADOR = "rel-cliente-8";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
@@ -60,11 +63,12 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
     atividade: {
       titulo: a.titulo, tipoOs: a.tipoOs ? { nome: a.tipoOs.nome } : null, tecnico: a.tecnico ? { nome: a.tecnico.nome } : null,
       tecnicosEquipe: a.tecnicosEquipe.map((t) => ({ tecnico: { nome: t.tecnico.nome } })),
-      dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, concluidaEm: a.concluidaEm, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
+      veiculo: d.telaSalva ? veiculoDaAtividade(a.veiculo) : null, dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, concluidaEm: a.concluidaEm, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
     },
     equipamentos: d.equipamentos, adicionais: d.adicionais, fotosServico: d.fotosServico, materiais: d.materiais, aceite: d.aceite, numero: d.numero, geradoEm,
     // R4: o mesmo conteúdo da página (título, localização, horas reais, resumo, seções do modelo, conclusão) e a verificação
     conteudo: d.conteudo,
+    secoes: d.secoes, geral: d.telaSalva ? d.geral : null, assinaturasColetadas: d.telaSalva ? d.assinaturasColetadas : [],
     verificacao: { codigo: d.verificacao.codigo, url: urlBase ? `${urlBase.replace(/\/$/, "")}${linkRelatorioAtividade(a)}` : null },
   };
 }

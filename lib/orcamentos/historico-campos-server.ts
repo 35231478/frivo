@@ -3,6 +3,7 @@
  * grava um evento com o que mudou. O total continua no evento dele ("Valor alterado").
  */
 import type { Prisma } from "@prisma/client";
+import { lerDescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { formatarData, formatarMoeda, LABELS_PERFIL_FATURAMENTO } from "@/lib/utils";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
@@ -85,6 +86,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["ART", o.artNumero],
       ["Desconto nos serviços", desconto(o.descontoServicos, o.tipoDescontoServicos)],
       ["Desconto nos produtos", desconto(o.descontoProdutos, o.tipoDescontoProdutos)],
+      ["Desconto por pavimento", lerDescontosPorPavimento(o.descontosPavimento)?.pavimentos.map((p) => `${p.pavimento}: ${desconto(p.valor, p.tipo)}`).join("; ") ?? null],
       ["ISS", n(o.issAliquota) > 0 ? `${qtd(o.issAliquota)}%` : null],
       ["Ordens de serviço", o.ordensServico.map((v) => v.ordemServico.numero).sort().join(", ")],
       ["Modelo", ROTULO_MODELO[modeloDoDocumento(o)]],

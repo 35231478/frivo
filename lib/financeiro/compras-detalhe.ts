@@ -9,6 +9,7 @@
  *    unidade do estoque (a da nota × o fator de conversão); sem produto, a da nota.
  * Regras puras; o servidor em compras-relatorio-server.ts.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { FormatoTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { API_COMPRAS, FILTRO_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 
@@ -140,7 +141,7 @@ export function comprasPorProduto(notas: readonly NotaCompraDetalhe[]) {
       chave, nome: l.nome, unidade: l.unidade, quantidade: l.q / 1000, notas: l.notas.size, fornecedores: l.forn.size, valor: l.v / 100,
       percentual: comItens ? Math.round((l.v / comItens) * 1000) / 10 : 0, custoMedio: l.q ? Math.round((l.v / 100 / (l.q / 1000)) * 100) / 100 : null,
     }))
-    .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.valor - a.valor || compararTexto(a.nome, b.nome));
   return {
     linhas,
     total: { produtos: linhas.length, valor: comItens / 100, notas: notas.length - semItensQ, fornecedores: new Set(notas.filter((n) => n.itens.length).map((n) => n.fornecedorId)).size },
@@ -153,7 +154,7 @@ export interface LinhaNotaCompra { notaId: string; pedidoId?: string; dia: strin
 /** Cada nota, pela emissão */
 export function relacaoNotas(notas: readonly NotaCompraDetalhe[]) {
   const linhas: LinhaNotaCompra[] = [...notas]
-    .sort((a, b) => a.dia.localeCompare(b.dia) || a.fornecedor.localeCompare(b.fornecedor, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }))
+    .sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.fornecedor, b.fornecedor) || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }))
     .map((n) => ({ notaId: n.notaId, ...(n.pedidoId && { pedidoId: n.pedidoId }), dia: n.dia, numero: n.numero, fornecedor: n.fornecedor, categoria: n.categoria ?? "Sem categoria", itens: n.itens.length, valor: n.valor }));
   const valor = notas.reduce((s, n) => s + cent(n.valor), 0) / 100;
   return { linhas, total: { notas: linhas.length, valor, fornecedores: new Set(notas.map((n) => n.fornecedorId)).size } };

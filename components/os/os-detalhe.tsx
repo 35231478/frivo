@@ -31,6 +31,7 @@ import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
+import { DesinstaladosOs } from "@/components/os/desinstalados-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { telaDeCelular, visitaEmCurso } from "@/lib/os/visita-em-curso";
@@ -43,7 +44,9 @@ import {
 } from "@/lib/os/abas";
 import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import { horaBR } from "@/lib/fuso";
+import { useOsViva } from "@/components/os/ficha/usar-os-viva";
 import { cn } from "@/lib/utils";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
@@ -77,9 +80,11 @@ const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
 const DESTAQUE_MS = 1600;
 
-export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, verCusto = false }: {
+export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, verCusto = false }: {
   /** abaInicial: o ?aba= do link (as abas antigas abrem a seção que as absorveu: lib/os/abas) */
   os: any; abaInicial?: string;
+  /** A versão da OS lida pela página (lib/os/versao-server): a tela pergunta se mudou e se atualiza sozinha */
+  versao?: string;
   /** Parte 5c: o link ?conferir=1 ("Aprovar e abrir a próxima", Pendências) abre o painel Conferir */
   conferirInicial?: boolean;
   /** Custo na OS: a pessoa pode ver custo de compra (decidido no servidor; sem ela o custo nem vem nos itens) */
@@ -89,6 +94,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [os, setOs] = useState(initialOs);
   // router.refresh() traz a OS de novo do servidor (status automático, histórico): a central acompanha
   useEffect(() => { setOs(initialOs); }, [initialOs]);
+  const mudouEm = useOsViva({ osId: initialOs.id, versao, ligada: !!versao, atualizar: () => { setVersaoNaoLidas((v) => v + 1); router.refresh(); } });
   /** "Escolher o local" na Geral abre o mesmo "Editar a OS" do lápis do topo */
   const [pedidoDeEdicao, setPedidoDeEdicao] = useState(0);
   const { pode } = usePermissoes();
@@ -407,6 +413,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         solicitarCompra={podeSolicitarCompra ? () => { if (aba !== "movimentacoes") trocarAba("movimentacoes"); abrirNovaCompra(); } : null}
       />
 
+      {mudouEm && (
+        <p role="status" className="flex items-center gap-2 text-sm text-ink-muted bg-acento-claro rounded-lg px-3 py-2" data-os-mudou>
+          <RefreshCw className="w-4 h-4 shrink-0 text-acento" aria-hidden="true" /> Esta OS mudou às {horaBR(mudouEm)}. A tela se atualiza ao terminar a edição.
+        </p>
+      )}
+
       {erroAcao && (
         <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {erroAcao}
@@ -459,7 +471,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
         <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
+          <AtendimentoOs ref={painelRef} os={os} versao={versao} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
             onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
@@ -470,6 +482,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Avisos do Frivo embaixo das atividades: como no Field, elas começam no alto da coluna. O "Cheguei" que não avisou o
               cliente (lib/os/aviso-chegada) também está em Pendências, até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
+          {/* 24/12: o equipamento desinstalado nesta OS que segue ativo no cadastro */}
+          <DesinstaladosOs itens={os.desinstalados ?? []} />
           {/* Item 4 (PMOC 12/2026): o equipamento do cliente que não está no plano vigente do local — incluir? */}
           <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 

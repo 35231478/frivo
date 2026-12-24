@@ -50,6 +50,8 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
+import { voltarAoInicio } from "@/components/ui/padrao-janela";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -218,7 +220,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const base = CADASTROS[entidade];
   const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
-  const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
+  const colunasDef = def.colunas.filter((col) => col.key !== def.detalhe && !esconder?.({ campo: col.key }, {}, null));
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
   const router = useRouter();
@@ -384,11 +386,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     </>
   );
   // O Mais ações do registro aberto (cabeçalho de lista): Clonar, Inativar ou Reativar e Excluir; sem nenhuma, nada
-  const maisAcoes = (item: Item, daLinha = false, nome?: string, noCartao = false) => {
+  const maisAcoes = (item: Item, daLinha = false, nome?: string, noCartao = false, excluirAVista = false) => {
     const podeEditarAqui = noCartao && podeCad("editar");
     const podeClonar = !!def.clonavel && podeCad("criar");
     const podeSituacao = podeCad(item.ativo ? "inativar" : "reativar");
-    const podeExcluir = !!def.excluivel && podeCad("inativar");
+    const podeExcluir = !excluirAVista && !!def.excluivel && podeCad("inativar");
     if (!podeEditarAqui && !podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
     return (
       <MenuAcoes rotulo={daLinha ? `Ações de ${item.nome}` : nome ?? "Mais ações"} dadosGatilho={{ "data-mais-acoes-registro": item.id }}
@@ -429,16 +431,12 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       {cartao ? maisAcoes(item, true, undefined, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
-  // Cadastros curtos (Categorias, Marcas): Editar e Excluir com o nome à vista; o resto, no menu
+  // Cadastros curtos (Categorias, Marcas) e listas de Configurações: Editar e Excluir com o nome à vista; o resto, no menu
   const acoesComNome = (item: Item) => (
     <div className="flex items-center justify-end gap-1.5">
       {podeCad("editar") && <button type="button" onClick={() => setEditando(item)} aria-label={`Editar ${item.nome}`} title={`Editar ${item.nome}`} className={cn(BOTAO_NOME, "text-primary-700 hover:border-primary-300 hover:bg-primary-50")}>Editar</button>}
       {def.excluivel && podeCad("inativar") && <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id} aria-label={`Excluir ${item.nome}`} title={`Excluir ${item.nome}`} className={cn(BOTAO_NOME, "text-atrasado-texto hover:border-atrasado/40 hover:bg-atrasado-claro")}>Excluir</button>}
-      {podeCad(item.ativo ? "inativar" : "reativar") && (
-        <MenuAcoes rotulo={`Mais ações de ${item.nome}`} dadosGatilho={{ "data-mais-acoes-registro": item.id }}>
-          {(fecharMenu) => <ItemMenu id="situacao-registro" icone={RefreshCw} onClick={() => { fecharMenu(); setInativando(item); }} dados={{ "data-situacao-registro": item.id }}>{item.ativo ? "Inativar" : "Reativar"}</ItemMenu>}
-        </MenuAcoes>
-      )}
+      {maisAcoes(item, true, undefined, false, true)}
     </div>
   );
   /** Cabeçalho de lista: o Editar à vista e o resto no botão Ações, como em Produtos; no cartão do celular, no ⋮ */
@@ -532,7 +530,18 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   }
 
   const nTitulo = colunasDef[0]?.formato === "codigo" ? 2 : 1;
-  const valorLido = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
+  const lido = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
+  /** O detalhe do cadastro (`detalhe`) embaixo do nome, na mesma célula */
+  const valorLido = (col: ColunaCadastro, item: Item, i: number) => {
+    const detalhe = i === nTitulo - 1 && def.detalhe ? String(item[def.detalhe] ?? "").trim() : "";
+    if (!detalhe) return lido(col, item, i);
+    return (
+      <span className="block min-w-0">
+        <span className="block truncate">{lido(col, item, i)}</span>
+        <span className="block truncate text-xs font-normal text-ink-muted" title={detalhe} data-detalhe-cadastro={item.id}>{detalhe}</span>
+      </span>
+    );
+  };
   const valor = (col: ColunaCadastro, item: Item, i: number) => {
     const n = i === 0 ? nFilhos(item) : 0;
     if (!n) return valorLido(col, item, i);
@@ -964,6 +973,7 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );
+  const so = !acoes.length && maisOpcoes.length === 1 ? maisOpcoes[0] : null;
   return (
     <div className="space-y-2">
       <CabecalhoLista
@@ -972,7 +982,10 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
         maisFiltros={!semFiltros && filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
-        maisAcoes={<MaisAcoes acoes={acoes} />}
+        // A ação própria da tela, quando é a única, fica à vista como botão (sem menu para um item)
+        maisAcoes={so ? (
+          <Button type="button" variant="secondary" onClick={so.onClick} title={so.rotulo} className="shrink-0" {...so.dados}><so.icone className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">{so.rotulo}</span></Button>
+        ) : <MaisAcoes acoes={[...acoes, ...maisOpcoes]} />}
         novo={novo}
       />
       {!semFiltros && filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
@@ -1176,6 +1189,7 @@ export function FormularioCadastro({
         setAbertura((n) => n + 1);
         setForm({ ...Object.fromEntries(def.campos.map((c) => [c.key, vazioParaForm(def, c)])), ...(form.formato && { formato: form.formato }) });
         document.querySelector("[data-form-cadastro]")?.scrollIntoView?.({ block: "start" });
+        voltarAoInicio("[data-form-cadastro]");
         return;
       }
       onSalvo(d);
@@ -1226,6 +1240,7 @@ export function FormularioCadastro({
   const corpo = (
     <ErrosDoFormulario valor={erros}>
     <div ref={erros.ref} data-form-cadastro>
+    {!item && onSalvoContinuar && <SalvarENovo onSalvar={() => void salvar(true)} desabilitado={salvando} />}
     <ResumoDeErros className="mb-4" />
     {item && telaCheia && podeSituacao?.(item) && (
       <div className="max-w-xs mb-2" data-situacao-no-formulario>

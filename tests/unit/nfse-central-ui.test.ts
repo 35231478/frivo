@@ -303,7 +303,7 @@ describe("ações por status (menu ⋮)", () => {
     expect($('[data-item="xml"]', m)!.getAttribute("href")).toBe("/api/fiscal/notas/nA/arquivo?tipo=xml");
     expect(txt($('[data-item="origem"]', m))).toBe("Abrir a fatura 2026-0009");
     // sem a permissão Financeiro › Cancelar NFS-e: desabilitado, com o porquê
-    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e).");
+    expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Sem permissão para cancelar NFS-e (Financeiro › Cancelar NFS-e). Fale com o administrador.");
     expect($('[data-item="cancelar"]', m)!.tagName).toBe("SPAN");
   });
 
@@ -799,6 +799,7 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
     const j = $("[data-cancelar-nfse]", document)!;
     expect(($('[data-opcao="venda"]', j) as HTMLInputElement).disabled).toBe(true);
     expect(txt($("[data-venda-bloqueada]", j))).toBe(bloqueio);
+    expect(txt($("[data-mudar-valor]", j))).toBe("A nota nova sai com o valor da fatura. Para mudar o valor, cancele a nota e a venda, corrija a cobrança e fature de novo.");
   });
 
   it("fora do prazo: explica, aponta a prefeitura e registra o cancelamento feito lá", async () => {

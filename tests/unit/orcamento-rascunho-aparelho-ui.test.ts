@@ -98,6 +98,43 @@ describe("orçamento novo: o que não foi salvo volta", () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it("salvar sem sinal (24/12): espera e sai sozinho, uma vez, quando o sinal volta; mudar um campo desfaz a espera", async () => {
+    const rede = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const enviar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); };
+    const voltar = async () => { rede.mockReturnValue(true); await act(async () => { window.dispatchEvent(new Event("online")); }); await esperar(); };
+    await montar({ clienteIdInicial: "c1" });
+    await preencher();
+    await enviar();
+    expect($("[data-esperando-sinal]")?.textContent).toContain("Sem conexão.");
+    expect(posts).toEqual([]);
+    await digitar(prazo(), "4 dias úteis");
+    expect($("[data-esperando-sinal]")).toBeNull();
+    await voltar();
+    expect(posts).toEqual([]);
+    rede.mockReturnValue(false);
+    await enviar();
+    await voltar();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ clienteId: "c1", prazoExecucao: "4 dias úteis" });
+    expect($("[data-esperando-sinal]")).toBeNull();
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await esperar();
+    expect(posts).toHaveLength(1);
+    rede.mockRestore();
+  });
+
+  it("a página Sem conexão diz que o orçamento está guardado e abre sozinha quando o sinal volta", async () => {
+    const recarregou = vi.fn();
+    vi.spyOn(window.location, "reload").mockImplementation(recarregou);
+    guardarRascunho(chaveDoRascunho("e1", "u1", "/orcamentos/novo"), null, { x: 1 });
+    const { default: Pagina } = await import("@/app/offline/page");
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => { root!.render(createElement(Pagina)); });
+    expect($("[data-orcamento-guardado]")?.textContent).toBe("O orçamento em edição está guardado neste aparelho.");
+    window.dispatchEvent(new Event("online"));
+    expect(recarregou).toHaveBeenCalledTimes(1);
+  });
+
   it("trocar de aplicativo guarda na hora, sem esperar a pausa da digitação", async () => {
     await montar();
     await act(async () => {

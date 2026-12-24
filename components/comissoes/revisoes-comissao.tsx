@@ -49,7 +49,7 @@ export function RevisoesDeComissao({ aoDecidir }: { /** A decisão muda a comiss
       setDecidindo(null); setMotivo("");
       await carregar();
       aoDecidir?.();
-    } catch { setErro("Sem conexão: a decisão não foi gravada."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: a decisão não foi gravada. Tente de novo."); } finally { setSalvando(false); }
   }
 
   if (erroLista !== null && !lista) return <section className="card" data-revisoes-comissao><ErroAoCarregar compacto oque="os estornos a revisar" motivo={erroLista} onTentar={() => void carregar()} /></section>;

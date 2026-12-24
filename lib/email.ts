@@ -499,16 +499,22 @@ export async function enviarLembreteContasVencidas(empresaId: string, clienteId:
   return r;
 }
 
-export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
+/** As contas de UM cliente num e-mail só. Só lib/financeiro/confirmacao-pagamento chama: lá ficam o prazo e as importadas */
+export async function enviarConfirmacaoPagamento(ids: string[]): Promise<ResultadoEmail> {
+  const contas = await prisma.contaReceber.findMany({ where: { id: { in: ids } }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } } } });
+  const c = contas[0];
   if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
+  const linhas = contas.map((x) => ({ total: valoresDoRecibo(x).total, descricao: descricaoParaCobranca({ descricao: x.descricao, ...serieDaConta(x) }) }));
+  const total = formatarMoeda(linhas.reduce((s, l) => s + Math.round(l.total * 100), 0) / 100);
+  const varias = linhas.length > 1;
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: total, descricao: varias ? `${linhas.length} cobranças` : linhas[0].descricao },
+    valores: varias ? [...linhas.map((l) => ({ rotulo: l.descricao, valor: formatarMoeda(l.total) })), { rotulo: "Total", valor: total }] : undefined,
   });
 }
 

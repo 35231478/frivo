@@ -2,6 +2,10 @@ import { auth } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/page-header";
 import { mudancasDeAutonomia, usoIADoMes } from "@/lib/ia/uso-server";
 import { formatarUsd } from "@/lib/ia/uso";
+import { estadoDoLimite } from "@/lib/ia/limite-server";
+import type { EstadoLimite } from "@/lib/ia/limite";
+import { Dica } from "@/components/ui/dica";
+import { cn } from "@/lib/utils";
 import { formatarDataHora } from "@/lib/utils";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
@@ -19,6 +23,26 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
   );
 }
 
+const COR_FASE = { livre: "bg-primary-600", aviso: "bg-atencao", acabou: "bg-atrasado" } as const;
+
+/** Quanto do limite do mês já foi usado e quando recomeça */
+function LimiteDoMes({ e }: { e: EstadoLimite }) {
+  return (
+    <div className={cn(CARTAO, "p-4")} data-limite-mes={e.fase}>
+      <p className="flex items-center gap-1 text-xs text-ink-muted">Limite do mês
+        <Dica rotulo="Limite do mês" texto="Ao atingir o limite, param as perguntas, a leitura de foto e PDF e os resumos. As telas, os cartões já preparados e o XML da nota seguem. Quem define o limite é o Frivo." />
+      </p>
+      <p className="mt-1 text-xl font-semibold text-ink tabular-nums">{e.pct}%</p>
+      <div className="mt-1.5 h-1.5 rounded-full bg-surface-alt overflow-hidden" role="meter" aria-label="Limite do mês usado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={e.pct}>
+        <div className={cn("h-full rounded-full", COR_FASE[e.fase])} style={{ width: `${e.pct}%` }} />
+      </div>
+      <p className={cn("mt-1.5 text-xs", e.fase === "livre" ? "text-ink-muted" : "text-atencao-texto")}>
+        {e.fase === "acabou" ? `Atingido. Volta em ${e.volta}` : `Recomeça em ${e.volta}`}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Configurações › Empresa › Frivo IA: os níveis de autonomia por tipo de ação (Fase 6) e o uso do mês desta empresa
  * (perguntas, custo, quem perguntou), lido de
@@ -27,8 +51,8 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
 export async function TelaFrivoIa() {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
-  const [uso, autonomia, mudancas] = await Promise.all([
-    usoIADoMes(empresaId), autonomiaDaEmpresa(empresaId), mudancasDeAutonomia(empresaId).catch(() => []),
+  const [uso, autonomia, mudancas, limite] = await Promise.all([
+    usoIADoMes(empresaId), autonomiaDaEmpresa(empresaId), mudancasDeAutonomia(empresaId).catch(() => []), estadoDoLimite(empresaId).catch(() => null),
   ]);
   const erros = uso.comErro === 1 ? "1 sem resposta" : `${uso.comErro} sem resposta`;
 
@@ -41,7 +65,8 @@ export async function TelaFrivoIa() {
         backHref="/configuracoes?aba=empresa"
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className={cn("grid grid-cols-2 gap-3", limite ? "lg:grid-cols-4" : "sm:grid-cols-3")}>
+        {limite && <LimiteDoMes e={limite} />}
         <Numero rotulo="Perguntas no mês" valor={String(uso.perguntas)} detalhe={uso.comErro > 0 ? erros : undefined} />
         <Numero rotulo="Custo no mês" valor={formatarUsd(uso.custoUsd)} />
         <Numero rotulo="Pessoas que perguntaram" valor={String(uso.pessoas)} />

@@ -48,6 +48,7 @@ const LINHAS: [string, string, string, string][] = [
   ["X", "20261205", "260.00", "DEPOSITO MISTO"],   // R-O (100, já recebido) + R-X (150): 10 de juros na R-X
   ["Y", "20261205", "80.00", "DEPOSITO MENOR"],    // R-O2 (120, já recebido) + R-Y: os outros passam do banco
   ["Z", "20261205", "75.00", "PIX DUAS ABERTAS"],  // R-Z1 (50) + R-Z2 (50): duas em aberto
+  ["K", "20261206", "97.50", "LIQ COBRANCA"],      // R-K (100, já recebido pelo boleto): 2,50 de tarifa
   ["PJ", "20261206", "-104.00", "PAGTO ATRASADO"], // P-J (100): 4 de juros
   ["PD", "20261206", "-195.00", "PAGTO DESCONTO"], // P-D (200): 5 de desconto
   ["PP", "20261206", "-100.00", "PAGTO PARTE"],    // P-P (300): parcial de 100
@@ -94,7 +95,7 @@ describe.skipIf(!URL_PG)("Conciliação: revisar valores e N:1 (PostgreSQL real)
     await prisma.contaReceber.createMany({ data: [
       aReceber("crJ", "R-J", 100), aReceber("crD", "R-D", 200), aReceber("crT", "R-T", 300), aReceber("crP", "R-P", 400),
       aReceber("crB", "R-B", 500, { boletoStatus: "EMITIDO", boletoId: "bol-b", formaPagamento: "BOLETO" }),
-      aReceber("crO", "R-O", 100), aReceber("crX", "R-X", 150), aReceber("crO2", "R-O2", 120), aReceber("crY", "R-Y", 40),
+      aReceber("crO", "R-O", 100), aReceber("crK", "R-K", 100), aReceber("crX", "R-X", 150), aReceber("crO2", "R-O2", 120), aReceber("crY", "R-Y", 40),
       aReceber("crZ1", "R-Z1", 50), aReceber("crZ2", "R-Z2", 50),
     ] });
     const aPagar = (id: string, numero: string, valor: number) =>
@@ -102,7 +103,7 @@ describe.skipIf(!URL_PG)("Conciliação: revisar valores e N:1 (PostgreSQL real)
     await prisma.contaPagar.createMany({ data: [aPagar("cpJ", "P-J", 100), aPagar("cpD", "P-D", 200), aPagar("cpP", "P-P", 300), aPagar("cpT", "P-T", 60)] });
 
     const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
-    for (const [chave, contaId, valor] of [["O", "crO", 100], ["O2", "crO2", 120]] as const) {
+    for (const [chave, contaId, valor] of [["O", "crO", 100], ["O2", "crO2", 120], ["K", "crK", 100]] as const) {
       rec[chave] = (await prisma.$transaction((tx: any) => registrarRecebimento(tx, { empresaId: "e1", contaId, valor, data: dia("2026-12-05"), contaBancariaId: "c1", origem: "MANUAL", observacao: null, usuarioId: "u1" }))).recebimentoId;
     }
     expect(await srv.importarExtrato({ empresaId: "e1", contaId: "c1", usuarioId: "u1", arquivoNome: "extrato.ofx", bytes: new TextEncoder().encode(ofx(LINHAS)) })).toMatchObject({ ok: true });
@@ -237,6 +238,32 @@ describe.skipIf(!URL_PG)("Conciliação: revisar valores e N:1 (PostgreSQL real)
     expect(await conciliar("PP", ["cp:cpP"], "PARCIAL")).toMatchObject({ status: 200 });
     const pp = await despesa("cpP");
     expect([pp.status, n(pp.saldoRestante)]).toEqual(["PAGO_PARCIAL", 200]);
+  });
+
+  it("conta já recebida: a tarifa entra no recebimento, desfazer a tira e conciliar de novo a põe; a informada na baixa não sai", async () => {
+    const revisar = (m: object) => chamar("financeiro/conciliacao/[itemId]/conciliar", "POST", { itemId: item.K }, {
+      chaves: [`r:${rec.K}`], revisoes: [{ chave: `r:${rec.K}`, juros: null, multa: null, desconto: null, tarifa: null, parcial: null, ...m }] });
+    const baixa = async () => { const [b] = await baixas("crK"); return [n(b.valor), n(b.desconto), n(b.tarifa)]; };
+    const eventos = async () => (await prisma.contaReceberEvento.findMany({ where: { contaReceberId: "crK", tipo: { startsWith: "TARIFA" } }, orderBy: { criadoEm: "asc" } })).map((e: any) => e.tipo);
+    expect(await revisar({ desconto: 2.5 })).toMatchObject({ status: 409, json: { erro: "O que já foi recebido aceita só a tarifa do banco." } });
+    expect((await revisar({ tarifa: 2 })).status).toBe(409);
+    expect([await baixa(), await eventos(), await situacao("K")]).toEqual([[100, 0, 0], [], "PENDENTE"]);
+
+    const { previaDesfazer, desfazerComModo } = await import("@/lib/financeiro/conciliacao-desfazer-server");
+    expect((await revisar({ tarifa: 2.5 })).status).toBe(200);
+    expect([await baixa(), await situacao("K")]).toEqual([[100, 0, 2.5], "CONCILIADO"]);
+    expect(await previaDesfazer({ empresaId: "e1", itemId: item.K, podeReceber: true })).toMatchObject({ ok: true, previa: { tarifa: 2.5 } });
+    expect(await desfazerComModo({ empresaId: "e1", usuarioId: "u1", itemId: item.K, modo: "MANTER", podeReceber: true })).toMatchObject({ ok: true });
+    expect([await baixa(), await situacao("K"), await eventos()]).toEqual([[100, 0, 0], "PENDENTE", ["TARIFA_LANCADA", "TARIFA_RETIRADA"]]);
+    expect((await receita("crK")).status).toBe("RECEBIDO");
+
+    // A tarifa que a pessoa informou na baixa: concilia pelo líquido e continua lá depois de desfazer
+    await prisma.contaReceberEvento.deleteMany({ where: { contaReceberId: "crK", tipo: { startsWith: "TARIFA" } } });
+    await prisma.contaReceberRecebimento.update({ where: { id: rec.K }, data: { tarifa: 2.5 } });
+    expect((await conciliar("K", [`r:${rec.K}`])).status).toBe(200);
+    expect(await previaDesfazer({ empresaId: "e1", itemId: item.K, podeReceber: true })).toMatchObject({ previa: { tarifa: 0 } });
+    await desfazerComModo({ empresaId: "e1", usuarioId: "u1", itemId: item.K, modo: "MANTER", podeReceber: true });
+    expect(await baixa()).toEqual([100, 0, 2.5]);
   });
 
   it("tarifa do banco não serve a pagamento (vira despesa à parte): recusado", async () => {

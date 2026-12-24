@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import {
-  CONFIG_RELATORIO_PADRAO, mostraSecao, SECOES_ATIVIDADE, SECOES_RELATORIO, type ConfigRelatorioOs, type SecaoAtividadeId, type SecaoRelatorioId,
+  CONFIG_RELATORIO_EMPRESA_NOVA, CONFIG_RELATORIO_PADRAO, mostraSecao, SECOES_ATIVIDADE, SECOES_RELATORIO, type ConfigRelatorioOs, type SecaoAtividadeId, type SecaoRelatorioId,
 } from "@/lib/relatorio-os/config";
 import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, MODELOS_NA_TELA, MODELOS_RELATORIO, type DadosHigienizacao } from "@/lib/relatorio-os/modelos";
 import { Select } from "@/components/ui/select";
@@ -23,6 +23,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { OPCOES_FOTOS_POR_EQUIPAMENTO } from "@/lib/relatorio-os/fotos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+
+const SEM_HIGIENIZACAO: DadosHigienizacao = { produto: null, fabricante: null, registro: null, metodo: null };
 
 export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null; relatorioFotosPorEquipamento?: number | null }
 
@@ -126,7 +128,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   // R4: modelo por tipo de OS e o padrão da higienização
   const [modelos, setModelos] = useState<Record<string, string | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.modeloRelatorio])));
   const [fotos, setFotos] = useState<Record<string, number | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.relatorioFotosPorEquipamento ?? null])));
-  const [hig, setHig] = useState<DadosHigienizacao>(higienizacaoInicial ?? { produto: null, fabricante: null, registro: null, metodo: null });
+  const [hig, setHig] = useState<DadosHigienizacao>(higienizacaoInicial ?? SEM_HIGIENIZACAO);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -161,6 +163,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         <div>
           <p className="text-sm font-semibold text-ink">Relatório da OS</p>
           <p className="text-xs text-ink-muted">O mesmo para a empresa e para o cliente: na OS, no link, no portal e no PDF · <strong data-conta-secoes>{conta}</strong> seções + cabeçalho</p>
+          <p className="text-xs text-ink-muted" data-vale-nos-emitidos>Ao salvar, o link e o PDF dos relatórios já enviados também mudam.</p>
         </div>
       </div>
 
@@ -216,7 +219,12 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
       {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado">{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
-          <VoltarAoPadrao aplicar={() => { setCfg(CONFIG_RELATORIO_PADRAO); setEspecialidades(true); setMsg(null); }} />
+          {/* O padrão da empresa nova: "Horários e duração" ligado, todo tipo de OS no modelo Padrão com todas as fotos, sem produto nem método */}
+          <VoltarAoPadrao aplicar={() => {
+            setCfg({ ...CONFIG_RELATORIO_PADRAO, ...CONFIG_RELATORIO_EMPRESA_NOVA }); setEspecialidades(true);
+            const vazios = Object.fromEntries((tiposOs ?? []).map((t) => [t.id, null]));
+            setModelos(vazios); setFotos(vazios); setHig(SEM_HIGIENIZACAO); setMsg(null);
+          }} />
           <Button type="button" onClick={salvar} loading={salvando}>Salvar</Button>
         </div>
       ) : (

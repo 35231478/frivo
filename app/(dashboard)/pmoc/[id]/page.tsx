@@ -8,7 +8,7 @@ import { cobertoPeloPlano, serializarPmoc } from "@/lib/pmoc";
 import { avisoDaArtDoPlano } from "@/lib/arts/art-server";
 import { renovacoesDoPlano } from "@/lib/pmoc-renovacao-server";
 import { avisoDoPlano } from "@/lib/pmoc-avisos";
-import { configPmoc, destinoDoCliente } from "@/lib/pmoc-documento-server";
+import { alvoDoPlano, configPmoc, destinoDoCliente } from "@/lib/pmoc-documento-server";
 import { ocorrenciasPendentes } from "@/lib/pmoc-ocorrencias-server";
 import { pode } from "@/lib/permissoes";
 import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
@@ -31,7 +31,7 @@ export default async function PmocPage({ params, searchParams }: {
   for (const { equipamento: e } of pmoc.equipamentos) if (e.unidade && cobertoPeloPlano(e, pmoc.clienteId) && !locais.has(e.unidadeId)) locais.set(e.unidadeId, e.unidade.nome);
   const ordenados = [...locais].sort(([a, x], [b, y]) => Number(b === pmoc.unidadeId) - Number(a === pmoc.unidadeId) || x.localeCompare(y, "pt-BR", { numeric: true }));
   const [destino, pendentes, avisoArt, renovacoes] = await Promise.all([
-    destinoDoCliente(pmoc.clienteId, empresaId), ocorrenciasPendentes(pmoc.id),
+    alvoDoPlano(pmoc).then((alvo) => destinoDoCliente(pmoc.clienteId, empresaId, alvo)), ocorrenciasPendentes(pmoc.id),
     avisoDaArtDoPlano(empresaId, pmoc.artId, pmoc.contratoId), renovacoesDoPlano(pmoc.id, empresaId),
   ]);
   const quem = session.user;

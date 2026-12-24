@@ -266,6 +266,32 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     expect(vezes()).toBe(0);
     expect($("[data-campo-nome='execucao'] [data-erro-campo]")).toBeNull();
   });
+
+  it("equipe em que ninguém tem a competência: o aviso diz isso, o atalho abre com o integrante, e habilitar resolve", async () => {
+    respostas["/api/equipes"] = { status: 200, corpo: [{ id: "e1", nome: "Equipe Corretiva", cor: "#0f766e", liderId: "t2", membroIds: ["t2"] }] };
+    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }, { id: "t2", nome: "Maria Souza", competencias: [] }] };
+    respostas["POST /api/tecnicos/t2/competencias"] = { status: 200, corpo: { ok: true } };
+    respostas["POST /api/ordens"] = { status: 201, corpo: { id: "os9" } };
+    await montarNova();
+    await escolherTipo("Preventiva");
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($("[data-opcao-equipe='e1']"));
+    const abrir = () => clicar($$("button").find((b) => b.textContent?.trim() === "Abrir ordem de serviço"));
+    const erro = () => $("[data-campo-nome='execucao'] [data-erro-campo]")?.textContent ?? "";
+    await abrir();
+    expect(erro()).toContain("A equipe escolhida está sem colaborador");
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens")).toBe(false);
+    // a saída já está aberta, com o integrante da equipe em primeiro
+    expect(opcoesDaBusca(await abrirBusca($("[data-habilitar-competencia]"), "habilitar competência"))[0]).toBe("Maria Souza (da equipe escolhida)");
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    // habilitado, o integrante entra na atividade e a OS abre com ele e com a equipe
+    await escolherNaBusca($("[data-habilitar-competencia]"), "t2");
+    expect(erro()).toBe("");
+    await abrir();
+    const corpo = JSON.stringify(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/ordens")?.corpo);
+    expect(corpo).toContain('"tecnicoIds":["t2"]');
+    expect(corpo).toContain('"equipeId":"e1"');
+  });
 });
 
 /* ───────── G1: InputData ───────── */

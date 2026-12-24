@@ -423,6 +423,33 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
       expect(await ler("mC3nf")).toEqual({ status: "NF_EMITIDA", pcNumero: "ERRADO-1" });
     });
 
+    it("a fatura de CONTRATO (sem OS nem orçamento) guarda o número do pedido, e a nota sai com ele", async () => {
+      comoAdmin();
+      await prisma.contrato.createMany({ data: ["ctPub", "ctOutro"].map((id) => ({ id, empresaId: "e1", clienteId: "cFat", numero: id, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: DIA(1) })) });
+      const nova = (id: string, mes: number, extra: Record<string, unknown> = {}) => prisma.medicao.create({ data: { id, empresaId: "e1", clienteId: "cFat", contratoId: "ctPub", numero: `MED-${id}`, tokenPublico: `tk-${id}`, status: "AGUARDANDO_PC", valorTotal: 1000, descontoValor: 100, valorLiquido: 900, ano: 2027, mes, ...extra } });
+      await nova("mCt1", 1); await nova("mCt2", 2); await nova("mCtOutro", 2, { contratoId: "ctOutro" });
+      const alvos = async (med: string) => (await chamar("pedidos-cliente/alvos", "GET", {}, undefined, `?med=${med}`)).json;
+      expect(await alvos("mCt1")).toMatchObject({ itens: [], mesmoCliente: true, total: 900, fatura: { rotulo: "Fatura mCt1", ultimoPedido: null } });
+      expect((await chamar("pedidos-cliente", "POST", {}, { numero: "2027NE000123", medicaoId: "mCt1" })).json).toMatchObject({ ok: true, alerta: null });
+      expect(await ler("mCt1")).toEqual({ status: "PC_RECEBIDO", pcNumero: "2027NE000123" });
+      const { referenciaNota } = await import("@/lib/faturamento/fatura");
+      expect(referenciaNota(await prisma.medicao.findUnique({ where: { id: "mCt1" } }))).toContain("Pedido do cliente nº 2027NE000123");
+      // o mês seguinte sugere o mesmo; o outro contrato do cliente, não
+      expect((await alvos("mCt2")).fatura.ultimoPedido).toBe("2027NE000123");
+      expect((await alvos("mCtOutro")).fatura.ultimoPedido).toBeNull();
+      expect((await chamar("pedidos-cliente", "POST", {}, { numero: "2027NE000123", valor: 500, medicaoId: "mCt2" })).json.alerta).toContain("menor que o total da fatura");
+    });
+
+    it("a fatura de contrato que ficou liberada sem o número recebe o pedido; a que já tem número ou nota não muda", async () => {
+      comoAdmin();
+      const nova = (id: string, status: string, pcNumero: string | null) => prisma.medicao.create({ data: { id, empresaId: "e1", clienteId: "cFat", contratoId: "ctPub", numero: `MED-${id}`, tokenPublico: `tk-${id}`, status, valorTotal: 100, valorLiquido: 100, pcNumero } });
+      await nova("mL1", "PC_RECEBIDO", null); await nova("mL2", "PC_RECEBIDO", "NE-1"); await nova("mL3", "NF_EMITIDA", null);
+      for (const m of ["mL1", "mL2", "mL3"]) await chamar("pedidos-cliente", "POST", {}, { numero: "NE-2", medicaoId: m });
+      expect(await ler("mL1")).toEqual({ status: "PC_RECEBIDO", pcNumero: "NE-2" });
+      expect(await ler("mL2")).toEqual({ status: "PC_RECEBIDO", pcNumero: "NE-1" });
+      expect(await ler("mL3")).toEqual({ status: "NF_EMITIDA", pcNumero: null });
+    });
+
     it("C4: liberar o orçamento sem pedido libera também a OS que já saiu dele (como o pedido informado faz)", async () => {
       comoAdmin();
       await prisma.orcamento.create({ data: { id: "orcC4", empresaId: "e1", codigo: "ORC-C4", nome: "Instalação", clienteId: "cExe", criadoPorId: "uA", tokenPublico: "tk-c4", status: "APROVADO", assinadoEm: DIA(2), totalGeral: 100 } });

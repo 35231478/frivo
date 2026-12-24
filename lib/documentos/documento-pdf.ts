@@ -106,6 +106,8 @@ function formatarDia(dia: string | null | undefined): string {
 
 async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolhas) {
   const assinado = !!dados.assinatura?.em;
+  // O papel assinado leva a prova sempre, mesmo que o modelo deixe de pedir assinatura depois
+  const comAssinatura = dados.exigeAssinatura || assinado;
   const titulo = `${dados.titulo} · ${dados.colaborador.nome}`;
 
   const doc = await PDFDocument.create();
@@ -147,7 +149,7 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
     tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
   }
 
-  if (dados.exigeAssinatura) {
+  if (comAssinatura) {
     const prova = assinado ? [
       { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
       { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },

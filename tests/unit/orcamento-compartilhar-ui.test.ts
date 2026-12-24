@@ -21,6 +21,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/orcamentos/o1", useSearchParams: () => new URLSearchParams(),
 }));
 
+// O quadro da assinatura, já assinado (o canvas não existe no happy-dom)
+vi.mock("react-signature-canvas", async () => {
+  const { forwardRef, useImperativeHandle, createElement: criar } = await import("react");
+  return { default: forwardRef((_p: unknown, ref) => {
+    useImperativeHandle(ref, () => ({ isEmpty: () => false, clear: () => {}, toData: () => [], fromData: () => {}, on: () => {}, off: () => {}, getCanvas: () => ({ toDataURL: () => "data:image/png;base64,AAA", addEventListener: () => {}, removeEventListener: () => {} }) }));
+    return criar("canvas");
+  }) };
+});
+
 let root: Root | null = null;
 let caixa: HTMLDivElement | null = null;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -88,19 +97,52 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
     }
   });
 
-  it("aguardando o cliente: Cliente aprovou e Cliente recusou ficam em Mais ações; recusar pede confirmação", async () => {
-    vi.stubGlobal("confirm", vi.fn(() => true));
+  it("aguardando o cliente: Cliente aprovou e Cliente recusou ficam em Mais ações; recusar pede o motivo", async () => {
     await montar("VISUALIZADO");
     await clicar($("[data-mais-acoes]"));
     expect($$("[role=menuitem]").map((i) => (i.textContent ?? "").trim())).toEqual([
-      "Gerar PDF ou imprimir", "Abrir o link do cliente", "Clonar orçamento", "Cliente aprovou", "Cliente recusou", "Cancelar orçamento", "Excluir",
+      "Gerar PDF ou imprimir", "Abrir o link do cliente", "Clonar orçamento", "Assinar agora", "Cliente aprovou", "Cliente recusou", "Cancelar orçamento", "Excluir",
     ]);
     await clicar($("[role=menuitem][data-marcar-recusado]"));
-    expect(chamadas.at(-1)).toMatchObject({ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "REPROVADO" } });
+    await clicar($("[data-confirmar-recusa-equipe]"));
+    expect($("[data-erro-recusa]")!.textContent).toContain("Informe o motivo da recusa.");
+    expect(chamadas.filter((c) => c.metodo === "PUT")).toEqual([]);
+    await clicar($('[data-motivo-recusa="Prazo não atende"]'));
+    await clicar($("[data-confirmar-recusa-equipe]"));
+    expect(chamadas.at(-1)).toMatchObject({ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "REPROVADO", motivo: "Prazo não atende" } });
     expect(nav.refresh).toBe(1);
     await clicar($("[data-mais-acoes]"));
     await clicar($("[role=menuitem][data-marcar-aprovado]"));
     expect($("[data-modal-aprovacao-equipe]")).toBeTruthy();
+  });
+
+  const escrever = async (el: Element | null, v: string) => {
+    expect(el).toBeTruthy();
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+
+  it("Assinar agora (24/12): o cliente assina no aparelho do vendedor; o rascunho passa a Enviado antes, e o orçamento abre aprovado", async () => {
+    await montar("RASCUNHO", montarPermissoes({ orcamentos: ["visualizar", "criar", "editar"] }));
+    await clicar($("[data-mais-acoes]"));
+    await clicar($("[role=menuitem][data-assinar-agora]"));
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([{ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "ENVIADO" } }]);
+    const janela = $("[data-modal-assinar-agora]")!;
+    const [nome, cpf] = [...janela.querySelectorAll("input")];
+    await escrever(nome, "Joana Prado");
+    await escrever(cpf, "12345678909");
+    await clicar([...janela.querySelectorAll("button")].find((b) => b.textContent!.includes("Confirmar aprovação"))!);
+    expect(chamadas.at(-1)).toEqual({ url: "/api/publico/orcamentos/tk/aprovar", metodo: "POST", corpo: { nome: "Joana Prado", cpf: "123.456.789-09", assinaturaUrl: "data:image/png;base64,AAA" } });
+    expect($("[data-modal-assinar-agora]")).toBeNull();
+    expect(nav.refresh).toBe(1);
+  });
+
+  it("Assinar agora só para quem envia, com o orçamento em aberto", async () => {
+    for (const [etapa, perm] of [["ENVIADO", montarPermissoes({ orcamentos: ["visualizar", "aprovar"] })], ["APROVADO", permissoesTotais()], ["EXPIRADO", permissoesTotais()], ["RECUSADO", permissoesTotais()]] as const) {
+      await montar(etapa, perm);
+      await clicar($("[data-mais-acoes]"));
+      expect($("[data-assinar-agora]"), etapa).toBeNull();
+      desmontar();
+    }
   });
 
   it("as mesmas permissões de antes: recusar exige editar; aprovar exige aprovar", async () => {

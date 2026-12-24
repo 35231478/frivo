@@ -17,7 +17,7 @@ export function MandarParaImportacoes({ mensagemId }: { mensagemId: string }) {
     try {
       const r = await fetch(`/api/atendimento/mensagens/${encodeURIComponent(mensagemId)}/importacoes`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível mandar para Importações.", "erro"); setEstado("livre"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível mandar para Importações. Tente de novo.", "erro"); setEstado("livre"); return; }
       toast(d.repetido ? "Este arquivo já estava em Importações." : d.lido ? "Foi para Importações. Confira lá antes de lançar." : "Foi para Importações. Preencha os dados lá.");
       setEstado({ id: d.id });
     } catch {

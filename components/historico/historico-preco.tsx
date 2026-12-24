@@ -21,7 +21,7 @@ export function HistoricoPreco({ entidade, id, semTitulo = false }: { entidade: 
   return (
     <section data-historico-preco={id}>
       {!semTitulo && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border">Histórico de preço</h4>}
-      {erro ? <p className="text-sm text-atrasado-texto py-3">Não foi possível carregar o histórico de preço.</p>
+      {erro ? <p className="text-sm text-atrasado-texto py-3">Não foi possível carregar o histórico de preço. Tente de novo.</p>
         : !linhas ? <p className="text-sm text-ink-muted inline-flex items-center gap-2 py-3"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : !linhas.length ? <p className="text-sm text-ink-muted py-3" data-lista-vazia>Nenhuma mudança de preço registrada</p>
         : (

@@ -20,7 +20,7 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<typeof impo
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/components/ui/avisos", async (original) => {
   const real = await original<typeof import("@/components/ui/avisos")>();
-  return { ...real, toast: vi.fn(real.toast) };
+  return { ...real, toast: vi.fn(real.toast), confirmar: vi.fn(async () => false) };
 });
 
 let root: Root;
@@ -128,6 +128,25 @@ describe("Numeração de documentos", () => {
     await act(async () => { campo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
     await esperar();
     expect(txt(linha("os").querySelector('[data-msg="erro"]'))).toBe("Sem conexão. Tente de novo.");
+  });
+
+  it("salto de mil números ou mais, com documento emitido: só grava depois de confirmar", async () => {
+    await montar();
+    const { confirmar } = await import("@/components/ui/avisos");
+    const enter = async (v: string) => {
+      const campo = linha("orcamento").querySelector("[data-proximo]") as HTMLInputElement;
+      await digitar(campo, v);
+      await act(async () => { campo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+      await esperar();
+    };
+    vi.mocked(confirmar).mockClear();
+    await enter("4358");
+    expect([vi.mocked(confirmar).mock.calls.length, naRota().length]).toEqual([1, 0]);
+    vi.mocked(confirmar).mockResolvedValueOnce(true);
+    await enter("4358");
+    expect([vi.mocked(confirmar).mock.calls.length, naRota().length]).toEqual([2, 1]);
+    await enter("4357"); // salto de 999: grava direto
+    expect(vi.mocked(confirmar).mock.calls.length).toBe(2);
   });
 
   it("Enter abaixo do mínimo NÃO salva: nada vai para a rota e a linha mostra o erro", async () => {

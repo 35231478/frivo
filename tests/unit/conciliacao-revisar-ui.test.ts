@@ -159,6 +159,29 @@ describe("Pesquisar lançamento: Revisar valores", () => {
     expect(onConciliado).toHaveBeenCalled();
   });
 
+  it("banco a menos (98 x 100): Lançar a diferença como põe os 2,00 no campo escolhido, sem digitar", async () => {
+    await abrir(98);
+    await escolher("cr:c1");
+    await clicar($("[data-abrir-revisar]")!);
+    const formas = () => [...document.querySelectorAll<HTMLElement>("[data-forma]")].map((e) => [e.dataset.forma, e.getAttribute("aria-pressed")]);
+    expect(formas()).toEqual([["tarifa", "false"], ["desconto", "false"], ["parcial", "true"]]);
+    await clicar($('[data-forma="tarifa"]')!);
+    expect(formas()[0]).toEqual(["tarifa", "true"]);
+    expect([campoDe("cr:c1", "tarifa").value, campoDe("cr:c1", "parcial").value]).toEqual(["2,00", ""]);
+    await clicar(conciliarBtn());
+    expect(chamadas.at(-1)!.corpo.revisoes).toEqual([{ chave: "cr:c1", juros: null, multa: null, desconto: null, tarifa: 2, parcial: null }]);
+  });
+
+  it("a conta já recebida pelo boleto: só o campo Tarifa, já preenchido", async () => {
+    candidatos = [cand({ chave: "r:rc1", origem: "RECEBIMENTO", valor: 150 })];
+    await abrir(147.5);
+    await escolher("r:rc1");
+    await clicar($("[data-abrir-revisar]")!);
+    expect([...document.querySelectorAll<HTMLElement>("[data-revisar-campo]")].map((e) => e.dataset.revisarCampo)).toEqual(["tarifa"]);
+    await clicar(conciliarBtn());
+    expect(chamadas.at(-1)!.corpo).toEqual({ chaves: ["r:rc1"], revisoes: [{ chave: "r:rc1", juros: null, multa: null, desconto: null, tarifa: 2.5, parcial: null }] });
+  });
+
   it("dois em aberto de uma vez: desconto num e tarifa no outro; trocar a seleção limpa a revisão", async () => {
     candidatos = [ABERTA, cand({ chave: "cr:c2", descricao: "Serviço R-2", valor: 50 })];
     await abrir(135);

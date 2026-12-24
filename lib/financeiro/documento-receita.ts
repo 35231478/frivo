@@ -94,7 +94,7 @@ export function lerXmlNfeReceita(xml: string): LeituraReceita {
 export function lerXmlNfseReceita(xml: string): LeituraReceita {
   let n;
   try { n = lerNfseNacional(xml); } catch (e) {
-    throw new ErroDocumento(e instanceof ErroXmlRecebido ? e.message : "Não foi possível ler o XML da NFS-e.");
+    throw new ErroDocumento(e instanceof ErroXmlRecebido ? e.message : "Não foi possível ler o XML da NFS-e. Envie outro arquivo.");
   }
   return {
     ...leituraReceitaVazia("xml_nfse", "NFSE"),

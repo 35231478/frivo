@@ -3,10 +3,11 @@
  * valor e data conciliados. Regra pura, sem banco (o servidor é conciliacao-automatica-server).
  *
  * O Frivo só concilia sozinho quando não há dúvida: a linha do banco serve a um lançamento só e o lançamento serve a uma
- * linha só. Dois lançamentos iguais no mesmo dia, a conta com boleto valendo no banco (pode ser outro pagamento) e a
- * folha para quem não a vê ficam pendentes, com o par sugerido, para uma pessoa conferir.
+ * linha só. Dois lançamentos iguais no mesmo dia, a conta com boleto valendo no banco (pode ser outro pagamento), a
+ * folha para quem não a vê, o nome de outra pessoa na linha do banco e a data diferente sem nome nenhum ficam
+ * pendentes, com o par sugerido, para uma pessoa conferir.
  */
-import { combina, ehAberto, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
+import { combina, distanciaDias, ehAberto, nomeConfere, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PessoaDoBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
 
 export interface ParAutomatico { linha: LinhaBanco; par: CandidatoFrivo }
 
@@ -18,12 +19,23 @@ const semPergunta = (c: CandidatoFrivo, poderes: { podeReceber: boolean; podePag
   !c.folha && !temBoletoEmitido(c) && (!ehAberto(c) || (c.tipo === "ENTRADA" ? poderes.podeReceber : poderes.podePagar));
 
 /**
+ * O que o banco escreveu não deixa dúvida? O nome do lançamento, em qualquer data que a preferência aceite; sem nome
+ * nenhum, só na mesma data. A transferência já foi lançada entre as duas contas: o nome é o da própria empresa.
+ */
+const semDuvida = (linha: LinhaBanco, c: CandidatoFrivo, pessoas: readonly PessoaDoBanco[]) => {
+  if (c.origem === "TRANSFERENCIA") return true;
+  const nome = nomeConfere(linha, pessoas)(c);
+  return nome === "CONFERE" || (nome === "SEM_NOME" && distanciaDias(linha.dia, c.dia) === 0);
+};
+
+/**
  * Os pares para conciliar sozinho. `linhas` são as que entraram agora; `todas`, as pendentes da conta (uma linha antiga
  * que também serviria ao lançamento cria a dúvida). A data igual ganha da aproximada.
  */
 export function paresAutomaticos(
   linhas: readonly LinhaBanco[], todas: readonly LinhaBanco[], candidatos: readonly CandidatoFrivo[],
   prefs: Pick<PreferenciasComAutomatica, "conciliarExata" | "conciliarAproximada">, poderes: { podeReceber: boolean; podePagar: boolean },
+  pessoas: readonly PessoaDoBanco[] = [],
 ): ParAutomatico[] {
   const pares: ParAutomatico[] = [];
   const usadas = new Set<string>(), usados = new Set<string>();
@@ -40,7 +52,7 @@ export function paresAutomaticos(
   };
   if (prefs.conciliarExata) unicos(EXATA);
   if (prefs.conciliarAproximada) unicos(QUALQUER);
-  return pares.filter((p) => semPergunta(p.par, poderes));
+  return pares.filter((p) => semPergunta(p.par, poderes) && semDuvida(p.linha, p.par, pessoas));
 }
 
 /** As linhas sem nenhum lançamento parecido: só nelas a regra cria o lançamento (com um parecido, criar duplicaria) */
@@ -76,7 +88,7 @@ export const MSG_AUTOMATICA = {
   sozinhos: (n: number) => (n === 1 ? "1 lançamento conciliado sozinho" : `${n} lançamentos conciliados sozinhos`),
   repetidas: (n: number) => (n === 1 ? "1 linha repetida foi para os arquivados." : `${n} linhas repetidas foram para os arquivados.`),
   desfeitas: (n: number) => (n === 1 ? "1 conciliação automática desfeita." : `${n} conciliações automáticas desfeitas.`),
-  dica: "Ao importar o extrato, o par sem dúvida já entra conciliado. Dois lançamentos iguais no mesmo dia e conta com boleto emitido ficam pendentes.",
+  dica: "Ao importar o extrato, o par sem dúvida já entra conciliado. Valor repetido, nome diferente e boleto emitido ficam pendentes.",
   motivoDesfazer: "Conciliação automática desfeita",
   nadaParaDesfazer: "Não há conciliação automática para desfazer nesta importação.",
 } as const;

@@ -20,7 +20,7 @@ import type { LinhaOsRelatorio, PainelOrdens } from "./ordens-server";
 import type { PainelPrazos } from "./prazos-server";
 import type { LinhaAvaliacao, ListaDoNumero, PainelAtividades, PainelAvaliacoes, PainelColaboradores, SerieGrafico } from "./servidor";
 import { GRUPOS_CUSTO_VEICULO, ROTULO_CUSTO_VEICULO } from "./custo-veiculo";
-import type { PainelCustos } from "./veiculos-custo-server";
+import type { LinhaCustoRelatorio, PainelCustos } from "./veiculos-custo-server";
 import type { LinhaUsoRelatorio, LinhaVeiculoRelatorio, PainelVeiculos } from "./veiculos-server";
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -214,12 +214,14 @@ export function avisoForaDoCusto({ aprovar, semConta }: Pick<PainelCustos, "apro
   ].filter(Boolean);
   return partes.length ? `Fora da soma: ${partes.join(" e ")}.` : null;
 }
+/** A lista do Combustível tem os litros e a leitura do hodômetro de cada abastecimento */
+export const comLitros = (l: readonly LinhaCustoRelatorio[]) => l.some((c) => c.litros !== undefined);
 const secaoCustos = (c: PainelCustos): SecaoTabela => ({
   titulo: "Custo por veículo", vazio: VAZIO,
-  colunas: [{ titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 30 }, ...GRUPOS_CUSTO_VEICULO.map((g) => ({ titulo: `${ROTULO_CUSTO_VEICULO[g]} (R$)`, tipo: "valor" as const })), { titulo: "Total (R$)", tipo: "valor" }, { titulo: "Km rodados", tipo: "numero" }, { titulo: "R$ por km", tipo: "valor" }],
+  colunas: [{ titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 30 }, ...GRUPOS_CUSTO_VEICULO.map((g) => ({ titulo: `${ROTULO_CUSTO_VEICULO[g]} (R$)`, tipo: "valor" as const })), { titulo: "Total (R$)", tipo: "valor" }, { titulo: "Km rodados", tipo: "numero" }, { titulo: "R$ por km", tipo: "valor" }, { titulo: "Km por litro", tipo: "numero" }],
   linhas: c.veiculos.length ? [
-    ...c.veiculos.map((v) => ({ celulas: [v.placa, v.modelo, ...GRUPOS_CUSTO_VEICULO.map((g) => v.grupos[g]), v.total, v.km ?? "", v.porKm ?? ""] })),
-    { celulas: ["Total", "", ...GRUPOS_CUSTO_VEICULO.map((g) => c.grupos[g]), c.total, "", ""], estilo: "total" as const },
+    ...c.veiculos.map((v) => ({ celulas: [v.placa, v.modelo, ...GRUPOS_CUSTO_VEICULO.map((g) => v.grupos[g]), v.total, v.km ?? "", v.porKm ?? "", v.consumo?.kmPorLitro ?? ""] })),
+    { celulas: ["Total", "", ...GRUPOS_CUSTO_VEICULO.map((g) => c.grupos[g]), c.total, "", "", ""], estilo: "total" as const },
   ] : [],
 });
 
@@ -328,8 +330,9 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
   if (l.tipo === "usos") return lista([{ titulo: "Dia", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 26 }, { titulo: "Colaboradores", largura: 34 }, { titulo: "OS", largura: 26 }, { titulo: "Checklist", largura: 12 }, { titulo: "Tempo percorrido", largura: 16 },
     ...(l.linhas.some((u) => u.hodometro !== undefined) ? [{ titulo: "Hodômetro (km)", tipo: "numero" as const }] : [])],
     l.total ? [...l.linhas.map(linhaUso), { celulas: ["Total", "", "", "", "", "", textoHorasMin(l.horas), ...(l.linhas.some((u) => u.hodometro !== undefined) ? [""] : [])], estilo: "total" }] : []);
-  if (l.tipo === "custos") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Tipo", largura: 24 }, { titulo: "Descrição", largura: 40 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Conta a pagar", largura: 16 }, { titulo: "Valor (R$)", tipo: "valor" }],
-    l.total ? [...l.linhas.map((c) => ({ celulas: [textoPonto(c.dia), c.placa, ROTULO_CUSTO_VEICULO[c.grupo], c.descricao, c.colaborador ?? "", c.conta, c.valor] })), { celulas: ["Total", "", "", "", "", "", l.valor], estilo: "total" }] : []);
+  const abastecimentos = l.tipo === "custos" && comLitros(l.linhas);
+  if (l.tipo === "custos") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Tipo", largura: 24 }, { titulo: "Descrição", largura: 40 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Conta a pagar", largura: 16 }, ...(abastecimentos ? [{ titulo: "Litros", tipo: "numero" as const }, { titulo: "Hodômetro (km)", tipo: "numero" as const }] : []), { titulo: "Valor (R$)", tipo: "valor" }],
+    l.total ? [...l.linhas.map((c) => ({ celulas: [textoPonto(c.dia), c.placa, ROTULO_CUSTO_VEICULO[c.grupo], c.descricao, c.colaborador ?? "", c.conta, ...(abastecimentos ? [c.litros ?? "", c.hodometro ?? ""] : []), c.valor] })), { celulas: ["Total", "", "", "", "", "", ...(abastecimentos ? ["", ""] : []), l.valor], estilo: "total" }] : []);
   if (l.tipo === "despesas") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Tipo", largura: 20 }, { titulo: "Descrição", largura: 34 }, { titulo: "OS", largura: 14 }, { titulo: "Cliente", largura: 30 }, { titulo: "Situação", largura: 22 }, { titulo: "Valor (R$)", tipo: "valor" }],
     l.total ? [...l.linhas.map(linhaDespesa), { celulas: ["Total", "", "", "", "", "", "", l.valor], estilo: "total" }] : []);
   if (l.tipo === "pmoc") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Cliente", largura: 32 }, { titulo: "Local", largura: 26 }, { titulo: "Equipamento", largura: 32 }, { titulo: "Serviço", largura: 24 }, { titulo: "OS", largura: 14 }, { titulo: "Situação", largura: 16 }], l.linhas.map(linhaPmoc));

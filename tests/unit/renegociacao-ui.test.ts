@@ -474,7 +474,7 @@ describe("lista e gaveta", () => {
     // Uma que não se renegocia (já renegociada) avisa com o motivo dela; a com boleto emitido entra (a janela cancela)
     await clicar(caixa("r"));
     await clicar(renegociar());
-    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-5: Esta conta já foi renegociada.");
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-5: Esta conta já foi renegociada. Atualize a página.");
     await clicar(caixa("r"));
     expect($("[data-motivo-escolha]")).toBeNull();
     await clicar(renegociar());
