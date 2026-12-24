@@ -20,7 +20,7 @@ import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import {
-  lerEfeitos, MOTIVO_MAX, MOTIVO_MIN, MSG_CANCELAR, ROTULO_CANCELAMENTO, rotuloMotivo, textoMotivo,
+  MOTIVO_MAX, MOTIVO_MIN, MSG_CANCELAR, ROTULO_CANCELAMENTO, rotuloMotivo, textoMotivo,
   type EfeitoCancelamento, type StatusCancelamento,
 } from "@/lib/nfse/cancelamento";
 import type { ContextoCancelamento } from "@/lib/nfse/cancelamento-server";
@@ -86,7 +86,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
   const emAndamento = c?.status === "PENDENTE" || c?.status === "EM_ANALISE";
 
   function marcar(e: EfeitoCancelamento, sim: boolean) {
-    setEfeitos((atual) => lerEfeitos(sim ? [...atual, e] : atual.filter((x) => x !== e)));
+    setEfeitos((atual) => (sim ? [...new Set([...atual, e])] : atual.filter((x) => x !== e)));
   }
 
   async function enviar() {
@@ -197,7 +197,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                     <legend className="text-xs text-ink-muted mb-1">{MSG_CANCELAR.efeitos}</legend>
                     {ctx.efeitos.map((e) => (
                       <label key={e.id} className={`flex items-start gap-2 ${e.disponivel ? "cursor-pointer" : "opacity-60"}`} title={e.motivo ?? undefined}>
-                        <input type="checkbox" className="mt-0.5" disabled={!e.disponivel || (e.id !== "VENDA" && efeitos.includes("VENDA"))} checked={efeitos.includes(e.id)} onChange={(ev) => marcar(e.id, ev.target.checked)} data-efeito={e.id} />
+                        <input type="checkbox" className="mt-0.5" disabled={!e.disponivel} checked={efeitos.includes(e.id)} onChange={(ev) => marcar(e.id, ev.target.checked)} data-efeito={e.id} />
                         <span><span className="text-ink">{e.rotulo}</span><span className="block text-xs text-ink-muted">{e.disponivel ? e.texto : e.motivo}</span></span>
                       </label>
                     ))}

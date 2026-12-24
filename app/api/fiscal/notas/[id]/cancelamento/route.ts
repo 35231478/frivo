@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import {
   atualizarCancelamento, contextoCancelamento, desistirDaSubstituicao, ErroCancelamento, iniciarSubstituicao, pedirCancelamento, registrarNaPrefeitura,
@@ -16,10 +15,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "cancelarNfse");
   if (guard.erro) return guard.resposta;
-  const user = guard.session.user!;
   const { id } = await params;
   try {
-    return NextResponse.json(await contextoCancelamento(user.empresaId, id, new Date(), pode(user.permissoes, "orcamentos", "excluir", user.role)));
+    return NextResponse.json(await contextoCancelamento(guard.session.user!.empresaId, id));
   } catch (e) {
     if (e instanceof ErroCancelamento) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
@@ -30,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "cancelarNfse");
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
-  const ator = { id: user.id ?? null, empresaId: user.empresaId, cancelaVenda: pode(user.permissoes, "orcamentos", "excluir", user.role) };
+  const ator = { id: user.id ?? null, empresaId: user.empresaId };
   const { id } = await params;
   const corpo = await req.json().catch(() => null);
   if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });

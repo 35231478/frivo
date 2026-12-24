@@ -128,19 +128,16 @@ describe("medição é faturamento: não há porta de saída", () => {
     const src = ler(ROTA_ACAO);
     expect(src).not.toMatch(/export async function DELETE/);
     expect(src).not.toMatch(/medicao\.delete|contaReceber\.delete/);
-    // cancelar é status + desfazer o vínculo das contas (a regra é uma só, também para a NFS-e que leva a venda)
-    expect(src).toContain("cancelarFatura(");
-    const regra = ler("lib/faturamento/cancelar-fatura-server.ts");
-    expect(regra).not.toMatch(/medicao\.delete|contaReceber\.delete/);
-    expect(regra).toContain('data: { status: "CANCELADA" }');
-    expect(regra).toContain("desfazerContasDaMedicao");
+    // cancelar é status + desfazer o vínculo das contas
+    expect(src).toContain('data: { status: "CANCELADA" }');
+    expect(src).toContain("desfazerContasDaMedicao");
   });
 
   it("o cancelamento é recusado quando o dinheiro já se mexeu", () => {
-    const regra = ler("lib/faturamento/cancelar-fatura-server.ts");
-    expect(regra).toContain("cobrancasQueTravamMedicao");
-    expect(regra).toMatch(/Resolva no Contas a Receber antes de cancelar/);
-    expect(ler(ROTA_ACAO)).toMatch(/status: 409/);
+    const src = ler(ROTA_ACAO);
+    expect(src).toContain("cobrancasQueTravamMedicao");
+    expect(src).toMatch(/Resolva no Contas a Receber antes de cancelar/);
+    expect(src).toMatch(/status: 409/);
   });
 
   it("desfazer devolve a conta ao previsto, sem apagar", () => {

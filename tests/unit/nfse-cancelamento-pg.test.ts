@@ -157,7 +157,7 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.seq = 0; pn.cancelamentos = [];
     pn.cancelar = "ok"; pn.situacaoPedido = "CONCLUIDO"; pn.nacional = false;
     pn.cidades = { "5220454": { nome: "Senador Canedo", uf: "GO", cancelamento: true, substituicao: false } };
-    for (const t of ["notaFiscalEvento", "notaFiscalItem", "notaFiscal", "osHistorico", "medicaoNf", "contaReceberEvento", "contaReceber", "medicaoItem", "medicao", "orcamentoEvento", "orcamento", "ordemServico", "servico", "cliente", "configuracao", "empresaFiscal", "usuario", "empresa"]) {
+    for (const t of ["notaFiscalEvento", "notaFiscalItem", "notaFiscal", "osHistorico", "medicaoNf", "contaReceberEvento", "contaReceber", "medicaoItem", "medicao", "ordemServico", "servico", "cliente", "configuracao", "empresaFiscal", "usuario", "empresa"]) {
       await prisma[t].deleteMany({});
     }
     await prisma.empresa.createMany({ data: [
@@ -236,46 +236,6 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     const cr = await conta();
     expect([cr.status, cr.motivoCancelamento]).toEqual(["CANCELADO", "NFS-e nº 1002 cancelada (Serviço não prestado): Serviço não foi prestado ao cliente"]);
     expect((await prisma.contaReceberEvento.findMany({ where: { contaReceberId: "cr1" } })).map((e: any) => [e.tipo, e.usuarioId])).toEqual([["CANCELADA", "u1"]]);
-  });
-
-  it("a nota e a venda: sem permissão a opção não aparece; com outra nota espera; no fim, conta, fatura e venda canceladas", async () => {
-    await prisma.orcamento.create({ data: { id: "orc1", empresaId: "e1", clienteId: "c1", codigo: "ORC-1", nome: "Venda", status: "APROVADO", criadoPorId: "u1", tokenPublico: "tok-orc1" } });
-    await prisma.medicaoItem.updateMany({ where: { medicaoId: "m1" }, data: { orcamentoId: "orc1", ordemServicoId: null } });
-    const [n1, n2] = await autorizarAsDuas();
-    const venda = async (id: string) => (await contexto(id)).json.efeitos.find((e: any) => e.id === "VENDA");
-    const corpo = { acao: "cancelar", codigo: "2", motivo: "Serviço não foi prestado ao cliente" };
-    expect(await venda(n1.id)).toBeUndefined();
-    expect((await acao(n1.id, { ...corpo, efeitos: ["VENDA"] })).status).toBe(409);
-
-    logar(montarPermissoes({ financeiro: ["visualizar", "medicoes", "fiscal", "cancelarNfse"], orcamentos: ["visualizar", "excluir"] }));
-    expect(await venda(n1.id)).toMatchObject({ disponivel: false, motivo: "A fatura tem outra nota: cancele a outra antes." });
-    expect((await acao(n1.id, { ...corpo, efeitos: ["VENDA"] })).status).toBe(409);
-    expect(pn.cancelamentos).toEqual([]);
-    await acao(n1.id, { ...corpo, efeitos: ["FATURA"] });
-
-    expect(await venda(n2.id)).toMatchObject({ rotulo: "Cancelar também a venda ORC-1", disponivel: true });
-    expect((await acao(n2.id, { ...corpo, efeitos: ["VENDA", "FATURA"] })).json.status).toBe("CONCLUIDO");
-    expect((await conta()).status).toBe("CANCELADO");
-    expect((await prisma.medicao.findUnique({ where: { id: "m1" } })).status).toBe("CANCELADA");
-    expect((await prisma.orcamento.findUnique({ where: { id: "orc1" } })).status).toBe("CANCELADO");
-    expect((await notasDb())[1].eventos.at(-1).mensagem).toBe("Venda ORC-1 cancelada, com a fatura e a conta a receber.");
-  });
-
-  it("a venda recebida entre o pedido e a resposta da prefeitura: a nota cancela, a venda fica, com o porquê", async () => {
-    await prisma.orcamento.create({ data: { id: "orc1", empresaId: "e1", clienteId: "c1", codigo: "ORC-1", nome: "Venda", status: "APROVADO", criadoPorId: "u1", tokenPublico: "tok-orc1" } });
-    await prisma.medicaoItem.updateMany({ where: { medicaoId: "m1" }, data: { orcamentoId: "orc1", ordemServicoId: null } });
-    const [n1, n2] = await autorizarAsDuas();
-    logar(montarPermissoes({ financeiro: ["visualizar", "medicoes", "fiscal", "cancelarNfse"], orcamentos: ["visualizar", "excluir"] }));
-    const corpo = { acao: "cancelar", codigo: "2", motivo: "Serviço não foi prestado ao cliente" };
-    await acao(n1.id, corpo);
-    pn.situacaoPedido = "PROCESSANDO";
-    await acao(n2.id, { ...corpo, efeitos: ["VENDA"] });
-    await prisma.contaReceber.update({ where: { id: "cr1" }, data: { status: "RECEBIDO", valorRecebido: 1000 } });
-    pn.situacaoPedido = "CONCLUIDO";
-    await lib.atualizarCancelamento(n2.id, "u1", new Date(), { forcar: true });
-    expect((await notasDb())[1].status).toBe("CANCELADO");
-    expect((await prisma.orcamento.findUnique({ where: { id: "orc1" } })).status).toBe("APROVADO");
-    expect((await notasDb())[1].eventos.at(-1).mensagem).toMatch(/^A venda ORC-1 não foi cancelada: Há recebimento ou boleto emitido em CR-0001/);
   });
 
   it("Padrão Nacional: o código 9 (Outros) vai ao emissor; no municipal vai só o texto", async () => {
