@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ChevronDown, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { plural } from "@/lib/texto/plural";
@@ -181,12 +182,12 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
           </section>
           <section className="rounded-card border border-dashed border-surface-border px-4 py-6 flex flex-col items-center gap-2 text-center"
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!ocupado) escolher(e.dataTransfer.files?.[0]); }} data-solte-aqui>
-            <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo" />
+            <input ref={inputRef} type="file" accept={ACEITA_PLANILHA} className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo" />
             {arquivo
               ? <p className="flex items-center gap-1.5 text-sm font-medium text-ink min-w-0 max-w-full" /* largura-propria: diálogo: o nome do arquivo não passa da caixa */><FileSpreadsheet className="w-4 h-4 text-ink-muted shrink-0" /><span className="truncate" data-arquivo>{arquivo.name}</span></p>
               : <p className="text-sm text-ink">Arraste a planilha para cá ou escolha no aparelho.</p>}
             <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={!!ocupado}><Upload className="w-4 h-4" /> {arquivo ? "Trocar arquivo" : "Escolher arquivo"}</Button>
-            <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas.</p>
+            <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV, até 5 MB e 5.000 linhas.</p>
             {ocupado === "lendo" && <p className="flex items-center gap-1.5 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Lendo a planilha…</p>}
           </section>
           {ligar && (

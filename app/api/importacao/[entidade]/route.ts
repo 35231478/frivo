@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const form = await req.formData().catch(() => null);
   const arquivos = (form?.getAll("arquivo") ?? []).filter((a): a is File => a instanceof Blob);
   const arquivo = arquivos[0];
-  if (!form || !arquivo) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx ou .csv)." }, { status: 400 });
+  if (!form || !arquivo) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx, .xls ou .csv)." }, { status: 400 });
   const total = arquivos.reduce((s, a) => s + a.size, 0);
   if (total > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: arquivos.length > 1 ? "Os arquivos passam de 5 MB juntos: envie em partes." : "Arquivo maior que 5 MB." }, { status: 400 });
   const confirmar = form.get("etapa") === "confirmar";

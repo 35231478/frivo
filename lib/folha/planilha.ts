@@ -1,8 +1,9 @@
 import { inflateRawSync } from "node:zlib";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { ErroXls, lerXlsAbas } from "@/lib/folha/xls";
 
 /**
- * Leitura de planilhas (CSV e Excel .xlsx) e geração do modelo — só no servidor, sem dependência
+ * Leitura de planilhas (CSV, Excel .xlsx e o .xls antigo, em lib/folha/xls) e geração do modelo — só no servidor, sem dependência
  * externa: o .xlsx é um ZIP de XMLs; lemos o ZIP com o zlib do Node e o XML com expressões simples.
  * Só a PRIMEIRA aba é lida. Fórmulas valem pelo último valor salvo pelo Excel.
  */
@@ -123,6 +124,9 @@ function gerarZip(arquivos: [string, string][]): Buffer {
 // ───────────────────────── XLSX ─────────────────────────
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** &aacute; &ccedil; &atilde;: a letra e o acento, como as páginas exportadas escrevem */
+const ACENTO: Record<string, string> = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327" };
+const deHtml = (s: string) => s.replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil);/gi, (_, l: string, a: string) => (l + ACENTO[a.toLowerCase()]).normalize("NFC")).replace(/&ordm;/gi, "º").replace(/&ordf;/gi, "ª");
 function decodificar(s: string) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
     e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e.toLowerCase()]);
@@ -182,9 +186,31 @@ export function lerXlsxAbas(buf: Buffer): { nome: string; tabela: Tabela }[] {
   return abas;
 }
 
-/** Como lerPlanilha, mas com todas as abas do .xlsx (CSV = uma aba sem nome) */
+/** O .xls (Excel 97-2003) e o disco do Excel com senha começam assim */
+const ehXls = (buf: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0].every((b, i) => buf[i] === b);
+function abasDoXls(buf: Buffer) {
+  try { return lerXlsAbas(buf); } catch (e) { throw e instanceof ErroXls ? new ErroPlanilha(e.message) : e; }
+}
+/**
+ * Muito sistema exporta com o nome .xls uma página com a tabela dentro: o Excel abre, então o Frivo também lê. Vale a
+ * tabela com mais linhas (as outras são o título e o rodapé do relatório).
+ */
+function tabelaDeHtml(texto: string): Tabela {
+  const limpo = (h: string) => decodificar(deHtml(h).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ")).replace(/\u00a0/g, " ").trim();
+  const tabelas = texto.split(/<table\b/i).slice(1).map((t) => t.split(/<tr\b/i).slice(1).map((l) =>
+    [...l.matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)(?=<\/t[dh]>|<t[dh]\b|<\/tr>|$)/gi)].flatMap((c): Celula[] => {
+      const largura = Math.min(50, Number(/\bcolspan\s*=\s*["']?(\d+)/i.exec(c[1])?.[1] ?? 1));
+      return [limpo(c[2]) || null, ...Array(Math.max(0, largura - 1)).fill(null)];
+    })));
+  const maior = tabelas.sort((a, b) => b.length - a.length)[0];
+  if (!maior?.length) throw new ErroPlanilha("O arquivo não tem nenhuma tabela. Exporte de novo ou envie em .xlsx.");
+  return maior;
+}
+
+/** Como lerPlanilha, mas com todas as abas do Excel (CSV = uma aba sem nome) */
 export function lerPlanilhaAbas(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): { nome: string; tabela: Tabela }[] {
   if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b && buf.length <= maxBytes) return lerXlsxAbas(buf);
+  if (ehXls(buf) && buf.length <= maxBytes) return abasDoXls(buf);
   return [{ nome: "", tabela: lerPlanilha(buf, nome, maxBytes) }];
 }
 
@@ -221,18 +247,20 @@ function lerFolha(sheet: string, compartilhadas: string[]): Tabela {
   return tabela;
 }
 
-/** Lê CSV ou XLSX pelo conteúdo (o .xlsx começa com "PK"). Rejeita .xls antigo com mensagem clara. */
+/** Lê CSV, .xlsx ou .xls pelo conteúdo, e não pelo nome (o .xlsx começa com "PK"). */
 export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): Tabela {
   if (buf.length === 0) throw new ErroPlanilha("O arquivo está vazio.");
   if (buf.length > maxBytes) throw new ErroPlanilha(`Arquivo maior que ${Math.round(maxBytes / 1024 / 1024)} MB.`);
   if (buf[0] === 0x50 && buf[1] === 0x4b) return lerXlsx(buf);
-  if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new ErroPlanilha("Formato .xls (Excel 97-2003) não suportado. No Excel, use “Salvar como” → .xlsx ou CSV.");
-  if (/\.(xlsx|xls|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
+  if (ehXls(buf)) return abasDoXls(buf)[0].tabela;
+  if (/\.(xlsx|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
   const texto = buf.toString("utf8");
-  if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx).");
+  if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx ou .xls).");
   // O "CSV (separado por ponto e vírgula)" do Excel brasileiro sai em Windows-1252: inválido em UTF-8 → lê assim (o
   // latin1 do Node perderia o travessão, as aspas curvas e o €)
-  return lerCsv(texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto);
+  const lido = texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto;
+  if (/^\s*<[\s\S]*<table\b/i.test(lido)) return tabelaDeHtml(lido);
+  return lerCsv(lido);
 }
 
 // ───────────────────────── Modelo ─────────────────────────
