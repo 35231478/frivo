@@ -190,13 +190,13 @@ describe("rastreamento LIGADO: o técnico vê que a localização é compartilha
     await clicar(i);
     expect(window.location.search).toBe("?ver=perfil&sec=localizacao");
     const d = $("[data-detalhes-localizacao]")!;
-    expect(texto(d)).toContain("A empresa vê no mapa a última posição deste celular, com o horário e o nível da bateria.");
-    expect(texto(d)).toContain("A leitura só acontece com o app aberto. Com o app fechado, nada é lido.");
-    expect(texto(d.querySelector("[data-quando-le]"))).toBe("Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.");
+    expect(texto(d)).toContain("A empresa vê a última posição deste celular, com o horário e a bateria.");
+    expect(texto(d)).toContain("A leitura é só com o app aberto");
+    expect(texto(d.querySelector("[data-quando-le]"))).toBe("A leitura é só com o app aberto: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.");
     expect(texto(d.querySelector("[data-ultima-leitura]"))).toBe("12:00");
     expect(texto(d.querySelector("[data-ultimo-envio]"))).toBe("12:00");
     expect(d.querySelector("[data-posicoes-a-enviar]")).toBeNull();
-    expect(texto(d)).toContain("Quem liga e desliga é a empresa, em Configurações › Equipe de campo › App do colaborador.");
+    expect(texto(d)).toContain("A empresa liga e desliga em Configurações › Equipe de campo › App do colaborador.");
   });
 
   it("o indicador acompanha o técnico dentro da OS também", async () => {
@@ -298,7 +298,7 @@ describe("sem sinal e sem permissão", () => {
     // T1 (3): com problema, a faixa volta (uma linha: o rótulo e "Ver", que abre o porquê no Perfil)
     expect(texto($("[data-faixa-localizacao]"))).toBe("Localização bloqueada Ver");
     await clicar($("[data-faixa-localizacao-ver]"));
-    expect(texto($("[data-localizacao-bloqueada]"))).toBe("A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.");
+    expect(texto($("[data-localizacao-bloqueada]"))).toBe("Localização bloqueada: nada é enviado. Libere a permissão no navegador.");
     expect(texto($("[data-ultima-leitura]"))).toBe("—");
     const { irPara } = await import("@/components/tecnico/contexto");
     await act(async () => { irPara({ ver: "dia" }); });
@@ -317,7 +317,7 @@ describe("sem sinal e sem permissão", () => {
     // T1 (3): GPS sem posição também traz a faixa de volta
     expect(texto($("[data-faixa-localizacao]"))).toBe("GPS sem posição Ver");
     await clicar(indicador());
-    expect(texto($("[data-localizacao-sem-gps]"))).toContain("O celular não informou a posição na última tentativa.");
+    expect(texto($("[data-localizacao-sem-gps]"))).toContain("O celular não informou a posição.");
     expect(posicoes).toEqual([]);
   });
 });

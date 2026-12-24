@@ -47,7 +47,7 @@ import { ResponsaveisTecnicos } from "@/components/config/responsaveis-tecnicos"
 import type { ResponsavelTecnicoItem } from "@/lib/rt/registro";
 
 /** A lista de responsáveis técnicos: o que o principal faz e o que cada documento escolhe (no ⓘ) */
-const DICA_RTS = "O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos; em cada documento dá para escolher outro da lista. Nome, formação e registro saem impressos. Remover tira só a função de responsável técnico: o colaborador continua, e o que já foi emitido não muda.";
+const DICA_RTS = "O principal já vem escolhido em orçamento, contrato, PMOC e ART novos, e pode ser trocado em cada um. Nome, formação e registro saem impressos. Remover não muda o que já foi emitido.";
 
 /** O mesmo motivo que o servidor devolve (lib/empresa/cnpj-travado) */
 const AVISO_CNPJ_TRAVADO = "A edição do CNPJ está bloqueada: já há nota fiscal autorizada com ele. Para outro CNPJ, cadastre outra empresa.";
@@ -58,7 +58,7 @@ const ESTADOS_BR = [
 ];
 
 /** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
-const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
+const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS em andamento mostra o ponto verde e o tempo desde o início, como \"há 1h12\". Desligado: só a situação, sem o tempo.";
 
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
@@ -68,7 +68,7 @@ type BoolKey = {
 type ConfigTela = SemDecimal<Configuracao>;
 
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
-const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
+const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS do orçamento leva a quantidade de equipamentos da proposta e avisa quando os vinculados são diferentes. Desligado: o previsto é informado na OS.";
 
 /** Os Dados da empresa e as três telas em que as antigas "Preferências" se dividiram (22/12), cada uma com o nome do que muda */
 export type ParteConfig = "empresa" | "clientes" | "os" | "materiais";
@@ -77,7 +77,7 @@ const PREFERENCIAS = {
   os: { titulo: "Regras da OS", padrao: PADRAO_REGRAS_OS },
   materiais: { titulo: "Conferência e estoque", padrao: PADRAO_MATERIAIS_CAMPO },
 } as const;
-const DICA_OBRIGATORIO = "Ligado: o cadastro do cliente, no formulário e na planilha, só é salvo com este campo. Os clientes já cadastrados não mudam até a próxima edição.";
+const DICA_OBRIGATORIO = "Ligado: o cliente só é salvo com este campo, no formulário e na planilha. Os já cadastrados não mudam até a próxima edição.";
 
 interface Props {
   empresa: Empresa;
@@ -549,7 +549,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
           {cfg.conferirMateriais && (
             <div data-cfg-faturar-espera-conferencia>
-              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição só ficam liberados depois que a OS é conferida (o servidor recusa antes). Desligado: dá para faturar e conferir depois."
+              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição esperam a conferência da OS. Desligado: a conferência pode vir depois."
                 checked={cfg.faturarEsperaConferencia ?? true} onChange={() => toggleCfg("faturarEsperaConferencia")} />
             </div>
           )}

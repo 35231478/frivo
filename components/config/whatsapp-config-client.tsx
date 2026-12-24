@@ -164,7 +164,7 @@ export function WhatsappConfigClient() {
       </FormGrid>
       <FormField
         label="Token de acesso" error={erros.token}
-        hint={conta?.temToken ? `Salvo${conta.tokenFinal ? ` (termina em ${conta.tokenFinal.replace("…", "")})` : ""}. Deixe em branco para manter.` : "Guardado cifrado; nunca aparece de novo, nem para quem configurou."}
+        hint={conta?.temToken ? `Salvo${conta.tokenFinal ? ` (termina em ${conta.tokenFinal.replace("…", "")})` : ""}. Deixe em branco para manter.` : "Fica guardado com criptografia e não aparece de novo."}
       >
         <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={conta?.temToken ? "••••••••" : "Cole o token permanente"} data-campo="token" />
       </FormField>
@@ -172,13 +172,13 @@ export function WhatsappConfigClient() {
       {appDoFrivo && (
         <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" className="mt-1" checked={usarAppDoFrivo} onChange={(e) => setUsarAppDoFrivo(e.target.checked)} data-campo="usarAppDoFrivo" />
-          <span>O número está no <strong>app do Frivo</strong> na Meta (os avisos são assinados pelo Frivo; não é preciso o segredo do app).</span>
+          <span>O número está no <strong>app do Frivo</strong> na Meta. Não precisa do segredo do app.</span>
         </label>
       )}
       {appProprioNaTela && (
         <FormField
           label="Segredo do app (App Secret)" error={erros.appSecret}
-          hint={conta?.appProprio ? "Salvo. Deixe em branco para manter." : "Em Configurações do app › Básico, no painel da Meta. Confere a assinatura de cada aviso do webhook."}
+          hint={conta?.appProprio ? "Salvo. Deixe em branco para manter." : "No painel da Meta, em Configurações do app › Básico."}
         >
           <Input type="password" autoComplete="off" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={conta?.appProprio ? "••••••••" : "App Secret do app da Meta"} data-campo="appSecret" />
         </FormField>
@@ -237,14 +237,14 @@ export function WhatsappConfigClient() {
               </div>
             )}
           </div>
-          <p className="text-xs text-ink-muted">No app da Meta, assine o campo <strong>messages</strong>. Depois, o &ldquo;Testar conexão&rdquo; liga os avisos deste número.</p>
+          <p className="text-xs text-ink-muted">No app da Meta, assine o campo <strong>messages</strong> e use &ldquo;Testar conexão&rdquo;.</p>
         </div>
       )}
 
       {conectada && (
         <div className="border border-surface-border rounded-lg p-4 space-y-3" data-teste-envio>
           <p className="text-sm font-semibold text-ink">Enviar mensagem de teste</p>
-          <p className="text-xs text-ink-muted">Manda o modelo &ldquo;hello_world&rdquo;. No número de teste, o destino precisa estar na lista da Meta.</p>
+          <p className="text-xs text-ink-muted">Envia o modelo &ldquo;hello_world&rdquo;. Número de teste só envia para a lista da Meta.</p>
           <div className="flex items-start gap-2 flex-wrap">
             <div className="flex-1 min-w-[12rem]">
               <FormField label="Celular com DDD" error={erros.para}>

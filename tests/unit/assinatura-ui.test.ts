@@ -144,7 +144,7 @@ describe("Plano e faturamento", () => {
     expect(emTeste.querySelector('[data-vaga="usuarios"]')?.textContent).toBe("Usuários de escritório3 de 3");
     expect(emTeste.querySelector('[data-vaga="ia"]')?.textContent).toBe("Pedidos à Frivo IA no teste12 de 50");
     expect(emTeste.querySelector("[data-aviso-ia-teste]")).toBeNull();
-    expect(emTeste.querySelector("[data-no-limite]")?.textContent).toContain("Quem já está cadastrado continua");
+    expect(emTeste.querySelector("[data-no-limite]")?.textContent).toContain("Para cadastrar mais, mude de plano");
 
     // A partir de 80% dos pedidos do teste: quanto resta; no fim, o que fazer
     for (const [ia, texto] of [
