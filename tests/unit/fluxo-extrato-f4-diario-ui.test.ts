@@ -52,7 +52,7 @@ const base = {
   mes: "2026-12",
   periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, ref: null, dias: { de: "2026-12-01", ate: "2026-12-31" }, rotulo: "Dezembro de 2026" },
   dias: DIAS, totais: { recebimentos: 1200, pagamentos: 120, transferenciasEntrada: 200, transferenciasSaida: 200 },
-  saldoAnterior: 1000, saldoFinal: 2080, vazio: false,
+  saldoAnterior: 1000, saldoInicial: 0, saldoFinal: 2080, vazio: false,
   contas: [{ id: "inter", nome: "Inter PJ" }, { id: "itau", nome: "Itaú" }], escolhidas: ["inter"], contasParam: "inter",
   podeReceber: true, contasTransferencia: [], hoje: "2026-12-10",
 };
@@ -81,6 +81,12 @@ describe("F4: a tela do fluxo diário", () => {
     expect(txt($("[data-total='recebimentos']"))).toMatch(/R\$\s1\.200,00/);
     expect(txt($("[data-total='pagamentos']"))).toMatch(/-R\$\s120,00/);
     expect(txt($("[data-saldo-final]"))).toMatch(/R\$\s2\.080,00/);
+    expect($("[data-saldo-inicial]")).toBeNull();
+  });
+
+  it("a conta que começa no mês: o rodapé mostra o saldo inicial, para a soma fechar", async () => {
+    await montar({ ...base, saldoAnterior: 0, saldoInicial: 1000 });
+    expect(txt($("[data-saldo-inicial]"))).toMatch(/R\$\s1\.000,00/);
   });
 
   it("o gráfico: legenda das cinco séries; o mouse num dia mostra os cinco números", async () => {
