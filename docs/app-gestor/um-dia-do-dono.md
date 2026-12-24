@@ -52,7 +52,7 @@ despesa, compra, conversa de cliente nem faturamento.
 | O painel do contato passava por baixo do relógio | Respeita as duas barras do iPhone | `components/atendimento/atendimento-tela.tsx` |
 | Trocar o técnico pedia abrir a OS, rolar até a atividade e editar | Trocar técnico na gaveta da visita, na Agenda | `components/os/central/editar-os.tsx` |
 | Equipe hoje era uma tabela espremida | Um cartão por técnico, que abre a OS atual | `components/dashboard/secoes.tsx` |
-| O mapa começava depois de três linhas de botões | Filtros, três pontos e Nova na linha do título | `components/mapa/mapa-client.tsx` |
+| O mapa começava depois de três linhas de botões | Filtrar, três pontos e Nova na linha do título | `components/mapa/mapa-client.tsx` |
 | O botão Solicitações cobria o painel do sino | Fica abaixo do painel | `components/calendario/solicitacoes-gaveta.tsx` |
 | O sino abria em Todas, com as pendências a mais um toque | Sem notificação nova, abre em Pendências | `components/notificacoes/painel-notificacoes.tsx` |
 | Conta por foto só no menu Mais | Também no ⊕ do topo | `components/dashboard/novo-registro.tsx` |

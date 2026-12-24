@@ -123,7 +123,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
     setAberta(false);
   }
   const porQueNaoSalva = nadaLigado ? "Nenhum filtro aplicado" : cheio ? `Limite de ${MAX_FILTROS_SALVOS} filtros salvos` : null;
-  const botaoDoCartao = "p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt";
+  const botaoDoCartao = "p-1.5 max-lg:p-3.5 max-lg:-my-2 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt";
 
   return (
     <>
