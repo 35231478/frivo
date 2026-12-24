@@ -16,7 +16,7 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
       cheia icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível abrir esta página."
       dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro"
     >
-      <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o início</LinkErro>
+      <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o Início</LinkErro>
       <BotaoTentarDeNovo reset={reset} />
     </TelaErro>
   );

@@ -72,7 +72,7 @@ export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** Onde a conta já foi usada, com a contagem de cada lugar (vazio = nunca foi usada: pode sair de vez) */
 export async function usosDaConta(empresaId: string, id: string, db: Db = prisma): Promise<string[]> {
-  const [cobrancas, recebimentos, despesas, pagamentos, transferencias, cartoes, extratos, contratos, recReceber, recPagar, despesasCampo] = await Promise.all([
+  const [cobrancas, recebimentos, despesas, pagamentos, transferencias, cartoes, extratos, contratos, recReceber, recPagar, despesasCampo, orcamentos, compras] = await Promise.all([
     db.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     db.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
     db.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
@@ -88,6 +88,9 @@ export async function usosDaConta(empresaId: string, id: string, db: Db = prisma
     db.contaReceberRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
     db.contaPagarRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
     db.despesaCampo.count({ where: { empresaId, contaBancariaId: id } }),
+    // A venda e a compra guardam a conta até faturar e receber
+    db.orcamento.count({ where: { empresaId, contaBancariaId: id } }),
+    db.pedidoCompraInterno.count({ where: { empresaId, contaBancariaId: id } }),
   ]);
   const recorrencias = recReceber + recPagar;
   return [
@@ -101,6 +104,8 @@ export async function usosDaConta(empresaId: string, id: string, db: Db = prisma
     contratos && `${contratos} ${contratos === 1 ? "contrato recebe" : "contratos recebem"} nela`,
     recorrencias && `${recorrencias} ${recorrencias === 1 ? "recorrência usa" : "recorrências usam"} esta conta`,
     despesasCampo && `${despesasCampo} ${despesasCampo === 1 ? "despesa de campo foi paga" : "despesas de campo foram pagas"} por ela`,
+    orcamentos && `${orcamentos} ${orcamentos === 1 ? "orçamento recebe" : "orçamentos recebem"} nela`,
+    compras && `${compras} ${compras === 1 ? "compra será paga" : "compras serão pagas"} por ela`,
   ].filter((x): x is string => !!x);
 }
 

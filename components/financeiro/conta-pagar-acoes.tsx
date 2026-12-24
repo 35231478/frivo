@@ -186,21 +186,21 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
       )}
 
-      <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`}>
+      <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`} folha>
         <Historico contaId={conta.id} />
       </Modal>
 
-      <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar pagamento da conta ${conta.numero}`}>
+      <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar pagamento da conta ${conta.numero}`} folha>
         <EstornarPagamento conta={conta} inicial={estornarId} onPronto={pronto} onCancelar={fechar} />
       </Modal>
 
-      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg">
+      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg" folha>
         <TornarRecorrente
           conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valor: conta.valorLancado ?? conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
           onPronto={pronto} onCancelar={fechar} />
       </Modal>
 
-      <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar — ${conta.numero}`}>
+      <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar lançamento ${conta.numero}`} folha>
         {conta.recorrenciaId ? (
           <CancelarComAlcance conta={{ id: conta.id, numero: conta.numero, recorrenciaId: conta.recorrenciaId }} onPronto={pronto} onCancelar={fechar} />
         ) : (

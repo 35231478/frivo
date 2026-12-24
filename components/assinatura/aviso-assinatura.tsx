@@ -6,7 +6,7 @@ import type { FaseAcesso } from "@/lib/assinatura/regras";
  * A faixa fina do topo da assinatura do Frivo: o fim do teste chegando, a fatura em atraso (carência) e o somente
  * leitura. O administrador vê o atalho para a tela de assinatura; os demais, a quem falar.
  */
-export function AvisoAssinatura({ fase, texto, admin, cancelada = false }: { fase: FaseAcesso; texto: string; admin: boolean; cancelada?: boolean }) {
+export function AvisoAssinatura({ fase, texto, admin, cancelada = false, testeAcabou = false }: { fase: FaseAcesso; texto: string; admin: boolean; cancelada?: boolean; testeAcabou?: boolean }) {
   const grave = fase === "CARENCIA" || fase === "LEITURA";
   const Icone = grave ? AlertTriangle : Clock;
   return (
@@ -18,7 +18,7 @@ export function AvisoAssinatura({ fase, texto, admin, cancelada = false }: { fas
       <span className="min-w-0 flex-1">{texto}</span>
       {admin ? (
         <Link href="/configuracoes/assinatura" className="shrink-0 font-semibold underline-offset-2 hover:underline" data-aviso-assinatura-link>
-          {cancelada ? "Assinar" : grave ? "Pagar agora" : fase === "TESTE" ? "Escolher plano" : "Ver plano"}
+          {cancelada ? "Assinar" : testeAcabou ? "Escolher plano" : grave ? "Pagar agora" : fase === "TESTE" ? "Escolher plano" : "Ver plano"}
         </Link>
       ) : grave ? <span className="shrink-0">Fale com o administrador.</span> : null}
     </div>

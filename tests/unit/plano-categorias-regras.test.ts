@@ -166,13 +166,15 @@ describe("trava da conta", () => {
 });
 
 describe("sugestão pelo uso (script e aba A classificar)", () => {
-  const u = (p: Partial<UsoCategoria>): UsoCategoria => ({ contasReceber: 0, contasPagar: 0, recorrenciasPagar: 0, notasCompra: 0, fornecedores: 0, despesasCampo: 0, contratos: 0, recorrenciasReceber: 0, padroes: 0, automacoes: 0, ...p });
+  const u = (p: Partial<UsoCategoria>): UsoCategoria => ({ contasReceber: 0, contasPagar: 0, recorrenciasPagar: 0, notasCompra: 0, fornecedores: 0, despesasCampo: 0, contratos: 0, recorrenciasReceber: 0, padroes: 0, automacoes: 0, orcamentos: 0, compras: 0, ...p });
   it("só receita → Receita; qualquer uso de despesa → Despesa; os dois → AMBOS; nada → null", () => {
     expect(sugestaoDeUso(u({ contasReceber: 31 }))).toBe("RECEITA");
     expect(sugestaoDeUso(u({ notasCompra: 1 }))).toBe("DESPESA");
     expect(sugestaoDeUso(u({ fornecedores: 2 }))).toBe("DESPESA");
     expect(sugestaoDeUso(u({ despesasCampo: 1 }))).toBe("DESPESA");
     expect(sugestaoDeUso(u({ contasReceber: 1, contasPagar: 1 }))).toBe("AMBOS");
+    expect(sugestaoDeUso(u({ orcamentos: 1 }))).toBe("RECEITA");
+    expect(sugestaoDeUso(u({ compras: 1 }))).toBe("DESPESA");
     expect(sugestaoDeUso(u({}))).toBeNull();
   });
 

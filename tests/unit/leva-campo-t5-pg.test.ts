@@ -378,4 +378,33 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     expect(retrato.execucao.equipamentos.map((e: any) => e.equipamento.id)).toEqual([x]);
     expect(retrato.cartao.equipamentos).toBe(1);
   });
+
+  it("23/12, dupla: a marca muda quando o colega grava (foto, resposta, equipamento) e só então; de outra empresa, 404", async () => {
+    const { NextRequest: Req } = await import("next/server");
+    const { GET } = await import("@/app/api/tecnico/atividades/[atividadeId]/route");
+    const ler = async (id = "a1", so = true) => {
+      const r = await GET(new Req(`http://localhost/api/tecnico/atividades/${id}${so ? "?marca=1" : ""}`), { params: Promise.resolve({ atividadeId: id }) });
+      return { status: r.status, json: await r.json() };
+    };
+    const e = await equipamento("Split da dupla");
+    comoCarlos();
+    await sync([vincular("a1", e)]);
+    const antes = await ler();
+    expect(Object.keys(antes.json)).toEqual(["marca"]);
+    expect((await ler()).json).toEqual(antes.json);
+    expect((await ler("a1", false)).json.marca).toBe(antes.json.marca); // o retrato leva a mesma marca
+    const marcas = [antes.json.marca];
+    comoJoao();
+    await sync([responder("a1", e, "i1")]); marcas.push((await ler()).json.marca);
+    await foto("a1", e, "uJ"); marcas.push((await ler()).json.marca);
+    expect((await sync([responder("a1", e, "i1", "NAO_SE_APLICA")]))[0]).toMatchObject({ ok: true }); marcas.push((await ler()).json.marca);
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "a1", equipamentoId: e }, data: { feito: true, situacao: "PARADO" } }); marcas.push((await ler()).json.marca);
+    expect(marcas.filter((m, i) => marcas.indexOf(m) !== i)).toEqual([]); // cada gravação, uma marca nova
+    // Quem não está na atividade: a recusa diz que ela é de outro técnico (a tela aberta vira só consulta)
+    comoJoao();
+    const fora = await ler("aC");
+    expect([fora.status, fora.json.foraDoEscopo]).toEqual([403, true]);
+    comoOutraEmpresa();
+    expect((await ler()).status).toBe(404);
+  });
 });

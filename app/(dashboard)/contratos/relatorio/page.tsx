@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { RelatorioContratosClient } from "@/components/contratos/relatorio-contratos-client";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { manutencoesDoMes } from "@/lib/contratos/relatorio-manutencoes-server";
+import { anoDoEndereco, mesDoEndereco } from "@/lib/listagem/valor-do-endereco";
 
 export const metadata: Metadata = { title: "Relatório de manutenções" };
 
@@ -19,8 +20,8 @@ export default async function RelatorioContratosPage({ searchParams }: { searchP
   const empresaId = session.user.empresaId;
 
   const agora = new Date();
-  const mes = Number(sp.mes) || mesBR(agora);
-  const ano = Number(sp.ano) || anoBR(agora);
+  const mes = mesDoEndereco(sp.mes, mesBR(agora));
+  const ano = anoDoEndereco(sp.ano, anoBR(agora));
   const [{ itens, clientes }, tecnicos] = await Promise.all([
     manutencoesDoMes(empresaId, ano, mes, agora),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),

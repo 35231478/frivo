@@ -171,7 +171,7 @@ describe("Contas a Receber", () => {
     expect(posts()[0].url).toBe("/api/contas-receber/lote");
     expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cr1", "cr2", "cr3", "cr4", "cr5"], data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cb1" });
     // Como no Conta Azul: sem janela de resultado, o aviso no canto
-    expect(await avisoDoCanto()).toEqual(["4 baixadas · R$ 2.000,10.\n1 ignorada: 1 já foi recebida.", "sucesso"]);
+    expect(await avisoDoCanto()).toEqual(["4 contas baixadas · R$ 2.000,10.\n1 ignorada: 1 já foi recebida.", "sucesso"]);
     expect($("[data-resultado-lote]")).toBeNull();
     expect($('[role="dialog"]')).toBeNull();
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados"); // seleção limpa
@@ -289,7 +289,7 @@ describe("Contas a Pagar", () => {
     expect(posts()[0].url).toBe("/api/contas-pagar/lote");
     expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cp1", "cp2", "cp3", "cp4", "cp5"], data: "2026-11-15", formaPagamento: "TRANSFERENCIA", contaBancariaId: "cb1" });
     const [aviso, tipo] = await avisoDoCanto();
-    expect(aviso).toBe("3 baixadas · R$ 1.850,50.\n2 ignoradas: 1 já foi paga · 1 cancelada não recebe baixa.");
+    expect(aviso).toBe("3 contas baixadas · R$ 1.850,50.\n2 ignoradas: 1 já foi paga · 1 cancelada não recebe baixa.");
     expect(tipo).toBe("sucesso");
     expect(nav.refresh).toHaveBeenCalledTimes(1);
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
@@ -304,7 +304,7 @@ describe("Contas a Pagar", () => {
     await digitar($("[data-motivo-lote]"), "Fornecedor cancelou");
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toMatchObject({ acao: "cancelar", motivo: "Fornecedor cancelou" });
-    expect((await avisoDoCanto())[0]).toMatch(/^2 canceladas\./);
+    expect((await avisoDoCanto())[0]).toMatch(/^2 contas canceladas\./);
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados"); // fez algo: a seleção limpa
     await marcar("[data-tabela-pagar]", ["cp1", "cp3"]);
     await abrirAcao("vencimento");

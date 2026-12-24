@@ -33,6 +33,24 @@ export function servirNaBusca(linha: LinhaBanco, todos: CandidatoFrivo[], f: Pic
     .sort((a, b) => igual(a) - igual(b) || distanciaDias(linha.dia, a.dia) - distanciaDias(linha.dia, b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR"));
 }
 
+/* ───────── Fora do período ───────── */
+
+/** Até onde a busca procura a conta em aberto do mesmo valor fora do período: um ano de atraso, 90 dias de antecipação */
+export const DIAS_ATRASADA = 366;
+export const DIAS_ANTECIPADA = 90;
+/** Quantas a janela mostra */
+export const TETO_FORA = 20;
+
+/**
+ * As contas EM ABERTO com o valor da linha do banco que o período escolhido não mostra: a mensalidade vencida há meses e
+ * paga agora. Sem isto, a busca abre vazia (3 dias antes e depois) e a pessoa lança de novo o que já existe.
+ */
+export function foraDoPeriodo(linha: LinhaBanco, todos: CandidatoFrivo[], jaVistos: CandidatoFrivo[]): CandidatoFrivo[] {
+  const vistos = new Set(jaVistos.map((c) => c.chave)), banco = Math.abs(cent(linha.valor));
+  return servirNaBusca(linha, todos, { situacao: "ABERTO" }).filter((c) => cent(c.valor) === banco && !vistos.has(c.chave)).slice(0, TETO_FORA);
+}
+export const avisoForaDoPeriodo = (n: number) => (n === 1 ? "1 conta em aberto com o mesmo valor, fora do período." : `${n} contas em aberto com o mesmo valor, fora do período.`);
+
 /* ───────── A ordem da lista (o clique no título da coluna) ───────── */
 
 export type ColunaBusca = "vencimento" | "baixadoEm" | "descricao" | "conta" | "valor";

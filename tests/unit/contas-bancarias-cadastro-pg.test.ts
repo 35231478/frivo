@@ -189,6 +189,13 @@ describe.skipIf(!URL_PG)("Contas bancárias — cadastro (PostgreSQL real)", () 
     expect(await boleto(a.id, false)).toMatchObject({ status: 200, json: { boleto: null } });
     expect(await prisma.integracaoInter.findUnique({ where: { empresaId: "e1" }, select: { contaBancariaId: true } })).toEqual({ contaBancariaId: null });
     expect(await contaBancariaDoInter("e1")).toBe(a.id);
+    // A venda e a compra ainda sem conta lançada também guardam a conta
+    const cli = await prisma.cliente.findFirst({ where: { empresaId: "e1" }, select: { id: true } });
+    await prisma.orcamento.create({ data: { id: "orcCB", empresaId: "e1", clienteId: cli.id, criadoPorId: "u1", totalGeral: 10, codigo: "ORC-CB", nome: "Split", tokenPublico: "tk-cb", contaBancariaId: a.id } });
+    await prisma.pedidoCompraInterno.create({ data: { id: "pcCB", empresaId: "e1", numero: "PC-CB", solicitanteId: "u1", contaBancariaId: a.id } });
+    expect((await excluir(a.id)).json.erro).toBe("Excluir bloqueado: 1 orçamento recebe nela e 1 compra será paga por ela. Inative para tirá-la dos lançamentos novos.");
+    await prisma.orcamento.delete({ where: { id: "orcCB" } });
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pcCB" } });
     expect((await excluir(a.id)).status).toBe(200);
   });
 

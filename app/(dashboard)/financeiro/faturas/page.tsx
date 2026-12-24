@@ -126,8 +126,8 @@ export default async function MedicoesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {medicoes.length === 0 ? (
-            temFiltro(sp) || periodo.tipo !== "todos"
-              ? <SemResultado busca={busca} periodo={periodo.tipo !== "todos"} />
+            temFiltro(sp, ["tipo"]) || periodo.tipo !== "todos"
+              ? <SemResultado filtros={["tipo"]} busca={busca} periodo={periodo.tipo !== "todos"} />
               : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl

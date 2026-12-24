@@ -124,7 +124,7 @@ describe("G12: a atividade concluída no app", () => {
     const bloco = $("[data-atividade-concluida]")!;
     expect(bloco).toBeTruthy();
     expect(texto($("[data-concluida-em]"))).toBe("Concluída às 15:47");
-    expect($("[data-resumo-concluida]")!.textContent).toBe(RESUMO);
+    expect($("[data-resumo-concluida]")!.textContent).toBe(RESUMO.replace(/\.(?=\n)/g, "")); // recolhido: sem o ponto no fim da linha cortada
     // logo abaixo do topo da OS
     expect($("[data-topo-os]")!.nextElementSibling).toBe(bloco);
     expect($("[data-somente-leitura-faixa]")).toBeNull();

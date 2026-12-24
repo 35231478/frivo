@@ -48,7 +48,7 @@ const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 
-async function montar(etapa: string, permissoes: unknown = permissoesTotais(), podeEditar = etapa === "RASCUNHO") {
+async function montar(etapa: string, permissoes: unknown = permissoesTotais(), podeEditar = etapa === "RASCUNHO", venda = false) {
   const [{ PainelOrcamento }, { AcoesEnvio }, { PermissoesProvider }] = await Promise.all([
     import("@/components/orcamento/painel-orcamento"), import("@/components/orcamento/acoes-envio"), import("@/components/providers/permissoes-provider"),
   ]);
@@ -58,7 +58,7 @@ async function montar(etapa: string, permissoes: unknown = permissoesTotais(), p
   root = createRoot(caixa);
   await act(async () => {
     root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoes as any, children: createElement(PainelOrcamento as any, {
-      topo: { id: "o1", codigo: "ORC-9", nome: "Teste", atualizadoEm: "16/12/2026 22:07", etapa, tokenPublico: "tk", podeEditar },
+      topo: { id: "o1", codigo: "ORC-9", nome: "Teste", atualizadoEm: "16/12/2026 22:07", etapa, tokenPublico: "tk", podeEditar, venda },
       aba: "geral", paineis: { geral: createElement("div", null, "geral") }, abas: [{ id: "geral" }],
       compartilhar: createElement(AcoesEnvio as any, { orcamentoId: "o1", codigo: "ORC-9", tokenPublico: "tk", status, etapa }),
     }) }));
@@ -123,5 +123,19 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
       expect(b.title).toBe(motivo);
       desmontar();
     }
+  });
+
+  it("a venda aberta fala de venda: menu, janelas e confirmação", async () => {
+    await montar("APROVADO", permissoesTotais(), false, true);
+    expect($("[role=dialog]")!.getAttribute("aria-label")).toBe("Venda ORC-9");
+    await clicar($("[data-mais-acoes]"));
+    const itens = $$("[role=menuitem]").map((i) => (i.textContent ?? "").trim());
+    expect(itens).toEqual(expect.arrayContaining(["Clonar venda", "Cancelar venda"]));
+    expect(itens.join(" ")).not.toMatch(/orçamento/i);
+  });
+
+  it("celular: os botões do topo têm 44 px de alvo", async () => {
+    await montar("RASCUNHO");
+    for (const sel of ["[data-lapis-orcamento]", "[data-mais-acoes]", "[data-compartilhar]", "[data-fechar-orcamento]"]) expect($(sel)!.className, sel).toContain("max-md:h-11");
   });
 });

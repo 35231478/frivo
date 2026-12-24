@@ -22,6 +22,8 @@ const IMPEDIMENTO = { PERCENTUAL: "Falta informar o percentual do reajuste", REN
 function motivoDoReajuste(r: ReajusteAberto | undefined, renovando: boolean): string | null {
   if (!r) return MOTIVO_SEM_REAJUSTE;
   if (r.falta && !(r.falta === "RENOVACAO" && renovando)) return IMPEDIMENTO[r.falta];
+  // A falta mostrada é uma só, e a renovação vem antes do aceite: renovando, o aceite que falta ainda impede
+  if (r.falta === "RENOVACAO" && r.exigeAceite && !r.aceite) return IMPEDIMENTO.ACEITE;
   // O do mês que vem já pode ser aplicado (`aplicavel`); o que ainda vai chegar, não
   if (!(r.aplicavel ?? r.situacao !== "EM_BREVE") && !r.falta) return `O reajuste vale a partir de ${textoCompetencia(r.aniversario)}`;
   return null;

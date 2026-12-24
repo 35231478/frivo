@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatarMoeda, cn } from "@/lib/utils";
 import type { TipoDesconto } from "@prisma/client";
 import { ChevronDown } from "lucide-react";
@@ -36,12 +36,14 @@ const pct = (v: number) => `${String(v).replace(".", ",")}%`;
 
 /**
  * O Valor (como no Conta Azul): um desconto só, em R$ ou %, o frete e a conta inteira numa linha, itens − desconto = total
- * líquido. A conta por grupo (serviços com ISS, produtos) abre em "Ver a conta por grupo". O ISS aparece aqui (tela
+ * líquido. A conta por grupo (serviços com ISS, produtos) abre na seta. O ISS aparece aqui (tela
  * interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
   totais: t, desconto, onDesconto, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
 }: TotaisBlocoProps) {
+  const [aberta, setAberta] = useState(false);
+  const idConta = useId();
   const issDiferente = issAliquotaEmpresa != null && issAliquotaEmpresa !== t.issAliquota;
   const outrasDespesas = round2(t.totalDespesas - (frete?.valor ?? 0));
   return (
@@ -69,27 +71,26 @@ export function TotaisBloco({
           </p>
         )}
 
-        {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ Frete + ISS) = Total líquido */}
-        <div className="rounded-lg border border-surface-border bg-surface-alt px-4 py-3" data-conta-total>
-          <p className="mb-2 text-sm font-bold text-ink">{rotuloTotal}</p>
-          <dl className="flex flex-wrap items-end gap-x-6 gap-y-2">
-            <Parte rotulo="Itens (R$)" valor={round2(t.subtotalServicos + t.subtotalProdutos)} dado="itens" />
-            <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" />
-            {frete && <Parte sinal="+" rotulo="Frete (R$)" valor={frete.valor} dado="frete" />}
-            {outrasDespesas > 0 && <Parte sinal="+" rotulo="Despesas (R$)" valor={outrasDespesas} dado="despesas" />}
-            {t.valorIss > 0 && <Parte sinal="+" rotulo="ISS (R$)" valor={t.valorIss} dado="iss-total" />}
-            <div className="ml-auto text-right">
-              <dt className="text-xs text-ink-muted">Total líquido (R$)</dt>
-              <dd className="text-2xl font-bold text-success-700 tabular-nums" data-valor="total-geral">{formatarMoeda(t.totalGeral)}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <details className="group text-sm" data-conta-por-grupo>
-          <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center gap-1 font-medium text-acento hover:underline [&::-webkit-details-marker]:hidden">
-            Ver a conta por grupo <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="mt-3 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+        {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ Frete + ISS) = Total líquido. A seta abre por grupo */}
+        <div className="rounded-lg border border-surface-border bg-surface-alt" data-conta-total>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+            {/* No celular a seta fica na linha do título; a conta, embaixo */}
+            <p className="flex-1 text-sm font-bold text-ink sm:flex-none">{rotuloTotal}</p>
+            <dl className="order-last flex w-full sm:order-none sm:ml-auto sm:w-auto flex-wrap items-end justify-end gap-x-3 gap-y-2 text-right">
+              <Parte rotulo="Itens (R$)" valor={round2(t.subtotalServicos + t.subtotalProdutos)} dado="itens" />
+              <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" perda />
+              {frete && <Parte sinal="+" rotulo="Frete (R$)" valor={frete.valor} dado="frete" />}
+              {outrasDespesas > 0 && <Parte sinal="+" rotulo="Despesas (R$)" valor={outrasDespesas} dado="despesas" />}
+              {t.valorIss > 0 && <Parte sinal="+" rotulo="ISS (R$)" valor={t.valorIss} dado="iss-total" />}
+              <Parte sinal="=" rotulo="Total líquido (R$)" valor={t.totalGeral} dado="total-geral" total />
+            </dl>
+            <button type="button" onClick={() => setAberta((x) => !x)} aria-expanded={aberta} aria-controls={idConta} aria-label="Ver a conta por grupo" title="Ver a conta por grupo"
+              className="-my-1 max-sm:-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-white hover:text-ink sm:h-9 sm:w-9" data-ver-conta-por-grupo>
+              <ChevronDown className={cn("h-5 w-5 transition-transform", aberta && "rotate-180")} aria-hidden />
+            </button>
+          </div>
+          <div id={idConta} hidden={!aberta} className="border-t border-surface-border px-4 py-3 text-sm" data-conta-por-grupo>
+          <div className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
             <section className="space-y-2" aria-label="Serviços">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Serviços</h4>
               <Linha label="Subtotal serviços" valor={t.subtotalServicos} dado="subtotal-servicos" />
@@ -119,18 +120,24 @@ export function TotaisBloco({
               <Linha label="Total produtos" valor={t.totalProdutos} bold dado="total-produtos" />
             </section>
           </div>
-        </details>
+          </div>
+        </div>
         {margem}
       </FormSection>
     </div>
   );
 }
 
-function Parte({ rotulo, valor, sinal, dado }: { rotulo: string; valor: number; sinal?: string; dado: string }) {
+function Parte({ rotulo, valor, sinal, dado, perda, total }: { rotulo: string; valor: number; sinal?: string; dado: string; perda?: boolean; total?: boolean }) {
   return (
-    <div>
-      <dt className="text-xs text-ink-muted">{rotulo}</dt>
-      <dd className="text-sm font-semibold text-ink tabular-nums" data-valor={dado}>{sinal && <span className="mr-1 text-ink-muted" aria-hidden>{sinal}</span>}{textoDesconto(valor) || "0,00"}</dd>
+    <div className="flex items-end gap-3">
+      {sinal && <span className="pb-0.5 text-sm text-ink-muted" aria-hidden>{sinal}</span>}
+      <div>
+        <dt className="text-xs text-ink-muted">{rotulo}</dt>
+        <dd className={cn("tabular-nums", total ? "text-lg font-bold leading-6 text-ink" : "text-sm font-semibold", !total && (perda ? "text-atrasado-texto" : "text-ink"))} data-valor={dado}>
+          {total ? formatarMoeda(valor) : textoDesconto(valor) || "0,00"}
+        </dd>
+      </div>
     </div>
   );
 }

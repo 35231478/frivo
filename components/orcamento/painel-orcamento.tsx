@@ -38,7 +38,8 @@ export function PaginaNoLugarDaLista({ children }: { children: ReactNode }) {
   return <div data-pagina-fixa-orcamentos>{children}</div>;
 }
 
-const BOTAO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60";
+/** 36 px no computador; no celular, o alvo de toque de 44 px */
+const BOTAO = "inline-flex items-center justify-center gap-1.5 h-9 max-md:h-11 max-md:min-w-11 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60";
 
 export interface DadosTopo {
   id: string;
@@ -123,14 +124,22 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [fechar]);
 
+  // No celular as abas não cabem na largura: a aberta fica sempre à vista
+  const abasRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const barra = abasRef.current;
+    const atual = barra?.querySelector<HTMLElement>("[aria-current=page]");
+    if (barra && atual) barra.scrollLeft = atual.offsetLeft - barra.offsetLeft - (barra.clientWidth - atual.offsetWidth) / 2;
+  }, [abaAtiva]);
+
   const vencido = topo.etapa === "EXPIRADO";
   return (
     <div className={cn("fixed inset-0", CAMADA.painelPagina)} data-painel-orcamento={modo}>
       <div className="absolute inset-0 bg-ink/40" aria-hidden onClick={fechar} data-fundo-painel-orcamento />
-      <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`Orçamento ${topo.codigo}`} tabIndex={-1}
+      <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`${topo.venda ? "Venda" : "Orçamento"} ${topo.codigo}`} tabIndex={-1}
         className="absolute inset-y-0 right-0 w-full lg:w-[calc(100%-15rem)] flex flex-col bg-surface-page shadow-elevated outline-none">
         <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} ia={ia} />
-        <nav className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
+        <nav ref={abasRef} className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label={topo.venda ? "Abas da venda" : "Abas do orçamento"} data-abas-orcamento>
           {abas.map((a) => (
             <a key={a.id} href={`?aba=${a.id}`} aria-current={a.id === abaAtiva ? "page" : undefined} data-aba={a.id}
               onClick={(e) => {
@@ -157,7 +166,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
           </div>
         )}
       </div>
-      <Modal aberto={janela} onFechar={() => setJanela(false)} titulo="Compartilhar orçamento" tamanho="lg">
+      <Modal aberto={janela} onFechar={() => setJanela(false)} titulo={topo.venda ? "Compartilhar venda" : "Compartilhar orçamento"} tamanho="lg">
         <div data-janela-compartilhar>{compartilhar}</div>
       </Modal>
     </div>
@@ -186,6 +195,8 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const { pode } = usePermissoes();
   const [ocupado, setOcupado] = useState(false);
   const reabrir = comoReabrir(topo.etapa);
+  // A venda aberta fala de venda; o registro é o mesmo
+  const venda = !!topo.venda;
   const podeReabrir = pode("orcamentos", "editar") && reabrir.tipo !== "nao";
   const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "RASCUNHO" || editaReabrindo(topo.etapa) ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
@@ -215,31 +226,31 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     if (reabrir.tipo === "nao") return;
     if (pedeValidadeAoReabrir(topo.etapa)) { setReabrindoVencido(true); return; }
     const sim = await confirmar({
-      titulo: "Reabrir o orçamento?",
+      titulo: venda ? "Reabrir a venda?" : "Reabrir o orçamento?",
       mensagem: reabrir.tipo === "reativar"
         ? "Volta para Rascunho e reaparece na lista, com tudo editável."
         : "Volta para Rascunho, com tudo editável. O link só aceita resposta depois do novo envio.",
       confirmarTexto: "Reabrir",
     });
     if (!sim) return;
-    if (reabrir.tipo === "reativar") await chamar(`/api/orcamentos/${topo.id}`, { method: "PATCH", body: JSON.stringify({ ativo: true }) }, "Orçamento reaberto.");
-    else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, "Orçamento reaberto.");
+    if (reabrir.tipo === "reativar") await chamar(`/api/orcamentos/${topo.id}`, { method: "PATCH", body: JSON.stringify({ ativo: true }) }, venda ? "Venda reaberta." : "Orçamento reaberto.");
+    else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, venda ? "Venda reaberta." : "Orçamento reaberto.");
   }
 
   async function aoRecusar() {
     const sim = await confirmar({
       titulo: "Registrar recusa?", confirmarTexto: "Registrar recusa",
-      mensagem: "Para quando o cliente recusou por fora do link. O orçamento passa para Recusado.",
+      mensagem: "Para quando o cliente recusou por fora do link. A situação passa para Recusado.",
     });
     if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "REPROVADO" }) }, "Recusa registrada.");
   }
 
   async function aoCancelar() {
     const sim = await confirmar({
-      titulo: `Cancelar o ${topo.codigo}?`, perigo: true, confirmarTexto: "Cancelar orçamento", cancelarTexto: "Voltar",
+      titulo: `Cancelar ${venda ? "a venda" : "o"} ${topo.codigo}?`, perigo: true, confirmarTexto: venda ? "Cancelar venda" : "Cancelar orçamento", cancelarTexto: "Voltar",
       mensagem: "Sai da lista padrão, mas nada é apagado. O Reabrir desfaz.",
     });
-    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "DELETE", body: "{}" }, "Orçamento cancelado.");
+    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "DELETE", body: "{}" }, venda ? "Venda cancelada." : "Orçamento cancelado.");
   }
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
@@ -247,12 +258,12 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     // App instalado no iPhone: o topo branco desce abaixo do relógio (no computador a área vale 0)
     <header className="shrink-0 flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-2 px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] bg-white border-b border-surface-border" data-topo-orcamento>
       {topo.podeEditar ? (
-        <Link href={`/orcamentos/${topo.id}/editar`} className="shrink-0 w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
-          aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>
+        <Link href={`/orcamentos/${topo.id}/editar`} className="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
+          aria-label={venda ? "Editar a venda" : "Editar o orçamento"} title={venda ? "Editar a venda" : "Editar o orçamento"} data-lapis-orcamento>
           <Pencil className="w-4 h-4" aria-hidden />
         </Link>
       ) : (
-        <span className="shrink-0 w-9 h-9 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
+        <span className="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
           <Pencil className="w-4 h-4" aria-hidden />
         </span>
       )}
@@ -286,7 +297,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               {/* Frente F, item 1: um orçamento novo com o conteúdo deste, para o mesmo cliente ou para outro cliente ou local */}
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
                 desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
-                dados={{ "data-clonar-orcamento": "" }}>Clonar orçamento</ItemMenu>
+                dados={{ "data-clonar-orcamento": "" }}>{venda ? "Clonar venda" : "Clonar orçamento"}</ItemMenu>
               {(resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
               {resposta.aprovou && (
                 <ItemMenu id="cliente-aprovou" icone={CheckCircle2} dados={{ "data-marcar-aprovado": "" }} onClick={() => { f(); setAprovando(true); }}>Cliente aprovou</ItemMenu>
@@ -297,7 +308,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
                 motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
-                onClick={() => { f(); aoCancelar(); }}>Cancelar orçamento</ItemMenu>
+                onClick={() => { f(); aoCancelar(); }}>{venda ? "Cancelar venda" : "Cancelar orçamento"}</ItemMenu>
               <ItemExcluirRegistro fechar={f} tipo="orcamento" id={topo.id} nome={topo.codigo} voltarPara="/orcamentos" />
             </>
           )}
@@ -305,8 +316,8 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
         <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} aria-label="Compartilhar" className={BOTAO} data-compartilhar>
           <Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span>
         </button>
-        <button type="button" onClick={fechar} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
-          aria-label="Fechar o orçamento" title="Fechar (Esc)" data-fechar-orcamento>
+        <button type="button" onClick={fechar} className="w-9 h-9 max-md:w-11 max-md:h-11 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
+          aria-label={venda ? "Fechar a venda" : "Fechar o orçamento"} title="Fechar (Esc)" data-fechar-orcamento>
           <X className="w-4 h-4" aria-hidden />
         </button>
       </div>

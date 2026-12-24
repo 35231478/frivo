@@ -90,6 +90,12 @@ export function perguntaNoApp(
   return !fila.some((o) => o.tipo === "presentes" && o.atividadeId === atividade.id && o.estado !== "erro");
 }
 
+/** 23/12: os colegas que estão nesta atividade (o primeiro nome), além de quem está com o aparelho */
+export function colegasJuntos(p: Pick<RetratoPresentes, "pessoas" | "informado"> & { eu?: string | null } | null | undefined): string[] {
+  if (!p?.eu) return [];
+  return p.pessoas.filter((t) => t.id !== p.eu && (!p.informado || t.presente)).map((t) => t.nome.trim().split(/\s+/)[0]).filter(Boolean);
+}
+
 export const MSG_PRESENTES_DESLIGADO = "A empresa não pergunta quem está junto na atividade (Configurações › Equipe de campo › App do colaborador).";
 export const MSG_PRESENTES_FORA = "Só os técnicos desta atividade podem ser marcados como presentes.";
 export const MSG_PRESENTES_ENCERRADA = "A atividade já foi concluída: a correção dos presentes é pelo escritório.";

@@ -110,14 +110,17 @@ describe("Nova receita: Repetir lançamento?", () => {
     await novoLancamento();
     const chave = $("[data-chave-repetir]")!;
     expect(txt(chave)).toContain("Repetir lançamento?");
-    expect(chave.parentElement?.getAttribute("data-bloco")).toBe("condicao");
-    expect(txt(chave.nextElementSibling!)).toBe("Condição de pagamento");
+    const linha = chave.closest("[data-linha-repetir]")!;
+    expect(linha.parentElement?.getAttribute("data-bloco")).toBe("condicao");
+    expect(txt(linha.nextElementSibling!)).toBe("Condição de pagamento");
     expect($("[data-parcelamento]")).not.toBeNull();
     expect(rotuloDoValor()).toMatch(/^Valor ?\*?$/);
     await ligar();
     expect($('[data-chave-repetir] [role="switch"]')!.getAttribute("aria-checked")).toBe("true");
     expect($("[data-parcelamento]")).toBeNull();
     expect($<HTMLSelectElement>("[data-config-repeticao]")!.value).toBe("MES:1:12");
+    // as configurações ficam ao lado da chave, como no Conta Azul
+    expect(linha.querySelector("[data-config-repeticao]")).not.toBeNull();
     expect(rotuloDoValor()).toMatch(/^Valor de cada ocorrência/);
     expect(txt($('[data-campo-nome="dataVencimento"] label'))).toMatch(/^1º vencimento/);
     // A prévia: recolhida, 12 linhas com "n/12", e a descrição com o mês da competência
@@ -175,6 +178,7 @@ describe("Nova receita: Repetir lançamento?", () => {
     await digitar($("[data-ocorrencias-repeticao]"), "121");
     await clicar($("[data-confirmar-personalizar]"));
     expect(txt($("[data-erro-personalizar]"))).toBe("Término: de 2 a 120 ocorrências.");
+    expect(["Frequência da recorrência", "Repetir a cada", "Frequência", "Término da recorrência"].every((t) => txt($("[data-personalizar-repeticao]")).includes(t))).toBe(true);
     await digitar($("[data-ocorrencias-repeticao]"), "6");
     await clicar($("[data-confirmar-personalizar]"));
     expect($("[data-personalizar-repeticao]")).toBeNull();

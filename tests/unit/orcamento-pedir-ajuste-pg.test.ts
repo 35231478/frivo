@@ -169,17 +169,25 @@ describe.skipIf(!URL_PG)("PC2-13: pedir ajuste no orçamento (PostgreSQL real)",
     const o = await criar();
     await pedirAjuste(o.tokenPublico, { comentario: "Dividir em 3 vezes" });
     const Pagina = (await import("@/app/(publico)/orcamento/[token]/page")).default;
+    // Para responder: o atalho do topo leva à resposta, que fica no fim do documento
+    const aberto = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: (await criar()).tokenPublico }) }));
+    expect(aberto).toMatch(/href="#responder"/);
+    expect(aberto.indexOf("data-aviso-responder")).toBeLessThan(aberto.indexOf("data-documento-orcamento"));
+    expect(aberto.indexOf('id="responder"')).toBeGreaterThan(aberto.indexOf("data-documento-orcamento"));
     const html = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: o.tokenPublico }) }));
     expect(html).toContain("data-aviso-ajuste");
     expect(texto(html)).toMatch(/Ajuste pedido em \d\d\/\d\d\/\d{4} por Juliana Ramos\./);
     expect(texto(html)).toContain("A empresa vai revisar o orçamento e enviar de novo.");
     expect(html).not.toContain("data-resposta-publica");
-    expect(texto(html)).not.toContain("ainda não foi formalmente enviado");
+    expect(texto(html)).not.toContain("ainda não foi enviado");
+    // Varredura 23/12: a confirmação do ajuste vem antes do documento
+    expect(html.indexOf("data-aviso-ajuste")).toBeLessThan(html.indexOf("data-documento-orcamento"));
+    expect(html).not.toContain("data-aviso-responder");
     // Um rascunho comum segue como era
     const rascunho = await criar({ status: "RASCUNHO" });
     const comum = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: rascunho.tokenPublico }) }));
     expect(comum).not.toContain("data-aviso-ajuste");
-    expect(texto(comum)).toContain("ainda não foi formalmente enviado");
+    expect(texto(comum)).toContain("ainda não foi enviado");
   });
 
   it("multiempresa: o pedido no orçamento da outra empresa fica nela (evento e aviso)", async () => {

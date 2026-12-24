@@ -109,9 +109,21 @@ export function combina(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<Candid
   return (prefs.exata && dist === 0) || (prefs.aproximada && dist <= DIAS_APROXIMADA);
 }
 
+/** O que o banco escreve em qualquer linha: não diz de quem é o dinheiro */
+const PALAVRAS_DO_BANCO = new Set(["PIX", "TED", "DOC", "TEF", "TRANSF", "TRANSFERENCIA", "PAGAMENTO", "PAGTO", "PAG", "PGTO", "BOLETO", "COBRANCA", "TITULO",
+  "ENVIADO", "ENVIADA", "RECEBIDO", "RECEBIDA", "RECEBIMENTO", "DEBITO", "CREDITO", "CONTA", "BANCO", "LTDA", "EIRELI", "PARA", "DAS", "DOS", "COM"]);
+const palavrasDoTexto = (s: string) => [...new Set(chaveDaDescricao(s).split(" "))].filter((t) => t.length >= 3 && !PALAVRAS_DO_BANCO.has(t));
+
+/** Quantas palavras da descrição do banco aparecem no nome ou na descrição do lançamento (o banco corta nomes longos) */
+export function palavrasEmComum(linha: Pick<LinhaBanco, "descricao">, c: Pick<CandidatoFrivo, "descricao" | "nome">): number {
+  const doFrivo = palavrasDoTexto(`${c.nome} ${c.descricao}`);
+  return palavrasDoTexto(linha.descricao).filter((t) => doFrivo.some((f) => f === t || (t.length >= 4 && f.startsWith(t)))).length;
+}
+
 /**
- * O par sugerido de cada linha: o candidato que combina, com a data mais perto (no empate, o que já se mexeu antes
- * da conta em aberto). Linhas na ordem do dia; um candidato serve a uma linha só.
+ * O par sugerido de cada linha: o candidato que combina, com a data mais perto. No empate, o que já se mexeu ganha da
+ * conta em aberto; entre iguais, ganha o que tem o nome escrito na linha do banco. Linhas na ordem do dia; um candidato
+ * serve a uma linha só.
  */
 export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[], prefs: PreferenciasConciliacao): Map<string, CandidatoFrivo> {
   const pares = new Map<string, CandidatoFrivo>();
@@ -120,12 +132,13 @@ export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[
   const ordem = [...linhas].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id));
   for (const l of ordem) {
     let melhor: CandidatoFrivo | null = null;
-    let dMelhor = Infinity;
+    let dMelhor = Infinity, nMelhor = 0;
     for (const c of candidatos) {
       if (usados.has(c.chave) || !combina(l, c, prefs)) continue;
-      const d = distanciaDias(l.dia, c.dia);
-      const ganha = d < dMelhor || (d === dMelhor && melhor && ehAberto(melhor) && !ehAberto(c));
-      if (ganha) { melhor = c; dMelhor = d; }
+      const d = distanciaDias(l.dia, c.dia), n = palavrasEmComum(l, c);
+      const mesmoLado = melhor && ehAberto(melhor) === ehAberto(c);
+      const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor : ehAberto(melhor)));
+      if (ganha) { melhor = c; dMelhor = d; nMelhor = n; }
     }
     if (melhor) { pares.set(l.id, melhor); usados.add(melhor.chave); }
   }
