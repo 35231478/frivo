@@ -59,7 +59,7 @@ describe.skipIf(!URL_PG)("contrato cancelado por engano (PostgreSQL real)", () =
     // Abril foi conferido e fechado enquanto o contrato estava cancelado
     vi.setSystemTime(new Date("2026-07-06T15:00:00.000Z"));
     await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-04", acao: "FECHAR", usuarioId: "uA", usuarioNome: "Ana" } });
-    expect((await status("ATIVO", "GET")).json.avisos.map((a: string) => a.replace(/\u00a0/g, " "))).toEqual(["Voltam 2 cobranças de antes do cancelamento (R$ 1.000,00): saem no Faturar o mês."]);
+    expect((await status("ATIVO", "GET")).json.avisos.map((a: string) => a.replace(/\u00a0/g, " "))).toEqual(["Voltam 2 cobranças de antes do cancelamento (R$ 1.000,00): saem no Faturar o mês.", "Entram 6 cobranças previstas a partir de 07/2026 (R$ 3.000,00)."]);
     expect((await status("ATIVO")).http).toBe(200);
     const s = await situacoes();
     expect(s).toMatchObject({ "2026-01": "CANCELADO", "2026-02": "RECEBIDO", "2026-03": "PREVISTO", "2026-04": "CANCELADO", "2026-05": "PREVISTO", "2026-06": "CANCELADO", "2026-07": "PREVISTO", "2026-08": "PREVISTO" });
@@ -71,7 +71,8 @@ describe.skipIf(!URL_PG)("contrato cancelado por engano (PostgreSQL real)", () =
   it("suspenso e ativado de novo segue como era: o tempo parado não volta", async () => {
     expect((await status("SUSPENSO")).http).toBe(200);
     vi.setSystemTime(new Date("2026-09-06T15:00:00.000Z"));
-    expect((await status("ATIVO", "GET")).json.avisos).toEqual([]);
+    // Do mês atual em diante: setembro a dezembro
+    expect((await status("ATIVO", "GET")).json.avisos.map((a: string) => a.replace(/\u00a0/g, " "))).toEqual(["Entram 4 cobranças previstas a partir de 09/2026 (R$ 2.000,00)."]);
     expect((await status("ATIVO")).http).toBe(200);
     expect(await situacoes()).toMatchObject({ "2026-07": "PREVISTO", "2026-08": "CANCELADO", "2026-09": "PREVISTO" });
   });
