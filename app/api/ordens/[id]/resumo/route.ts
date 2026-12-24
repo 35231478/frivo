@@ -5,6 +5,7 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { atualizarResumosDesatualizados, resumosDesatualizados, type ResumoDesatualizado } from "@/lib/os/resumo-desatualizado-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import { conferirLimiteIa } from "@/lib/ia/limite-server";
 import { dadosDoResumo, gerarResumoOs } from "@/lib/ia/resumo-os";
 import { RESUMO_MAX, marcaDoResumo, resumoPrecisaRefazer } from "@/lib/os/ficha/dados-novos-field";
 
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const motivo = `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`;
     return NextResponse.json(refazer ? { erro: motivo } : corpo(os, { atividades, motivo }), { status: refazer ? 429 : 200, headers: SEM_CACHE });
   }
+  const limite = await conferirLimiteIa(ator.empresaId, { automatica: !refazer });
+  if (limite) return NextResponse.json(refazer ? { erro: limite } : corpo(os, { motivo: limite }), { status: refazer ? 429 : 200, headers: SEM_CACHE });
 
   const ctx = { empresaId: ator.empresaId, usuarioId: ator.usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[os] resumo IA — ${refazer ? "refazer" : "ao abrir"}`;
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[os-resumo-ia] erro inesperado:", e);
-    await registrarUso({ ctx, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
+    await registrarUso({ ctx, pergunta, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio });
     // Ao abrir, a tela continua com o que houver (o resumo de antes ou a descrição); no Refazer, o erro aparece
     return refazer ? NextResponse.json({ erro: erro.message }, { status: erro.status }) : NextResponse.json(corpo(os, { atividades, motivo: erro.message }), { headers: SEM_CACHE });
   }
