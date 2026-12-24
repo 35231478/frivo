@@ -65,6 +65,7 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
   // Chamada a cada mudança da OS: quase sempre o relatório já existe ou ainda não há nada feito. Isso se vê numa leitura,
   // sem abrir transação nem pegar a trava; só quando ele vai nascer é que se confere de novo, com a trava na mão
   const [ja, feita] = await Promise.all([
+    // sem-empresa: só diz se o relatório já existe; a OS e a empresa são conferidas na leitura de baixo
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, escopo: "GERAL" }, select: { id: true } }),
     prisma.ordemServico.findFirst({ where: { id: osId, empresaId, OR: [{ status: "CONCLUIDA" }, { atividades: { some: { status: "CONCLUIDA" } } }] }, select: { id: true } }),
   ]);
