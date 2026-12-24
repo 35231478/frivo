@@ -1,7 +1,8 @@
 import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { MSG_JA_COMECOU, conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
+import { MSG_JA_COMECOU, conflitosNoHorario, type VisitaMarcada } from "@/lib/linha-do-tempo/regras";
+import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
 import { mudouDaTela, travarVisitaNoDia } from "@/lib/despacho/mover-server";
 import { MSG_AGENDA_MUDOU } from "@/lib/despacho/regras";
@@ -216,7 +217,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return { conflitos: [], count };
     });
     if (gravacao.conflitos.length) {
-      return NextResponse.json({ erro: `Conflito de horário: ${gravacao.conflitos.join(", ")}.`, conflitos: gravacao.conflitos }, { status: 409 });
+      const conflitos = semRepetir(await textosDosConflitos(empresaId, gravacao.conflitos));
+      return NextResponse.json({ erro: `Conflito de horário: ${conflitos.join(", ")}.`, conflitos }, { status: 409 });
     }
     if (!gravacao.count) return NextResponse.json(naTela ? { erro: MSG_AGENDA_MUDOU, codigo: "MUDOU" } : corpoMudou(null), { status: 409 });
     // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
@@ -502,14 +504,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
 /**
  * VO-39: as outras visitas marcadas, no mesmo dia, de quem executa esta (o responsável e a equipe) que se sobrepõem ao
- * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover). Texto pronto: "OS-1234 às 09:00".
+ * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover).
  */
 async function conflitosDaVisita(
   db: Parameters<typeof visitasDosTecnicosNoDia>[0],
   empresaId: string,
   ativ: { id: string; tecnicoId: string | null; duracaoMin: number | null; tecnicosEquipe: { tecnicoId: string }[] },
   quando: Date,
-): Promise<string[]> {
+): Promise<VisitaMarcada[]> {
   const executores = [...new Set([ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
   if (!executores.length) return [];
   const outras = await visitasDosTecnicosNoDia(db, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
@@ -517,5 +519,5 @@ async function conflitosDaVisita(
   return conflitosNoHorario(
     outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
     p.hora * 60 + p.minuto, ativ.duracaoMin,
-  ).map(textoDoConflito);
+  );
 }
