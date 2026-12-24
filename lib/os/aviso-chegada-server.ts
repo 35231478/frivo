@@ -26,10 +26,15 @@ export const SEM_AVISOS_CHEGADA = { avisosChegada: 0, avisoChegadaOsId: null as 
  * para o toque). `escopoOs` = o "Ver só os próprios" de quem pergunta.
  */
 export async function contarAvisosChegada(empresaId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<typeof SEM_AVISOS_CHEGADA> {
+  const os = await osComAvisoChegada(empresaId, escopoOs);
+  return { avisosChegada: os.length, avisoChegadaOsId: os[0] ?? null };
+}
+
+/** As OS com o aviso que não saiu e sem "Ciente", a mais recente primeiro (o número das Pendências e a lista que ele abre) */
+export async function osComAvisoChegada(empresaId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<string[]> {
   const linhas = await prisma.atividadeAviso.findMany({ where: whereBase(empresaId, escopoOs), select: SELECT, orderBy: { registradoEm: "desc" } });
   const porId = new Map(linhas.map((l) => [l.id, l.atividade.ordemServicoId]));
-  const os = [...new Set(avisosQuePedemAcao(linhas).map((a) => porId.get(a.id)!))];
-  return { avisosChegada: os.length, avisoChegadaOsId: os[0] ?? null };
+  return [...new Set(avisosQuePedemAcao(linhas).map((a) => porId.get(a.id)!))];
 }
 
 /**

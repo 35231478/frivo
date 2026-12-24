@@ -69,4 +69,17 @@ describe("as faixas de abas das fichas usam a rolagem até a aba ativa", () => {
   it("OS", () => {
     expect(ler("components/os/os-detalhe.tsx")).toMatch(/<nav ref=\{faixaDeAbas\}[^>]*data-abas-os/);
   });
+
+  it.each([
+    "components/forms/cliente-form.tsx", "components/forms/veiculo-form.tsx", "components/forms/equipamento-form.tsx",
+    "components/localizacoes/ficha-localizacao.tsx", "components/orcamento/painel-orcamento.tsx", "components/desempenho/comum.tsx",
+  ])("34ª volta: %s", (arquivo) => {
+    expect(ler(arquivo)).toMatch(/<(nav|div) ref=\{faixaDeAbas\}[^>]*overflow-x-auto/);
+  });
+});
+
+describe("34ª volta: texto comprido sem espaço quebra dentro da caixa", () => {
+  it("a regra vale para o sistema todo", () => {
+    expect(fs.readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8")).toMatch(/body \{ overflow-wrap: break-word; \}/);
+  });
 });

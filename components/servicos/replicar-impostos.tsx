@@ -53,7 +53,7 @@ export function ReplicarImpostos({ servico, onFechar, aoReplicar }: { servico: {
     >
       <div className="space-y-4" data-replicar-impostos>
         <p className="text-sm text-ink">Os dados fiscais de <strong>{servico.nome}</strong> substituem os dos serviços marcados.</p>
-        <p className="text-xs text-ink-muted">A discriminação padrão e o ISS por município de cada serviço não mudam.</p>
+        <p className="text-xs text-ink-muted">As cidades com regra própria vão junto. A discriminação padrão de cada serviço não muda.</p>
         {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
         {falhas.length > 0 && <ul className="text-sm text-atrasado-texto list-disc pl-5" role="alert" data-falhas-replicar>{falhas.map((f) => <li key={f.nome}>{f.nome}: {f.erro}</li>)}</ul>}
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar por nome ou código" aria-label="Pesquisar serviços" />

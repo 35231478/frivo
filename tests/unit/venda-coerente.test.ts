@@ -161,12 +161,12 @@ describe("Novo contrato a 390: a tela cheia no lugar do cabeçalho fixo", () => 
 
 
 describe("OS › Cobrança a 390: os valores cabem nos cartões", () => {
-  it("o mesmo conserto do #1391: espaço menor e valor em text-base no celular", () => {
+  it("uma linha por valor no celular (em três colunas, R$ 26.195,20 quebrava no meio) e três cartões do sm para cima", () => {
     const f = ler("components/os/os-financeiro.tsx");
-    expect(f).toContain('<div className="grid grid-cols-3 gap-2 sm:gap-3">');
+    expect(f).toContain('<div className="grid sm:grid-cols-3 gap-2 sm:gap-3">');
     for (const k of ["orcamento", "executado", "faturado"]) {
       expect(f).toMatch(new RegExp(`className="text-base sm:text-lg font-bold [^"]*tabular-nums break-words" data-total-${k}-os>`));
     }
-    expect(f.match(/rounded-lg p-2 sm:p-3 text-center/g)).toHaveLength(3);
+    expect(f.match(/rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center/g)).toHaveLength(3);
   });
 });

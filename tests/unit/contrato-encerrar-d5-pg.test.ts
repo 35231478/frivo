@@ -86,6 +86,9 @@ describe.skipIf(!URL_PG)("Encerrar com proporcional e multa sugeridos (D5, Postg
     // e o Histórico do contrato diz o que foi cobrado ao encerrar
     const h = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: id, statusNovo: "ENCERRADO" } });
     expect(semNbsp(h.motivo)).toBe(`Cobrado ao encerrar: proporcional do mês R$ 300,00 e multa de rescisão R$ 450,00 (${m.numero})`);
+    expect(r.json.historico.motivo).toBe(h.motivo);
+    // a multa aparece uma vez só
+    expect(h.motivo.match(/[Mm]ulta/g)).toHaveLength(1);
   });
 
   it("a visita atrasada que ninguém começou não é dita em andamento; a volta diz as cobranças que entram", async () => {

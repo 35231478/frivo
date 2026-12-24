@@ -18,7 +18,7 @@ import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { parcelasDaRelacao, parcelasPorData, ladosPermitidos } from "@/lib/financeiro/relacao-contas-server";
-import type { ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
+import { partesDaParcela } from "@/lib/financeiro/analise-base";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { itensDaVenda, ROTULO_SITUACAO, situacaoDaVenda, SITUACAO_ZERO } from "@/lib/financeiro/vendas-detalhe";
 import { diasDaBusca, itensDasVendas, vendasDaEmpresa } from "@/lib/financeiro/vendas-relatorios-server";
@@ -149,22 +149,6 @@ async function fonteItensCompra(p: PedidoFonte): Promise<RegistrosDaFonte> {
 }
 
 /* ───────── Lançamentos (as parcelas da Relação de contas) ───────── */
-
-/** A parcela em partes, uma por categoria e centro do rateio; a soma das partes é a parcela, em centavos */
-function partesDaParcela(l: ParcelaRelacao): { categoria: string | null; centro: string | null; aberto: number; baixado: number; perda: number }[] {
-  if (!temRateio(l.rateio)) return [{ categoria: l.categorias?.[0] ?? null, centro: l.centros?.[0] ?? null, aberto: l.aberto, baixado: l.baixado, perda: l.perda }];
-  const partes = new Map<string, { categoria: string | null; centro: string | null; aberto: number; baixado: number; perda: number }>();
-  for (const k of ["aberto", "baixado", "perda"] as const) {
-    if (!(l[k] > 0)) continue;
-    for (const m of dividirPeloRateio({ tipo: "ENTRADA", dia: "", valor: l[k] / 100, categoriaId: null }, l.rateio)) {
-      const chave = `${m.categoriaId ?? ""}|${m.centroCustoId ?? ""}`;
-      const x = partes.get(chave) ?? { categoria: m.categoriaId ?? null, centro: m.centroCustoId ?? null, aberto: 0, baixado: 0, perda: 0 };
-      x[k] += cent(Number(m.valor));
-      partes.set(chave, x);
-    }
-  }
-  return [...partes.values()];
-}
 
 async function fonteLancamentos(p: PedidoFonte): Promise<RegistrosDaFonte> {
   const periodo = lerPeriodoDaFonte(p);
