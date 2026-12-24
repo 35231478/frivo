@@ -11,7 +11,7 @@ Em outra passada, todo valor em reais da tela virou 1.234.567,89.
 | X1 | Nome comprido sem espaço passa da caixa e some cortado, no escritório e no portal | Em 390, PMOC › um plano chamado PMOC_2026_2027_Clinica_Vitta_Torre_Norte: o nome sai da tela e fica por baixo da situação | O texto quebra dentro da caixa. Vale para o sistema todo |
 | X2 | Valor da aba Cobrança da OS quebra no meio do número | Em 390, OS com orçamento de R$ 26.195,20: aparecia "26.195,2" e o "0" embaixo | Uma linha por valor no celular, com o número inteiro |
 | X3 | A ficha abre numa aba que está fora da vista | Em 390, abrir o cliente na aba Comunicação ou Portal: a faixa mostrava só Geral, Anexos e Histórico | A faixa rola até a aba aberta. Vale em Cliente, Veículo, Equipamento, Local, Orçamento e Desempenho |
-| X4 | Centro de custo usado em orçamento ou pedido de compra aparecia como "Não está em uso" ao inativar | Centro escolhido só num orçamento › Inativar | O aviso conta o orçamento e o pedido de compra |
+| X4 | Centro de custo usado em orçamento ou pedido de compra aparecia como "Não está em uso" ao inativar | Centro escolhido só num orçamento › Inativar | O aviso conta o orçamento, o pedido de compra, o produto e o serviço |
 | X5 | Marcar como garantia duas vezes repetia a linha no Histórico | A mesma OS aberta em duas abas › Marcar como garantia nas duas | A segunda vez não muda nada |
 
 ## Conferido, sem defeito

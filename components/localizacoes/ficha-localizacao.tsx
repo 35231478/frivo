@@ -46,7 +46,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
           {!painel && <Link href="/localizacoes" aria-label="Voltar às localizações" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white"><ChevronLeft className="w-5 h-5" aria-hidden /></Link>}
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight break-words flex items-baseline gap-x-3 flex-wrap" data-nome-local>
-              {local.nome}
+              <span className="min-w-0">{local.nome}</span>
               <span className="text-xs font-normal italic text-ink-muted">Atualizado em {formatarData(local.atualizadoEm, "dd/MM/yyyy HH:mm")}</span>
             </h1>
             <Link href={`/clientes/${cliente.id}`} className="text-sm text-ink-muted hover:text-primary-600 hover:underline break-words" data-cliente-do-local>{nomeCliente}</Link>

@@ -51,13 +51,13 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
           )}
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight break-words flex items-baseline gap-x-3 flex-wrap" data-titulo-cliente>
-              {titulo}
+              <span className="min-w-0">{titulo}</span>
               {atualizadoEm && <span className="text-xs font-normal italic text-ink-muted" data-atualizado-cliente>Atualizado {formatarData(atualizadoEm, "dd/MM/yyyy HH:mm")}</span>}
             </h1>
             {/* Subtítulo e sinais na mesma linha: o topo fica mais baixo, perto do Field (nome numa linha, o resto em outra) */}
             {(sub.length > 0 || sinais.length > 0) && (
             <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap mt-1" data-linha-subtitulo-cliente>
-            {sub.length > 0 && <p className="text-sm text-ink-muted break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
+            {sub.length > 0 && <p className="min-w-0 text-sm text-ink-muted break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
             {sinais.length > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap" data-sinais-cliente>
                 {sinais.map((s) => s.href ? (
