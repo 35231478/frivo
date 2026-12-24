@@ -17,6 +17,7 @@ import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { comFormularios, respostasEquipamentoDaAtividade } from "@/lib/formularios/modelo-novo";
 import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
@@ -209,32 +210,35 @@ async function temEquipamentoVinculado(empresaId: string, osId: string) {
 const numero = (v: { toNumber(): number } | number | null | undefined) => (v === null || v === undefined ? null : typeof v === "number" ? v : v.toNumber());
 
 export async function carregarExecucao(empresaId: string, osId: string, atividadeId: string): Promise<Execucao | null> {
-  const atividade = await prisma.atividadeOs.findFirst({
-    where: { id: atividadeId, ordemServicoId: osId, empresaId },
-    select: {
-      id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, avisarNaoAtendidos: true, ...SELECT_FOTOS_MINIMAS } },
-      empresaId: true, iniciadaEm: true, dataAgendada: true, criadoEm: true, concluidaEm: true, resumo: true,
-      ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
-    },
-  });
+  // A atividade e os equipamentos dela saem juntos (cada um só depende do endereço)
+  const [atividade, vinculos] = await Promise.all([
+    lerPorPartes({
+      where: { id: atividadeId, ordemServicoId: osId, empresaId },
+      select: {
+        id: true, titulo: true, status: true, tipoOsId: true,
+        tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, avisarNaoAtendidos: true, ...SELECT_FOTOS_MINIMAS } },
+        empresaId: true, iniciadaEm: true, dataAgendada: true, criadoEm: true, concluidaEm: true, resumo: true,
+        ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
+      },
+    } satisfies Prisma.AtividadeOsFindFirstArgs, (a) => prisma.atividadeOs.findFirst(a), 1),
+    prisma.atividadeEquipamento.findMany({
+      where: { atividadeId },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }], // vínculos criados juntos: ordem estável (não muda depois de gravar)
+      select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, limpezaIniciadaEm: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
+    }),
+  ]);
   if (!atividade) return null;
   const sel = atividade.ordemServico;
   const os = sel && { id: sel.id, numero: sel.numero, status: sel.status, clienteId: sel.clienteId, unidadeId: sel.unidadeId };
   const dispensaEquipamento = await dispensaDaAtividade(empresaId, osId, atividade, { origem: sel?.origem ?? "MANUAL", semEquipamentoMotivo: sel?.semEquipamentoMotivo ?? null });
 
-  const vinculos = await prisma.atividadeEquipamento.findMany({
-    where: { atividadeId },
-    orderBy: [{ criadoEm: "asc" }, { id: "asc" }], // vínculos criados juntos: ordem estável (não muda depois de gravar)
-    select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, limpezaIniciadaEm: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
-  });
   const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
   // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
   const modelos = await modelosDaAtividade(atividade, tipoIds);
 
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados] = await Promise.all([
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados, comAudioSituacao] = await Promise.all([
     // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
     tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
     respostasDoChecklist(empresaId, { atividadeId }),
@@ -259,9 +263,10 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     contarFotosGerais(osId, atividadeId),
     // VRF e multi-split: a interna não responde o compressor, a externa não responde o filtro (lib/checklist/lado-unidade)
     ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id)),
+    prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } }),
   ]);
   const audios = new Set(comAudio);
-  const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
+  const audiosSituacao = new Set(comAudioSituacao.map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
   // atividade concluída: os itens como estavam ao concluir (editar o checklist depois não muda a OS)
