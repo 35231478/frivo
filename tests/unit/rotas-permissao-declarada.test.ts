@@ -86,7 +86,7 @@ export function metodosDaRota(codigo: string): { metodo: string; corpo: string }
   });
   return METODOS.filter((m) => new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+(?:${m}\\b|\\{[^}]*\\b${m}\\b)|export\\s*\\{[^}]*\\b${m}\\b`).test(c)).map((metodo) => {
     let corpo = partes.get(metodo) ?? c;
-    const vistos = new Set([metodo]);
+    const vistos = new Set<string>([metodo]);
     for (let achou = true; achou;) {
       achou = false;
       for (const [nome, texto] of partes) {
