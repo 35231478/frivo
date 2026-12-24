@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
@@ -26,12 +26,16 @@ const SENTIDOS: { id: Sentido; label: string }[] = [
  * Frente F, item 2: a transferência manual entre o almoxarifado e o veículo (Estoque › Gerenciar). Na volta, a lista
  * traz só o que já passou pelo veículo; na ida, os produtos ativos que controlam estoque. O saldo da empresa não muda.
  */
-export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produtosVolta }: {
+export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produtosVolta, abertoAoEntrar = false }: {
+  /** Veio de Ações › Transferir, na lista dos veículos */
+  abertoAoEntrar?: boolean;
   veiculoId: string; rotuloVeiculo: string;
   produtosIda: ProdutoTransferencia[]; produtosVolta: ProdutoTransferencia[];
 }) {
   const router = useRouter();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertoAoEntrar);
+  // Recarregar a página não abre a janela de novo
+  useEffect(() => { if (abertoAoEntrar) window.history.replaceState(null, "", `/estoque/veiculos?veiculo=${encodeURIComponent(veiculoId)}`); }, [abertoAoEntrar, veiculoId]);
   const [sentido, setSentido] = useState<Sentido>("PARA_VEICULO");
   const [produtoId, setProdutoId] = useState("");
   const [qtd, setQtd] = useState("");

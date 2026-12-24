@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import type { PeriodoTela } from "@/lib/periodo";
 import { Dica } from "@/components/ui/dica";
@@ -34,6 +35,9 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   semSalvar?: boolean;
 }) {
   const topo = useRef<HTMLDivElement>(null);
+  // A página Relatórios é do Financeiro: quem só vê o estoque (o almoxarife) caía em Sem permissão ao voltar
+  const { permissoes, podeVer } = usePermissoes();
+  const volta = !permissoes || podeVer("financeiro") ? { href: URL_RELATORIOS, rotulo: "Relatórios" } : podeVer("estoque") ? { href: "/estoque", rotulo: "Situação de estoque" } : null;
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
   useEffect(() => {
     const quadro = topo.current?.parentElement;
@@ -52,12 +56,12 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
           </TituloComEstrela>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}
           <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden">
-            {!semVolta && (
-              <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
-                <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
+            {!semVolta && volta && (
+              <Link prefetch={false} href={volta.href} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+                <ArrowLeft className="w-4 h-4" aria-hidden /> {volta.rotulo}
               </Link>
             )}
-            <AcessarOutroRelatorio atual={id} />
+            {volta?.href === URL_RELATORIOS && <AcessarOutroRelatorio atual={id} />}
           </div>
         </div>
       </div>
