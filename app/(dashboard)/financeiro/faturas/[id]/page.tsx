@@ -82,13 +82,13 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     // "Emitir boleto" na fatura: só com o banco ligado (sem ele, fica o registro à mão)
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
   ]);
+  if (!medicao || !empresa) notFound();
+
   // PR2: o próximo passo usa as mesmas condições dos botões (NFS-e: módulo e permissão; boleto: banco e permissão)
   // Venda só de produtos: a nota é a NF-e do orçamento, para quem pode emitir
   const vendaDeProdutos = medicao.contratoId || medicao.notasFiscais.length ? null : vendaSoDeProdutos(medicao.itens);
   const nfeDaVenda = pode(u.permissoes, "financeiro", "emitirNfe", u.role) ? vendaDeProdutos : null;
   const emiteNota = !!nfeDaVenda || (!vendaDeProdutos && pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal")));
-
-  if (!medicao || !empresa) notFound();
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
 
