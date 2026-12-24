@@ -52,7 +52,7 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
 
           {b.pix && (
             <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-pix>
-              <h2 className="text-base font-semibold text-ink">Pagar com Pix</h2>
+              <h2 className="text-base font-semibold text-ink">Pix</h2>
               {b.qrPix && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={b.qrPix} alt="QR code do Pix" width={220} height={220} className="mx-auto w-56 h-56" data-qr-pix />
@@ -64,7 +64,7 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
 
           {b.linhaDigitavel && (
             <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-linha>
-              <h2 className="text-base font-semibold text-ink">Pagar com boleto</h2>
+              <h2 className="text-base font-semibold text-ink">Boleto</h2>
               <p className="font-mono text-sm text-ink break-all bg-surface-alt rounded-lg p-3" data-linha-digitavel>{b.linhaDigitavel}</p>
               <BotaoCopiar texto={b.linhaDigitavel.replace(/\D/g, "")} rotulo="Copiar linha digitável" aviso="Linha digitável copiada" />
             </section>
