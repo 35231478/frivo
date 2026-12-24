@@ -27,14 +27,14 @@ describe("urgência com critério", () => {
     expect(new Set(MOTIVOS_URGENCIA_PADRAO.map((m) => m.nivel))).toEqual(new Set(["URGENTE", "CRITICO"]));
     expect(MOTIVOS_URGENCIA_PADRAO.every((m) => m.nome.length <= 40)).toBe(true);
   });
-  it("no escritório: 'Urgente — motivo'; reclassificar fica registrado; manter não registra", () => {
-    expect(textoUrgenciaCliente("URGENTE", "Equipamento parado")).toBe("Urgente — Equipamento parado");
+  it("no escritório: 'Urgente: motivo'; reclassificar fica registrado; manter não registra", () => {
+    expect(textoUrgenciaCliente("URGENTE", "Equipamento parado")).toBe("Urgente: Equipamento parado");
     expect(textoUrgenciaCliente("CRITICO", null)).toBe("Crítico");
     expect(textoUrgenciaCliente(null, "x")).toBeNull();
     const rotulo = (p: string) => ({ NORMAL: "Normal", ALTA: "Alta", CRITICO: "Crítica" }[p] ?? p);
     expect(reclassificacao({ urgenciaCliente: "URGENTE", motivo: "Equipamento parado", prioridadeFinal: "ALTA", rotuloPrioridade: rotulo })).toBeNull();
     expect(reclassificacao({ urgenciaCliente: "URGENTE", motivo: "Equipamento parado", prioridadeFinal: "NORMAL", rotuloPrioridade: rotulo }))
-      .toBe("Cliente informou Urgente — Equipamento parado; escritório classificou como Normal.");
+      .toBe("Cliente informou Urgente: Equipamento parado; escritório classificou como Normal.");
     // chamado de antes (sem urgência do cliente): nada a registrar
     expect(reclassificacao({ urgenciaCliente: null, prioridadeFinal: "NORMAL", rotuloPrioridade: rotulo })).toBeNull();
   });

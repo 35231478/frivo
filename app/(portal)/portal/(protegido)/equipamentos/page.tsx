@@ -10,7 +10,7 @@ import { hojeISO } from "@/lib/pmoc";
 import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 
-export const metadata: Metadata = { title: "Portal — Equipamentos" };
+export const metadata: Metadata = { title: "Portal · Equipamentos" };
 export const dynamic = "force-dynamic";
 
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 100) : undefined);

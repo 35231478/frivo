@@ -31,8 +31,8 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
     if (!aberto) return;
     let vivo = true;
     fetch(`/api/ordens/${osId}/compartilhar`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (vivo) setLink(d ?? { link: null, tipo: null, motivo: "Não foi possível ler o link da OS." });
-    }).catch(() => { if (vivo) setLink({ link: null, tipo: null, motivo: "Sem conexão." }); });
+      if (vivo) setLink(d ?? { link: null, tipo: null, motivo: "Não foi possível ler o link da OS. Tente de novo." });
+    }).catch(() => { if (vivo) setLink({ link: null, tipo: null, motivo: "Sem conexão. Tente de novo." }); });
     return () => { vivo = false; };
   }, [aberto, osId]);
 
@@ -42,7 +42,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
     try {
       const r = await fetch(`/api/ordens/${osId}/compartilhar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível compartilhar.", "erro"); return; }
+      if (!r.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível compartilhar. Tente de novo.", "erro"); return; }
       if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();
       const recado = recadoDoCompartilhar(canal, d);
       toast(recado.texto, recado.tipo);

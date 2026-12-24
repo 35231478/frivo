@@ -78,7 +78,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
   async function chamar(a: AdicionalOs, method: "PATCH" | "DELETE", corpo?: object) {
     const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method, ...(corpo && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }) }).catch(() => null);
     if (r?.ok) return true;
-    toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar.", "erro");
+    toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
     return false;
   }
   async function salvarTexto() {
@@ -105,7 +105,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
     const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statusCobranca, ...(valor !== undefined ? { valor } : {}) }) }).catch(() => null);
     if (!r?.ok) {
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, ...antes } : x)));
-      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança.");
+      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança. Tente de novo.");
     }
   }
 

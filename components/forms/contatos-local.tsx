@@ -8,6 +8,7 @@ import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Plus, Pencil, Trash2, X, Check, UserCircle, ChevronDown, ChevronRight, Star, Phone, Mail } from "lucide-react";
 import { comparaNatural } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface ContatoLocal {
   _tempId: string;
@@ -123,7 +124,7 @@ export function ContatosLocal({ contatos, onChange }: ContatosLocalProps) {
   return (
     <div className="space-y-2">
       {ordenados.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2">Nenhum contato adicionado.</p>
+        <PrimeiraVez compacto frase="Nenhum contato adicionado." />
       )}
 
       {ordenados.map((c) => {

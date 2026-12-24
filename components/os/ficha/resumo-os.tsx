@@ -56,7 +56,7 @@ export function ResumoDaOs({ os }: { os: any }) {
     try {
       const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "refazer" }) });
       const d: Resposta = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo. Tente de novo."); return; }
       aplicar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
@@ -66,7 +66,7 @@ export function ResumoDaOs({ os }: { os: any }) {
     try {
       const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: rascunho }) });
       const d: Resposta = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo. Tente de novo."); return; }
       aplicar(d); setEditando(false);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

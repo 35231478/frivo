@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, HardHat } from "lucide-react";
-import { PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePortalSession } from "@/lib/portal-server";
 import { obrasDoPortal } from "@/lib/projetos/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Obras" };
+export const metadata: Metadata = { title: "Portal · Obras" };
 export const dynamic = "force-dynamic";
 
 /** As obras do cliente no portal: a situação, o avanço e o prazo de cada uma */
@@ -21,7 +22,7 @@ export default async function PortalObras() {
       <PortalTitulo titulo="Obras" />
       {!obras.length ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-obras-vazio>
-          <PortalVazio icone={HardHat} titulo="Nenhuma obra" />
+          <PrimeiraVez icone={HardHat} frase="Nenhuma obra." />
         </div>
       ) : (
         <PortalSecao titulo="Obras" apoio={obras.length} corpo="lista">

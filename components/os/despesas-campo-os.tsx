@@ -10,6 +10,7 @@ import { PAGAMENTO_ESCRITORIO, type StatusDespesa } from "@/lib/tecnico/despesas
 import { SEM_COMPROVANTE } from "@/lib/execucao/despesa-escritorio";
 import type { DespesaEscritorio } from "@/lib/execucao/despesas";
 import { AdicionarDespesa, type AtividadeDaDespesa } from "@/components/os/ficha/adicionar-despesa";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM: Record<StatusDespesa, TomStatus> = { PENDENTE: "atencao", APROVADA: "ok", RECUSADA: "atrasado" };
 const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA: "Aprovada", RECUSADA: "Recusada" };
@@ -61,6 +62,7 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
   const [aberta, setAberta] = useState(false);
   const [versao, setVersao] = useState(0);
+  const [falhou, setFalhou] = useState(false);
   const contagem = useRef(onContagem);
   contagem.current = onContagem;
   const motivo = motivoSemAdicionarDespesa({ podeEditar, cancelada, atividades: atividades.length });
@@ -70,9 +72,9 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
       .then(async (r) => (r.ok ? (await r.json())?.despesas : null))
       .then((l) => {
         if (!vivo) return;
-        setLista(Array.isArray(l) ? l : []);
+        setLista(Array.isArray(l) ? l : []); setFalhou(!Array.isArray(l));
         if (Array.isArray(l)) contagem.current?.(l.length);
-      }, () => { if (vivo) setLista([]); });
+      }, () => { if (vivo) { setLista([]); setFalhou(true); } });
     return () => { vivo = false; };
   }, [osId, versao]);
   if (lista === null) return <p className="text-sm text-ink-muted py-6 text-center" aria-busy="true">Carregando as despesas…</p>;
@@ -89,13 +91,10 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
     </button>
   );
   const janela = aberta && <AdicionarDespesa osId={osId} atividades={atividades} onFechar={() => setAberta(false)} onLancada={() => setVersao((v) => v + 1)} />;
+  if (falhou && !lista.length) return <section className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" onTentar={() => setVersao((v) => v + 1)} /></section>;
   if (!lista.length) return (
     <section className="rounded-card bg-white border border-surface-border p-4" data-despesas-vazio>
-      <div className="flex flex-col items-center text-center gap-2 py-8">
-        <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
-        <p className="text-sm font-medium text-ink">Nenhuma despesa adicionada.</p>
-        <div className="mt-2">{botao}</div>
-      </div>
+      <PrimeiraVez zero frase="Nenhuma despesa adicionada." acao={botao} />
       {janela}
     </section>
   );

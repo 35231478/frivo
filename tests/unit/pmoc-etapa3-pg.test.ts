@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     sessao.atual = null;
     expect((await chamar("documento", "GET", { id })).status).toBe(401);
     como(permissoesTotais(), "e2");
-    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado" } });
+    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado. Atualize a página." } });
     expect((await chamar("documento", "GET", { id: "nao-existe" })).status).toBe(404);
   });
 
@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "image/png"), artArquivoNome: "art.png" }) })).status).toBe(200);
     const comImagem = await chamar("documento", "GET", { id });
     expect(await paginasDe(comImagem.bytes!)).toHaveLength(semArt + 1);
-    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo — ART nº 28027230241234567");
+    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo: ART nº 28027230241234567");
     // excluir
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ removerArt: true }) })).status).toBe(200);
     expect(await paginasDe((await chamar("documento", "GET", { id })).bytes!)).toHaveLength(semArt);
@@ -251,7 +251,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "application/pdf"), artArquivoNome: "ART.pdf" }) })).status).toBe(200);
     expect(await prisma.pmoc.findUnique({ where: { id }, select: { artArquivoTipo: true, artArquivoTamanho: true } })).toEqual({ artArquivoTipo: "image/png", artArquivoTamanho: PNG.length });
     const grande = new Uint8Array(3 * 1024 * 1024 + 10); grande.set([0x25, 0x50, 0x44, 0x46, 0x2d]); // "%PDF-" e mais de 3 MB
-    expect(await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(grande, "application/pdf") }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB." } });
+    expect(await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(grande, "application/pdf") }) })).toMatchObject({ status: 413, json: { erro: "Arquivo da ART acima de 3 MB. Envie um arquivo menor." } });
     comPmoc(["visualizar"]);
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "image/png") }) })).status).toBe(403);
     expect((await chamar("art", "GET", { id })).status).toBe(200); // quem vê o plano baixa a ART
@@ -334,7 +334,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     email.enviar = vi.fn(async () => ({ ok: false, erro: "Domínio não verificado." }));
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "Domínio não verificado." });
     email.enviar = vi.fn(async () => { throw new Error("rede"); });
-    expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "Erro no envio." });
+    expect((await chamar("enviar", "POST", { id, corpo: { canal: "EMAIL" } })).json).toMatchObject({ emailEnviado: false, erroEmail: "E-mail não enviado. Tente de novo." });
     expect(await historico(id)).toHaveLength(1); // o que não saiu não entra no histórico
 
     await prisma.contatoCliente.deleteMany({});
@@ -350,7 +350,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(email.enviar).not.toHaveBeenCalled();
     const mailto = new URL(r.json.mailtoUrl);
     expect(decodeURIComponent(mailto.pathname)).toBe("adm@hospital.com.br");
-    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital — Clima Total");
+    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital · Clima Total");
     expect(mailto.searchParams.get("body")).toContain(r.json.publicUrl);
     const link = await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } });
     expect(link.json).toMatchObject({ canal: "LINK", publicUrl: r.json.publicUrl, para: null });
@@ -364,7 +364,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
       expect(await chamar("enviar", "POST", { id: inativo, corpo: { canal } })).toMatchObject({ status: 409, json: { erro: "PMOC inativo: reative antes de enviar ao cliente." } });
     }
     expect(await prisma.pmoc.count({ where: { tokenPublico: { not: null } } })).toBe(0); // envio recusado não cria link
-    for (const corpo of [{}, { canal: "SMS" }, null]) expect(await chamar("enviar", "POST", { id, corpo })).toMatchObject({ status: 400, json: { erro: "Canal de envio inválido." } });
+    for (const corpo of [{}, { canal: "SMS" }, null]) expect(await chamar("enviar", "POST", { id, corpo })).toMatchObject({ status: 400, json: { erro: "Canal de envio inválido. Atualize a página e tente de novo." } });
 
     // Decisão do Edione (23/12): enviar pede PMOC › Editar; quem só visualiza vê e baixa
     comPmoc(["visualizar"]);

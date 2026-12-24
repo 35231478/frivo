@@ -211,7 +211,7 @@ async function despesaParaCorrigir(ator: Ator, clientId: string): Promise<{ ok: 
   const d = await prisma.despesaCampo.findUnique({ where: { empresaId_clientId: { empresaId: ator.empresaId, clientId } }, select: SELECT_COMPARAR });
   if (!d) {
     const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
-    return ex ? { ok: "excluida" } : { ok: false, r: erro(404, "Despesa não encontrada.") };
+    return ex ? { ok: "excluida" } : { ok: false, r: erro(404, "Despesa não encontrada. Atualize a página.") };
   }
   if (d.tecnicoId !== tecnicoId) return { ok: false, r: erro(403, MSG_DESPESA_DE_OUTRO) };
   if (lancadaPeloEscritorio(clientId)) return { ok: false, r: erro(403, MSG_DESPESA_DO_ESCRITORIO) };
@@ -277,7 +277,7 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
   });
   if (!atual) {
     const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId: d.clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
-    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada.");
+    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada. Atualize a página.");
   }
   if (atual.tecnicoId !== tecnicoId) return erro(403, MSG_DESPESA_DE_OUTRO);
   if (lancadaPeloEscritorio(d.clientId)) return erro(403, MSG_DESPESA_DO_ESCRITORIO);
@@ -576,7 +576,7 @@ export async function aprovarDespesa(
     where: { id, empresaId },
     select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true, pagamentoMeio: true, contaBancariaId: true },
   });
-  if (!d) return erro(404, "Despesa não encontrada.");
+  if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
   if (d.status !== "PENDENTE") return erro(409, MSG_JA_DECIDIDA);
   if (op.antecipar && op.antecipar.dia < hoje) return erro(400, "Para antecipar, escolha hoje ou uma data adiante.");
   // Pela empresa: a conta que pagou é conferida ANTES de travar (sem ela, nada muda); o comprovante é lido fora da
@@ -627,7 +627,7 @@ export async function aprovarDespesa(
 
 export async function recusarDespesa(empresaId: string, id: string, usuarioId: string, motivo: string): Promise<Resultado<{ recusada: true }>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { status: true, usuarioId: true, categoria: true, descricao: true, valor: true } });
-  if (!d) return erro(404, "Despesa não encontrada.");
+  if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
   const { count } = await prisma.despesaCampo.updateMany({ where: { id, empresaId, status: "PENDENTE" }, data: { status: "RECUSADA", motivoRecusa: motivo.trim(), decididoPorId: usuarioId, decididoEm: new Date() } });
   if (!count) return erro(409, MSG_JA_DECIDIDA);
   // Push "Despesa recusada" (com o motivo) para quem lançou, depois da resposta

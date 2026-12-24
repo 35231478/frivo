@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { PEDIDO_DO_APP } from "@/lib/tecnico/comissao";
 import type { VendaNoExtrato } from "@/lib/comissoes/servidor";
 import { textoSemComissao, type PapeisDaPessoa } from "@/lib/comissoes/frase";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 // A venda (vendedor), a OS (técnico, COM-2) ou o contrato (COM-1.2): o mesmo formato do extrato do servidor
 type Venda = VendaNoExtrato;
@@ -43,13 +44,7 @@ export function MinhasComissoes({ recarregar = 0, app = false }: {
   // A12: o erro diz o que fazer e tem "Tentar de novo" (antes, a tela parava aqui)
   if (erro && !dados) {
     return (
-      <div className="space-y-1" data-erro-comissoes>
-        <p className="text-sm text-atrasado-texto" role="alert">Não foi possível carregar as comissões. Confira o sinal e tente de novo.</p>
-        <button type="button" onClick={() => { setErro(false); setTentativa((n) => n + 1); }} data-tentar-comissoes
-          className="text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
-          <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-        </button>
-      </div>
+      <ErroAoCarregar compacto onde={app ? "app" : "sistema"} oque="as comissões" onTentar={() => { setErro(false); setTentativa((n) => n + 1); }} data-erro-comissoes />
     );
   }
   if (!dados) return <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>;
@@ -66,7 +61,7 @@ export function MinhasComissoes({ recarregar = 0, app = false }: {
       </div>
 
       {dados.vendas.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-comissao>{textoSemComissao(dados.papeis)}</p>
+        <PrimeiraVez compacto frase={textoSemComissao(dados.papeis)} data-sem-comissao />
       ) : (
         <ul className="rounded-xl border border-surface-border bg-white divide-y divide-surface-border" data-lista-comissoes>
           {dados.vendas.map((v) => {
