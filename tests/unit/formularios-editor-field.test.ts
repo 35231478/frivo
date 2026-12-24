@@ -2,7 +2,7 @@
 /**
  * Formulários, modelo único (22/12), passo 2: a lista e o editor no padrão do Field Control.
  *  - Lista: Nome, Visibilidade, Perguntas, Criado em, Última atualização; filtro por visibilidade; abas Ativos e Arquivados.
- *  - Editor: abas Formulário, Vínculos e Histórico; no topo, Duplicar e Arquivar; Definições gerais (nome, visibilidade,
+ *  - Editor: abas Formulário, Vínculos e Histórico; no topo, Clonar e Arquivar; Definições gerais (nome, visibilidade,
  *    descrição, formulário avaliado); cada pergunta com título, descrição, tipo, opções e Obrigatória.
  *  - Painel "Tipos de perguntas" (clicar ou arrastar) e "Usar modelo"; a prévia usa o componente do app do técnico.
  *  - API: visibilidade e avaliado entram; a descrição vazia vira null; os tipos novos ainda não são aceitos.
@@ -174,13 +174,13 @@ describe("Formulários no padrão do Field: a lista", () => {
 });
 
 describe("Formulários no padrão do Field: o editor", () => {
-  it("abas Formulário, Vínculos e Histórico; no topo, Duplicar e Arquivar", async () => {
+  it("abas Formulário, Vínculos e Histórico; no topo, Clonar e Arquivar", async () => {
     await abrirTela();
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
     expect($$("nav button", g).map(txt)).toEqual(["Formulário", "Vínculos", "Histórico"]);
     const topo = $("[data-acoes-gaveta]", g)!;
-    expect(txt(topo)).toContain("Duplicar");
+    expect(txt(topo)).toContain("Clonar");
     expect(txt(topo)).toContain("Arquivar");
     // Duplicar do topo: abre um novo com "(cópia)", nada é gravado antes do Salvar
     await clicar($("[data-duplicar-gaveta]", g));

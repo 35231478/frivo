@@ -79,8 +79,8 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
   return (
     <div className="shrink-0 print:hidden">
       <MenuAcoes rotulo="Mais ações" largura="min-w-64" ocupado={baixando}
-        gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}
-        classeGatilho={BOTAO_MAIS} dadosGatilho={{ "data-mais-acoes-notas": "" }}>
+        gatilho={<><MoreHorizontal className="w-4 h-4 max-md:rotate-90" aria-hidden /><span className="max-md:sr-only">Mais ações</span></>}
+        classeGatilho={cn(BOTAO_MAIS, "max-md:w-11 max-md:justify-center max-md:px-0 max-md:border-transparent max-md:bg-transparent")} dadosGatilho={{ "data-mais-acoes-notas": "" }}>
         {(fechar) => (
           <>
             <div className="md:hidden" role="none">

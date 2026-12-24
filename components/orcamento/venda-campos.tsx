@@ -55,9 +55,18 @@ export interface DadosDaVenda {
   categoriaPadrao?: { id: string; nome: string } | null;
 }
 
-export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, total, parcelas, diaFaturamento }: {
+/** O que a pessoa escolheu nos campos da venda, para o rascunho do aparelho. O número só quando foi trocado à mão */
+export interface VendaGuardada {
+  situacao: SituacaoVenda | null; codigo: string | null; dataVenda: string; naturezaId: string; categoria: string | null; centroCustoId: string;
+  contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string; vencimento: string | null;
+  edicao: { plano: ParcelaPlano[]; total: number } | null;
+}
+
+export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, total, parcelas, diaFaturamento }: {
   /** O tipo da venda escolhido agora: decide a situação com que abre e se o vencimento é obrigatório */
   modo?: ModoVenda;
+  /** O rascunho do aparelho: vale no lugar do gravado */
+  guardada?: VendaGuardada;
   inicial?: VendaInicial;
   dados?: DadosDaVenda;
   podeAprovar: boolean;
@@ -72,25 +81,25 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
   diaFaturamento?: number | null;
 }) {
   // Sem escolha, a situação é a do tipo (e volta a ser quando o tipo muda); sem a permissão de aprovar, sempre em andamento
-  const [situacaoEscolhida, setSituacao] = useState<SituacaoVenda | null>(null);
+  const [situacaoEscolhida, setSituacao] = useState<SituacaoVenda | null>(g?.situacao ?? null);
   const situacao: SituacaoVenda = aprovada ? "APROVADA" : !podeAprovar ? "EM_ANDAMENTO" : situacaoEscolhida ?? situacaoPadrao(modo, podeAprovar, retomar);
-  const [codigo, setCodigo] = useState(dados?.codigo ?? "");
-  const [dataVenda, setDataVenda] = useState(inicial?.dataVenda || (!criarVenda && inicial?.dataOrcamento) || chaveHojeBR());
-  const [naturezaId, setNaturezaId] = useState(inicial?.naturezaId ?? "");
+  const [codigo, setCodigo] = useState(g?.codigo ?? dados?.codigo ?? "");
+  const [dataVenda, setDataVenda] = useState(g ? g.dataVenda : inicial?.dataVenda || (!criarVenda && inicial?.dataOrcamento) || chaveHojeBR());
+  const [naturezaId, setNaturezaId] = useState(g?.naturezaId ?? inicial?.naturezaId ?? "");
   // Como no Conta Azul, o registro novo já abre com a categoria padrão. O contrato tem a dele, e o registro que já existe fica como está
-  const [categoriaEscolhida, setCategoriaId] = useState<string | null>(inicial?.categoriaId ?? (retomar ? "" : null));
+  const [categoriaEscolhida, setCategoriaId] = useState<string | null>(g ? g.categoria : inicial?.categoriaId ?? (retomar ? "" : null));
   const categoriaPadrao = modo === "RECORRENTE" ? null : dados?.categoriaPadrao ?? null;
   const categoriaId = categoriaEscolhida ?? categoriaPadrao?.id ?? "";
-  const [centroCustoId, setCentroCustoId] = useState(inicial?.centroCustoId ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(inicial?.contaBancariaId ?? "");
-  const [observacaoPagamento, setObservacaoPagamento] = useState(inicial?.observacaoPagamento ?? "");
-  const [observacaoNota, setObservacaoNota] = useState(inicial?.observacaoNota ?? "");
-  const [vendedorId, setVendedorId] = useState(dados?.vendedorId ?? "");
+  const [centroCustoId, setCentroCustoId] = useState(g?.centroCustoId ?? inicial?.centroCustoId ?? "");
+  const [contaBancariaId, setContaBancariaId] = useState(g?.contaBancariaId ?? inicial?.contaBancariaId ?? "");
+  const [observacaoPagamento, setObservacaoPagamento] = useState(g?.observacaoPagamento ?? inicial?.observacaoPagamento ?? "");
+  const [observacaoNota, setObservacaoNota] = useState(g?.observacaoNota ?? inicial?.observacaoNota ?? "");
+  const [vendedorId, setVendedorId] = useState(g?.vendedorId ?? dados?.vendedorId ?? "");
   // O vencimento sugerido acompanha a data, a condição e o cliente até a pessoa escolher outro
-  const [vencimentoEscolhido, setVencimentoEscolhido] = useState<string | null>(inicial?.parcelasPlano?.[0]?.vencimento ?? null);
+  const [vencimentoEscolhido, setVencimentoEscolhido] = useState<string | null>(g ? g.vencimento : inicial?.parcelasPlano?.[0]?.vencimento ?? null);
   // Parcelas mexidas uma a uma: valem como estão; se o total da venda muda depois, seguem na proporção
   const [edicao, setEdicao] = useState<{ plano: ParcelaPlano[]; total: number } | null>(
-    inicial?.parcelasPlano && inicial.parcelasPlano.length > 1 ? { plano: inicial.parcelasPlano, total: somaParcelas(inicial.parcelasPlano) } : null,
+    g ? g.edicao : inicial?.parcelasPlano && inicial.parcelasPlano.length > 1 ? { plano: inicial.parcelasPlano, total: somaParcelas(inicial.parcelasPlano) } : null,
   );
   // No orçamento em andamento o vencimento é opcional: em branco, a cobrança conta da aprovação
   const semVencimento = modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO" && !vencimentoEscolhido && !edicao;
@@ -100,10 +109,16 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
     if (edicao && edicao.plano.length === parcelas) return Math.abs(edicao.total - total) < 0.005 ? edicao.plano : planoNoTotal(edicao.plano, total);
     return planoDaVenda(total, parcelas, vencimento);
   }, [edicao, total, parcelas, vencimento, semVencimento]);
+  const codigoDigitado = codigo.trim() && codigo.trim() !== (dados?.codigo ?? "") ? codigo.trim() : undefined;
+  const paraGuardar: VendaGuardada = {
+    situacao: situacaoEscolhida, codigo: codigoDigitado ?? null, dataVenda, naturezaId, categoria: categoriaEscolhida, centroCustoId, contaBancariaId,
+    observacaoPagamento, observacaoNota, vendedorId, vencimento: vencimentoEscolhido, edicao,
+  };
   return {
+    paraGuardar,
     aprovada, naturezaId, setNaturezaId, codigo, setCodigo,
     /** O número trocado à mão; igual ao sugerido, o servidor usa o próximo da sequência */
-    codigoDigitado: codigo.trim() && codigo.trim() !== (dados?.codigo ?? "") ? codigo.trim() : undefined,
+    codigoDigitado,
     /** O tipo mudou: a situação volta à do tipo */
     voltarSituacao: () => setSituacao(null), vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, categoriaPadrao, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
