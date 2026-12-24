@@ -172,46 +172,6 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
 }
 
 /**
- * No bundle do SERVIDOR, o módulo que muitos arquivos repetem vai para um arquivo comum: um das telas (`comum-telas.js`)
- * e um das rotas de API (`comum-rotas.js`).
- *
- * O padrão do Next só junta o código comum em pedaço de 20 KB ou mais; o módulo menor é copiado em cada rota. Com quase
- * mil rotas e telas, 157 dos 192 MB do servidor eram cópias (24/12, docs/build-memoria.md). A compilação segura tudo isso
- * na memória, e a etapa "Collecting build traces" relê cada arquivo.
- *
- * Os mínimos são altos de propósito: cada rota carrega o arquivo comum inteiro na primeira chamada, então nele só entra o
- * que quase toda tela (ou rota) já usa. Um arquivo só para tudo economiza mais, mas faz a rota pequena carregar 9 MB.
- *
- * Telas e rotas são divididas em separado do começo ao fim, com os grupos padrão do webpack desligados. Quando um grupo leva
- * um módulo, o webpack o tira de todo grupo que tenha um arquivo em comum: com telas e rotas no mesmo grupo padrão, o
- * que ia para `comum-telas.js` voltava a ser copiado em cada rota (medido: a compilação estourou o teto).
- * O navegador e o middleware não mudam.
- */
-export const TELAS_PARA_O_COMUM = 120;
-export const ROTAS_PARA_O_COMUM = 600;
-type Pedaco = { name?: string | null };
-const ehTela = (pedaco: Pedaco) => /^app\/(.*\/)?page$/.test(pedaco.name ?? "");
-/** Só JavaScript (o CSS tem a divisão dele); `enforce`: vale também para o módulo pequeno, que é o que o padrão repete */
-const pedacoComum = { enforce: true, priority: 50, test: (modulo: { type?: string }) => !!modulo.type?.startsWith("javascript/") };
-/** O resto: a mesma regra padrão do webpack (dois arquivos ou mais, 20 KB), sem parar de dividir nos 30 pedaços */
-const restoComum = { minChunks: 2, priority: -20, reuseExistingChunk: true, maxInitialRequests: 100, maxAsyncRequests: 100 };
-export const PEDACOS_COMUNS = {
-  default: false as const,
-  defaultVendors: false as const,
-  comumTelas: { ...pedacoComum, name: "comum-telas", chunks: ehTela, minChunks: TELAS_PARA_O_COMUM },
-  comumRotas: { ...pedacoComum, name: "comum-rotas", chunks: (pedaco: Pedaco) => !ehTela(pedaco), minChunks: ROTAS_PARA_O_COMUM },
-  restoTelas: { ...restoComum, chunks: ehTela },
-  restoRotas: { ...restoComum, chunks: (pedaco: Pedaco) => !ehTela(pedaco) },
-};
-
-/** Só no bundle do servidor de produção (Node) */
-export function juntarRepetidosNoServidor(config: { optimization?: { splitChunks?: any } }, { dev, nextRuntime }: { dev: boolean; nextRuntime?: string }): void {
-  const divisao = config.optimization?.splitChunks;
-  if (dev || nextRuntime !== "nodejs" || !divisao) return;
-  divisao.cacheGroups = { ...divisao.cacheGroups, ...PEDACOS_COMUNS };
-}
-
-/**
  * Abertura no celular (JavaScript que a tela baixa sem usar): no bundle do NAVEGADOR, o código do próprio Frivo é
  * marcado como sem efeito colateral ao ser importado. Com isso o webpack deixa de levar o módulo que só foi importado
  * por causa de uma constante que nem é usada: o cabeçalho pegava `FILTRO_SEM_NOTA` em lib/nfse/nota e, junto, a
@@ -304,14 +264,14 @@ export const nextConfig: NextConfig = {
   // Só existe em desenvolvimento; o build de produção nunca o teve
   devIndicators: false,
   typescript: { ignoreBuildErrors: semTiposNoBuild },
-  eslint: { ignoreDuringBuilds: naVercel },
+  // O lint é um passo só, no job Typecheck do CI (npm run lint, .eslintrc.json)
+  eslint: { ignoreDuringBuilds: true },
   // Na Vercel, um processo só coleta e gera as páginas: a etapa roda junto com "Collecting build traces" (4,5 GB), e com
   // três processos não sobrava 1 GB nos 8 da máquina (24/12, docs/build-memoria.md)
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true, ...(naVercel ? { cpus: 1 } : {}) },
   // Na Vercel (produção) e no build do CI sem o cache do webpack: ver semCacheDoWebpack
-  webpack: (config, { dev, isServer, nextRuntime }) => {
+  webpack: (config, { dev, isServer }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
-    juntarRepetidosNoServidor(config, { dev, nextRuntime });
     if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));
     // Erro 418 com o HTML igual: a correção do React 19.3 na cópia do React que vem dentro do Next 15.5
     config.module.rules.push({ test: REACT_DO_NAVEGADOR, use: [{ loader: path.resolve("scripts/react-hidratacao.cjs") }] });

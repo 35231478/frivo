@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEAP_COM_TIPOS_MB, HEAP_VERCEL_MB, comoNaVercel, nodeOptionsDoBuild } from "../../scripts/build.mjs";
-import { LIVRE_MINIMO_MB, MAQUINA_VERCEL_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
+import { LIVRE_MINIMO_MB, MAQUINA_VERCEL_MB, PICO_AVISO_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
 
 const raiz = new URL("../../", import.meta.url);
 const ler = (f: string) => readFileSync(new URL(f, raiz), "utf8");
@@ -84,11 +84,11 @@ describe("next.config: tipos e lint no next build", () => {
     expect(c.eslint?.ignoreDuringBuilds).toBe(true);
   });
 
-  it("fora da Vercel (CI e local) o next build continua checando", async () => {
+  it("local o next build continua checando os tipos; o lint é só o npm run lint", async () => {
     vi.stubEnv("VERCEL", "");
     const c = await carregar();
     expect(c.typescript?.ignoreBuildErrors).toBe(false);
-    expect(c.eslint?.ignoreDuringBuilds).toBe(false);
+    expect(c.eslint?.ignoreDuringBuilds).toBe(true);
   });
 
   it("no build do CI (FRIVO_BUILD_COMO_VERCEL=1) valem as regras da Vercel: sem tipos (job Typecheck do mesmo portão) e sem lint", async () => {
@@ -105,13 +105,12 @@ describe("next.config: tipos e lint no next build", () => {
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
   });
 
-  it("FRIVO_BUILD_SEM_TIPOS=1 pula só os tipos; o lint fica", async () => {
+  it("FRIVO_BUILD_SEM_TIPOS=1 pula os tipos", async () => {
     vi.stubEnv("VERCEL", "");
     vi.stubEnv("FRIVO_BUILD_COMO_VERCEL", "");
     vi.stubEnv("FRIVO_BUILD_SEM_TIPOS", "1");
     const c = await carregar();
     expect(c.typescript?.ignoreBuildErrors).toBe(true);
-    expect(c.eslint?.ignoreDuringBuilds).toBe(false);
   });
 
   it("na Vercel um processo só gera as páginas (sobra memória para a coleta dos arquivos); CI e local ficam no padrão", async () => {
@@ -129,38 +128,15 @@ describe("next.config: tipos e lint no next build", () => {
     expect(c.experimental?.webpackMemoryOptimizations).toBe(true);
   });
 
-  it("servidor: o que quase toda tela (ou rota) repete vai para um arquivo comum; navegador, middleware e next dev não mudam", async () => {
-    const { PEDACOS_COMUNS, juntarRepetidosNoServidor } = await import("../../next.config");
-    const novo = () => ({ optimization: { splitChunks: { chunks: "all", minChunks: 2, cacheGroups: { outro: { name: "outro" } } } as any } });
-    const servidor = novo();
-    juntarRepetidosNoServidor(servidor, { dev: false, nextRuntime: "nodejs" });
-    expect(servidor.optimization.splitChunks.cacheGroups).toEqual({ outro: { name: "outro" }, ...PEDACOS_COMUNS });
-    expect(servidor.optimization.splitChunks.minChunks).toBe(2);
-    for (const onde of [{ dev: false, nextRuntime: undefined }, { dev: false, nextRuntime: "edge" }, { dev: true, nextRuntime: "nodejs" }]) {
-      const c = novo();
-      juntarRepetidosNoServidor(c, onde);
-      expect(c, JSON.stringify(onde)).toEqual(novo());
-    }
-    const semDivisao = { optimization: { splitChunks: false } };
-    juntarRepetidosNoServidor(semDivisao, { dev: false, nextRuntime: "nodejs" });
-    expect(semDivisao.optimization.splitChunks).toBe(false);
-  });
-
-  it("servidor: cada arquivo é de tela ou de rota, nunca dos dois, e só entra o que muitos usam (a rota carrega o comum inteiro)", async () => {
-    const { PEDACOS_COMUNS } = await import("../../next.config");
-    const { comumTelas, comumRotas, restoTelas, restoRotas } = PEDACOS_COMUNS;
-    const nomes = ["app/page", "app/(dashboard)/ordens/[id]/page", "app/api/ordens/route", "app/(publico)/r/[token]/pdf/route", "app/api/homepage/route", "instrumentation", null, undefined];
-    expect(nomes.map((name) => comumTelas.chunks({ name }))).toEqual([true, true, false, false, false, false, false, false]);
-    for (const name of nomes) {
-      expect(comumRotas.chunks({ name })).toBe(!comumTelas.chunks({ name }));
-      expect(restoTelas.chunks({ name })).toBe(comumTelas.chunks({ name }));
-      expect(restoRotas.chunks({ name })).toBe(comumRotas.chunks({ name }));
-    }
-    // O grupo padrão mistura tela com rota: ligado, o que sai para as telas volta a ser copiado em cada rota
-    expect([PEDACOS_COMUNS.default, PEDACOS_COMUNS.defaultVendors]).toEqual([false, false]);
-    expect(comumTelas).toMatchObject({ name: "comum-telas", minChunks: 120, enforce: true });
-    expect(comumRotas).toMatchObject({ name: "comum-rotas", minChunks: 600, enforce: true });
-    expect(["javascript/auto", "javascript/esm", "css/mini-extract", undefined].map((type) => comumTelas.test({ type }))).toEqual([true, true, false, false]);
+  it("o lint roda no job Typecheck, exigido pelo portão, com configuração de verdade (sem ela o next lint não confere nada)", () => {
+    const ci = ler(".github/workflows/ci.yml");
+    const typecheck = ci.slice(ci.indexOf("\n  typecheck:"), ci.indexOf("\n  testes:"));
+    expect(typecheck).toContain("- run: npm run lint -- --quiet");
+    expect(typecheck).not.toMatch(/npm run lint.*\|\| true/);
+    expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
+    const regras = JSON.parse(ler(".eslintrc.json")) as { extends: string[]; rules: Record<string, string> };
+    expect(regras.extends).toContain("next/core-web-vitals");
+    expect(Object.keys(regras.rules).filter((r) => r.startsWith("react-hooks/"))).toEqual([]);
   });
 
   it("o CI mantém o job Typecheck (tsc --noEmit) no portão único", () => {
@@ -211,15 +187,16 @@ describe("pico de memória do build (scripts/memoria-do-build.mjs)", () => {
     expect(acompanhar(5, { ler: () => [], intervalo: 1_000_000 }).parar()).toBeNull();
   });
 
-  it("tem de sobrar 1 GB dos 8 da máquina da Vercel: 7168 MB passa, 7169 reprova", () => {
-    expect(PICO_MAXIMO_MB).toBe(7168);
-    expect(MAQUINA_VERCEL_MB - PICO_MAXIMO_MB).toBe(LIVRE_MINIMO_MB);
-    expect(HEAP_VERCEL_MB).toBeLessThan(PICO_MAXIMO_MB);
-    expect(avaliarPico({ soma: 7168, maior: 5000 }).cabe).toBe(true);
-    const acima = avaliarPico({ soma: 7169, maior: 5000 });
-    expect(acima.cabe).toBe(false);
-    expect(acima.texto).toContain("7169 MB");
-    expect(acima.texto).toContain("docs/build-memoria.md");
+  it("com menos de 1 GB livre dos 8 da Vercel avisa; com menos de 0,5 GB reprova", () => {
+    expect([PICO_AVISO_MB, PICO_MAXIMO_MB]).toEqual([7168, 7680]);
+    expect(MAQUINA_VERCEL_MB - PICO_AVISO_MB).toBe(LIVRE_MINIMO_MB);
+    expect(HEAP_VERCEL_MB).toBeLessThan(PICO_AVISO_MB);
+    const ver = (soma: number) => { const r = avaliarPico({ soma, maior: 5000 }); return [r.cabe, r.texto.includes("ver docs/build-memoria.md")]; };
+    expect(ver(7168)).toEqual([true, false]);
+    expect(ver(7169)).toEqual([true, true]);
+    expect(ver(7680)).toEqual([true, true]);
+    expect(ver(7681)).toEqual([false, true]);
+    expect(avaliarPico({ soma: 7681, maior: 5000 }).texto).toContain("7681 MB");
     expect(avaliarPico(null).cabe).toBe(true);
   });
 

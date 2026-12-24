@@ -98,7 +98,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const permissoes = usePermissoes();
   const podeFiscal = permissoes.pode("financeiro", "fiscal");
   // O regime é o dos Dados fiscais: com o módulo NFS-e desligado, a gravação é recusada como lá
-  const podeRegime = podeFiscal && !permissaoDeModuloDesligado(new Set(useModulos().desligados), "financeiro", "fiscal");
+  const { desligados } = useModulos();
+  const podeRegime = podeFiscal && !permissaoDeModuloDesligado(new Set(desligados), "financeiro", "fiscal");
   // Gravar (dados, logo, preferências) exige Configurações › gerenciar, como as rotas; sem ela, só leitura
   const podeEditar = permissoes.pode("configuracoes", "gerenciar");
   const [salvandoEmpresa, setSalvandoEmpresa] = useState(false);

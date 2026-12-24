@@ -91,7 +91,8 @@ const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
  */
 export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje, preferencias = null }: ContasFinanceirasViewProps) {
   // Importar o extrato do banco grava (a conciliação): fora do perfil somente leitura (Contador)
-  const importa = podeVerDetalhe && !usePermissoes().somenteLeitura;
+  const { somenteLeitura } = usePermissoes();
+  const importa = podeVerDetalhe && !somenteLeitura;
   // O Caixinha não tem banco nem extrato (padrão Conta Azul); o que já importou um continua com o Importar
   const podeImportar = (c: ContaDaLista) => importa && c.ativo && (c.tipo !== "CAIXINHA" || !!c.conciliacao);
   const router = useRouter();

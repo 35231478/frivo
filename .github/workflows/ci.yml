@@ -54,6 +54,8 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       - run: npm run typecheck
+      # O lint saiu do next build (docs/build-memoria.md) e é exigido aqui, pelo mesmo portão. Só erro reprova.
+      - run: npm run lint -- --quiet
 
   # A suíte (Postgres real) dividida em shards PARALELOS: baixa o tempo de parede sem tirar nenhum teste.
   # Cada shard é um job isolado com seu próprio Postgres; os testes usam schema por processo, sem colisão.
@@ -98,7 +100,7 @@ jobs:
           PG_TESTE_URL: postgresql://ci:ci@localhost:5432/ci
 
   # Build de produção (o mesmo `npm run build` do deploy): pega o que typecheck e testes não pegam —
-  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle, e o lint.
+  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle.
   # Não usa banco: nenhuma página consulta dados no build; a DATABASE_URL é fictícia (ninguém escuta nela).
   build:
     name: Build de produção
@@ -108,7 +110,7 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       NEXT_TELEMETRY_DISABLED: 1
       # As mesmas regras e o mesmo teto de memória da Vercel (scripts/build.mjs, docs/build-memoria.md): sem tipos (são do
-      # job Typecheck, exigido pelo mesmo portão), sem lint e sem o cache do webpack. O build que não couber na máquina de
+      # job Typecheck, exigido pelo mesmo portão, com o lint) e sem o cache do webpack. O build que não couber na máquina de
       # 8 GB da Vercel falha aqui, e não no deploy: pelo teto do Node ou pelo pico somado de todos os processos.
       FRIVO_BUILD_COMO_VERCEL: 1
     steps:

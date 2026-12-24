@@ -19,12 +19,12 @@ const abrirDetalhes = () => irPara({ ver: "perfil", sec: "localizacao" });
  */
 export function IndicadorLocalizacao() {
   const { rastreio } = useTecnico();
+  const rotulos = useRotulosNaBarra();
   const topo = localizacaoNoTopo(rastreio);
   if (!rastreio || !topo.icone) return null;
   const bloqueada = topo.faixa === "bloqueada";
   const Icone = bloqueada || rastreio.fora ? MapPinOff : MapPin;
   const rotulo = bloqueada ? ROTULO_ICONE_LOCALIZACAO_BLOQUEADA : rastreio.fora ? ROTULO_ICONE_LOCALIZACAO_FORA : ROTULO_ICONE_LOCALIZACAO;
-  const rotulos = useRotulosNaBarra();
   return (
     <button type="button" onClick={abrirDetalhes} data-indicador-localizacao data-leitura={rastreio.leitura} aria-label={rotulo} title={rotulo}
       className={cn("inline-flex items-center justify-center rounded-full touch-target", rotulos && COM_ROTULO, bloqueada ? "text-atrasado-texto" : rastreio.fora ? "text-ink-muted" : "text-acento")}>
