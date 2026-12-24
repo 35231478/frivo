@@ -178,7 +178,7 @@ export interface CategoriaDre {
   dreGrupoId?: string | null;
   /** RECEITA ou DESPESA e a situação no plano: só para saber que grupo aparece zerado */
   tipo?: string | null;
-  ativo?: boolean | null;
+  ativo?: boolean;
   /** Só nos grupos próprios da DRE (lib/financeiro/dre-config › planoConfigurado): a posição na linha */
   ordemDre?: number;
 }
