@@ -39,7 +39,18 @@ em produção. O que já estava corrigido (DT-01 a DT-13) está em `cacada-datas
 - **Reproduzir:** contrato de 31/08/2026 a 27/02/2027 aparecia com 5 meses, e são 6. Só o texto estava errado.
 - **Testes:** `vigencia-fim-de-mes.test.ts`.
 
+### VR-08. Equipe hoje: "Em execução desde 08:00" numa visita de dias antes
+- **Reproduzir:** visita iniciada em 24/12 e ainda aberta em 01/01. O cartão do Início mostrava só a hora, como se fosse de hoje.
+- **Correção:** a visita que começou em outro dia mostra o dia ("desde 24/12"), como a Operação do dia e a Agenda.
+- **Testes:** `virada-visita-em-curso-pg.test.ts`.
+
+### VR-09. Dois testes que falhariam na virada
+- **`vendas-relatorios-pg`:** falharia em qualquer PR a partir de 29/12/2026, porque uma conta fictícia vence em 28/12. O teste ficou parado em 21/12/2026.
+- **`cacada-fluxos-pg` (FX-08):** falhava das 21h à meia-noite do último dia do mês, por usar o mês em horário universal.
+
 ## Conferido e certo
+
+- **Telas nos cinco instantes:** as 213 telas do painel sem parâmetro e sete filtros de período (Este ano, Este mês, Esta semana, Hoje). Entre 20h50, 21h05 e 23h59 de 31/12 nenhuma muda de dia. Às 00h01 de 01/01, 69 passam para janeiro ou 2027, e às 03h05 nada mais muda. Faturar o mês continua em dezembro por causa do dia de corte.
 
 - **Numeração:** a sequência é contínua, sem ano. Nada muda em 01/01.
 - **Dias 28 a 31:** soma de meses (dez funções), competências do contrato, vencimento da folha, prévia de vencimentos, venda avulsa e período dos relatórios agendados, em 2027 e em 2028, com 29/02, Sexta-feira Santa e feriado no vencimento.
