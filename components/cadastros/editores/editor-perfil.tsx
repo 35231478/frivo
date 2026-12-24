@@ -48,7 +48,7 @@ export function trocaPerdeAjustes(atual: Permissoes, tipoAtual: string, tipoNovo
   return !modeloAtual || marcadas(atual) !== marcadas(modeloAtual);
 }
 
-const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 accent-primary-600 focus:ring-primary-500 cursor-pointer";
+const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 accent-primary-600 focus:ring-primary-500 cursor-pointer shrink-0";
 
 /** Caixa de marcar com o estado "parcial" (linha/coluna com algumas marcadas). */
 function CaixaTres({ estado, onChange, rotulo, dados }: { estado: Estado; onChange: (v: boolean) => void; rotulo: string; dados?: Record<string, string> }) {
@@ -245,15 +245,15 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                       return (
                         <Fragment key={m.id}>
                           <tr className="border-b border-surface-border last:border-b-0 hover:bg-surface-alt/40" data-modulo-linha={m.id}>
-                            <th scope="row" className="text-left px-3 py-2 font-normal">
+                            <th scope="row" className="text-left pl-3 pr-1 sm:pr-3 py-2 font-normal">
                               <span className="flex items-center gap-2 min-w-0">
                                 <CaixaTres estado={estadoLinha(permissoes, m)} rotulo={`Marcar tudo em ${m.label}`} onChange={(v) => setPermissoes((p) => marcarLinha(p, m, v))} dados={{ "data-linha": m.id }} />
                                 <Icone className="w-4 h-4 text-ink-subtle shrink-0 hidden sm:block" aria-hidden />
                                 {/* No celular o selo vai embaixo: ao lado, cobria o nome do módulo */}
                                 <span className="min-w-0 sm:flex sm:items-center sm:gap-2">
-                                <span className="text-ink [overflow-wrap:anywhere]">{m.label}{" "}<Dica rotulo={m.label} texto={EXPLICACAO_MODULO[m.id]} lado="esquerda" /></span>
+                                <span className="text-[13px] sm:text-sm text-ink break-words">{m.label}{" "}<Dica rotulo={m.label} texto={EXPLICACAO_MODULO[m.id]} lado="esquerda" /></span>
                                 {limitadora && <span className="inline-block text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={explicacaoDaAcao(m.id, limitadora)} data-limitado>{LIMITES[limitadora]}</span>}
-                                {aviso && <span className="block text-[11px] text-atencao-texto" role="status" data-aviso-linha={m.id}>{aviso}</span>}
+                                {aviso && <span className="block text-[11px] leading-snug text-atencao-texto" role="status" data-aviso-linha={m.id}>{aviso}</span>}
                                 </span>
                               </span>
                             </th>
