@@ -229,7 +229,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 nome: v.nome, cpf: `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`, telefone: v.telefone,
-                ...funcao, ...(crea && { crea }), ...(v.cargoId && { cargoId: v.cargoId }), competenciaIds: [],
+                ...funcao, ...(crea && { crea }), ...(v.cargoId && { cargoId: v.cargoId }),
               }),
             });
             const d = await res.json().catch(() => ({}));

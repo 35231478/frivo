@@ -17,6 +17,7 @@ import { veDadosPessoais, type Acao, type Permissoes } from "@/lib/permissoes";
 import { conferirPerfilNaFicha, gravarPerfilNoLogin, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
+import { empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 
 /**
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
   });
   if (existente) return erroNoCampo("cpf", "CPF já cadastrado", 409);
 
-  const { competenciaIds, dataNascimento, dataAdmissao, cargoId, perfilAcessoId, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
+  const { competenciaIds: idsDoCorpo, dataNascimento, dataAdmissao, cargoId, perfilAcessoId, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
   // tipo × tipoEquipe sempre coerentes no banco (sem equipe no corpo, ela sai do tipo); RT não fica sem CREA
   const funcao = funcaoDoCorpo(tipoCorpo, equipeCorpo);
   if (funcao.tipo === "RESPONSAVEL_TECNICO" && !rest.crea?.trim()) return erroNoCampo("crea", MSG_RT_SEM_CREA);
@@ -95,6 +96,11 @@ export async function POST(req: NextRequest) {
     const semVaga = await conferirVaga(empresaId, "tecnicos");
     if (semVaga) return NextResponse.json({ erro: semVaga, limitePlano: "tecnicos" }, { status: 409 });
   }
+  // Empresa nova: o cadastro curto (sem a aba Habilidades) já nasce com todos os tipos de OS. Sem isto, o técnico
+  // recém-cadastrado não aparecia em OS nenhuma
+  const competenciaIds = body.competenciaIds === undefined && funcao.tipoEquipe === "CAMPO" && (await empresaComecouAgora(empresaId))
+    ? (await prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true } })).map((t) => t.id)
+    : idsDoCorpo;
   // Leva J: a jornada em faixas (ou, de um cliente antigo, os campos antigos)
   const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala });
   // Veículo padrão (opcional) precisa ser da mesma empresa

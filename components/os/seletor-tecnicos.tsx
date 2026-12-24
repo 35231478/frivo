@@ -145,7 +145,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível habilitar a competência. Tente de novo.", "erro"); return; }
       onCompetencia?.(tecnicoId);
-      toast("Competência habilitada — o colaborador já aparece na lista.", "sucesso");
+      toast("Colaborador habilitado neste tipo de OS.", "sucesso");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setHabilitando(false); }
   }
   const porId = useMemo(() => new Map(tecnicos.map((t) => [t.id, t])), [tecnicos]);
@@ -203,9 +203,9 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   };
   // Lista vazia porque todos os aptos já estão na atividade: não é "nenhum cadastrado"
   const textoVazio = valor.tecnicoIds.length && tecnicos.some((t) => valor.tecnicoIds.includes(t.id))
-    ? (tipoOsId ? "Todos os colaboradores com competência neste tipo de OS já estão na atividade" : "Todos os colaboradores já estão na atividade")
-    : `Nenhum técnico cadastrado${tipoOsId ? " com competência neste tipo de OS" : ""}`;
-  const contexto = tipoOsId ? "com competência neste tipo de OS" : undefined;
+    ? (tipoOsId ? "Todos os colaboradores habilitados neste tipo de OS já estão na atividade" : "Todos os colaboradores já estão na atividade")
+    : (ocultos.length ? "Nenhum colaborador habilitado neste tipo de OS" : "Nenhum técnico cadastrado");
+  const contexto = tipoOsId ? "habilitado neste tipo de OS" : undefined;
   const nomeDe = (id: string) => porId.get(id)?.nome;
 
   /** "Trocar": o escolhido entra no lugar do responsável, que sai da atividade */
@@ -231,8 +231,8 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
       {ocultosCompetencia > 0 && !enxuto && (
         <p>
-          {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} sem competência neste tipo de OS não aparece{ocultosCompetencia > 1 ? "m" : ""} na lista.
-          Habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou troque o tipo de OS.
+          {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} fora da lista: este tipo de OS não está marcado em{" "}
+          <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Habilidades</a>.
         </p>
       )}
       {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores).
@@ -240,9 +240,9 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       {mostrarAtalho && podeGerenciar && onCompetencia && (
         <CampoCtx.Provider value={null}>
           <BuscaSelect
-            rotulo="Habilitar competência neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
+            rotulo="Habilitar um colaborador neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
             value="" disabled={habilitando} onChange={(v) => void habilitarCompetencia(v)}
-            placeholder={habilitando ? "Habilitando…" : "＋ Habilitar a competência num colaborador…"}
+            placeholder={habilitando ? "Habilitando…" : "＋ Habilitar um colaborador…"}
             className="[&>button]:border-dashed [&>button]:border-primary-300 [&>button]:text-primary-700 [&>button]:text-xs [&>button]:font-semibold"
             options={opcoesHabilitar}
           />
@@ -255,7 +255,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       {foraDaEquipe.length > 0 && (
         <p data-fora-equipe className="flex items-start gap-1.5 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-1.5">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          Ficaram de fora por não ter competência neste tipo de OS: {foraDaEquipe.map((id) => porId.get(id)?.nome).join(", ")}.
+          Ficaram de fora, sem habilitação neste tipo de OS: {foraDaEquipe.map((id) => porId.get(id)?.nome).join(", ")}.
         </p>
       )}
       {semCompetencia.length > 0 && !campoComErro && (
@@ -285,7 +285,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
         <div className="space-y-1">
           <p className="text-xs font-semibold text-ink-muted flex items-center gap-1">
             Responsável
-            {tipoOsId && <Dica rotulo="Colaboradores da lista" lado="direita" texto="Só aparecem colaboradores com competência neste tipo de OS." />}
+            {tipoOsId && <Dica rotulo="Colaboradores da lista" lado="direita" texto="Só aparecem colaboradores habilitados neste tipo de OS." />}
           </p>
           {resp && (
             <div data-cartao-responsavel={resp}
@@ -392,7 +392,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
         <p className="text-[11px] text-ink-subtle" data-dica-quem-executa>
           {valor.tecnicoIds.length > 1
             ? "Todos podem executar e concluir a atividade; o responsável responde por ela."
-            : "Apenas colaboradores com competência neste tipo de OS."}
+            : "Apenas colaboradores habilitados neste tipo de OS."}
         </p>
       )}
       {habilitar}
