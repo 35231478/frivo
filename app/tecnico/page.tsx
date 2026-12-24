@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { comMarcaDoCampo, pode } from "@/lib/permissoes";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { versaoConfigApp } from "@/lib/tecnico/config-app-versao";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -57,7 +58,10 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   // "Desempenho" só aparece no app para quem participa (o colaborador ligado a este login está num perfil)
   // Checklist de veículo obrigatório (o "porteiro"): só para quem faz checklist de veículo; o app decide o dia
   // Velocidade (g1-08): as leituras que não dependem umas das outras saem juntas (antes, uma esperava a outra)
-  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso] = await Promise.all([
+  // O dono que atende em campo: o app tem a volta para o escritório, a cobrança da OS e a ficha dele para corrigir
+  const noEscritorio = !ehTecnicoPuro(u.role, u.permissoes);
+  const editaFicha = noEscritorio && !!tecnico && pode(u.permissoes, "equipes", "gerenciar", u.role);
+  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro] = await Promise.all([
     pode(u.permissoes, "veiculos", "checklist", u.role) ? resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null,
     temModulo(u.empresaId, "qrcodes"),
     // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
@@ -73,8 +77,11 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
     // Sem ficha de técnico ligada: o guia (dados e assinatura da ficha) não tem o que conferir e escondia o aviso do Meu
     // dia, "não está ligado a um técnico ativo"; ligada a ficha, ele vem na próxima abertura
     configApp.primeiroAcesso.ativo && tecnico
-      ? situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico.id, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
+      ? situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico.id, trocarSenha: u.trocarSenha === true, config: configApp })
+        // O próprio dono paga: não há reembolso nem comissão para conferir com o escritório
+        .then((s) => (editaFicha ? { ...s, pixAplica: false } : s)).catch(() => null)
       : null,
+    noEscritorio ? temModulo(u.empresaId, "financeiro") : false,
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
@@ -103,6 +110,9 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
+            escritorio: noEscritorio
+              ? { cobrar: comFinanceiro && pode(u.permissoes, "financeiro", "contasReceber", u.role), ficha: editaFicha ? `/colaboradores/${tecnico!.id}/editar` : null }
+              : null,
             entrouEm: u.entrouEm ?? null,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),

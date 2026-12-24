@@ -160,11 +160,17 @@ describe("o Próximo do equipamento abaixo do mínimo", () => {
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-equipamento") === "e3", "foi para a Sala 103");
     expect($("[data-aviso-fotos-minimas]")).toBeNull();
   });
-  it("“Seguir sem foto” marca o atendido e segue para o próximo (o contador continua sem contar)", async () => {
-    await abrir(retrato({ comAFazer: true }), { e: "e2" });
+  it("com a permissão, o botão é “Seguir sem foto”", async () => {
+    await abrir(retrato({ comAFazer: true }), { e: "e2", role: "ADMIN" });
     await clicar($("[data-concluir-equipamento]"));
     await esperarAte(() => !!$("[data-seguir-sem-foto]"), "aviso");
     expect(texto($("[data-seguir-sem-foto]"))).toBe("Seguir sem foto");
+  });
+  it("sem a permissão de concluir sem fotos, o botão diz que elas ficam para depois; ele marca o atendido e segue para o próximo (o contador continua sem contar)", async () => {
+    await abrir(retrato({ comAFazer: true }), { e: "e2" });
+    await clicar($("[data-concluir-equipamento]"));
+    await esperarAte(() => !!$("[data-seguir-sem-foto]"), "aviso");
+    expect(texto($("[data-seguir-sem-foto]"))).toBe("Tirar as fotos depois");
     await clicar($("[data-seguir-sem-foto]"));
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-equipamento") === "e4", "foi para a Sala 104");
     expect((await fila()).filter((o) => o.tipo === "equipamento")).toEqual([{ tipo: "equipamento", equipamentoId: "e2", dados: { feito: true } }]);

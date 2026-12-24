@@ -147,6 +147,8 @@ export function textoRegra(r: FotosMinimas): string {
 
 export const TITULO_AVISO_FOTOS = "Faltam fotos";
 export const ROTULO_SEGUIR_SEM_FOTO = "Seguir sem foto";
+/** Quem não tem a permissão de concluir sem as fotos: elas são pedidas de novo no fim, e o botão já diz isso */
+export const ROTULO_FOTOS_DEPOIS = "Tirar as fotos depois";
 export const ROTULO_CONCLUIR_MESMO_ASSIM = "Concluir mesmo assim";
 /** g2-38: o pedido do tipo em frase curta: "1 foto de antes e 1 de depois" */
 export function textoPedidoFotos(r: FotosMinimas): string {

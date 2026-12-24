@@ -92,11 +92,11 @@ async function digitar(el: HTMLElement | null, valor: string) {
 const passo = () => $("[data-guia-primeiro-acesso]")?.getAttribute("data-passo") ?? null;
 const primeiroAcessoEnviado = () => enviadas.filter((o) => o.tipo === "primeiroAcesso");
 
-async function abrirApp({ config = {}, servidor = SERVIDOR, esperarPor }: { config?: Partial<ConfigApp>; servidor?: PrimeiroAcessoServidor | null; esperarPor?: () => boolean } = {}) {
+async function abrirApp({ config = {}, servidor = SERVIDOR, esperarPor, extra = {} }: { extra?: Record<string, unknown>; config?: Partial<ConfigApp>; servidor?: PrimeiroAcessoServidor | null; esperarPor?: () => boolean } = {}) {
   const { AppTecnico } = await import("@/components/tecnico/app-tecnico");
   const { Avisos } = await import("@/components/ui/avisos");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  const usuario = { id: "uT", nome: "Carlos", email: "c@exemplo.test", empresaNome: "Clima Exemplo", podeGravar: true };
+  const usuario = { id: "uT", nome: "Carlos", email: "c@exemplo.test", empresaNome: "Clima Exemplo", podeGravar: true, ...extra };
   await act(async () => {
     root!.render(createElement("div", null, createElement(Avisos),
       createElement(AppTecnico, { usuario, config: { ...CONFIG_APP_PADRAO, ...config }, perfilInicial: {} as any, primeiroAcesso: servidor })));
@@ -122,6 +122,7 @@ describe("A13 — o guia no Meu dia", () => {
     await clicar($("[data-esta-certo]"));
     await ate(() => passo() === "lgpd", "o passo da LGPD");
     expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
+    expect(texto(document.body)).not.toContain("Conferido."); // o aviso cobria o título do passo seguinte
     await ate(() => primeiroAcessoEnviado().length === 1, "o registro dos dados subir");
     expect(primeiroAcessoEnviado()[0]).toMatchObject({ atividadeId: "sem-os", dados: { item: "DADOS", resultado: "CONFERIDO" } });
 
@@ -196,6 +197,23 @@ describe("A13 — o guia no Meu dia", () => {
     expect(passo()).toBe("lgpd");
     expect(texto($("[data-contador-guia]"))).toBe("1 de 1");
     expect(texto($("[data-linha-lgpd='Localização']"))).toContain("mapa da equipe");
+  });
+
+  it("quem cadastra a equipe corrige a própria ficha: o passo leva a ela, sem avisar o escritório", async () => {
+    await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]"), extra: { escritorio: { cobrar: true, ficha: "/colaboradores/t1/editar" } } });
+    await ate(() => !!$("[data-dados-conferir]"), "os dados");
+    expect($("[data-corrigir-na-ficha]")!.getAttribute("href")).toBe("/colaboradores/t1/editar");
+    expect($("[data-avisar-escritorio]")).toBeNull();
+    expect($("[data-esta-certo]")).toBeTruthy();
+  });
+
+  it("Perfil: a volta para o escritório só para quem trabalha nele", async () => {
+    window.history.replaceState(null, "", "/tecnico?ver=perfil");
+    await abrirApp({ servidor: null, esperarPor: () => !!$("[data-faixa-perfil]"), extra: { escritorio: { cobrar: true, ficha: null } } });
+    expect($("[data-linha-perfil='escritorio']")!.getAttribute("href")).toBe("/dashboard");
+    act(() => root!.unmount()); caixa.remove();
+    await abrirApp({ servidor: null, esperarPor: () => !!$("[data-faixa-perfil]") });
+    expect($("[data-linha-perfil='escritorio']")).toBeNull();
   });
 
   it("Avisar o escritório: a mensagem vai no chat (fila sem OS) e o registro diz que avisou", async () => {

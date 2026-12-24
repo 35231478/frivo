@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, RotateCcw } from "lucide-react";
+import { Banknote, CheckCircle2, RotateCcw } from "lucide-react";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { BOTAO_PRINCIPAL } from "@/components/tecnico/grade";
 import { cn } from "@/lib/utils";
 import { MSG_CONCLUSAO_A_ENVIAR, resumoConcluidaLongo, textoConcluidaEm } from "@/lib/tecnico/somente-leitura";
 import type { ExecucaoTela } from "@/lib/tecnico/offline/tipos";
@@ -19,7 +20,9 @@ import type { ExecucaoTela } from "@/lib/tecnico/offline/tipos";
  */
 export function AtividadeConcluida({ x, agora, aEnviar, trazer = false }: { x: ExecucaoTela; agora: number; aEnviar: number; trazer?: boolean }) {
   const { pode } = usePermissoes();
-  const { motor } = useTecnico();
+  const { motor, usuario } = useTecnico();
+  // O dono que atende em campo cobra daqui; do técnico, quem cobra é o escritório
+  const cobrar = !!usuario.escritorio?.cobrar && x.os.status === "CONCLUIDA" && aEnviar === 0;
   const [reabrindo, setReabrindo] = useState(false);
   const [verTudo, setVerTudo] = useState(false);
   const resumo = (x.atividade.resumo ?? "").trim();
@@ -53,6 +56,9 @@ export function AtividadeConcluida({ x, agora, aEnviar, trazer = false }: { x: E
               className="text-sm font-semibold text-primary-700 min-h-[44px] touch-target">{verTudo ? "Recolher" : "Ver tudo"}</button>
           )}
         </div>
+      )}
+      {cobrar && (
+        <a href={`/ordens/${x.os.id}?aba=cobranca`} className={BOTAO_PRINCIPAL} data-cobrar-no-app><Banknote className="w-5 h-5" aria-hidden /> Cobrar a OS</a>
       )}
       {podeReabrir && (
         <ReabrirOs osId={x.os.id} atividadeId={x.atividade.id} aberto={reabrindo} onFechar={() => setReabrindo(false)}
