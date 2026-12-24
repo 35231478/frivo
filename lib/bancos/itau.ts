@@ -21,6 +21,7 @@ import {
   CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
   nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
+import { descontoDoCombinado, instrucoesDoCombinado } from "@/lib/bancos/itau-combinado";
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
 
 /** Sem resposta e sem aparecer na consulta: o que conferir antes de tentar de novo (a nova tentativa leva outro número) */
@@ -84,6 +85,15 @@ async function instrucao(empresaId: string, boletoId: string, caminho: string, b
   const r = await requisicaoItau(config, HOSTS_ITAU.emissao, `/cash_management/v2/boletos/${boletoId}/${caminho}`, { method: "PATCH", token, body });
   if (r.status !== 200 && r.status !== 204) throw erroItau(acao, r);
 }
+
+/** O detalhe do último "Boleto emitido" da conta, onde fica o combinado (lib/bancos/itau-combinado) */
+async function eventoDaEmissao(empresaId: string, contaReceberId: string): Promise<string | null> {
+  const e = await prisma.contaReceberEvento.findFirst({
+    where: { empresaId, contaReceberId, tipo: "BOLETO_EMITIDO" }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { detalhe: true },
+  });
+  return e?.detalhe ?? null;
+}
+export const descontoCombinadoItau = async (empresaId: string, contaReceberId: string) => descontoDoCombinado(await eventoDaEmissao(empresaId, contaReceberId));
 
 export const adaptadorItau: AdaptadorBanco = {
   id: "ITAU",
@@ -157,7 +167,7 @@ export const adaptadorItau: AdaptadorBanco = {
       prisma.contaReceber.findFirst({
         where: { empresaId, boletoId, boletoBanco: "ITAU" },
         select: {
-          numero: true, clienteCnpj: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+          id: true, numero: true, clienteCnpj: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
           boletoStatus: true, boletoVencimento: true, boletoEmitidoEm: true,
           cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
         },
@@ -170,6 +180,7 @@ export const adaptadorItau: AdaptadorBanco = {
     const valor = barras && /^\d{44}$/.test(barras) ? Number(barras.slice(9, 19)) / 100 : 0;
     const cli = conta.cliente;
     const juntar = (...v: (string | null | undefined)[]) => v.map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    const combinado = instrucoesDoCombinado(await eventoDaEmissao(empresaId, conta.id));
     const bytes = await gerarPdfBoletoItau({
       beneficiario: { nome: empresa.nome, documento: empresa.cnpj, endereco: juntar(empresa.endereco, empresa.cidade, empresa.estado, empresa.cep) },
       agencia: (reg?.agencia ?? p.idBeneficiario.slice(0, 4)).padStart(4, "0"),
@@ -190,7 +201,7 @@ export const adaptadorItau: AdaptadorBanco = {
       codigoBarras: barras,
       // O Pix só do boleto em aberto
       pixCopiaECola: conta.boletoStatus === "EMITIDO" ? conta.boletoPixCopiaECola : null,
-      instrucoes: ["Não receber após o vencimento sem os encargos.", "Em caso de dúvida, fale com o beneficiário."],
+      instrucoes: combinado.length ? combinado : ["Não receber após o vencimento sem os encargos.", "Em caso de dúvida, fale com o beneficiário."],
     });
     return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
   },

@@ -11,6 +11,7 @@ import {
 } from "@/lib/bancos/itau-regras";
 import { faltasDoItau } from "@/lib/bancos/registro";
 import { barrasIntercalado25 } from "@/lib/bancos/itau-pdf";
+import { descontoDoCombinado, instrucoesDoCombinado, textoDoCombinado } from "@/lib/bancos/itau-combinado";
 
 // O exemplo do guia do webhook: beneficiário 150000572639 (agência 1500, conta 57263-9), carteira 157
 const BARRAS = "34191942700000300001570000796551500572639000";
@@ -140,5 +141,20 @@ describe("aviso de pagamento e o nosso OAuth2", () => {
   it("Basic client_id:client_secret", () => {
     expect(credencialBasic(`Basic ${Buffer.from("integ-1:s:e:g").toString("base64")}`)).toEqual({ id: "integ-1", segredo: "s:e:g" });
     expect(credencialBasic("Bearer x")).toBeNull();
+  });
+});
+
+describe("Itaú: o combinado na emissão (evento, PDF e baixa)", () => {
+  it("multa, juros, desconto e mensagem vão e voltam; nada combinado = nada a mais no evento", () => {
+    const t = textoDoCombinado({ multaPercentual: 2, jurosPercentualMes: 1, descontoValor: 1220.5, vencimento: "2027-04-10", mensagem: "Parcela 2/3\nPagar | na loja" });
+    const detalhe = `Itaú · vence 10/04/2027${t}`.replace(/\u00a0/g, " ");
+    expect(instrucoesDoCombinado(detalhe)).toEqual(["Após o vencimento, multa de 2,00% e juros de 1,00% ao mês.", "Desconto de R$ 1.220,50 até 10/04/2027.", "Parcela 2/3", "Pagar", "na loja"]);
+    expect([descontoDoCombinado(detalhe), descontoDoCombinado(`Itaú${t}`)]).toEqual([1220.5, 1220.5]);
+    expect(textoDoCombinado({ multaPercentual: 0, jurosPercentualMes: 0, vencimento: "2027-04-10" })).toBe("");
+    expect([instrucoesDoCombinado("Itaú · vence 10/04/2027"), instrucoesDoCombinado(null), descontoDoCombinado(null)]).toEqual([[], [], 0]);
+    expect(textoDoCombinado({ jurosPercentualMes: 1, vencimento: "2027-04-10" })).toBe(" | Após o vencimento, juros de 1,00% ao mês.");
+  });
+  it("a mensagem da pessoa não vale como desconto", () => {
+    expect(descontoDoCombinado(`Itaú${textoDoCombinado({ vencimento: "2027-04-10", mensagem: "Desconto de R$ 50,00 até 01/04/2027." })}`)).toBe(0);
   });
 });
