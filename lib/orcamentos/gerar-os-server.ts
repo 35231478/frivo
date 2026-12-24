@@ -6,6 +6,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
@@ -88,29 +89,31 @@ const violouUnico = (e: unknown, campo: string) =>
 
 export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; execucao: ExecucaoPreparada }): Promise<ResultadoGerarOs> {
   const { empresaId, usuarioId, orcamentoId } = p;
-  const orc = await prisma.orcamento.findFirst({
-    where: { id: orcamentoId, empresaId },
-    select: {
-      id: true, codigo: true, nome: true, descricao: true, status: true, tipo: true, clienteId: true, unidadeId: true, cobrancaMateriais: true, vendedorId: true,
-      equipamentosCobertos: true,
-      pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
-      // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
-      servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
-      produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, produtoId: true, materialId: true } },
-    },
-  });
+  const [orc, existente, cfg] = await Promise.all([
+    lerPorPartes({
+      where: { id: orcamentoId, empresaId },
+      select: {
+        id: true, codigo: true, nome: true, descricao: true, status: true, tipo: true, clienteId: true, unidadeId: true, cobrancaMateriais: true, vendedorId: true,
+        equipamentosCobertos: true,
+        pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
+        // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
+        servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
+        produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, produtoId: true, materialId: true } },
+      },
+    } satisfies Prisma.OrcamentoFindFirstArgs, (a) => prisma.orcamento.findFirst(a), 2),
+    osDoOrcamento(empresaId, orcamentoId),
+    // A25: o previsto da OS vem do orçamento (Configurações › Ordens de serviço; sem a linha, o padrão: ligado)
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { osPrevistoDoOrcamento: true } }),
+  ]);
   if (!orc) return { tipo: "nao-encontrado" };
 
   // Já tem OS (gerada ou vinculada): leva até ela, nunca cria outra
-  const existente = await osDoOrcamento(empresaId, orc.id);
   if (existente) return { tipo: "existente", os: { id: existente.id, numero: existente.numero } };
 
   const motivo = motivoNaoGerarOs(orc);
   if (motivo) return { tipo: "bloqueado", erro: motivo };
 
   const itens = itensParaOs(orc.servicos, orc.produtos);
-  // A25: o previsto da OS vem do orçamento (Configurações › Ordens de serviço; sem a linha, o padrão: ligado)
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osPrevistoDoOrcamento: true } });
   const quantidadePrevista = (cfg?.osPrevistoDoOrcamento ?? true) ? previstoDoOrcamento(orc) : null;
   try {
       const os = await prisma.$transaction(async (tx) => {

@@ -23,9 +23,16 @@ import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe, assinaturaCanceladaDe } fr
 /** O colaborador que o token traz (o do app do técnico), se trouxer */
 const tecnicoDoToken = (token: JWT | null) => (typeof token?.tecnicoId === "string" && token.tecnicoId ? token.tecnicoId : null);
 
-// Assinatura do Frivo: a situação e a fatura em aberto mais antiga vêm na mesma consulta da empresa (lib/assinatura/acesso-sessao)
-const EMPRESA_DA_SESSAO = { ativo: true, configuracao: { select: { appUmDispositivo: true } }, assinaturaFrivo: ASSINATURA_DA_SESSAO } as const;
-const lerEmpresa = (id: string) => prisma.empresa.findUnique({ where: { id }, select: EMPRESA_DA_SESSAO });
+// Assinatura do Frivo: a situação e a fatura em aberto mais antiga vêm junto com a empresa (lib/assinatura/acesso-sessao)
+// As três leituras são pelo id da empresa e saem juntas: aninhadas, eram três idas ao banco em fila em TODA requisição
+async function lerEmpresa(id: string) {
+  const [empresa, configuracao, assinaturaFrivo] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id }, select: { ativo: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId: id }, select: { appUmDispositivo: true } }),
+    prisma.assinaturaFrivo.findUnique({ where: { empresaId: id }, ...ASSINATURA_DA_SESSAO }),
+  ]);
+  return empresa && { ...empresa, configuracao, assinaturaFrivo };
+}
 
 /**
  * O cadastro de agora, em idas PARALELAS ao banco (roda em TODA página e API): antes, o usuário com o perfil

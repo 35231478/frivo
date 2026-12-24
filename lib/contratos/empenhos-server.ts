@@ -15,6 +15,8 @@ import { formatarMoeda } from "@/lib/utils";
 
 const rotuloDoTipo = (t: string | null) => (t ? TIPOS_EMPENHO[t as keyof typeof TIPOS_EMPENHO] ?? t : null);
 type Quem = { empresaId: string; usuarioId: string };
+/** A nota que já saiu (ou está saindo): o número dela não muda mais */
+const NOTA_EMITIDA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"];
 
 /** Os empenhos do contrato, do mais novo ao mais antigo, com o que cada um já pagou e o saldo */
 export async function listarEmpenhos(empresaId: string, contratoId: string): Promise<EmpenhoParaVer[]> {
@@ -70,19 +72,26 @@ export async function editarEmpenho(q: Quem, contratoId: string, id: string, d: 
   const antes = await prisma.contratoEmpenho.findFirst({ where: { id, contratoId, empresaId: q.empresaId }, select: { numero: true, tipo: true, data: true, valor: true, valorAnulado: true } });
   if (!antes) throw new ErroDocumento("Empenho não encontrado. Atualize a página.", 404);
   const { g, campos } = await camposArquivo(q.empresaId, arquivo);
-  await criarComArquivo([g], () => prisma.contratoEmpenho.update({ where: { id }, data: { ...d, data: diaCivilDeChave(d.data)!, ...campos } })).catch(repetido);
+  await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
+    await tx.contratoEmpenho.update({ where: { id }, data: { ...d, data: diaCivilDeChave(d.data)!, ...campos } });
+    // O número certo vai para as faturas dele que ainda não tiveram nota (é ele que sai na NFS-e); a que já teve fica como saiu
+    if (d.numero !== antes.numero) await tx.medicao.updateMany({
+      where: { empresaId: q.empresaId, empenhoId: id, pcNumero: antes.numero, status: { not: "CANCELADA" }, notasFiscais: { none: { status: { in: NOTA_EMITIDA } } } },
+      data: { pcNumero: d.numero },
+    });
+  })).catch(repetido);
   const mudancas = diferencas([
     { key: "numero", label: "Número" }, { key: "tipo", label: "Tipo" }, { key: "data", label: "Data", formato: "data" }, { key: "valor", label: "Valor", formato: "moeda" }, { key: "valorAnulado", label: "Valor anulado", formato: "moeda" },
   ], { ...antes, tipo: rotuloDoTipo(antes.tipo) }, { ...d, tipo: rotuloDoTipo(d.tipo), data: diaCivilDeChave(d.data) });
   if (mudancas.length || arquivo) await registrarTrilha({ ...q, grupo: "CONTRATO", acao: "Editou o empenho", nome: `${d.numero}, contrato ${c.numero}`, mudancas: mudancas.length ? mudancas : ["Arquivo trocado"] });
 }
 
-/** Só o empenho que nenhuma fatura usou (engano de cadastro). O que já pagou fica: o que mudou no órgão é anulação */
+/** Só o empenho que nenhuma fatura usou (engano de cadastro; a cancelada não conta, como no saldo). O que já pagou fica: o que mudou no órgão é anulação */
 export async function excluirEmpenho(q: Quem, contratoId: string, id: string): Promise<void> {
   const c = await contratoDoEmpenho(q.empresaId, contratoId);
   const e = await prisma.contratoEmpenho.findFirst({ where: { id, contratoId, empresaId: q.empresaId }, select: { numero: true } });
   if (!e) throw new ErroDocumento("Empenho não encontrado. Atualize a página.", 404);
-  const r = await prisma.contratoEmpenho.deleteMany({ where: { id, empresaId: q.empresaId, faturas: { none: {} } } });
+  const r = await prisma.contratoEmpenho.deleteMany({ where: { id, empresaId: q.empresaId, faturas: { none: { status: { not: "CANCELADA" } } } } });
   if (!r.count) throw new ErroDocumento("Há faturas neste empenho. Informe o valor anulado em vez de excluir.", 409);
   await registrarTrilha({ ...q, grupo: "CONTRATO", acao: "Excluiu o empenho", nome: `${e.numero}, contrato ${c.numero}` });
 }
@@ -120,7 +129,7 @@ export async function empenhoNaFatura(empresaId: string, m: { contratoId: string
 export async function gravarEmpenhoDaFatura(q: Quem, medicaoId: string, d: { empenhoId?: string | null; glosaMotivo?: string | null }): Promise<void> {
   const m = await prisma.medicao.findFirst({
     where: { id: medicaoId, empresaId: q.empresaId },
-    select: { status: true, contratoId: true, pcNumero: true, empenho: { select: { numero: true } }, notasFiscais: { where: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { id: true }, take: 1 } },
+    select: { status: true, contratoId: true, pcNumero: true, empenho: { select: { numero: true } }, notasFiscais: { where: { status: { in: NOTA_EMITIDA } }, select: { id: true }, take: 1 } },
   });
   if (!m) throw new ErroDocumento("Fatura não encontrada. Atualize a página.", 404);
   if (m.status === "CANCELADA") throw new ErroDocumento("A fatura está cancelada.", 409);

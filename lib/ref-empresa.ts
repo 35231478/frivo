@@ -46,14 +46,15 @@ export async function validarRefsEmpresa(
 ) {
   const unicos = limpos(ids);
   if (!unicos.length) return;
-  const n = await delegate(modelo, opts.db).count({ where: { id: { in: unicos }, empresaId } });
+  const manter = new Set(limpos(opts.manter));
+  const novos = opts.novoAtivo ? unicos.filter((i) => !manter.has(i)) : [];
+  // As duas conferências saem juntas; o recado continua na ordem de antes (de outra empresa vem primeiro)
+  const [n, ativos] = await Promise.all([
+    delegate(modelo, opts.db).count({ where: { id: { in: unicos }, empresaId } }),
+    novos.length ? delegate(modelo, opts.db).count({ where: { id: { in: novos }, empresaId, ativo: true } }) : 0,
+  ]);
   if (n !== unicos.length) throw new ErroRefEmpresa(`${rotulo}: opção inválida. Escolha de novo.`);
-  if (opts.novoAtivo) {
-    const manter = new Set(limpos(opts.manter));
-    const novos = unicos.filter((i) => !manter.has(i));
-    if (novos.length && (await delegate(modelo, opts.db).count({ where: { id: { in: novos }, empresaId, ativo: true } })) !== novos.length)
-      throw new ErroRefEmpresa(`${rotulo}: opção inativa. Escolha uma ativa.`);
-  }
+  if (ativos !== novos.length) throw new ErroRefEmpresa(`${rotulo}: opção inativa. Escolha uma ativa.`);
 }
 
 export async function validarRefEmpresa(modelo: ModeloRef, id: string | null | undefined, empresaId: string, rotulo: string, opts: OpcoesRef = {}) {
@@ -70,8 +71,10 @@ export async function categoriaParaGravar(categoriaId: string | null | undefined
   Promise<{ categoriaId?: string | null; nome?: string | null }> {
   if (categoriaId === undefined) return {};
   if (!categoriaId) return { categoriaId: null, nome: null };
-  await validarRefEmpresa("categoriaFinanceira", categoriaId, empresaId, "Categoria financeira", { novoAtivo: true, manter: [atual], db });
-  const c = await db.categoriaFinanceira.findFirst({ where: { id: categoriaId, empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } });
+  const [c] = await Promise.all([
+    db.categoriaFinanceira.findFirst({ where: { id: categoriaId, empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } }),
+    validarRefEmpresa("categoriaFinanceira", categoriaId, empresaId, "Categoria financeira", { novoAtivo: true, manter: [atual], db }),
+  ]);
   // Plano de categorias (PR 2): grupo nunca; a do outro lado só se a conta já a tinha. Sem tipo = "A classificar", vale dos dois lados.
   if (c && tipoConta) {
     const motivo = motivoCategoriaDaConta(c, tipoConta, [atual]);
@@ -88,8 +91,10 @@ export async function categoriaParaGravar(categoriaId: string | null | undefined
 export async function fornecedorParaGravar(fornecedorId: string | null | undefined, empresaId: string, atual?: string | null, db: Db = prisma):
   Promise<{ fornecedorId?: string; nome?: string; documento?: string | null }> {
   if (fornecedorId === undefined || fornecedorId === null || fornecedorId === "") return {};
-  await validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true, manter: [atual], db });
-  const f = await db.fornecedor.findFirst({ where: { id: fornecedorId, empresaId }, select: { nome: true, documento: true } });
+  const [f] = await Promise.all([
+    db.fornecedor.findFirst({ where: { id: fornecedorId, empresaId }, select: { nome: true, documento: true } }),
+    validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true, manter: [atual], db }),
+  ]);
   return { fornecedorId, nome: f?.nome ?? "", documento: f?.documento ?? null };
 }
 
@@ -102,8 +107,10 @@ export async function colaboradorParaGravar(tecnicoId: string | null | undefined
   Promise<{ tecnicoId?: string | null; nome?: string }> {
   if (tecnicoId === undefined) return {};
   if (!tecnicoId) return { tecnicoId: null };
-  await validarRefEmpresa("tecnico", tecnicoId, empresaId, "Colaborador", { novoAtivo: true, manter: [atual] });
-  const t = await prisma.tecnico.findFirst({ where: { id: tecnicoId, empresaId }, select: { nome: true } });
+  const [t] = await Promise.all([
+    prisma.tecnico.findFirst({ where: { id: tecnicoId, empresaId }, select: { nome: true } }),
+    validarRefEmpresa("tecnico", tecnicoId, empresaId, "Colaborador", { novoAtivo: true, manter: [atual] }),
+  ]);
   return { tecnicoId, nome: t?.nome ?? "" };
 }
 
@@ -129,8 +136,10 @@ export async function contaBancariaParaGravar(contaBancariaId: string | null | u
   Promise<{ contaBancariaId?: string | null; banco?: string | null }> {
   if (contaBancariaId === undefined) return {};
   if (!contaBancariaId) return { contaBancariaId: null };
-  await validarRefEmpresa("contaBancaria", contaBancariaId, empresaId, "Conta bancária", { novoAtivo: true, manter: [atual], db });
-  const c = await db.contaBancaria.findFirst({ where: { id: contaBancariaId, empresaId }, select: { nome: true } });
+  const [c] = await Promise.all([
+    db.contaBancaria.findFirst({ where: { id: contaBancariaId, empresaId }, select: { nome: true } }),
+    validarRefEmpresa("contaBancaria", contaBancariaId, empresaId, "Conta bancária", { novoAtivo: true, manter: [atual], db }),
+  ]);
   return { contaBancariaId, banco: c?.nome ?? null };
 }
 

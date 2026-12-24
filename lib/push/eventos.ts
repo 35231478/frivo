@@ -98,24 +98,42 @@ const SELECT_ATIVIDADE = {
 /* ───────── Técnico: nova OS, reagendada, cancelada ───────── */
 
 /**
- * Atividade atribuída a técnicos NOVOS nela (quem já estava não recebe de novo). Roda depois da gravação e
- * RELÊ a atividade: só avisa quem está nela agora (transação desfeita ou técnico retirado: nada).
+ * Quem já recebeu "Nova OS" desta visita, foi avisado de que ela saiu dele e VOLTOU: a chave muda, para o aviso chegar de
+ * novo (sem isso, a última notícia dele era "Não precisa mais ir"). A saída em lote é um aviso só para várias visitas e não
+ * diz quais: vale qualquer saída depois do último "Nova OS", porque só chega aqui quem entrou na visita agora.
+ */
+async function chavesDaNovaOs(atividadeId: string, chave: string, usuarios: string[]): Promise<Map<string, string>> {
+  const feitos = await prisma.pushEnvio.findMany({ where: { usuarioId: { in: usuarios }, chave: { startsWith: chave } }, orderBy: { criadoEm: "asc" }, select: { usuarioId: true, criadoEm: true } });
+  const chaves = new Map<string, string>();
+  for (const usuarioId of new Set(feitos.map((f) => f.usuarioId))) {
+    const dele = feitos.filter((f) => f.usuarioId === usuarioId);
+    const saiu = await prisma.pushEnvio.count({ where: { usuarioId, criadoEm: { gt: dele.at(-1)!.criadoEm }, OR: [{ chave: { startsWith: "saiu-da-visita:" } }, { chave: { startsWith: `assumida:${atividadeId}:` } }] } });
+    if (saiu) chaves.set(usuarioId, `${chave}#${dele.length}`);
+  }
+  return chaves;
+}
+
+/**
+ * Atividade atribuída a técnicos NOVOS nela (quem já estava não recebe de novo), o responsável primeiro. Roda depois da
+ * gravação e RELÊ a atividade: só avisa quem está nela agora (transação desfeita ou técnico retirado: nada).
  */
 export async function notificarAtribuicao(atividadeId: string, tecnicoIdsNovos: string[]) {
   if (!tecnicoIdsNovos.length) return null;
   const a = await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: SELECT_ATIVIDADE });
   if (!a || a.status === "CONCLUIDA" || a.status === "CANCELADA") return null;
   const empresaId = a.ordemServico.empresaId;
-  const naAtividade = new Set(tecnicosDaAtividade(a));
-  const usuarios = await usuariosDosTecnicos(empresaId, tecnicoIdsNovos.filter((t) => naAtividade.has(t)));
+  // `tecnicosDaAtividade` começa pelo responsável, e o envio segue a ordem
+  const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a).filter((t) => tecnicoIdsNovos.includes(t)));
+  // a data entra na chave: quem saiu da atividade e voltou a ela em outra data recebe de novo
+  const chave = `os-nova:${a.id}:${a.dataAgendada?.toISOString() ?? "sem-data"}`;
+  const deQuemVoltou = await chavesDaNovaOs(a.id, chave, usuarios);
   const msg = (q: QuemRecebe) => msgOsNova({
     atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)),
     // visita "sem horário": o aviso leva só o dia (nunca "às 12:00")
     titulo: a.titulo, quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
   });
   return enviarPush({ empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios,
-    // a data entra na chave: quem saiu da atividade e voltou a ela em outra data recebe de novo
-    chave: `os-nova:${a.id}:${a.dataAgendada?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg(q), a.ordemServico.id) });
+    chave: (usuarioId) => deQuemVoltou.get(usuarioId) ?? chave, mensagem: (q) => paraQuem(q, msg(q), a.ordemServico.id) });
 }
 
 /**

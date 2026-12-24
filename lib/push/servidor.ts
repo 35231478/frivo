@@ -36,7 +36,7 @@ export interface PedidoPush {
   alcance: AlcancePush;
   usuarios: string[];
   /** Identifica o evento (ex.: "os-nova:<atividade>"): a mesma chave não vai duas vezes para a mesma pessoa */
-  chave: string;
+  chave: string | ((usuarioId: string) => string);
   /** A mensagem; pode depender de quem recebe (o técnico abre o app na atividade DELE, o escritório abre a OS) */
   mensagem: MensagemPush | ((q: QuemRecebe, usuarioId: string) => MensagemPush);
   /**
@@ -90,19 +90,22 @@ export async function quemSao(empresaId: string, usuarioIds: string[]): Promise<
     const e = u.email.trim().toLowerCase();
     return u.role === "TECNICO" && comFicha.has(e) && !tecnicoDe.has(e);
   };
-  return new Map(usuarios.filter((u) => !exColaborador(u)).map((u) => {
+  // Na ordem pedida: quem chama põe o principal primeiro (o responsável da visita)
+  const naOrdem = usuarios.filter((u) => !exColaborador(u)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  return new Map(naOrdem.map((u) => {
     const permissoes = permissoesDoUsuario(u);
     const tecnicoId = tecnicoDe.get(u.email.trim().toLowerCase()) ?? null;
     return [u.id, { permissoes, role: u.role, restrito: emModoTecnico({ role: u.role, permissoes, tecnicoId }), temTecnico: !!tecnicoId }];
   }));
 }
 
-/** O usuário de cada técnico (mesmo e-mail, os dois ativos, da empresa): o ex-colaborador não tem. */
+/** O usuário de cada técnico (mesmo e-mail, os dois ativos, da empresa), na ordem pedida: o ex-colaborador não tem. */
 export async function usuarioDeCadaTecnico(empresaId: string, tecnicoIds: string[]): Promise<Map<string, string>> {
   const ids = [...new Set(tecnicoIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const tecnicos = (await prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, email: true } }))
-    .map((t) => ({ id: t.id, email: (t.email ?? "").trim().toLowerCase() })).filter((t) => t.email);
+    .map((t) => ({ id: t.id, email: (t.email ?? "").trim().toLowerCase() })).filter((t) => t.email)
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   if (!tecnicos.length) return new Map();
   const usuarios = await prisma.usuario.findMany({
     where: { empresaId, ativo: true, OR: tecnicos.map((t) => ({ email: { equals: t.email, mode: "insensitive" as const } })) },
@@ -262,9 +265,10 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
       if (pedido.alcance === "escritorio" && !(await registroNoEscopo(usuarioId, q, pedido))) { r.pulados++; continue; }
       const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(semCliente && q.restrito ? { ...q, semCliente } : q, usuarioId) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
+      const chave = typeof pedido.chave === "function" ? pedido.chave(usuarioId) : pedido.chave;
       let envioId: string;
       try {
-        envioId = await registrarAviso({ empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: pedido.chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url }, msg.corpo);
+        envioId = await registrarAviso({ empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url }, msg.corpo);
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") { r.pulados++; continue; }
         throw e;

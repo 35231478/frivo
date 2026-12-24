@@ -52,6 +52,13 @@ describe("o leitor", () => {
   const ler = (corpo: string) => consultasSemEmpresa("app/api/x/route.ts", `import { prisma } from "@/lib/prisma";\n${corpo}`).map((c) => `${c.tabela}.${c.operacao}`);
   const rota = (corpo: string) => ler(`export async function GET(req: Request, { params }: any) { const session = await auth(); const { id } = await params; ${corpo} }`);
 
+  it("na leitura por partes, vale o filtro passado a ela", () => {
+    expect(rota("return lerPorPartes({ where: { id } }, (a) => prisma.cliente.findFirst(a), 2);")).toEqual(["cliente.findFirst"]);
+    expect(rota("return lerPorPartes({ where: { id }, select: { empresaId: true } }, (a) => prisma.cliente.findFirst(a));")).toEqual(["cliente.findFirst"]);
+    expect(rota("return lerPorPartes({ where: { id, empresaId } }, (a) => prisma.cliente.findFirst(a), 2);")).toEqual([]);
+    expect(rota("return outra({ where: { id, empresaId } }, (a) => prisma.cliente.findFirst(a));")).toEqual(["cliente.findFirst"]);
+  });
+
   it("acusa a rota nova que esqueceu a empresa", () => {
     expect(rota("return prisma.cliente.findUnique({ where: { id } });")).toEqual(["cliente.findUnique"]);
     expect(rota("return prisma.ordemServico.findMany({ where: { ativo: true } });")).toEqual(["ordemServico.findMany"]);

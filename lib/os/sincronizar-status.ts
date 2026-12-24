@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
@@ -28,25 +30,30 @@ import { semDerrubarOcorrencias, sincronizarOcorrenciasDaOs as sincronizarOcorre
  */
 export async function sincronizarStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
   const status = await recalcularStatusOs(osId, empresaId, usuarioId);
-  // Relatório único (b): o relatório da OS nasce na primeira atividade concluída, sem esperar a OS (idempotente)
-  if (status !== null && status !== "CANCELADA") await gerarRelatoriosDaOs(osId, empresaId).catch((e) => console.error("Falha ao abrir o relatório da OS", e));
-  if (status !== null) await semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null));
-  // R5: o "Precisa de orçamento" que o técnico marcou no app abre a pendência (em qualquer OS, concluída ou não)
-  if (status !== null) await semDerrubarPendencia(() => pendenciaPedidaPeloTecnico(osId, empresaId));
-  // A34: a situação de cada equipamento nas visitas concluídas e o impedimento abrem, acrescentam ou fecham a Ocorrência
-  if (status !== null) await semDerrubarOcorrencias("OS", () => sincronizarOcorrenciasA34(osId, empresaId, usuarioId ?? null));
+  if (status === null) return status;
+  // Os quatro só dependem do status gravado acima e não um do outro (cada um com a trava dele): correm juntos. Em fila eram
+  // perto de 30 idas ao banco em toda mudança da OS e em toda abertura dela
+  await Promise.all([
+    // Relatório único (b): o relatório da OS nasce na primeira atividade concluída, sem esperar a OS (idempotente)
+    status !== "CANCELADA" ? gerarRelatoriosDaOs(osId, empresaId).catch((e) => console.error("Falha ao abrir o relatório da OS", e)) : null,
+    semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null)),
+    // R5: o "Precisa de orçamento" que o técnico marcou no app abre a pendência (em qualquer OS, concluída ou não)
+    semDerrubarPendencia(() => pendenciaPedidaPeloTecnico(osId, empresaId)),
+    // A34: a situação de cada equipamento nas visitas concluídas e o impedimento abrem, acrescentam ou fecham a Ocorrência
+    semDerrubarOcorrencias("OS", () => sincronizarOcorrenciasA34(osId, empresaId, usuarioId ?? null)),
+  ]);
   return status;
 }
 
 async function recalcularStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
-  const os = await prisma.ordemServico.findFirst({
+  const os = await lerPorPartes({
     where: { id: osId, empresaId },
     select: {
       id: true, status: true, statusManual: true, previsaoConclusao: true, dataInicio: true, dataConclusao: true, criadoPorId: true,
       atividades: { select: { status: true, dataAgendada: true } },
       medicaoItens: { select: { medicao: { select: { status: true } } } },
     },
-  });
+  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a), 1);
   if (!os) return null;
   if (os.statusManual || os.status === "CANCELADA") return os.status;
 

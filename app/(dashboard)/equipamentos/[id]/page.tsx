@@ -26,18 +26,17 @@ export default async function EquipamentoPerfilPage({
   const session = await exigirModuloNaPagina("equipamentos");
   const empresaId = session.user.empresaId;
 
-  const equipamento = await prisma.equipamento.findFirst({
+  // O cadastro, os formulários e a linha do tempo só dependem do id do endereço: saem juntos
+  const [equipamento, respostas, linhaDoTempo] = await Promise.all([prisma.equipamento.findFirst({
     where: { id, empresaId },
     include: {
       tipoEquipamento: { select: { id: true, nome: true, chaveEnum: true } },
       unidade: { include: { cliente: { select: { id: true, nome: true, nomeFantasia: true } } } },
       qrcode: { select: { id: true, codigo: true, ativo: true } },
     },
-  });
-  if (!equipamento) notFound();
-
+  }),
   // Histórico de formulários respondidos (por equipamento), agrupado por preenchimento (atividade + formulário)
-  const respostas = await prisma.respostaFormularioEquipamento.findMany({
+  prisma.respostaFormularioEquipamento.findMany({
     where: { equipamentoId: id, empresaId },
     orderBy: { respondidoEm: "desc" },
     select: {
@@ -57,7 +56,11 @@ export default async function EquipamentoPerfilPage({
         },
       },
     },
-  });
+  }),
+  // Linha do tempo de atendimentos (OS diretas + atividades com vários equipamentos)
+  carregarHistoricoEquipamento(empresaId, id, filtroOrdens(session.user)), // COM-1: escopo
+  ]);
+  if (!equipamento) notFound();
 
   // Agrupa por (atividade + formulário)
   const mapa = new Map<string, any>();
@@ -88,9 +91,6 @@ export default async function EquipamentoPerfilPage({
   const tipoNome = equipamento.tipoEquipamento?.nome
     ?? LABELS_TIPO_EQUIPAMENTO[equipamento.tipo as keyof typeof LABELS_TIPO_EQUIPAMENTO]
     ?? equipamento.tipo;
-
-  // Linha do tempo de atendimentos (OS diretas + atividades com vários equipamentos)
-  const linhaDoTempo = await carregarHistoricoEquipamento(empresaId, id, filtroOrdens(session.user)); // COM-1: escopo
 
   // Visão rápida — derivada dos atendimentos; a "próxima" é a atividade agendada mais próxima (a do plano de
   // manutenção inclusive: o PMOC gera as OS do cronograma). A previsão pela recorrência do contrato saiu (anotação do

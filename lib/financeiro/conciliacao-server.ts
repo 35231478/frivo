@@ -24,6 +24,7 @@ import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } 
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financeiro-server";
@@ -385,14 +386,18 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   ]);
   const linhas = itens.map(linhaDaTela);
   const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
-  const candidatos = linhas.length
-    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
-    : [];
-  const pessoas = linhas.length ? await pessoasDoBanco(empresaId, db) : [];
+  // Os candidatos, a base das sugestões e as pessoas não dependem um do outro: saem juntos
+  const [candidatos, base, pessoas] = linhas.length
+    ? await Promise.all([
+      candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de),
+      baseDasSugestoes(empresaId, db),
+      pessoasDoBanco(empresaId, db),
+    ])
+    : [[], null, []];
   const pares = paresSugeridos(linhas, candidatos, preferencias, pessoas);
   const semPar = linhas.filter((l) => !pares.has(l.id));
   const [sugestoes, comJuros] = await Promise.all([
-    sugestoesDasLinhas(empresaId, semPar, db),
+    sugestoesDasLinhas(empresaId, semPar, db, base),
     debitosComJuros(empresaId, contaId, semPar, new Set([...pares.values()].map((c) => c.chave)), db, semFolha, pessoas),
   ]);
   const porMes = new Map<string, number>();
@@ -417,15 +422,11 @@ export async function automacoesDaEmpresa(empresaId: string, db: Db = prisma, es
   }));
 }
 
-/**
- * A sugestão de cada linha (Parte 7, "Sugestão"): a automação que casa ou a categoria da última conciliação da mesma
- * descrição do banco, na mesma empresa (a do lançamento ligado). Nada é gravado até Conciliar.
- */
-export async function sugestoesDasLinhas(empresaId: string, linhas: LinhaBanco[], db: Db = prisma): Promise<Record<string, SugestaoLancamento>> {
-  if (!linhas.length) return {};
+/** O que as sugestões leem do banco: as automações da empresa e as 500 últimas conciliações (não depende das linhas) */
+async function baseDasSugestoes(empresaId: string, db: Db) {
   const [automacoes, ligacoes] = await Promise.all([
     automacoesDaEmpresa(empresaId, db),
-    db.conciliacao.findMany({
+    lerPorPartes({
       where: { empresaId, desfeitaEm: null, extratoItem: { empresaId } },
       orderBy: { criadoEm: "desc" }, take: 500,
       select: {
@@ -433,8 +434,20 @@ export async function sugestoesDasLinhas(empresaId: string, linhas: LinhaBanco[]
         recebimento: { select: { contaReceber: { select: { categoriaId: true } } } },
         pagamento: { select: { contaPagar: { select: { categoriaId: true } } } },
       },
-    }),
+    } satisfies Prisma.ConciliacaoFindManyArgs, (a) => db.conciliacao.findMany(a), 2),
   ]);
+  return { automacoes, ligacoes };
+}
+
+/**
+ * A sugestão de cada linha (Parte 7, "Sugestão"): a automação que casa ou a categoria da última conciliação da mesma
+ * descrição do banco, na mesma empresa (a do lançamento ligado). Nada é gravado até Conciliar.
+ */
+export async function sugestoesDasLinhas(
+  empresaId: string, linhas: LinhaBanco[], db: Db = prisma, base?: Awaited<ReturnType<typeof baseDasSugestoes>> | null,
+): Promise<Record<string, SugestaoLancamento>> {
+  if (!linhas.length) return {};
+  const { automacoes, ligacoes } = base ?? await baseDasSugestoes(empresaId, db);
   // Um histórico para cada lado: "PIX" que entra e "PIX" que sai têm a mesma descrição, e a última de um lado não
   // pode apagar a sugestão do outro
   const historico = { entradas: new Map<string, { categoriaId: string; entrada: boolean }>(), saidas: new Map<string, { categoriaId: string; entrada: boolean }>() };

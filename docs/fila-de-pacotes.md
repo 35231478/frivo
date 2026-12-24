@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AU já está tudo na master (#2234, #2235, #2286, #2291, #2319 e #2330, commit `e5517659d`). Na fila: AW, com o AV dentro. O AX recebe o que chegar depois.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX.
 
 ## Situação
 
@@ -14,10 +14,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
 | AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
-| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | dentro do PR do AW |
-| AW | 11, com os 8 do AV, e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, sobre a master |
+| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
+| AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
+| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | PR próprio |
 
-- **AV e AW:** fechados para PR novo. O que chegar agora vai para o AX, a começar pelos PRs de Listas e de Paridade com o Conta Azul.
+- **O que chegar agora:** vai para o AY, a começar pelos PRs de Paridade com o Conta Azul e pela folga de memória do build. Conserto de tela do AX também.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -138,7 +139,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Desconto a aprovar e foto que não subiu:** saem na mesma mensagem ao salvar o orçamento.
 - **Conflitos do AV:** cinco arquivos do orçamento, com o texto novo do AV e a trava do limite de desconto.
 - **Passou:** tipos do código inteiro e dos testes, e os testes que os PRs mudaram ou que chegam aos arquivos mudados pelos dois lados.
-- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os quatro consertos foram para o AX.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2341.
+- **Falta:** as telas do operacional, a conferir no AX, que contém o AW.
 - **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
 - **Supervisor de empresa nova (#2329):** vê Orçamentos para aprovar o desconto. Com isso, exporta a lista em Excel, vê as fotos da OS no orçamento e consulta orçamentos pela Frivo IA. Perfil já gravado não muda.
 - **Termos aditivos (#2331):** a pesquisa de equipamento ignora acento.
@@ -148,9 +151,35 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - link do cliente: aprovar, recusar e pedir ajuste com o desconto à espera;
   - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho; termos aditivos e apostilas, com o arquivo assinado.
 
+### AX
+
+- **PRs, na ordem:** #2332, #2338, #2340, #2336, #2335, #2337, #2333, #2334, #2339 (tempo de gravar e de abrir), #2343 (Nova OS para o responsável) e #2344 (dez conexões com o banco por instância na Vercel). Sem SQL.
+- **Contrato (#2333 com os empenhos do AW):** a ficha lê o contrato em partes, e os empenhos, os aditivos e os dados do órgão saem na mesma leva.
+- **Salvar OS (#2334 com o AV):** as conferências saem juntas, com o texto novo do AV.
+- **Conciliação (#2339 com o AW):** a linha conciliada sai na hora, e o aviso de devolução continua.
+- **Nova OS para você (#2343 com o #2334):** fica a função do #2343. A outra avisava só os técnicos adicionais.
+- **Consertos do AW já juntos** (achados na conferência das telas):
+  - a fatura ligada a um empenho não volta a Aguardando pedido ao ser aprovada;
+  - o número corrigido no empenho vai para as faturas dele sem nota;
+  - o empenho só com fatura cancelada pode ser excluído;
+  - a glosa em % aparece no quadro Execução do contrato.
+- **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
+- **Conexões com o banco (#2344):** só valem na Vercel, com o endereço do `-pooler` e sem limite já definido. O teste local não reproduz a Vercel: depois de publicar, olhar os erros de conexão.
+- **Trava de empresa:** passa a ler o filtro da leitura por partes (`lerPorPartes`). Nenhuma consulta mostrava dado de outra empresa.
+- **Passou:** tipos do projeto inteiro e os testes ligados, com PostgreSQL nos de numeração, venda, estoque, conciliação, compra, baixa, sessão e aviso de Nova OS.
+- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
+- **Olhar primeiro:**
+  - numeração: duas gravações ao mesmo tempo de OS, venda e conta, e o próximo número depois de uma importação;
+  - venda: aprovar com OS, estoque, conta a receber e comissão;
+  - conciliação: conciliar uma linha e em lote, e a recusa com o mês fechado;
+  - ficha da OS, do orçamento, do contrato e do equipamento;
+  - app do técnico: concluir a OS, com o relatório por e-mail;
+  - Nova OS com responsável e adicionais: cada pessoa recebe um aviso;
+  - contrato público: aprovar a fatura com empenho em cliente que exige pedido, e a glosa em %.
+
 ## Arquivos de SQL
 
-Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS não tem SQL.
+Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS e o AX não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -178,8 +207,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AW, com o AV dentro:** com a CI do PR verde, merge.
-2. **AX:** montar por cima do AW o que chegar agora.
-3. **Conserto de tela do AU ou do AW:** entra no AX, para não reiniciar a CI do AW.
-4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **AX:** abrir o PR sobre a master. Com a CI verde, merge.
+2. **AY:** montar com a Paridade, a folga de memória do build e os consertos de tela que chegarem.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

@@ -5,6 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
@@ -66,7 +68,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   if (!podeEditar && !p("contratos", "visualizar")) redirect("/sem-permissao");
   const empresaId = u.empresaId;
 
-  const contrato = await prisma.contrato.findFirst({
+  // As relações do contrato saem juntas, em leituras menores (lib/ler-por-partes)
+  const contrato = await lerPorPartes({
     where: { id, empresaId },
     include: {
       ...INCLUIR_CONTRATO,
@@ -76,7 +79,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
     },
-  });
+  } satisfies Prisma.ContratoFindFirstArgs, (a) => prisma.contrato.findFirst(a));
   if (!contrato) notFound();
 
   const veEquipamentos = p("equipamentos", "visualizar");
@@ -84,11 +87,16 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const unidadeIds = contrato.unidades.map((x) => x.unidadeId);
   // Item 5: as OS do contrato (Acompanhamento e OS do contrato) só para quem vê OS, com o "Ver só os próprios" dele
   const veOs = p("ordens", "visualizar");
-  const [licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os] = await Promise.all([
+  // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor"
+  const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
+  const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
+  const [
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos,
+  ] = await Promise.all([
     licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
-    veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
+    lerCobrancas,
     veFinanceiro ? vencimentosDosContratos(empresaId, [contrato.id]) : Promise.resolve(null),
     contrato.artItens.length ? configArt(empresaId) : Promise.resolve(null),
     unidadeIds.length
@@ -102,6 +110,20 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         })
       : Promise.resolve([]),
     veOs ? osDoContrato(empresaId, contrato.id, filtroOrdens(u)) : Promise.resolve(null),
+    podeTrocarVendedor ? prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [],
+    // Proposta 5.4: os dias de aviso da empresa (pílula e faixa) e, para quem pode editar, o Renovar já com o reajuste
+    diasAvisoContratoDaEmpresa(empresaId),
+    podeEditar ? reajusteDesfazivel(empresaId, contrato.id) : null,
+    podeEditar && contrato.status === "ATIVO" ? proximaParcelaPrevista(prisma, contrato) : null,
+    // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
+    contrato.categoriaFinanceira ? null : categoriaPadraoDoContrato(empresaId),
+    // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
+    lerCobrancas.then((c) => (c ? execucaoParaVer(empresaId, contrato, c.porAno) : null)),
+    acrescimosParaVer(empresaId, contrato),
+    valorTotalDoContrato(prisma, contrato),
+    empenhosParaVer(empresaId, contrato),
+    contratoPublico(empresaId, contrato.id, contrato.cliente),
+    aditivosParaVer(empresaId, contrato),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -127,34 +149,19 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     };
   }
 
-  // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor"
-  const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
-  const pessoas = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
   const vendedor = (contrato.vendedor || podeTrocarVendedor) ? (
     <VendedorTravado semRotulo url={`/api/contratos/${contrato.id}/vendedor`} vendedor={contrato.vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
   ) : null;
 
-  // Proposta 5.4: os dias de aviso da empresa (pílula e faixa) e, para quem pode editar, o Renovar já com o reajuste
-  const diasAviso = await diasAvisoContratoDaEmpresa(empresaId);
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
-  const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
-
-  const proximaParcela = podeEditar && contrato.status === "ATIVO" ? await proximaParcelaPrevista(prisma, contrato) : null;
-
-  // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
-  const execucao = cobrancas ? await execucaoParaVer(empresaId, contrato, cobrancas.porAno) : null;
-  const empenhos = await empenhosParaVer(empresaId, contrato);
 
   // Contrato público: o número e o processo no órgão, o fiscal e o gestor
-  const orgao = await contratoPublico(empresaId, contrato.id, contrato.cliente) ? {
+  const orgao = publico ? {
     numero: contrato.numeroOrgao, processo: contrato.processoOrgao, valorGlobal: contrato.valorGlobal == null ? null : Number(contrato.valorGlobal), limite: contrato.limiteAcrescimo == null ? null : Number(contrato.limiteAcrescimo),
     fiscal: nomeComMatricula(contrato.fiscal), gestor: nomeComMatricula(contrato.gestor),
     dataBase: contrato.reajusteDataBase?.toISOString() ?? null, diasDoAteste: contrato.vencimentoDoAteste ? diasDoAteste(contrato.diasAposVencimento) : null,
   } : null;
 
-  // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
-  const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
-  const valorTotal = await valorTotalDoContrato(prisma, contrato);
   const num = (v: unknown) => (v == null ? null : Number(v));
   // O preparo do reajuste (Decimal) só serve à conta da renovação, no servidor
   const { reajustesPreparo: _preparo, valorGlobal: _global, limiteAcrescimo: _limite, ...paraVer } = contrato;
@@ -178,12 +185,12 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} empenhos={empenhos} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
-      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={await acrescimosParaVer(empresaId, contrato)}
+      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={acrescimos}
       os={os} orgao={orgao}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
-      aditivos={await aditivosParaVer(empresaId, contrato)}
+      aditivos={aditivos}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );

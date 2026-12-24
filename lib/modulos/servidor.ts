@@ -22,10 +22,13 @@ const VIDA_MS = 10_000;
 
 const cache = new Map<string, { em: number; desligados: Set<string> }>();
 
+/** A leitura que está correndo agora: quem perguntar no meio espera por ela, em vez de ler de novo (a ficha pergunta por vários ao mesmo tempo). */
+const lendo = new Map<string, Promise<ModulosDesligados>>();
+
 /** Esquece o que foi lido de uma empresa (ou de todas) — chamado ao ligar/desligar. */
 export function esquecerModulos(empresaId?: string) {
-  if (empresaId) cache.delete(empresaId);
-  else cache.clear();
+  if (empresaId) { cache.delete(empresaId); lendo.delete(empresaId); }
+  else { cache.clear(); lendo.clear(); }
 }
 
 /**
@@ -37,7 +40,14 @@ export async function modulosDesligados(empresaId: string): Promise<ModulosDesli
   const agora = Date.now();
   const guardado = cache.get(empresaId);
   if (guardado && agora - guardado.em < VIDA_MS) return guardado.desligados;
+  const correndo = lendo.get(empresaId);
+  if (correndo) return correndo;
+  const leitura = lerDesligados(empresaId, agora);
+  lendo.set(empresaId, leitura);
+  try { return await leitura; } finally { if (lendo.get(empresaId) === leitura) lendo.delete(empresaId); }
+}
 
+async function lerDesligados(empresaId: string, agora: number): Promise<ModulosDesligados> {
   try {
     // As desligadas e, dos de padrão desligado, as linhas que os ligaram
     const [linhas, plano] = await Promise.all([

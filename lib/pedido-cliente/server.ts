@@ -521,6 +521,7 @@ export async function situacaoDaFaturaAprovada(medicaoId: string, db: Prisma.Tra
   const m = await db.medicao.findUnique({
     where: { id: medicaoId },
     select: {
+      empenhoId: true,
       cliente: { select: { exigePcAntesNf: true } },
       itens: { select: { ordemServico: { select: { ...SELECT_PEDIDO_OS, pedidoCliente: { select: { numero: true } } } }, orcamento: { select: { ...SELECT_PEDIDO_ORCAMENTO, pedidoCliente: { select: { numero: true } } } } } },
     },
@@ -529,7 +530,7 @@ export async function situacaoDaFaturaAprovada(medicaoId: string, db: Prisma.Tra
   const linhas = m.itens.filter((i) => i.ordemServico || i.orcamento);
   const esperando = linhas.length
     ? linhas.some((i) => (i.ordemServico && aguardandoPedido(situacaoDaOs(i.ordemServico))) || (i.orcamento && aguardandoPedido(situacaoDoOrcamento(i.orcamento))))
-    : m.cliente.exigePcAntesNf;
+    : m.cliente.exigePcAntesNf && !m.empenhoId; // contrato público: o empenho já escolhido na fatura é o pedido
   const numeros = [...new Set(linhas.map((i) => i.ordemServico?.pedidoCliente?.numero ?? i.orcamento?.pedidoCliente?.numero).filter(Boolean))] as string[];
   return { status: esperando ? "AGUARDANDO_PC" : "PC_RECEBIDO", pcNumero: esperando ? null : numeros.join(", ") || null };
 }

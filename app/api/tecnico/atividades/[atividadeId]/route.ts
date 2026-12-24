@@ -64,14 +64,22 @@ export async function GET(req: NextRequest, { params }: Params) {
   // No retrato, ela é lida ANTES dos dados: uma gravação no meio só faz o app baixar de novo
   const marca = await marcaDaAtividade(empresaId, atividadeId, filtroEscopo(escopo));
   if (marca && new URL(req.url).searchParams.get("marca")) return NextResponse.json({ marca }, { headers: { "Cache-Control": "private, no-store" } });
-  const cartao = await cartaoDaAtividade(empresaId, atividadeId, filtroEscopo(escopo));
+  // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
+  const [cartao, config] = await Promise.all([cartaoDaAtividade(empresaId, atividadeId, filtroEscopo(escopo)), carregarConfigApp(empresaId)]);
   if (!cartao) {
     const existe = escopo.restrito && await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true } });
     return existe
       ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO, foraDoEscopo: true }, { status: 403 })
       : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
-  const execucao = await carregarExecucao(empresaId, cartao.osId, atividadeId);
+  const { role } = guard.session.user, permissoes = comMarcaDoCampo(guard.session.user.permissoes as Permissoes);
+  const [execucao, aceite, avisos] = await Promise.all([
+    carregarExecucao(empresaId, cartao.osId, atividadeId),
+    // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
+    podeColherAceite(permissoes, role) ? aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null,
+    // O que já foi avisado ao cliente hoje ("A caminho" / "Cheguei")
+    avisosDeHoje(atividadeId),
+  ]);
   if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   const { clienteId, unidadeId } = execucao.os;
   // OS cancelada no escritório: o app mostra a atividade como cancelada (só leitura) e sem nada que fale com o cliente
@@ -82,25 +90,22 @@ export async function GET(req: NextRequest, { params }: Params) {
     // app-07: criadoEm ordena as sugestões de Sala e Setor (os usados por último primeiro)
     select: { ...SELECT_EQUIP_EXECUCAO, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
   });
-  // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
-  const config = await carregarConfigApp(empresaId);
   // P-05: a permissão do perfil decide quem pode (Equipamentos › Criar e Editar); a empresa decide se o app oferece
   // Assinatura do Frivo em atraso: a OS em andamento continua com as permissões do perfil (lib/permissoes)
-  const { role } = guard.session.user, permissoes = comMarcaDoCampo(guard.session.user.permissoes as Permissoes);
   const permEquip = permissaoEquipamento(permissoes, role);
   // Cadastro em campo (se a empresa permite e o perfil cria equipamento): unidade, tipos que já existem e sugestões de local
   const cadastro = await cadastroParaRetrato(empresaId, cadastroEmCampo(config, permEquip.criar), { clienteId, unidadeId }, daUnidade);
-  // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
-  // e o que já foi registrado hoje (o WhatsApp do cliente não sai para o app: app de campo, item 2)
-  const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
-  // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
-  const aceite = podeColherAceite(permissoes, role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];
   // D10: de cada tipo, o modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou) —
   // o mesmo que a execução e o escritório usam
-  const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
+  const [atividadeModelo, avisoCliente] = await Promise.all([
+    tipoIds.length ? prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null,
+    // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem (o WhatsApp
+    // do cliente não sai para o app: app de campo, item 2)
+    osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId),
+  ]);
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
   // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
@@ -120,12 +125,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     (checklistsPorTipo[tipoEquipamentoId] ??= []).push({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: valorMin?.toNumber() ?? null, valorMax: valorMax?.toNumber() ?? null });
   // O nome da unidade do cliente vem junto de cada equipamento: sem "Exibir dados do cliente", sai também
   const semUnidade = <T extends { unidade: string | null }>(e: T): T => (config.exibirDadosCliente ? e : { ...e, unidade: null });
-  // "O que levar": os materiais previstos desta OS (opção da empresa desligada = nada sai)
-  const [comMateriais] = await comMateriaisPrevistos(empresaId, [cartao], config.oQueLevar);
   // Materiais usados em campo nesta atividade (sem valores; "meu" = lançado por quem está com o aparelho)
   // Atividade esquecida em andamento (limite, jornada, última gravação) e o WhatsApp do topo da OS (1 toque)
   // D5: o separado desta OS por produto (o app soma ao saldo do catálogo para avisar "vai ficar negativo")
-  const [materiais, andamento, whatsapp, comentarios, separado, doEscritorio] = await Promise.all([
+  const [materiais, andamento, whatsapp, comentarios, separado, doEscritorio, [comMateriais]] = await Promise.all([
     materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), osCancelada ? null : whatsappDoCliente(empresaId, config, cartao.osId),
     // Comentários da OS (conversa interna com o escritório; o cliente nunca vê)
     // (a citação de outra conversa só aparece se o técnico pode ver a original)
@@ -141,9 +144,14 @@ export async function GET(req: NextRequest, { params }: Params) {
     separadoDaOsParaUso(empresaId, cartao.osId),
     // O que o escritório já separou ou usou nesta OS (o técnico não lança de novo o que já foi baixado)
     materiaisDoEscritorio(empresaId, cartao.osId),
+    // "O que levar": os materiais previstos desta OS (opção da empresa desligada = nada sai)
+    comMateriaisPrevistos(empresaId, [cartao], config.oQueLevar),
   ]);
-  // Velocidade (g2-73): as quatro leituras abaixo não dependem umas das outras e saem juntas
-  const [naoConcluida, autoria, meusCadastros, desvincular] = await Promise.all([
+  // Item 12 (A30+A31): as fotos da unidade externa (só os endereços da rota do app) dos equipamentos da OS e da unidade
+  // A24/A30: e os dados da externa sugeridos em campo, ainda a conferir (a empresa no "só sugere"): o app mostra à parte
+  const idsExterna = [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)];
+  // Velocidade (g2-73): as leituras abaixo não dependem umas das outras e saem juntas
+  const [naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas] = await Promise.all([
     // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
     naoConcluidaParaRetrato(atividadeId),
     // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
@@ -154,11 +162,6 @@ export async function GET(req: NextRequest, { params }: Params) {
     config.desvincularEquipamento
       ? desvinculoParaRetrato(empresaId, cartao.osId, atividadeId, guard.session.user.id, escopo.tecnicoId)
       : null,
-  ]);
-  // Item 12 (A30+A31): as fotos da unidade externa (só os endereços da rota do app) dos equipamentos da OS e da unidade
-  // A24/A30: e os dados da externa sugeridos em campo, ainda a conferir (a empresa no "só sugere"): o app mostra à parte
-  const idsExterna = [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)];
-  const [fotosExterna, sugeridas] = await Promise.all([
     fotosExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
     sugestoesExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
   ]);

@@ -129,42 +129,50 @@ export async function POST(req: NextRequest) {
   // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo (no app do colaborador é opcional)
   if (!body?.execucao?.tipoOsId) return erroNoCampo("tipoOsId", MSG_SEM_TIPO_OS);
 
-  // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
-  const prep = await prepararExecucao(empresaId, body?.execucao);
+  // As conferências só leem (nada é gravado antes de todas passarem): as que dependem só do corpo saem juntas; as do
+  // cliente, assim que se sabe qual é ele. As recusas seguem na ordem de sempre
+  const marcadorIds = [...new Set(parsed.data.marcadorIds ?? [])];
+  const [prep, outrasLidas, marcadoresOk, contrato, { escolha, clienteId, cliente, inativo, erroLocal, equips }] = await Promise.all([
+    // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
+    prepararExecucao(empresaId, body?.execucao),
+    // As outras atividades: a mesma conferência da primeira (quem executa, competência, data e veículo), da mesma empresa
+    Promise.all((parsed.data.outrasAtividades ?? []).map((corpo) => prepararExecucao(empresaId, corpo))),
+    marcadorIds.length ? prisma.osMarcador.count({ where: { empresaId, id: { in: marcadorIds }, ativo: true } }).then((n) => n === marcadorIds.length) : true,
+    contratoDaOs(empresaId, parsed.data.contratoId),
+    (async () => {
+      // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
+      // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
+      const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");
+      const clienteId = escolha.ok ? escolha.paraConferir ?? "" : "";
+      if (!escolha.ok) return { escolha, clienteId, cliente: null, inativo: null, erroLocal: null, equips: null };
+      const [cliente, inativo, erroLocal, equips] = await Promise.all([
+        // Cliente/endereço/contrato da mesma empresa
+        clienteId ? prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } }) : null,
+        // Do contrato em vigor ou do retorno já marcado, a OS sai mesmo com o cliente inativo: o que existe segue até o fim
+        parsed.data.contratoId || parsed.data.retornoId ? null : erroClienteInativo(empresaId, clienteId),
+        // SEG-07: o local é do cliente da OS (e da empresa)
+        erroDoLocalDaOs(empresaId, clienteId, parsed.data.unidadeId),
+        // Equipamentos atendidos (opcional): só do cliente da OS e ativos
+        parsed.data.equipamentoIds?.length ? equipamentosDoCliente(empresaId, clienteId, parsed.data.equipamentoIds) : null,
+      ]);
+      return { escolha, clienteId, cliente, inativo, erroLocal, equips };
+    })(),
+  ]);
   if ("erro" in prep) return erroNoCampo("execucao", prep.erro);
-  // As outras atividades: a mesma conferência da primeira (quem executa, competência, data e veículo), da mesma empresa
   const outras: ExecucaoPreparada[] = [];
-  for (const [i, corpo] of (parsed.data.outrasAtividades ?? []).entries()) {
-    const p = await prepararExecucao(empresaId, corpo);
+  for (const [i, p] of outrasLidas.entries()) {
     if ("erro" in p) return NextResponse.json({ erro: `Atividade ${i + 2}: ${p.erro}` }, { status: 400 });
     outras.push(p.execucao);
   }
-  const marcadorIds = [...new Set(parsed.data.marcadorIds ?? [])];
-  if (marcadorIds.length && (await prisma.osMarcador.count({ where: { empresaId, id: { in: marcadorIds }, ativo: true } })) !== marcadorIds.length)
-    return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
-  // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
-  // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
-  const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");
+  if (!marcadoresOk) return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
   if (!escolha.ok) return escolha.resposta;
-  parsed.data.clienteId = escolha.paraConferir ?? "";
-  // Cliente/endereço/contrato da mesma empresa
-  if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
-    return erroNoCampo("clienteId", "Cliente inválido. Escolha outro.");
-  // Do contrato em vigor ou do retorno já marcado, a OS sai mesmo com o cliente inativo: o que existe segue até o fim
-  const inativo = parsed.data.contratoId || parsed.data.retornoId ? null : await erroClienteInativo(empresaId, parsed.data.clienteId);
+  parsed.data.clienteId = clienteId;
+  if (clienteId && !cliente) return erroNoCampo("clienteId", "Cliente inválido. Escolha outro.");
   if (inativo) return erroNoCampo("clienteId", inativo);
-  // SEG-07: o local é do cliente da OS (e da empresa)
-  const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
   if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
-  const contrato = await contratoDaOs(empresaId, parsed.data.contratoId);
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
-  // Equipamentos atendidos (opcional): só do cliente da OS e ativos
-  let equipamentoIds: string[] = [];
-  if (parsed.data.equipamentoIds?.length) {
-    const r = await equipamentosDoCliente(empresaId, parsed.data.clienteId, parsed.data.equipamentoIds);
-    if (r.erro) return NextResponse.json({ erro: r.erro }, { status: 400 });
-    equipamentoIds = r.validos;
-  }
+  if (equips?.erro) return NextResponse.json({ erro: equips.erro }, { status: 400 });
+  const equipamentoIds: string[] = equips?.validos ?? [];
 
   // Retorno programado: a OS nasceu do "Cliente confirmou" (o retorno fica Confirmado e ligado a ela). Sem a permissão
   // ou com o módulo desligado, a OS é criada e o retorno fica como estava
@@ -226,8 +234,9 @@ export async function POST(req: NextRequest) {
    });
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
    if (chamadoAbertoEm) await fixarLimitesDaOs(tx, criada.id);
-   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
-   for (const o of outras) await criarPrimeiraAtividade(tx, empresaId, criada.id, o);
+   const osComTipo = !!prep.execucao.tipoOsId;
+   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao, { osComTipo });
+   for (const o of outras) await criarPrimeiraAtividade(tx, empresaId, criada.id, o, { osComTipo });
    if (marcadorIds.length) await tx.osMarcadorVinculo.createMany({ data: marcadorIds.map((marcadorId) => ({ ordemServicoId: criada.id, marcadorId, empresaId })) });
    if (equipamentoIds.length) await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId, equipamentoId })) });
    await tx.osHistorico.create({
