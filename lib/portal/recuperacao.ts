@@ -5,6 +5,7 @@ import { enviarEmail } from "@/lib/email";
 import { temModulo } from "@/lib/modulos/servidor";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
 
 /**
@@ -117,12 +118,15 @@ export async function definirSenhaPortal(token: string, senha: string) {
   const v = await verificarTokenPortal(token);
   // Internet ruim: a senha foi gravada e só a resposta se perdeu. O segundo toque, com a MESMA senha, confirma
   if (!v.ok) return v.erro === "usado" && (await senhaJaDefinida(token, senha)) ? { ok: true as const } : v;
+  const antes = await prisma.contatoCliente.findUnique({ where: { id: v.contato.id }, select: { empresaId: true, clienteId: true, trocarSenha: true } });
   await prisma.contatoCliente.update({
     where: { id: v.contato.id },
     // A senha agora é do próprio contato: a troca obrigatória (se havia) está feita
     data: { senha: await bcrypt.hash(senha, 12), senhaProvisoria: null, trocarSenha: false },
   });
   await limparTentativas("PORTAL_LOGIN", { email: v.contato.email });
+  // A primeira senha própria é o convite aceito (#607, item e); quem só esqueceu a senha não deixa linha
+  if (antes?.trocarSenha) await registrarNoAcesso({ empresaId: antes.empresaId, clienteId: antes.clienteId, contato: v.contato }, { contatoId: v.contato.id, nome: v.contato.nome }, [{ acao: "CRIOU_SENHA" }]);
   return v;
 }
 

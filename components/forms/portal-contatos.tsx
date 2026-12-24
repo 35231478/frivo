@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { cn, formatarData } from "@/lib/utils";
 import { PortalAcessoContato, type AcessoChange } from "@/components/forms/portal-acesso-contato";
+import { PortalHistorico } from "@/components/forms/portal-historico";
 import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
 import { Loader2, UserCircle, Mail, Headset, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -140,6 +141,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
         Ao liberar, o convite segue por e-mail. A senha provisória aparece uma vez.
       </p>
       {acessos && <LimiteDeAcessos clienteId={clienteId} acessos={acessos} onSalvo={() => setRecarga((r) => ({ ...r, limite: r.limite + 1 }))} />}
+      {acessos && <PortalHistorico clienteId={clienteId} versao={recarga.limite} />}
       {acessos && <Autogestao clienteId={clienteId} ligada={acessos.autogestao === true} onSalvo={(v) => setAcessos((a) => (a ? { ...a, autogestao: v } : a))} />}
       {contatos.map((c) => {
         const temAcesso = !!c.temAcesso;

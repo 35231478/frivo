@@ -127,4 +127,20 @@ describe("Cliente › Portal: papel, locais e limite", () => {
     // a lista relê os contatos (o papel do Carlos mudou)
     expect(pedidos.filter((p) => p.url === "/api/clientes/cli1/contatos").length).toBe(2);
   });
+
+  it("o histórico do acesso abre no toque, com quem fez e quando, e busca as linhas mais antigas", async () => {
+    const H = "/api/clientes/cli1/portal-acessos/historico";
+    const ev = (id: string, texto: string, quem: string) => ({ id, em: "2026-12-10T17:30:00.000Z", contato: "Rui", texto, detalhe: null, quem });
+    respostas[`GET ${H}`] = { status: 200, corpo: { eventos: [ev("e2", "Acesso inativado", "por Carlos, pelo portal")], mais: true } };
+    respostas[`GET ${H}?antes=e2`] = { status: 200, corpo: { eventos: [ev("e1", "Acesso liberado", "por Marina")], mais: false } };
+    await montar();
+    expect(pedidos.some((p) => p.url === H)).toBe(false);
+    await clicar($("[data-historico-acesso] summary"));
+    expect([...caixa.querySelectorAll("[data-evento-acesso]")].map((e) => texto(e))).toEqual(["Acesso inativado · Rui10/12/2026, 14:30 · por Carlos, pelo portal"]);
+    // a ficha em consulta desliga os botões da aba (fieldset): o histórico é leitura e não usa nenhum
+    expect($("[data-historico-acesso]")!.querySelector("button")).toBeNull();
+    await clicar($("[data-historico-mais]"));
+    expect(caixa.querySelectorAll("[data-evento-acesso]")).toHaveLength(2);
+    expect($("[data-historico-mais]")).toBeNull();
+  });
 });
