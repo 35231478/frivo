@@ -132,6 +132,11 @@ export interface CadastroPadraoProps {
    * "Ações ▾" na linha (Editar, Excluir e Inativar) e o formulário em tela cheia, com um cartão por grupo de campos.
    */
   padraoCa?: boolean;
+  /**
+   * A lista em cartões agrupados, no computador e no celular, no lugar da tabela (ex.: Usuários por perfil). `ordem` é a
+   * coluna que o servidor usa para os grupos virem inteiros de página em página; `conteudo` é o miolo do cartão.
+   */
+  cartoesEmGrupos?: { ordem: string; grupo: (item: Item) => { id: string; titulo: string; cor?: string; /** Depois dos outros */ porUltimo?: boolean }; conteudo: (item: Item, editar: (() => void) | null) => ReactNode };
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -200,7 +205,7 @@ function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ati
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<string, number> }
 const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const base = CADASTROS[entidade];
   const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
@@ -273,7 +278,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const consulta = new URLSearchParams({ ...(def.faixas ? { ativo: "todos", aba } : { ativo: FILTRO_ABA[aba] }), pagina: String(pagina), por: String(porPagina) });
   if (qUrl.trim()) consulta.set("q", qUrl.trim());
   for (const fl of def.filtros ?? []) { const v = filtroFixo?.[fl.param] ?? sp.get(fl.param); if (v) consulta.set(fl.param, v); }
-  if (ordem.campo) { consulta.set("ordem", ordem.campo); consulta.set("dir", ordem.dir); }
+  if (cartoesEmGrupos) consulta.set("ordem", cartoesEmGrupos.ordem);
+  else if (ordem.campo) { consulta.set("ordem", ordem.campo); consulta.set("dir", ordem.dir); }
   const chaveConsulta = consulta.toString();
 
   const pedido = useRef(0);
@@ -634,6 +640,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
+            {cartoesEmGrupos ? <CartoesEmGrupos itens={itens} def={cartoesEmGrupos} editar={podeCad("editar") ? setEditando : null} acoes={(i) => acoes(i, true)} /> : (<>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3")} data-cartoes>
@@ -711,6 +718,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 },
               }))}
             />
+            </>)}
             <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
           </div>
         )}
@@ -764,6 +772,35 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       )}
       {def.massa && !contaAzul && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
     </ComSelecao>
+  );
+}
+
+/** Os cartões agrupados (`cartoesEmGrupos`): o título do grupo com o total da página e um cartão por registro */
+function CartoesEmGrupos({ itens, def, editar, acoes }: { itens: Item[]; def: NonNullable<CadastroPadraoProps["cartoesEmGrupos"]>; editar: ((i: Item) => void) | null; acoes: (i: Item) => ReactNode }) {
+  const grupos = new Map<string, { titulo: string; cor?: string; porUltimo?: boolean; itens: Item[] }>();
+  for (const i of itens) {
+    const { id, ...g } = def.grupo(i);
+    grupos.set(id, { ...g, itens: [...(grupos.get(id)?.itens ?? []), i] });
+  }
+  return (
+    <div className="space-y-6" data-cartoes>
+      {[...grupos].sort(([, a], [, b]) => Number(!!a.porUltimo) - Number(!!b.porUltimo)).map(([id, g]) => (
+        <section key={id} data-grupo-cartoes={id}>
+          <h3 className="flex items-center gap-2 mb-2 text-sm font-semibold text-ink">
+            {g.cor && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.cor }} aria-hidden />}
+            {g.titulo} <span className="font-normal text-ink-muted tabular-nums">{g.itens.length}</span>
+          </h3>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-3">
+            {g.itens.map((i) => (
+              <li key={i.id} data-cartao={i.id} className={cn("relative border border-surface-border rounded-lg bg-white p-4", !i.ativo && "text-ink-muted")}>
+                {def.conteudo(i, editar && (() => editar(i)))}
+                <div className="absolute top-2.5 right-2">{acoes(i)}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
