@@ -30,7 +30,8 @@ dados fictícios.
 
 ## Conferido, e está certo
 
-- O clique em Salvar com a data errada no campo não se perde: a mensagem só aparece depois que o botão do mouse solta.
+- A mensagem empurra a tela só depois que o botão do mouse solta, para o clique não errar o alvo. Conferido clicando na
+  aba Anexo, logo abaixo do campo. O Salvar com data errada segue segurado, como na 32ª volta: nada é gravado.
 - Quando o formulário também acusa o campo, aparece uma mensagem só.
 - 25 telas com formulário, em 1440 e em 390, com data impossível em cada campo e Salvar vazio: nenhuma mensagem cobre
   rótulo ou campo, e nenhuma tela ficou mais larga que o aparelho.
