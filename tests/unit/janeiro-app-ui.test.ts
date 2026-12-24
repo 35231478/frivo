@@ -168,7 +168,7 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     expect(p.match(/underline underline-offset-2 py-2 min-h-\[44px\] px-2/g)?.length).toBe(3); // + "Voltar sem corrigir" (D13)
     const a = ler("components/tecnico/app-tecnico.tsx");
     expect(a).toContain('if (!travadoPorteiro || !motor || adiantou.current) return;');
-    expect(a).toContain('void baixarMeuDia(motor, () => chaveDiaBR(new Date()))');
+    expect(a).toContain('void baixarMeuDia(motor, () => chaveDiaBR(agoraAcertado()))');
   });
   it("despesa: o que falta aparece embaixo do 'Lançar'; card de comissões abre a seção", () => {
     // REEMBOLSO: com a foto opcional pela política, "não pronta" pode não ter falta a listar (sem parágrafo vazio)
