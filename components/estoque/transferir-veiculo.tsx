@@ -11,11 +11,12 @@ import { FormField } from "@/components/ui/form-field";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { textoSaldoNoLocal } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 export type Sentido = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
-export interface ProdutoTransferencia { id: string; nome: string; codigo: number | null; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null }
+export interface ProdutoTransferencia { id: string; nome: string; codigo: number | null; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null; registrado?: number }
 
 const SENTIDOS: { id: Sentido; label: string }[] = [
   { id: "PARA_VEICULO", label: "Almoxarifado → veículo" },
@@ -101,7 +102,7 @@ export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produ
           </FormField>
           {produto && (
             <p className="text-xs text-ink-muted" data-saldos-transferencia>
-              No veículo: {produto.saldoVeiculo == null ? "sem contagem" : `${formatarQtd(produto.saldoVeiculo)} ${produto.unidade}`}
+              No veículo: {textoSaldoNoLocal({ quantidade: produto.saldoVeiculo, registrado: produto.registrado }, produto.unidade)}
               {" · "}Saldo da empresa: {formatarQtd(produto.saldoEmpresa)} {produto.unidade}
             </p>
           )}
