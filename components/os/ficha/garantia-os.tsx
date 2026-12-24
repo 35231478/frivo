@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
+import { DICA_COMISSAO_GARANTIA, MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import type { OrcamentoAEscolher } from "@/lib/garantia/orcamento-server";
 import { Dica } from "@/components/ui/dica";
@@ -124,7 +124,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
               : <><Link href={`/ordens/${s.osId}`} className="font-semibold text-primary-600 hover:underline" data-garantia-os-original>{s.rotulo}</Link>: {textoDepoisDaOsOriginal(s)}</>}
             {s.equipamento && <span className="text-ink-muted"> {s.equipamento}.</span>}
           </p>
-          {s.tecnicos.length > 0 && <span className="text-ink-muted" data-garantia-tecnico>Técnico do serviço: <span className="font-medium text-ink">{nomesDosTecnicos(s.tecnicos)}</span></span>}
+          {s.tecnicos.length > 0 && <span className="text-ink-muted" data-garantia-tecnico>Técnico do serviço: <span className="font-medium text-ink">{nomesDosTecnicos(s.tecnicos)}</span>{garantia.comissaoSoDeOutro && <> <Dica rotulo="Comissão na garantia" texto={DICA_COMISSAO_GARANTIA} /></>}</span>}
           {botaoOutras}
           {acao("linha")}
         </div>

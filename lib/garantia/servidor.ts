@@ -144,6 +144,8 @@ export interface GarantiaNaOs {
   cortesiaMotivo: string | null;
   /** D-35: na OS de garantia, os orçamentos aprovados dela que continuam para faturar */
   orcamentosACobrar: OrcamentoDaGarantia[];
+  /** D-34: a empresa paga comissão ao técnico e esta garantia não é cortesia (a tela explica quem não recebe) */
+  comissaoSoDeOutro: boolean;
 }
 
 /** O que o topo da OS mostra de garantia (lote 8). Tolerante: quem chama segura o erro e a OS abre sem o selo. */
@@ -153,13 +155,15 @@ export async function garantiaNaOs(
   opts: { verCusto: boolean; temFatura: boolean; podeCortesia?: boolean; quem?: QuemVe },
 ): Promise<GarantiaNaOs> {
   const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
-  const [servico, equipamentos, custo, orcamentosACobrar] = await Promise.all([
+  const semCortesia = os.emGarantia && !!os.garantiaDeOsId && !os.garantiaCortesiaMotivo;
+  const [servico, equipamentos, custo, orcamentosACobrar, regrasDoTecnico] = await Promise.all([
     os.emGarantia && os.garantiaDeOsId
       ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
       : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: os.id }),
     garantiaDosEquipamentos(empresaId, equipamentoIds),
     os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
     os.emGarantia && opts.quem ? orcamentosACobrarDaOs(empresaId, os.id, opts.quem) : [],
+    semCortesia ? prisma.comissaoRegra.count({ where: { empresaId, papel: "EXECUTOR", ativo: true } }) : 0,
   ]);
   return {
     emGarantia: os.emGarantia, servico, equipamentos, custo, orcamentosACobrar,
@@ -167,5 +171,6 @@ export async function garantiaNaOs(
     // A cortesia só vale para o serviço vencido, sem fatura e com a OS não cancelada (o motivo a tela pede)
     podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !opts.temFatura && os.status !== "CANCELADA",
     cortesiaMotivo: os.emGarantia ? os.garantiaCortesiaMotivo ?? null : null,
+    comissaoSoDeOutro: regrasDoTecnico > 0,
   };
 }

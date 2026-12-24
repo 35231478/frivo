@@ -25,6 +25,7 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { ReabrirFolha } from "@/components/folha/reabrir-folha";
 import { competenciaAnterior, rotuloCompetencia } from "@/lib/folha/calculo";
+import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { DEFINICAO, MSG_LANCAR_SEM_PERMISSAO, msgFolhaAberta, podeLancar, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
 import type { TelaDaFolha } from "@/lib/folha/financeiro-server";
 
@@ -95,7 +96,7 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
 }) {
   const livre = podeLancar(l) && !travada;
   const nome = l.favorecido || DEFINICAO[l.item].rotulo;
-  const partes = [l.pessoas > 1 && `${l.pessoas} colaboradores`, l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`].filter(Boolean);
+  const partes = [l.pessoas > 1 && `${l.pessoas} colaboradores`, !l.colaboradorId && l.demitidos > 0 && `${plural(l.demitidos, "demitido", "demitidos")} neste mês`, l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`].filter(Boolean);
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
       <td className="py-2.5 pl-4 pr-3 w-10">
@@ -105,6 +106,7 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
       <td className="py-2.5 pr-3 min-w-0">
         <p className="font-medium text-ink">{nome}</p>
         <p className="text-xs text-ink-muted">{l.descricao}{partes.length > 0 && ` · ${partes.join(" · ")}`}</p>
+        {l.colaboradorId && l.demitidos > 0 && <p className="mt-1 text-xs text-atencao-texto" data-demitido-no-mes><span className="first-letter:uppercase inline-block">{DEMITIDO_NO_MES}</span>. O acerto é pago na rescisão.</p>}
         <p className="md:hidden text-xs text-ink-muted">{categoria} · vence {formatarData(l.vencimento)}</p>
         {l.lancada && (
           <p className="mt-1 text-xs" data-ja-lancada>

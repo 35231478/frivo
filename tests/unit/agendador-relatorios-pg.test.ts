@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes } from "@/lib/permissoes";
+import { LIVRES } from "@/lib/relatorios/modelos";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_agendador_${process.pid}`;
@@ -336,6 +337,25 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
       }
     }
   }, 120_000);
+
+  it("o relatório feito em Novo relatório personalizado aparece na lista, é aceito e sai no e-mail", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    const corpo = (relatorio: string) => ({ nome: "Do zero", itens: [{ relatorio, periodo: "mes-atual" }], formato: "XLSX", frequencia: "MENSAL", diaMes: 1, destinatarios: ["contador@escritorio.exemplo"] });
+    for (const { id: base } of LIVRES) {
+      const perso = await prisma.relatorioPersonalizado.create({ data: { empresaId: "e1", criadoPorId: "uAdm", nome: `Meu ${base}`, relatorioId: base, periodoAtual: true, url: `/financeiro/relatorios/montado?modelo=${base}` } });
+      const chave = `personalizado:${perso.id}`;
+      expect((await servidor.personalizadosAgendaveis("e1", { role: "ADMIN", permissoes: PRESETS.ADMINISTRADOR }, () => true)).map((x) => x.id)).toContain(chave);
+      const r = await criar(corpo(chave));
+      expect(r.status, JSON.stringify(r.d)).toBe(201);
+      const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: r.d.agendamento.id, agora: new Date("2026-12-21T09:51:00Z") });
+      expect(e).toMatchObject({ situacao: "ENVIADO", pendencias: [] });
+      expect(e!.arquivos).toHaveLength(1);
+      // Solto, fora de um personalizado, o relatório em branco não é agendável
+      expect((await criar(corpo(base))).d.campos.relatorios).toBe("Escolha ao menos um relatório.");
+      await prisma.agendamentoRelatorio.delete({ where: { id: r.d.agendamento.id } });
+      await prisma.relatorioPersonalizado.delete({ where: { id: perso.id } });
+    }
+  }, 90_000);
 
   it("cada relatório leva o seu período; o personalizado leva os filtros dele; a mensagem vai no e-mail", async () => {
     como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");

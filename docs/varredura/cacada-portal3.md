@@ -39,6 +39,8 @@ Cada teste abaixo falha com o código de antes e passa com a correção. Sem SQL
 
 ## Decisões para o Edione
 
+**Decidido em 23/12: quem fez o serviço original não recebe de novo; outro técnico e a cortesia recebem normal ([regra](../com-2a-comissao-tecnico.md)).**
+
 **D-34, comissão do técnico na OS de garantia.** Hoje a OS de garantia com itens gera comissão de execução como qualquer outra, mesmo sem cobrança. Recomendação: não pagar comissão na OS de garantia, e pagar normalmente na garantia por cortesia, porque ali o retorno não é falha do serviço.
 
 **D-35, garantia em OS que veio de orçamento aprovado (aprovada em 23/12 e feita: ver garantia-com-orcamento.md).** A OS marcada como garantia não fatura, mas o orçamento de origem continua em "A faturar". Recomendação: ao marcar a garantia, avisar que há um orçamento aprovado e deixar a pessoa escolher entre cobrar o orçamento ou cancelá-lo.

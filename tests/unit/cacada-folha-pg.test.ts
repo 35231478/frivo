@@ -2,6 +2,8 @@
  * Caçada, Custo de pessoal (docs/varredura/cacada-folha.md) — rotas reais num PostgreSQL descartável:
  *  - F1: diarista sem as horas informadas grava dias × 8 h (era 220), na ficha e na planilha; hora digitada fica;
  *  - F2/F3: a folha do mês não tem quem foi admitido depois dele e tem quem foi demitido depois dele;
+ *  - D-42: quem foi demitido durante o mês entra na foto dele, marcado, com a hora extra lançada antes, e vem desmarcado
+ *    em Lançar no financeiro;
  *  - F4: mês em que ninguém trabalhava não troca a foto; F5: ficha sem salário aparece como pendência;
  *  - F6: quem não entra na folha do mês não recebe lançamento;
  *  - F7: lançar e fechar o mês juntos: o lançamento aceito está sempre na foto.
@@ -31,6 +33,8 @@ describe.skipIf(!URL_PG)("Caçada: Custo de pessoal (PostgreSQL real)", () => {
     resposta(await (await import("@/app/api/folha/colaboradores/[id]/route")).PUT(json({ adicionalTipo: "NENHUM", ...corpo }, "PUT"), ctx(id)));
   const lancar = async (colaboradorId: string, valor = 100) =>
     resposta(await (await import("@/app/api/folha/lancamentos/route")).POST(json({ colaboradorId, tipo: "BONUS", data: "2026-12-08", porHoras: false, valor })));
+  const horaExtra = async (colaboradorId: string, data: string, valor = 150) =>
+    resposta(await (await import("@/app/api/folha/lancamentos/route")).POST(json({ colaboradorId, tipo: "HORA_EXTRA", data, porHoras: false, valor })));
   const listar = async (colaboradorId: string) =>
     resposta(await (await import("@/app/api/folha/lancamentos/route")).GET(new NextRequest(`http://localhost/api/x?colaboradorId=${colaboradorId}`)));
   const importar = async (csv: string) => {
@@ -101,13 +105,53 @@ describe.skipIf(!URL_PG)("Caçada: Custo de pessoal (PostgreSQL real)", () => {
     await pessoa("SaiuNoMes", { ativo: false, dataDemissao: new Date("2026-11-20T12:00:00Z") });
     await pessoa("Inativo", { ativo: false });
     const r = await fechar("2026-11");
-    expect(r.json).toMatchObject({ ok: true, colaboradores: 4, total: r.json.total });
-    expect(await naFoto("2026-11")).toEqual(["Antigo", "SaiuDepois", "SemData", "UltimoDia"]);
+    expect(r.json).toMatchObject({ ok: true, colaboradores: 5, total: r.json.total });
+    expect(await naFoto("2026-11")).toEqual(["Antigo", "SaiuDepois", "SaiuNoMes", "SemData", "UltimoDia"]);
     await fechar("2026-12");
-    expect(await naFoto("2026-12")).toEqual(["Antigo", "Novo", "SemData", "UltimoDia"]);
+    // quem saiu em 01/12 trabalhou em dezembro; quem saiu em novembro, não
+    expect(await naFoto("2026-12")).toEqual(["Antigo", "Novo", "SaiuDepois", "SemData", "UltimoDia"]);
     // a tela do mês e a foto são a mesma lista
     const { folhaAtual } = await import("@/lib/folha/server");
     expect((await folhaAtual("e1", "2026-11")).linhas.map((l: any) => l.nome).sort()).toEqual(await naFoto("2026-11"));
+  });
+
+  it("D-42: demitido no meio do mês entra na foto, marcado, com a hora extra de antes, e vem desmarcado em Lançar no financeiro", async () => {
+    await pessoa("Ana"); await pessoa("Caio");
+    expect((await horaExtra("Caio", "2026-12-03")).status).toBe(201);
+    // a demissão pela rota de verdade
+    const demitir = await (await import("@/app/api/tecnicos/[id]/demitir/route")).POST(json({ data: "2026-12-09", motivo: "Pedido" }), ctx("Caio"));
+    expect(demitir.status, JSON.stringify(await demitir.clone().json())).toBe(200);
+    // o que trabalhou ainda pode ser lançado; depois da saída, não
+    expect((await horaExtra("Caio", "2026-12-08", 50)).status).toBe(201);
+    const tarde = await horaExtra("Caio", "2026-12-10");
+    expect([tarde.status, JSON.stringify(tarde.json)]).toEqual([400, expect.stringContaining("A data é depois da demissão")]);
+
+    const { folhaAtual } = await import("@/lib/folha/server");
+    const marca = async (mes: string) => Object.fromEntries((await folhaAtual("e1", mes)).linhas.map((l: any) => [l.nome, l.demitidoNoMes]));
+    expect(await marca("2026-12")).toEqual({ Ana: false, Caio: true });
+    expect(await marca("2026-11")).toEqual({ Ana: false, Caio: false });
+    expect(await marca("2027-01")).toEqual({ Ana: false });
+
+    expect((await fechar("2026-12")).json).toMatchObject({ ok: true, colaboradores: 2 });
+    const foto = await prisma.folhaSnapshot.findFirst({ where: { colaboradorId: "Caio", competencia: "2026-12" } });
+    expect(Number(foto.base) + Number(foto.adicionais)).toBe(2400);
+    expect(foto.detalhe).toMatchObject({ demitidoNoMes: true, lancamentos: { horasExtras: 200 } });
+
+    const { previaDaFolha } = await import("@/lib/folha/financeiro-server");
+    const { vemMarcada } = await import("@/lib/folha/financeiro");
+    const { previa } = await previaDaFolha("e1", "2026-12");
+    expect(previa.linhas.filter((l: any) => l.grupo === "PESSOAS").map((l: any) => [l.favorecido, l.demitidos, l.horasExtras, vemMarcada(l)])).toEqual([["Ana", 0, 0, true], ["Caio", 1, 200, false]]);
+    // a guia é do conjunto: continua marcada e diz quantos demitidos tem
+    expect(previa.linhas.filter((l: any) => l.item === "FGTS").map((l: any) => [l.pessoas, l.demitidos, vemMarcada(l)])).toEqual([[2, 1, true]]);
+    expect(previa.totais.diferenca).toBe(0);
+  });
+
+  it("D-42: readmitido volta sem a marca; inativo sem data de demissão continua fora", async () => {
+    await pessoa("Caio", { ativo: false, dataDemissao: new Date("2026-12-09T12:00:00Z") }); await pessoa("Inativo", { ativo: false });
+    const { folhaAtual } = await import("@/lib/folha/server");
+    expect((await folhaAtual("e1", "2026-12")).linhas.map((l: any) => [l.nome, l.demitidoNoMes])).toEqual([["Caio", true]]);
+    await prisma.tecnico.update({ where: { id: "Caio" }, data: { ativo: true, dataDemissao: null } });
+    expect((await folhaAtual("e1", "2026-12")).linhas.map((l: any) => [l.nome, l.demitidoNoMes])).toEqual([["Caio", false]]);
   });
 
   it("F4: mês em que ninguém trabalhava é recusado e a foto que existe fica", async () => {

@@ -49,7 +49,7 @@ const LINHAS: LinhaFaturamentoContrato[] = [
   linha({ contratoId: "e", previsto: "Sem cobrança neste mês" }),
 ];
 const RESUMO: ResumoFaturamentoContratos = { contratos: { q: 8, v: 7900 }, concluidas: { q: 1, v: 1000 }, andamento: { q: 1, v: 900 }, atencao: { q: 1, v: 1000 } };
-const PERIODO = { tipo: "mes" as const, mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" };
+const PERIODO = { tipo: "mes" as const, mes: "2026-11", de: null, ate: null, ref: null, dias: { de: "2026-11-01", ate: "2026-11-30" }, rotulo: "Novembro de 2026" };
 const sp = (t: string) => t.replace(/ /g, " ");
 const $ = <T extends Element = HTMLElement>(s: string) => caixa.querySelector(s) as T | null;
 const $$ = (s: string) => [...caixa.querySelectorAll(s)];
