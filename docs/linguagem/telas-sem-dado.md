@@ -379,6 +379,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC · Configurações | `components/pmoc/pmoc-config-botao.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC · Laudos | `components/pmoc/laudos-qualidade-ar.tsx` | sim: “Nenhum laudo registrado para este local.” | sem pesquisa | sim | sim |
 | PMOC | `app/(dashboard)/pmoc/page.tsx` | sim: “Nenhum PMOC cadastrado.” | sim | página | página |
+| PMOC e Novo PMOC · Acompanhamento | `components/pmoc/pmoc-acompanhamento.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · Ambientes | `components/pmoc/pmoc-ambientes.tsx` | sim: “Nenhum ambiente cadastrado neste plano.” | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · Cronograma | `components/pmoc/pmoc-cronograma.tsx` | sim: “Nenhum item no cronograma.” | sim | sim | sim |
 | PMOC e Novo PMOC · Envio | `components/pmoc/pmoc-envio.tsx` | não se aplica: o envio sempre tem o documento | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |

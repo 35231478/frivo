@@ -89,6 +89,9 @@ const AJUDA_TIPO_OS = (
   </>
 );
 
+/** Leva a página até o bloco, uma vez, quando ele aparece */
+const irPara = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "start" }); };
+
 /** O recorte das atividades geradas ("" = todas) */
 export type FiltroAtividades = "" | SituacaoVisita;
 const FILTROS_ATIVIDADES = Object.entries(ROTULO_VISITA).map(([value, label]) => ({ value, label }));
@@ -98,12 +101,13 @@ const visitaDaOs = (o: OsDoCronograma, hoje: string) => situacaoDaVisita(o.statu
  * Aba "Cronograma" do PMOC (Etapa 2): os itens que dizem o que fazer, em quem e de quanto em quanto
  * tempo — e as OS que o cronograma gerou. As regras ficam em lib/pmoc-cronograma.
  */
-export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtividades = false, filtroInicial = "", onMudou }: {
+export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtividades = false, filtroInicial = "", irParaAtividades = false, onMudou }: {
   pmocId: string; dataExpiracao: string; somenteLeitura: boolean;
   /** Dentro do contrato: a lista das OS geradas já está em Agendamentos, e o Reagendar sobe para os itens */
   semAtividades?: boolean;
   /** Vindo dos números do Acompanhamento: as atividades geradas já abrem filtradas */
   filtroInicial?: FiltroAtividades;
+  irParaAtividades?: boolean;
   /** O cronograma ou a agenda mudou (a página em volta relê o que mostra) */
   onMudou?: () => void;
 }) {
@@ -320,7 +324,8 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura, semAtivi
       )}
 
       {/* OS geradas */}
-      {!semAtividades && <div className="bg-white border border-surface-border rounded-xl overflow-hidden" data-atividades-geradas>
+      {!semAtividades && <div className="bg-white border border-surface-border rounded-xl overflow-hidden scroll-mt-24" data-atividades-geradas
+        ref={irParaAtividades ? irPara : undefined}>
         <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-semibold text-ink">Atividades geradas</h2>
