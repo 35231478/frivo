@@ -20,8 +20,7 @@ import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/finan
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaResumo } from "@/components/listagem/faixa-resumo";
-import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
-import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, textoIntervalo, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { InputData } from "@/components/ui/input-data";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -314,93 +313,87 @@ function ExtratoTela(p: ExtratoViewProps) {
   const comFiltro = Object.values(filtros).some((v) => !!v);
   // De / até de uma data (Baixa, Data de cadastro, Previsão) e de um valor (Valor em aberto, Valor pago/recebido),
   // cada ponta no seu parâmetro
-  // Os filtros do painel leem e gravam no RASCUNHO dele: só o "Aplicar filtros" muda a URL
-  const filtrosDaTela = filtros;
-  const montarFiltros: MontarFiltros = (l) => {
-    const { navegar } = l;
-    const filtros = valoresDe(filtrosDaTela, l);
-    const sel = (k: keyof FiltrosExtratoTela) => ({
-      value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
-      className: inputFiltro(filtros[k]), "data-filtro": k,
-    });
-    const datas = (de: "baixaDe" | "cadDe" | "prevDe" | "vencOrigDe", ate: "baixaAte" | "cadAte" | "prevAte" | "vencOrigAte", rotulo: string) => (
-      <div className="flex gap-2" data-filtro={de}>
-        <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
-        <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
-      </div>
-    );
-    const valores = (min: "abertoMin" | "pagoMin", max: "abertoMax" | "pagoMax", rotulo: string) => (
-      <div className="flex gap-2" data-filtro={min}>
-        <FiltroTextoUrl param={min} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: de`} />
-        <FiltroTextoUrl param={max} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: até`} />
-      </div>
-    );
-    return [
-      // Em ordem alfabética, como os do Conta Azul (Baixa, Categoria… Tipo, Valor em aberto, Valor pago/recebido).
-      // O "Vencimento original" do CA não entra: o Frivo não guarda o vencimento de antes de uma alteração
-      { id: "baixa", label: "Baixa", params: ["baixaDe", "baixaAte"], render: () => datas("baixaDe", "baixaAte", "Baixa") },
-      { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-        <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-          opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
-      ) },
-      { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
-        <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-          opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-      ) },
-      { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
-        <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
-          opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
-      ) },
-      { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => datas("cadDe", "cadAte", "Data de cadastro") },
-      { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
-        <select {...sel("forma")} aria-label="Forma de pagamento">
-          <option value="">Todas</option>
-          {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ) },
-      { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
-        <select {...sel("origem")} aria-label="Origem do lançamento">
-          <option value="">Todas</option>
-          {ORIGENS_EXTRATO.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_EXTRATO[o]}</option>)}
-        </select>
-      ) },
-      { id: "previsao", label: "Previsão de pagamento/recebimento", params: ["prevDe", "prevAte"], render: () => datas("prevDe", "prevAte", "Previsão de pagamento/recebimento") },
-      { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
-        <select {...sel("recorrencia")} aria-label="Recorrência">
-          <option value="">Todas</option>
-          {Object.entries(ROTULO_RECORRENCIA_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ) },
-      { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-        <select {...sel("situacao")} aria-label="Situação">
-          <option value="">Todas</option>
-          {SITUACOES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-        </select>
-      ) },
-      { id: "conciliacao", label: "Situação da conciliação", params: ["conciliacao"], render: () => (
-        <select value={filtros.conciliacao ?? ""} onChange={(e) => navegar({ conciliacao: e.target.value || null })} className={inputFiltro(filtros.conciliacao ?? "")} data-filtro="conciliacao" aria-label="Situação da conciliação">
-          <option value="">Todas</option>
-          {SITUACOES_CONCILIACAO.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-        </select>
-      ) },
-      { id: "agendamento", label: "Situação do agendamento", params: ["agendamento"], render: () => (
-        <select {...sel("agendamento")} aria-label="Situação do agendamento">
-          <option value="">Todas</option>
-          {Object.entries(ROTULO_AGENDAMENTO_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ) },
-      { id: "tipo", label: "Tipo", params: ["tipo"], render: () => (
-        <select {...sel("tipo")} aria-label="Tipo">
-          <option value="">Todos</option>
-          {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
-        </select>
-      ) },
-      { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
-      { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
-      // O 16º do CA: o vencimento de antes da primeira troca (a conta que nunca mudou vale pelo próprio vencimento)
-      { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
-    ];
-  };
+  const sel = (k: keyof FiltrosExtratoTela) => ({
+    value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
+    className: inputFiltro(filtros[k]), "data-filtro": k,
+  });
+  const datas = (de: "baixaDe" | "cadDe" | "prevDe" | "vencOrigDe", ate: "baixaAte" | "cadAte" | "prevAte" | "vencOrigAte", rotulo: string) => (
+    <div className="flex gap-2" data-filtro={de}>
+      <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
+      <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
+    </div>
+  );
+  const valores = (min: "abertoMin" | "pagoMin", max: "abertoMax" | "pagoMax", rotulo: string) => (
+    <div className="flex gap-2" data-filtro={min}>
+      <FiltroTextoUrl param={min} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: de`} />
+      <FiltroTextoUrl param={max} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: até`} />
+    </div>
+  );
+  const filtrosDoMenu: FiltroDef[] = [
+    // Em ordem alfabética, como os do Conta Azul (Baixa, Categoria… Tipo, Valor em aberto, Valor pago/recebido).
+    // O "Vencimento original" do CA não entra: o Frivo não guarda o vencimento de antes de uma alteração
+    { id: "baixa", label: "Baixa", params: ["baixaDe", "baixaAte"], etiqueta: () => textoIntervalo("Baixa", filtros.baixaDe, filtros.baixaAte, formatarData), render: () => datas("baixaDe", "baixaAte", "Baixa") },
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+      <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+        opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+    ) },
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+      <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+        opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], etiqueta: () => textoEtiqueta("Cliente/Fornecedor", filtros.pessoa), render: () => (
+      <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
+        opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
+    ) },
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, formatarData), render: () => datas("cadDe", "cadAte", "Data de cadastro") },
+    { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
+      <select {...sel("forma")} aria-label="Forma de pagamento">
+        <option value="">Todas</option>
+        {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_EXTRATO[filtros.origem as keyof typeof ROTULO_ORIGEM_EXTRATO]), render: () => (
+      <select {...sel("origem")} aria-label="Origem do lançamento">
+        <option value="">Todas</option>
+        {ORIGENS_EXTRATO.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_EXTRATO[o]}</option>)}
+      </select>
+    ) },
+    { id: "previsao", label: "Previsão de pagamento/recebimento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de pagamento/recebimento", filtros.prevDe, filtros.prevAte, formatarData), render: () => datas("prevDe", "prevAte", "Previsão de pagamento/recebimento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", ROTULO_RECORRENCIA_EXTRATO[filtros.recorrencia as keyof typeof ROTULO_RECORRENCIA_EXTRATO]), render: () => (
+      <select {...sel("recorrencia")} aria-label="Recorrência">
+        <option value="">Todas</option>
+        {Object.entries(ROTULO_RECORRENCIA_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", SITUACOES.find((s) => s.v === filtros.situacao)?.l), render: () => (
+      <select {...sel("situacao")} aria-label="Situação">
+        <option value="">Todas</option>
+        {SITUACOES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+      </select>
+    ) },
+    { id: "conciliacao", label: "Situação da conciliação", params: ["conciliacao"], etiqueta: () => textoEtiqueta("Situação da conciliação", SITUACOES_CONCILIACAO.find((s) => s.v === filtros.conciliacao)?.l), render: () => (
+      <select value={filtros.conciliacao ?? ""} onChange={(e) => navegar({ conciliacao: e.target.value || null })} className={inputFiltro(filtros.conciliacao ?? "")} data-filtro="conciliacao" aria-label="Situação da conciliação">
+        <option value="">Todas</option>
+        {SITUACOES_CONCILIACAO.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+      </select>
+    ) },
+    { id: "agendamento", label: "Situação do agendamento", params: ["agendamento"], etiqueta: () => textoEtiqueta("Situação do agendamento", ROTULO_AGENDAMENTO_EXTRATO[filtros.agendamento as keyof typeof ROTULO_AGENDAMENTO_EXTRATO]), render: () => (
+      <select {...sel("agendamento")} aria-label="Situação do agendamento">
+        <option value="">Todas</option>
+        {Object.entries(ROTULO_AGENDAMENTO_EXTRATO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => textoEtiqueta("Tipo", ROTULO_TIPO_EXTRATO[filtros.tipo as keyof typeof ROTULO_TIPO_EXTRATO]), render: () => (
+      <select {...sel("tipo")} aria-label="Tipo">
+        <option value="">Todos</option>
+        {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
+      </select>
+    ) },
+    { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], etiqueta: () => textoIntervalo("Valor em aberto", filtros.abertoMin, filtros.abertoMax, (v) => formatarMoeda(Number(v))), render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
+    { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], etiqueta: () => textoIntervalo("Valor pago/recebido", filtros.pagoMin, filtros.pagoMax, (v) => formatarMoeda(Number(v))), render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
+    // O 16º do CA: o vencimento de antes da primeira troca (a conta que nunca mudou vale pelo próprio vencimento)
+    { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], etiqueta: () => textoIntervalo("Vencimento original", filtros.vencOrigDe, filtros.vencOrigAte, formatarData), render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
+  ];
   const Vazio = () => (
     comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
   );
@@ -463,7 +456,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
-        filtros={montarFiltros}
+        filtros={filtrosDoMenu}
       />
 
       {/* O Total do período fica marcado sem filtro; clicar nele tira o filtro (como no Contas a receber) */}

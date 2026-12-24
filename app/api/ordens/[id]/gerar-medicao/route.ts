@@ -8,6 +8,7 @@ import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
 import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { faturaDaOs } from "@/lib/faturamento/fatura";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { travaFaturarCampo } from "@/lib/os/material-campo-cobranca";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 
 type Params = { params: Promise<{ id: string }> };
@@ -57,6 +58,10 @@ export async function POST(_: NextRequest, { params }: Params) {
       erro: "Nada a faturar: a OS não tem itens executados nem serviços adicionais marcados \"Cobrar\" com preço.",
     }, { status: 400 });
   }
+
+  // Material de campo que a medição cobraria sem ninguém ter conferido: a mesma espera do "Faturar" e do "A faturar"
+  const campo = travaFaturarCampo(itens.filter((i) => i.conferirCampo).length);
+  if (campo) return NextResponse.json({ erro: campo }, { status: 400 });
 
   const agora = new Date();
   const { ano, mes: mes0 } = partesBR(agora); // competência pelo mês de Brasília

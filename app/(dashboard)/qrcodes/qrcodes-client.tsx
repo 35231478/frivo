@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -343,8 +344,8 @@ function ModalGerar({ aberto, onFechar, onPronto, proximoCodigo }: { aberto: boo
 function ModalVincular({ item, equipamentos, onFechar, onPronto }: { item: QrItem | null; equipamentos: { id: string; nome: string }[]; onFechar: () => void; onPronto: (codigo: string) => void }) {
   const [equipamentoId, setEquipamentoId] = useState("");
   const [pesquisa, setPesquisa] = useState("");
-  const termo = pesquisa.trim().toLowerCase();
-  const achados = termo ? equipamentos.filter((e) => e.nome.toLowerCase().includes(termo)) : equipamentos;
+  const termo = semAcento(pesquisa);
+  const achados = termo ? equipamentos.filter((e) => semAcento(e.nome).includes(termo)) : equipamentos;
   const limpar = () => { setErro(""); setEquipamentoId(""); setPesquisa(""); };
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");

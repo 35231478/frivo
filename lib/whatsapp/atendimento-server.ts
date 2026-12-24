@@ -9,6 +9,7 @@
  *  - Cada mudança de dono e de situação fica na própria conversa como uma linha de evento (quem e quando): a conversa
  *    conta a sua história, e o PR 4 leva essa história para a OS.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import {
@@ -114,7 +115,7 @@ export async function listarConversas(empresaId: string, p: PapelAtendimento, op
   if (!vis) return [];
   const busca = filtroDaBusca(op.busca);
   const and: Record<string, unknown>[] = [vis, filtroDaLista(op.filtro, p.usuarioId)];
-  if (busca) and.push(busca);
+  if (busca) and.push(await ignorarAcento("WhatsappConversa", empresaId, busca));
   if (op.filtro === "naoLidas") and.push({ id: { in: await idsNaoLidas(empresaId, p) } });
   // Os alarmes (PR 5): a etiqueta de cada conversa e o filtro "Em alarme" (só as abertas, só no horário comercial)
   const alarmes = op.filtro === "encerradas" ? [] : await alarmesAbertos(empresaId, new Date(), p);

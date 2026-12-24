@@ -104,7 +104,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Novo contrato (print) | Categoria financeira, Centro de custo, Classificação, Informações de pagamento | Os mesmos | Igual |
 | Novo contrato (print) | Vendedor responsável | Vendedor, no alto da tela | Fica: decisão COM-1.2 |
 | Contratos, faixa (doc) | Encerrados, Vencidos, Vencendo, Ativos, Todos | Os mesmos | Igual |
-| Financeiro, Vendas, Compras, Estoque e Clientes, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** (13): Mais filtros; com um filtro só, ele fica à vista e o botão não existe. No operacional vale o jeito do Field |
+| Financeiro, Vendas, Compras, Estoque e Clientes, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** (13): Mais filtros abre o menu com os nomes; o escolhido abre o campo, vale na hora e vira etiqueta com ×. Com um filtro só, ele fica à vista e o botão não existe. No operacional vale o jeito do Field |
 | Orçamentos, coluna, orçamento aberto e planilhas (doc) | Número | Código na tela, Identificador e Código nas planilhas | **Corrigido** (13): Número em todos |
 | Orçamentos, coluna (doc) | Data | Criado | **Corrigido** (13) |
 | Orçamentos, planilha da seleção (doc) | Situação | Status | **Corrigido** (13) |
@@ -233,7 +233,7 @@ Com estes prints, a comparação fecha.
 
 ## Decidido em 23/12
 
-1. **Filtros:** dois jeitos, um por módulo. Operacional, como no Field: Filtrar e a gaveta. Financeiro, Vendas, Compras e os cadastros do Conta Azul: Mais filtros e o painel. `tests/unit/filtros-por-modulo.test.ts` reprova a tela que trocar.
+1. **Filtros:** dois jeitos, um por módulo. Operacional, como no Field: Filtrar e a gaveta. Financeiro, Vendas, Compras, Estoque e os cadastros, como no Conta Azul: Mais filtros e o menu com os nomes, sem painel e sem Aplicar filtros. `tests/unit/filtros-por-modulo.test.ts` reprova a tela que trocar.
 2. **Conta vencida:** Em aberto, com a barra vermelha e "venceu há N dias".
 3. **Quem executa a OS:** Colaborador.
 4. **Código do produto:** Código (SKU) no cadastro, SKU nas listas.

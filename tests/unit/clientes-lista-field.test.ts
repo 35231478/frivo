@@ -74,7 +74,7 @@ describe("alto e colunas da lista de clientes como no Field", () => {
     expect(topo).not.toContain("data-atualizar-lista");
     expect(topo).toContain("<FiltrosAplicados");
   });
-  it("os filtros vão para a gaveta; a situação é a faixa Ativo, Inativo e Todos (IN-20: os inativos voltam por ela)", () => {
+  it("os filtros vão para o menu Mais filtros; a situação é a faixa Ativo, Inativo e Todos (IN-20: os inativos voltam por ela)", () => {
     expect([...topo.matchAll(/id: "(ativo|inativo|todos)", rotulo: "(\w+)"/g)].map((m) => m[2])).toEqual(["Ativo", "Inativo", "Todos"]);
     expect(topo).not.toContain("Mostrar só os inativos");
     expect(topo).not.toMatch(/rquivad/);

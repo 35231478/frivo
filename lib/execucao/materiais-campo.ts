@@ -33,6 +33,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { controlaEstoqueDoVeiculo } from "@/lib/estoque/estoque-veiculo";
 import { travarMateriais } from "@/lib/estoque/separacao-server";
 // N10: a regra única de quem mexe no que lançou — no material, SEM o líder (só quem lançou: a regra conferida na auditoria)
+import { materialJaFaturado } from "@/lib/faturamento-os";
 import { podeMexerNoQueLancou } from "@/lib/tecnico/autoria";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
@@ -345,11 +346,13 @@ export async function materiaisCampoDaOs(empresaId: string, osId: string): Promi
   }));
 }
 
-/** OS já numa medição/fatura válida: o uso em campo não muda mais (o faturamento já contou). */
-async function travadaPeloFaturamento(osId: string) {
+/** OS (ou só este material, na OS de contrato) já numa medição/fatura válida: o uso em campo não muda mais. */
+async function travadaPeloFaturamento(osId: string, linhaId: string) {
   const os = await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true, medicaoItens: { select: { medicao: { select: { status: true } } } } } });
   if (!os) return "OS não encontrada. Atualize a página.";
   if (os.medicaoItens.some((mi) => medicaoValida(mi.medicao))) return "OS já está numa medição: o material usado não pode mais ser alterado.";
+  const fatura = await materialJaFaturado(osId, { materialCampoId: linhaId });
+  if (fatura) return `Este material já está na fatura ${fatura.numero}: não pode mais ser alterado.`;
   return null;
 }
 
@@ -362,7 +365,7 @@ export async function corrigirMaterialEscritorio(empresaId: string, osId: string
   const lida = await linhaDaOs(empresaId, osId, linhaId);
   if (!lida) return erro(404, "Material não encontrado nesta OS.");
   if (lida.removidoEm) return erro(409, MSG_MATERIAL_REMOVIDO);
-  const trava = await travadaPeloFaturamento(osId);
+  const trava = await travadaPeloFaturamento(osId, linhaId);
   if (trava) return erro(409, trava);
   const qtd = arred(quantidade);
   if (qtd === Number(lida.quantidade)) return ok({ avisos: [] });
@@ -391,7 +394,7 @@ export async function estornarMaterialEscritorio(empresaId: string, osId: string
   const l = await linhaDaOs(empresaId, osId, linhaId);
   if (!l) return erro(404, "Material não encontrado nesta OS.");
   if (l.removidoEm) return ok({ removido: true });
-  const trava = await travadaPeloFaturamento(osId);
+  const trava = await travadaPeloFaturamento(osId, linhaId);
   if (trava) return erro(409, trava);
   return retirar(l, usuarioId, `${l.descricao}: ${textoQuantidade(Number(l.quantidade), l.unidade)}`);
 }

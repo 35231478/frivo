@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
   }
 
   const medicoes = await prisma.medicao.findMany({
-    where,
+    where: await ignorarAcento("Medicao", empresaId, where),
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       _count: { select: { itens: true } },

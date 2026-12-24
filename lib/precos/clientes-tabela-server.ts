@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { variantesDocumento } from "@/lib/listagem";
 import { LIMITE_BUSCA_CLIENTES, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
@@ -35,7 +36,7 @@ export async function clientesDaTabela(empresaId: string, tabelaId: string): Pro
 export async function buscarClientesParaTabela(empresaId: string, q: string): Promise<ClienteDaTabela[]> {
   const termo = q.trim();
   const linhas = await prisma.cliente.findMany({
-    where: {
+    where: await ignorarAcento("Cliente", empresaId, {
       empresaId, ativo: true,
       ...(termo && {
         OR: [
@@ -45,7 +46,7 @@ export async function buscarClientesParaTabela(empresaId: string, q: string): Pr
           ...[termo, ...variantesDocumento(termo)].map((d) => ({ cpfCnpj: { contains: d } })),
         ],
       }),
-    },
+    }),
     select: SELECT, orderBy: { nome: "asc" }, take: LIMITE_BUSCA_CLIENTES,
   });
   return linhas.map(paraSaida);

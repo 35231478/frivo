@@ -554,12 +554,12 @@ describe("complemento da E1", () => {
     expect(todas).toContain(">Entrada manual<");
   });
 
-  it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
+  it("lista no padrão da casa: cabeçalho de lista (busca, Mais filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
     await mov("p2", "SAIDA", 1);
     const h = await lista("aba=todos");
     expect(h).toContain("data-cabecalho-lista");
     expect(h).toContain('placeholder="Pesquisar produtos"');
-    expect(h).toContain("data-abrir-filtros");
+    expect(h).toContain("data-mais-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
     expect(h).toMatch(/data-linha="p2"[^>]*data-situacao-linha="negativo"/);

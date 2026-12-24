@@ -22,8 +22,7 @@ import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
-import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
-import { valoresDe } from "@/components/listagem/painel-filtros";
+import { BarraFiltros, inputFiltro, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
@@ -174,40 +173,36 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
-        filtros={(l) => {
-          const { navegar } = l;
-          const f = valoresDe(filtros, l);
-          return [
-          { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select value={f.situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(f.situacao)} data-filtro-situacao>
+        filtros={[
+          { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", ROTULO_SITUACAO[filtros.situacao as SituacaoCentral]), render: () => (
+            <select value={filtros.situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
               <option value="">Todas as situações</option>
               {(Object.keys(ROTULO_SITUACAO) as SituacaoCentral[]).map((g) => <option key={g} value={g}>{ROTULO_SITUACAO[g]}</option>)}
             </select>
           ) },
-          { id: "cliente", label: "Cliente", params: ["clienteId"], render: () => (
-            <BuscaSelect value={f.clienteId} onChange={(v) => navegar({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" rotulo="Cliente" atributos={{ "data-filtro-cliente": "" }} />
+          { id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => textoEtiqueta("Cliente", opcoes.clientes.find((o) => o.value === filtros.clienteId)?.label), render: () => (
+            <BuscaSelect value={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" rotulo="Cliente" atributos={{ "data-filtro-cliente": "" }} />
           ) },
-          { id: "servico", label: "Serviço", params: ["servicoId"], render: () => (
-            <BuscaSelect value={f.servicoId} onChange={(v) => navegar({ servicoId: v || null })} options={opcoes.servicos} placeholder="Todos" rotulo="Serviço" atributos={{ "data-filtro-servico": "" }} />
+          { id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => textoEtiqueta("Serviço", opcoes.servicos.find((o) => o.value === filtros.servicoId)?.label), render: () => (
+            <BuscaSelect value={filtros.servicoId} onChange={(v) => navegar({ servicoId: v || null })} options={opcoes.servicos} placeholder="Todos" rotulo="Serviço" atributos={{ "data-filtro-servico": "" }} />
           ) },
-          { id: "venda", label: "Número da venda", params: ["venda"], render: () => <FiltroTexto valor={f.venda} rotulo="Número da venda" aoAplicar={(v) => navegar({ venda: v })} /> },
-          { id: "numero", label: "Número da NFS-e", params: ["numero"], render: () => <FiltroTexto valor={f.numero} rotulo="Número da NFS-e" aoAplicar={(v) => navegar({ numero: v })} /> },
-          { id: "rps", label: "Número do RPS", params: ["rps"], render: () => <FiltroTexto valor={f.rps} rotulo="Número do RPS" aoAplicar={(v) => navegar({ rps: v })} /> },
-          { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"], render: () => (
-            <select value={f.negociacao} onChange={(e) => navegar({ negociacao: e.target.value || null })} aria-label="Tipo de negociação" className={inputFiltro(f.negociacao)} data-filtro-negociacao>
+          { id: "venda", label: "Número da venda", params: ["venda"], etiqueta: () => textoEtiqueta("Número da venda", filtros.venda), render: () => <FiltroTexto valor={filtros.venda} rotulo="Número da venda" aoAplicar={(v) => navegar({ venda: v })} /> },
+          { id: "numero", label: "Número da NFS-e", params: ["numero"], etiqueta: () => textoEtiqueta("Número da NFS-e", filtros.numero), render: () => <FiltroTexto valor={filtros.numero} rotulo="Número da NFS-e" aoAplicar={(v) => navegar({ numero: v })} /> },
+          { id: "rps", label: "Número do RPS", params: ["rps"], etiqueta: () => textoEtiqueta("Número do RPS", filtros.rps), render: () => <FiltroTexto valor={filtros.rps} rotulo="Número do RPS" aoAplicar={(v) => navegar({ rps: v })} /> },
+          { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"], etiqueta: () => textoEtiqueta("Tipo de negociação", NEGOCIACOES[filtros.negociacao as Negociacao]), render: () => (
+            <select value={filtros.negociacao} onChange={(e) => navegar({ negociacao: e.target.value || null })} aria-label="Tipo de negociação" className={inputFiltro(filtros.negociacao)} data-filtro-negociacao>
               <option value="">Todos os tipos</option>
               {(Object.keys(NEGOCIACOES) as Negociacao[]).map((k) => <option key={k} value={k}>{NEGOCIACOES[k]}</option>)}
             </select>
           ) },
-          { id: "ambiente", label: "Ambiente", params: ["ambiente"], render: () => (
-            <select value={f.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(f.ambiente)} data-filtro-ambiente>
+          { id: "ambiente", label: "Ambiente", params: ["ambiente"], etiqueta: () => textoEtiqueta("Ambiente", filtros.ambiente === "PRODUCAO" ? "Produção" : filtros.ambiente === "HOMOLOGACAO" ? "Homologação" : null), render: () => (
+            <select value={filtros.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(filtros.ambiente)} data-filtro-ambiente>
               <option value="">Todos os ambientes</option>
               <option value="HOMOLOGACAO">Homologação</option>
               <option value="PRODUCAO">Produção</option>
             </select>
           ) },
-          ];
-        }}
+        ]}
       />
       </div>
 

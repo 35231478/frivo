@@ -70,7 +70,6 @@ nomes	A conta com rateio entra dividida entre as categorias e os centros de cust
 nomes	A empresa desativou o link. Dá para gerar um link novo.	A empresa desativou o link. Gere um link novo.	*
 nomes	a etiqueta 'Pedido recebido — conferir' abre a conferência: o pedido, o que cobre, quem enviou, o arquivo e o alerta de valor	a etiqueta 'Pedido recebido, a conferir' abre a conferência: o pedido, o que cobre, quem enviou, o arquivo e o alerta de valor	tests/unit/pedido-cliente-portal-ui.test.ts
 nomes	A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica e dá para reativar depois.	A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica, e elas podem ser reativadas depois.	*
-nomes	a lista abre acima da barra de baixo e cabe na tela (antes: 70vh abaixo do botão, até 1074 px numa tela de 844)	o painel abre no fluxo da página, com um campo por linha no celular (nada flutua sobre a barra de baixo)	tests/unit/app-gestor-celular.test.ts
 nomes	A OS periódica do contrato vem do plano de manutenção. O plano nasce em rascunho, com o cliente, o local, o contrato, a vigência e a frequência da proposta, o RT e a ART do contrato e os equipamentos ativos do local. Rascunho não gera OS: confira e publique.	O plano nasce em rascunho com os dados da proposta e os equipamentos ativos do local. Rascunho não gera OS: confira e publique.	*
 nomes	A parte (	A parte (R$ 	lib/faturamento/fatura.ts
 nomes	A parte (600.02) passa do saldo a faturar (600.00).	A parte (R$ 600,02) passa do saldo a faturar (R$ 600,00).	testes
@@ -162,7 +161,6 @@ nomes	com situação escolhida: etiqueta da situação; a de concluídas some, m
 nomes	Comece a abrir OS hoje mesmo	Primeira OS	*
 nomes	Comece grátis. Escolha o plano quando decidir.	Teste grátis. Depois, plano mensal.	*
 nomes	Como faço para cancelar?	Como cancelar?	*
-nomes	components/listagem/barra-filtros.tsx	components/listagem/painel-filtros.tsx	tests/unit/app-gestor-celular.test.ts
 nomes	comprador(a)	Indústria	tests/unit/pedido-cliente-portal.test.ts
 nomes	Conclua a OS para faturar.	Conclua a OS antes de faturar.	*
 nomes	Concluída em	Data de conclusão	lib/acoes-massa/server.ts

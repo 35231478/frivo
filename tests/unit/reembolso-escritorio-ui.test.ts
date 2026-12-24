@@ -152,10 +152,12 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     await clicar("[data-aplicar-intervalo]");
     // categoria e alerta (FIN-93: "Todas / Com alerta / Sem alerta") no "Mais filtros"
     await clicar("[data-mais-filtros]");
+    await clicar('[data-filtro-opcao="categoria"]');
     await escolher('select[data-filtro="categoria"]', "ESTACIONAMENTO");
+    await clicar("[data-mais-filtros]");
+    await clicar('[data-filtro-opcao="sinal"]');
     expect($$('select[data-filtro="sinal"] option').map((o) => o.textContent)).toEqual(["Todas", "Com alerta", "Sem alerta"]);
     await escolher('select[data-filtro="sinal"]', "com");
-    await clicar("[data-aplicar-filtros]");
     expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&colaborador=t1&os=R1&categoria=ESTACIONAMENTO&sinal=com&de=2026-11-01&ate=2026-11-30");
     expect(texto($("[data-vazio]"))).toBe("Nenhuma despesa com estes filtros.Limpar filtros");
     // "Limpar filtros" tira os filtros e a busca; o período fica (é navegação, o padrão das listas)

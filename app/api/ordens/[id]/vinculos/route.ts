@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         { cliente: { nomeFantasia: { contains: buscar, mode: "insensitive" } } },
       ],
     };
-    const achadas = await prisma.ordemServico.findMany({ where: comEscopo(where, escopo), select: SELECT_OS, orderBy: { criadoEm: "desc" }, take: 8 });
+    const achadas = await prisma.ordemServico.findMany({ where: comEscopo(await ignorarAcento("OrdemServico", empresaId, where), escopo), select: SELECT_OS, orderBy: { criadoEm: "desc" }, take: 8 });
     return NextResponse.json({ opcoes: achadas.map(resumo) });
   }
 

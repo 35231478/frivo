@@ -19,6 +19,7 @@
  *    evento na linha do tempo.
  */
 
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
@@ -620,12 +621,12 @@ export async function listarEnvios(
   const porPagina = Math.min(Math.max(Math.trunc(filtro.porPagina ?? 50), 1), 100);
   const pagina = Math.max(Math.trunc(filtro.pagina ?? 1), 1);
   const busca = limpo(filtro.busca);
-  const where = {
+  const where = await ignorarAcento("DocumentacaoEnvio", empresaId, {
     empresaId,
     ...(filtro.clienteId ? { clienteId: filtro.clienteId } : {}),
     ...(busca ? { clienteNome: { contains: busca, mode: "insensitive" as const } } : {}),
     ...wherePorSituacao(filtro.situacao, agora),
-  };
+  });
   const [linhas, total] = await Promise.all([
     prisma.documentacaoEnvio.findMany({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], skip: (pagina - 1) * porPagina, take: porPagina, select: SELECT_DA_LISTA }),
     prisma.documentacaoEnvio.count({ where }),

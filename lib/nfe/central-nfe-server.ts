@@ -8,6 +8,7 @@
  * Total do período (todas as notas do período, canceladas inclusive); os orçamentos aprovados sem NF-e saem do cartão
  * e viram a lista "Em aberto" (Nova › Venda); os 3 passos da configuração; a planilha da lista filtrada.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo } from "@/lib/periodo";
@@ -179,7 +180,7 @@ export const EXPORTAR_MAX = 5000;
 /** PR7: a planilha da lista com os filtros da tela (período, busca, situação), sem paginar */
 export async function notasParaExportar(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const f = lerFiltrosNfe(sp, agora);
-  const ordem = await idsEmOrdem(whereNotas(empresaId, { ...f, situacao: f.situacao === "aberto" ? null : f.situacao }));
+  const ordem = await idsEmOrdem(await ignorarAcento("NotaFiscalProduto", empresaId, whereNotas(empresaId, { ...f, situacao: f.situacao === "aberto" ? null : f.situacao })));
   const ids = ordem.slice(0, EXPORTAR_MAX);
   const porId = new Map<string, LinhaBanco>();
   for (let i = 0; i < ids.length; i += 500) for (const n of await buscarLinhas(ids.slice(i, i + 500))) porId.set(n.id, n);
@@ -194,7 +195,7 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
   const filtros = { q: f.q, situacao: f.situacao ?? "", periodo: { tipo: f.periodo.tipo, mes: f.periodo.mes, de: f.periodo.de, ate: f.periodo.ate, rotulo: f.periodo.rotulo } };
 
   if (f.situacao === "aberto") {
-    const where = whereEmAberto(empresaId, f.q);
+    const where = await ignorarAcento("Orcamento", empresaId, whereEmAberto(empresaId, f.q));
     const total = await prisma.orcamento.count({ where });
     const pagina = paginaValida(f.pagina, f.porPagina, total);
     const { skip, take } = janela(pagina, f.porPagina);
@@ -210,7 +211,7 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
   }
 
   // Só ids e datas para ordenar; depois, a página
-  const ordem = await idsEmOrdem(whereNotas(empresaId, f));
+  const ordem = await idsEmOrdem(await ignorarAcento("NotaFiscalProduto", empresaId, whereNotas(empresaId, f)));
   const total = ordem.length;
   const pagina = paginaValida(f.pagina, f.porPagina, total);
   const { skip, take } = janela(pagina, f.porPagina);

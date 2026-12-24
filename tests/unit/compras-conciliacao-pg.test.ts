@@ -278,12 +278,20 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(await valores("pcB")).toEqual([["Filtro secador", null], ["Gás R410A", 95]]);
     expect(resend.enviados[0].subject).toBe(`Pedido PCI-2026-0002: chegou a NF ${4600 + 2} · Parcial`);
 
+    // 3 kg chegaram sem nota: o painel da NF mostra o recebido do pedido inteiro, e não só o das NFs
+    const { sugestoesDaNota, vinculosDaNota } = await import("@/lib/compras/conciliacao-server");
+    const semNf = await prisma.pedidoCompraRecebimento.create({ data: {
+      empresaId: "e1", pedidoId: "pcB", valorProdutos: 285, valorTotal: 285, parcelas: 1,
+      itens: { create: { pedidoItemId: "bGas", produtoId: "pGas", quantidade: 3, valorUnitario: 95, custoUnitario: 95 } },
+    } });
+    expect((await vinculosDaNota("e1", n2))[0].itens[0]).toMatchObject({ quantidade: 4, recebido: 7, pedido: 10 });
+    await prisma.pedidoCompraRecebimento.delete({ where: { id: semNf.id } });
+
     // 2ª NF: o resto (6 kg) + os filtros. Não é idêntica (o pedido já recebeu NF): só sugere
     const n3 = await nota([
       { produtoId: "pGas", descricao: "GAS R410A", quantidade: 6, valorUnitario: 105 },
       { produtoId: "pFil", descricao: "FILTRO", quantidade: 4, valorUnitario: 25 },
     ], { dataEmissao: D("2026-10-25") });
-    const { sugestoesDaNota } = await import("@/lib/compras/conciliacao-server");
     const s = (await sugestoesDaNota("e1", n3))!;
     expect(s.automatico).toBeNull();
     expect(s.sugestoes.map((x: any) => x.pedidoId)).toEqual(["pcB"]); // nem o fechado (A), nem o da outra empresa

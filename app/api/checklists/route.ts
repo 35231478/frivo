@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const soAlertas = searchParams.get("alertas") === "1";
   const limite = Math.min(Math.max(Number.parseInt(searchParams.get("limite") ?? "", 10) || PAGINA_CHECKLISTS, 1), 2000);
 
-  const where = {
+  const where = await ignorarAcento("ChecklistPreenchido", empresaId, {
     empresaId, inativadoEm: inativos ? { not: null } : null, ...(veiculoId && { veiculoId }),
     ...(soAlertas && { status: "COM_ALERTAS" as const }),
     ...(termos.length > 0 && {
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
         ],
       })),
     }),
-  };
+  });
   const [checklists, total] = await Promise.all([prisma.checklistPreenchido.findMany({
     where,
     select: {

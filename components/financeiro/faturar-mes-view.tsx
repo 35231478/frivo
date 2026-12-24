@@ -40,6 +40,12 @@ function Caixa({ marcada, parcial = false, desabilitada = false, onChange, rotul
   );
 }
 
+/** No celular a coluna Retenções não cabe: quando há retenção, ela vai para baixo do valor */
+function RetencaoNoCelular({ valor }: { valor: number }) {
+  if (!(valor > 0)) return null;
+  return <span className="md:hidden block whitespace-normal text-[11px] font-normal text-ink-muted" data-retencao-celular>Retenções {formatarMoeda(valor)}</span>;
+}
+
 function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFaturar; marcada: boolean; habilitada: boolean; alternar: () => void }) {
   const ativa = marcada && habilitada;
   return (
@@ -47,21 +53,25 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
       <td className={cn("py-2.5 pr-3 w-10", linha.dentroDe ? "pl-10" : "pl-4")}>
         <Caixa marcada={ativa} desabilitada={!habilitada} onChange={alternar} rotulo={`${linha.titulo}: cobrar nesta fatura`} />
       </td>
-      {/* Celular: sem a coluna do tipo (ele vai para baixo do título) e os valores sem largura fixa, para a linha caber */}
+      {/* Celular: sem as colunas do tipo e das retenções (vão para baixo do título e do valor) e os valores sem largura fixa,
+          para a linha caber mesmo com o aviso do bloqueio */}
       <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
       <td className="py-2.5 pr-3">
         <span className="md:hidden block text-[11px] text-ink-muted" data-tipo-celular>{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</span>
         <Link href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</Link>
         {linha.detalhe && <span className="text-ink-muted"> · {linha.detalhe}</span>}
         {linha.bloqueio && (
-          <span className="ml-2 inline-flex align-middle" data-bloqueio>
+          <span className="md:ml-2 inline-flex align-middle" data-bloqueio>
             <StatusPill tom="atencao" tamanho="sm">Não pode ser cobrada agora</StatusPill>
             <Dica rotulo="Por quê" texto={linha.bloqueio} />
           </span>
         )}
       </td>
-      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
-      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">{formatarMoeda(linha.valor)}</td>
+      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap max-md:hidden">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
+      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">
+        {formatarMoeda(linha.valor)}
+        <RetencaoNoCelular valor={linha.retencoes} />
+      </td>
     </tr>
   );
 }
@@ -112,7 +122,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             {/* O nome do cliente ocupa o tipo e o título; no celular, sem a coluna do tipo, só o título */}
             <th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan={2}>{nome}</th>
             <th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">{nome}</th>
-            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted">Retenções</th>
+            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted max-md:hidden">Retenções</th>
             <th className="py-3 pr-4 md:w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
           </tr>
         </thead>
@@ -126,8 +136,11 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             <td />
             <td colSpan={2} className="py-2.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>{resumoTexto}</td>
             <td className="py-2.5 pr-3 text-xs text-ink-muted md:hidden">{resumoTexto}</td>
-            <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
-            <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>{formatarMoeda(t.bruto)}</td>
+            <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted max-md:hidden">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
+            <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>
+              {formatarMoeda(t.bruto)}
+              <RetencaoNoCelular valor={t.retencoes} />
+            </td>
           </tr>
         </tfoot>
       </table>

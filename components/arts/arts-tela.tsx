@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Settings2 } from "lucide-react";
@@ -110,8 +111,8 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   ];
 
   const filtradas = useMemo(() => {
-    const t = texto.trim().toLowerCase();
-    return (lista ?? []).filter((a) => !t || a.numero.toLowerCase().includes(t) || a.clienteNome.toLowerCase().includes(t) || (a.rtNome ?? "").toLowerCase().includes(t));
+    const t = semAcento(texto);
+    return (lista ?? []).filter((a) => !t || [a.numero, a.clienteNome, a.rtNome ?? ""].some((x) => semAcento(x).includes(t)));
   }, [lista, texto]);
 
   return (

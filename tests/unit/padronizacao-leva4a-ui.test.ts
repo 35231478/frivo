@@ -165,7 +165,7 @@ describe("QR Codes (lista)", () => {
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("1");
     await digitar($("[data-busca]"), "qr-10");
     expect(linhas()).toEqual(["q1", "q2", "q3"]);
-    // os filtros do painel valem pelo endereço (Aplicar filtros o muda: tests/unit/leva-i2d-ui)
+    // os filtros valem pelo endereço (a escolha o muda na hora: tests/unit/leva-i2d-ui)
     try {
       for (const [qs, esperadas] of [["vinculo=nao", ["q2", "q3"]], ["vinculo=nao&status=inativo", ["q3"]], ["vinculo=vinculado&status=inativo", []]] as const) {
         act(() => root.unmount()); caixa.remove(); nav.qs = qs;

@@ -66,7 +66,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
       <CabecalhoLista
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
-        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeAtualizar || acoes.length > 0 ? (
           <>
             {podeAtualizar && <AtualizarRecebidas secundario />}
@@ -77,7 +77,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
           <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }} />
         ) : null}
       />
-      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} extras={extras} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} />
       {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
       {podeImportar && (
         <Drawer aberto={importando} onFechar={fecharImportacao} titulo="Importar NF de compra">

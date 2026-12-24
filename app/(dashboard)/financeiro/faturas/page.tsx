@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
@@ -52,7 +53,7 @@ export default async function MedicoesPage({
   // Período (pela data de criação): o seletor da lista; por padrão todo o período (como sempre foi).
   // Links antigos com dataInicio/dataFim valem como período personalizado.
   const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
-  const where = whereMedicoes(empresaId, sp, periodo);
+  const where = await ignorarAcento("Medicao", empresaId, whereMedicoes(empresaId, sp, periodo));
   // VF-13: ordenar pelas colunas (como Contas a receber); sem escolha, a mais nova primeiro
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_FATURAS), ORDEM_FATURAS, ORDEM_PADRAO_FATURAS) as Prisma.MedicaoOrderByWithRelationInput[];
   // Seleção para exportar (Relatórios › Exportar); sem a permissão, a lista não mostra os checkboxes

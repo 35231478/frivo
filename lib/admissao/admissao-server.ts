@@ -25,6 +25,7 @@
  * O contrato sai do MODELO DA EMPRESA: o sistema só preenche campos. Empresa sem modelo não assina
  * nada — nenhuma cláusula é inventada.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { temJornada, textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
@@ -555,13 +556,13 @@ function whereAdmissoes(empresaId: string, f: FiltroAdmissoes): Prisma.AdmissaoW
 
 /** Quantas admissões o filtro acha (auditoria 05/12, E7: o contador e as páginas contam no banco, sem corte). */
 export async function contarAdmissoes(empresaId: string, f: FiltroAdmissoes = {}): Promise<number> {
-  return prisma.admissao.count({ where: whereAdmissoes(empresaId, f) });
+  return prisma.admissao.count({ where: await ignorarAcento("Admissao", empresaId, whereAdmissoes(empresaId, f)) });
 }
 
 /** A lista do RH, da mais recente para a mais antiga (`skip`/`take` = uma página; no máximo 200 por vez). */
 export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes = {}, agora: Date = new Date()): Promise<AdmissaoDoRh[]> {
   const linhas = await prisma.admissao.findMany({
-    where: whereAdmissoes(empresaId, f), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    where: await ignorarAcento("Admissao", empresaId, whereAdmissoes(empresaId, f)), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     skip: Math.max(0, Math.floor(f.skip ?? 0)), take: Math.min(200, Math.max(1, f.take ?? 100)), select: SELECT_RH,
   });
   const cfg = await configDaEmpresa(empresaId);

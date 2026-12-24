@@ -321,7 +321,9 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
   const valor = valorDaDevolucao(recebimento.itens.map((i) => ({ ...i, devolver: Math.max(0, num(qtds[i.id] ?? "") || 0) })), recebimento);
-  const temConta = recebimento.contas.length > 0;
+  // A conta cancelada não tem o que abater (28ª volta)
+  const temConta = recebimento.contas.some((c) => c.status !== "CANCELADO");
+  const semAbate = recebimento.contas.length ? "A conta a pagar desta compra foi cancelada: não há o que abater" : "Esta compra não gerou conta a pagar";
 
   async function confirmar() {
     const itens = recebimento.itens.map((i) => ({ itemId: i.id, quantidade: num(qtds[i.id] ?? "") })).filter((i) => i.quantidade !== 0);
@@ -344,7 +346,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
   return (
     <Modal aberto onFechar={onFechar} titulo="Devolver ao fornecedor" tamanho="md">
       <div className="p-5 space-y-3" data-modal-devolver-fornecedor>
-        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra{temConta ? "; o valor abate as parcelas em aberto" : ". Esta compra não gerou conta a pagar"}.</p>
+        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra{temConta ? "; o valor abate as parcelas em aberto" : `. ${semAbate}`}.</p>
         <ul className="space-y-2">
           {recebimento.itens.map((i) => {
             const pode = Math.round((i.quantidade - i.devolvido) * 10_000) / 10_000;

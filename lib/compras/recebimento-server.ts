@@ -297,7 +297,7 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
     const rec = await tx.pedidoCompraRecebimento.findFirst({
       where: { id: recebimentoId, empresaId, pedidoId },
       select: {
-        id: true, frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, _count: { select: { contasPagar: true } },
+        id: true, frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, _count: { select: { contasPagar: { where: { status: { not: "CANCELADO" } } } } },
         pedido: { select: { numero: true, status: true, fornecedor: { select: { nome: true } } } },
         itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true, custoUnitario: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
@@ -331,7 +331,8 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
     }
     // Abate o valor nas parcelas em aberto deste recebimento (da última para a primeira)
     const abatimentos: ResultadoDevolucao["abatimentos"] = [];
-    // A compra lançada sem gerar conta a pagar não tem o que abater
+    // A compra lançada sem gerar conta a pagar não tem o que abater, nem a que teve a conta cancelada (28ª volta: a
+    // devolução era recusada para sempre)
     if (temFinanceiro && valorDevolvido > 0 && rec._count.contasPagar > 0) {
       const abertas = await tx.contaPagar.findMany({
         where: { empresaId, recebimentoCompraId: rec.id, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } },

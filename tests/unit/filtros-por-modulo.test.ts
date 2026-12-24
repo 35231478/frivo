@@ -5,7 +5,8 @@ import { join } from "node:path";
 /**
  * Os dois jeitos de filtrar, um por módulo (decisão do Edione, 23/12):
  *  - Operacional, como no Field: o botão "Filtrar" abre a gaveta com busca, estrela e Salvos (BotaoFiltros/GavetaFiltros).
- *  - Financeiro, Vendas, Compras e os cadastros do Conta Azul: "Mais filtros" abre o painel em linha (MaisFiltros/BarraFiltros).
+ *  - Financeiro, Vendas, Compras, Estoque e os cadastros, como no Conta Azul: "Mais filtros" abre o MENU com os nomes; o
+ *    escolhido abre o campo, vale na hora e vira etiqueta com × (MaisFiltros/BarraFiltros). Sem painel e sem Aplicar.
  * A tela nova escolhe pelo módulo dela; nenhuma usa os dois.
  */
 const FIELD = /<(BotaoFiltros|GavetaFiltros|FiltrarAtividades)\b/;
@@ -49,5 +50,18 @@ describe("dois jeitos de filtrar, um por módulo", () => {
   it("cada jeito tem um componente só: o nome do botão é escrito em um lugar", () => {
     const escreve = (texto: RegExp) => ["app", "components"].flatMap(arquivos).filter((f) => texto.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))).sort();
     expect(escreve(/\/>\s*Filtrar\s*[{<]/)).toEqual(["components/listagem/gaveta-filtros.tsx"]);
+    // A janela "Buscar lançamento" da conciliação não é lista: o botão dela só mostra as situações
+    expect(escreve(/>\s*Mais filtros\s*[{<]/)).toEqual(["components/financeiro/conciliacao/buscar-lancamento.tsx", "components/listagem/mais-filtros.tsx"]);
+  });
+
+  it("Mais filtros abre o menu com os nomes: nada de painel, de rascunho nem de Aplicar filtros", () => {
+    const todos = ["app", "components"].flatMap(arquivos);
+    expect(todos.filter((f) => /painel-filtros["']|Aplicar filtros/.test(readFileSync(f, "utf8")))).toEqual([]);
+    const menu = readFileSync("components/listagem/mais-filtros.tsx", "utf8");
+    expect(menu).toContain('aria-haspopup="menu"');
+    expect(menu).toContain('role="menuitem"');
+    // A barra do Financeiro e o botão das outras listas montam o mesmo menu
+    expect(readFileSync("components/listagem/barra-filtros.tsx", "utf8")).toContain("<BotaoMaisFiltros");
+    expect(menu.match(/<BotaoMaisFiltros/g)).toHaveLength(1);
   });
 });

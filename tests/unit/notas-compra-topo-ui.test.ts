@@ -44,13 +44,13 @@ async function montar(props: Record<string, unknown> = {}) {
 }
 
 describe("Notas de compra: o alto da lista", () => {
-  it("uma linha: título, total, busca, Filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
+  it("uma linha: título, total, busca, Mais filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Notas de compra");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("12");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
-    expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
+    expect(topo.querySelector("[data-mais-filtros]")).toBeTruthy();
     expect($("[data-upload-xml]")).toBeNull();
     expect(txt(topo.querySelector("[data-importar-xml]"))).toContain("Importar NF de compra");
     await clicar(topo.querySelector("[data-importar-xml]"));
@@ -124,8 +124,8 @@ describe("Notas de compra: o alto da lista", () => {
     await clicar($("[data-tirar-etiqueta='semObra']"));
     expect(ultimaUrl()).not.toContain("semObra");
     expect(ultimaUrl()).toContain("status=LANCADA");
-    await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='situacao']")).toBeTruthy();
-    expect($("[data-cartao-filtro='data']")).toBeTruthy();
+    await clicar($("[data-mais-filtros]"));
+    expect($("[data-filtro-opcao='situacao']")).toBeTruthy();
+    expect($("[data-filtro-opcao='data']")).toBeTruthy();
   });
 });

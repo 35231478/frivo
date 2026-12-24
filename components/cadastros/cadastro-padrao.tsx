@@ -46,10 +46,10 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
-import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
-import type { MontarFiltros } from "@/components/listagem/painel-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 import { opcoesDeUnidade } from "@/lib/estoque/unidades-medida";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -776,8 +776,8 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
 
 
 /**
- * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
- * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
+ * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
+ * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
 function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha }: {
   titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
@@ -792,16 +792,15 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
 }) {
   const { pode } = usePermissoes();
   const [importando, setImportando] = useState(false);
-  const montarFiltros: MontarFiltros = ({ get, navegar: mudar }) => (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
+  const filtros: FiltroDef[] = (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
     id: fl.param, label: fl.rotulo, params: [fl.param],
     etiqueta: () => {
-      const v = get(fl.param);
+      const v = sp.get(fl.param) ?? "";
       const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
       return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
     },
-    render: () => <FiltroVinculo filtro={fl} valor={get(fl.param)} onChange={(v) => mudar({ [fl.param]: v || null })} noPainel />,
+    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
   }));
-  const filtros = montarFiltros({ get: (k) => sp.get(k) ?? "", navegar });
   const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
   const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
   const acoes: AcaoLista[] = [
@@ -838,14 +837,16 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
+      <LinhaComFiltros>
       <div className="flex items-end gap-2 print:hidden" data-faixa-filtros>
         <div className="flex-1 sm:flex-none sm:w-80 min-w-0">
           <span className="block text-xs font-medium text-ink-muted mb-1" aria-hidden>Pesquisar</span>
           {busca}
         </div>
-        {filtros.length > 0 && <MaisFiltros filtros={montarFiltros} navegar={navegar} />}
+        {filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
       </div>
-      {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
+      </LinhaComFiltros>
+      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       <div className="print:hidden">{abas}</div>
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
@@ -857,11 +858,11 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
-        maisFiltros={filtros.length > 0 && <MaisFiltros filtros={montarFiltros} navegar={navegar} />}
+        maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={novo}
       />
-      {filtros.length > 0 && <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />}
+      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       {abas}
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>

@@ -46,7 +46,7 @@ export async function PUT(req: NextRequest) {
   // Caçada PC-4: com QR Codes desligado a tela some; a API também não grava (403 com o módulo)
   const desligado = await exigirModuloNaApi(empresaId, "qrcodes");
   if (desligado) return desligado;
-  const parsed = qrConfigSchema.safeParse(await req.json());
+  const parsed = qrConfigSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }

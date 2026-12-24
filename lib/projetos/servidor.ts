@@ -9,7 +9,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import {
-  avancoEtapa, avancoObra, dataBR, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
+  avancoEtapa, avancoObra, avisoContasDaObra, dataBR, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
   hojeISO, labelSituacao, labelTipoDocumento, LABEL_FREQUENCIA, MODELO_PADRAO, MSG_MODELO_EXISTE, MSG_SEM_ETAPAS, MSG_TECNICO_E_EQUIPE,
   MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, MSG_ORCAMENTO_NAO_APROVADO, MSG_ORCAMENTO_NAO_ENCONTRADO, MSG_ORCAMENTO_OUTRO_CLIENTE, msgOrcamentoJaTemObra, podeIrPara, SEM_EXECUCAO, textoPercentual,
   type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type ProjetoNovoInput,type RecebimentoInput, type Situacao, type TipoDocumento,
@@ -289,11 +289,17 @@ export async function ajustarAvancoObra(empresaId: string, id: string, avanco: n
 }
 
 /** O que acontece ao inativar: a obra sai da lista (fica guardada); o que ainda está andando é avisado */
+/** Quantas contas a receber em aberto (ou previstas) a obra tem: cancelar e inativar a obra não mexem nelas */
+export const contasEmAbertoDaObra = (empresaId: string, projetoId: string) =>
+  prisma.contaReceber.count({ where: { empresaId, projetoId, excluidaEm: null, status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } } });
+
 export async function impactoInativar(empresaId: string, id: string): Promise<{ bloqueio: string | null; avisos: string[] }> {
   const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { situacao: true, _count: { select: { etapas: true, documentos: { where: { ativo: true } } } } } });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
   const avisos: string[] = ["A obra sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava."];
   if (p.situacao === "EM_EXECUCAO" || p.situacao === "APROVADO" || p.situacao === "PAUSADO") avisos.push(`A obra ainda está em andamento (${labelSituacao(p.situacao)}). Para encerrar, prefira mudar a situação.`);
+  const contas = await contasEmAbertoDaObra(empresaId, id);
+  if (contas) avisos.push(avisoContasDaObra(contas));
   if (p._count.etapas) avisos.push(`${p._count.etapas} ${p._count.etapas === 1 ? "etapa fica guardada" : "etapas ficam guardadas"}.`);
   if (p._count.documentos) avisos.push(`${p._count.documentos} ${p._count.documentos === 1 ? "documento fica guardado" : "documentos ficam guardados"}.`);
   return { bloqueio: null, avisos };

@@ -36,8 +36,7 @@ import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
-import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -246,89 +245,83 @@ function ContasPagarCorpo({
         : <PrimeiraVez frase="Nenhuma conta a pagar lançada." acao={podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />} />
   );
 
-  // Os filtros do painel leem e gravam no RASCUNHO dele: só o "Aplicar filtros" muda a URL
-  const filtrosDaTela = filtros;
+  /** Um select do filtro: muda = vai para a URL na hora (o controle se destaca quando ativo) */
+  const sel = (k: keyof FiltrosPagar, rotulo: string) => ({
+    value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
+    className: inputFiltro(filtros[k] ?? ""), "data-filtro": k, "aria-label": rotulo,
+  });
+  // Data de / até (lançamento, previsão, pagamento, cadastro): dois campos de data, na URL
+  const deAte = (de: "lancDe" | "prevDe" | "pagDe" | "cadDe", ate: "lancAte" | "prevAte" | "pagAte" | "cadAte", rotulo: string) => (
+    <div className="flex gap-2" data-filtro-datas={de}>
+      <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
+      <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
+    </div>
+  );
+  const simNao = (k: "recorrencia" | "boleto", rotulo: string) => (
+    <select {...sel(k, rotulo)}>
+      <option value="">Todas</option>
+      <option value="SIM">Sim</option>
+      <option value="NAO">Não</option>
+    </select>
+  );
   // Os textos das etiquetas ("Mais filtros selecionados")
   const diaBR = (chave: string) => chave.slice(0, 10).split("-").reverse().join("/");
   const reais = (v: string) => formatarMoeda(Number(v));
-  const maisFiltros: MontarFiltros = (l) => {
-    const { navegar } = l;
-    const filtros = valoresDe(filtrosDaTela, l);
-    /** Um select do painel: muda = vai para o rascunho; o Aplicar leva à URL (o controle se destaca quando ativo) */
-    const sel = (k: keyof FiltrosPagar, rotulo: string) => ({
-      value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
-      className: inputFiltro(filtros[k] ?? ""), "data-filtro": k, "aria-label": rotulo,
-    });
-    // Data de / até (lançamento, previsão, pagamento, cadastro): dois campos de data
-    const deAte = (de: "lancDe" | "prevDe" | "pagDe" | "cadDe", ate: "lancAte" | "prevAte" | "pagAte" | "cadAte", rotulo: string) => (
-      <div className="flex gap-2" data-filtro-datas={de}>
-        <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
-        <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
-      </div>
-    );
-    const simNao = (k: "recorrencia" | "boleto", rotulo: string) => (
-      <select {...sel(k, rotulo)}>
+  // Mais filtros: os do Conta Azul, na ordem dele; depois o do Frivo
+  const maisFiltros: FiltroDef[] = [
+    { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], etiqueta: () => textoEtiqueta("Fornecedor", fornecedores.find((x) => x.id === filtros.fornecedorId)?.nome), render: () => (
+      <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
+        opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+      /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
+      <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+        opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+    ) },
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+      <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+        opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+    { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
+      <select {...sel("forma", "Forma de pagamento")}>
         <option value="">Todas</option>
-        <option value="SIM">Sim</option>
-        <option value="NAO">Não</option>
+        {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-    );
-    // Mais filtros: os do Conta Azul, na ordem dele; depois o do Frivo
-    return [
-      { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], etiqueta: () => textoEtiqueta("Fornecedor", fornecedores.find((x) => x.id === filtros.fornecedorId)?.nome), render: () => (
-        <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
-          opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-      ) },
-      { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
-        /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
-        <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-          opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
-      ) },
-      { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
-        <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-          opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-      ) },
-      { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
-      { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
-        <select {...sel("forma", "Forma de pagamento")}>
-          <option value="">Todas</option>
-          {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ) },
-      { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_PAGAR[filtros.origem as keyof typeof ROTULO_ORIGEM_PAGAR]), render: () => (
-        <select {...sel("origem", "Origem do lançamento")}>
-          <option value="">Todas</option>
-          {ORIGENS_PAGAR.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_PAGAR[o]}</option>)}
-        </select>
-      ) },
-      { id: "previsao", label: "Previsão de pagamento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de pagamento", filtros.prevDe, filtros.prevAte, diaBR), render: () => deAte("prevDe", "prevAte", "Previsão de pagamento") },
-      { id: "pagamento", label: "Pagamento", params: ["pagDe", "pagAte"], etiqueta: () => textoIntervalo("Pagamento", filtros.pagDe, filtros.pagAte, diaBR), render: () => deAte("pagDe", "pagAte", "Pagamento") },
-      { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", filtros.recorrencia === "SIM" ? "Sim" : "Não"), render: () => simNao("recorrencia", "Recorrência") },
-      { id: "status", label: "Situação", params: ["status"], etiqueta: () => textoEtiqueta("Situação", LABELS_STATUS_CONTA_PAGAR[filtros.status as keyof typeof LABELS_STATUS_CONTA_PAGAR]), render: () => (
-        <select {...sel("status", "Situação")}>
-          <option value="">Todas</option>
-          {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ) },
-      { id: "agendado", label: "Situação do agendamento", params: ["agendado"], etiqueta: () => textoEtiqueta("Situação do agendamento", filtros.agendado === "SIM" ? "agendadas" : "não agendadas"), render: () => (
-        <select {...sel("agendado", "Situação do agendamento")}>
-          <option value="">Todas</option>
-          <option value="SIM">Agendadas</option>
-          <option value="NAO">Não agendadas</option>
-        </select>
-      ) },
-      { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Vinculado a boleto", filtros.boleto === "SIM" ? "Sim" : "Não"), render: () => simNao("boleto", "Vinculado a boleto") },
-      { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
-        <div className="flex gap-2">
-          <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
-          <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
-        </div>
-      ) },
-      // Como no receber (#759): a data de criação, separada da "Data do lançamento" (a competência)
-      { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
-      filtroCancelados(navegar),
-    ];
-  };
+    ) },
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_PAGAR[filtros.origem as keyof typeof ROTULO_ORIGEM_PAGAR]), render: () => (
+      <select {...sel("origem", "Origem do lançamento")}>
+        <option value="">Todas</option>
+        {ORIGENS_PAGAR.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_PAGAR[o]}</option>)}
+      </select>
+    ) },
+    { id: "previsao", label: "Previsão de pagamento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de pagamento", filtros.prevDe, filtros.prevAte, diaBR), render: () => deAte("prevDe", "prevAte", "Previsão de pagamento") },
+    { id: "pagamento", label: "Pagamento", params: ["pagDe", "pagAte"], etiqueta: () => textoIntervalo("Pagamento", filtros.pagDe, filtros.pagAte, diaBR), render: () => deAte("pagDe", "pagAte", "Pagamento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", filtros.recorrencia === "SIM" ? "Sim" : "Não"), render: () => simNao("recorrencia", "Recorrência") },
+    { id: "status", label: "Situação", params: ["status"], etiqueta: () => textoEtiqueta("Situação", LABELS_STATUS_CONTA_PAGAR[filtros.status as keyof typeof LABELS_STATUS_CONTA_PAGAR]), render: () => (
+      <select {...sel("status", "Situação")}>
+        <option value="">Todas</option>
+        {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "agendado", label: "Situação do agendamento", params: ["agendado"], etiqueta: () => textoEtiqueta("Situação do agendamento", filtros.agendado === "SIM" ? "agendadas" : "não agendadas"), render: () => (
+      <select {...sel("agendado", "Situação do agendamento")}>
+        <option value="">Todas</option>
+        <option value="SIM">Agendadas</option>
+        <option value="NAO">Não agendadas</option>
+      </select>
+    ) },
+    { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Vinculado a boleto", filtros.boleto === "SIM" ? "Sim" : "Não"), render: () => simNao("boleto", "Vinculado a boleto") },
+    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
+      <div className="flex gap-2">
+        <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
+        <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
+      </div>
+    ) },
+    // Como no receber (#759): a data de criação, separada da "Data do lançamento" (a competência)
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
+    filtroCancelados(navegar),
+  ];
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
 
@@ -438,7 +431,7 @@ function ContasPagarCorpo({
         busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="fornecedor" navegar={navegar}
-        filtros={maisFiltros} etiquetas
+        filtros={maisFiltros}
       />
       </div>
       <BarraPresa filtros="[data-barra-filtros-pagar]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />

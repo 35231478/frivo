@@ -141,7 +141,7 @@ passaram no mesmo commit.
 **O que mudou:** o teto do `npm run typecheck` foi de 10240 para **12288 MB**, o mesmo do build no CI. A checagem é a mesma.
 
 **Atenção:** no ritmo atual, 12 GB duram poucos dias, e o runner tem 16 GB. O próximo passo é reduzir os tipos
-(5 milhões, quase todos do Prisma) ou dividir a checagem, e não subir o teto de novo.
+(5 milhões) ou dividir a checagem, e não subir o teto de novo.
 
 ## Plano B
 

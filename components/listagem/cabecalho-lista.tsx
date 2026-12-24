@@ -36,17 +36,17 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
   }, [ligado, intervalo, roteador]);
 }
 
-/** Onde o painel "Mais filtros" abre: embaixo da linha do cabeçalho, na largura toda */
-const LugarDoPainel = createContext<HTMLElement | null>(null);
-export const useLugarDoPainel = () => useContext(LugarDoPainel);
+/** Onde abrem os campos escolhidos em "Mais filtros": embaixo da linha do cabeçalho, na largura toda */
+const LugarDosCampos = createContext<HTMLElement | null>(null);
+export const useLugarDosCampos = () => useContext(LugarDosCampos);
 
-/** A linha da busca fora do cabeçalho (as abas de Clientes, por exemplo): o painel "Mais filtros" abre embaixo dela */
-export function LinhaComPainel({ children }: { children: ReactNode }) {
+/** A linha da busca fora do cabeçalho (as abas de Clientes, por exemplo): os campos de "Mais filtros" abrem embaixo dela */
+export function LinhaComFiltros({ children }: { children: ReactNode }) {
   const [lugar, setLugar] = useState<HTMLElement | null>(null);
   return (
     <>
-      <LugarDoPainel.Provider value={lugar}>{children}</LugarDoPainel.Provider>
-      <div ref={setLugar} className="empty:hidden print:hidden" data-lugar-painel />
+      <LugarDosCampos.Provider value={lugar}>{children}</LugarDosCampos.Provider>
+      <div ref={setLugar} className="empty:hidden print:hidden" data-lugar-campos />
     </>
   );
 }
@@ -99,7 +99,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
       {(busca || maisFiltros) && (
         <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
           {busca && <div className={cn("flex-1 sm:flex-none min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
-          <LugarDoPainel.Provider value={lugar}>{maisFiltros}</LugarDoPainel.Provider>
+          <LugarDosCampos.Provider value={lugar}>{maisFiltros}</LugarDosCampos.Provider>
         </div>
       )}
       <div className="ml-auto flex items-center gap-2 print:hidden">
@@ -107,7 +107,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         {maisAcoes}
         {novo}
       </div>
-      {maisFiltros && <div ref={setLugar} className="order-2 basis-full empty:hidden" data-lugar-painel />}
+      {maisFiltros && <div ref={setLugar} className="order-2 basis-full empty:hidden" data-lugar-campos />}
     </div>
   );
 }

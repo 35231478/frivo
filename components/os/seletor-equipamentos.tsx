@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -35,10 +36,10 @@ export function SeletorEquipamentos({ clienteId, unidadeId, excluir = [], marcad
   }, [clienteId, unidadeId, versao, tentativa]);
 
   const fora = new Set(excluir);
-  const termo = busca.trim().toLowerCase();
+  const termo = semAcento(busca);
   const disponiveis = (lista ?? []).filter((e) => e.ativo !== false && !fora.has(e.id));
   const candidatos = disponiveis
-    .filter((e) => !termo || [e.nome, e.marca, e.modelo, e.localizacao, e.patrimonio, e.tipoEquipamento?.nome].some((v) => (v ?? "").toLowerCase().includes(termo)));
+    .filter((e) => !termo || [e.nome, e.marca, e.modelo, e.localizacao, e.patrimonio, e.tipoEquipamento?.nome].some((v) => semAcento(v ?? "").includes(termo)));
 
   function alternar(id: string) {
     const n = new Set(marcados);

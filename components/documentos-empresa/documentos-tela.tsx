@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
@@ -65,8 +66,8 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   useEffect(() => { void carregar(); }, [carregar]);
 
   const filtrados = useMemo(() => {
-    const t = texto.trim().toLowerCase();
-    return (dados?.documentos ?? []).filter((d) => !t || d.nome.toLowerCase().includes(t) || (d.numero ?? "").toLowerCase().includes(t) || (d.responsavelNome ?? "").toLowerCase().includes(t));
+    const t = semAcento(texto);
+    return (dados?.documentos ?? []).filter((d) => !t || [d.nome, d.numero ?? "", d.responsavelNome ?? ""].some((x) => semAcento(x).includes(t)));
   }, [dados, texto]);
   // Os tipos que quase todo edital pede e ainda não estão cadastrados
   const faltam = useMemo(() => {
@@ -130,7 +131,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
       />
-      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
 
       {podeCriar && faltam.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm" data-faltam>

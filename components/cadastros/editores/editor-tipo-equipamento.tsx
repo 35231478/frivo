@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useId, useState } from "react";
 import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -264,7 +265,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
   const jaVinculadosIds = new Set((vinculos ?? []).map((v) => v.formularioTemplateId));
   const sugestoes = busca.trim()
-    ? formOpts.filter((o) => o.nome.toLowerCase().includes(busca.trim().toLowerCase())).slice(0, 8)
+    ? formOpts.filter((o) => semAcento(o.nome).includes(semAcento(busca))).slice(0, 8)
     : [];
 
   if (falhou && vinculos === null) return <ErroAoCarregar oque="os formulários" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />;

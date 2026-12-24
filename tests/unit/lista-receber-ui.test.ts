@@ -253,31 +253,29 @@ describe("barra e Mais filtros", () => {
   it("Mais filtros na ordem do Conta Azul, depois os do Frivo; sem 'Banco'; origem, data do lançamento e previsão vão para a URL", async () => {
     await tela();
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-caixa]").map((o) => o.getAttribute("data-filtro-caixa"))).toEqual([
+    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual([
       "clienteId", "categoria", "centro", "lancamento", "forma", "origem", "previsao", "recebimento", "recorrencia", "status", "valor", "cadastro", "aviso", "boleto", "cancelados",
     ]);
     // Os nomes dos 12 do Conta Azul (prints de 11/12), na ordem dele
-    expect($$("[data-filtro-caixa] > span").slice(0, 12).map((o) => txt(o))).toEqual([
+    expect($$("[data-filtro-opcao]").slice(0, 12).map((o) => txt(o))).toEqual([
       "Cliente", "Categoria", "Centro de custo", "Data do lançamento", "Forma de recebimento", "Origem do lançamento", "Previsão de recebimento",
       "Recebimento", "Recorrência", "Situação", "Valor da parcela", "Data de cadastro",
     ]);
-    expect($$("[data-filtro-caixa] > span").map(txt)).not.toContain("Banco");
+    expect($$("[data-filtro-opcao]").map(txt)).not.toContain("Banco");
+    await clicar($("[data-filtro-opcao=origem]"));
     const origem = $<HTMLSelectElement>('select[data-filtro="origem"]')!;
     expect([...origem.options].map((o) => o.textContent)).toEqual(["Todas", "Lançamento manual", "Contrato", "Fatura", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
     await escolher(origem, "CONTRATO");
-    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?origem=CONTRATO");
-    nav.qs = "prevDe=2026-11-25"; // o filtro ativo vem da URL como etiqueta; clicar nela abre o painel
+    nav.qs = "prevDe=2026-11-25"; // o filtro ativo vem da URL como etiqueta; clicar nela abre o campo
     await tela({ filtros: { origem: "", prevDe: "2026-11-25" } });
     expect(txt($("[data-etiqueta-filtro=previsao]"))).toBe("Previsão de recebimento: a partir de 25/11/2026");
     await clicar($("[data-etiqueta-filtro=previsao] button"));
     expect($<HTMLInputElement>('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: de"]')!.value).toBe("25/11/2026");
     await digitar($('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: até"]'), "30/11/2026");
-    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?prevDe=2026-11-25&prevAte=2026-11-30");
     nav.qs = "lancDe=2026-11-01";
     await tela({ filtros: { lancDe: "2026-11-01" } });
-    await clicar($("[data-mais-filtros]"));
     expect(txt($("[data-etiqueta-filtro=lancamento]"))).toBe("Data do lançamento: a partir de 01/11/2026");
   });
 });

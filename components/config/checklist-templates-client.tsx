@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { toast } from "@/components/ui/avisos";
 import { useCallback, useState, useEffect, useMemo } from "react";
@@ -148,11 +149,11 @@ export function ChecklistTemplatesClient() {
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
-  const q = busca.trim().toLowerCase();
+  const q = semAcento(busca);
   const ativos = useMemo(() => (modelos ?? []).filter((t) => t.ativo !== false), [modelos]);
   const inativos = useMemo(() => (modelos ?? []).filter((t) => t.ativo === false), [modelos]);
   const daAba = aba === "inativos" ? inativos : ativos;
-  const filtrados = useMemo(() => (q ? daAba.filter((t) => t.nome.toLowerCase().includes(q)) : daAba), [daAba, q]);
+  const filtrados = useMemo(() => (q ? daAba.filter((t) => semAcento(t.nome).includes(q)) : daAba), [daAba, q]);
   const somenteLeitura = !podeGerenciar;
 
   const acoes = (t: Modelo) => (

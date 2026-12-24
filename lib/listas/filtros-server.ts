@@ -4,6 +4,7 @@
  * classificadas pela regra única (lib/atendimento/prazo.ts) e entram no filtro como uma lista de ids.
  * Tudo o mais é `whereOrdens`, sem banco.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { ALERTAS_ATENDIMENTO, type FiltroAtendimento } from "@/lib/atendimento/prazo";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { idsPorAtendimento } from "@/lib/atendimento/prazo-server";
@@ -25,7 +26,7 @@ export const filtroAtendimento = (valor: string | undefined | null): FiltroAtend
 export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date = new Date(), quem?: QuemVe) {
   const filtros = filtroAtendimento(sp.atendimento);
   const ids = filtros.length ? (await Promise.all(filtros.map((f) => idsPorAtendimento(empresaId, f, agora)))).flat() : null;
-  const where = whereOrdens(empresaId, sp, agora, ids);
+  const where = await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, sp, agora, ids));
   // PC-2: "Pedido recebido — conferir" (o sino e o push levam para cá quando há mais de uma OS)
   const comPedido = sp.pedido === FILTRO_CONFERIR_PEDIDO ? { AND: [where, { id: { in: await osEmConferencia(empresaId) } }] } : where;
   // "OS a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)

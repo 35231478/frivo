@@ -103,13 +103,16 @@ describe("Mais filtros selecionados: as etiquetas", () => {
   ];
   const barra = () => desenhar(createElement(BarraFiltros as any, { filtros: filtros(), navegar, etiquetas: true }));
 
-  it("o filtro com valor vira etiqueta; o nome abre o painel; o × tira o filtro", async () => {
+  it("escolher o valor fecha o campo e deixa a etiqueta; o nome reabre o campo; o × tira o filtro", async () => {
     navegar.mockClear();
     await barra();
     expect($("[data-filtros-selecionados]")).toBeNull();
+    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-filtro-opcao=centro]"));
+    expect($("[data-filtro=centro]")).not.toBeNull();
     nav.qs = "centro=cc1";
     await barra();
-    expect($("[data-filtro=centro]"), "o painel nasce fechado").toBeNull();
+    expect($("[data-filtro=centro]"), "o campo fecha").toBeNull();
     expect(txt($("[data-filtros-selecionados]"))).toBe("Mais filtros selecionadosCentro de custo: Obra Norte");
     await clicar($("[data-etiqueta-filtro=centro] button"));
     expect($("[data-filtro=centro]")).not.toBeNull();

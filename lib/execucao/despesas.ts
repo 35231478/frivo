@@ -8,6 +8,7 @@
  *    o mapa de categorias e as despesas de uma OS (o custo fica na OS);
  *  - sino: as pendentes.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -479,7 +480,7 @@ export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagi
       situacoes: somarSituacoes(todas.map((d) => ({ status: d.status, pagamento: d.pagamento, q: 1, v: d.valor }))),
     };
   }
-  const w = whereDespesas(empresaId, f);
+  const w = await ignorarAcento("DespesaCampo", empresaId, whereDespesas(empresaId, f));
   const [despesas, total, grupos] = await Promise.all([
     listarDespesas(empresaId, { ...f, skip, take: por }),
     prisma.despesaCampo.count({ where: comStatus(w, f.status) }),
@@ -493,7 +494,7 @@ export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagi
 
 export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
   const l = await prisma.despesaCampo.findMany({
-    where: comStatus(whereDespesas(empresaId, f), f.status),
+    where: comStatus(await ignorarAcento("DespesaCampo", empresaId, whereDespesas(empresaId, f)), f.status),
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take === null ? undefined : f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,

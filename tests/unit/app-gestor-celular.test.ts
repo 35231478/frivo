@@ -77,10 +77,9 @@ describe("app do gestor: toque de 44 px no topo do celular", () => {
 });
 
 describe("app do gestor: Mais filtros no celular", () => {
-  it("o painel abre no fluxo da página, com um campo por linha no celular (nada flutua sobre a barra de baixo)", () => {
-    const c = ler("components/listagem/painel-filtros.tsx");
-    expect(c).toMatch(/data-painel-filtros/);
-    expect(c).toMatch(/grid grid-cols-1 sm:grid-cols-2/);
-    expect(c).not.toMatch(/absolute z-|max-sm:fixed/);
+  it("a lista abre acima da barra de baixo e cabe na tela (antes: 70vh abaixo do botão, até 1074 px numa tela de 844)", () => {
+    const c = ler("components/listagem/mais-filtros.tsx");
+    expect(c).toMatch(/data-menu-filtros/);
+    expect(c).toMatch(/className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-\[70vh\][^"]*max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-\[calc\(4\.5rem\+var\(--area-segura-baixo\)\)\] max-sm:max-h-\[55dvh\]"/);
   });
 });

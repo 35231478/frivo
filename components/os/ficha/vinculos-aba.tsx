@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -172,8 +173,8 @@ function EscolherOrcamento({ osId, onEscolher }: { osId: string; onEscolher: (o:
     fetch(`/api/ordens/${osId}/orcamentos`).then((r) => (r.ok ? r.json() : [])).then((l) => vivo && setLivres(Array.isArray(l) ? l : [])).catch(() => vivo && setLivres([]));
     return () => { vivo = false; };
   }, [osId]);
-  const q = busca.trim().toLowerCase();
-  const lista = (livres ?? []).filter((o) => !q || `${o.codigo} ${o.nome}`.toLowerCase().includes(q));
+  const q = semAcento(busca);
+  const lista = (livres ?? []).filter((o) => !q || semAcento(`${o.codigo} ${o.nome}`).includes(q));
   return (
     <div className="space-y-2" data-escolher-orcamento-vinculo>
       <div className="relative">

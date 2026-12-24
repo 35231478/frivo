@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CheckSquare, ExternalLink, FileText, FolderOpen, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
@@ -113,8 +114,8 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   const numeroDe = (id: string | null) => (id ? (dados?.licitacoes.find((l) => l.id === id) ?? todasDatas?.cartoes.find((c) => c.id === id))?.numero ?? "" : "");
 
   const filtradas = useMemo(() => {
-    const t = texto.trim().toLowerCase();
-    return (dados?.licitacoes ?? []).filter((l) => !t || [l.numero, l.orgao, l.objeto, l.responsavelNome ?? "", l.portal ?? ""].some((x) => x.toLowerCase().includes(t)));
+    const t = semAcento(texto);
+    return (dados?.licitacoes ?? []).filter((l) => !t || [l.numero, l.orgao, l.objeto, l.responsavelNome ?? "", l.portal ?? ""].some((x) => semAcento(x).includes(t)));
   }, [dados, texto]);
 
   const novo = () => setForm({ titulo: "Nova licitação", valores: licitacaoVazia() });

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
+import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
@@ -32,7 +33,7 @@ const lista = (itens: string[], max = 3) => itens.slice(0, max).join(", ") + (it
 /* ───────── Orçamento (inativar = status CANCELADO) ───────── */
 /**
  * Opção A (P2): cancelar fica LIVRE para o orçamento aprovado e ainda não faturado. Bloqueia só:
- * - convertido em contrato;
+ * - convertido em contrato, ou cobrado por uma obra (o plano de recebimento ou as medições dela);
  * - já faturado (medição/fatura viva, direto ou pela OS gerada — a mesma regra das travas);
  * - conta a receber dele que já é cobrança de verdade (liberada, recebida, com boleto emitido ou
  *   ligada a uma medição).
@@ -66,6 +67,8 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
       avisos,
     };
   }
+  const obra = (await obrasQueCobram(empresaId, [id])).get(id);
+  if (obra) return { bloqueio: `Este orçamento é cobrado pela obra ${obra.numero}. Cancele a obra e as contas dela antes de cancelar o orçamento.`, avisos };
   const faturado = op.semFinanceiro ? null : await orcamentoJaFaturado(id);
   if (faturado) {
     const rotulo = faturado.avulsa ? `fatura ${faturado.numero.replace(/^MED-/, "")}` : `medição ${faturado.numero}`;

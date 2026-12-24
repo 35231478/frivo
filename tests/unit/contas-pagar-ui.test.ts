@@ -240,23 +240,23 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
 });
 
 describe("busca e painel de filtros", () => {
-  it("'Mais filtros': o painel nasce fechado e traz todos os campos; a escolha vai para a URL no Aplicar filtros, sem perder o período; os ligados viram etiquetas, com o contador no botão; 'Limpar filtros' tira", async () => {
+  it("'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem como etiquetas com o contador; a etiqueta abre o campo; 'Limpar filtros' tira", async () => {
     nav.qs = "mes=2026-10&card=VENCIDO";
     await montarTela();
     expect($("[data-painel-filtros]")).toBeNull(); // nada escolhido, nada ativo
     expect(($("[data-limpar-filtros]") as HTMLButtonElement).disabled).toBe(true); // nada a limpar
     await clicar($("[data-mais-filtros]"));
     // P6: os do Conta Azul, na ordem dele; a Data de cadastro no fim, como no receber (#759); depois o do Frivo
-    expect($$("[data-filtro-caixa] > span").map(txt)).toEqual([
+    expect($$("[data-filtro-opcao]").map(txt)).toEqual([
       "Fornecedor", "Categoria", "Centro de custo", "Data do lançamento", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento",
       "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela", "Data de cadastro",
       "Mostrar cancelados",
     ]);
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
+    await clicar($("[data-filtro-opcao=centro]"));
     expect(opcoesDaBusca(await abrirBusca($("[data-filtro=centro]"), "centro de custo")))
       .toContain("Obra encerrada (inativo)");
     await escolher($("[data-filtro=centro]"), "ccObra");
-    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10&card=VENCIDO&centro=ccObra");
     nav.qs = "mes=2026-10&centro=ccObra&origem=NF";
     await montarTela({ filtros: { ...props().filtros, centro: "ccObra", origem: "NF" } });
@@ -264,9 +264,8 @@ describe("busca e painel de filtros", () => {
     expect($$("[data-etiqueta-filtro]").map((c) => c.getAttribute("data-etiqueta-filtro"))).toEqual(["centro", "origem"]);
     expect(txt($("[data-etiqueta-filtro=centro]"))).toContain("Obra Shopping Norte");
     expect($$("[data-filtro-caixa]")).toHaveLength(0);
+    await clicar($("[data-etiqueta-filtro=centro] button"));
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
-    await clicar($("[data-etiqueta-filtro=centro] button")); // o nome abre o painel
-    expect($$("[data-filtro-caixa][data-ligado]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["centro", "origem"]);
     expect(valorDaBusca($("[data-filtro=centro]"), "centro de custo")).toBe("ccObra"); // marcado
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10");

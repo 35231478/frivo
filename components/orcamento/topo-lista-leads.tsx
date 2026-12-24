@@ -30,7 +30,7 @@ export function TopoListaLeads({ total, ajuda, status }: { total: number; ajuda?
         titulo="Leads do site" ajuda={ajuda} total={total} carregando={pendente}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
       />
-      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
     </>
   );
 }

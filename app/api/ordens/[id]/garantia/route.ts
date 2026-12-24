@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
-import { osJaFaturada } from "@/lib/faturamento-os";
+import { materialJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { equipamentosDaOs, servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
 import { pode } from "@/lib/permissoes";
@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ emGarantia: false, garantiaDeOsId: os.garantiaDeOsId });
   }
 
-  const [equipamentoIds, fatura] = await Promise.all([equipamentosDaOs(empresaId, id), osJaFaturada(id)]);
+  const [equipamentoIds, fatura] = await Promise.all([equipamentosDaOs(empresaId, id), osJaFaturada(id).then((f) => f ?? materialJaFaturado(id))]);
   const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: id });
   const { permissoes, role } = guard.session.user;
   const cortesia = { pode: pode(permissoes, "ordens", "garantiaCortesia", role), motivo: lerMotivoCortesia(corpo.data.motivo) };

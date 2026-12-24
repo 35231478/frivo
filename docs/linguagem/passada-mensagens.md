@@ -70,5 +70,7 @@ Antes à esquerda, depois à direita, com os filtros abertos, a 1440 e a 390, na
 | Ordens de serviço | [abrir](prints/passada-13/ordens-de-servico-1440.jpg) | [abrir](prints/passada-13/ordens-de-servico-390.jpg) |
 | Contratos | [abrir](prints/passada-13/contratos-1440.jpg) | [abrir](prints/passada-13/contratos-390.jpg) |
 | Contas a receber | [abrir](prints/passada-13/contas-a-receber-1440.jpg) | [abrir](prints/passada-13/contas-a-receber-390.jpg) |
+| Contas a receber, campo aberto e etiqueta (só o depois) | [abrir](prints/passada-13/contas-a-receber-etiqueta-1440.jpg) | [abrir](prints/passada-13/contas-a-receber-etiqueta-390.jpg) |
 | Estoque | [abrir](prints/passada-13/estoque-1440.jpg) | [abrir](prints/passada-13/estoque-390.jpg) |
+| Estoque, campo aberto e etiqueta (só o depois) | [abrir](prints/passada-13/estoque-etiqueta-1440.jpg) | [abrir](prints/passada-13/estoque-etiqueta-390.jpg) |
 | Agenda | [abrir](prints/passada-13/agenda-1440.jpg) | [abrir](prints/passada-13/agenda-390.jpg) |

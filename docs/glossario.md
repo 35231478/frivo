@@ -30,11 +30,11 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 |---|---|---|
 | Novo / Nova + entidade | Criar um registro: "Novo cliente", "Nova OS", "Novo local" | Adicionar, Criar, Cadastrar, Incluir |
 | Adicionar + o que | Incluir um item dentro de um formulário: "Adicionar item", "Adicionar foto", "Adicionar etapa" | Novo |
-| Salvar | Confirmar formulário ou diálogo de edição. "Confirmar" só em diálogo de confirmação; "Aplicar" só em reajuste e em "Aplicar filtros" | Gravar |
+| Salvar | Confirmar formulário ou diálogo de edição. "Confirmar" só em diálogo de confirmação; "Aplicar" só em reajuste | Gravar |
 | Editar | Mudar um registro. Senha: "Trocar senha"; situação: "Mudar situação". No financeiro, os nomes do Conta Azul ("Alterar vencimento") | Alterar, Modificar |
 | Pesquisar | Procurar em lista ou campo. Fonte externa (Receita, CEP, Serasa): "Consultar" | Buscar, Procurar |
-| Mais filtros | Financeiro, Vendas, Compras, Estoque e os cadastros do Conta Azul: abre o painel em linha, com a seta e a contagem dos ligados, na linha da busca. No painel: "Limpar" e "Aplicar filtros". Com um filtro só, ele fica à vista e o botão não existe | Filtros, Filtrar |
-| Filtrar | Operacional (OS, Atividades, Agenda, Contratos, Equipamentos, Veículos, Colaboradores, Ocorrências, Mapa e Linha do tempo): abre a gaveta Filtros, com busca, estrela em cada filtro e a aba Salvos. Vale na hora, sem Aplicar | Mais filtros |
+| Mais filtros | Financeiro, Vendas, Compras, Estoque e os cadastros do Conta Azul: botão na linha da busca, com a seta e a contagem dos ligados. Abre o menu com os nomes; escolher um abre o campo, a escolha vale na hora e vira etiqueta com ×. "Limpar filtros" tira todos. Com um filtro só, ele fica à vista e o botão não existe | Filtros, Filtrar, Aplicar filtros |
+| Filtrar | Operacional (OS, Atividades, Agenda, Contratos, Equipamentos, Veículos, Colaboradores, Ocorrências, Mapa e Linha do tempo): abre a gaveta Filtros, com busca, estrela em cada filtro e a aba Salvos. Vale na hora | Mais filtros |
 | Concluir | Terminar OS ou atividade. "Fechar" só fecha janela; "Fechar mês" encerra competência | Finalizar, Encerrar |
 | Excluir | Apagar de vez | Remover, Apagar, Deletar |
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado (cliente, produto, perfil…) | Desativar, Arquivar, Excluir |

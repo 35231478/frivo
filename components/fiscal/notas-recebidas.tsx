@@ -81,7 +81,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         ) : null}
         novo={podeAtualizar ? <AtualizarRecebidas /> : null}
       />
-      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
       <div className="contents">
       {podeXml && (
         <Drawer aberto={importando} onFechar={() => setImportando(false)} titulo="Importar NF de compra">

@@ -4,11 +4,11 @@ import { acoesDeExportar } from "@/components/relatorios/exportar-da-tela";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackagePlus, PackageX, Sheet } from "lucide-react";
-import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
-import { acoesDosBotoes, BotoesTopo, CabecalhoLista, LinhaComPainel, MaisAcoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { acoesDosBotoes, BotoesTopo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
@@ -79,13 +79,15 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null}
       />
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
-      <LinhaComPainel>
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 space-y-2">
+      <LinhaComFiltros>
+      <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1 sm:flex-none sm:w-80"><BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" /></div>
         <MaisFiltros filtros={filtros} navegar={navegar} />
       </div>
-      </LinhaComPainel>
-      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
+      </LinhaComFiltros>
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
+      </div>
     </>
   );
 }
@@ -113,14 +115,15 @@ export function ContadoresEstoque({ negativo, semEstoque, abaixo }: { negativo: 
 /** O período do extrato (pela DATA da movimentação; padrão: todo o período) + os filtros de tipo/origem. */
 export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela; tipos: Opcao[]; origens: Opcao[] }) {
   const { navegar, busca, setBusca, pendente } = useListaUrl();
+  const sp = useSearchParams();
   return (
     <BarraFiltros
       periodo={<BarraPeriodo rotulo="Movimentação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data em que a movimentação foi lançada." />}
       busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar na observação (NF, motivo…)" rotulo="Pesquisar movimentações" carregando={pendente} />}
       paramBusca="busca" navegar={navegar}
       filtros={[
-        { id: "tipo", label: "Tipo", params: ["tipo"], render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> },
-        { id: "origem", label: "Origem", params: ["origem"], render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={origens} rotulo="Origem" className="w-full" /> },
+        { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => textoEtiqueta("Tipo", tipos.find((o) => o.value === sp.get("tipo"))?.label), render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> },
+        { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => textoEtiqueta("Origem", origens.find((o) => o.value === sp.get("origem"))?.label), render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={origens} rotulo="Origem" className="w-full" /> },
       ]}
     />
   );

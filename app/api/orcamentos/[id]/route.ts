@@ -84,7 +84,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   const existente = await prisma.orcamento.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Mudança simples de status (enviar, cancelar, reprovar) — só as transições da lista
   if (body.status && Object.keys(body).length === 1) {

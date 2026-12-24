@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { Check, FilePlus2, FileSpreadsheet, Package, Printer, Search, Wrench } from "lucide-react";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { useLeituraUrl, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
@@ -37,7 +36,7 @@ const NOVA_VENDA: AcaoLista[] = [
 
 const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
-/** As opções de um filtro de várias escolhas, no painel Mais filtros: a escolha vale no Aplicar filtros */
+/** As opções de um filtro de várias escolhas, em Mais filtros: marcar e desmarcar valem na hora */
 function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
   const [filtro, setFiltro] = useState("");
   const clientes = useOpcoesDeClientes(def.opcoes, !!def.clientes);
@@ -61,7 +60,7 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
             aria-label={`Pesquisar ${def.rotulo.toLowerCase()}`} className="w-full text-sm outline-none bg-transparent" />
         </label>
       )}
-      <div role="listbox" aria-multiselectable="true" aria-label={def.rotulo} className="max-h-32 overflow-y-auto">
+      <div role="listbox" aria-multiselectable="true" aria-label={def.rotulo} className="max-h-48 overflow-y-auto">
         {opcoes.map((o) => {
           const marcado = escolhidos.includes(o.value);
           return (
@@ -106,28 +105,24 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
   const { navegar, pendente } = useListaUrl();
   const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
 
-  const montarFiltros: MontarFiltros = ({ get, navegar }) => {
-    const escolhido = (opcoes: Opcao[], param: string) => opcoes.find((o) => o.value === get(param))?.label ?? get(param);
-    return [
-      ...chips.map((c): FiltroDef => ({
-        id: c.param, label: c.rotulo, params: [c.param],
-        etiqueta: () => {
-          const nomes = lerLista(get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
-          return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
-        },
-        render: () => <ListaMarcar def={c} escolhidos={lerLista(get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
-      })),
-      { id: "item", label: "Tipo de item", params: ["item"],
-        etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
-        render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
-      // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
-      ...(tipos.length || get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === get("tipo"))?.label ?? get("tipo")}`,
-        render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
-      { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
-    ];
-  };
-  const filtros = montarFiltros(useLeituraUrl(navegar));
-
+  const escolhido = (opcoes: Opcao[], param: string) => opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param);
+  const filtros: FiltroDef[] = [
+    ...chips.map((c): FiltroDef => ({
+      id: c.param, label: c.rotulo, params: [c.param], largo: true,
+      etiqueta: () => {
+        const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
+        return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
+      },
+      render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
+    })),
+    { id: "item", label: "Tipo de item", params: ["item"],
+      etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
+      render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
+    // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
+    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+      render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
+    { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
+  ];
   const card = sp.get("card") ?? "";
   const extras: EtiquetaFiltro[] = [
     ...(card ? [{ id: "card", texto: ROTULO_CARD_ORCAMENTOS[card] ?? card, remover: () => navegar({ card: null }) }] : []),
@@ -147,7 +142,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
-        maisFiltros={!vistorias && <MaisFiltros filtros={montarFiltros} navegar={navegar} paramsExtras={PARAMS_ATALHOS} />}
+        maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
         filtros={<BotoesTopo botoes={[imprimir]} />}
         maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} soCelular={[...(podeCriar ? [novoOrcamento] : []), imprimir]} />}
         novo={podeCriar ? (
@@ -157,7 +152,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
           </>
         ) : null}
       />
-      {!vistorias && <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
+      {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
     </div>
   );
 }

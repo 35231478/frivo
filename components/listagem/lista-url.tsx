@@ -8,7 +8,6 @@ import { CampoBusca, Paginacao, SelectFiltro, sugerirPorUrl, ThOrd, type Opcao }
 import type { Sugestao } from "@/lib/listagem";
 import { InputData } from "@/components/ui/input-data";
 import { TabelaPro, type TabelaProProps } from "@/components/listagem/tabela-pro";
-import { useLeituraUrl, useRascunhoFiltros } from "@/components/listagem/painel-filtros";
 
 /**
  * Peças para listas renderizadas NO SERVIDOR (Clientes, Orçamentos…): a página continua montando
@@ -28,12 +27,6 @@ function useLista() {
   const c = useContext(ListaCtx);
   if (!c) throw new Error("Use dentro de <ListaUrl>");
   return c;
-}
-
-/** O filtro lê e grava no rascunho do painel "Mais filtros", quando está dentro dele; fora, no endereço */
-function useLeitura() {
-  const url = useLeituraUrl(useLista().navegar);
-  return useRascunhoFiltros() ?? url;
 }
 
 /** O estado da lista (navegar, busca…) para ilhas próprias da tela (ex.: período + cards de Orçamentos) */
@@ -73,15 +66,17 @@ export function BuscaSimplesUrl({ placeholder, rotulo }: { placeholder: string; 
 }
 
 export function FiltroSelectUrl({ param, vazio, opcoes, rotulo, className }: { param: string; vazio: string; opcoes: Opcao[]; rotulo?: string; className?: string }) {
-  const { get, navegar } = useLeitura();
-  return <SelectFiltro valor={get(param)} onChange={(v) => navegar({ [param]: v || null })} vazio={vazio} opcoes={opcoes} rotulo={rotulo} className={className} />;
+  const { navegar } = useLista();
+  const sp = useSearchParams();
+  return <SelectFiltro valor={sp.get(param) ?? ""} onChange={(v) => navegar({ [param]: v || null })} vazio={vazio} opcoes={opcoes} rotulo={rotulo} className={className} />;
 }
 
 export function FiltroCheckUrl({ param, rotulo }: { param: string; rotulo: string }) {
-  const { get, navegar } = useLeitura();
+  const { navegar } = useLista();
+  const sp = useSearchParams();
   return (
     <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none">
-      <input type="checkbox" checked={get(param) === "1"} onChange={(e) => navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" />
+      <input type="checkbox" checked={sp.get(param) === "1"} onChange={(e) => navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" />
       {rotulo}
     </label>
   );
@@ -135,10 +130,11 @@ export function LimparBuscaUrl() {
 
 /** Data (início/fim de período) na URL. */
 export function FiltroDataUrl({ param, titulo }: { param: string; titulo: string }) {
-  const { get, navegar } = useLeitura();
+  const { navegar } = useLista();
+  const sp = useSearchParams();
   return (
     <InputData
-      value={get(param)} title={titulo} aria-label={titulo} className="w-40"
+      value={sp.get(param) ?? ""} title={titulo} aria-label={titulo} className="w-40"
       onChange={(v) => navegar({ [param]: v || null })}
     />
   );

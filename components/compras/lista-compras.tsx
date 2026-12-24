@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag } from "lucide-react";
-import { BarraFiltros, FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroCanceladosUrl, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
@@ -95,8 +95,10 @@ function Topo({ total, podeCriar, podeImportar, verRecebidas }: Pick<ListaCompra
 
 function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "compradores">) {
   const { navegar } = useListaUrl();
+  const sp = useSearchParams();
   const seletor = (param: string, label: string, vazio: string, opcoes: { value: string; label: string }[]): FiltroDef => ({
-    id: param, label, params: [param], render: () => <FiltroSelectUrl param={param} vazio={vazio} rotulo={label} className="w-full" opcoes={opcoes} />,
+    id: param, label, params: [param], etiqueta: () => textoEtiqueta(label, opcoes.find((o) => o.value === sp.get(param))?.label),
+    render: () => <FiltroSelectUrl param={param} vazio={vazio} rotulo={label} className="w-full" opcoes={opcoes} />,
   });
   return (
     <BarraFiltros

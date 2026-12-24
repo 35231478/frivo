@@ -9,6 +9,7 @@
  * entra duas vezes, nem com duas buscas ao mesmo tempo. Certificado vencido = não chama o PlugNotas e grava o
  * motivo; erro do PlugNotas = grava a mensagem (já sem segredos) e a tela mostra.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
@@ -433,7 +434,7 @@ export async function linhasRecebidas(empresaId: string, consulta: Pick<Prisma.N
 
 export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const filtros = lerFiltrosRecebidas(sp, agora);
-  const base = whereRecebidas(empresaId, filtros, filtros.tipo);
+  const [base, dasAbas] = await Promise.all([filtros.tipo, null].map((tipo) => ignorarAcento("NotaRecebida", empresaId, whereRecebidas(empresaId, filtros, tipo))));
   const where = filtros.situacao ? { AND: [base, naSituacao(filtros.situacao)] } : base;
   const [{ busca, nfeLigada }, grupos, total, porTipo] = await Promise.all([
     buscaDasRecebidas(empresaId, agora),
@@ -443,7 +444,7 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
     })),
     prisma.notaRecebida.count({ where }),
     // O número de cada aba (o mesmo período e a mesma pesquisa)
-    prisma.notaRecebida.groupBy({ by: ["tipo"], where: whereRecebidas(empresaId, filtros, null), _count: { _all: true } }),
+    prisma.notaRecebida.groupBy({ by: ["tipo"], where: dasAbas, _count: { _all: true } }),
   ]);
   const pagina = paginaValida(filtros.pagina, filtros.porPagina, total);
   const notas = await linhasRecebidas(empresaId, { where, skip: (pagina - 1) * filtros.porPagina, take: filtros.porPagina }, agora);

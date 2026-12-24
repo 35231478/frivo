@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, Pencil, Trash2 } from "lucide-react";
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
@@ -83,8 +83,8 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
         busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar produto ou observação no período selecionado" />}
         paramBusca="q" navegar={navegar}
         filtros={[
-          { id: "produto", label: "Produto", params: ["produto"], render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },
-          { id: "local", label: "Local", params: ["local"], render: () => <FiltroSelectUrl param="local" vazio="Todos os locais" rotulo="Local" className="w-full" opcoes={locais.map((l) => ({ value: l.id, label: l.nome }))} /> },
+          { id: "produto", label: "Produto", params: ["produto"], etiqueta: () => textoEtiqueta("Produto", linhas[0]?.produto), render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },
+          { id: "local", label: "Local", params: ["local"], etiqueta: () => textoEtiqueta("Local", locais.find((l) => l.id === sp.get("local"))?.nome), render: () => <FiltroSelectUrl param="local" vazio="Todos os locais" rotulo="Local" className="w-full" opcoes={locais.map((l) => ({ value: l.id, label: l.nome }))} /> },
         ]}
       />
       <FaixaQuantidade rotuloAcessivel="Movimentações por tipo" ativa={aba} onEscolher={(id) => navegar({ aba: id === "todos" || id === aba ? null : id, pagina: null })}
