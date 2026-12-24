@@ -37,6 +37,8 @@ export interface ContextoExecucao {
   canal: "app" | "escritorio";
   /** 23/12: quem grava saiu desta atividade (o escritório trocou o técnico); o que ele fez antes, sem sinal, entra */
   saiu?: boolean;
+  /** N9: a atividade foi concluída enquanto quem grava estava sem sinal */
+  atrasada?: boolean;
 }
 
 /** 23/12: por quantos dias a gravação guardada no celular do técnico trocado ainda entra */
@@ -139,7 +141,7 @@ export async function carregarContexto(
     });
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }
-  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app", ...(saiu && { saiu }) };
+  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app", ...(saiu && { saiu }), ...(atrasada && { atrasada: true }) };
 }
 
 /**
