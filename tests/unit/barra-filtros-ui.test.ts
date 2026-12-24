@@ -197,3 +197,24 @@ describe("BarraFiltros", () => {
     expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(false);
   });
 });
+
+describe("Pesquisar do financeiro e do comercial (auditoria, linhas 676 a 679)", () => {
+  it("rótulo em cima, campo curto com a lupa num botão, e Limpar filtros na linha de baixo, também na barra enxuta", async () => {
+    const { BarraFiltros } = await import("@/components/listagem/barra-filtros");
+    const { CampoBusca } = await import("@/components/listagem/listagem-ui");
+    const busca = createElement(CampoBusca, { valor: "", onChange: () => {}, placeholder: "Pesquisar", rotulo: "Pesquisar no período selecionado" });
+    for (const compacto of [true, false]) {
+      await montar(createElement(BarraFiltros, { compacto, periodo: createElement("span"), busca, navegar, filtros: [] } as any));
+      const campo = $("[data-busca-caixa]")!;
+      expect(txt(campo.querySelector("span"))).toBe("Pesquisar no período selecionado");
+      expect(campo.className).toContain("sm:flex-none"); // não estica nem empurra os outros filtros
+      expect(campo.querySelector("[data-botao-lupa]")).not.toBeNull();
+      const limpar = $("[data-limpar-filtros]")!;
+      expect(limpar.parentElement!.contains(campo)).toBe(false);
+      expect(campo.compareDocumentPosition(limpar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Fora dessa barra (listas operacionais, como no Field) a lupa continua dentro do campo
+    await montar(busca);
+    expect($("[data-botao-lupa]")).toBeNull();
+  });
+});

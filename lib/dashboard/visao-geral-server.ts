@@ -162,7 +162,7 @@ export const DIAS_DEPOIS_FLUXO = 7;
 export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[] }> {
   const hoje = hojeBR(agora);
   const de = diaMais(hoje, -DIAS_ANTES_FLUXO), ate = diaMais(hoje, DIAS_DEPOIS_FLUXO);
-  const e = await extratoDaEmpresa(empresaId, { de, ate }, agora, undefined, { comPedidosDeCompra: true });
+  const e = await extratoDaEmpresa(empresaId, { de, ate }, agora, undefined, { comPedidosDeCompra: true, marcasDepois: true });
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
 }
 

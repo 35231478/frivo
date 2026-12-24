@@ -17,6 +17,8 @@ import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { saldosNoDia, somaSaldos, type DiasPeriodo, type FontesRealizado, type Movimento } from "@/lib/financeiro/movimentos";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerPagamentos, lerRecebimentos } from "@/lib/financeiro/leitura-direta";
 
 export type Db = Prisma.TransactionClient | typeof prisma;
 export type PeriodoDias = Pick<Periodo, "dias" | "gte" | "lt">;
@@ -71,26 +73,20 @@ export async function fontesDoRealizado(
   const conta = opcoes.contaBancariaId;
   const daConta = conta ? { contaBancariaId: conta } : {};
   const [recebimentos, antigas, pagamentos, transferencias] = await Promise.all([
-    db.contaReceberRecebimento.findMany({
+    // Só os ids pelo filtro: as colunas vêm numa leitura direta (leitura-direta), que não pesa com anos de baixas
+    idsDe(db.contaReceberRecebimento.findMany({
       // Estornado não entrou; conta cancelada ou excluída fica fora
       where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data"), ...daConta },
-      select: {
-        id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, data: true, estornadoEm: true, contaBancariaId: true,
-        contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } } },
-      },
-    }),
+      select: { id: true },
+    })).then((ids) => lerRecebimentos(empresaId, ids, db)),
     // A recebida antiga (antes dos recebimentos): a mesma regra do "Recebido no mês" do painel (recebidoNoPeriodo)
     conta ? Promise.resolve([]) : db.contaReceber.findMany({
       where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
       select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
-    db.pagamentoContaPagar.findMany({
-      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento"), ...daConta },
-      select: {
-        id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,
-        contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA } },
-      },
-    }),
+    idsDe(db.pagamentoContaPagar.findMany({
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento"), ...daConta }, select: { id: true },
+    })).then((ids) => lerPagamentos(empresaId, ids, db)),
     // Transferência excluída sai de todas as somas
     db.transferenciaConta.findMany({
       // Com o filtro da conta, as transferências vêm todas: o lado da conta sai nas regras puras (contaBancariaId)
