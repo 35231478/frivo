@@ -25,7 +25,7 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   fornecedor: { rotulo: "Fornecedor", href: HREF_NOVO.fornecedor, icone: Truck },
   produto: { rotulo: "Produto", href: HREF_NOVO.produto, icone: Package },
   servico: { rotulo: "Serviço", href: HREF_NOVO.servico, icone: Wrench },
-  compra: { rotulo: "Compra", href: HREF_NOVO.compra, icone: ShoppingCart },
+  compra: { rotulo: "Compra de produto", href: HREF_NOVO.compra, icone: ShoppingCart },
   receber: { rotulo: "Conta a receber", href: HREF_NOVO.receber, icone: ArrowDownCircle },
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };
