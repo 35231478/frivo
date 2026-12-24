@@ -72,6 +72,8 @@ const schema = z.object({
   discriminacoes: z.record(z.string().max(500), z.string().max(4000)).optional(),
   // Frente F, item 3b: os e-mails que recebem a nota (guardados nela; não vão ao PlugNotas)
   emails: z.array(z.string().max(254)).max(MAX_EMAILS_NOTA).optional(),
+  // O número e a data do RPS, só quando a pessoa mudou
+  rps: z.object({ numero: z.number().optional(), data: z.string().max(10).optional() }).strict().optional(),
 }).strict();
 
 export async function POST(req: NextRequest) {

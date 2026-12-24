@@ -37,3 +37,36 @@ export function erroNumeracaoRps(p: { serie: string; numero: number }, nacional:
   if (!Number.isInteger(p.numero) || p.numero < 1 || p.numero > NUMERO_RPS_MAXIMO) return { campo: "numero", erro: "O próximo número vai de 1 a 999.999.999." };
   return null;
 }
+
+/* ───────── O RPS de uma emissão (editor da nota) ───────── */
+
+/** O que a pessoa mudou no editor; vazio = o próximo número do emissor e a data de hoje */
+export interface RpsDaNota { numero?: number; /** "AAAA-MM-DD" */ data?: string }
+
+/** A série que a nota vai levar: com uma só, é ela; sem série ou com mais de uma, quem escolhe é o emissor */
+export const serieDaEmissao = (n: NumeracaoRps): SerieRps | null => (n.series.length === 1 ? n.series[0] : null);
+
+export function erroRpsDaNota(r: RpsDaNota | undefined, hoje: string): { campo: "numero" | "data"; erro: string } | null {
+  if (r?.numero !== undefined && (!Number.isInteger(r.numero) || r.numero < 1 || r.numero > NUMERO_RPS_MAXIMO)) return { campo: "numero", erro: "O número vai de 1 a 999.999.999." };
+  if (r?.data !== undefined) {
+    const d = new Date(`${r.data}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== r.data) return { campo: "data", erro: "Informe a data." };
+    if (r.data > hoje) return { campo: "data", erro: "A data não pode ser depois de hoje." };
+  }
+  return null;
+}
+
+/**
+ * O campo `rps` da nota de ordem `i` da emissão. Numeração automática (a de sempre): só a data, porque o número novo já foi
+ * posto na sequência do emissor. Desligada: o número vai na nota, em ordem. Nada mudado = sem o campo, como antes.
+ */
+export function rpsNoEnvio(r: RpsDaNota | undefined, n: NumeracaoRps, i: number) {
+  const serie = serieDaEmissao(n);
+  const comNumero = r?.numero !== undefined && !n.automatica && serie;
+  if (!r?.data && !comNumero) return {};
+  return { rps: {
+    // Meio-dia de Brasília: a data não muda com o fuso. A competência acompanha a data do RPS
+    ...(r?.data ? { dataEmissao: `${r.data}T12:00:00-03:00`, competencia: r.data } : {}),
+    ...(comNumero ? { ...(serie.serie !== SERIE_VAZIA ? { serie: serie.serie } : {}), numero: r!.numero! + i } : {}),
+  } };
+}
