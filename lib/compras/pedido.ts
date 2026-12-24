@@ -319,7 +319,7 @@ export interface CompraDoPedidoTela {
   formaPagamento: string | null; custos: CustosCompra; parcelas: ParcelaPlano[]; gerarFinanceiro: boolean;
   totalItens: number; total: number;
   /** O total da compra na lista e no detalhe: o que chegou pelo preço pago, mais o que falta pelo combinado */
-  resumo?: { totalItens: number; custos: CustosCompra; total: number };
+  resumo?: { totalItens: number; custos: CustosCompra; daNota: number; total: number };
   /** Os custos combinados que nenhum recebimento levou, e as parcelas do que ainda não chegou */
   faltaCustos?: CustosCompra; previstas?: ParcelaPlano[];
   /** O pedido recorrente que gerou esta compra ou que nasceu dela */

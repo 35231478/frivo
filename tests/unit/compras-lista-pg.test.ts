@@ -174,4 +174,58 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
     expect(paga.json.erro).toContain("Estorne o pagamento");
     expect(Number((await prisma.produto.findUnique({ where: { id: "p1" } })).saldo)).toBe(10);
   });
+
+  describe("a nota do fornecedor", () => {
+    let n = 0;
+    const nota = (d: Record<string, unknown> = {}) => prisma.notaCompra.create({ data: {
+      empresaId: "e1", fornecedorId: "f1", chaveAcesso: String(++n).padStart(44, "7"), numero: String(8800 + n), serie: "1", dataEmissao: new Date(`${HOJE}T13:00:00Z`), valorTotal: 710.77,
+      status: "LANCADA", xml: "<x/>", emitenteNome: "FRIGELAR SA", emitenteCnpj: "1", ...d,
+      itens: { create: [{ numeroItem: 1, codigoFornecedor: "C1", descricaoFornecedor: "SUPORTE REFORÇADO", unidade: "UN", quantidade: 2, valorUnitario: 300, valorTotal: 600 }] },
+    }, include: { itens: true } });
+    beforeEach(async () => { await prisma.notaCompra.deleteMany({}); });
+
+    it("lançada sem pedido é uma compra: entra na faixa, na busca e na ordem da data; o filtro do pedido a tira", async () => {
+      const ontem = new Date(diaCivilDeChave(HOJE)!.getTime() - 86_400_000);
+      const velho = await pedido({ dataCompra: ontem }), novo = await pedido();
+      const avulsa = await nota();
+      await nota({ status: "IMPORTADA" }); await nota({ pedidoCompraId: velho.id });
+      const r = await lista({ periodo: "todos" });
+      expect(r.linhas.map((l) => l.id)).toEqual([novo.id, avulsa.id, velho.id]);
+      expect([r.total, r.faixas.TODOS, r.faixas.COMPRA]).toEqual([3, 3, 1]);
+      expect(r.linhas[1]).toMatchObject({ avulsa: true, numero: "", movimento: "COMPRA", data: HOJE, valor: 710.77, fornecedor: { nome: "Frigelar" }, podeExcluir: false });
+      expect((await lista({ mov: "compra", periodo: "todos" })).linhas.map((l) => l.id)).toEqual([avulsa.id]);
+      expect((await lista({ mov: "pedido", periodo: "todos" })).linhas).toHaveLength(2);
+      for (const q of ["710,77", "reforcado", avulsa.numero]) expect((await lista({ q, periodo: "todos" })).linhas.map((l) => l.id), q).toEqual([avulsa.id]);
+      for (const sp of [{ tipo: "SERVICO" }, { status: "CONCLUIDO" }, { origem: "OS" }, { abertos: "1" }, { mes: "2025-01" }] as Record<string, string>[]) expect((await lista(sp)).linhas.some((l) => l.avulsa), JSON.stringify(sp)).toBe(false);
+      // Sem Estoque nem Fiscal não vê a nota; outra empresa também não
+      expect((await lista({ periodo: "todos" }, usuario(montarPermissoes({ compras: ["visualizar", "gerenciar"] }), "uTec"))).total).toBe(2);
+      expect((await lista({ periodo: "todos" }, usuario(permissoesTotais(), "uOutra", "e2"))).total).toBe(0);
+    });
+
+    it("a página corta recorrentes, pedidos e notas como uma lista só, sem repetir nem pular", async () => {
+      for (let i = 0; i < 20; i++) { await pedido(); if (i % 2) await nota(); }
+      const paginas = [await lista({ por: "25" }), await lista({ por: "25", pagina: "2" })];
+      expect(paginas.map((p) => p.linhas.length)).toEqual([25, 5]);
+      expect(new Set(paginas.flatMap((p) => p.linhas.map((l) => l.id))).size).toBe(30);
+    });
+
+    it("a compra com nota mostra o valor da nota (frete, IPI, ST, desconto e item a mais), e acha por ele", async () => {
+      const p = await pedido({ status: "CONCLUIDO", frete: 40, itens: [{ descricao: "Suporte", quantidade: 2, unidade: "un", valorEstimado: 290 }] });
+      const item = (await prisma.pedidoCompraItem.findFirst({ where: { pedidoId: p.id } })).id;
+      const x = await nota();
+      const ligar = (pedidoId: string, pedidoItemId: string, quantidade: number) => prisma.pedidoCompraVinculo.create({ data: { empresaId: "e1", pedidoId, pedidoItemId, notaId: x.id, notaItemId: x.itens[0].id, quantidade, valorUnitario: 300 } });
+      const v = await ligar(p.id, item, 2);
+      const [l] = (await lista()).linhas;
+      expect([l.id, l.valor]).toEqual([p.id, 710.77]);
+      expect(await numeros({ q: "710,77" })).toEqual([p.numero]);
+      const { carregarPedido, compraDoPedido } = await import("@/lib/compras/pedido-server");
+      expect(compraDoPedido((await carregarPedido(p.id, "e1"))!, usuario() as any).resumo).toMatchObject({ totalItens: 600, daNota: 110.77, total: 710.77, custos: { frete: 0 } });
+      // A nota dividida com outra compra: cada uma com a sua parte, e a soma fecha
+      const q = await pedido({ status: "CONCLUIDO", itens: [{ descricao: "Suporte", quantidade: 1, unidade: "un", valorEstimado: 300 }] });
+      await prisma.pedidoCompraVinculo.update({ where: { id: v.id }, data: { quantidade: 1 } });
+      await prisma.pedidoCompraItem.update({ where: { id: item }, data: { quantidade: 1 } });
+      await ligar(q.id, (await prisma.pedidoCompraItem.findFirst({ where: { pedidoId: q.id } })).id, 1);
+      expect((await lista()).linhas.map((y) => y.valor)).toEqual([355.39, 355.39]);
+    });
+  });
 });

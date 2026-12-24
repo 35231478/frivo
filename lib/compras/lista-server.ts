@@ -1,12 +1,14 @@
 /**
  * A LISTA DE COMPRAS como no Conta Azul: a cotação, o pedido, a compra, a cancelada e a regra recorrente na mesma lista,
- * com a faixa por tipo de movimento, o período pela data da compra e a busca pelo valor e pelo número da nota.
+ * com a faixa por tipo de movimento, o período pela data da compra e a busca pelo valor e pelo número da nota. A nota
+ * lançada sem pedido também é uma compra: entra pela data de emissão e abre em Notas de compras.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma, type StatusPedidoCompra } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
+import { podeVerNotasRecebidas, type Permissoes } from "@/lib/permissoes";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { wherePedidosCompra } from "@/lib/listas/filtros";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -22,6 +24,8 @@ export interface LinhaCompra {
   id: string; numero: string; status: StatusPedido; statusEm: string; movimento: MovimentoTela; tipoCompra: TipoCompra;
   data: string; previsao: string | null; notas: { id: string; numero: string; serie: string | null; servico?: boolean }[];
   fornecedor: { nome: string; email: string | null; telefone: string | null } | null;
+  /** A nota lançada sem pedido também é uma compra (como no Conta Azul): sem número de pedido, abre a nota */
+  avulsa?: boolean;
   valor: number | null; itens: string; origem: PedidoTela["origem"]; motivo: string | null; comprador: string | null; tokenPublico: string;
   podeAlterar: boolean; podeReceber: boolean; podeEnviar: boolean; podeDuplicar: boolean; podeExcluir: boolean;
 }
@@ -75,8 +79,20 @@ async function idsPeloValor(empresaId: string, valorBuscado: number): Promise<st
     WHERE p.empresa_id = ${empresaId} AND (
       t.real + p.frete + p.seguro + p.impostos + p.outras_despesas - p.desconto = ${valor}
       OR t.estimado + p.frete + p.seguro + p.impostos + p.outras_despesas - p.desconto = ${valor}
-      OR EXISTS (SELECT 1 FROM pedidos_compra_recebimentos rc WHERE rc.pedido_id = p.id AND rc.valor_total = ${valor}))`;
+      OR EXISTS (SELECT 1 FROM pedidos_compra_recebimentos rc WHERE rc.pedido_id = p.id AND rc.valor_total = ${valor})
+      OR EXISTS (SELECT 1 FROM pedido_compra_vinculos v JOIN notas_compra n ON n.id = v.nota_id WHERE v.pedido_id = p.id AND n.valor_total = ${valor}))`;
   return r.map((x) => x.id);
+}
+
+/** As notas lançadas sem pedido. Filtro que só existe no pedido (situação, origem, comprador, abertos, serviço) tira todas */
+function whereNotasSemPedido(u: UsuarioPedido & { empresaId: string }, sp: SP, periodo: Periodo, valor: number | null): Prisma.NotaCompraWhereInput | null {
+  if (sp.status || sp.origem || sp.compradorId || sp.abertos === "1" || sp.tipo === "SERVICO" || !podeVerNotasRecebidas(u.permissoes as Permissoes, u.role)) return null;
+  const q = sp.q?.trim(), c = { contains: q, mode: "insensitive" as const };
+  return {
+    empresaId: u.empresaId, status: "LANCADA", pedidoCompraId: null, vinculosPedido: { none: {} },
+    ...((periodo.gte || periodo.lt) && { dataEmissao: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } }),
+    ...(q && { OR: [{ numero: c }, { emitenteNome: c }, { fornecedor: { nome: c } }, { itens: { some: { descricaoFornecedor: c } } }, ...(valor == null ? [] : [{ valorTotal: valor }])] }),
+  };
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -103,6 +119,32 @@ const SELECT_NFSE = {
   select: { notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
 } satisfies Prisma.PedidoCompraInterno$contasPagarArgs;
 
+const SELECT_AVULSA = {
+  id: true, numero: true, serie: true, dataEmissao: true, valorTotal: true, emitenteNome: true, lancadaEm: true, criadoEm: true,
+  fornecedor: { select: { nome: true } }, itens: { orderBy: { numeroItem: "asc" }, select: { descricaoFornecedor: true, quantidade: true, unidade: true } },
+} satisfies Prisma.NotaCompraSelect;
+
+/** A nota lançada sem pedido, como linha da lista: compra concluída, que se abre em Notas de compras */
+function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>): LinhaCompra {
+  return {
+    id: n.id, avulsa: true, numero: "", status: "CONCLUIDO", statusEm: (n.lancadaEm ?? n.criadoEm).toISOString(), movimento: "COMPRA", tipoCompra: "PRODUTO",
+    data: chaveDiaBR(n.dataEmissao), previsao: null, notas: [{ id: n.id, numero: n.numero, serie: n.serie }],
+    fornecedor: { nome: n.fornecedor?.nome ?? n.emitenteNome, email: null, telefone: null }, valor: Number(n.valorTotal),
+    itens: n.itens.map((i) => `${i.descricaoFornecedor} (${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
+    origem: { tipo: "AVULSO", os: null, orcamento: null }, motivo: null, comprador: null, tokenPublico: "",
+    podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false,
+  };
+}
+
+/** Os pedidos e as notas, já em ordem cada um, numa lista só pela data (a mais nova primeiro; pedido sem data, no fim) */
+function intercalar(pedidos: { id: string; dataCompra: Date | null }[], notas: { id: string; dataEmissao: Date }[]): string[] {
+  const linhas = [
+    ...pedidos.map((p) => ({ id: p.id, dia: p.dataCompra ? chaveDiaCivil(p.dataCompra) : "" })),
+    ...notas.map((n) => ({ id: n.id, dia: chaveDiaBR(n.dataEmissao) })),
+  ];
+  return linhas.sort((a, b) => (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0)).map((l) => l.id);
+}
+
 export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, sp: SP, agora = new Date()) {
   const { empresaId } = u;
   const periodo = periodoCompras(sp, agora);
@@ -113,10 +155,17 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const doPeriodo = whereDoPeriodo(periodo);
   const filtro: Prisma.PedidoCompraInternoWhereInput = { AND: [base, ...(doPeriodo ? [doPeriodo] : [])] };
   const regras = regrasDaLista(todas, sp, periodo);
+  const daNota = whereNotasSemPedido(u, sp, periodo, valor);
 
-  const grupos = await prisma.pedidoCompraInterno.groupBy({ by: ["status", "movimento"], where: filtro, _count: { _all: true } });
+  const [grupos, avulsas] = await Promise.all([
+    prisma.pedidoCompraInterno.groupBy({ by: ["status", "movimento"], where: filtro, _count: { _all: true } }),
+    !daNota ? [] : prisma.notaCompra.findMany({
+      where: await ignorarAcento("NotaCompra", empresaId, daNota), orderBy: [{ dataEmissao: "desc" }, { id: "asc" }], select: { id: true, dataEmissao: true },
+    }),
+  ]);
   const faixas = Object.fromEntries(FAIXAS_COMPRA.map((f) => [f, 0])) as Record<FaixaCompra, number>;
   for (const g of grupos) { const m = movimentoDoPedido(g); faixas[m] += g._count._all; faixas.TODOS += g._count._all; }
+  faixas.COMPRA += avulsas.length; faixas.TODOS += avulsas.length;
   faixas.RECORRENTE = regras.length; faixas.TODOS += regras.length;
 
   const faixa = faixaDaUrl(sp.mov);
@@ -127,11 +176,22 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const { skip, take } = janela(pagina, porPagina);
   const daPagina = faixa === "TODOS" || faixa === "RECORRENTE" ? regras.slice(skip, skip + take) : [];
   const antes = faixa === "TODOS" ? regras.length : 0;
-  const pedidos = faixa === "RECORRENTE" || take === daPagina.length ? [] : await prisma.pedidoCompraInterno.findMany({
-    where: faixa === "TODOS" ? filtro : { AND: [filtro, WHERE_FAIXA[faixa]] },
-    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE }, orderBy: [{ dataCompra: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
-  });
-  const linhas: LinhaCompra[] = pedidos.map((p) => {
+  const onde: Prisma.PedidoCompraInternoWhereInput = faixa === "TODOS" || faixa === "RECORRENTE" ? filtro : { AND: [filtro, WHERE_FAIXA[faixa]] };
+  const corte = { skip: Math.max(0, skip - antes), take: take - daPagina.length };
+  const ORDEM = [{ dataCompra: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }, { id: "asc" }] satisfies Prisma.PedidoCompraInternoOrderByWithRelationInput[];
+  // Com nota sem pedido no meio, as duas listas entram na ordem pela data antes de cortar a página
+  const comNotas = avulsas.length > 0 && corte.take > 0 && (faixa === "TODOS" || faixa === "COMPRA");
+  const chaves = !comNotas ? null : intercalar(
+    await prisma.pedidoCompraInterno.findMany({ where: onde, orderBy: ORDEM, select: { id: true, dataCompra: true } }), avulsas,
+  ).slice(corte.skip, corte.skip + corte.take);
+  const [pedidos, notas] = await Promise.all([
+    faixa === "RECORRENTE" || corte.take === 0 ? [] : prisma.pedidoCompraInterno.findMany({
+      where: chaves ? { empresaId, id: { in: chaves } } : onde, orderBy: ORDEM, ...(chaves ? {} : corte),
+      include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE },
+    }),
+    !chaves ? [] : prisma.notaCompra.findMany({ where: { empresaId, id: { in: chaves } }, select: SELECT_AVULSA }),
+  ]);
+  const dosPedidos = pedidos.map((p): LinhaCompra => {
     const t = pedidoParaTela(p, u);
     return {
       id: t.id, numero: t.numero, status: t.status, statusEm: t.statusEm, movimento: t.compra!.movimento, tipoCompra: t.compra!.tipoCompra,
@@ -147,5 +207,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
       podeAlterar: t.compra!.podeAlterar, podeReceber: !!t.podeReceber, podeEnviar: !!t.podeEnviar, podeDuplicar: !!t.podeDuplicar, podeExcluir: !!t.podeExcluir,
     };
   });
+  const lugar = new Map(chaves?.map((id, k) => [id, k]));
+  const linhas = chaves ? [...dosPedidos, ...notas.map(linhaDaNota)].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
   return { linhas, regras: daPagina, faixas, faixa, total, pagina, porPagina, periodo };
 }
