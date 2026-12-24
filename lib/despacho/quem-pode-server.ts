@@ -41,7 +41,8 @@ export async function candidatosDoDia(empresaId: string, dia: string, op: { agor
       // Concluída antes da hora libera; em curso além do previsto ocupa até agora
       const fim = v.status === "CONCLUIDA" && v.concluidaEm && previsto !== null && chaveDiaBR(v.concluidaEm) === dia ? Math.max(ini!, Math.min(previsto, minutosBR(v.concluidaEm)))
         : emCurso && previsto !== null ? Math.max(previsto, agoraMin + 1) : previsto;
-      return { id: v.id, inicioMin: ini, fimMin: fim, local: localDe(v.ordemServico.unidade), rotulo: op.semNumero ? "outra visita" : rotuloDaOs(v.ordemServico.numero) };
+      const alem = emCurso && (!doDia || (previsto !== null && agoraMin > previsto));
+      return { id: v.id, inicioMin: ini, fimMin: fim, alem, local: localDe(v.ordemServico.unidade), rotulo: op.semNumero ? "outra visita" : rotuloDaOs(v.ordemServico.numero) };
     }),
   }));
 }

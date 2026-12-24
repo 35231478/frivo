@@ -12,7 +12,7 @@ import { DURACAO_PADRAO_MIN, minutosDeDeslocamento, temCoordenada } from "@/lib/
 
 export interface Local { lat: number | null; lng: number | null }
 /** Uma visita que o técnico já tem no dia; `inicioMin` null = sem hora marcada (não ocupa hora) */
-export interface VisitaDoTecnico { id: string; inicioMin: number | null; fimMin: number | null; local: Local | null; rotulo: string }
+export interface VisitaDoTecnico { id: string; inicioMin: number | null; fimMin: number | null; local: Local | null; rotulo: string; /** Em andamento e além do previsto: sem hora certa para acabar */ alem?: boolean }
 export interface Candidato {
   id: string; nome: string;
   /** Os tipos de OS que ele atende */
@@ -59,11 +59,12 @@ function avaliar(v: VisitaACobrir, c: Candidato): QuemPode & { apertado: boolean
   const apertado = !choque && ini !== null
     && ((!!anterior && anterior.fimMin + minutosDeDeslocamento(ponto(anterior.local), destino) > ini)
       || (!!seguinte && fim! + minutosDeDeslocamento(destino, ponto(seguinte.local)) > seguinte.inicioMin));
-  const partes = [choque ? `Ocupado: ${choque.rotulo} às ${horaDe(choque.inicioMin)}` : apertado ? "Livre, deslocamento apertado" : "Livre", ...(km === null ? [] : [`a ${formatarDistancia(km)}`])];
-  return { id: c.id, nome: c.nome, livre: !choque, apertado, km, noDia: c.visitas.filter((o) => o.id !== v.id).length, texto: partes.join(", ") };
+  const presa = !choque && ini !== null && outras.some((o) => o.alem);
+  const partes = [choque?.alem ? `Ocupado: ${choque.rotulo} em andamento` : presa ? "Livre depois da visita em andamento" : choque ? `Ocupado: ${choque.rotulo} às ${horaDe(choque.inicioMin)}` : apertado ? "Livre, deslocamento apertado" : "Livre", ...(km === null ? [] : [`a ${formatarDistancia(km)}`])];
+  return { id: c.id, nome: c.nome, livre: !choque, apertado: apertado || presa, km, noDia: c.visitas.filter((o) => o.id !== v.id).length, texto: partes.join(", ") };
 }
 
-/** Os técnicos que podem ir, do mais indicado ao menos: livre com folga, livre apertado, ocupado; depois a distância e a carga do dia */
+/** Os técnicos que podem ir, do mais indicado ao menos: livre com folga, livre apertado ou preso em visita que passou do previsto, ocupado; depois a distância e a carga do dia */
 export function quemPode(v: VisitaACobrir, candidatos: readonly Candidato[]): QuemPode[] {
   const ordem = (x: { livre: boolean; apertado: boolean }) => (!x.livre ? 2 : x.apertado ? 1 : 0);
   return candidatos.filter((c) => !motivoDeNaoIr(c, v.tipoOsId)).map((c) => avaliar(v, c))
