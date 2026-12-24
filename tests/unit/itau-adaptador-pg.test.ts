@@ -186,6 +186,7 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(itau.avisos).toHaveLength(0); // modo teste não registra aviso
     const id = await novaConta();
     const r = await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2026-12-28" });
+    expect([r.status, r.json.teste]).toEqual([409, true]); // a janela mostra como aviso; ninguém conta como emitido
     expect(r.json.erro).toMatch(/^Itaú em modo teste: o banco conferiu este boleto e ele está certo, mas não foi registrado/);
     const [e] = chamadasA("api.itau.com.br/cash_management/v2/boletos", "POST");
     expect(e.corpo.data).toMatchObject({ etapa_processo_boleto: "validacao", beneficiario: { id_beneficiario: "150000572639" },

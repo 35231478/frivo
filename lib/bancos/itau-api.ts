@@ -12,6 +12,9 @@ import { textoErroDeRede } from "@/lib/financeiro/inter-cobranca";
 import { faltasDoItau } from "@/lib/bancos/registro";
 import { HOSTS_ITAU, NOSSO_NUMERO_MAXIMO, idBeneficiarioItau, semRotulo, textoErroItau } from "@/lib/bancos/itau-regras";
 import { itauSimulado, respostaItauSimulada } from "@/lib/bancos/itau-simulado";
+import { DICA_CONEXAO_ITAU, textoRedeItau } from "@/lib/bancos/itau-regras";
+import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { formatarData } from "@/lib/utils";
 
 export interface ConfigItau {
   integracaoId: string;
@@ -92,7 +95,7 @@ export function requisicaoItau(
       },
     );
     req.on("error", (err) => {
-      const claro = textoErroDeRede(err?.message);
+      const claro = textoRedeItau(err?.message) ?? textoErroDeRede(err?.message);
       if (claro) console.error("[itau] conexão", host, err?.message);
       reject(claro ? new Error(claro.replace("(Sandbox ou Produção)", "").replace(/\s+/g, " ")) : err);
     });
@@ -150,12 +153,15 @@ export function erroItau(acao: string, r: RespostaItau): Error {
 export async function testarConexaoItau(empresaId: string): Promise<{ ok: boolean; erro?: string }> {
   const { config } = await carregarConfigItau(empresaId);
   if (!config) return { ok: false, erro: "Integração incompleta: preencha credenciais, certificado e beneficiário." };
+  const cert = situacaoDoCertificadoPem(config.certificado);
+  if (cert?.vencido) return { ok: false, erro: `O certificado do Itaú venceu em ${formatarData(cert.validoAte)}: envie o novo.` };
   try {
     esquecerTokenDe(config);
     await tokenItau(config);
     return { ok: true };
   } catch (e) {
-    return { ok: false, erro: (e as Error)?.message || "Falha ao falar com o Itaú." };
+    const erro = (e as Error)?.message || "Falha ao falar com o Itaú.";
+    return { ok: false, erro: erro.startsWith("Não foi possível falar com o") ? `${erro} ${DICA_CONEXAO_ITAU}` : erro };
   }
 }
 

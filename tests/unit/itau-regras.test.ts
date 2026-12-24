@@ -11,12 +11,26 @@ import {
   partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { faltasDoItau } from "@/lib/bancos/registro";
+import { textoRedeItau } from "@/lib/bancos/itau-regras";
 import { barrasIntercalado25 } from "@/lib/bancos/itau-pdf";
 import { descontoDoCombinado, instrucoesDoCombinado, textoDoCombinado } from "@/lib/bancos/itau-combinado";
 
 // O exemplo do guia do webhook: beneficiário 150000572639 (agência 1500, conta 57263-9), carteira 157
 const BARRAS = "34191942700000300001570000796551500572639000";
 const LINHA = "34191570070079655150505726390007194270000030000";
+
+describe("Itaú: falha de conexão em português", () => {
+  it("certificado recusado, par trocado e rede; o que pode ter chegado nunca fala em certificado", () => {
+    expect(textoRedeItau("error:05800074:x509 certificate routines::key values mismatch")).toMatch(/não são do mesmo par/);
+    expect(textoRedeItau("SSL routines:ssl3_read_bytes:sslv3 alert certificate expired:SSL alert number 45")).toMatch(/ele venceu/);
+    expect(textoRedeItau("write EPROTO SSL routines:ssl3_read_bytes:sslv3 alert handshake failure:SSL alert number 40")).toMatch(/^O Itaú recusou o certificado/);
+    for (const m of ["connect ETIMEDOUT 10.0.0.1:443", "write EPIPE", "write EPROTO SSL routines::wrong version number"]) {
+      expect(textoRedeItau(m), m).toMatch(/^Não foi possível falar com o Itaú agora/);
+      expect(textoRedeItau(m), m).not.toMatch(/certificado/i);
+    }
+    expect([textoRedeItau("O Itaú não respondeu em 20 s."), textoRedeItau("read ECONNRESET"), textoRedeItau(null)]).toEqual([null, null, null]);
+  });
+});
 
 describe("beneficiário e identificador do boleto", () => {
   it("agência 4 + 00 + conta 5 + dígito, como no guia; fora do formato = null", () => {

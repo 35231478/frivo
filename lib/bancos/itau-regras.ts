@@ -348,6 +348,23 @@ export function mesmoSegredo(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/**
+ * Falha antes de o Itaú responder, em português. Só as duas primeiras falam em certificado: são as que barram a conexão
+ * antes de o banco ler o pedido (lib/bancos/itau.ts, naoChegou). As outras podem ter chegado: o boleto pode ter saído.
+ */
+export function textoRedeItau(mensagem: string | null | undefined): string | null {
+  const m = String(mensagem ?? "").toLowerCase();
+  if (/key values mismatch/.test(m)) return "O certificado e a chave do Itaú não são do mesmo par: envie os dois arquivos do mesmo pedido.";
+  if (/alert certificate expired|alert number 45/.test(m)) return "O Itaú recusou o certificado: ele venceu. Envie o novo em Configurações › Integrações bancárias.";
+  if (/alert handshake failure|alert number 40|alert certificate required|alert number 116|alert access denied|alert number 49/.test(m)) {
+    return "O Itaú recusou o certificado: confira se ele é desta aplicação e se é o par certo de certificado e chave.";
+  }
+  if (/etimedout|ehostunreach|enetunreach|econnaborted|epipe|eproto|ssl routines/.test(m)) return "Não foi possível falar com o Itaú agora; tente de novo em alguns minutos.";
+  return null;
+}
+/** A conexão caiu sem dizer o motivo: no Testar conexão, o que conferir se repetir */
+export const DICA_CONEXAO_ITAU = "Se repetir, confira se o certificado é da mesma aplicação deste Client ID.";
+
 /** O texto do modo teste: o banco validou e não registrou */
 export const TEXTO_VALIDACAO_ITAU =
   "Itaú em modo teste: o banco conferiu este boleto e ele está certo, mas não foi registrado. Para emitir de verdade, mude o Itaú para Produção em Integrações bancárias.";
