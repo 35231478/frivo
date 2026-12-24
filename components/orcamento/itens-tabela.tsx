@@ -629,7 +629,9 @@ function BuscaCatalogo({
           type="text"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
-          onFocus={() => setAberto(true)}
+          // Com erro, o foco que o salvar põe aqui não abre a lista: ela cobria a mensagem. O toque e a digitação abrem
+          onFocus={() => { if (!erroId) setAberto(true); }}
+          onClick={() => setAberto(true)}
           onKeyDown={(e) => {
             // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
             if (e.key === "Enter") {

@@ -31,7 +31,7 @@ const salvar = () => [...caixa.querySelectorAll("button")].filter((b) => txt(b) 
 const mensagemDe = (el: Element) => txt(document.getElementById(el.getAttribute("aria-describedby")!.split(" ").find((id) => id.endsWith("-erro"))!));
 async function clicar(el: Element | null) { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await flush(); }
 async function digitar(el: HTMLInputElement, valor: string) {
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
   await flush();
 }
 /** O contrato ativo não se salva sem item com valor */
@@ -86,6 +86,19 @@ describe("contrato: erro no campo", () => {
     // a faixa repete o texto (um erro só) — sem o antigo "Verifique os campos obrigatórios na aba…"
     expect(txt($("[data-resumo-erros]"))).toBe("Data de início é obrigatória");
     expect(caixa.textContent).not.toContain("Verifique os campos obrigatórios");
+  });
+
+  it("ativo sem item: não grava, a pesquisa de itens recebe o foco e a lista não abre por cima da mensagem; o toque abre", async () => {
+    await montar();
+    await clicar(salvar());
+    expect(gravou()).toBe(false);
+    const busca = $<HTMLInputElement>("[data-itens-contrato] input[aria-invalid=true]")!;
+    expect(document.activeElement).toBe(busca);
+    expect(txt(document.getElementById(busca.getAttribute("aria-describedby")!))).toBe("Inclua um item com valor: o contrato ativo gera cobrança.");
+    const listaAberta = () => !!busca.parentElement!.querySelector(".absolute.top-full");
+    expect(listaAberta()).toBe(false);
+    await clicar(busca);
+    expect(listaAberta()).toBe(true);
   });
 
   it("corrigir a data tira o erro", async () => {
