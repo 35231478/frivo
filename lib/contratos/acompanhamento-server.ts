@@ -49,6 +49,7 @@ export async function osDoContrato(
     atividades: { select: { status: true, dataAgendada: true, semHorario: true, tecnico: { select: { nome: true } }, equipe: { select: { nome: true } } } },
   } as const;
   const hoje = hojeDiaCivil(agora);
+  // "hoje" só separa as próximas visitas das anteriores, para o teto de leitura; quem diz se a OS atrasou é situacaoDoPrazo
   // Cada lista tem o seu teto: um contrato com muitas visitas por vir não esconde o chamado do cliente
   const ler = (w: Prisma.OrdemServicoWhereInput, orderBy: Prisma.OrdemServicoOrderByWithRelationInput[]) =>
     prisma.ordemServico.findMany({ where: daEmpresa(w), select, orderBy, take: LIMITE_OS_CONTRATO });
@@ -56,7 +57,7 @@ export async function osDoContrato(
     // Os números contam todas (o select mínimo)
     prisma.ordemServico.findMany({ where: daEmpresa({ OR: [{ contratoId }, doPlano] }), select: { ...CAMPOS_PRAZO_ATENDIMENTO_OS, pmocExecucoes: execucao } }),
     ler({ AND: [doPlano, { previsaoConclusao: { gte: hoje } }] }, [{ previsaoConclusao: "asc" }, { id: "asc" }]),
-    ler({ AND: [doPlano, { OR: [{ previsaoConclusao: { lt: hoje } }, { previsaoConclusao: null }] }] }, [{ previsaoConclusao: { sort: "desc", nulls: "last" } }, { id: "desc" }]),
+    ler({ AND: [doPlano, { OR: [{ NOT: { previsaoConclusao: { gte: hoje } } }, { previsaoConclusao: null }] }] }, [{ previsaoConclusao: { sort: "desc", nulls: "last" } }, { id: "desc" }]),
     ler({ AND: [{ contratoId }, { NOT: doPlano }] }, [{ criadoEm: "desc" }, { id: "desc" }]),
   ]);
   const linha = (o: (typeof porVir)[number], prevista: boolean): OsDaLista => {
