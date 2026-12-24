@@ -201,4 +201,27 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
     expect(d.receber!.hoje.valor).toBe(430);
   });
+
+  // Início do dono (24/12): quem deve mais, embaixo do A receber
+  it("os maiores inadimplentes: os primeiros da tela Inadimplentes, e cada valor é o que a lista do cliente soma", async () => {
+    const { dadosInadimplentes, dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefVencidasDoCliente } = await import("@/lib/financeiro/inadimplentes");
+    const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
+    for (const id of ["m1", "m2", "m3"]) await prisma.cliente.create({ data: { id, empresaId: "e1", nome: `Cliente ${id}`, cpfCnpj: `1122233300${id.slice(1)}` } });
+    const conta = (id: string, clienteId: string | null, valor: number, venc: string, dados = {}) =>
+      prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId, numero: `CR-${id}`, descricao: id, valor, status: "A_RECEBER", dataVencimento: dia(venc), ...dados } });
+    await conta("m1-a", "m1", 5000.1, "2026-11-01"); await conta("m1-b", "m1", 3000, "2026-12-15", { valorRecebido: 999.95 }); // a parcial, pelo que falta
+    await conta("m2-a", "m2", 9000, "2026-12-16"); // vence hoje: ainda não deve
+    await conta("m2-b", "m2", 7000, "2026-10-01", { status: "CANCELADO" });
+    await conta("m3-a", "m3", 6000, "2026-12-01"); await conta("sem", null, 8000, "2026-12-10");
+    await conta("m3-b", "m3", 90000, "2026-12-01", { status: "PARCELADO" }); // o total dividido não é cobrança
+    const d = await dadosInadimplentes("e1", AGORA), tela = await inadimplentesDaEmpresa("e1", AGORA);
+    expect(d.maiores.slice(0, 3).map((c) => [c.clienteId, c.valor, c.dias])).toEqual([[null, 8000, 6], ["m1", 7000.15, 45], ["m3", 6000, 15]]);
+    expect(d.clientes).toBe(tela.clientes.length);
+    expect(d.maiores.map((c) => [c.nome, c.valor, c.dias, c.parcelas])).toEqual(tela.clientes.slice(0, 3).map((c) => [c.nome, c.total, c.maiorAtraso, c.parcelas.length]));
+    expect(await listaReceber(daUrl(hrefVencidasDoCliente("m1")))).toEqual(["m1-a", "m1-b"]);
+    // Sem Contas a receber, nada disso é lido
+    expect((await dadosReceberPagar("e1", { receber: false }, AGORA)).inadimplentes).toBeNull();
+    expect((await dadosInadimplentes("e2", AGORA)).maiores.some((c) => c.clienteId === "m1")).toBe(false);
+  });
 });
