@@ -32,6 +32,7 @@ import {
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { diasDoCartao, faturaQueVence, parcelasNasFaturas, rotuloMesFatura, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
 import { ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
@@ -50,7 +51,6 @@ import {
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
   type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
-import { diasDoCartao, faturaQueVence, parcelasNasFaturas, rotuloMesFatura, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
 
 /** Os dias do "Cobrar sempre no": 1º … 31º dia do mês */
 const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));

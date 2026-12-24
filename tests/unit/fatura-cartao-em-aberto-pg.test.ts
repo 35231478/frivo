@@ -103,6 +103,7 @@ describe.skipIf(!URL_PG)("pagar a fatura com compras em aberto (PostgreSQL real)
       expect(Number(c.pagamentos[0].valor)).toBe(v);
     }
     expect((await conta("p2")).status).toBe("PENDENTE");
+    expect((await fatura("2026-10", "2026-10-28")).lancamentos.find((l: any) => l.numero === "P1").parcela).toBe("1/6");
     // A baixa de 28/10 já é do ciclo de nov, mas a compra continua em out
     expect(await fatura("2026-10", "2026-10-28")).toMatchObject({ total: 487.2, pago: 400, aPagar: 87.2, situacao: "PAGA_PARCIAL" });
     expect((await fatura("2026-11", "2026-10-28")).total).toBe(366.65);

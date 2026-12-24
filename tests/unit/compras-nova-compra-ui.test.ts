@@ -139,22 +139,6 @@ describe("Nova compra", () => {
     expect(rota.push).toEqual(["/compras/pedidos"]);
   });
 
-  it("no cartão, cada parcela vence na fatura dela (padrão Conta Azul)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
-    const buscar = globalThis.fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => String(url).includes("/api/cadastros/contas-bancarias")
-      ? new Response(JSON.stringify([{ id: "vs", nome: "Visa", ativo: true, tipo: "CARTAO_CREDITO", diaFechamento: 20, diaVencimento: 28 }]), { headers: { "Content-Type": "application/json" } })
-      : buscar(url, init)));
-    const { usePagamentoCompra, BlocoPagamento } = await import("@/components/compras/pagamento-compra");
-    let p!: import("@/components/compras/pagamento-compra").PagamentoCompra;
-    await renderizar(createElement(() => { p = usePagamentoCompra({ contaBancariaId: "vs", condicao: 3 }, 300, "2026-12-22"); return createElement(BlocoPagamento, { p }); }));
-    expect(p.plano.map((x) => x.vencimento)).toEqual(["2027-01-28", "2027-02-28", "2027-03-28"]);
-    expect(texto(document.body)).toContain("Fatura de jan/2027");
-    await act(async () => { p.setPrimeiro("2027-01-10"); });
-    expect(p.plano.map((x) => x.vencimento)).toEqual(["2027-01-10", "2027-02-10", "2027-03-10"]);
-    vi.useRealTimers();
-  });
-
   it("o que falta aparece no campo e nada é enviado; a Cotação não pede fornecedor", async () => {
     await abrir();
     await digitar($('[data-campo="descricao"]'), "Filtro");
@@ -200,6 +184,22 @@ const PEDIDO: PedidoTela = {
 };
 
 describe("Detalhe e Receber", () => {
+  it("no cartão, cada parcela vence na fatura dela (padrão Conta Azul)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
+    const buscar = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => String(url).includes("/api/cadastros/contas-bancarias")
+      ? new Response(JSON.stringify([{ id: "vs", nome: "Visa", ativo: true, tipo: "CARTAO_CREDITO", diaFechamento: 20, diaVencimento: 28 }]), { headers: { "Content-Type": "application/json" } })
+      : buscar(url, init)));
+    const { usePagamentoCompra, BlocoPagamento } = await import("@/components/compras/pagamento-compra");
+    let p!: import("@/components/compras/pagamento-compra").PagamentoCompra;
+    await renderizar(createElement(() => { p = usePagamentoCompra({ contaBancariaId: "vs", condicao: 3 }, 300, "2026-12-22"); return createElement(BlocoPagamento, { p }); }));
+    expect(p.plano.map((x) => x.vencimento)).toEqual(["2027-01-28", "2027-02-28", "2027-03-28"]);
+    expect(texto(document.body)).toContain("Fatura de jan/2027");
+    await act(async () => { p.setPrimeiro("2027-01-10"); });
+    expect(p.plano.map((x) => x.vencimento)).toEqual(["2027-01-10", "2027-02-10", "2027-03-10"]);
+    vi.useRealTimers();
+  });
+
   it("Editar leva à tela cheia; natureza da operação, total e pagamento previsto à vista", async () => {
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
     await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
