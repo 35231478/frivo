@@ -97,8 +97,8 @@ Gerado pelo teste `tests/unit/frivo-ia-cem-perguntas-pg.test.ts` (modelo simulad
 | T07 | tecnico | qual o modelo do self do mercado | `buscar_equipamento` | Equipamento | Trane; Self 10TR |
 | T08 | tecnico | número de série do split da sala 5 | `buscar_equipamento` | Equipamento | SPR-9000-55 |
 | T09 | tecnico | o cassete ainda está na garantia | `buscar_equipamento` | Equipamento | 01/03/2027 |
-| T10 | tecnico | o que fizeram na OS 102 | `consultar_os` | App: OS | OS-102 |
-| T11 | tecnico | quem vai na OS 109 | `consultar_os` | App: OS | Rafaela Souza; Ana Costa |
+| T10 | tecnico | o que fizeram na OS 101 | `consultar_os` | App: OS | OS-101 |
+| T11 | tecnico | quem vai na OS 106 | `consultar_os` | App: OS | Rafael Lima |
 | T12 | tecnico | qual o endereço da OS 106 | `consultar_os` | App: OS | Rua das Palmeiras, 120 |
 | T13 | tecnico | quantas visitas eu tenho essa semana | `listar_os` | App: agenda | 2; OS-103; OS-106 |
 
