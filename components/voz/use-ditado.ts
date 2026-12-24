@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /* O DITADO (voz → texto), saído de components/tecnico/captura para o painel usar também (a pergunta por voz da
  * Frivo IA, Fase 9) sem carregar a câmera e o GPS do app do técnico. O comportamento é o mesmo. */
@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from "react";
 export type Reconhecedor = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };
 export const ctorReconhecedor = (): (new () => Reconhecedor) | null =>
   typeof window === "undefined" ? null : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null);
+
+/** O reconhecimento de voz não aparece nem some com a página aberta: nada a acompanhar */
+const semMudanca = () => () => {};
 
 /**
  * O DITADO (voz → texto), um jeito só para todo campo de texto do app: o reconhecimento do aparelho em pt-BR,
@@ -29,7 +32,9 @@ export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem
     window.addEventListener("online", atualizar); window.addEventListener("offline", atualizar);
     return () => { window.removeEventListener("online", atualizar); window.removeEventListener("offline", atualizar); rec.current?.stop(); };
   }, []);
-  const Ctor = ctorReconhecedor();
+  // A página pronta do servidor sai sem o microfone, e a primeira pintura no navegador é igual a ela: o botão entra logo depois
+  const temVoz = useSyncExternalStore(semMudanca, () => !!ctorReconhecedor(), () => false);
+  const Ctor = temVoz ? ctorReconhecedor() : null;
   const pode = !!Ctor && online && !desabilitado;
 
   function iniciar() {
