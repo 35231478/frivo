@@ -7,6 +7,18 @@ import { hojeDiaCivil } from "@/lib/fuso";
 
 export type StatusFinanceiroCalc = "SEM_HISTORICO" | "ADIMPLENTE" | "INADIMPLENTE";
 
+export const LABELS_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
+  SEM_HISTORICO: "Sem histórico financeiro",
+  ADIMPLENTE: "Adimplente",
+  INADIMPLENTE: "Inadimplente",
+};
+
+export const COR_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
+  SEM_HISTORICO: "bg-surface-linha text-ink-muted",
+  ADIMPLENTE: "bg-success-50 text-success-700",
+  INADIMPLENTE: "bg-atrasado-claro text-atrasado-texto",
+};
+
 export const STATUS_EM_ABERTO = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 
 /**

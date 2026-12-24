@@ -64,16 +64,20 @@ export function datasAviso(agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO)
   return { inicioHoje, limite, inicioHojeInstante: inicioHojeBR(agora) };
 }
 
-/** `where` de cada aviso. Documento = qualquer documento com vencimento OU o seguro. */
-export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO): Prisma.VeiculoWhereInput | null {
+/**
+ * `where` de cada aviso. Documento = qualquer documento com vencimento OU o seguro. `quitados` (D-43): o IPVA e o
+ * licenciamento com a conta paga (documentosQuitados), que não avisam mais.
+ */
+export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO, quitados: string[] = []): Prisma.VeiculoWhereInput | null {
   const { inicioHoje, limite } = datasAviso(agora, dias);
+  const doc = (dataVencimento: Prisma.DateTimeFilter) => ({ documentos: { some: { dataVencimento, ...(quitados.length && { id: { notIn: quitados } }) } } });
   switch (aviso) {
     case "doc_vencido":
-      return { OR: [{ documentos: { some: { dataVencimento: { lt: inicioHoje } } } }, { seguroVencimento: { lt: inicioHoje } }] };
+      return { OR: [doc({ lt: inicioHoje }), { seguroVencimento: { lt: inicioHoje } }] };
     case "doc_vencendo":
-      return { OR: [{ documentos: { some: { dataVencimento: { gte: inicioHoje, lt: limite } } } }, { seguroVencimento: { gte: inicioHoje, lt: limite } }] };
+      return { OR: [doc({ gte: inicioHoje, lt: limite }), { seguroVencimento: { gte: inicioHoje, lt: limite } }] };
     case "documentos":
-      return { OR: [{ documentos: { some: { dataVencimento: { lt: limite } } } }, { seguroVencimento: { lt: limite } }] };
+      return { OR: [doc({ lt: limite }), { seguroVencimento: { lt: limite } }] };
     case "revisao_vencida":
       // Pela data OU pela quilometragem já alcançada
       return { OR: [{ proximaRevisaoData: { lt: inicioHoje } }, { quilometragemAtual: { gte: prisma.veiculo.fields.proximaRevisaoKm } }] };
@@ -118,13 +122,13 @@ function whereBusca(q: string, semAcento: Prisma.VeiculoWhereInput[] = []): Pris
 /** Monta o `where`. `ignorar` reaproveita o escopo sem um filtro (contadores dos chips). */
 export function montarWhereVeiculos(
   empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = VEICULO_AVISO_DIAS_PADRAO,
-  semAcento: Prisma.VeiculoWhereInput[] = [],
+  semAcento: Prisma.VeiculoWhereInput[] = [], quitados: string[] = [],
 ): Prisma.VeiculoWhereInput {
   const and: Prisma.VeiculoWhereInput[] = [{ empresaId }];
   const st = ignorar.status ? null : whereStatus(f.status);
   if (st) and.push(st);
   if (f.tipos.length) and.push({ tipo: { in: f.tipos as any } });
-  const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias);
+  const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias, quitados);
   if (av) and.push(av);
   const b = whereBusca(f.q, semAcento);
   if (b) and.push(b);

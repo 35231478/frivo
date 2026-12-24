@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { neutro } from "@/lib/ui/tokens";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { retangulosEan13 } from "@/lib/produtos/ean";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -27,13 +28,19 @@ export interface EtiquetaProduto {
 export interface ImpressaoGuardada { id: string; nome: string; quando: string; autor: string | null; produtos: number; apaga: boolean }
 const AJUDA = "A prévia mostra o tamanho real. Na folha A4, imprimir em 100%, sem ajustar à página. O código de barras sai no produto com EAN-13 válido.";
 
+/** O EAN-13 vai de 80% a 200% do tamanho de referência (37,3 mm): fica em até 5,6 cm (150%), no meio da faixa */
+const LARGURA_MAX_EAN_CM = 5.6;
+
 /** O código de barras EAN-13 em SVG (95 módulos + margem), com os números embaixo */
 function CodigoBarras({ ean, alturaCm }: { ean: string; alturaCm: number }) {
   return (
-    <svg viewBox="-9 0 113 30" preserveAspectRatio="none" style={{ width: "100%", height: `${alturaCm}cm`, display: "block" }} aria-label={`Código de barras ${ean}`} data-ean={ean}>
-      {retangulosEan13(ean).map((r) => <rect key={r.x} x={r.x} y={0} width={r.w} height={23} fill="currentColor" />)}
-      <text x={47.5} y={29.5} textAnchor="middle" fontSize={6.5} fontFamily="monospace">{ean}</text>
-    </svg>
+    <div style={{ maxWidth: `${LARGURA_MAX_EAN_CM}cm` }}>
+      <svg viewBox="-9 0 113 23" preserveAspectRatio="none" style={{ width: "100%", height: `${alturaCm - 0.3}cm`, display: "block" }} aria-label={`Código de barras ${ean}`} data-ean={ean}>
+        {retangulosEan13(ean).map((r) => <rect key={r.x} x={r.x} y={0} width={r.w} height={23} fill="currentColor" />)}
+      </svg>
+      {/* Fora do desenho: dentro dele os números esticavam junto com as barras */}
+      <div style={{ height: "0.3cm", lineHeight: "0.32cm", fontSize: 9, textAlign: "center", letterSpacing: "0.08em", fontVariantNumeric: "tabular-nums" }}>{ean}</div>
+    </div>
   );
 }
 
@@ -47,7 +54,8 @@ function Etiqueta({ e, w, h, dados, empresa, solta = true }: { e: EtiquetaProdut
         display: "flex", flexDirection: "column", justifyContent: "space-between", overflow: "hidden", breakInside: "avoid", boxSizing: "border-box",
         fontSize: fonte, lineHeight: 1.2, background: neutro.superficie, color: neutro.texto,
       }}>
-      <div style={{ minWidth: 0 }}>
+      {/* Sempre a altura do nome em duas linhas: o preço e o código de barras ficam no mesmo lugar em todas as etiquetas */}
+      <div style={{ minWidth: 0, minHeight: dados.empresa && empresa ? "4.4em" : "3.45em" }}>
         {dados.empresa && empresa && <div style={{ fontSize: fonte * 0.8, color: neutro.secundario, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{empresa}</div>}
         <div style={{ fontWeight: 700, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{e.nome}</div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 4, color: neutro.secundario, fontSize: fonte * 0.85 }}>
@@ -58,7 +66,7 @@ function Etiqueta({ e, w, h, dados, empresa, solta = true }: { e: EtiquetaProdut
       {dados.preco && <div style={{ fontWeight: 800, fontSize: fonte * 1.5 }} data-preco-etiqueta>{e.preco != null ? formatarMoeda(e.preco) : "—"}</div>}
       {dados.barras && (e.ean13
         ? <CodigoBarras ean={e.ean13} alturaCm={Math.min(1.4, h * 0.34)} />
-        : e.gtin ? <div style={{ fontFamily: "monospace", fontSize: fonte * 0.85 }}>{e.gtin}</div> : null)}
+        : e.gtin ? <div style={{ fontVariantNumeric: "tabular-nums", fontSize: fonte * 0.85 }}>{e.gtin}</div> : null)}
     </div>
   );
 }
@@ -86,7 +94,7 @@ function Guardadas({ itens, atual }: { itens: ImpressaoGuardada[]; atual?: strin
               <Link href={hrefImpressaoGuardada(g.id)} className="text-sm text-acento hover:underline block truncate" aria-current={g.nome === atual ? "true" : undefined}>{g.nome}</Link>
               <p className="text-xs text-ink-muted">{g.quando} · {g.produtos} {g.produtos === 1 ? "produto" : "produtos"}{g.autor ? ` · ${g.autor}` : ""}</p>
             </div>
-            {g.apaga && <button type="button" onClick={() => void apagar(g)} className="p-2 text-ink-muted hover:text-atrasado" aria-label={`Excluir a impressão ${g.nome}`}><Trash2 className="w-4 h-4" aria-hidden /></button>}
+            {g.apaga && <button type="button" onClick={() => void apagar(g)} className={cn(ALVO_TOQUE, "p-2 text-ink-muted hover:text-atrasado")} aria-label={`Excluir a impressão ${g.nome}`}><Trash2 className="w-4 h-4" aria-hidden /></button>}
           </li>
         ))}
       </ul>
@@ -142,11 +150,11 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
   }
 
   return (
-    <div className="space-y-5" data-etiquetas-produto>
+    <div className="space-y-5 print:space-y-0" data-etiquetas-produto>
       <div className="print:hidden space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Link href={voltar} aria-label="Voltar para produtos" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0">
+            <Link href={voltar} aria-label="Voltar para produtos" className={cn(ALVO_TOQUE, "p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0")}>
               <ChevronLeft className="w-5 h-5" aria-hidden />
             </Link>
             <div className="min-w-0">
@@ -165,9 +173,9 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Formato da etiqueta">
               {MODELOS_ETIQUETA.map((m) => (
                 <button key={m.id} type="button" role="radio" aria-checked={modelo === m.id} onClick={() => setDados({ ...m.dados })} data-modelo-etiqueta={m.id}
-                  className={cn("rounded-lg border p-3 text-left", modelo === m.id ? "border-acento ring-1 ring-acento" : "border-surface-border hover:border-ink-subtle")}>
-                  <span className="flex justify-center items-center rounded bg-surface-page py-3 overflow-hidden" aria-hidden><Etiqueta e={MODELO} w={5} h={3} dados={m.dados} empresa={empresa} /></span>
-                  <span className="block mt-2 text-sm text-ink">{m.rotulo}</span>
+                  className={cn("rounded-lg border p-3 text-left max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3", modelo === m.id ? "border-acento ring-1 ring-acento" : "border-surface-border hover:border-ink-subtle")}>
+                  <span className="flex justify-center items-center rounded bg-surface-page py-3 max-sm:p-2 max-sm:order-2 max-sm:[zoom:0.6] overflow-hidden" aria-hidden><Etiqueta e={MODELO} w={5} h={3} dados={m.dados} empresa={empresa} /></span>
+                  <span className="block sm:mt-2 text-sm text-ink">{m.rotulo}</span>
                 </button>
               ))}
             </div>
@@ -242,7 +250,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
           .folha-etiquetas .etiqueta-produto { outline: 1px dashed ${neutro.borda}; }
         }
         @media print {
-          @page { ${t.folha ? "size: A4 portrait; margin: 0;" : "margin: 0.8cm;"} }
+          @page { ${t.folha ? "size: A4 portrait; margin: 0;" : "size: A4 portrait; margin: 0.8cm;"} }
           aside, header, nav, [role="dialog"] { display: none !important; }
           html, body, main, #conteudo-scroll,
           div:has(> #conteudo-scroll), div:has(> div > #conteudo-scroll) {
