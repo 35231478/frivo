@@ -667,6 +667,9 @@ export const checklistTemplateSchema = z.object({
 /** Edição PARCIAL do modelo de checklist: só muda o que veio (sem defaults que reativariam ou zerariam). */
 export const checklistTemplateEditarSchema = checklistTemplateSchema.partial();
 
+/** Itens respondidos num checklist (o mesmo teto do envio do app) */
+export const ITENS_MAX_CHECKLIST = 200;
+export const MSG_ITENS_CHECKLIST = `O checklist vai até ${ITENS_MAX_CHECKLIST} itens.`;
 export const checklistPreenchidoSchema = z.object({
   veiculoId: z.string().min(1, "Veículo é obrigatório"),
   templateId: z.string().min(1, "Modelo de checklist é obrigatório"),
@@ -676,7 +679,7 @@ export const checklistPreenchidoSchema = z.object({
     valor: z.string().optional().nullable(),
     foto: z.string().optional().nullable(),
     alerta: z.boolean().default(false),
-  })).default([]),
+  })).max(ITENS_MAX_CHECKLIST, MSG_ITENS_CHECKLIST).default([]),
 });
 
 // ─────────────────────────────────────────────
