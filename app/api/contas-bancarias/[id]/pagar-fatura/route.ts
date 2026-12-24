@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (g.erro) return g.resposta;
   const corpo = await req.json().catch(() => ({}));
   const parsed = pagarFaturaSchema.safeParse(corpo);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const u = g.session.user!;
   const r = await pagarFatura(u.empresaId, u.id ?? null, (await ctx.params).id, parsed.data, undefined, undefined, corpo?.confirmarRepetida !== true);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos, ...(r.repetida && { repetida: true }) }, { status: r.status });

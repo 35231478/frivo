@@ -23,13 +23,13 @@ const schema = z.object({
   /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
   clienteId: z.string().optional().nullable(),
   semCliente: z.boolean().optional(),
-  descricao: z.string().min(1, "Descrição é obrigatória"),
+  descricao: z.string().min(1, "Informe a descrição."),
   // Categoria financeira pelo ID (o nome não é mais aceito: renomear a categoria desligava as contas)
   categoriaId: z.string().optional().nullable(),
-  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Valor deve ser maior que zero").refine(temCentavo, "Valor deve ser maior que zero")),
-  dataVencimento: z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable(),
+  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Informe um valor maior que zero.").refine(temCentavo, "Informe um valor maior que zero.")),
+  dataVencimento: z.string().refine(diaDoCalendario, "Data de vencimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   /** Nova receita: a data de competência (o mês a que a receita pertence), o código de referência e o NSU */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
@@ -55,7 +55,7 @@ const schema = z.object({
    */
   retencao: retencaoAvulsaSchema.optional().nullable(),
   /** "Recebido", como no Conta Azul: o dia do recebimento do valor inteiro, gravado junto com a conta (só à vista) */
-  baixaEm: z.string().refine(diaDoCalendario, "Data do recebimento inválida").optional().nullable(),
+  baixaEm: z.string().refine(diaDoCalendario, "Data do recebimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
@@ -97,7 +97,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   let cliente = !d.clienteId ? null : escolha.paraConferir || !escolha.marca
     ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
     : { cpfCnpj: null };
-  if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -123,7 +123,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
     if (!g.ok) return g.resposta;
     d.clienteId = g.id ?? "";
     cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
-    if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+    if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   }
 
   if (d.baixaEm) {

@@ -82,7 +82,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         if (d.ligar) { setLigar(d.ligar); setPrevia(null); return false; }
-        setErro(d.erro ?? "Não foi possível ler a planilha."); return false;
+        setErro(d.erro ?? "Não foi possível ler a planilha. Tente de novo."); return false;
       }
       const p = d as PreviaLancamentos;
       setPrevia(p); setLigar(null); setLeitura(p.leitura);
@@ -136,7 +136,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       const a = document.createElement("a");
       a.href = url; a.download = "erros-receitas-e-despesas.xlsx"; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch { setErro("Não foi possível gerar a planilha de erros."); } finally { setOcupado(""); }
+    } catch { setErro("Não foi possível gerar a planilha de erros. Tente de novo."); } finally { setOcupado(""); }
   }
   function recomecar() {
     setEtapa("arquivo"); setArquivo(null); setPrevia(null); setLeitura(null); setConta(""); setMarcados(new Set()); setDigitados({}); setLigacoes(undefined); setLigar(null); setResultado(null); setErro("");

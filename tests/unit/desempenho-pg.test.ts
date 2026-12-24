@@ -237,14 +237,14 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(await prisma.desempenhoPerfil.findUnique({ where: { id: criado.json.id } })).toMatchObject({ nome: "Auxiliar", tipo: "GESTAO" });
     // Outra empresa: não vê, não edita, não exclui
     gestao({ empresaId: "e2" });
-    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Roubado", tipo: "TECNICO" }))).toBe("404 Grupo do ranking não encontrado.");
-    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado.");
-    expect(await erro(chamar(R.regra, "PUT", { id: criado.json.id }, REGRA()))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Roubado", tipo: "TECNICO" }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
+    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
+    expect(await erro(chamar(R.regra, "PUT", { id: criado.json.id }, REGRA()))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
     await prisma.desempenhoConfig.deleteMany({ where: { empresaId: "e2" } }); await prisma.desempenhoPerfil.deleteMany({ where: { empresaId: "e2" } });
     gestao();
     expect((await chamar(R.perfil, "DELETE", { id: criado.json.id })).status).toBe(200);
     expect(await prisma.desempenhoPerfil.count({ where: { id: criado.json.id } })).toBe(0);
-    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
   });
 
   it("REGRA TRAVADA: a primeira vale já no mês; mudar depois grava para o mês seguinte — a do mês não é tocada", async () => {
@@ -294,8 +294,8 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect((await chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: prev })).status).toBe(200);
     expect((await chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: corr })).status).toBe(200); // muda de perfil
     expect(await prisma.desempenhoParticipante.findMany({ where: { tecnicoId: "t2" }, select: { perfilId: true, empresaId: true } })).toEqual([{ perfilId: corr, empresaId: "e1" }]);
-    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: prev }))).toBe("404 Colaborador não encontrado.");
-    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: prev }))).toBe("404 Colaborador não encontrado. Atualize a página.");
+    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
     expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2" }))).toMatch(/^400 /);
     // Perfil com gente não é excluído
     expect(await erro(chamar(R.perfil, "DELETE", { id: corr }))).toMatch(/^409 Este grupo tem colaboradores/);
@@ -314,7 +314,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(await erro(chamar(R.config, "PUT", {}, { retornoDias: 30, tiposRetorno: [], ["nota" + "BaixaAte"]: 2 }))).toMatch(/^400 /);
     expect((await chamar(R.config, "GET")).json.ajustes).not.toHaveProperty("notaBaixaAte");
     expect(await erro(chamar(R.config, "PUT", {}, { retornoDias: 0, tiposRetorno: [] }))).toMatch(/^400 Prazo do retorno/);
-    expect(await erro(chamar(R.config, "PUT", {}, { retornoDias: 30, tiposRetorno: ["toE2"] }))).toBe("404 Tipo de OS não encontrado.");
+    expect(await erro(chamar(R.config, "PUT", {}, { retornoDias: 30, tiposRetorno: ["toE2"] }))).toBe("404 Tipo de OS não encontrado. Atualize a página.");
     expect((await chamar(R.config, "PUT", {}, { retornoDias: 20, tiposRetorno: ["toCorr", "toInativo", "toCorr"] })).status).toBe(200);
     let cfg = (await chamar(R.config, "GET")).json;
     expect(cfg.ajustes).toEqual({ retornoDias: 20, tiposRetorno: expect.arrayContaining(["toCorr", "toInativo"]) });
@@ -557,8 +557,8 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect((await chamar(R.penalidades, "GET")).json.aRevisar).toBe(4);
     expect((await painel()).aRevisar).toBe(4);
     expect((await chamar(R.ficha, "GET", { id: "t2" })).json.penalidades.map((x: any) => x.tipo)).toEqual(["RESSALVA", "RESSALVA"]);
-    expect(await erro(decidir("legadoARevisar", "CONTA", "Tentando contar a nota baixa"))).toBe("404 Item não encontrado.");
-    expect(await erro(decidir("legadoNota", "A_REVISAR"))).toBe("404 Item não encontrado.");
+    expect(await erro(decidir("legadoARevisar", "CONTA", "Tentando contar a nota baixa"))).toBe("404 Item não encontrado. Atualize a página.");
+    expect(await erro(decidir("legadoNota", "A_REVISAR"))).toBe("404 Item não encontrado. Atualize a página.");
     expect(await prisma.desempenhoPenalidade.count()).toBe(6); // nada foi apagado
     // Ressalva COM nota marcada "Conta" pela regra antiga (ficou escondida): volta a aparecer e a descontar
     await prisma.desempenhoPenalidade.update({ where: { id: lista.find((p) => p.ordemServico?.id === notaERessalva.os).id }, data: { situacao: "CONTA", motivo: "Decidido na primeira versão" } });
@@ -612,9 +612,9 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const doEdu = lista.find((p) => p.tecnico.nome === "Edu Prado");
     expect((await decidir(doEdu.id, "NAO_CONTA", "Cliente retirou a reclamação")).status).toBe(200);
     com(["visualizar"]);
-    expect((await decidir(daBia.id, "CONTA", "Sem permissão")).status).toBe(403);
+    expect((await decidir(daBia.id, "CONTA", "Sem permissão para esta ação. Fale com o administrador.")).status).toBe(403);
     gestao({ empresaId: "e2" });
-    expect(await erro(decidir(daBia.id, "CONTA", "Outra empresa"))).toBe("404 Item não encontrado.");
+    expect(await erro(decidir(daBia.id, "CONTA", "Outra empresa"))).toBe("404 Item não encontrado. Atualize a página.");
     expect(await itens()).toEqual([]);
   });
 
@@ -743,8 +743,8 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(await erro(chamar(R.penalidades, "POST", {}, { ...base, osNumero: daOutra.numero }))).toMatch(/^404 OS não encontrada/);
     // Outra empresa não edita nem exclui
     gestao({ empresaId: "e2" });
-    expect(await erro(chamar(R.penalidade, "PUT", { id: criada.json.id }, base))).toBe("404 Item não encontrado.");
-    expect(await erro(chamar(R.penalidade, "DELETE", { id: criada.json.id }))).toBe("404 Item não encontrado.");
+    expect(await erro(chamar(R.penalidade, "PUT", { id: criada.json.id }, base))).toBe("404 Item não encontrado. Atualize a página.");
+    expect(await erro(chamar(R.penalidade, "DELETE", { id: criada.json.id }))).toBe("404 Item não encontrado. Atualize a página.");
     gestao();
     expect((await chamar(R.penalidade, "DELETE", { id: criada.json.id })).status).toBe(200);
     expect(await prisma.desempenhoPenalidade.count({ where: { id: criada.json.id } })).toBe(0);
@@ -762,7 +762,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const prev = await perfilId("Preventiva");
     expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "K" }))).toMatch(/^400 Dê um título/);
     expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", imagem: "data:image/svg+xml;base64,QUJD" }))).toMatch(/^400 A imagem do brinde/);
-    expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
     const kit = await chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit de ferramentas", descricao: "Para o 1º lugar", perfilId: prev, imagem: IMAGEM });
     const jantar = await chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Vale-jantar" });
     const dezembro = await chamar(R.premiacoes, "POST", {}, { competencia: "2026-12", titulo: "Folga extra" });
@@ -791,12 +791,12 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     // Outra empresa: não vê, não edita, não exclui, não baixa a imagem
     gestao({ empresaId: "e2" });
     expect((await chamar(R.premiacoes, "GET")).json).toEqual([]);
-    expect(await erro(chamar(R.premiacao, "PUT", { id: kit.json.id }, { competencia: MES, titulo: "Roubada" }))).toBe("404 Premiação não encontrada.");
-    expect(await erro(chamar(R.premiacao, "DELETE", { id: kit.json.id }))).toBe("404 Premiação não encontrada.");
+    expect(await erro(chamar(R.premiacao, "PUT", { id: kit.json.id }, { competencia: MES, titulo: "Roubada" }))).toBe("404 Premiação não encontrada. Atualize a página.");
+    expect(await erro(chamar(R.premiacao, "DELETE", { id: kit.json.id }))).toBe("404 Premiação não encontrada. Atualize a página.");
     expect((await chamar(R.imagem, "GET", { id: kit.json.id })).status).toBe(404);
     gestao();
     expect((await chamar(R.premiacao, "DELETE", { id: dezembro.json.id })).status).toBe(200);
-    expect(await erro(chamar(R.premiacao, "DELETE", { id: dezembro.json.id }))).toBe("404 Premiação não encontrada.");
+    expect(await erro(chamar(R.premiacao, "DELETE", { id: dezembro.json.id }))).toBe("404 Premiação não encontrada. Atualize a página.");
   });
 
   it("MODO TV: link público por token — ranking e prêmio do mês corrente, SEM valor em reais; trocar ou desligar o link derruba o anterior", async () => {
@@ -957,7 +957,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(meu).not.toBe(dela);
     await servico({ tecnicos: ["tE2"], empresaId: "e2", equipamento: null, ressalva: "Ficou pingando" });
     expect((await chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: dela })).status).toBe(200);
-    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: meu }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: meu }))).toBe("404 Grupo do ranking não encontrado. Atualize a página.");
     expect((await chamar(R.regra, "PUT", { id: dela }, REGRA())).json).toEqual({ vigenteDesde: "2026-11", imediata: true });
     const p = await painel();
     expect(p.grupos.flatMap((g: any) => g.linhas.map((l: any) => l.nome))).toEqual(["Técnico da outra"]);
@@ -1135,7 +1135,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(await erro(reabrir())).toBe("400 Explique por que o mês está sendo reaberto (mínimo 10 caracteres).");
     expect(await erro(reabrir("   erro    "))).toBe("400 Explique por que o mês está sendo reaberto (mínimo 10 caracteres).");
     expect(await erro(reabrir("x".repeat(501)))).toMatch(/^400 Motivo com no máximo 500/);
-    expect(await erro(reabrir("Motivo válido aqui", "nao-existe"))).toBe("404 Fechamento não encontrado.");
+    expect(await erro(reabrir("Motivo válido aqui", "nao-existe"))).toBe("404 Fechamento não encontrado. Atualize a página.");
     expect(await versoes()).toEqual(["2026-11:1:FECHADO"]);
     entrar(montarPermissoes({ desempenho: ["visualizar", "revisar", "gerenciar"] }), { id: "uA" }); // outra pessoa reabre
     sessao.atual.user.name = "Ana Admin";
@@ -1216,7 +1216,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect((await chamar(R.fechamentos, "GET")).json.historico).toEqual([]);
     expect((await chamar(R.fechamento, "GET", { id })).status).toBe(404);
     expect((await csv(id)).status).toBe(404);
-    expect(await erro(chamar(R.reabrir, "POST", { id }, { motivo: "Tentando reabrir o mês alheio" }))).toBe("404 Fechamento não encontrado.");
+    expect(await erro(chamar(R.reabrir, "POST", { id }, { motivo: "Tentando reabrir o mês alheio" }))).toBe("404 Fechamento não encontrado. Atualize a página.");
     expect((await painel()).fechamento).toBeNull(); // o novembro DELA está aberto
     // A outra empresa fecha o novembro dela sem tocar no meu (versão 1 lá, versão 2 aqui)
     expect((await fechar(MES, true)).json).toMatchObject({ versao: 1, situacao: "FECHADO", fechadoPor: "Gestora" });

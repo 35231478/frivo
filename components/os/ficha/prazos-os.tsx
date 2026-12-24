@@ -14,6 +14,7 @@ import { PrazoDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import type { CentralOs } from "@/lib/os/central";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export function PrazosOs({ os, central, onAtualizado }: {
   os: any;
@@ -34,7 +35,7 @@ export function PrazosOs({ os, central, onAtualizado }: {
             const p = central.prazosAtividades.find((x) => x.id === a.id);
             return p ? <LinhaPrazo key={a.id} rotulo={a.titulo} dia={a.prazo} situacao={p} feminino /> : null;
           })}
-          {!comPrazo.length && <p className="text-xs text-ink-muted">Nenhuma atividade com prazo próprio.</p>}
+          {!comPrazo.length && <PrimeiraVez compacto frase="Nenhuma atividade com prazo próprio." />}
           <AtrasoJustificado os={os} onAtualizado={(d) => onAtualizado?.(d)} />
         </div>
       </Card>

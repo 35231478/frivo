@@ -25,6 +25,7 @@ import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
 import { chaveDiaBR } from "@/lib/fuso";
+import { plural } from "@/lib/texto/plural";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -85,8 +86,8 @@ export async function processarEmpresa(empresaId: string, agora = new Date()): P
       if (count) {
         r.escalonadas++;
         const dias = diasEntre(o.criadoEm, agora);
-        await registrarEvento(prisma, { empresaId, ocorrenciaId: o.id, tipo: "ESCALONADA", texto: `Aberta há ${dias} dias: escalonada para ${ROTULO_PAPEL[regra.escalonaPapel!]}.` });
-        if (regra.avisoPush) await semDerrubarOcorrencias("push do escalonamento", () => pushDa(o.id, `Escalonada (${dias} dias)`, `ocorrencia-escalonada:${o.id}`));
+        await registrarEvento(prisma, { empresaId, ocorrenciaId: o.id, tipo: "ESCALONADA", texto: `Aberta há ${plural(dias, "dia", "dias")}: escalonada para ${ROTULO_PAPEL[regra.escalonaPapel!]}.` });
+        if (regra.avisoPush) await semDerrubarOcorrencias("push do escalonamento", () => pushDa(o.id, `Escalonada (${plural(dias, "dia", "dias")})`, `ocorrencia-escalonada:${o.id}`));
       }
     }
 
@@ -159,10 +160,10 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     const para = u.email.trim(), assunto = `Pendências técnicas abertas: ${n}`;
     const reserva = await reservarResumoDoDia(empresaId, u.id, para, assunto, agora);
     if (!reserva) continue; // o resumo de hoje já saiu (ou outra rodada está mandando)
-    const res: ResultadoEmail = await enviarEmailInterno(empresaId, para, assunto, html).catch(() => ({ ok: false, erro: "Erro no envio." }));
+    const res: ResultadoEmail = await enviarEmailInterno(empresaId, para, assunto, html).catch(() => ({ ok: false, erro: "Não foi possível enviar o e-mail. Confira Configurações › E-mail." }));
     if (res.ok) enviados++;
     else {
-      await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+      await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Não foi possível enviar o e-mail. Confira Configurações › E-mail." } });
       falhou = true;
     }
   }

@@ -16,13 +16,13 @@ import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
+import { Paginacao } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
-import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, inputFiltro, textoEtiqueta } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
@@ -46,6 +46,7 @@ import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
+import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
@@ -94,7 +95,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
     try {
       const r = await fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível descartar o rascunho.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível descartar o rascunho. Tente de novo.", "erro"); return; }
       toast(MSG_DESCARTAR_RASCUNHO.feito);
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setDescartando(null); }
@@ -121,7 +122,9 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   };
 
   const vazia = (
-    <ListaVazia mensagem={`Nenhuma nota ${filtros.periodo.tipo === "mes" ? `em ${filtros.periodo.rotulo.toLowerCase()}` : "no período"}`} busca={filtros.q || undefined} onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
+    filtros.q
+      ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
+      : <SemResultado periodo frase={`Nenhuma nota ${filtros.periodo.tipo === "mes" ? `em ${filtros.periodo.rotulo.toLowerCase()}` : "no período"}.`} />
   );
   const primeira = (dados.pagina - 1) * dados.porPagina;
 
@@ -171,28 +174,28 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
-          { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
+          { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", ROTULO_SITUACAO[filtros.situacao as SituacaoCentral]), render: () => (
             <select value={filtros.situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
               <option value="">Todas as situações</option>
               {(Object.keys(ROTULO_SITUACAO) as SituacaoCentral[]).map((g) => <option key={g} value={g}>{ROTULO_SITUACAO[g]}</option>)}
             </select>
           ) },
-          { id: "cliente", label: "Cliente", params: ["clienteId"], render: () => (
+          { id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => textoEtiqueta("Cliente", opcoes.clientes.find((o) => o.value === filtros.clienteId)?.label), render: () => (
             <BuscaSelect value={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" rotulo="Cliente" atributos={{ "data-filtro-cliente": "" }} />
           ) },
-          { id: "servico", label: "Serviço", params: ["servicoId"], render: () => (
+          { id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => textoEtiqueta("Serviço", opcoes.servicos.find((o) => o.value === filtros.servicoId)?.label), render: () => (
             <BuscaSelect value={filtros.servicoId} onChange={(v) => navegar({ servicoId: v || null })} options={opcoes.servicos} placeholder="Todos" rotulo="Serviço" atributos={{ "data-filtro-servico": "" }} />
           ) },
-          { id: "venda", label: "Número da venda", params: ["venda"], render: () => <FiltroTexto valor={filtros.venda} rotulo="Número da venda" aoAplicar={(v) => navegar({ venda: v })} /> },
-          { id: "numero", label: "Número da NFS-e", params: ["numero"], render: () => <FiltroTexto valor={filtros.numero} rotulo="Número da NFS-e" aoAplicar={(v) => navegar({ numero: v })} /> },
-          { id: "rps", label: "Número do RPS", params: ["rps"], render: () => <FiltroTexto valor={filtros.rps} rotulo="Número do RPS" aoAplicar={(v) => navegar({ rps: v })} /> },
-          { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"], render: () => (
+          { id: "venda", label: "Número da venda", params: ["venda"], etiqueta: () => textoEtiqueta("Número da venda", filtros.venda), render: () => <FiltroTexto valor={filtros.venda} rotulo="Número da venda" aoAplicar={(v) => navegar({ venda: v })} /> },
+          { id: "numero", label: "Número da NFS-e", params: ["numero"], etiqueta: () => textoEtiqueta("Número da NFS-e", filtros.numero), render: () => <FiltroTexto valor={filtros.numero} rotulo="Número da NFS-e" aoAplicar={(v) => navegar({ numero: v })} /> },
+          { id: "rps", label: "Número do RPS", params: ["rps"], etiqueta: () => textoEtiqueta("Número do RPS", filtros.rps), render: () => <FiltroTexto valor={filtros.rps} rotulo="Número do RPS" aoAplicar={(v) => navegar({ rps: v })} /> },
+          { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"], etiqueta: () => textoEtiqueta("Tipo de negociação", NEGOCIACOES[filtros.negociacao as Negociacao]), render: () => (
             <select value={filtros.negociacao} onChange={(e) => navegar({ negociacao: e.target.value || null })} aria-label="Tipo de negociação" className={inputFiltro(filtros.negociacao)} data-filtro-negociacao>
               <option value="">Todos os tipos</option>
               {(Object.keys(NEGOCIACOES) as Negociacao[]).map((k) => <option key={k} value={k}>{NEGOCIACOES[k]}</option>)}
             </select>
           ) },
-          { id: "ambiente", label: "Ambiente", params: ["ambiente"], render: () => (
+          { id: "ambiente", label: "Ambiente", params: ["ambiente"], etiqueta: () => textoEtiqueta("Ambiente", filtros.ambiente === "PRODUCAO" ? "Produção" : filtros.ambiente === "HOMOLOGACAO" ? "Homologação" : null), render: () => (
             <select value={filtros.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(filtros.ambiente)} data-filtro-ambiente>
               <option value="">Todos os ambientes</option>
               <option value="HOMOLOGACAO">Homologação</option>

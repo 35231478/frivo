@@ -41,7 +41,7 @@ export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar, contatos =
         body: JSON.stringify({ nome: nome.trim(), canal, observacao: observacao.trim() || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a aprovação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a aprovação. Tente de novo."); return; }
       toast("Aprovação registrada.");
       onFechar();
       router.refresh();

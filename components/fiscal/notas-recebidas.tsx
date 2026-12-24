@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Calculator, ChevronDown, FileBadge, FileUp, KeyRound, Loader2, Power } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { BarraDaLista, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
@@ -61,7 +62,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
       <CabecalhoLista
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
-        filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeXml || podeChave || acoes.length ? (
           <>
             {(podeXml || podeChave) && <MenuAcoes rotulo="Importar nota" largura="min-w-52" dadosGatilho={{ "data-importar-nota": "" }}
@@ -80,7 +81,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         ) : null}
         novo={podeAtualizar ? <AtualizarRecebidas /> : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
       <div className="contents">
       {podeXml && (
         <Drawer aberto={importando} onFechar={() => setImportando(false)} titulo="Importar NF de compra">
@@ -107,7 +108,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
     try {
       const r = await fetch("/api/fiscal/recebidas/ativar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível ligar a busca.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível ligar a busca. Tente de novo.", "erro"); return; }
       toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
       router.refresh();
     } catch {

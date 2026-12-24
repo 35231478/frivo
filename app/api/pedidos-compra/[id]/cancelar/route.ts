@@ -12,14 +12,14 @@ const corpoSchema = z.object({ motivo: z.string().trim().max(500).optional().nul
 /** Cancelar o pedido (quem pode editar), com o motivo opcional no histórico. Concluído/cancelado: não. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const pedido = await carregarPedido(id, u.empresaId);
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   if (pedidoEncerrado(pedido.status)) {

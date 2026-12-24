@@ -33,13 +33,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     },
   });
-  if (!prazo) return NextResponse.json({ erro: "Prazo não encontrado" }, { status: 404 });
+  if (!prazo) return NextResponse.json({ erro: "Prazo não encontrado. Atualize a página." }, { status: 404 });
   if (prazo.status !== "ATIVO" && prazo.status !== "ATRASADO") {
     return NextResponse.json({ erro: "Prazo não está ativo" }, { status: 400 });
   }
 
   const atual = prazo.etapas.find((e) => e.ordem === prazo.etapaAtual);
-  if (!atual) return NextResponse.json({ erro: "Etapa atual não encontrada" }, { status: 400 });
+  if (!atual) return NextResponse.json({ erro: "Etapa atual não encontrada. Atualize a página." }, { status: 400 });
 
   // Conclui a etapa atual
   await prisma.osPrazoEtapa.update({

@@ -10,7 +10,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ entidade: 
   const g = await exigirPermissao("configuracoes", "visualizar");
   if (g.erro) return g.resposta;
   const { entidade, id } = await ctx.params;
-  if (entidade !== "produtos" && entidade !== "servicos") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (entidade !== "produtos" && entidade !== "servicos") return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const linhas = await historicoDePreco(g.session.user!.empresaId, entidade, id);
-  return linhas ? NextResponse.json({ linhas }) : NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  return linhas ? NextResponse.json({ linhas }) : NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 }
