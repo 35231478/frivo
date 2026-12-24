@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { cn } from "@/lib/utils";
+import { useCampoAVista } from "@/components/ui/campo-a-vista";
 import { Sidebar } from "./sidebar";
 import { ligarVoltar } from "@/components/ui/camadas";
 
@@ -15,6 +16,7 @@ import { ligarVoltar } from "@/components/ui/camadas";
 export function MobileShell({ session, avatarUrl }: { session: Session; avatarUrl?: string | null }) {
   const [aberto, setAberto] = useState(false);
   const toqueInicio = useRef<{ x: number; y: number } | null>(null);
+  useCampoAVista();
 
   useEffect(() => {
     function toggle() { setAberto((v) => !v); }
