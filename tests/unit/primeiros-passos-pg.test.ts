@@ -122,4 +122,20 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     await prisma.tecnico.update({ where: { id: t.id }, data: { email: "outro@brisa.exemplo" } });
     expect(await fichaDoLogin(empresaId, u)).toBeNull();
   });
+
+  it("técnico novo no cadastro curto nasce com todos os tipos de OS; na empresa que já existia, com nenhum", async () => {
+    const rota = await import("@/app/api/tecnicos/route");
+    const criar = async (cpf: string, extra = {}) => {
+      const r = await rota.POST(new NextRequest("http://localhost/api/tecnicos", { method: "POST", body: JSON.stringify({ nome: "Marcos Silva", cpf, telefone: "62988880001", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", ...extra }) }));
+      expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+      return (await prisma.tecnico.findUnique({ where: { id: (await r.json()).id }, include: { competencias: true } })).competencias.length;
+    };
+    const tipos = await prisma.tipoOs.count({ where: { empresaId, ativo: true } });
+    expect(tipos).toBeGreaterThan(0);
+    await corte(DEPOIS);
+    expect(await criar("52998224725")).toBe(tipos);
+    expect(await criar("11144477735", { competenciaIds: [] })).toBe(0); // desmarcou na ficha: vale a escolha
+    await corte(ANTES);
+    expect(await criar("39053344705")).toBe(0);
+  });
 });

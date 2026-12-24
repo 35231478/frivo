@@ -65,17 +65,23 @@ interface Props {
   /** O que o acesso abre, no texto da situação ATIVO (ex.: "no app") */
   destino?: string;
   onMudou?: (e: EstadoAcesso) => void;
+  /** Sem e-mail salvo, ele se digita aqui e vai junto com o convite (a API grava na ficha) */
+  emailNaHora?: boolean;
+  /** false: a empresa não tem e-mail configurado; o WhatsApp vem primeiro e "Enviar convite" não aparece */
+  emailSai?: boolean;
 }
 
 const TOM: Record<SituacaoAcesso, TomStatus> = {
   SEM_ACESSO: "previsto", CONVITE_ENVIADO: "acento", CONVITE_EXPIRADO: "atencao", ATIVO: "ok", BLOQUEADO: "atrasado",
 };
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 type Acao = "convidar" | "link" | "whatsapp" | "cancelar" | "bloquear" | "desbloquear" | "senha" | null;
 
 export function AcessoPorConvite({
   endpoint, nome, email: emailBruto, telefone, empresaNome, inicial, linkInicial = null, ondeEmail = "Dados pessoais", dicaEmail,
-  bloquear = false, avancado = false, destino = "no Frivo", onMudou,
+  bloquear = false, avancado = false, destino = "no Frivo", onMudou, emailNaHora = false, emailSai = true,
 }: Props) {
   const [estado, setEstado] = useState<EstadoAcesso>(inicial);
   const [memoria, setMemoria] = useState<LinkNaMemoria | null>(linkInicial);
@@ -85,8 +91,11 @@ export function AcessoPorConvite({
   const [senha, setSenha] = useState("");
   const erros = useErrosDoFormulario();
 
-  const email = (emailBruto ?? "").trim();
-  const semEmail = !email;
+  const [digitado, setDigitado] = useState("");
+  const salvo = ((emailBruto ?? "").trim() || (emailNaHora ? estado.email ?? "" : "")).trim();
+  const digitar = emailNaHora && !salvo;
+  const email = salvo || (digitar ? digitado.trim().toLowerCase() : "");
+  const semEmail = !salvo && !digitar;
   const s = estado.situacao;
   const comConvite = s === "CONVITE_ENVIADO" || s === "CONVITE_EXPIRADO";
   // O link só existe enquanto o convite que o gerou vale (cancelado / usado / bloqueado, some)
@@ -118,6 +127,7 @@ export function AcessoPorConvite({
 
   /** Gera um convite (e-mail ou só o link). Já com um convite valendo, avisa que o link anterior para de valer. */
   async function convidar(canal: "email" | "link", qual: Acao): Promise<LinkNaMemoria | null> {
+    if (digitar && !erros.validar(EMAIL.test(email) ? {} : { email: "Informe o e-mail de login." })) return null;
     if (s === "CONVITE_ENVIADO" && !(await confirmar({
       titulo: canal === "email" ? "Reenviar convite" : "Gerar um link novo",
       mensagem: canal === "email"
@@ -125,7 +135,7 @@ export function AcessoPorConvite({
         : "O Frivo não guarda o link. Um link novo invalida o anterior, inclusive o do e-mail.",
       confirmarTexto: canal === "email" ? "Reenviar" : "Gerar link novo",
     }))) return null;
-    const d = await chamar("POST", { acao: "convidar", canal }, qual);
+    const d = await chamar("POST", { acao: "convidar", canal, ...(digitar && { email }) }, qual);
     if (!d?.link) return null;
     const novo = { link: d.link, expiraEm: d.expiraEm!, emailEnviado: !!d.emailEnviado, ...(d.erroEmail && { erroEmail: d.erroEmail }) };
     setMemoria(novo); setCopiado(false);
@@ -177,7 +187,7 @@ export function AcessoPorConvite({
 
   const c = estado.convite;
   const detalhe: Record<SituacaoAcesso, React.ReactNode> = {
-    SEM_ACESSO: <>Envie um convite: {nome.split(" ")[0]} recebe um link por e-mail e cria a própria senha. Ninguém mais fica sabendo a senha.</>,
+    SEM_ACESSO: <>Envie um convite: {nome.split(" ")[0]} recebe um link {emailSai ? "por e-mail" : "pelo WhatsApp"} e cria a própria senha.</>,
     CONVITE_ENVIADO: c && <>
       Enviado em <strong>{formatarDataHora(c.enviadoEm)}</strong>{c.enviadoPor ? <> por <strong>{c.enviadoPor}</strong></> : null}
       {c.emailEnviado ? <> para {email}</> : memoria?.erroEmail ? null : <> (só o link, sem e-mail)</>}. Expira em <strong>{formatarDataHora(c.expiraEm)}</strong>.
@@ -193,6 +203,7 @@ export function AcessoPorConvite({
   // QA-03: o e-mail não saiu: o caminho que funciona (copiar o link / WhatsApp) vem primeiro e em destaque
   const emailFalhou = s === "CONVITE_ENVIADO" && !!memoria?.erroEmail;
   // ATIVO que nunca entrou (login antigo, com senha do gestor): também dá para mandar o convite
+  const whatsappPrimeiro = !emailSai && !comConvite;
   const podeConvidar = !semEmail && estado.podeConvidar && s !== "BLOQUEADO";
 
   return (
@@ -211,8 +222,10 @@ export function AcessoPorConvite({
       </div>
 
       {/* O e-mail é o login (não se edita aqui); o erro do servidor sobre ele cai neste campo */}
-      <FormField label="E-mail de login" name="email" hint={dicaEmail ?? `É o e-mail de ${ondeEmail}. Para trocar, altere lá e salve.`}>
-        <Input value={email} readOnly data-acesso-email className="bg-surface-linha text-ink-muted" placeholder={`Sem e-mail — preencha em ${ondeEmail}`} />
+      <FormField label="E-mail de login" name="email" required={digitar} hint={digitar ? undefined : dicaEmail ?? `É o e-mail de ${ondeEmail}. Para trocar, altere lá e salve.`}>
+        {digitar
+          ? <Input type="email" caixa="email" value={digitado} onChange={(e) => setDigitado(e.target.value)} data-acesso-email placeholder="colaborador@empresa.com.br" />
+          : <Input value={email} readOnly data-acesso-email className="bg-surface-linha text-ink-muted" placeholder={`Sem e-mail — preencha em ${ondeEmail}`} />}
       </FormField>
 
       {semEmail && (
@@ -228,7 +241,12 @@ export function AcessoPorConvite({
 
       {/* As ações da situação */}
       <div className="flex flex-wrap gap-2">
-        {podeConvidar && !emailFalhou && (
+        {podeConvidar && whatsappPrimeiro && (
+          <Button type="button" onClick={whatsapp} loading={acao === "whatsapp"} disabled={ocupado} data-acesso-whatsapp>
+            <MessageCircle className="w-4 h-4" /> Enviar convite pelo WhatsApp
+          </Button>
+        )}
+        {podeConvidar && !emailFalhou && emailSai && (
           <Button type="button" onClick={() => convidar("email", "convidar")} loading={acao === "convidar"} disabled={ocupado} data-acesso-convidar>
             {comConvite ? <><RefreshCw className="w-4 h-4" /> Reenviar convite</> : <><Mail className="w-4 h-4" /> Enviar convite</>}
           </Button>
@@ -238,9 +256,11 @@ export function AcessoPorConvite({
             <Button type="button" variant={emailFalhou ? "primary" : "secondary"} onClick={copiar} loading={acao === "link"} disabled={ocupado} data-acesso-copiar>
               <Copy className="w-4 h-4" /> {copiado ? "Link copiado" : "Copiar link do convite"}
             </Button>
-            <Button type="button" variant="secondary" onClick={whatsapp} loading={acao === "whatsapp"} disabled={ocupado} data-acesso-whatsapp>
-              <MessageCircle className="w-4 h-4" /> Enviar pelo WhatsApp
-            </Button>
+            {!whatsappPrimeiro && (
+              <Button type="button" variant="secondary" onClick={whatsapp} loading={acao === "whatsapp"} disabled={ocupado} data-acesso-whatsapp>
+                <MessageCircle className="w-4 h-4" /> Enviar pelo WhatsApp
+              </Button>
+            )}
           </>
         )}
         {podeConvidar && emailFalhou && (
@@ -276,7 +296,7 @@ export function AcessoPorConvite({
       )}
 
       {/* Avançado: a senha definida pelo gestor (o caminho antigo, recolhido) */}
-      {avancado && !semEmail && (
+      {avancado && !semEmail && !digitar && (
         <div className="border-t border-surface-linha pt-3">
           <button type="button" onClick={() => setAbrirAvancado((v) => !v)} aria-expanded={abrirAvancado}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink min-h-[44px]" data-acesso-avancado>

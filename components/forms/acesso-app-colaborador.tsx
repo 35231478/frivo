@@ -10,6 +10,10 @@ interface Props {
   telefone?: string | null;
   empresaNome?: string | null;
   inicial: EstadoAcesso;
+  /** false: a empresa não tem e-mail configurado */
+  emailSai?: boolean;
+  /** O e-mail informado aqui (a ficha ainda não tinha): Dados pessoais acompanha, para o próximo salvar não o apagar */
+  onEmail?: (email: string) => void;
 }
 
 /**
@@ -17,12 +21,13 @@ interface Props {
  * O caminho padrão é o convite por e-mail — o técnico cria a própria senha pelo link (components/acesso). Bloquear
  * e "Avançado › Definir senha manualmente" ficam aqui; a API é /api/tecnicos/[id]/acesso.
  */
-export function AcessoAppColaborador({ tecnicoId, nome, emailSalvo, telefone, empresaNome, inicial }: Props) {
+export function AcessoAppColaborador({ tecnicoId, nome, emailSalvo, telefone, empresaNome, inicial, emailSai, onEmail }: Props) {
   return (
     <div className="space-y-4">
       <AcessoPorConvite
         endpoint={`/api/tecnicos/${tecnicoId}/acesso`} nome={nome} email={emailSalvo} telefone={telefone}
-        empresaNome={empresaNome} inicial={inicial} bloquear avancado destino="no app"
+        empresaNome={empresaNome} inicial={inicial} bloquear avancado destino="no app" emailNaHora emailSai={emailSai}
+        onMudou={(e) => { if (!emailSalvo && e.email) onEmail?.(e.email); }}
       />
     </div>
   );

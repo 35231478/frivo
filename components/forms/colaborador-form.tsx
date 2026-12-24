@@ -78,7 +78,7 @@ const CAMPO_ABA: Record<string, Aba> = {
 /** Quem não vê o CPF (perfil com "Ocultar CPF, RG e documentos") salva a ficha sem ele: o servidor mantém o do cadastro */
 const CPF_OCULTO = "CPF não exibido";
 
-type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
+type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null; emailSai?: boolean };
 
 /**
  * `podeFolha` (permissão "Financeiro › Custo de pessoal") mostra a aba "Dados financeiros / Folha".
@@ -86,7 +86,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  * `podeAdmissao` (permissão "Admissão digital › gerenciar") mostra a aba "Admissão": o convite, o
  * progresso do link e a prova da assinatura.
  */
-export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento, preencher }: ColaboradorFormProps & { /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
+export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento, preencher, comecando = false }: ColaboradorFormProps & { /** Empresa nova: habilidades já marcadas e o convite logo depois de cadastrar */ comecando?: boolean; /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const idForm = useIdDoForm();
@@ -139,8 +139,14 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
 
   useEffect(() => {
     // Competências = os tipos de OS da empresa (Configurações › Tipos de OS); o inativo some da lista, menos o já marcado
-    fetch("/api/tipos-os").then((r) => r.json()).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setTiposCarregados(true));
+    fetch("/api/tipos-os").then((r) => r.json()).then((d) => {
+      const lista: TipoOsOpt[] = Array.isArray(d) ? d : [];
+      setTiposOs(lista);
+      // Sem isto, o técnico recém-cadastrado não aparecia em OS nenhuma
+      if (comecando && !initialData) setCompetenciaIds((p) => (p.length ? p : lista.filter((t) => t.ativo !== false).map((t) => t.id)));
+    }).catch(() => {}).finally(() => setTiposCarregados(true));
     fetch("/api/veiculos?resumo=1").then((r) => (r.ok ? r.json() : [])).then((d) => setVeiculos(Array.isArray(d) ? d : [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir a ficha
   }, []);
 
   // Ao marcar "Usa o app de campo" sem perfil escolhido, sugere o Técnico (o de menor acesso). Ao desmarcar, NUNCA
@@ -263,8 +269,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
-      if (irAoAcesso.current && !isEditing && salvo?.id) { marcarFormularioSalvo(); router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
-      if (painel) painel.fechar(); else router.push("/colaboradores");
+      if ((irAoAcesso.current || (comecando && campo && podeAcesso && !preencher)) && !isEditing && salvo?.id) { marcarFormularioSalvo(); router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
+      // "Eu atendo em campo" veio dos Primeiros passos e volta para eles: o login já existe, não há convite
+      if (painel) painel.fechar(); else router.push(preencher && !isEditing ? "/dashboard" : "/colaboradores");
       router.refresh();
     } catch {
       erros.definirGeral("Sem conexão. Tente de novo.");
@@ -615,7 +622,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
 
               {isEditing && acessoInicial ? (
                 <AcessoAppColaborador tecnicoId={initialData.id} nome={initialData.nome} emailSalvo={acessoInicial.email}
-                  telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} />
+                  telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} emailSai={acessoInicial.emailSai}
+                  onEmail={(e) => { if (!watch("email")) setValue("email", e); }} />
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-ink-muted">O convite sai na ficha, logo depois de cadastrar.</p>

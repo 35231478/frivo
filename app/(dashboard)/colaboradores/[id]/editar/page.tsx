@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { emailConfigAtiva } from "@/lib/email";
 import { estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
@@ -111,6 +112,8 @@ export default async function EditarColaboradorPage({ params, searchParams }: { 
   const acessoInicial = podeAcesso ? {
     email: colaborador.email ?? null, temLogin: !!loginUsuario, acessoAtivo: !!loginUsuario?.ativo, role: loginUsuario?.role ?? null,
     empresaNome: user.empresaNome ?? null,
+    // Empresa sem e-mail configurado: o convite sai pelo WhatsApp ou pelo link
+    emailSai: await emailConfigAtiva(empresaId),
     ...(await estadoDoConvite(loginUsuario)),
   } : undefined;
 
