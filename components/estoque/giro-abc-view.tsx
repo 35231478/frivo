@@ -5,7 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_ENTRADAS, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
+  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_ENTRADAS, AJUDA_GIRO, AJUDA_VALOR_ESTOQUE, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
   type ClasseAbc, type giroEAbc, type VisaoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -92,7 +92,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                   <th className={th}>Valor consumido</th>
                   {abc && <th className={th}>% do consumo</th>}
                   {abc && <th className={th}>% acumulado</th>}
-                  <th className={th}>Valor em estoque</th>
+                  <th className={th}><span className="inline-flex items-center gap-1">Valor em estoque <Dica rotulo="O valor em estoque" texto={AJUDA_VALOR_ESTOQUE} /></span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
