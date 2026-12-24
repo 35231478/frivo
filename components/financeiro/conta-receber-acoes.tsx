@@ -10,7 +10,6 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { cn, whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
