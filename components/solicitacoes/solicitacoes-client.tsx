@@ -122,6 +122,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   veConversas: boolean;
 }) {
   const router = useRouter();
+  const { pode } = usePermissoes();
   const sp = useSearchParams();
   const get = (k: string) => sp.get(k) ?? "";
   const [pendente, startTransition] = useTransition();
@@ -129,13 +130,15 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   // Abrir é na hora (os dados já vieram com a lista); o endereço acompanha, para o link e o recarregar
   const [abertaId, setAbertaId] = useState(naUrl);
   useEffect(() => { setAbertaId(naUrl); }, [naUrl]);
-  const [aceitando, setAceitando] = useState(false);
+  // ?aceitar=1 (a conversa do WhatsApp, 24/12): chega com o aceite aberto
+  const [aceitando, setAceitando] = useState(() => get("aceitar") === "1");
   const aberta = linhas.find((s) => s.id === abertaId) ?? (doLink?.id === abertaId ? doLink : null);
 
   function setParams(updates: Record<string, string | null>) {
     const novo = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
     // Trocar de aba, filtro ou página fecha a aberta
+    novo.delete("aceitar");
     if (!("id" in updates)) novo.delete("id");
     if (!("pagina" in updates) && !("id" in updates)) novo.delete("pagina");
     const q = novo.toString();
@@ -162,7 +165,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   const filtrado = PARAMS_FILTROS_SOLICITACOES.some((k) => get(k) !== "");
   const limpar = () => setParams(Object.fromEntries(PARAMS_FILTROS_SOLICITACOES.map((k) => [k, null])));
   const doEndereco = new URLSearchParams(sp.toString());
-  for (const k of ["id", "pagina", "por"]) doEndereco.delete(k);
+  for (const k of ["id", "aceitar", "pagina", "por"]) doEndereco.delete(k);
 
   return (
     <div className="space-y-3" data-pagina-solicitacoes>
@@ -196,7 +199,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
         </section>
         <section aria-label="Solicitação aberta" className={cn("min-w-0 min-h-0 flex flex-col", !aberta && "max-lg:hidden")}>
           {!aberta ? <div className="m-auto"><PrimeiraVez icone={Inbox} frase="Nenhuma solicitação selecionada" texto="Os detalhes da solicitação escolhida na lista aparecem aqui." data-nenhuma-selecionada /></div>
-            : aceitando ? <AceitarNaGaveta id={aberta.id} tiposOs={opcoes.tiposOs.map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
+            : aceitando && aberta.situacao === "PENDENTE" && pode("ordens", "editar") ? <AceitarNaGaveta id={aberta.id} tiposOs={opcoes.tiposOs.map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
               : <Detalhe s={aberta} veConversas={veConversas} onAceitar={() => setAceitando(true)} onRecusada={tratada} onVoltar={() => abrir(null)} />}
         </section>
       </div>
