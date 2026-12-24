@@ -38,10 +38,10 @@ Medido nas 46 rodadas de CI de PR que passaram entre 01h e 09h30 UTC de 22/12, e
 
 O cancelamento da rodada antiga do mesmo PR já existia (`concurrency` com `cancel-in-progress`). Agora vale também para o robô, que passou a fazer parte da mesma rodada.
 
-Para atualizar as medidas dos shards de vez em quando:
+Para atualizar as medidas dos shards de vez em quando, com duas ou três rodadas:
 
 ```bash
-node scripts/ci/atualizar-duracoes.mjs <id da rodada do CI>
+node scripts/ci/atualizar-duracoes.mjs <id da rodada> <id de outra rodada>
 ```
 
 ## Depois
@@ -69,6 +69,23 @@ Medido na rodada 51034462561 do PR 1245 (a segunda, com o cache de `node_modules
 
 - **GitHub Team** (US$ 4 por usuário por mês): sobe o limite de 20 para 60 jobs simultâneos. É o que mais ataca a fila com 11 sessões ao mesmo tempo.
 - **Runners maiores** (cobrados por minuto, mesmo em repositório público). Por exemplo, um Linux de 8 núcleos sai a cerca de US$ 0,03 por minuto; com ~60 min de runner por PR, são cerca de US$ 2 por PR. Os valores são aproximados: confira na página de preços do GitHub Actions antes de decidir.
+
+## Shards de 11 a 20 minutos (24/12/2026)
+
+Na rodada do PR 2346, o shard 7 passou dos 20 minutos e caiu sem teste vermelho. O 4 levou 20 e o 6 levou 11. Medido em três rodadas (51650766706, 51651293890 e 51655627877):
+
+- **Máquina.** O mesmo shard, com os mesmos arquivos, levou 18,5 min numa rodada e 12,7 na outra. Nenhuma divisão tira essa diferença.
+- **Arquivos sem medida.** Cerca de 420 arquivos novos entravam com a mediana (3,5 s). Um deles, `importacao-arquivo-ruim-pg`, leva cerca de 210 s.
+- **Desconto vencido.** A conta tirava 2,5 s de cada teste com Postgres, por causa do `db push` antigo. As medidas já eram de depois da troca, e 905 arquivos saíam mais leves do que são.
+
+| | Antes | Depois |
+|---|---|---|
+| Tempo de teste por shard, sem a diferença das máquinas | 1.320 a 1.938 s | **1.700 a 1.720 s** |
+| Limite do job | 20 min | **30 min** |
+
+O que mudou: tempos de todos os 3.056 arquivos medidos de novo, sem o desconto vencido, e `atualizar-duracoes.mjs` desconta a velocidade de cada máquina. Nenhum teste saiu, e nenhum é pulado.
+
+O "Depois" é a previsão pelos tempos medidos. A primeira rodada com a divisão nova confirma.
 
 ## Playwright no robô: de 1 a 32 minutos (23/12/2026)
 

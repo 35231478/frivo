@@ -182,6 +182,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 - **PRs, na ordem:** #2346 (build na Vercel com um processo só para as páginas). Sem SQL.
 - **Consertos achados na conferência do AX** (`claude/soma-ax-correcoes`, `6e5dbbb1e`): número de contrato repetido por duas pessoas salvando juntas vira aviso no campo Número; o Valor contratado do quadro Execução não cai mais com glosa ou retenção antes da nota. Tipos dos arquivos mexidos, 6 testes sem banco e 38 com banco verdes. Falta ver os dois em tela.
+- **CI:** os oito grupos de teste divididos de novo pelo tempo medido, e o limite de cada um sobe de 20 para 30 minutos. Os mesmos 3.056 arquivos, nenhum pulado (`docs/ci-tempo.md`). A primeira rodada do PR confirma.
 - **Falta entrar:** os PRs de Paridade com o Conta Azul.
 
 ## Arquivos de SQL

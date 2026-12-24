@@ -60,11 +60,12 @@ jobs:
   # A divisão é pelo TEMPO de cada arquivo (tests/duracoes-testes.json), não pela contagem: com --shard=i/6 os
   # shards iam de 7 a 10 min de teste. O teste ci-dividir-testes confere que todo arquivo cai em exatamente um shard.
   # São 8 shards desde 24/12: com 6, a média era de 17 min e a máquina lenta do GitHub passava dos 20 sem teste vermelho.
-  # O limite de 20 min fica: é o alarme de que a suíte cresceu de novo (e um shard travado não segura a fila).
+  # O limite é de 30 min desde 24/12: o mesmo shard levou de 13 a 18 min conforme a máquina do GitHub, e com 20 min um
+  # shard sem teste vermelho caiu. Shard perto de 20 min em várias rodadas: atualizar os tempos (docs/ci-tempo.md).
   testes:
     name: Testes (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false # um shard vermelho não aborta os outros: vê-se tudo que falhou numa rodada
       matrix:

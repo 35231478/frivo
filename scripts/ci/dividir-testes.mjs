@@ -4,7 +4,7 @@
  *
  * O `vitest --shard=i/N` reparte por número de arquivos; como um arquivo leva 0 s e outro 47 s, os 6 shards saíam
  * desiguais: de 7 a 10 min de teste (rodada de 22/12). Aqui cada arquivo pesa o tempo medido no CI
- * (tests/duracoes-testes.json, mediana de 4 rodadas) mais um custo fixo por arquivo (importar e preparar), e a divisão
+ * (tests/duracoes-testes.json, já sem a diferença de velocidade entre as máquinas) mais um custo fixo por arquivo (importar e preparar), e a divisão
  * é gulosa: do mais pesado ao mais leve, cada um vai para o shard mais leve até ali. Todo arquivo cai em exatamente
  * um shard; arquivo novo, sem medida, entra com a mediana. A ordem é determinística (o mesmo commit dá os mesmos shards).
  *
@@ -18,11 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-export const CUSTO_FIXO_MS = 600; // importar o arquivo e preparar o ambiente (collect/setup médio por arquivo no CI)
-// O `prisma db push` de cada teste com Postgres virou SQL (tests/unit/helpers/schema-rapido.ts): ~2,5 s a menos.
-// As medidas antigas ainda trazem esse tempo; até serem atualizadas, ele sai da conta.
-export const ECONOMIA_SCHEMA_MS = 2500;
-const PUSH_PADRAO = '["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"]';
+export const CUSTO_FIXO_MS = 1200; // importar o arquivo e preparar o ambiente (collect, setup e prepare por arquivo no CI, 24/12)
 
 /** Os arquivos que o vitest roda (vitest.config.ts › include: tests/unit/**\/*.test.ts), relativos à raiz. */
 export function arquivosDeTeste(raiz = RAIZ) {
@@ -39,14 +35,10 @@ export function arquivosDeTeste(raiz = RAIZ) {
 }
 
 /** O peso de cada arquivo, em ms. */
-export function pesos(arquivos, medidas, lerArquivo = (a) => fs.readFileSync(path.join(RAIZ, a), "utf8")) {
+export function pesos(arquivos, medidas) {
   const conhecidos = arquivos.map((a) => medidas[a]).filter((v) => typeof v === "number").sort((x, y) => x - y);
   const mediana = conhecidos.length ? conhecidos[Math.floor(conhecidos.length / 2)] : 1000;
-  return new Map(arquivos.map((a) => {
-    let ms = typeof medidas[a] === "number" ? medidas[a] : mediana;
-    if (typeof medidas[a] === "number" && ms > ECONOMIA_SCHEMA_MS && lerArquivo(a).includes(PUSH_PADRAO)) ms -= ECONOMIA_SCHEMA_MS;
-    return [a, ms + CUSTO_FIXO_MS];
-  }));
+  return new Map(arquivos.map((a) => [a, (typeof medidas[a] === "number" ? medidas[a] : mediana) + CUSTO_FIXO_MS]));
 }
 
 /** Divide em `n` shards pelo peso (guloso: maior primeiro, no shard mais leve). Devolve [{ arquivos, peso }]. */
