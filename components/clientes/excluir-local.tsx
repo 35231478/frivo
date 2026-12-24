@@ -6,12 +6,13 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn } from "@/lib/utils";
 import type { PreviaExcluirLocal } from "@/lib/clientes/excluir-local";
 
+interface PedidoExcluirLocal { local: { id: string; nome: string }; aoExcluir: () => void; aoInativar?: () => void }
+
 /**
  * Excluir o local: sem uso, confirma e apaga de vez; em uso, diz onde e oferece Inativar (o mesmo caminho dos cadastros).
+ * Sem a permissão, null. O botão é o de baixo; na ficha do local, é um item do menu de opções.
  */
-export function ExcluirLocal({ local, aoExcluir, aoInativar, className }: {
-  local: { id: string; nome: string }; aoExcluir: () => void; aoInativar?: () => void; className?: string;
-}) {
+export function useExcluirLocal({ local, aoExcluir, aoInativar }: PedidoExcluirLocal): (() => Promise<void>) | null {
   const { pode } = usePermissoes();
   if (!pode("clientes", "excluir")) return null;
   const base = `/api/unidades/${encodeURIComponent(local.id)}`;
@@ -37,6 +38,13 @@ export function ExcluirLocal({ local, aoExcluir, aoInativar, className }: {
     aoInativar();
   }
 
+  return excluir;
+}
+
+export function ExcluirLocal({ className, ...pedido }: PedidoExcluirLocal & { className?: string }) {
+  const { local } = pedido;
+  const excluir = useExcluirLocal(pedido);
+  if (!excluir) return null;
   return (
     <button type="button" onClick={() => void excluir()} data-excluir-local={local.id} aria-label={`Excluir ${local.nome}`}
       className={cn("inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-sm font-medium text-ink-muted hover:text-atrasado hover:bg-atrasado-claro", className)}>
