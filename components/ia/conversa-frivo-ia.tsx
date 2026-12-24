@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
 import { CartaoPropostaIA, textoDoDesfecho, type DesfechoProposta, type PropostaNaConversa } from "@/components/ia/cartao-proposta-ia";
-import { propostaValida } from "@/lib/ia/proposta";
+import { feitoValido, propostaValida, type FeitoIA } from "@/lib/ia/proposta";
 import { ESPERA_MAXIMA_MS, MSG_FALHA, falhaDoStatus } from "@/lib/ia/falhas-mensagens";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -136,6 +136,9 @@ function lerGuardada(chave?: string): Mensagem[] {
   } catch { return []; }
 }
 
+/** A mensagem ao cliente (WhatsApp, e-mail) não volta da conversa guardada: ela abre só na hora */
+const semMensagem = ({ abrir: _abrir, ...feito }: FeitoIA): FeitoIA => feito;
+
 /** As propostas que vieram do servidor (ou da conversa guardada): só as inteiras, com o desfecho conhecido */
 function propostasDaResposta(v: unknown): PropostaNaConversa[] {
   if (!Array.isArray(v)) return [];
@@ -144,7 +147,7 @@ function propostasDaResposta(v: unknown): PropostaNaConversa[] {
     if (!p) return [];
     const d = (x as { desfecho?: DesfechoProposta }).desfecho;
     const desfecho = d?.situacao === "cancelada" ? d
-      : d?.situacao === "feita" && typeof d.feito?.texto === "string" ? { situacao: "feita" as const, feito: { texto: d.feito.texto, ...(typeof d.feito.href === "string" && d.feito.href.startsWith("/") && { href: d.feito.href }) } }
+      : d?.situacao === "feita" && feitoValido(d.feito) ? { situacao: "feita" as const, feito: semMensagem(feitoValido(d.feito)!) }
         : d?.situacao === "encerrada" && typeof d.motivo === "string" ? d : undefined;
     return [{ ...p, ...(desfecho && { desfecho }) }];
   });

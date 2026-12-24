@@ -284,8 +284,8 @@ async function prepararRenovacao(i: z.infer<typeof entradaRenovar>, ctx: Context
   if (invalido) return { erro: invalido };
   return selar(ctx, "renovar_contrato", { contratoId: c.id, numero: c.numero, fimEsperado: fim, fimNovo }, "Renovar contrato", [
     `Contrato: ${c.numero}, ${nomeCli(c.cliente)}`,
-    `Fim atual: ${diaBR(fim)}`,
-    `Novo fim: ${diaBR(fimNovo)} (${meses} ${meses === 1 ? "mês" : "meses"})`,
+    `Fim da vigência: ${diaBR(fimNovo)} (antes: ${diaBR(fim)})`,
+    `Prazo: mais ${meses} ${meses === 1 ? "mês" : "meses"}`,
   ], ["O reajuste não entra aqui: aplique em Contratos, se for o caso."], [{ rotulo: c.numero, href: `/contratos/${c.id}` }]);
 }
 
