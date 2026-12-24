@@ -33,12 +33,12 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); });
 
-async function montar(podeEditar = true, inicial = CONFIG_RELATORIO_PADRAO) {
+async function montar(podeEditar = true, inicial = CONFIG_RELATORIO_PADRAO, mais: object = {}) {
   const { ImpressaoOsClient } = await import("@/components/config/impressao-os-client");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ImpressaoOsClient, { inicial, podeEditar })); });
+  await act(async () => { root.render(createElement(ImpressaoOsClient, { inicial, podeEditar, ...mais })); });
 }
 const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
 const clicar = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); }); };
@@ -82,8 +82,27 @@ describe("tela Impressão da OS", () => {
     await clicar(botao("Salvar"));
     expect($('[role="alert"]')!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     await clicar(botao("Voltar ao padrão"));
-    expect(conta()).toBe("11");
+    expect(conta()).toBe("12"); // o da empresa nova: com "Horários e duração"
+    expect(chave("tempos").getAttribute("aria-checked")).toBe("true");
     expect($('[role="alert"]')).toBeNull();
+  });
+
+  it("Voltar ao padrão volta também o modelo e as fotos por tipo e o produto e o método; o aviso dos já enviados aparece", async () => {
+    await montar(true, CONFIG_RELATORIO_PADRAO, {
+      tiposOs: [{ id: "t1", nome: "Higienização", modeloRelatorio: "HIGIENIZACAO", relatorioFotosPorEquipamento: 2 }, { id: "t2", nome: "Corretiva", modeloRelatorio: null, relatorioFotosPorEquipamento: null }],
+      higienizacaoInicial: { produto: "Bactericida Fictício", fabricante: "Química Exemplo", registro: "MS 0", metodo: "Pulverização" }, especialidadesInicial: false,
+    });
+    expect($("[data-vale-nos-emitidos]")!.textContent).toBe("Ao salvar, o link e o PDF dos relatórios já enviados também mudam.");
+    await clicar(botao("Salvar"));
+    expect(enviados[0].corpo).toMatchObject({ modelosPorTipo: { t1: "HIGIENIZACAO", t2: null }, fotosPorTipo: { t1: 2, t2: null }, higienizacao: { produto: "Bactericida Fictício" }, mostrarEspecialidadesTecnico: false, tempos: { ativo: true, cliente: false } });
+    await clicar(botao("Voltar ao padrão"));
+    expect(enviados).toHaveLength(1); // preenche, não grava
+    await clicar(botao("Salvar"));
+    const { antes: _aberto, ...gravado } = enviados[1].corpo;
+    expect(gravado).toEqual({
+      ...CONFIG_RELATORIO_PADRAO, tempos: { ativo: true, cliente: true }, mostrarEspecialidadesTecnico: true,
+      modelosPorTipo: { t1: null, t2: null }, fotosPorTipo: { t1: null, t2: null }, higienizacao: { produto: null, fabricante: null, registro: null, metodo: null },
+    });
   });
 
   it("sem permissão de gerenciar: tudo travado e sem Salvar", async () => {

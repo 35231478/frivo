@@ -214,12 +214,15 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toMatch(/Último reajuste[\s\S]*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/);
   });
 
-  it("caçada V30-1: o Valor total da vigência segue o valor de agora, e não o gravado antes do reajuste", async () => {
+  it("o Valor total da vigência soma as cobranças: as que já existem pelo valor delas, as outras pelo valor de agora", async () => {
     logar(permissoesTotais());
     const total = async () => (await abrir()).replace(/&nbsp;|\u00a0/g, " ").match(/Valor total da vigência[\s\S]*?R\$ ([\d.,]+)/)?.[1];
     expect(await total()).toBe("18.000,00");
     await prisma.contrato.update({ where: { id: "ct1" }, data: { valorMensal: 1600 } });
-    expect(await total()).toBe("19.200,00");
+    expect(await total()).toBe("19.000,00"); // 2 contas de 1.500,00 e 10 meses de 1.600,00
+    await prisma.contaReceber.update({ where: { id: "cr2" }, data: { status: "CANCELADO" } });
+    expect(await total()).toBe("17.500,00");
+    await prisma.contaReceber.update({ where: { id: "cr2" }, data: { status: "PREVISTO" } });
     await prisma.contrato.update({ where: { id: "ct1" }, data: { valorMensal: 1500 } });
   });
   it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {

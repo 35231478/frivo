@@ -31,8 +31,9 @@ export async function motivoNaoTrocarCliente(empresaId: string, osId: string, db
     },
   });
   if (!os) return "Registro não encontrado. Atualize a página.";
+  // A visita concluída vem antes: reabrir a OS não resolveria, e a pessoa só descobriria depois de reabrir
+  if (os.atividades.some((a) => a.status === "CONCLUIDA")) return `Há visita concluída neste cliente. ${os.status === "CANCELADA" ? "Para outro cliente, use Clonar OS." : SAIDA}`;
   if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return "OS concluída ou cancelada não troca de cliente. Reabra a OS antes.";
-  if (os.atividades.some((a) => a.status === "CONCLUIDA")) return `Há visita concluída neste cliente. ${SAIDA}`;
   const n = os._count;
   if (os.canalAbertura || os.origem === "PORTAL_CLIENTE") return `O próprio cliente abriu esta OS. ${SAIDA}`;
   if (os.orcamentoOrigemId || n.orcamentos || n.orcamentosNascidos) return `A OS está ligada a orçamento deste cliente. ${SAIDA}`;

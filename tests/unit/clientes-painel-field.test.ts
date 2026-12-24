@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { ehIdDeCliente, PAGINAS_FIXAS_CLIENTES } from "@/lib/clientes/painel";
 import { destinoDoX } from "@/components/listagem/painel-sobre-lista";
-import { instanteDoAtendimento, porDia } from "@/lib/clientes/atendimentos";
+import { instanteDoAtendimento, porDia, separarAtividades } from "@/lib/clientes/atendimentos";
 
 const fonte = (p: string) => readFileSync(p, "utf8");
 const D = "app/(dashboard)/clientes";
@@ -91,12 +91,18 @@ describe("aba Atendimento: a linha do tempo", () => {
     const g = porDia(itens, (iso) => iso.slice(0, 10));
     expect(g.map((x) => [x.dia, x.itens.length])).toEqual([["2026-12-04", 2], ["2026-12-02", 1]]);
   });
+  it("separa as próximas (a mais perto primeiro, sem data no fim), as feitas (a mais nova primeiro) e as canceladas", () => {
+    const a = (id: string, status: string, quando: string, semData = false) => ({ id, status: status as "AGENDADA", quando, semData });
+    const r = separarAtividades([a("marco", "AGENDADA", "2027-03-10"), a("nova", "CONCLUIDA", "2026-12-10"), a("semdata", "AGENDADA", "2026-11-01", true), a("velha", "CONCLUIDA", "2026-10-20"),
+      a("agora", "EM_ANDAMENTO", "2026-12-24"), a("janeiro", "AGENDADA", "2027-01-11"), a("caiu", "CANCELADA", "2026-12-01")]);
+    expect(Object.values(r).map((g) => g.map((x) => x.id))).toEqual([["agora", "janeiro", "marco", "semdata"], ["nova", "velha"], ["caiu"]]);
+  });
   it("a rota é só leitura, confere o cliente da empresa e o escopo das OS", () => {
     const rota = fonte("app/api/clientes/[id]/atendimentos/route.ts");
     expect(rota).toMatch(/export async function GET/);
     expect(rota).not.toMatch(/export async function (POST|PUT|PATCH|DELETE)/);
     expect(rota).toMatch(/exigirPermissao\("clientes", "visualizar"\)/);
     expect(rota).toMatch(/pode\(u\.permissoes, "ordens", "visualizar", u\.role\)/);
-    expect(rota).toMatch(/clienteId: id, \.\.\.filtroOrdens\(u\)/);
+    expect(rota).toMatch(/daOs = \{ empresaId: u\.empresaId, clienteId: id, \.\.\.filtroOrdens\(u\)/);
   });
 });

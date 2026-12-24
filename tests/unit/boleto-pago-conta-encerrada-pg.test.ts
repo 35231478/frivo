@@ -82,6 +82,22 @@ describe.skipIf(!URL_PG)("Boleto pago de conta encerrada (PostgreSQL real)", () 
     expect(await naLista({ boleto: "problema", periodo: "todos" })).toContain(id);
   });
 
+  it("já recebida à mão: não baixa de novo, registra, avisa uma vez e aparece no filtro", async () => {
+    const id = await nova("A_RECEBER");
+    const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+    await prisma.$transaction((tx: any) => registrarRecebimento(tx, { empresaId: "e1", contaId: id, data: new Date("2026-11-10T00:00:00Z"), formaPagamento: "PIX", origem: "MANUAL", valor: 500 }));
+    banco.consulta[`cs${n}`] = PAGO;
+    await Promise.all([conferir("e1", id), conferir("e1", id)]);
+    expect((await conferir("e1", id)).mudou).toBe(false);
+    const c = await conta(id);
+    expect([c.status, c.boletoStatus, c.recebimentos.length, Number(c.valorRecebido)]).toEqual(["RECEBIDO", "PAGO", 1, 500]);
+    expect(c.eventos.filter((e: any) => e.tipo === "BOLETO_PAGO_ENCERRADA").map((e: any) => e.detalhe.replace(/\s/g, " "))).toEqual(["R$ 500,00 em 12/11/2026"]);
+    await vi.waitFor(() => expect(push.envios).toHaveLength(1));
+    expect(push.envios[0].mensagem.titulo.replace(/\s/g, " ")).toBe("Boleto pago de conta já recebida: R$ 500,00");
+    expect(push.envios[0].mensagem.corpo).toContain("veja se o cliente pagou duas vezes");
+    expect(await naLista({ boleto: "problema", periodo: "todos" })).toContain(id);
+  });
+
   it("cancelada sem pagamento no banco: segue fora da lista e sem aviso", async () => {
     const id = await nova("CANCELADO");
     banco.consulta[`cs${n}`] = { cobranca: { situacao: "CANCELADO" } };

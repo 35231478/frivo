@@ -231,6 +231,7 @@ export const MSG_CANCELAR = {
   oQueCancelar: "O que cancelar",
   soNota: "Só a nota",
   notaEVenda: "A nota e a venda",
+  mudarValor: "A nota nova sai com o valor da fatura. Para mudar o valor, cancele a nota e a venda, corrija a cobrança e fature de novo.",
   vendaDepois: "A venda só é cancelada depois que a prefeitura confirmar.",
   vendaFica: "Continua, para faturar de novo:",
   notaEVendaCanceladas: "Nota e venda canceladas.",

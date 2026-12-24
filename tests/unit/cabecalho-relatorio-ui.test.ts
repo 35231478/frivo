@@ -12,7 +12,8 @@ import path from "node:path";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/relatorios/baixas", useSearchParams: () => new URLSearchParams() }));
+const rota = vi.hoisted(() => ({ caminho: "/financeiro/relatorios/baixas" }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => rota.caminho, useSearchParams: () => new URLSearchParams() }));
 const RAIZ = path.resolve(__dirname, "../..");
 
 let caixa: HTMLDivElement; let root: Root;
@@ -103,6 +104,12 @@ describe("a volta segue o que a pessoa abre", () => {
     expect(await voltaDe({ financeiro: ["visualizar"], estoque: ["visualizar"] })).toEqual(["/financeiro/relatorios", "Relatórios", true]);
     expect(await voltaDe({ estoque: ["visualizar"] })).toEqual(["/estoque", "Situação de estoque", false]);
     expect(await voltaDe({ ordens: ["visualizar"] })).toEqual([null, null, false]);
+  });
+  it("na Situação dos orçamentos, quem vende volta à lista de orçamentos; quem tem o Financeiro, a Relatórios", async () => {
+    rota.caminho = "/financeiro/relatorios/situacao-orcamentos";
+    expect(await voltaDe({ orcamentos: ["visualizar"], estoque: ["visualizar"] })).toEqual(["/orcamentos", "Orçamentos", false]);
+    expect(await voltaDe({ orcamentos: ["visualizar"], financeiro: ["visualizar"] })).toEqual(["/financeiro/relatorios", "Relatórios", true]);
+    rota.caminho = "/financeiro/relatorios/baixas";
   });
 });
 

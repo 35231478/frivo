@@ -108,6 +108,14 @@ describe("conciliação automática: só o par sem dúvida", () => {
     expect(pares(s, [cand("cp:1", "2026-12-10", -50)], undefined, { podeReceber: true, podePagar: false })).toEqual([]);
   });
 
+  it("a linha com o nome de outro cliente fica para a pessoa, mesmo com um lançamento só daquele valor", () => {
+    const l = { ...linha("a", "2026-12-10", 480), descricao: "PIX RECEBIDO CLINICA HORIZONTE" };
+    const pessoas = ["Clínica Horizonte Ltda", "Condomínio das Palmeiras"].map((nome) => ({ tipo: "ENTRADA" as const, nome, nomes: [nome, null] }));
+    const sozinho = (nome: string) => paresAutomaticos([l], [l], [cand("cr:1", "2026-12-10", 480, { nome })], { conciliarExata: true, conciliarAproximada: true }, TUDO, pessoas).length;
+    // O lançamento sem cliente é sugerido, e uma pessoa confere: a linha traz um nome que ele não tem
+    expect([sozinho("Condomínio das Palmeiras"), sozinho("Clínica Horizonte Ltda"), sozinho("")]).toEqual([0, 1, 0]);
+  });
+
   it("a regra só cria onde não há nada parecido (senão duplicaria)", () => {
     expect(semParecido([linha("a", "2026-12-10", -50), linha("b", "2026-12-10", -51)], [cand("cp:1", "2026-12-13", -50)]).map((x) => x.id)).toEqual(["b"]);
   });

@@ -38,7 +38,7 @@ describe("entrada, portal e público", () => {
   });
   it("mensagens ao cliente/fornecedor começam com a saudação padrão (\"Olá, Nome.\"; sem nome, \"Olá.\"), decisão do Edione em 22/12/2026", () => {
     expect(ler("lib/compras/pedido.ts")).toMatch(/\$\{saudacao\(p\.contato\)\}/);
-    expect(ler("app/api/orcamentos/[id]/enviar/route.ts")).toMatch(/saudacao\(contato\?\.nome\)/);
+    expect(ler("app/api/orcamentos/[id]/enviar/route.ts")).toMatch(/saudacao\(quemRecebe\)/);
     for (const f of ["components/relatorio/relatorio-envio.tsx", "app/api/medicoes/[id]/acao/route.ts", "components/medicao/medicao-envio.tsx", "lib/pmoc-avisos.ts", "lib/projetos/aditivo.ts", "lib/projetos/medicao.ts", "lib/projetos/entrega.ts", "lib/projetos/relatorio.ts", "lib/financeiro/inadimplentes.ts", "lib/financeiro/mensagem-cobranca.ts"]) {
       expect(ler(f).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, ""), f).not.toMatch(/Prezad/);
     }

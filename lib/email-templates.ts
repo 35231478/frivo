@@ -234,6 +234,15 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
  */
 export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATURA"]);
 
+/**
+ * Os modelos de ACESSO (senha, convite e código): sem eles ninguém entra. Não podem ser inativados, e o que já estava
+ * gravado como inativo vale como ativo (lib/relatorio-envio/modelo › modeloAtual). O texto continua editável.
+ */
+export const MODELOS_DE_ACESSO: ReadonlySet<string> = new Set([
+  "CONVITE_USUARIO", "RECUPERACAO_SENHA", "PORTAL_CONVITE", "PORTAL_RECUPERACAO_SENHA", "ADMISSAO_CONVITE", "ADMISSAO_CODIGO",
+]);
+export const MSG_MODELO_DE_ACESSO = "Modelo de acesso (senha, convite ou código): fica sempre ativo.";
+
 /** Os modelos que "Carregar modelos padrão" cria: os padrões menos os que nada envia */
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 

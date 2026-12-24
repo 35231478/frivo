@@ -68,7 +68,7 @@ export interface ResultadoAmbiente {
   faixaPreco: [number, number];
 }
 
-function arredondarCapacidade(btu: number): number {
+export function arredondarCapacidade(btu: number): number {
   for (const c of CAPACIDADES) if (btu <= c) return c;
   return CAPACIDADES[CAPACIDADES.length - 1];
 }

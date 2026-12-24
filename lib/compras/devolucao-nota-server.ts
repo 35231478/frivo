@@ -1,6 +1,6 @@
 /**
  * DEVOLVER AO FORNECEDOR uma nota de compra já lançada, toda ou em parte. A mercadoria sai do estoque pelo custo da nota e
- * o valor abate as parcelas em aberto dela: o mesmo que a devolução da compra sem NF (lib/compras/recebimento-server).
+ * o valor abate as parcelas em aberto dela, e o que já foi pago vira crédito a receber: o mesmo que a devolução da compra sem NF (lib/compras/recebimento-server).
  *
  *  - Não há tabela de devolução: o que voltou é a saída de Compra que aponta para a nota no razão do estoque.
  *  - Cada produto da nota é uma linha (dois itens do mesmo produto entram somados). Devolver tudo, de uma vez ou aos
@@ -90,13 +90,15 @@ async function devolverNotaSemTrava({ empresaId, usuarioId, notaId, corpo }: { e
         observacao: `Devolução ao fornecedor — NF ${nota.numero}/${nota.serie} · ${nota.fornecedor.nome} · ${corpo.motivo}`.slice(0, 500),
       }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroRecebimento(400, `${i.descricao}: ${e.message}`) : e; });
     }
-    const abatimentos = temFinanceiro ? await abaterDevolucaoNasContas(tx, { empresaId, usuarioId, contas: { notaCompraId: nota.id }, valor: valorDevolvido, motivo: corpo.motivo }) : [];
+    const acerto = temFinanceiro
+      ? await abaterDevolucaoNasContas(tx, { empresaId, usuarioId, contas: { notaCompraId: nota.id }, valor: valorDevolvido, motivo: corpo.motivo, compra: `NF ${nota.numero}/${nota.serie}`, fornecedor: nota.fornecedor.nome })
+      : { abatimentos: [], credito: null };
     for (const { pedidoId } of nota.vinculosPedido) {
       await registrarEventoPedido({
         empresaId, pedidoId, tipo: "DEVOLVIDO_FORNECEDOR", usuarioId,
         detalhe: `NF ${nota.numero}/${nota.serie}: ${linhas.map((i) => `${i.descricao}: ${qtd(i.q)} ${i.unidade}`).join("; ")} · ${formatarMoeda(valorDevolvido)} · ${corpo.motivo}`.slice(0, 1000),
       }, tx);
     }
-    return { valorDevolvido, status: nota.status, abatimentos };
+    return { valorDevolvido, status: nota.status, ...acerto };
   }), { timeout: 30_000 });
 }

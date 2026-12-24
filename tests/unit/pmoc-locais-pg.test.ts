@@ -80,12 +80,12 @@ describe.skipIf(!URL_PG)("PMOC: cinco locais, cada um com o seu responsável (Po
   it("o envio por local vai ao responsável dele, com o link só do local, e fica no histórico do plano; sem local, segue indo ao contato principal", async () => {
     await chamar("locais", "PUT", { local: "u2", contatoId: "k2" });
     const e = await chamar("enviar", "POST", { canal: "EMAIL", local: "u2" });
-    expect([e.status, e.json.emailEnviado, m.emails[0].para, m.emails[0].variaveis.pmoc_nome]).toEqual([200, true, "beatriz@x.exemplo", "PMOC 2026 · Unidade 2"]);
+    expect([e.status, e.json.emailEnviado, m.emails[0].para, m.emails[0].variaveis.pmoc_nome]).toEqual([200, true, ["beatriz@x.exemplo"], "PMOC 2026 · Unidade 2"]);
     expect(m.emails[0].variaveis.link_documento).toMatch(/\/relatorio\/pmoc\/p1\.u2\.[\w-]{43}$/);
     const w = await chamar("enviar", "POST", { canal: "WHATSAPP", local: "u2", mes: "2026-10" });
     expect(decodeURIComponent(w.json.whatsappUrl)).toMatch(/62988880002.*Beatriz[\s\S]*PMOC 2026, Unidade 2/); expect(w.json.publicUrl).toMatch(/\/relatorio\/pmoc\/p1\.u2\.[\w-]{43}\/2026-10$/);
     expect((await prisma.pmocHistorico.findMany({ where: { pmocId: "p1" }, orderBy: { criadoEm: "asc" } })).slice(-2).map((h: any) => h.detalhes)).toEqual(["Unidade 2 · beatriz@x.exemplo", "Unidade 2 · Beatriz Alves · 62988880002"]);
-    await chamar("enviar", "POST", { canal: "EMAIL" }); expect([m.emails[1].para, m.emails[1].variaveis.pmoc_nome]).toEqual(["carlos@x.exemplo", "PMOC 2026"]);
+    await chamar("enviar", "POST", { canal: "EMAIL" }); expect([m.emails[1].para, m.emails[1].variaveis.pmoc_nome]).toEqual([["carlos@x.exemplo"], "PMOC 2026"]);
   });
   it("local sem responsável com e-mail não envia; local que o plano não cobre é 404", async () => {
     expect((await chamar("enviar", "POST", { canal: "EMAIL", local: "u2" })).status).toBe(422);

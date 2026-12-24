@@ -21,11 +21,12 @@ const emailOpcional = (rotulo: string) => z.preprocess(
 const schema = z.object({
   ativo: bool, apiKey: z.string().max(500).optional().nullable(),
   remetente: emailOpcional("E-mail do remetente"), nomeRemetente: z.string().max(120, "Nome do remetente muito longo. Reduza o texto.").optional().nullable(), replyTo: emailOpcional("E-mail de resposta"),
-  notifBoletoEmitido: bool, notifMedicaoGerada: bool, notifLembreteVencimento: bool, notifConfirmacaoPagamento: bool,
+  // As chaves que nenhum envio lê (fatura gerada, lembrete de vencimento e os dias dele, cobrança vencida, OS aberta e
+  // contrato para assinatura) não se gravam mais aqui: a tela antiga que ainda as manda é aceita, e elas são ignoradas
+  notifBoletoEmitido: bool, notifConfirmacaoPagamento: bool, notifOrcamentoEnviado: bool,
   // CF-06: "OS concluída" não se grava mais aqui (o envio do relatório ao concluir é a escolha de Envio do relatório)
-  notifCobrancaVencida: bool, notifOsAberta: bool, notifOrcamentoEnviado: bool, notifContratoAssinatura: bool,
   lembreteOrcNaoRespondido: bool, lembreteOrcVencendo: bool, lembreteOrcVencido: bool, lembreteOrcAprovadoSemOs: bool, pararSeVisualizado: bool,
-  diasLembreteVencimento: int, diasLembreteOrcamento: int, diasLembreteOrcamentoVencendo: int, diasAposAprovacaoSemOs: int,
+  diasLembreteOrcamento: int, diasLembreteOrcamentoVencendo: int, diasAposAprovacaoSemOs: int,
   maxLembretesOrcamento: z.number().int().positive().max(10, "Use de 1 a 10 lembretes.").optional(),
 });
 
