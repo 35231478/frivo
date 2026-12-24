@@ -98,7 +98,7 @@ function montar(e: EntradaResumoCliente): Montagem {
   const porSala = new Map<string, number>();
   for (const b of todos) porSala.set(chaveDaSala(b.local), (porSala.get(chaveDaSala(b.local)) ?? 0) + 1);
   const repetidos = new Set(todos.filter((b) => limpo(b.local.principal) && porSala.get(chaveDaSala(b.local))! > 1).map((b) => b.id));
-  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true });
+  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true, valores: false }); // mensagem curta: sem os números da medição
   return {
     linhas: r.linhas, nomes: Object.fromEntries(e.atendidos.map((b) => [b.id, nomeProprio(b)])),
     comNome: (id) => repetidos.has(id),

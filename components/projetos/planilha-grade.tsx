@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Layers, ListPlus, MoreHorizontal, Package, Plus, Save, Trash2 } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -627,8 +628,8 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
   return (
     <Modal aberto onFechar={onFechar} titulo="Importar planilha" tamanho="lg">
       <div className="space-y-4" data-importar-dialogo>
-        <FormField label="Arquivo (xlsx ou csv)" required name="arquivo" error={erro || undefined}>
-          <input type="file" accept=".xlsx,.csv" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setPrevia(null); setErro(""); }}
+        <FormField label="Arquivo (xlsx, xls ou csv)" required name="arquivo" error={erro || undefined}>
+          <input type="file" accept={ACEITA_PLANILHA} onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setPrevia(null); setErro(""); }}
             className="block w-full text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-surface-alt file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink" data-arquivo-planilha />
         </FormField>
         {!previa && <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onFechar}>Cancelar</Button><Button onClick={() => ler()} loading={ocupado} disabled={!arquivo} data-ler-arquivo>Ler arquivo</Button></div>}

@@ -9,6 +9,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
+import type { LocalParaBuscar } from "@/lib/locais/busca";
+import { SeletorLocal } from "@/components/ui/seletor-local";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
@@ -47,7 +49,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   const editando = !!inicial?.id;
   const [f, setF] = useState<ProjetoFormDados>(inicial ?? VAZIO);
   const [valorTexto, setValorTexto] = useState(valorParaTexto(inicial?.valorFechado ?? null));
-  const [unidades, setUnidades] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
+  const [unidades, setUnidades] = useState<LocalParaBuscar[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   // A obra como esta gaveta a abriu (lib/ao-mesmo-tempo/cadastro): a tela por trás pode recarregar com ela aberta
@@ -113,10 +115,8 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
               onChange={(id) => { setF((a) => ({ ...a, clienteId: id, unidadeId: a.clienteId === id ? a.unidadeId : null })); setAlterado(true); }} />
           </FormField>
           <FormField label="Local" name="unidadeId">
-            <Select value={f.unidadeId ?? ""} onChange={(e) => mudar("unidadeId", e.target.value || null)} disabled={!f.clienteId} aria-label="Local da obra" data-campo-local>
-              <option value="">{f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"}</option>
-              {unidades.map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
-            </Select>
+            <SeletorLocal value={f.unidadeId ?? ""} onChange={(v) => mudar("unidadeId", v || null)} locais={unidades} disabled={!f.clienteId} rotulo="Local da obra" atributos={{ "data-campo-local": "" }}
+              vazio={f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"} />
           </FormField>
           <FormField label="Responsável" name="responsavelId">
             <Select value={f.responsavelId ?? ""} onChange={(e) => mudar("responsavelId", e.target.value || null)} aria-label="Responsável pela obra" data-campo-responsavel>

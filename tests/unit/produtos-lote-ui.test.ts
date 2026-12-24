@@ -41,7 +41,9 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const u = new URL(url, "http://localhost");
     const metodo = String(init.method ?? "GET");
-    const corpo = typeof init.body === "string" && init.body ? JSON.parse(init.body) : null;
+    // `antes` (o que a tela abriu, #2027) é da conferência de duas pessoas: tests/unit/config-ao-mesmo-tempo.test.ts
+    const { antes: _aberto, ...lido } = typeof init.body === "string" && init.body ? JSON.parse(init.body) : ({} as any);
+    const corpo = init.body ? lido : null;
     chamadas.push({ url: u.pathname, metodo, corpo });
     let r: unknown = {}; let status = 200;
     if (u.searchParams.get("sugestoes") === "1") r = { sugestoes: [] };

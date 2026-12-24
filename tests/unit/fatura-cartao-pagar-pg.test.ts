@@ -100,6 +100,12 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  /** As faturas fechadas do cartão B, da mais nova para a mais antiga */
+  const faturasB = async (n: number) => {
+    const r = await faturasDaConta("e1", "cartaoB", AGORA);
+    return (r as any).faturas.filter((f: any) => f.situacao !== "ABERTA").slice(0, n);
+  };
+
   it("antes: jan/2027 vencida com 300,30 a pagar; fev/2027 aberta com 50,00", async () => {
     expect(await fatura("2027-01")).toMatchObject({ total: 300.3, pago: 0, aPagar: 300.3, situacao: "VENCIDA" });
     expect(await fatura("2027-02")).toMatchObject({ total: 50, pago: 0, aPagar: 50, situacao: "ABERTA" });
@@ -130,6 +136,18 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     expect(await fatura("2027-02")).toMatchObject({ total: 50, pago: 50, creditoAnterior: 0.1, aPagar: 0, credito: 0.1 });
     const deNovo = await pagar("cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-20", valor: 1 });
     expect(deNovo).toMatchObject({ status: 400, json: { erro: MSG_PAGAR_FATURA.jaPaga } });
+  });
+
+  it("saldo inicial devedor e o que faltou somam na fatura seguinte; a que passou manda pagar pela nova", async () => {
+    await prisma.contaBancaria.update({ where: { id: "cartaoB" }, data: { saldoInicial: -250, saldoInicialEm: dia("2026-11-20") } });
+    const [jan, dez] = await faturasB(2);
+    expect(dez).toMatchObject({ saldoAnterior: 250, total: 250, passou: 250, aPagar: 0, situacao: "PASSOU" });
+    expect(jan).toMatchObject({ saldoAnterior: 250, aPagar: 250, situacao: "VENCIDA" });
+    expect(await pagar("cartaoB", { mes: "2026-12", contaOrigemId: "cc", data: "2027-01-18", valor: 250 })).toMatchObject({ status: 400, json: { erro: MSG_PAGAR_FATURA.passou } });
+    expect((await pagar("cartaoB", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-18", valor: 250 })).status).toBe(201);
+    expect((await faturasB(1))[0]).toMatchObject({ aPagar: 0, situacao: "PAGA" });
+    await prisma.transferenciaConta.deleteMany({ where: { contaDestinoId: "cartaoB" } });
+    await prisma.contaBancaria.update({ where: { id: "cartaoB" }, data: { saldoInicial: null, saldoInicialEm: null } });
   });
 
   it("recusas: fatura que não existe, mês inválido, valor zero, sem a conta de origem", async () => {

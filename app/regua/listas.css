@@ -30,6 +30,10 @@
   [data-regua] [data-painel-lista] > * + * { border-top-width: 0; }
   [data-regua] [data-painel-lista] > * + :is([data-faixa-resumo], [data-faixa-quantidade], :has(> [data-faixa-quantidade], > [data-faixa-resumo])) { margin-top: var(--regua-margem); }
 
+  /* 16px dos filtros ao que vem embaixo, com ou sem faixa de quadros */
+  [data-regua] [data-painel-lista] > :is([data-barra-filtros], [data-barra-fluxo], :has([data-linha-pesquisa])) { margin-bottom: var(--regua-margem); }
+  [data-regua] [data-painel-lista] :is([data-quadros-orcamentos], [data-barra-fluxo]) { padding: 0; }
+
   /* Do topo ao painel e do cartão às bordas: 16px */
   [data-regua] * + [data-painel-lista] { margin-top: var(--regua-margem); }
   [data-regua] div:has(> [data-acoes-cabecalho]) { margin-bottom: var(--regua-margem); }

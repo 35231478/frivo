@@ -118,13 +118,13 @@ export const ROTULO_CARTAO: Record<CartaoAtividades, string> = {
  * `periodo`: todas as atividades do período (a distribuição por tipo de OS e o mapa) · `avaliacoes`: as OS avaliadas ·
  * `formularios`: os formulários respondidos · `pontuados`: os respondidos que valem pontos ·
  * `os-*`: as ordens de serviço (`os-atendidas`: as das atividades concluídas de um colaborador) · `orc-*`: os orçamentos · `prazos`: as OS com prazo · `vei-*`: os veículos (e `vei-usos`,
- * os dias de uso) · `des-*`: as despesas de campo · `pmoc`: as manutenções do plano · `retornos` e `garantias`: as OS que voltaram
+ * os dias de uso, e `vei-custos`, as contas a pagar deles) · `des-*`: as despesas de campo · `pmoc`: as manutenções do plano · `retornos` e `garantias`: as OS que voltaram
  */
 export const LISTAS_OS = ["os-abertas", "os-concluidas", "os-atrasadas", "os-atendidas"] as const;
 export type ListaOs = (typeof LISTAS_OS)[number];
 export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos", "orc-servicos", "orc-despesas"] as const;
 export type ListaOrcamento = (typeof LISTAS_ORCAMENTO)[number];
-export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"] as const;
+export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos", "vei-custos"] as const;
 export type ListaVeiculo = (typeof LISTAS_VEICULO)[number];
 export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-aprovar", "des-empresa"] as const;
 export type ListaDespesa = (typeof LISTAS_DESPESA)[number];
@@ -179,7 +179,7 @@ export function lerLista(sp: ParamsUrl): RecorteLista | null {
   const nota = Number(um(sp.nota));
   return {
     lista, em: RE_EM.test(um(sp.em)) ? um(sp.em) : null, nota: Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null,
-    colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 64) || null,
+    colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 300) || null,
     ...Object.fromEntries((["form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
   };
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Ban, Loader2, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/texto/plural";
@@ -18,12 +19,15 @@ import { plural } from "@/lib/texto/plural";
  * recusada pelo servidor, a tela fica como está.
  */
 export function EquipamentoAtivoBotao({
-  id, nome, ativo, variante = "icone",
+  id, nome, ativo, variante = "icone", fechar,
 }: {
   id: string;
   nome: string;
   ativo: boolean;
-  variante?: "icone" | "botao";
+  /** "item": Inativar no menu de opções (Reativar pode abrir uma janela e continua botão) */
+  variante?: "icone" | "botao" | "item";
+  /** Fecha o menu antes de perguntar (variante "item") */
+  fechar?: () => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
@@ -113,6 +117,8 @@ export function EquipamentoAtivoBotao({
       </div>
     </Modal>
   );
+
+  if (variante === "item") return <ItemMenu id="inativar" icone={Ban} dados={{ "data-alternar-equipamento": id }} onClick={() => { fechar?.(); void executar(); }}>Inativar</ItemMenu>;
 
   if (variante === "icone") {
     return (

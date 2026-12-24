@@ -186,6 +186,8 @@ describe("tela: Importar receitas e despesas", () => {
     expect(txt($("[data-resumo-final]"))).toBe("1 receita e 1 despesa lançadas, 1 já baixada.");
     expect(txt($("[data-nascidos]"))).toBe("Criados junto: 1 categoria, 1 centro de custo, 1 cliente, 1 fornecedor.");
     expect($("[data-acao=ver-contas-receber]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
+    // A planilha errada se percebe no resultado: quem configura a empresa desfaz ali mesmo
+    expect(txt($("[data-acao=desfazer-importacao]"))).toBe("Desfazer importação");
   });
 
   it("o que não existe aparece em duas etapas, marcado; o cliente sem documento pede o CNPJ, e só o marcado vai", async () => {

@@ -5,15 +5,15 @@
  *  - o rascunho: o que a pessoa preencheu no Novo lançamento ou na Nova transferência de uma linha, antes de conciliar;
  *  - Editar em lote: aplica os campos preenchidos nas linhas selecionadas de cada lado (recebimento, pagamento).
  */
-import { distanciaDias, tipoDaLinha, type CandidatoFrivo, type LinhaBanco, type SugestaoLancamento } from "@/lib/financeiro/conciliacao";
+import { diasDoPar, tipoDaLinha, type CandidatoFrivo, type LinhaBanco, type SugestaoLancamento } from "@/lib/financeiro/conciliacao";
 
 export type GrauSugestao = "ENCONTRAMOS" | "QUASE_LA";
 export const ROTULO_GRAU: Record<GrauSugestao, string> = { ENCONTRAMOS: "Encontramos", QUASE_LA: "Quase lá" };
 /** O que o selo quer dizer (na dica do selo) */
 export const EXPLICA_GRAU: Record<GrauSugestao, string> = { ENCONTRAMOS: "Mesmo valor e mesma data.", QUASE_LA: "Mesmo valor, data próxima." };
 
-export const grauDoPar = (linha: Pick<LinhaBanco, "dia">, par: Pick<CandidatoFrivo, "dia">): GrauSugestao =>
-  (distanciaDias(linha.dia, par.dia) === 0 ? "ENCONTRAMOS" : "QUASE_LA");
+export const grauDoPar = (linha: Pick<LinhaBanco, "dia">, par: Pick<CandidatoFrivo, "dia" | "compra" | "ciclo">): GrauSugestao =>
+  (diasDoPar(linha, par) === 0 ? "ENCONTRAMOS" : "QUASE_LA");
 
 /* ───────── Selecionar lançamentos ───────── */
 

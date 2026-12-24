@@ -14,9 +14,9 @@
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
 import { normalizarFala } from "@/lib/ia/contar";
-import { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
+import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
-export { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
+export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
 /* ───────── 1. Falha do serviço ───────── */
 

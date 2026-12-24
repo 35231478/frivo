@@ -26,7 +26,7 @@ import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
-import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
+import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
 import { ROTULO_PENDENCIA_DUPLICADAS, URL_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
 import { hrefReceitasSemNfse, ROTULO_PENDENCIA_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
@@ -53,6 +53,8 @@ export interface DadosPendencias {
   pmocsVencendo: number;
   /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
   documentosVencendo?: number; documentoVencendoVeiculoId?: string | null;
+  /** Veículos com a revisão vencida ou próxima (e o veículo, quando é um só) */
+  revisoesVeiculo?: number; revisaoVeiculoId?: string | null;
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
@@ -98,6 +100,8 @@ export interface DadosPendencias {
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
     pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
+    /** Mesa do RT: meses devolvidos (para quem edita o PMOC) e, para o RT, os do último mês que esperam a aprovação dele */
+    pmocDevolvidos?: number; pmocParaAprovar?: number;
     /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
     locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
     /** Projetos (O-1, PR B): obras atrasadas (uma só: ela) */
@@ -308,6 +312,11 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Documentos de veículo vencendo", tom: "atencao", icone: "veiculo", escopo: "veiculos",
     valor: (d) => d.documentosVencendo ?? 0, href: (d) => hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId),
   },
+  revisoesVeiculo: {
+    // A revisão vencida ou próxima, pela data ou pela quilometragem (lib/veiculos/revisao-aviso)
+    area: "operacao", rotulo: "Revisão de veículo vencida ou próxima", tom: "atencao", icone: "veiculo", escopo: "veiculos",
+    valor: (d) => d.revisoesVeiculo ?? 0, href: (d) => hrefRevisoes(d.revisoesVeiculo, d.revisaoVeiculoId),
+  },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO&semRenovacao=1",
@@ -317,6 +326,15 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
     href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
+  },
+  pmocDevolvidos: {
+    // Mesa do RT: o RT devolveu o mês com o motivo; o escritório corrige e reenvia
+    area: "operacao", rotulo: "Meses do PMOC devolvidos pelo RT", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocDevolvidos ?? 0, href: () => "/pmoc/aprovar?mes=todos&situacao=DEVOLVIDO",
+  },
+  pmocParaAprovar: {
+    area: "operacao", rotulo: "Meses do PMOC para aprovar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocParaAprovar ?? 0, href: () => "/pmoc/aprovar",
   },
   ocorrenciasNovas: {
     // Uma só (ou todas no mesmo plano): a aba Ocorrências do plano; de vários planos, a lista do PMOC

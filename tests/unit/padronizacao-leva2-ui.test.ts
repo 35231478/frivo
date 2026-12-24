@@ -380,12 +380,12 @@ describe("referência: unidade, equipamento e contato", () => {
     expect(gravacoes()).toEqual([{ url: "/api/equipamentos/eq1", metodo: "PATCH", corpo: { numeroSerie: "SN-002" } }]);
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ id: "eq1", numeroSerie: "SN-002" }));
     expect(await toasts()).toEqual(["Equipamento atualizado."]);
-    // marca é obrigatória: vazia não sai da tela
+    // a marca pode ficar em branco (primeiros 30 minutos: o cadastro começa pelo tipo)
     await clicar($("[data-editar-no-contexto]"));
     await digitar(campo("Marca"), "");
     await salvar();
-    expect(txt(painel())).toContain("Preencha os campos obrigatórios.");
-    expect(gravacoes()).toHaveLength(1);
+    expect(gravacoes()).toHaveLength(2);
+    expect(Object.keys(gravacoes()[1].corpo as object)).toEqual(["marca"]);
     desmontar();
     // quem edita clientes mas só vê equipamentos não tem o lápis
     await abrir(EQUIPAMENTO.edicao(aoSalvar), "eq1", montarPermissoes({ clientes: ["visualizar", "editar"], equipamentos: ["visualizar"], ordens: ["visualizar", "editar"] }));

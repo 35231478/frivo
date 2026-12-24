@@ -152,7 +152,7 @@ describe("D1 — celular (390 px)", () => {
     expect(caixa().className.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:block"]));
     await act(async () => { lupa.click(); });
     await esperar();
-    expect(caixa().className.split(" ")).toEqual(expect.arrayContaining(["fixed", "inset-x-4", "top-3"]));
+    expect(caixa().className.split(" ")).toEqual(expect.arrayContaining(["fixed", "inset-x-4", "max-md:top-[calc(0.75rem+var(--area-segura-topo))]"]));
     expect(caixa().className.split(" ")).not.toContain("hidden");
     expect(campo().className).toContain("w-full"); // ocupa a largura da tela, sem rolagem lateral
     expect(campo().className).toContain("text-base"); // 16 px: o iOS não dá zoom ao focar

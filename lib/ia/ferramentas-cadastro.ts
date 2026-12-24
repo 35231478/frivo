@@ -19,7 +19,7 @@ import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/
 import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { reservadosDe, whereEstoque } from "@/lib/estoque/servidor";
 import { ROTULO_SITUACAO_ESTOQUE, situacaoEstoque } from "@/lib/estoque/regras";
-import { formatarCapacidade } from "@/lib/equipamento-descricao";
+import { formatarCapacidade, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { caixaNome } from "@/lib/texto/zod";
 import { formatarTelefone, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 
@@ -53,7 +53,7 @@ async function prepararCliente(i: z.infer<typeof entradaCliente>, ctx: ContextoI
   // Onze números com 9 depois do DDD é celular: vai no campo do WhatsApp
   const celular = fone.length === 11 && fone[2] === "9";
 
-  const parecidos = await acharClientesIA(nome, ctx.empresaId, { take: 5 });
+  const parecidos = await acharClientesIA(nome, ctx.empresaId, { take: 5, todos: true });
   const mesmoNome = parecidos.find((c) => igual(c.nome, nome) || igual(c.nomeFantasia, nome));
   if (mesmoNome) return { erro: `Já existe o cadastro ${nomeCli(mesmoNome)}. Outro com o mesmo nome é pela tela Clientes.`, listas: [lista("Cadastro encontrado", `/clientes/${mesmoNome.id}`, 1, [{ rotulo: nomeCli(mesmoNome)!, href: `/clientes/${mesmoNome.id}` }], 1, undefined, ["cliente", "clientes"])] };
 
@@ -129,7 +129,7 @@ async function prepararEquipamento(i: z.infer<typeof entradaEquipamento>, ctx: C
   const noLocal = await prisma.equipamento.findMany({ where: { empresaId: ctx.empresaId, unidadeId: l.local.id, ativo: true }, take: 500, select: { id: true, nome: true, marca: true, modelo: true, setor: true, numeroSerie: true } });
   const mesmaSerie = i.numeroSerie ? await prisma.equipamento.findFirst({ where: { empresaId: ctx.empresaId, numeroSerie: { equals: i.numeroSerie, mode: "insensitive" } }, select: { id: true, nome: true, marca: true, modelo: true } }) : null;
   if (mesmaSerie) {
-    const nome = mesmaSerie.nome || `${mesmaSerie.marca} ${mesmaSerie.modelo}`;
+    const nome = nomeOuFabricante(mesmaSerie);
     return { erro: `Já existe um equipamento com a série ${i.numeroSerie}: ${nome}.`, listas: [lista("Equipamento encontrado", `/equipamentos/${mesmaSerie.id}`, 1, [{ rotulo: nome, href: `/equipamentos/${mesmaSerie.id}` }], 1, undefined, ["equipamento", "equipamentos"])] };
   }
   const noAmbiente = setor ? noLocal.filter((e) => igual(e.setor, setor)) : [];
@@ -140,9 +140,9 @@ async function prepararEquipamento(i: z.infer<typeof entradaEquipamento>, ctx: C
     `Tipo: ${tipo?.nome ?? LABELS_TIPO_EQUIPAMENTO[i.tipo]}`, `Marca: ${marca}`, `Modelo: ${modelo}`,
     ...(capacidade ? [`Capacidade: ${capacidade}`] : []), ...(i.numeroSerie ? [`Série: ${i.numeroSerie}`] : []),
   ], [
-    ...(noAmbiente.length ? [`Já há equipamento nesse ambiente: ${noAmbiente.slice(0, 3).map((e) => e.nome || `${e.marca} ${e.modelo}`).join(", ")}.`] : []),
+    ...(noAmbiente.length ? [`Já há equipamento nesse ambiente: ${noAmbiente.slice(0, 3).map((e) => nomeOuFabricante(e)).join(", ")}.`] : []),
     ...(i.modelo ? [] : ["Sem o modelo. Complete na ficha do equipamento."]),
-  ], noAmbiente.slice(0, 3).map((e) => ({ rotulo: t(e.nome || `${e.marca} ${e.modelo}`, 60)!, href: `/equipamentos/${e.id}` })));
+  ], noAmbiente.slice(0, 3).map((e) => ({ rotulo: t(nomeOuFabricante(e), 60)!, href: `/equipamentos/${e.id}` })));
 }
 
 /* ───────── o saldo da peça ───────── */
