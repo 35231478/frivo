@@ -55,7 +55,8 @@ describe("Garantia do serviço (dias)", () => {
     expect(c.textContent).toContain("Ao mudar, a garantia das OS já concluídas é recalculada.");
     for (const v of ["30", "0", "3650"]) { await digitar(campo, v); await salvar(); }
     expect(pedidos.map((p) => p.corpo.garantiaServicoDias)).toEqual([30, 0, 3650]);
-    expect(Object.keys(pedidos[0].corpo).sort()).toEqual(Object.keys(PADRAO_REGRAS_OS).sort());
+    // `antes`: o que a tela abriu, para não desfazer o que outra pessoa mudou
+    expect(Object.keys(pedidos[0].corpo).filter((k) => k !== "antes").sort()).toEqual(Object.keys(PADRAO_REGRAS_OS).sort());
   });
   it("vazia ou acima do limite: erro no campo, nada enviado", async () => {
     const { c, campo, salvar } = await abrir();
