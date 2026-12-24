@@ -895,7 +895,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
-    clonavel: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
+    clonavel: true, padraoContaAzul: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
     modulo: "financeiro",
     permissoes: { listar: SO_FOLHA, criar: SO_FOLHA, editar: SO_FOLHA, inativar: SO_FOLHA, reativar: SO_FOLHA },
     chave: "id", editorProprio: true,
