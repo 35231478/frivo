@@ -109,7 +109,7 @@ export interface CadastroPadraoProps {
    * Lista no padrão do Conta Azul (`padraoContaAzul` no registro): os itens próprios do menu Ações da linha. `antes` vem no
    * alto (Ver saldo, Lançar entrada) e `depois` logo após o Clonar (Gerar etiqueta).
    */
-  menuLinha?: (item: Item, fechar: () => void) => { antes?: ReactNode; depois?: ReactNode };
+  menuLinha?: (item: Item, fechar: () => void, recarregar: () => void) => { antes?: ReactNode; depois?: ReactNode };
   /** As ações próprias da lista no menu Ações em lote da barra fixa */
   itensLote?: ItemLote[];
   /** Itens próprios no menu Mais opções do topo (ex.: Reajustes de preço) */
@@ -360,11 +360,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         {...(nome && { gatilho: <>{nome}<ChevronDown className="w-4 h-4" aria-hidden /></>, classeGatilho: "btn-secondary h-9 py-0" })}>
         {(fecharMenu) => (
           <>
-            {daLinha && menuLinha?.(item, fecharMenu).antes}
+            {daLinha && menuLinha?.(item, fecharMenu, () => void carregar()).antes}
             {podeClonar && (
               <ItemMenu id="clonar-registro" icone={Copy} onClick={() => { fecharMenu(); clonar(item); }} dados={{ "data-clonar-cadastro": item.id }}>Clonar</ItemMenu>
             )}
-            {daLinha && menuLinha?.(item, fecharMenu).depois}
+            {daLinha && menuLinha?.(item, fecharMenu, () => void carregar()).depois}
             {podeSituacao && (
               <ItemMenu id="situacao-registro" icone={RefreshCw} onClick={() => { fecharMenu(); setInativando(item); }} dados={{ "data-situacao-registro": item.id }}>
                 {item.ativo ? "Inativar" : "Reativar"}
