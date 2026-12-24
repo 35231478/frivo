@@ -37,6 +37,7 @@ import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type Escolh
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
+import { ResponderOQueFalta, faltaResponder } from "@/components/os/ficha/responder-o-que-falta";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { ReabrirOs } from "@/components/os/reabrir-os";
@@ -116,6 +117,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erroStatus, setErroStatus] = useState("");
+  /** A atividade que não concluiu por falta de resposta: o aviso leva à tela em que se responde */
+  const [faltaNa, setFaltaNa] = useState<string | null>(null);
   /** Atividade que a trava de equipamento barrou (oferece "concluir sem equipamento — justificar") */
   const [travadaSemEquip, setTravadaSemEquip] = useState<string | null>(null);
   /** RP2: a atividade que pergunta a próxima manutenção antes de concluir */
@@ -289,7 +292,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
-    setErroStatus(""); setTravadaSemEquip(null);
+    setErroStatus(""); setTravadaSemEquip(null); setFaltaNa(null);
     // RP2: concluir a última atividade em aberto pergunta a próxima manutenção (o servidor decide se pergunta)
     if (novoStatus === "CONCLUIDA" && proximaManutencao === undefined) {
       const oferta = await buscarOfertaRetorno(osId, atividadeId);
@@ -316,6 +319,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       const e = await res.json().catch(() => ({}));
       setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
+      if (faltaResponder(e)) setFaltaNa(atividadeId);
     }
   }
 
@@ -480,6 +484,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
+          {faltaNa && <ResponderOQueFalta osId={osId} atividadeId={faltaNa} />}
           {travadaSemEquip && (
             <ConcluirSemEquipamento osId={osId} atividadeId={travadaSemEquip}
               onConcluido={() => {
