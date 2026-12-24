@@ -95,7 +95,7 @@ export default async function ContasPagarPage({
     resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp),
     CARDS_EM_ABERTO.includes(sp.card ?? "") ? aPagarPorConta(empresaId, sp, agora, semFolhaPara(u)) : [],
     modulosDesligados(empresaId),
-    exige ? filtroListaPagar(empresaId, { periodo: "todos", aprovacao: "AGUARDANDO" }, agora, semFolhaPara(u)).then((f) => prisma.contaPagar.count({ where: f.where })) : 0,
+    exige ? filtroListaPagar(empresaId, { periodo: "todos", aprovacao: "AGUARDANDO" }, agora, semFolhaPara(u)).then((f) => prisma.contaPagar.count({ where: { AND: [{ empresaId }, f.where] } })) : 0,
   ]);
   const vePagamento = podeVerDadosPagamento(u.permissoes, u.role, desligados);
   const pagina = paginaValida(paginaPedida, porPagina, total);

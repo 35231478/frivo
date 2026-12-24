@@ -21,7 +21,7 @@ export function motivoSemAprovacao(s: SituacaoAprovacao | null | undefined): str
 }
 
 export const MSG_APROVACAO = {
-  propria: "Você lançou esta conta: outra pessoa aprova.",
+  propria: "Quem lançou a conta não aprova nem recusa.",
   semExigencia: "A empresa não exige aprovação de pagamento.",
   jaAprovada: "Já está aprovada.",
   jaRecusada: "Já está recusada.",

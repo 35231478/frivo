@@ -87,10 +87,10 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const router = useRouter();
   // Pagar, editar e cancelar mexem em dinheiro: só para quem tem Financeiro › fluxo de caixa
   // (a mesma permissão que o servidor exige nas rotas). Ver detalhes e histórico são leitura.
-  const { pode } = usePermissoes();
-  const podeMexer = pode("financeiro", "fluxoCaixa");
+  const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");
   // Aprovar pagamento: só com a exigência ligada, para quem tem a permissão própria
-  const podeDecidir = !!conta.situacaoAprovacao && pode("financeiro", "aprovarPagamento");
+  const podeAprovar = usePermissoes().pode("financeiro", "aprovarPagamento");
+  const podeDecidir = !!conta.situacaoAprovacao && podeAprovar;
   const naoAprovar = motivoNaoDecidir("aprovar", conta) ?? undefined, naoRecusar = motivoNaoDecidir("recusar", conta) ?? undefined;
   const semAprovacao = motivoSemAprovacao(conta.situacaoAprovacao) ?? undefined;
   const [modal, setModal] = useState<ModalPagar | null>(null);
