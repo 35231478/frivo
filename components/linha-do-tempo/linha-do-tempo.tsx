@@ -27,6 +27,7 @@ import {
   minutosNoDia, somarDia, textoDoConflito, type Intervalo, type VisitaMarcada,
 } from "@/lib/linha-do-tempo/regras";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { horaBR } from "@/lib/fuso";
 
 /** A linha das atividades ainda sem quem execute */
 const SEM_TECNICO = "__sem_tecnico__";
@@ -220,7 +221,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           atividadeId: pedido.atividade.id, de: pedido.de === SEM_TECNICO ? null : pedido.de, para: pedido.para,
-          dia, hora: pedido.ini === null ? null : horaDe(pedido.ini), confirmarConflito: pedido.forcar || pedido.conflitos.length > 0,
+          dia, hora: pedido.ini === null ? null : horaDe(pedido.ini),
+          // A hora que a barra mostrava: outra pessoa mudou antes, o servidor recusa em vez de desfazer a mudança dela
+          horaNaTela: pedido.atividade.semHorario || !pedido.atividade.inicio ? null : horaBR(pedido.atividade.inicio), confirmarConflito: pedido.forcar || pedido.conflitos.length > 0,
         }),
       });
       const d = await r.json().catch(() => ({}));

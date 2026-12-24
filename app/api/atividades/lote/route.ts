@@ -27,6 +27,8 @@ const corpoSchema = z.object({
   de: id.optional(),
   para: id.optional(),
   confirmarConflito: z.boolean().optional(),
+  /** Remarcar: o dia e a hora que a lista mostrava de cada visita (hora null = sem horário) */
+  naTela: z.record(id, z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), hora: z.string().regex(/^\d{2}:\d{2}$/).nullable() })).optional(),
   avisarClientes: z.boolean().optional(),
   /** "Mover mesmo assim": as visitas já trocadas na primeira vez entram no mesmo aviso a quem saiu */
   jaTrocadas: z.array(id).max(MAX_LOTE_ATIVIDADES).optional(),
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
       dia: acao === "remarcar" ? dia : null,
       hora: acao === "remarcar" ? hora ?? null : null,
       ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
+      ...(acao === "remarcar" && lido.data.naTela?.[atividadeId] && { naTela: lido.data.naTela[atividadeId] }),
       confirmarConflito,
       origem: "pela lista de Atividades",
     });
