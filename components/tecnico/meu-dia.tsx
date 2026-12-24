@@ -17,7 +17,7 @@ import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/co
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
-import type { VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
+import { devolvidaAqui, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
@@ -438,8 +438,11 @@ export function MeuDia() {
   else if (filaLida && lidos) apareceu.current = true;
   const r = apareceu.current ? lista : null;
   // 23/12: a visita encerrada sem concluir sai do dia na hora, sem sinal também (o escritório dá a nova data)
-  const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
+  const doDia = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm) && !devolvidaAqui(fila, c.atividadeId, r?.baixadoEm));
   const d = r?.dados && { ...r.dados, atividades: doDia(r.dados.atividades), anteriores: doDia(r.dados.anteriores) };
+  // Assumir visita: a assumida tem uma linha só, a do dia, com o "Desfazer"
+  const noDia = new Set((d?.atividades ?? []).map((c) => c.atividadeId));
+  const assumidaDe = (c: CartaoTela) => d?.daEquipe?.find((v) => v.assumida && v.atividadeId === c.atividadeId);
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
@@ -494,7 +497,7 @@ export function MeuDia() {
       {/* A OS de hoje vem sempre antes das paradas */}
       {d && g.destaque && (
         <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento}
-          deOutroDia={d.anteriores.includes(g.destaque)} />
+          deOutroDia={d.anteriores.includes(g.destaque)} assumida={assumidaDe(g.destaque)} />
       )}
       {d && g.parados.length > 0 && (
         <SecaoInicio titulo="Parado" data-secao-parado>
@@ -510,11 +513,11 @@ export function MeuDia() {
 
       {d && g.depois.length > 0 && (
         <SecaoInicio titulo="Depois" data-secao-depois>
-          {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+          {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} assumida={assumidaDe(c)} />)}
         </SecaoInicio>
       )}
       {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
-      {d && d.tecnico && !hojeNaoDesceu && <VisitasDaEquipe visitas={d.daEquipe} fila={fila} listaEm={r?.baixadoEm} onMudou={carregarDepoisDeAssumir} />}
+      {d && d.tecnico && !hojeNaoDesceu && <VisitasDaEquipe visitas={d.daEquipe} noDia={noDia} fila={fila} listaEm={r?.baixadoEm} onMudou={carregarDepoisDeAssumir} />}
       {d && g.encerradas.length > 0 && (
         <SecaoInicio titulo="Concluídas" data-secao-encerradas>
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
@@ -687,7 +690,7 @@ export function Agenda() {
 
   const d = r?.dados;
   // A visita encerrada sem concluir também sai da Agenda na hora (a regra do Meu dia)
-  const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
+  const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm) && !devolvidaAqui(fila, c.atividadeId, r?.baixadoEm));
   const anteriores = daAgenda(d?.anteriores ?? []);
   const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []))
     .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(agoraMs()));

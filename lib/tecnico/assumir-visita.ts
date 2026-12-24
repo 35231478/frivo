@@ -43,6 +43,12 @@ export const pedidoDaVisita = <T extends OpNaFila>(fila: readonly T[], atividade
   return o && (o.estado !== "enviada" || (o.enviadaEm ?? 0) > (listaEm ?? 0)) ? o : null;
 };
 
+/** Desfeita aqui e ainda não contada pela lista: a visita sai do dia na hora (volta à lista da equipe), sem aparecer duas vezes */
+export const devolvidaAqui = (fila: readonly OpNaFila[], atividadeId: string, listaEm: number | null | undefined): boolean => {
+  const p = pedidoDaVisita(fila, atividadeId, listaEm);
+  return p?.tipo === "devolverVisita" && p.estado !== "erro";
+};
+
 type PedidoDaFila = OpNaFila & { seq?: number };
 /** Os pedidos da fila em uma linha ("7:pendente,8:enviada"): a tela compara com a de antes (houveResposta) */
 export const situacaoDosPedidos = (fila: readonly PedidoDaFila[]) => fila.filter(ehPedido).map((o) => `${o.seq}:${o.estado}`).join(",");

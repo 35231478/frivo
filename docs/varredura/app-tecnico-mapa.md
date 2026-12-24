@@ -353,5 +353,8 @@ pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatuali
 | Hoje › Visitas da equipe › Assumir | Passa a visita ainda não iniciada do colega, com aviso, histórico e Desfazer | ok |
 | Assumir sem sinal | "Assumida, aguardando sinal"; o servidor confere na volta e mostra o motivo da recusa | ok |
 | Lista do dia depois de assumir | Ficava com a visita no colega quando outra leitura estava em curso | corrigido |
+| Hoje › visita assumida | Aparecia em duas linhas; agora uma só, a do dia: abre a OS e tem o Desfazer embaixo | corrigido |
+| Desfazer sem sinal, com a lista antiga | A visita sai do dia na hora e volta às Visitas da equipe, uma vez só | corrigido |
+| Visitas da equipe › título em 390 | "Orçamento/Vistoria" quebrava no meio; o título tem a largura toda e o botão fica embaixo | corrigido |
 
 Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
