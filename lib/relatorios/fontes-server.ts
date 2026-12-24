@@ -9,7 +9,7 @@ import { hojeBR, lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from 
 import { custosMedios } from "@/lib/estoque/custo";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { notasDeCompra } from "@/lib/financeiro/compras-relatorio-server";
-import { hrefDaCompra, itensDaNota, repartirCompra } from "@/lib/financeiro/compras-detalhe";
+import { hrefDaCompra, itensDaNota } from "@/lib/financeiro/compras-detalhe";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { ROTULO_ORIGEM_EXTRATO, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, pessoaDaLinha, tipoDaLinha, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
@@ -20,7 +20,7 @@ import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtr
 import { parcelasDaRelacao, parcelasPorData, ladosPermitidos } from "@/lib/financeiro/relacao-contas-server";
 import { partesDaParcela } from "@/lib/financeiro/analise-base";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
-import { itensDaVenda, ROTULO_SITUACAO, situacaoDaVenda, SITUACAO_ZERO } from "@/lib/financeiro/vendas-detalhe";
+import { descontosDaVenda, itensDaVenda, ROTULO_SITUACAO, situacaoDaVenda, SITUACAO_ZERO } from "@/lib/financeiro/vendas-detalhe";
 import { diasDaBusca, itensDasVendas, vendasDaEmpresa } from "@/lib/financeiro/vendas-relatorios-server";
 import type { Venda } from "@/lib/financeiro/vendas-relatorios";
 import { detalhesDasVendas, type DetalheVenda } from "@/lib/financeiro/vendas-notas-server";
@@ -98,7 +98,7 @@ async function fonteItensVenda(p: PedidoFonte): Promise<RegistrosDaFonte> {
     const doDocumento = itens.get(v.contaId) ?? [];
     if (!doDocumento.length) { semItens += 1; semItensValor += cent(v.valor); continue; }
     const d = detalhes.get(v.contaId), b = camposDaVenda(v, d);
-    const descontos = repartirCompra(cent(d?.desconto ?? 0), doDocumento.map((i) => cent(i.valorTotal)));
+    const descontos = descontosDaVenda(d?.desconto ?? 0, doDocumento);
     itensDaVenda(v, doDocumento).forEach((i, k) => {
       const custoMedio = i.produtoId ? custos.get(i.produtoId) : undefined;
       if (i.tipo === "produto" && custoMedio === undefined) semCusto.add(i.chave);

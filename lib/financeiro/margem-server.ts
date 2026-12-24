@@ -17,6 +17,7 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 import { comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
+import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { custoDasHoras } from "@/lib/projetos/custo-real";
@@ -107,8 +108,10 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
   const itens = await emLotesDeIds(medicaoIds, (lote) => db.medicaoItem.findMany({
     where: { medicaoId: { in: lote }, medicao: { empresaId } },
-    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true, osItem: { select: { ordemServicoId: true } } },
+    select: { id: true, medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true, osItem: { select: { ordemServicoId: true } } },
   }));
+  // O desconto do contrato não sai da parte das OS cobradas na mesma fatura
+  const precos = await precosDasFaturas(db, empresaId, medicaoIds);
   // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
   const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
   const osDoOrcamento = new Map((await emLotesDeIds(orcamentos, (lote) => db.ordemServico.findMany({
@@ -118,7 +121,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   for (const i of itens) {
     // O material de campo do contrato: a linha da fatura aponta para o item da OS
     const os = i.ordemServicoId ?? i.osItem?.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
-    itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
+    itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: precos.get(i.id)?.liquido ?? Number(i.valorTotal) }]);
   }
 
   const [saidas, atividades, despesas, notas, pagar] = await custos;

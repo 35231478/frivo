@@ -293,4 +293,22 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     await prisma.despesaCampo.update({ where: { id: d.id }, data: { contaPagarId: null } });
     await prisma.contaPagar.delete({ where: { id: conta.id } });
   });
+
+  it("linha 730: o desconto do contrato não sai da OS cobrada na mesma fatura", async () => {
+    await prisma.contrato.create({ data: {
+      id: "ct730", empresaId: "e1", clienteId: "c1", numero: "730", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: dia("2026-01-01"), valorMensal: 900, descontoTipo: "VALOR", desconto: 100,
+      itens: { create: [{ descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000 }] },
+    } });
+    await prisma.medicao.create({ data: {
+      id: "med730", empresaId: "e1", clienteId: "c1", contratoId: "ct730", numero: "MED-0730", status: "APROVADA", mes: 6, ano: 2026, valorTotal: 1500, descontoValor: 100, valorLiquido: 1400, tokenPublico: "t-730",
+      itens: { create: [
+        { descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000, valorTotal: 1000, ordem: 0 },
+        { descricao: "Limpeza", ordemServicoId: "os1", quantidade: 1, valorUnitario: 500, valorTotal: 500, ordem: 1 },
+      ] },
+    } });
+    await receber({ valor: 1400, dia: "2026-06-10", extra: { medicaoId: "med730" } });
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { mes: "2026-06" }, AGORA);
+    expect(m.linhas.map((l: any) => [l.id, l.receita])).toEqual([["os1", 500]]);
+  });
 });
