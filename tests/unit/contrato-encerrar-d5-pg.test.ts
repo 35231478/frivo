@@ -80,6 +80,10 @@ describe.skipIf(!URL_PG)("Encerrar com proporcional e multa sugeridos (D5, Postg
     const m = await prisma.contaReceber.findUnique({ where: { id: r.json.multa.id } });
     expect([Number(m.valor), m.dataVencimento.toISOString().slice(0, 10), m.dataCompetencia.toISOString().slice(0, 10), m.categoria]).toEqual([450, "2027-03-31", "2027-03-10", "Multas recebidas"]);
     expect(await multas(ct.numero)).toBe(1);
+    // o histórico de situação do contrato diz qual conta é a da multa
+    const h = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: id, statusNovo: "ENCERRADO" } });
+    expect(semNbsp(h.motivo)).toBe(`Multa de rescisão de R$ 450,00 lançada: ${m.numero}.`);
+    expect(r.json.historico.motivo).toBe(h.motivo);
     // a criação fica na linha do tempo da multa
     const ev = await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: m.id, tipo: "CRIADA" } });
     expect(ev.detalhe).toBe(`Multa de rescisão confirmada ao encerrar o contrato ${ct.numero}`);

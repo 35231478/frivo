@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ListTree } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
 import {
-  AJUDA_LANCAMENTOS_CENTROS, ROTULO_TIPO_LANCAMENTO, SEM_CATEGORIA, SEM_CENTRO, SUB_LANCAMENTOS_CENTROS, TIPOS_LANCAMENTO, TITULO_LANCAMENTOS_CENTROS,
+  AJUDA_LANCAMENTOS_CENTROS, ROTULO_TIPO_LANCAMENTO, SUB_LANCAMENTOS_CENTROS, TIPOS_LANCAMENTO, TITULO_LANCAMENTOS_CENTROS,
   dataBrLancamento, hrefLancamentosCentros, type LancamentosCentros,
 } from "@/lib/financeiro/centros-lancamentos";
+import { AJUDA_BASE } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { filtrosParaUrl, marcadosParaUrl, PREFIXO_FILTRO, SEM, type FiltroMontado } from "@/lib/relatorios/montador";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
@@ -18,13 +22,13 @@ import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
 
-/** A troca entre o resumo da Análise por centros de custo e a lista dos lançamentos (o período e o centro ficam) */
+/** A troca entre o resumo da Análise por centros de custo e a lista dos lançamentos (o período, a data e as pílulas ficam) */
 export function VisoesCentros({ visao, navegar }: { visao: "resumo" | "lancamentos"; navegar: (m: Record<string, string | null>) => void }) {
   return (
     <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-visao-centros>
       {(["resumo", "lancamentos"] as const).map((v) => (
         <button key={v} type="button" aria-pressed={visao === v} data-visao={v}
-          onClick={() => navegar({ visao: v === "resumo" ? null : v, categoria: null, tipo: null, pagina: null })}
+          onClick={() => navegar({ visao: v === "resumo" ? null : v, tipo: null, pagina: null })}
           className={cn("px-3 py-1 text-sm font-medium rounded-md transition-colors whitespace-nowrap", visao === v ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
           {v === "resumo" ? "Resumo" : "Lançamentos"}
         </button>
@@ -35,6 +39,8 @@ export function VisoesCentros({ visao, navegar }: { visao: "resumo" | "lancament
 
 export interface CentrosLancamentosViewProps extends Omit<LancamentosCentros, "linhas"> {
   periodo: PeriodoTela;
+  base: Base;
+  pilulas: FiltroMontado[];
   linhas: LancamentosCentros["linhas"];
   linhasTotal: number;
   pagina: number;
@@ -52,7 +58,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
   const per = { mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null };
-  const params = { ...per, centro: p.filtros.centro?.id ?? null, categoria: p.filtros.categoria?.id ?? null, tipo: p.filtros.tipo };
+  const params = { ...per, base: p.base, filtros: filtrosParaUrl(p.pilulas), tipo: p.tipo };
   const navegar = (m: Record<string, string | null>, manterPagina = false) => {
     const q = new URLSearchParams(sp.toString());
     if (!["mes", "de", "ate", "periodo"].some((k) => q.get(k)) && per.periodo) q.set("periodo", per.periodo);
@@ -65,34 +71,23 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros-lancamentos>
-      <CabecalhoRelatorio id="lancamentos-centros" icone={<ListTree className="w-5 h-5 text-ink-muted" />} titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
+      <CabecalhoRelatorio id="lancamentos-centros" titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="lancamentos" navegar={navegar} />
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Centro de custo
-          <select className={cn(select, "w-52 max-w-full")} value={p.filtros.centro?.id ?? ""} onChange={(e) => navegar({ centro: e.target.value || null, categoria: null })} data-filtro-centro>
-            <option value="">Todos os centros</option>
-            {p.centros.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Categoria
-          <select className={cn(select, "w-52 max-w-full")} value={p.filtros.categoria?.id ?? ""} onChange={(e) => navegar({ categoria: e.target.value || null })} data-filtro-categoria>
-            <option value="">Todas as categorias</option>
-            {p.categorias.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-          </select>
-        </label>
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={ROTULO_BASE[p.base]} dica={AJUDA_BASE[p.base]} />
+        <FiltrarPeriodoPor base={p.base} padrao={BASE_CENTROS} navegar={navegar} />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Tipo
-          <select className={cn(select, "w-48")} value={p.filtros.tipo ?? ""} onChange={(e) => navegar({ tipo: e.target.value || null })} data-filtro-tipo>
+          <select className={cn(select, "w-48")} value={p.tipo ?? ""} onChange={(e) => navegar({ tipo: e.target.value || null })} data-filtro-tipo>
             <option value="">Receitas e despesas</option>
             {TIPOS_LANCAMENTO.map((x) => <option key={x} value={x}>{ROTULO_TIPO_LANCAMENTO[x]}</option>)}
           </select>
         </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefLancamentosCentros(params, f)} /></div>
       </div>
+
+      <FaixaPilulas filtros={p.pilulas} navegar={(m) => navegar({ ...m, centro: null, categoria: null })} />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-total-lancamentos>
         {[
@@ -126,11 +121,11 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                 </thead>
                 <tbody className="divide-y divide-surface-border">
                   {p.grupos.map((g) => (
-                    <tr key={`${g.centroId}|${g.categoriaId}`} className="hover:bg-surface-alt/40" data-grupo-lancamentos>
+                    <tr key={`${g.centroId}|${g.categoriaId ?? g.categoria}`} className="hover:bg-surface-alt/40" data-grupo-lancamentos>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink whitespace-nowrap">{g.centro}</th>
                       <td className={cn(td, "text-ink-muted")}>
                         <button type="button" className="text-left hover:text-acento hover:underline"
-                          onClick={() => navegar({ centro: g.centroId ?? SEM_CENTRO, categoria: g.categoriaId ?? SEM_CATEGORIA })}>{g.categoria}</button>
+                          onClick={() => navegar({ centro: null, categoria: null, [`${PREFIXO_FILTRO}centro`]: marcadosParaUrl([g.centroId ?? SEM]), [`${PREFIXO_FILTRO}categoria`]: marcadosParaUrl([g.categoriaId ?? SEM]) })}>{g.categoria}</button>
                       </td>
                       <td className={cn(tdNum, "text-ink-muted")}>{g.lancamentos}</td>
                       <td className={tdNum}>{valor(g.receitas)}</td>
@@ -166,7 +161,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[260px]">Lançamento</th>
-                    <th className={cn(th, "text-left")}>Competência</th>
+                    <th className={cn(th, "text-left")}>{ROTULO_BASE[p.base]}</th>
                     <th className={cn(th, "text-left")}>Categoria</th>
                     <th className={cn(th, "text-left")}>Centro de custo</th>
                     <th className={cn(th, "text-right")}>Valor da conta</th>

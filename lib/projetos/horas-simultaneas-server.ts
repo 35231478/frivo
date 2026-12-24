@@ -4,6 +4,10 @@
  * do técnico que se sobrepõem são unidos e o pedaço sobreposto é dividido entre as atividades daquele momento
  * (lib/tecnico/simultaneas › partilharHoras). Somando as atividades, dá o tempo real trabalhado. O teto da jornada por
  * dia continua (lib/projetos/custo-real › limitarJornada). Tudo filtrado pela empresa.
+ *
+ * Só a CONCLUÍDA divide o tempo: a visita em aberto (em andamento, reaberta ou esquecida) ainda não tem horas e não tira
+ * das outras. Contada até agora, uma visita esquecida em março cortava pela metade as horas e o custo de tudo o que a
+ * pessoa fez depois. Ao ser concluída, ela entra na divisão.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -21,10 +25,10 @@ export interface AtividadeHoras extends AtividadeComPresentes {
 const pessoasDa = (a: AtividadeComPresentes) => quemConta(a);
 
 /** O cálculo puro: as horas de cada pessoa em cada atividade, dadas TODAS as atividades das pessoas no período */
-export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readonly AtividadeHoras[], agora: Date): Map<string, number> {
+export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readonly AtividadeHoras[]): Map<string, number> {
   const porPessoa = new Map<string, Map<string, AtividadeHoras>>();
   for (const a of [...alvos, ...todas]) {
-    if (!a.iniciadaEm) continue;
+    if (!a.iniciadaEm || !a.concluidaEm) continue;
     for (const t of pessoasDa(a)) {
       const m = porPessoa.get(t) ?? new Map<string, AtividadeHoras>();
       m.set(a.id, a);
@@ -34,7 +38,7 @@ export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readon
   const idsDosAlvos = new Set(alvos.map((a) => a.id));
   const out = new Map<string, number>();
   for (const [t, atividades] of porPessoa) {
-    const partes = partilharHoras([...atividades.values()].map((a) => ({ id: a.id, faixas: faixasDeExecucao(a.iniciadaEm!, a.concluidaEm ?? agora, a.pausas) })));
+    const partes = partilharHoras([...atividades.values()].map((a) => ({ id: a.id, faixas: faixasDeExecucao(a.iniciadaEm!, a.concluidaEm!, a.pausas) })));
     // Só as da pessoa (e não todas, para cada pessoa): num ano de empresa grande era o que mais demorava
     for (const a of atividades.values()) {
       if (!idsDosAlvos.has(a.id) || !a.iniciadaEm || !a.concluidaEm) continue;
@@ -49,22 +53,22 @@ const LOTE_ALVOS = 15_000;
 
 /**
  * As horas de cada pessoa em cada atividade (chave `atividadeId|tecnicoId`), sem contar em dobro com as outras
- * atividades da mesma pessoa no mesmo período (de qualquer OS, também as em andamento).
+ * atividades concluídas da mesma pessoa no mesmo período (de qualquer OS).
  */
-export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly AtividadeHoras[], agora: Date = new Date(), lote = LOTE_ALVOS): Promise<Map<string, number>> {
+export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly AtividadeHoras[], lote = LOTE_ALVOS): Promise<Map<string, number>> {
   const validas = alvos.filter((a) => a.iniciadaEm && a.concluidaEm && a.concluidaEm > a.iniciadaEm);
-  if (validas.length <= lote) return horasDoLote(db, empresaId, validas, agora);
+  if (validas.length <= lote) return horasDoLote(db, empresaId, validas);
   // Período longo numa empresa grande: em partes, pela ordem do início. Cada parte lê as outras atividades que se
   // cruzam com ela, inclusive as da parte vizinha: o resultado é o mesmo da conta inteira.
   const ordenadas = [...validas].sort((a, b) => a.iniciadaEm!.getTime() - b.iniciadaEm!.getTime());
   const out = new Map<string, number>();
   for (let i = 0; i < ordenadas.length; i += lote) {
-    for (const [k, h] of await horasDoLote(db, empresaId, ordenadas.slice(i, i + lote), agora)) out.set(k, h);
+    for (const [k, h] of await horasDoLote(db, empresaId, ordenadas.slice(i, i + lote))) out.set(k, h);
   }
   return out;
 }
 
-async function horasDoLote(db: Db, empresaId: string, validas: readonly AtividadeHoras[], agora: Date): Promise<Map<string, number>> {
+async function horasDoLote(db: Db, empresaId: string, validas: readonly AtividadeHoras[]): Promise<Map<string, number>> {
   const pessoas = [...new Set(validas.flatMap(pessoasDa))];
   if (!validas.length || !pessoas.length) return new Map();
   const de = new Date(Math.min(...validas.map((a) => a.iniciadaEm!.getTime())));
@@ -72,12 +76,11 @@ async function horasDoLote(db: Db, empresaId: string, validas: readonly Atividad
   const outras = await db.atividadeOs.findMany({
     where: {
       AND: [
-        { empresaId, status: { not: "CANCELADA" }, id: { notIn: validas.map((a) => a.id) }, iniciadaEm: { not: null, lt: ate } },
-        { OR: [{ concluidaEm: null }, { concluidaEm: { gt: de } }] },
+        { empresaId, status: { not: "CANCELADA" }, id: { notIn: validas.map((a) => a.id) }, iniciadaEm: { not: null, lt: ate }, concluidaEm: { gt: de } },
         { OR: [{ tecnicoId: { in: pessoas } }, { tecnicosEquipe: { some: { tecnicoId: { in: pessoas } } } }] },
       ],
     },
     select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } },
   });
-  return horasPartilhadas(validas, outras, agora);
+  return horasPartilhadas(validas, outras);
 }

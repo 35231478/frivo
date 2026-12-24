@@ -5,9 +5,11 @@
  */
 import { periodoTela } from "@/lib/periodo";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { EVENTO_VENDA, MSG_CANCELAR } from "@/lib/nfse/cancelamento";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
-import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
+import { LABEL_STATUS_NOTA, whereFalhaResolvida, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
@@ -25,7 +27,8 @@ const SELECT_LINHA = {
   plugnotasId: true, pdfUrl: true, xmlUrl: true, rpsNumero: true, rpsSerie: true, cancelamentoStatus: true,
   medicao: { select: { numero: true, avulsa: true, contratoId: true } },
   ordemServico: { select: { numero: true } },
-} as const;
+  eventos: { where: { tipo: EVENTO_VENDA }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 1, select: { tipo: true, status: true, mensagem: true } },
+} satisfies Prisma.NotaFiscalSelect;
 
 type Linha = Awaited<ReturnType<typeof buscarLinhas>>[number];
 const buscarLinhas = (ids: string[]) => prisma.notaFiscal.findMany({ where: { id: { in: ids } }, select: SELECT_LINHA });
@@ -66,6 +69,11 @@ async function linhasNaOrdem(empresaId: string, ids: string[]): Promise<NotaLinh
   return ids.map((id) => porId.get(id)).filter((n): n is NotaLinha => !!n);
 }
 
+function vendaMantida(n: { status: string; eventos: { tipo: string; status: string | null; mensagem: string | null }[] }): string | null {
+  const ultimo = n.status === "CANCELADO" ? n.eventos.find((e) => e.tipo === EVENTO_VENDA) : undefined;
+  return ultimo?.status === "MANTIDA" ? ultimo.mensagem ?? MSG_CANCELAR.vendaMantida : null;
+}
+
 /** A linha como a tela recebe (sem os endereços do PlugNotas) */
 function paraTela(n: Linha) {
   return {
@@ -83,6 +91,8 @@ function paraTela(n: Linha) {
     temRascunho: false,
     /** O pedido de cancelamento (lib/nfse/cancelamento): "Cancelamento em análise" etc. abaixo da situação */
     cancelamentoStatus: n.cancelamentoStatus,
+    /** A nota foi cancelada com a venda, mas a venda não pôde sair: o motivo, abaixo da situação */
+    vendaMantida: vendaMantida(n),
   };
 }
 export type NotaLinha = ReturnType<typeof paraTela>;
@@ -102,7 +112,7 @@ function abertaParaTela(m: Awaited<ReturnType<typeof buscarAbertas>>[number]): N
     tomadorNome: nomeExibido(m.cliente), tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
     medicaoId: m.id, medicaoNumero: m.numero, medicaoRotulo: rotuloMedicao(m), contratoId: m.contratoId,
     ordemServicoId: null, osNumero: null, valorServicos: Number(m.valorLiquido), ambiente: "", motivo: null,
-    temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho, cancelamentoStatus: null,
+    temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho, cancelamentoStatus: null, vendaMantida: null,
   };
 }
 
@@ -111,12 +121,12 @@ export type ResumoCentral = Record<GrupoSituacao | "aberto" | "total", CardResum
 
 /** Cards do período (e do ambiente escolhido): não dependem da busca nem da situação */
 async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltros>): Promise<ResumoCentral> {
-  const base = { empresaId, AND: [wherePeriodo(f.periodo), f.ambiente ? { ambiente: f.ambiente } : {}] };
+  const base = { empresaId, AND: [wherePeriodo(f.periodo), f.ambiente ? { ambiente: f.ambiente } : {}], NOT: whereFalhaResolvida() };
   const grupos = await prisma.notaFiscal.groupBy({ by: ["status"], where: base, _count: { _all: true }, _sum: { valorServicos: true } });
   const de = (status: readonly string[]): CardResumo => grupos
     .filter((g) => status.includes(g.status))
     .reduce((a, g) => ({ q: a.q + g._count._all, v: a.v + Number(g._sum.valorServicos ?? 0) }), { q: 0, v: 0 });
-  // Em aberto: medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e nem NF registrada
+  // Em aberto: medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e nem NF registrada; a recusada está em falha
   const criadoEm = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
   const aberto = await prisma.medicao.aggregate({
     where: { ...whereFaturaEmAberto(empresaId), ...(Object.keys(criadoEm).length ? { criadoEm } : {}) },

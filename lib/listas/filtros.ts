@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import type { Prisma } from "@prisma/client";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
@@ -26,6 +27,7 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -33,6 +35,7 @@ import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-m
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { FILTRO_SEM_CONTATO_RELATORIO, whereOsSemContatoRelatorio } from "@/lib/relatorio-envio/pendencia";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
 import { FREQUENCIA_OUTRA } from "@/lib/financeiro/contrato-previsao";
 
@@ -93,7 +96,7 @@ export const whereSemAgendamento = () => ({
  * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
  * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
  */
-const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
+const SEM_RECORTE_OS = ["busca", "numero", "localizacao", "cep", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
 
 /** Com qualquer um dos marcadores escolhidos ("m1,m2") */
 const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
@@ -195,14 +198,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = [
-      { numero: { contains: sp.busca, mode: "insensitive" } },
-      { chamadoNumero: { contains: sp.busca, mode: "insensitive" } },
-      { descricao: { contains: sp.busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
-      // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
-      { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(sp.busca);
   }
   return where;
 }
@@ -213,7 +209,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }, escopoOs: Prisma.OrdemServicoWhereInput = {}) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; Inativo (?inativos=1) mostra só os inativos e Todos (?inativos=todos), os dois
@@ -238,6 +234,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   else if (sp.etiqueta?.trim()) where.marcadores = { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" } } } };
   const mais = whereCadastro(sp);
   if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
+  // O item das Pendências "Cliente sem contato para receber relatório" (`escopoOs`: o "Ver só os próprios" de quem vê)
+  if (sp.relatorio === FILTRO_SEM_CONTATO_RELATORIO) where.AND = [...(where.AND ?? []), { ordensServico: { some: whereOsSemContatoRelatorio(empresaId, new Date(), escopoOs) } }];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
@@ -290,7 +288,7 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();

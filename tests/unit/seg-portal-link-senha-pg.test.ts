@@ -67,6 +67,18 @@ describe.skipIf(!URL_PG)("SEG-28 — link de senha do portal amarrado ao e-mail 
     expect((await contato("ct1")).senha).toBe(c.senha);
   });
 
+  it("a empresa do link aparece também com ele vencido ou usado (só a marca); adulterado, nenhuma", async () => {
+    const c = await contato("ct2");
+    const dados = { id: c.id, senha: c.senha, email: c.email };
+    const vencido = rec.gerarTokenSenhaPortal(dados, Date.now() - 100 * 3600_000, true);
+    const usado = rec.gerarTokenSenhaPortal({ ...dados, senha: "outra" });
+    expect(await rec.verificarTokenPortal(vencido)).toEqual({ ok: false, erro: "convite_expirado" });
+    expect(await rec.verificarTokenPortal(usado)).toEqual({ ok: false, erro: "usado" });
+    for (const t of [vencido, usado]) expect(await rec.empresaDoLinkPortal(t)).toBe("e1");
+    const falso = `${Buffer.from(JSON.stringify({ u: "ct2", e: Date.now() + 1e6, f: "x", p: "pc" })).toString("base64url")}.${"a".repeat(43)}`;
+    for (const t of [falso, `${vencido}x`, "", null, "abc"]) expect(await rec.empresaDoLinkPortal(t)).toBeNull();
+  });
+
   it("com o e-mail de sempre, o link cria a senha como antes; o link emitido antes da marca também", async () => {
     const c = await contato("ct2");
     expect((await definir(rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now(), true), "198.51.100.2")).status).toBe(200);

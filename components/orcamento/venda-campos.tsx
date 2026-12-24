@@ -9,12 +9,13 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import {
-  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
+  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoComValor, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
   type ModoVenda, type SituacaoVenda,
   LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
@@ -113,7 +114,7 @@ export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar
       setVencimentoEscolhido(v || (modo === "ORCAMENTO" ? null : v));
       setEdicao(v && plano.some((p) => p.forma) ? { plano: planoDaVenda(total, parcelas, v).map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
     },
-    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: mudarParcela(plano, i, campo, v), total }),
+    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: campo === "valor" ? planoComValor(plano, i, Number(v), total) : mudarParcela(plano, i, campo, v), total }),
     /** A quantidade mudou: as parcelas voltam a ser iguais */
     refazerParcelas: () => setEdicao(null),
   };
@@ -144,29 +145,25 @@ const DICA_SITUACAO: Record<ModoVenda, string> = {
 };
 
 /**
- * O tipo da venda e a situação: as duas primeiras células das Informações. No Novo contrato são as mesmas; lá, Aprovada
- * é o próprio contrato e Em andamento volta para a proposta.
+ * O tipo da venda e a situação: as duas primeiras células das Informações. O Novo contrato só mostra o tipo (como no
+ * Conta Azul, linha 397): ele nasce ativo, sem perguntar a situação.
  */
-export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false, soContrato }: {
+function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false }: {
   venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean; podeVender: boolean; podeContrato: boolean;
   /** O contrato nasce direto em Contratos (só Contratos › Criar), sem passar pela aprovação de um orçamento */
   contratoDireto?: boolean;
-  /** Só o contrato: não há proposta para escolher, a situação não aparece */
-  soContrato?: string;
 }) {
   const podeAprovar = podeAprovarNoTipo(modo, { podeVender, podeContrato, contratoDireto });
   const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? ` Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <>
-      <div className="sm:col-span-2" data-meia-linha><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
-      {!soContrato && (
-        <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
-          <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
-            <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
-            <option value="EM_ANDAMENTO">Em andamento</option>
-          </Select>
-        </FormField>
-      )}
+      <div className="sm:col-span-2" data-meia-linha><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} /></div>
+      <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
+        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
+          <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
+          <option value="EM_ANDAMENTO">Em andamento</option>
+        </Select>
+      </FormField>
     </>
   );
 }
@@ -259,6 +256,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
 }) {
   const [aberto, setAberto] = useState(false);
   const formas = Object.values(LABELS_FORMA_PAGAMENTO);
+  const { pode } = usePermissoes(); // a conta é do Financeiro: quem só vende não a escolhe
   const n = v.plano.length;
   const aVista = !recorrente && parcelas === 1;
   return (
@@ -274,7 +272,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
               </Select>
             )}
           </FormField>
-          {comConta && (
+          {comConta && (pode("financeiro", "visualizar") || pode("configuracoes", "visualizar")) && (
             <FormField label="Conta de recebimento" name="contaBancariaId" valor={v.contaBancariaId}>
               <SeletorCadastro entidade="contas-bancarias" valor={v.contaBancariaId} vazio="Não definida" onChange={(id) => v.setContaBancariaId(id)} nome="contaBancariaId" />
             </FormField>

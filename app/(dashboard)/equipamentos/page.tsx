@@ -140,17 +140,18 @@ export default async function EquipamentosPage({
     }),
   ]);
 
-  // ── Resumo (chips clicáveis): parque ativo no escopo de cliente/local ──
+  // ── Resumo (chips clicáveis): parque ativo no escopo da pesquisa e dos filtros, sem os dos próprios chips ──
   const hoje = new Date();
   const limite = new Date(hoje.getTime() + avisoGarantia * 86_400_000);
-  const baseResumo = { ...escopoLocal, ativo: true };
-  const [ativos, vencendo, vencidas, semQr, parados, emAtencao] = await Promise.all([
+  const baseResumo = await whereListaEquipamentos(empresaId, { ...f, status: "ativo", garantia: "", qr: "", situacao: "" }, defeito);
+  const [inativos, ativos, vencendo, vencidas, semQr, parados, emAtencao] = await Promise.all([
+    linhas.length ? undefined : prisma.equipamento.count({ where: { ...escopoLocal, ativo: false } }),
     prisma.equipamento.count({ where: baseResumo }),
-    prisma.equipamento.count({ where: { ...baseResumo, garantiaAte: { gte: hoje, lte: limite } } }),
-    prisma.equipamento.count({ where: { ...baseResumo, garantiaAte: { lt: hoje } } }),
-    prisma.equipamento.count({ where: { ...baseResumo, qrcode: { is: null } } }),
-    usaSituacao ? prisma.equipamento.count({ where: { ...baseResumo, id: { in: idsDoFiltroSituacao(defeito, "parado") } } }) : 0,
-    usaSituacao ? prisma.equipamento.count({ where: { ...baseResumo, id: { in: idsDoFiltroSituacao(defeito, "atencao") } } }) : 0,
+    prisma.equipamento.count({ where: { AND: [baseResumo, { garantiaAte: { gte: hoje, lte: limite } }] } }),
+    prisma.equipamento.count({ where: { AND: [baseResumo, { garantiaAte: { lt: hoje } }] } }),
+    prisma.equipamento.count({ where: { AND: [baseResumo, { qrcode: { is: null } }] } }),
+    usaSituacao ? prisma.equipamento.count({ where: { AND: [baseResumo, { id: { in: idsDoFiltroSituacao(defeito, "parado") } }] } }) : 0,
+    usaSituacao ? prisma.equipamento.count({ where: { AND: [baseResumo, { id: { in: idsDoFiltroSituacao(defeito, "atencao") } }] } }) : 0,
   ]);
 
   const itens: EquipLinha[] = linhas.map((e) => ({
@@ -195,7 +196,7 @@ export default async function EquipamentosPage({
         fluidos: fluidos.map((x) => x.fluido!).filter(Boolean),
         tipos: Object.entries(LABELS_TIPO_EQUIPAMENTO).map(([value, label]) => ({ value, label })),
       }}
-      resumo={{ ativos, vencendo, vencidas, semQr, parados, emAtencao }}
+      resumo={{ ativos, inativos, vencendo, vencidas, semQr, parados, emAtencao }}
       usaSituacao={usaSituacao}
     />
     <BarraAcoesMassa />

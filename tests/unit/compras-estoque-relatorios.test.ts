@@ -117,8 +117,8 @@ describe("Movimentações", () => {
       { tipo: "ENTRADA", quantidade: 40, valor: 400 }, { tipo: "ENTRADA", quantidade: 2.5, valor: 8.33 },
       { tipo: "SAIDA", quantidade: -30, valor: 300 }, { tipo: "SAIDA", quantidade: 10, valor: 100 }, { tipo: "RESERVA", quantidade: 5, valor: null }, { tipo: "AJUSTE", quantidade: -1, valor: 10 },
     ]);
-    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 2, 200], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 1, -10]]);
-    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
+    expect(res.map((x) => [x.rotulo, x.movimentos, x.valor])).toEqual([["Entrada", 2, 408.33], ["Saída", 2, 200], ["Transferência", 0, 0], ["Separação", 1, 0], ["Devolução", 0, 0], ["Ajuste", 1, -10]]);
+    const linha = { id: "m", data: "2026-03-03T13:05:00.000Z", produtoId: "p", produto: "12 · Gás", unidade: "kg", tipo: "SAIDA" as const, origem: "OS" as const, locais: null, quantidade: -2, saldoApos: 8, custoUnitario: null, valor: null, observacao: "OS 7", usuario: "Ana" };
     const com = tabelaMovimentacoes([linha], res, { rotuloPeriodo: "março de 2026", tipo: "SAIDA", origem: "OS", comCusto: true, arquivo: "x" });
     expect(com.filtros).toEqual(["Período: março de 2026", "Tipo: Saída", "Origem: Ordem de serviço"]);
     expect(com.secoes[0].linhas[0].celulas).toEqual(["12 · Gás", "03/03/2026, 10:05", "Saída", "Ordem de serviço", -2, "kg", 8, null, null, "Ana", "OS 7"]);

@@ -16,6 +16,7 @@ import { custearRazao } from "@/lib/estoque/custo-na-data";
 import { lancamento, ORDEM_DO_RAZAO, SELECT_LANCAMENTO } from "@/lib/estoque/custo-na-data-server";
 import { origemNoExtrato } from "@/lib/estoque/regras";
 import { condOrigem, reservadosDe } from "@/lib/estoque/servidor";
+import { dadosDasTransferencias, ehTransferencia, paginaComTransferencias, transferenciasDoEstoque } from "@/lib/estoque/transferencias-server";
 import {
   classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl,
   type LinhaMovimentacao, type MovGiro, type ProdutoGiro,
@@ -62,33 +63,54 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
   const tipo = tipoMovDaUrl(sp.tipo), origem = origemMovDaUrl(sp.origem);
   // Os cartões do resumo são o filtro do tipo: na tela eles continuam contando todos os tipos. No arquivo, só o que foi escolhido
   const semTipo: Prisma.MovimentacaoEstoqueWhereInput = { empresaId, ...condData(periodo), ...(origem && condOrigem(origem)) };
-  const where: Prisma.MovimentacaoEstoqueWhereInput = { ...semTipo, ...(tipo && { tipo }) };
-  const [total, todas] = await Promise.all([
-    prisma.movimentacaoEstoque.count({ where }),
-    prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { id: true, produtoId: true, tipo: true, quantidade: true } }),
+  const where: Prisma.MovimentacaoEstoqueWhereInput = { ...semTipo, ...(tipo && tipo !== "TRANSFERENCIA" && { tipo }) };
+  const soTransferencias = tipo === "TRANSFERENCIA";
+  const [totalMovs, todas, doPeriodo] = await Promise.all([
+    soTransferencias ? 0 : prisma.movimentacaoEstoque.count({ where }),
+    o.exportar && soTransferencias ? [] : prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { id: true, produtoId: true, tipo: true, quantidade: true } }),
+    // A transferência não tem origem: com o filtro de origem, ela sai
+    origem ? [] : transferenciasDoEstoque(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }),
   ]);
+  const transferencias = tipo && !soTransferencias ? [] : doPeriodo;
+  const total = totalMovs + transferencias.length;
   // O custo de cada saída depende do que entrou antes: o razão dos produtos do período, do começo até o fim dele
   const valores = o.comCusto && todas.length ? custearRazao((await prisma.movimentacaoEstoque.findMany({
     where: { empresaId, produtoId: { in: [...new Set(todas.map((m) => m.produtoId))] }, ...(periodo.lt && { data: { lt: periodo.lt } }) }, orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
   })).map(lancamento)) : null;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, total);
-  const movs = total ? await prisma.movimentacaoEstoque.findMany({
-    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
-    ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)),
+  const daPagina = await paginaComTransferencias({ totalMovs, transferencias, ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)), lerMovs: (skip, take) => prisma.movimentacaoEstoque.findMany({
+    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip, take,
     select: {
-      id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, observacao: true, refId: true,
+      id: true, data: true, criadoEm: true, tipo: true, origem: true, quantidade: true, saldoApos: true, observacao: true, refId: true,
       produto: { select: { id: true, nome: true, codigo: true, sku: true, unidade: true } }, usuario: { select: { nome: true } },
     },
-  }) : [];
-  const linhas: LinhaMovimentacao[] = movs.map((m) => {
+  }) });
+  const movidas = daPagina.filter(ehTransferencia);
+  const [{ saldo, pessoa }, produtos] = await Promise.all([
+    dadosDasTransferencias(empresaId, movidas),
+    movidas.length ? prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(movidas.map((t) => t.produtoId))] } }, select: { id: true, nome: true, codigo: true, sku: true, unidade: true } }) : [],
+  ]);
+  const produto = new Map(produtos.map((p) => [p.id, p]));
+  const rotulo = (p: { nome: string; codigo: number | null; sku: string | null }) => nomeProduto({ nome: p.nome, codigo: codigoDoProduto(p) });
+  const linhas: LinhaMovimentacao[] = daPagina.map((m) => {
+    if (ehTransferencia(m)) {
+      const p = produto.get(m.produtoId)!;
+      return {
+        id: m.id, data: m.data.toISOString(), produtoId: p.id, produto: rotulo(p), unidade: p.unidade, tipo: "TRANSFERENCIA", origem: null, locais: m.locais,
+        quantidade: m.quantidade, saldoApos: saldo.get(m.id) ?? 0, custoUnitario: null, valor: null, observacao: m.observacao, usuario: m.criadoPorId ? pessoa.get(m.criadoPorId) ?? null : null,
+      };
+    }
     const q = Number(m.quantidade), custo = valores?.get(m.id);
     return {
-      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto({ nome: m.produto.nome, codigo: codigoDoProduto(m.produto) }), unidade: m.produto.unidade,
-      tipo: m.tipo, origem: origemNoExtrato(m), quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
+      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: rotulo(m.produto), unidade: m.produto.unidade,
+      tipo: m.tipo, origem: origemNoExtrato(m), locais: null, quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
   });
-  const resumo = resumoMovimentacoes(todas.map((m) => ({ tipo: m.tipo, quantidade: Number(m.quantidade), valor: valores?.get(m.id)?.valor ?? null })));
+  const resumo = resumoMovimentacoes([
+    ...todas.map((m) => ({ tipo: m.tipo, quantidade: Number(m.quantidade), valor: valores?.get(m.id)?.valor ?? null })),
+    ...(o.exportar ? transferencias : doPeriodo).map((t) => ({ tipo: "TRANSFERENCIA" as const, quantidade: t.quantidade, valor: null })),
+  ]);
   return { periodo: periodoTela(periodo), tipo, origem, linhas, total, pagina, porPagina, resumo, truncado: !!o.exportar && total > LIMITE_EXPORTAR };
 }

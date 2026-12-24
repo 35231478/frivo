@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha, BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -300,11 +302,13 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       {preferencias && <ConfigurarConciliacao aberto={configurando} onFechar={() => setConfigurando(false)} preferencias={preferencias} />}
 
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
           <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação das contas"
             contagem={{ ativas: ativas.length, inativas: inativas.length }} />
-          <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-contas>
-            <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquise pelo nome da conta" rotulo="Pesquisar contas financeiras" botaoLupa />
+          <div className="contents" data-busca-contas>
+          <CaixaPesquisa rotulo="Pesquise pelo nome da conta" className="sm:w-80">
+            <CampoBusca valor={busca} onChange={setBusca} placeholder="Nome da conta" rotulo="Pesquisar contas financeiras" />
+          </CaixaPesquisa>
           </div>
         </div>
 
@@ -312,12 +316,12 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           <div className="border border-surface-border rounded-lg">
             {busca.trim()
               ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
-              : <PrimeiraVez frase={aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa."}
+              : <PrimeiraVez frase={aba === "ativas" ? fraseVazia("conta", { feminino: true, inativos: inativas.length }) : "Nenhuma conta inativa."}
                   acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
         ) : (
           <TabelaPro
-            tela="contas-financeiras" className="border border-surface-border rounded-lg overflow-hidden"
+            tela="contas-financeiras" colunasNoCabecalho className="border border-surface-border rounded-lg overflow-hidden"
             atributos={{ "data-tabela-contas": true }}
             ordenacao={{
               ativa: ordem?.col ?? null, dir: ordem?.dir ?? "asc",

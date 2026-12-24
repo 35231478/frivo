@@ -1,4 +1,5 @@
 import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
+import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -44,6 +45,7 @@ import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
+import { AvisoRecusado } from "@/components/orcamento/aviso-recusado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { MOTIVO_REABRA, lerAbaOrcamento, respostaPorFora, travadoPorVencer } from "@/lib/orcamentos/painel";
 import { RegistrarAprovacao } from "@/components/orcamento/aprovacao-equipe";
@@ -121,13 +123,16 @@ export default async function OrcamentoDetalhePage({
 
   // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
   const podeEditar = orcamento.status === "RASCUNHO" && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
+  // Já enviado ou recusado: o Editar abre o formulário e o Salvar devolve a Rascunho (os itens da tela seguem travados)
+  const podeEditarReabrindo = statusReabreAoSalvar(orcamento.status) && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
   // A venda aprovada se edita sem nota nem recebimento (a tela de edição confere e diz o motivo quando não dá)
   const podeEditarVenda = orcamento.status === "APROVADO" && !!orcamento.dataVenda
     && pode(session.user.permissoes, "orcamentos", "editar", session.user.role) && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const pedidos = await pedidoDosOrcamentos(empresaId, [orcamento.id]);
   const u = session.user;
   // Conta a receber do orçamento aprovado (o outro lado do vínculo): só para quem vê o financeiro
-  const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
+  const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
+  const contasReceber = veFinanceiro ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
   // A OS do orçamento: a que ele gerou ou, se não gerou, a 1ª vinculada (o "Gerar OS" nunca cria outra)
   // A cancelada não conta: com o orçamento aprovado, "Gerar OS" volta e diz qual foi cancelada
   const primeiraVinculada = orcamento.ordensServico.filter((v) => orcamento.status !== "APROVADO" || v.ordemServico.status !== "CANCELADA").sort((a, b) => a.ordemServico.criadoEm.getTime() - b.ordemServico.criadoEm.getTime())[0]?.ordemServico;
@@ -200,13 +205,14 @@ export default async function OrcamentoDetalhePage({
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="flex flex-col gap-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
+        {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
         <section className="card-padded" data-dados-orcamento>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="card-title">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
             {/* Um jeito só de editar, como no Conta Azul: o formulário inteiro */}
-            {(podeEditar || podeEditarVenda) && (
+            {(podeEditar || podeEditarVenda || podeEditarReabrindo) && (
               <Link href={`/orcamentos/${orcamento.id}/editar`} className="btn-outline !px-3 !py-1.5" data-editar-dados><Pencil className="w-3.5 h-3.5" aria-hidden /> Editar</Link>
             )}
           </div>
@@ -432,7 +438,7 @@ export default async function OrcamentoDetalhePage({
           </p>
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
-        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}
+        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar, veFinanceiro })}
           acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
@@ -444,9 +450,9 @@ export default async function OrcamentoDetalhePage({
       <AvisoDepoisDeSalvar orcamentoId={orcamento.id} />
       <PainelOrcamento
         aba={aba}
-        abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
+        abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
-          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
           contatos,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}

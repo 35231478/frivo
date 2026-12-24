@@ -106,7 +106,8 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
 
   it("o que entrou e o que saiu, pela data da baixa", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
-    const { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/analise-categorias-server");
     const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
     const { baixasDaEmpresa } = await import("@/lib/financeiro/baixas-server");
     const { relacaoContasDaEmpresa } = await import("@/lib/financeiro/relacao-contas-server");
@@ -198,10 +199,9 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
   });
 
   it("o previsto, pela data de previsão (sem ela, a de vencimento), pelo valor da conta", async () => {
-    const { fluxoMensalDaEmpresa, analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { fluxoMensalDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
     for (const mes of MESES) {
       const m = (await fluxoMensalDaEmpresa(E, { ano: mes.slice(0, 4) }, agora)).meses[Number(mes.slice(5)) - 1];
-      const a = await analiseCategoriasDaEmpresa(E, { mes, lado: "previsto" }, agora);
       const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10);
       const faixa = { periodo: "todos", prevDe: `${mes}-01`, prevAte: ultimo };
       const [cr, cp] = [await pagina("contas-receber", faixa), await pagina("contas-pagar", faixa)];
@@ -209,8 +209,65 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const perdidas = (await pagina("contas-receber", { ...faixa, card: "PERDA" })).totalFiltrado;
       const receber = await sql(`SELECT sum(valor) v FROM contas_receber WHERE empresa_id = $1 AND excluida_em IS NULL AND status IN ('PREVISTO','A_RECEBER','ATRASADO','RECEBIDO') AND ${doMes("coalesce(previsao_recebimento, data_vencimento)", mes)}`, E);
       const pagar = await sql(`SELECT sum(valor_total) v FROM contas_pagar WHERE empresa_id = $1 AND status <> 'CANCELADO' AND ${doMes("coalesce(previsao_pagamento, data_vencimento)", mes)}`, E);
-      conferir(mes, "Recebimentos previstos", receber, { "Fluxo mensal": m.recebimentos.previsto, "Análise por categoria": soma(a.receitas.map((c) => c.valor)), "Contas a receber (previsão)": cr.totalFiltrado - perdidas });
-      conferir(mes, "Pagamentos previstos", pagar, { "Fluxo mensal": m.pagamentos.previsto, "Análise por categoria": soma(a.despesas.map((c) => c.valor)), "Contas a pagar (previsão)": cp.totalFiltrado });
+      conferir(mes, "Recebimentos previstos", receber, { "Fluxo mensal": m.recebimentos.previsto, "Contas a receber (previsão)": cr.totalFiltrado - perdidas });
+      conferir(mes, "Pagamentos previstos", pagar, { "Fluxo mensal": m.pagamentos.previsto, "Contas a pagar (previsão)": cp.totalFiltrado });
+    }
+  });
+
+  it("em aberto, vencido e baixado: a Análise por categorias e por centros iguais à Relação de contas, nas três datas, no centavo", async () => {
+    const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/analise-categorias-server");
+    const { analiseCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
+    const { lancamentosCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const { parcelasDaRelacao } = await import("@/lib/financeiro/relacao-contas-server");
+    const { situacaoTotal, hrefDaCategoria } = await import("@/lib/financeiro/analise-categorias");
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const { SITUACOES } = await import("@/lib/financeiro/analise-base");
+    const hoje = agora.toISOString().slice(0, 10);
+    for (const mes of MESES) for (const base of ["vencimento", "competencia", "baixa"] as const) {
+      const onde = `${mes} ${base}`;
+      const daRelacao = async (lado: "receber" | "pagar") => {
+        const ps = await parcelasDaRelacao(E, { mes, filtro: base, lados: [lado] }, agora);
+        const t = (f: (p: (typeof ps)[number]) => number) => ps.reduce((s, p) => s + f(p), 0) / 100;
+        return { aberto: t((p) => p.aberto), vencido: t((p) => (p.vencimento && p.vencimento < hoje && !p.previsto ? p.aberto : 0)), baixado: t((p) => p.baixado), perda: t((p) => p.perda) };
+      };
+      const [cr, cp, cat, cen, lan] = await Promise.all([
+        daRelacao("receber"), daRelacao("pagar"), analiseCategoriasDaEmpresa(E, { mes, base }, agora), analiseCentrosDaEmpresa(E, { mes, base }, agora), lancamentosCentrosDaEmpresa(E, { mes, base }, { exportar: true }, agora),
+      ]);
+      expect(situacaoTotal(cat.receitas), onde).toEqual(cr);
+      expect(situacaoTotal(cat.despesas), onde).toEqual(cp);
+      const liquido = (k: (typeof SITUACOES)[number]) => r2(cr[k] - cp[k]);
+      for (const k of SITUACOES) {
+        expect(cen.situacao[k], `${onde} ${k}`).toBe(liquido(k));
+        expect(soma(cen.linhas.map((l) => l.situacao[k])), `${onde} ${k}`).toBe(liquido(k));
+      }
+      // O mesmo total por categoria, por centro, nos lançamentos e no gráfico; as aberturas fecham no de cima
+      expect([cen.total.receitas, cen.total.despesas, cen.total.saldo], onde).toEqual([cat.totalReceitas, cat.totalDespesas, cat.resultado]);
+      expect([lan.total.receitas, lan.total.despesas], onde).toEqual([cat.totalReceitas, cat.totalDespesas]);
+      for (const c of [...cat.receitas, ...cat.despesas]) expect(soma(c.centros.map((x) => x.valor)), `${onde} ${c.nome}`).toBe(c.valor);
+      for (const l of cen.linhas) expect(soma(l.categorias.map((c) => c.saldo)), `${onde} ${l.nome}`).toBe(l.saldo);
+      for (const [tipo, total] of [["receitas", cat.totalReceitas], ["despesas", cat.totalDespesas]] as const)
+        expect((await categoriasMensalDaEmpresa(E, { mes, base, tipo }, agora)).total, `${onde} ${tipo}`).toBe(total);
+      // O link de cada categoria abre a lista com o mesmo valor
+      for (const [tipo, itens] of [["ENTRADA", cat.receitas], ["SAIDA", cat.despesas]] as const) for (const c of itens) {
+        const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10);
+        const href = hrefDaCategoria(c, tipo, { de: `${mes}-01`, ate: ultimo, base, conta: null });
+        if (!href || !c.valor) continue;
+        const [caminho, q] = href.split("?"), sp = Object.fromEntries(new URLSearchParams(q));
+        if (caminho.endsWith("/extrato")) {
+          const e = await extratoDaEmpresa(E, sp, agora);
+          expect(tipo === "ENTRADA" ? e.totais.receitasRealizadas.v : e.totais.despesasRealizadas.v, `${onde} ${href}`).toBe(c.valor);
+        } else {
+          const r = await relatorioMontado(E, modeloPorId(sp.modelo)!, { ...sp, linhas: "lado", colunas: "aberto,vencido,baixado,perda,total" }, { role: "ADMIN", permissoes: permissoesTotais() } as any, agora);
+          // O relatório mostra o que é a pagar com o sinal de menos
+          const [aberto, vencido, baixado, perda, total] = (r.quadro.total as number[]).map((v) => (tipo === "SAIDA" ? 0 - v : v));
+          expect({ aberto, vencido, baixado, perda }, `${onde} ${href}`).toEqual(c.situacao);
+          expect(total, `${onde} ${href}`).toBe(c.valor);
+        }
+      }
+      if (base === "vencimento") expect([cat.totalReceitas, cat.totalDespesas], onde).toEqual([cr, cp].map((x) => r2(x.aberto + x.baixado + x.perda)));
     }
   });
 

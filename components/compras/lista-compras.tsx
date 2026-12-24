@@ -13,6 +13,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { EnviarNaLinha } from "@/components/compras/enviar-pedido";
@@ -38,7 +39,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 const AJUDA = "Cotações, pedidos e compras, os da OS e do orçamento também. A Compra entra no estoque e gera as contas a pagar.";
 const TOM: Record<MovimentoTela, TomStatus> = { COTACAO: "atencao", PEDIDO: "acento", COMPRA: "ok", CANCELADA: "previsto" };
 const COR_FAIXA: Record<FaixaCompra, string> = {
-  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-ink",
+  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-acento",
 };
 const STATUS = CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }));
 const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }];
@@ -105,7 +106,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   return (
     <BarraFiltros
       periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
-      busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
+      busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
       filtros={[
         seletor("tipo", "Tipo", "Produto e serviço", TIPOS),
@@ -245,6 +246,7 @@ function Corpo(props: ListaComprasProps) {
   return (
     <div className="space-y-3" data-lista-compras>
       <Topo total={total} podeCriar={podeCriar} podeImportar={props.podeImportar} verRecebidas={props.verRecebidas} />
+      <PainelDaLista>
       <Filtros periodo={periodo} compradores={props.compradores} />
       <FaixaQuantidade rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
         onEscolher={(id) => navegar({ mov: id === "TODOS" || id === faixa ? null : id.toLowerCase() })}
@@ -252,7 +254,7 @@ function Corpo(props: ListaComprasProps) {
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="compras" quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
+            tela="compras" colunasNoCabecalho quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
@@ -309,6 +311,7 @@ function Corpo(props: ListaComprasProps) {
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="compras" />
         </div>
       </div>
+      </PainelDaLista>
       {recorrente.janela}
     </div>
   );

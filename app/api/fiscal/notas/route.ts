@@ -59,7 +59,9 @@ export async function GET(req: NextRequest) {
     // Frente F, item 3b: o rascunho salvo da emissão (só as descrições das notas que a medição ainda tem)
     const salvo = previa && podeEmitir ? await lerRascunho(empresaId, medicaoId!) : null;
     const rascunho = salvo ? { ...salvo, discriminacoes: limparDiscriminacoes(salvo.discriminacoes, previa!.grupos) } : null;
-    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa, rascunho });
+    // "Excluir nota" da linha pronta: a fatura diz que a nota saiu da lista (emitir ou salvar o rascunho traz de volta)
+    const notaExcluida = !!medicaoId && (await prisma.nfseRascunho.count({ where: { medicaoId, empresaId, excluidaEm: { not: null } } })) > 0;
+    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notaExcluida, notas, previa, rascunho });
   } catch (e) { return erro(e); }
 }
 

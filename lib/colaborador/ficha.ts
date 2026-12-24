@@ -16,9 +16,16 @@ export const SELECT_FICHA_COLABORADOR = {
   competencias: { select: { id: true } },
 } as const;
 
-/** Campos que nunca saem na ficha (o teste confere que o select não os pede). */
+/** Campos que nunca saem na ficha nem nas respostas do cadastro do colaborador (`semCamposForaDaFicha`). */
 export const FORA_DA_FICHA = [
   "salario", "banco", "agencia", "conta", "contaTipo", "pixChave", "pixTipo", "titularNome", "titularDocumento",
   "pis", "ctpsNumero", "ctpsSerie", "ctpsUf", "nomeMae", "nomePai", "tituloEleitor", "reservista",
   "assinaturaUrl", "assinaturaChave", "latitude", "longitude", "ultimaLocalizacao",
 ] as const;
+
+/** A linha do colaborador sem o que tem tela e permissão próprias. `salario`: true só para quem tem Custo de pessoal */
+export function semCamposForaDaFicha<T extends object>(t: T, o: { salario?: boolean } = {}): Partial<T> {
+  const r = { ...t } as Record<string, unknown>;
+  for (const campo of FORA_DA_FICHA) if (campo !== "salario" || !o.salario) delete r[campo];
+  return r as Partial<T>;
+}

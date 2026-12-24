@@ -116,7 +116,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
   if (!chamados.length) {
     return (
       <div className="bg-white rounded-card border border-surface-border shadow-card">
-        <PrimeiraVez icone={Headset} frase="Nenhum chamado registrado."
+        <PrimeiraVez icone={Headset} frase="Nenhum chamado registrado." texto="O andamento de cada chamado aparece aqui."
           acao={podeAbrir ? <Link href="/portal/chamados/novo" className="btn-primary">Abrir chamado</Link> : undefined} />
       </div>
     );

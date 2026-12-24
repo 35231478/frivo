@@ -104,6 +104,19 @@ describe.skipIf(!URL_PG)("VF-10: o uso do centro de custo conta o receber e o ra
     expect(i.json.avisos).toEqual([AVISO_SEM_USO]);
   });
 
+  it("34ª volta: centro só num orçamento ou num pedido de compra também está em uso", async () => {
+    await prisma.centroCusto.create({ data: { id: "obra", empresaId: "e1", nome: "Obra Norte" } });
+    await prisma.orcamento.create({ data: { empresaId: "e1", clienteId: "c1", codigo: "ORC-1", nome: "Troca de split", tokenPublico: "tk-orc-1", criadoPorId: "u1", centroCustoId: "obra" } });
+    await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PC-1", solicitanteId: "u1", centroCustoId: "obra" } });
+    const i = await impacto("obra");
+    expect(i.json.usos).toContainEqual({ rotulo: "1 orçamento", total: 1 });
+    expect(i.json.usos).toContainEqual({ rotulo: "1 pedido de compra em andamento", total: 1 });
+    expect(i.json.avisos).toEqual([
+      "É o centro de 1 orçamento: a fatura segue com ele.",
+      "É o centro de 1 pedido de compra em andamento: a conta a pagar segue com ele.",
+    ]);
+  });
+
   it("Excluir (auditoria padrão CA): o centro em uso no rateio recusa, o sem uso sai de vez", async () => {
     const { POST } = await import("@/app/api/cadastros/[entidade]/[id]/excluir/route");
     const excluir = async (id: string) => {

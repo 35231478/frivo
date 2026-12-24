@@ -18,6 +18,8 @@ import { acento, neutro, status } from "@/lib/ui/tokens";
 
 export const A4: [number, number] = [595.28, 841.89];
 export const MARGEM = 42;
+/** A altura da faixa com o nome do grupo nas tabelas */
+export const ALTURA_DO_GRUPO = 17;
 export const RODAPE = 34;
 /** Onde o conteúdo começa numa folha nova (abaixo do cabeçalho corrido) */
 export const TOPO_CONTEUDO = 58;
@@ -40,6 +42,7 @@ export const C = {
   acento: cor(acento.DEFAULT), acentoClaro: cor(acento.claro), texto: cor(neutro.texto), apoio: cor(neutro.secundario),
   borda: cor(neutro.borda), linha: cor(neutro.linha), fundo: cor(neutro.fundo), zebra: mistura(neutro.fundo, 0.6), branco: rgb(1, 1, 1),
   ok: cor(status.ok.texto), okClaro: cor(status.ok.claro), atrasado: cor(status.atrasado.texto), atrasadoClaro: cor(status.atrasado.claro),
+  atencao: cor(status.atencao.texto),
   previsto: cor(status.previsto.texto), previstoClaro: cor(status.previsto.claro),
 };
 
@@ -410,6 +413,8 @@ export class Desenho {
     estilo?: (linha: number) => { recuo?: number; negrito?: boolean; fundo?: RGB; tinta?: (coluna: number) => RGB | undefined } | undefined;
     /** Linhas que não se separam da próxima (o título de um grupo) */
     junto?: (linha: number) => boolean;
+    /** O grupo de cada linha (o local do equipamento): uma faixa com o nome antes da 1ª linha dele, repetida na folha seguinte */
+    grupo?: (linha: number) => string | undefined;
   } = {}) {
     const padrao = this.padrao, tamanho = op.tamanho ?? (padrao ? 8.25 : 8.5), recuo = padrao ? 6 : 5, entrelinha = tamanho * 1.35, tamCab = padrao ? 8.25 : 7, passoCab = padrao ? 10.5 : 8.5;
     const folga = op.folga ?? (padrao ? 8 : 7), acima = padrao ? folga / 2 + tamanho * 0.17 : 4;
@@ -433,14 +438,16 @@ export class Desenho {
         x += c.largura;
       });
       this.y += alturaCabecalho;
+      if (grupo) this.faixaDoGrupo(grupo);
     };
+    let grupo = "";
     const folha = this.fim - this.topo - (op.linhaDeTotal ? 0 : alturaCabecalho);
     // Só parte entre folhas a linha com mais de um terço da folha: a menor vai inteira para a seguinte
     const parte = (total: number) => total * entrelinha + folga > folha / 3;
     if (!op.linhaDeTotal) {
       // O cabeçalho leva junto a primeira linha (ou o começo dela): nunca fica sozinho no fim da folha
       const primeira = Math.max(1, ...(linhas[0] ?? []).map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal).length));
-      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0));
+      this.garantir(alturaCabecalho + (parte(primeira) ? LINHAS_NA_QUEBRA : Math.max(2, primeira)) * entrelinha + folga + (op.grupo?.(0) ? ALTURA_DO_GRUPO : 0) + (linhas.length === 1 ? op.fecho?.altura ?? 0 : 0));
       cabecalho();
     }
     const anterior = this.aoQuebrar;
@@ -465,6 +472,14 @@ export class Desenho {
       // O total e a última linha juntos; o título do grupo com a primeira linha dele
       let presa = l === linhas.length - 1 ? op.fecho?.altura ?? 0 : 0;
       for (let k = l; op.junto?.(k) && k < linhas.length - 1; k++) presa += linhasDe(k + 1) * entrelinha + folga + (k + 1 === linhas.length - 1 ? op.fecho?.altura ?? 0 : 0);
+      const novo = op.grupo?.(l) ?? "";
+      if (novo !== grupo) {
+        // A faixa vai com a 1ª linha do grupo; na folha nova, quem a desenha é ela mesma, não o cabeçalho
+        grupo = "";
+        this.manterJunto(ALTURA_DO_GRUPO + (partida ? LINHAS_NA_QUEBRA : total) * entrelinha + folga + presa);
+        grupo = novo;
+        if (novo) this.faixaDoGrupo(novo);
+      }
       for (let de = 0; de < total;) {
         this.garantir(partida ? Math.min(total - de, LINHAS_NA_QUEBRA) * entrelinha + folga : total * entrelinha + folga + presa);
         const cabem = partida ? Math.max(1, Math.floor((this.fim - this.y - folga) / entrelinha)) : total;
@@ -496,6 +511,13 @@ export class Desenho {
     this.aoQuebrar = anterior;
     op.fecho?.desenhar();
     this.espaco(10);
+  }
+
+  /** A faixa com o nome do grupo (o local), dentro de uma tabela */
+  faixaDoGrupo(nome: string) {
+    this.caixa(MARGEM, this.y, this.util, ALTURA_DO_GRUPO, C.acentoClaro);
+    this.escrever(this.caber(nome, this.util - 12, 8.25, this.negrito), MARGEM + 6, this.y + 4.5, { tamanho: 8.25, fonte: this.negrito });
+    this.y += ALTURA_DO_GRUPO;
   }
 
   /**

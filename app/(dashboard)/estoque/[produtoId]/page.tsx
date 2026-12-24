@@ -8,11 +8,11 @@ import { cn, formatarData } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { PLANILHA } from "@/lib/planilha";
 import { periodoTela } from "@/lib/periodo";
-import { extratoProduto, reservadosDe } from "@/lib/estoque/servidor";
+import { extratoProduto, reservadosDe, type LinhaExtrato } from "@/lib/estoque/servidor";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
-import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO } from "@/lib/estoque/regras";
+import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO } from "@/lib/estoque/regras";
 import { SaldoPorLocal } from "@/components/estoque/saldo-por-local";
 import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
@@ -27,9 +27,11 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Histórico de movimentações" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. O que foi lançado à mão se edita e se exclui em Movimentações manuais.";
+const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. A transferência muda o local, e o saldo da empresa fica igual. O que foi lançado à mão se edita e se exclui em Movimentações manuais.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
+/** Na transferência, de onde saiu e para onde foi */
+const origemDe = (m: LinhaExtrato) => m.locais ?? (m.origem ? LABEL_ORIGEM_EXTRATO[m.origem] : "—");
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
@@ -145,7 +147,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         {/* Período (pela data da movimentação) + busca na observação + tipo/origem — padrão da casa */}
         <BarraExtrato
           periodo={periodoTela(periodo)}
-          tipos={Object.entries(LABEL_TIPO).map(([value, label]) => ({ value, label }))}
+          tipos={Object.entries(LABEL_TIPO_EXTRATO).map(([value, label]) => ({ value, label }))}
           origens={Object.entries(LABEL_ORIGEM_EXTRATO).map(([value, label]) => ({ value, label }))}
         />
 
@@ -161,8 +163,8 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                 {movimentacoes.map((m) => (
                   <li key={m.id} data-mov={m.id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {LABEL_ORIGEM_EXTRATO[m.origem]}</span></span>
-                      <span className={cn("font-semibold tabular-nums", m.quantidade < 0 ? "text-atrasado" : "text-success-700")}>{formatarDelta(m.quantidade)}</span>
+                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO_EXTRATO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {origemDe(m)}</span></span>
+                      <span className={cn("font-semibold tabular-nums", m.locais ? "text-ink" : m.quantidade < 0 ? "text-atrasado" : "text-success-700")}>{m.locais ? formatarQtd(m.quantidade) : formatarDelta(m.quantidade)}</span>
                     </div>
                     <p className="text-xs text-ink-muted mt-0.5">{dataHora(m.data)} · {m.usuario ?? "—"} · saldo <strong className={cn(m.saldoApos < 0 && "text-atrasado")}>{formatarQtd(m.saldoApos)}</strong></p>
                     {m.observacao && <p className="text-xs text-ink-subtle mt-0.5">{m.observacao}</p>}
@@ -171,11 +173,11 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               </ul>
               <div data-tabela-extrato>
                 <TabelaProUrl
-                  tela="estoque-extrato"
+                  tela="estoque-extrato" colunasNoCabecalho
                   colunas={[
                     { id: "data", titulo: "Data", largura: 140, obrigatoria: true },
                     { id: "tipo", titulo: "Tipo", largura: 100, obrigatoria: true },
-                    { id: "origem", titulo: "Origem", largura: 130 },
+                    { id: "origem", titulo: "Origem", largura: 180, classe: "truncate" },
                     { id: "quantidade", titulo: "Quantidade", alinhar: "direita", largura: 110, obrigatoria: true },
                     { id: "saldo", titulo: "Saldo resultante", alinhar: "direita", largura: 130 },
                     { id: "custo", titulo: "Custo unit. (R$)", alinhar: "direita", largura: 120, oculta: true },
@@ -185,12 +187,12 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                   linhas={movimentacoes.map((m) => ({
                     id: m.id,
                     atributos: { "data-mov": m.id, "data-tipo-mov": m.tipo },
-                    titulos: { observacao: m.observacao ?? undefined, usuario: m.usuario ?? undefined },
+                    titulos: { origem: m.locais ?? undefined, observacao: m.observacao ?? undefined, usuario: m.usuario ?? undefined },
                     celulas: {
                       data: <span className={cn(PLANILHA.data, "text-ink-muted")}>{dataHora(m.data)}</span>,
-                      tipo: <span className="font-medium text-ink">{LABEL_TIPO[m.tipo]}</span>,
-                      origem: <span className="text-ink-muted">{LABEL_ORIGEM_EXTRATO[m.origem]}</span>,
-                      quantidade: <span className={cn(PLANILHA.numero, "font-semibold", m.quantidade < 0 ? "text-atrasado" : "text-success-700")} data-quantidade>{formatarDelta(m.quantidade)}</span>,
+                      tipo: <span className="font-medium text-ink">{LABEL_TIPO_EXTRATO[m.tipo]}</span>,
+                      origem: <span className="text-ink-muted">{origemDe(m)}</span>,
+                      quantidade: <span className={cn(PLANILHA.numero, "font-semibold", m.locais ? "text-ink" : m.quantidade < 0 ? "text-atrasado" : "text-success-700")} data-quantidade>{m.locais ? formatarQtd(m.quantidade) : formatarDelta(m.quantidade)}</span>,
                       saldo: <span className={cn(PLANILHA.numero, m.saldoApos < 0 ? "text-atrasado font-semibold" : "text-ink")} data-saldo-apos>{formatarQtd(m.saldoApos)}</span>,
                       custo: <span className={cn(PLANILHA.numero, "text-ink-muted")}>{m.custoUnitario != null ? moeda(m.custoUnitario) : "—"}</span>,
                       usuario: <span className="text-ink-muted">{m.usuario ?? "—"}</span>,
