@@ -1,6 +1,8 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { ColarPlanilha } from "@/components/orcamento/colar-planilha";
+import type { ItemColado } from "@/lib/orcamentos/colar-itens";
 import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
@@ -20,8 +22,6 @@ import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
-import { ColarPlanilha } from "@/components/orcamento/colar-planilha";
-import type { ItemColado } from "@/lib/orcamentos/colar-itens";
 import { AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
 
 export interface ItemTabela {
