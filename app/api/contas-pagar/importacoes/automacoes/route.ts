@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = g.session.user!;
   const recusa = recusaRegraDeReceita(u, parsed.data.tipo);
   if (recusa) return recusa;

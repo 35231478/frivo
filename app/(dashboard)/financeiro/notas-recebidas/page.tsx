@@ -4,10 +4,10 @@ import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { temModulo } from "@/lib/modulos/servidor";
 import { carregarRecebidas } from "@/lib/notas-recebidas/servidor";
-import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
 import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/notas-recebidas";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Notas recebidas" };
 
@@ -55,12 +55,10 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
           notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar} podeManifestar={podeAtivar} podeGerarCompra={podeGerarCompra}
           tipo={dados.filtros.tipo} porTipo={dados.porTipo}
           vazio={filtrando
-            ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
-                {dados.filtros.q && <p className="text-xs text-ink-muted">Nada combina com “{dados.filtros.q}”.</p>}
-                <LimparBuscaUrl />
-              </div>
-            : <ListaVazia mensagem={dados.busca.ativa ? `Nenhuma ${dados.filtros.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida neste período.` : "Nenhuma nota recebida ainda."} />}
+            ? <SemResultado busca={dados.filtros.q} />
+            : dados.busca.ativa
+                ? <SemResultado periodo frase={`Nenhuma ${dados.filtros.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida neste período.`} />
+                : <PrimeiraVez frase="Nenhuma nota recebida." />}
           paginacao={<PaginacaoUrl total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo="notas" />}
         />
       </div>

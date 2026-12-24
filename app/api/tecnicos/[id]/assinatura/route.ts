@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = assinaturaTecnicoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? MSG_ASSINATURA_TECNICO }, { status: 400 });
   const r = await gravarAssinaturaTecnico(empresaId, id, parsed.data.assinatura);
-  if (!r.ok) return r.erro === "nao-encontrado" ? NextResponse.json({ erro: "Não encontrado" }, { status: 404 }) : NextResponse.json({ erro: MSG_ASSINATURA_TECNICO }, { status: 400 });
+  if (!r.ok) return r.erro === "nao-encontrado" ? NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 }) : NextResponse.json({ erro: MSG_ASSINATURA_TECNICO }, { status: 400 });
   const atual = await assinaturaAtualDoTecnico(empresaId, id);
   return NextResponse.json({ assinatura: atual?.url ?? null, assinaturaEm: atual?.em ?? null });
 }
@@ -30,6 +30,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const r = await gravarAssinaturaTecnico(empresaId, id, null);
-  if (!r.ok) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!r.ok) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ assinatura: null, assinaturaEm: null });
 }

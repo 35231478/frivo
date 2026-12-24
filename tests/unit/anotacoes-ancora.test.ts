@@ -318,7 +318,7 @@ describe("Status e exportar", () => {
     ], new Date("2027-01-25T12:00:00Z"));
 
     expect(md).toContain("# Anotações internas");
-    expect(md).toContain("3 anotação(ões)");
+    expect(md).toContain("3 anotações");
     // duas telas, duas seções, e a primeira junta as duas anotações dela
     expect(md).toContain("## OS-1001 — `/ordens/:id?aba=materiais`");
     expect(md).toContain("## Equipamentos — `/equipamentos`");

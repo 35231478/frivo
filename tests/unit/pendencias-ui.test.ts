@@ -122,7 +122,7 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 
   it("escolher 'Sem técnico' vai para a URL; chegando pelo painel, o filtro já está ligado e 'Limpar filtros' o tira", async () => {
     await lista();
-    // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
+    // a gaveta Filtros: cada filtro é um cartão aberto
     await clicar($("[data-abrir-filtros]"));
     const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);

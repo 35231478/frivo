@@ -8,6 +8,8 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * A24/A30: a UNIDADE EXTERNA na ficha do equipamento (Ficha técnica).
@@ -50,7 +52,7 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
     try {
       const r = await fetch(`/api/equipamentos/${equipamentoId}/ligacao`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível carregar os equipamentos.", "erro"); setEscolhendo(false); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível carregar os equipamentos. Tente de novo.", "erro"); setEscolhendo(false); return; }
       setOpcoes(Array.isArray(d.opcoes) ? d.opcoes : []);
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
@@ -94,10 +96,8 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
       {opcoes === null ? (
         <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
       ) : opcoes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-opcoes>
-          {externo ? "Nenhuma unidade interna deste cliente para ligar." : "Nenhuma condensadora cadastrada neste cliente."}{" "}
-          {!externo && podeCriar && <Link href={`/equipamentos/novo?unidadeId=${unidadeId}&de=${encodeURIComponent(`/equipamentos/${equipamentoId}`)}`} className="text-primary-600 hover:text-primary-700 font-medium" data-cadastrar-condensadora>Cadastrar condensadora</Link>}
-        </p>
+        <PrimeiraVez compacto frase={externo ? "Nenhuma unidade interna deste cliente para ligar." : "Nenhuma condensadora cadastrada neste cliente."} data-sem-opcoes
+          acao={!externo && podeCriar && <AcaoVazio rotulo="Nova condensadora" data-cadastrar-condensadora href={`/equipamentos/novo?unidadeId=${unidadeId}&de=${encodeURIComponent(`/equipamentos/${equipamentoId}`)}`} />} />
       ) : (
         <div className="flex flex-col sm:flex-row gap-2">
           <BuscaSelect
@@ -130,7 +130,7 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
           )}
         </div>
         {internas.length === 0 ? (
-          <p className="text-sm text-ink-subtle">Nenhuma evaporadora ligada.</p>
+          <PrimeiraVez compacto frase="Nenhuma evaporadora ligada." />
         ) : (
           <ul className="divide-y divide-surface-border">
             {internas.map((i) => (

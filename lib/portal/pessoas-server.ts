@@ -205,7 +205,7 @@ export async function convidarPessoa(
  */
 export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): Promise<Convite | Falha> {
   const p = await pessoaDoCliente(u, id);
-  if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  if (!p) return { erro: "Pessoa não encontrada. Atualize a página.", status: 404 };
   if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   if (!p.email) return { erro: "Esta pessoa está sem e-mail. Peça à empresa para completar o cadastro.", status: 400 };
   const atual = await prisma.contatoCliente.findUniqueOrThrow({ where: { id: p.id }, select: { senha: true, trocarSenha: true } });
@@ -226,7 +226,7 @@ export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): 
 /** Inativa: o acesso sai (a sessão cai na leitura seguinte) e a vaga volta. O papel e o local ficam, para reativar */
 export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: Pessoa } | Falha> {
   const p = await pessoaDoCliente(u, id);
-  if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  if (!p) return { erro: "Pessoa não encontrada. Atualize a página.", status: 404 };
   // Inativar apagaria o bloqueio: o Administrador do cliente não desfaz o que a empresa bloqueou
   if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const c = await prisma.contatoCliente.update({
@@ -240,7 +240,7 @@ export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: 
 /** Troca os locais da pessoa (um ou mais; o padrão é o local que já vem marcado ao abrir um chamado) */
 export async function trocarLocaisDaPessoa(u: Usuario, id: string, locais: string[], localPadrao?: string | null): Promise<{ pessoa: Pessoa } | Falha> {
   const p = await pessoaDoCliente(u, id);
-  if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  if (!p) return { erro: "Pessoa não encontrada. Atualize a página.", status: 404 };
   if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const escolha = await locaisValidos(u, locais, localPadrao);
   if (!escolha) return { erro: MSG_LOCAL, status: 400, campo: "locais" };

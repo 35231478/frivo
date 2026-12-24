@@ -32,7 +32,7 @@ export function textoRetornoCombinado(d: { retornoProgramado?: { dataPrevista?: 
   const r = d?.retornoProgramado;
   if (!r) return null;
   if (r.dataPrevista) return { tipo: "ok", texto: `Atividade concluída. Próxima manutenção prevista para ${dataBR(r.dataPrevista)}.` };
-  return { tipo: "erro", texto: r.erro ?? "Não foi possível combinar a próxima manutenção." };
+  return { tipo: "erro", texto: r.erro ?? "Não foi possível combinar a próxima manutenção. Tente de novo." };
 }
 
 const listaEquipamentos = (nomes: string[]) => (nomes.length ? nomes.join(", ") : "sem equipamento atendido");

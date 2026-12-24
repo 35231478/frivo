@@ -14,7 +14,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
     <section className="space-y-4" data-relatorio-mensal>
       <div className="flex items-center justify-between gap-3 flex-wrap pb-2 border-b border-surface-border">
         <p className="text-xs uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-          <ClipboardList className="w-4 h-4" /> Movimentação do contrato {dados.contratoNumero} — {ref}
+          <ClipboardList className="w-4 h-4" /> Movimentação do contrato {dados.contratoNumero} · {ref}
         </p>
         {dados.valorMensal != null && (
           <p className="text-xs text-ink-muted">{dados.cobrancaPeriodica ? "Cobrança" : "Mensalidade"} do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>

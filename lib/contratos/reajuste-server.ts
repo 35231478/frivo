@@ -156,7 +156,7 @@ type Acao =
 /** A sugestão do contrato agora, trancado; erro se o aniversário pedido não está mais em aberto */
 export async function sugestaoTrancada(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, ano: number, agora: Date) {
   const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+  if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
   const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: CAMPOS });
   if (c.status !== "ATIVO" || !(Number(c.valorMensal) > 0)) throw new ErroReajuste("O contrato não está ativo ou está sem valor: não há o que reajustar.");
   const hoje = hojeReajuste(agora);
@@ -280,7 +280,7 @@ async function depoisDoReajuste(contratoId: string, feito: {
 export async function reajustarComPercentual(empresaId: string, contratoId: string, e: PercentualAvulso, usuarioId: string, agora = new Date()) {
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+    if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
     const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: CAMPOS });
     if (c.status !== "ATIVO" || !(Number(c.valorMensal) > 0)) throw new ErroReajuste("O contrato não está ativo ou está sem valor: não há o que reajustar.");
     if (c.reajusteExigeAceite) throw new ErroReajuste("Este contrato pede o aceite do cliente: reajuste em Contratos › Reajustes.");
@@ -414,7 +414,7 @@ const mesmosItens = (a: readonly ItemContrato[], b: readonly ItemContrato[]) => 
 export async function desfazerReajuste(empresaId: string, contratoId: string, ano: number | null, usuario: { id: string; nome: string | null }, agora = new Date()) {
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+    if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
     // CE-11: o dispensado por engano volta a sugerir; o valor do contrato não mudou, então só a decisão se desfaz
     const dispensado = ano == null ? null : await tx.reajusteContrato.findFirst({ where: { contratoId, situacao: "DISPENSADO", desfeitoEm: null, anoReferencia: ano }, select: { id: true } });
     if (dispensado) {

@@ -18,6 +18,6 @@ function autorizado(req: NextRequest): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!autorizado(req)) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   return responderRotina("fiscal-reconciliar", () => reconciliarNotas({}, new Date(), LIMITE));
 }

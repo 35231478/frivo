@@ -164,13 +164,12 @@ describe("PRJ-03: a aba OS da obra com teto", () => {
 
 describe("PRJ-04 e PRJ-05: o vazio e a barra", () => {
   it("medição e alerta contam como filtro; inativos não; sem filtro, a mensagem de cadastro", async () => {
-    const { filtrouProjetos, lerFiltrosProjetos, mensagemListaVazia } = await import("@/lib/projetos/regras");
+    const { filtrouProjetos, lerFiltrosProjetos } = await import("@/lib/projetos/regras");
     const sem = lerFiltrosProjetos({});
-    expect(mensagemListaVazia(sem, true, true)).toBe("Nenhuma obra com estes filtros.");
     expect(filtrouProjetos(sem, true)).toBe(true);
     expect(filtrouProjetos(lerFiltrosProjetos({ inativos: "1" }))).toBe(false);
     expect(filtrouProjetos(lerFiltrosProjetos({ atrasadas: "1" }))).toBe(true);
-    expect(fonte("app/(dashboard)/projetos/page.tsx")).toContain("{podeCriar && !filtrouProjetos(f, outrosFiltros) && <NovoProjetoBotao");
+    expect(fonte("app/(dashboard)/projetos/page.tsx")).toContain("<PrimeiraVez frase=\"Nenhuma obra cadastrada.\" acao={podeCriar && <NovoProjetoBotao");
   });
 
   it("dois rápidos com contagem (Atrasadas, Com alerta) na barra da tabela e o resto no painel Filtros", () => {

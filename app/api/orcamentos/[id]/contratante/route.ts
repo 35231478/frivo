@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const foraDoEscopo = await escopoBarra("orcamento", id);
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   // Cadastro único, fase 2: o contratante pode ser quem ainda não é Cliente (ganha a etiqueta ao salvar). Confere sem
   // gravar, confere o orçamento e só então marca
@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   let contratanteId = corpo.data.contratanteId;
   if (escolha.marca) {
     const o = await prisma.orcamento.findFirst({ where: { id, empresaId: u.empresaId }, select: { clienteId: true } });
-    if (!o) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+    if (!o) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
     if (escolha.paraConferir && escolha.paraConferir === o.clienteId) return NextResponse.json({ erro: "O contratante é outro cliente, não o próprio." }, { status: 400 });
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;

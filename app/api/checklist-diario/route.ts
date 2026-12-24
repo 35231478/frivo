@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const hoje = hojeBR();
   const ate = chaveValida(searchParams.get("ate")) ? searchParams.get("ate")! : hoje;
   const de = chaveValida(searchParams.get("de")) ? searchParams.get("de")! : somarDias(ate, -6);
-  if (de > ate) return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
+  if (de > ate) return NextResponse.json({ erro: "Período inválido. Confira o campo." }, { status: 400 });
   if (somarDias(de, 366) < ate) return NextResponse.json({ erro: "Período de até um ano." }, { status: 400 });
   const r = await historicoDiario(guard.session.user!.empresaId, de, ate, { marcarVistos: true });
   return NextResponse.json({ de, ate, hoje: r.hoje, ativo: r.config.ativo, desde: r.config.desde, linhas: r.linhas });

@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     },
   }));
 
-  const cabecalho = ["Identificador", "Data", "Negociação", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
+  const cabecalho = ["Número", "Data", "Negociação", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
   const corpo = linhas.map((o) => [
     o.codigo,
     formatarData(o.dataOrcamento ?? o.criadoEm),

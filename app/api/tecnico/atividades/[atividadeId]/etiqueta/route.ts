@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json(await lerEtiqueta(body?.imagem, ctx.empresaId), { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     const erro = e instanceof ErroOcr ? e : new ErroOcr("Não foi possível ler a foto. Tente outra foto ou preencha à mão.", 500);
-    if (!(e instanceof ErroOcr)) console.error("OCR de etiqueta (app do técnico) falhou", e);
+    if (!(e instanceof ErroOcr)) console.error("OCR de etiqueta (app do colaborador) falhou", e);
     return NextResponse.json({ erro: erro.message, fallback: true }, { status: erro.status });
   }
 }

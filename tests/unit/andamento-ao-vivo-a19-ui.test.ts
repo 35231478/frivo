@@ -129,7 +129,7 @@ describe("lista de OS", () => {
       { ...LINHA, aoVivoDesde: null, pausa: { motivo: "Falta de peça/material", inicio: ha(30), impedimento: true } },
       { ...LINHA, id: "os3", numero: "OS-2026-0003", estagio: "CONCLUIDA", status: "CONCLUIDA", aoVivoDesde: ha(72) },
     ]);
-    expect(txt(status("os1"))).toContain("Pausada — Falta de peça/material — há 30 min");
+    expect(txt(status("os1"))).toContain("Pausada: Falta de peça/material, há 30 min");
     expect(status("os1")!.querySelector("[data-andamento-ao-vivo]")).toBeNull();
     expect(status("os3")!.querySelector("[data-andamento-ao-vivo]")).toBeNull();
   });

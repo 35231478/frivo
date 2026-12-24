@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("legenda editável das fotos da OS (PostgreSQL real)", 
     const rel = JSON.stringify(await relatorioInterno("osA", "e1"));
     expect(rel).toContain("Evaporadora antes da limpeza");
     expect(rel).toContain("Controle remoto novo instalado");
-    expect(rel).not.toContain("Adicional — foto 1");
+    expect(rel).not.toContain("Adicional, foto 1");
     const { fotoDaOsParaCopiar } = await import("@/lib/orcamentos/anexos-server");
     expect((await fotoDaOsParaCopiar("e1", ["osA"], "EXECUCAO", "fAntes"))?.legenda).toBe("Evaporadora antes da limpeza");
     expect((await fotoDaOsParaCopiar("e1", ["osA"], "ADICIONAL", "fAd"))?.legenda).toBe("Controle remoto novo instalado");

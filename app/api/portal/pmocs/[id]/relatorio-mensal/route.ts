@@ -15,10 +15,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (g.resposta) return g.resposta;
   const { id } = await params;
   const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true } });
-  if (!p) return NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "Plano não encontrado. Atualize a página." }, { status: 404 });
   const r = await gerarRelatorioMensal({ id: p.id, empresaId: g.empresaId }, req.nextUrl.searchParams.get("mes"), new Date(), req.nextUrl.origin);
   if (!r.ok) return r.motivo === "PLANO"
-    ? NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 })
+    ? NextResponse.json({ erro: "Plano não encontrado. Atualize a página." }, { status: 404 })
     : NextResponse.json({ erro: "Escolha um mês da vigência do plano, até o mês atual." }, { status: 400 });
   return respostaPdf(r.pdf, req.nextUrl.searchParams.get("inline") === "1");
 }

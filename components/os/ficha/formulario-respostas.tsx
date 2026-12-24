@@ -71,7 +71,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
   }
   const gravarEstado = async (corpo: { privado?: boolean; arquivar?: boolean }) => {
     const { ok, d } = await chamar(`/api/ordens/${osId}/formularios/estado`, "PUT", { chave: f.chave, ...corpo });
-    if (!ok) toast(d.erro ?? "Não foi possível salvar o formulário.", "erro");
+    if (!ok) toast(d.erro ?? "Não foi possível salvar o formulário. Tente de novo.", "erro");
     else onMudou({ ...f, privado: d.privado, arquivado: d.arquivado });
     return ok ? (d as { arquivado: boolean }) : null;
   };
@@ -110,7 +110,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
       }
       for (const [id, v] of legendasMudadas) {
         const { ok, d } = await chamar(`/api/ordens/${osId}/fotos/${id}?origem=EXECUCAO`, "PATCH", v!.trim() ? { legenda: v!.trim() } : { restaurar: true });
-        if (!ok) { toast(d.erro ?? "Não foi possível salvar a legenda.", "erro"); if (gravou) await onGravou(); return; }
+        if (!ok) { toast(d.erro ?? "Não foi possível salvar a legenda. Tente de novo.", "erro"); if (gravou) await onGravou(); return; }
         setGravadas((x) => ({ ...x, [id]: v!.trim() }));
         gravou = true;
       }
@@ -131,7 +131,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
       let n = 0;
       for (const a of cabem) {
         const imagem = await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade).then((r) => r.imagem, () => null);
-        if (!imagem) { toast("Não foi possível ler a foto.", "erro"); break; }
+        if (!imagem) { toast("Não foi possível ler a foto. Envie outra.", "erro"); break; }
         const { ok, d } = await chamar(`/api/ordens/${osId}/atividades/${f.atividade.id}/execucao/equipamentos/${f.equipamentoId}/fotos`, "POST", { dataUrl: imagem.dataUrl, itemId });
         if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto.", "erro"); break; }
         n++;
@@ -143,7 +143,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
     if (!(await confirmar({ mensagem: "Excluir esta foto?", perigo: true, confirmarTexto: "Excluir" }))) return;
     setOcupado("foto");
     const { ok, d } = await chamar(`/api/ordens/${osId}/fotos/${id}?origem=EXECUCAO`, "DELETE");
-    if (ok) { await onGravou(); toast("Foto excluída."); } else toast(d.erro ?? "Não foi possível excluir a foto.", "erro");
+    if (ok) { await onGravou(); toast("Foto excluída."); } else toast(d.erro ?? "Não foi possível excluir a foto. Tente de novo.", "erro");
     setOcupado(null);
   }
 
@@ -343,7 +343,7 @@ function ImagensDaResposta({ p, e, r, edita, onMudar, onAbrir }: { p: PerguntaDo
       const novas: string[] = [];
       for (const a of arquivos.slice(0, maximo - imagens.length)) novas.push((await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl);
       gravar([...imagens, ...novas]);
-    } catch { toast("Não foi possível ler a foto.", "erro"); } finally { setLendo(false); }
+    } catch { toast("Não foi possível ler a foto. Envie outra.", "erro"); } finally { setLendo(false); }
   }
   return (
     <div className="space-y-3" data-imagens-pergunta>

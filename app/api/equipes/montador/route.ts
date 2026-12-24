@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const corpo = await req.json().catch(() => null);
   const parsed = corpoSchema.safeParse(corpo);
   if (!parsed.success) {
-    const msg = parsed.error.issues.find((i) => i.path.includes("nome"))?.message ?? "Dados inválidos.";
+    const msg = parsed.error.issues.find((i) => i.path.includes("nome"))?.message ?? "Dados inválidos. Confira os campos e tente de novo.";
     return NextResponse.json({ erro: msg }, { status: 400 });
   }
   const { equipes } = parsed.data;
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   }
   // Pessoas: da mesma empresa
   const todas = equipes.flatMap((e) => [...e.membroIds, ...(e.liderId ? [e.liderId] : [])]);
-  if (!(await validarPessoasEquipe(empresaId, todas))) return NextResponse.json({ erro: "Colaborador inválido." }, { status: 400 });
+  if (!(await validarPessoasEquipe(empresaId, todas))) return NextResponse.json({ erro: "Colaborador inválido. Escolha outro." }, { status: 400 });
 
   // Membros INATIVOS não aparecem no quadro: preserva-os (senão o "set" os tiraria da equipe sem aviso)
   const inativosPorEquipe = new Map<string, string[]>();
