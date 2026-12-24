@@ -133,8 +133,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
   if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
   // As marcas de cada linha: de todas quando quem chama usa todas ou o filtro depende delas; a página marca só as que mostra
-  const marcadas = !opts.marcasDepois || !!filtros.conciliacao || temFiltroDeClassificacao(filtros);
+  const marcadas = !opts.marcasDepois || !!filtros.conciliacao;
   if (marcadas) await marcarLinhas(empresaId, extrato.linhas, filtros, db);
+  // Categoria e centro dependem só do rateio: a numeração, a conciliação e o comprovante continuam só da página
+  else if (temFiltroDeClassificacao(filtros)) await marcarRateios(empresaId, extrato.linhas, filtros, db);
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
@@ -144,9 +146,8 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
 
 /** O número da parcela, a conciliação, o comprovante e o rateio das linhas (com filtro de categoria ou centro, a parte filtrada) */
 export async function marcarLinhas(empresaId: string, linhas: Extrato["linhas"], filtros: FiltrosExtrato, db: Db = prisma): Promise<void> {
-  const contasDasLinhas = linhas.map((l) => contaDaLinha(l));
   const idsPagamento = linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
-  const [, conciliados, comComprovante, rateios] = await Promise.all([
+  const [, conciliados, comComprovante] = await Promise.all([
     // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
     numerarDespesas(empresaId, linhas, db),
     // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
@@ -155,8 +156,7 @@ export async function marcarLinhas(empresaId: string, linhas: Extrato["linhas"],
     emLotesDeIds(idsPagamento, (lote) => db.pagamentoContaPagar.findMany({
       where: { id: { in: lote }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
     })),
-    // As categorias e os centros do rateio: o filtro, a etiqueta da linha e os arquivos
-    rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db),
+    marcarRateios(empresaId, linhas, filtros, db),
   ]);
   const idsComComprovante = new Set(comComprovante.map((p) => `p-${p.id}`));
   for (const l of linhas) {
@@ -164,6 +164,12 @@ export async function marcarLinhas(empresaId: string, linhas: Extrato["linhas"],
     if (tipo) { l.conciliada = true; l.conciliacao = tipo; }
     if (idsComComprovante.has(l.id)) l.comprovante = true;
   }
+}
+
+/** As categorias e os centros do rateio de cada linha: o filtro, a etiqueta e os arquivos */
+async function marcarRateios(empresaId: string, linhas: Extrato["linhas"], filtros: FiltrosExtrato, db: Db): Promise<void> {
+  const contasDasLinhas = linhas.map((l) => contaDaLinha(l));
+  const rateios = await rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db);
   // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
   const comParte = temFiltroDeClassificacao(filtros);
   linhas.forEach((l, i) => {
