@@ -47,7 +47,6 @@ export interface ConfigLancamento {
   /** A rota que grava e a lista para onde Salvar volta */
   rota: RotaContas;
   lista: string;
-  ajudaCompetencia: string;
   ajudaCodigo: string;
   /** Os avisos ao salvar */
   avisoUma: string;
@@ -71,7 +70,6 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     plural: "receitas",
     rota: "/api/contas-receber",
     lista: "/financeiro/contas-receber",
-    ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
     ajudaCodigo: "Número que o cliente usa para identificar a cobrança, como o pedido de compra.",
     avisoUma: "Receita criada.",
     avisoErro: "Não foi possível criar a receita. Tente de novo.",
@@ -93,7 +91,6 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     plural: "despesas",
     rota: "/api/contas-pagar",
     lista: "/financeiro/contas-pagar",
-    ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
     ajudaCodigo: "Número que identifica a conta no fornecedor, como o da nota ou do pedido.",
     avisoUma: "Despesa criada.",
     avisoErro: "Não foi possível criar a despesa. Tente de novo.",
@@ -270,3 +267,7 @@ export function categoriaDeProduto<T extends { id: string; nome: string; ativo?:
   }
   return null;
 }
+
+/** A ⓘ de Categoria e de Centro de custo nos formulários de receita e despesa (as que o Conta Azul tem) */
+export const AJUDA_CATEGORIA = "Classifica o lançamento no DRE e nos relatórios por categoria.";
+export const AJUDA_CENTRO = "Separa receitas e despesas por área, obra ou equipe nos relatórios.";

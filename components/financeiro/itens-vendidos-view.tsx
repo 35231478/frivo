@@ -1,6 +1,5 @@
 "use client";
 
-import { Package, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
@@ -38,7 +37,6 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
   const params = { ...paramsDoPeriodo(p.periodo), tipo: p.tipo };
   const servico = p.tipo === "servico";
   const maiorPct = Math.max(1, ...p.linhas.map((l) => l.percentual));
-  const Icone = servico ? Wrench : Package;
   /** Cada venda de um serviço ou produto (sem ele, as de todos do tipo) */
   const itens = (l: LinhaItemVendido | null, medida: string | undefined, v: number, texto: string) => (
     <NumeroRegistros href={hrefDosRegistros({ fonte: "itens-venda", periodo: p.periodo, fixos: { tipo: [servico ? "Serviço" : "Produto"] }, medida, valor: v, campos: l ? { item: l.chave } : undefined })} valor={v} texto={texto} />
@@ -46,7 +44,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-itens-vendidos={p.tipo}>
-      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
+      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-itens-vendidos>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-tipo-itens>
