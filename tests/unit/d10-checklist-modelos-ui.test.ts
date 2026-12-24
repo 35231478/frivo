@@ -110,16 +110,15 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     modelos = [GERAL_LINHA];
     await montar();
     await clicar($("[data-novo-modelo]"));
-    const modal = $("[data-modal-modelo]")!;
     expect($$("[data-tipo-os-opcao]").map((l) => l.getAttribute("data-tipo-os-opcao"))).toEqual(["toPrev", "toCorr"]);
     expect($$("[data-tipo-os-opcao]").every((l) => l.className.includes("min-h-[44px]"))).toBe(true);
     expect(($("[data-copiar-geral] input") as HTMLInputElement).checked).toBe(true);
     // sem nome / sem tipo: a tela avisa sem chamar o servidor
     await clicar($("[data-salvar-modelo]"));
-    expect(texto(modal.querySelector("[role=alert]"))).toBe("Dê um nome ao modelo (ex.: Corretiva curto).");
+    expect($$("[data-modal-modelo] [data-erro-campo]").map(texto)).toEqual(["Dê um nome ao modelo (ex.: Corretiva curto).", "Escolha para quais tipos de OS o modelo vale."]);
     await valor($<HTMLInputElement>("input[name='nome-modelo']"), "Corretiva (curto)");
     await clicar($("[data-salvar-modelo]"));
-    expect(texto(modal.querySelector("[role=alert]"))).toBe("Escolha para quais tipos de OS o modelo vale.");
+    expect($$("[data-modal-modelo] [data-erro-campo]").map(texto)).toEqual(["Escolha para quais tipos de OS o modelo vale."]);
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
     await clicar($('[data-tipo-os-opcao="toCorr"] input'));
     respostaPost = { status: 400, corpo: { erro: '"Corretiva" já está no modelo "Outro". Um tipo de OS vale em um modelo só.' } };

@@ -173,7 +173,7 @@ describe("C6 — Checklists de veículo", () => {
     await digitar($("[aria-label='Categoria do item 1']"), "Motor");
     await digitar($("[aria-label='Descrição do item 1']"), "Nível do óleo");
     await clicar($("[data-salvar-modelo]"));
-    expect(texto($("[data-erro-modelo]"))).toBe("Nome repetido.");
+    expect(texto($("[data-form-modelo] [data-resumo-erros]"))).toBe("Nome repetido.");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 });

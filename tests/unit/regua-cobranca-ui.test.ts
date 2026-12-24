@@ -164,14 +164,14 @@ describe("tela Régua de cobrança", () => {
     await montar();
     await digitar($<HTMLInputElement>("[data-nova-etapa-dias]")!, "3");
     await clicar($("[data-adicionar-etapa]")!);
-    expect($("[data-regua-erro]")!.textContent).toBe(MSG_REGUA.diasInvalidos);
+    expect($("[data-campo-nome=dias] [data-erro-campo]")!.textContent).toBe(MSG_REGUA.diasInvalidos);
     await digitar($<HTMLSelectElement>("[data-nova-etapa-lado]")!, "antes");
     await digitar($<HTMLInputElement>("[data-nova-etapa-dias]")!, "1");
     await clicar($("[data-adicionar-etapa]")!);
     expect(etapas()).toEqual([-3, -1, 0, 3, 7]);
     await digitar($<HTMLInputElement>("[data-regua-max]")!, "0");
     await clicar($("[data-salvar-regua]")!);
-    expect($("[data-regua-erro]")!.textContent).toBe(MSG_REGUA.maxInvalido);
+    expect($("[data-campo-nome=maxEnvios] [data-erro-campo]")!.textContent).toBe(MSG_REGUA.maxInvalido);
     expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
   });
 

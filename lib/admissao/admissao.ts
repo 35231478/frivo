@@ -402,6 +402,9 @@ export const validadeValida = (dias: number) =>
   Number.isInteger(dias) && dias >= VALIDADE_MIN && dias <= VALIDADE_MAX;
 
 export const MSG_VALIDADE = `Validade do link: de ${VALIDADE_MIN} a ${VALIDADE_MAX} dias.`;
+/** O maior período de experiência (e de prorrogação) que o contrato aceita */
+export const EXPERIENCIA_MAX = 90;
+export const MSG_EXPERIENCIA = `Informe de 0 a ${EXPERIENCIA_MAX} dias.`;
 
 /** A data em que o link para de valer. */
 export function expiraEm(dias: number, agora = new Date()): Date {
