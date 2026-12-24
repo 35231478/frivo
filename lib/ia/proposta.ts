@@ -41,10 +41,28 @@ export interface FeitoIA {
   texto: string; href?: string;
   /** Fase 6: a mensagem ao cliente fica pronta e quem manda é a pessoa (o WhatsApp ou o e-mail que abre daqui) */
   abrir?: { rotulo: string; url: string };
+  /** O Desfazer: o selo da volta, a frase do que volta e até quando (ms desde 1970). Pede outro toque de confirmação */
+  desfazer?: { token: string; texto: string; ate: number };
+  /** Já foi desfeito: a frase do que voltou */
+  desfeito?: string;
 }
 
 /** Só o WhatsApp (wa.me) e o e-mail (mailto) abrem fora do sistema */
 export const abrirValido = (u: unknown): u is string => typeof u === "string" && u.length <= 8000 && (/^https:\/\/wa\.me\/\d+\?text=/.test(u) || /^mailto:[^\s]+$/.test(u));
+
+/** O "feito" que veio do servidor ou da conversa guardada: só os campos conhecidos (null: não serve) */
+export function feitoValido(v: unknown): FeitoIA | null {
+  const f = v as Record<string, any> | null;
+  if (!f || typeof f !== "object" || typeof f.texto !== "string") return null;
+  const d = f.desfazer;
+  return {
+    texto: f.texto,
+    ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
+    ...(f.abrir && typeof f.abrir.rotulo === "string" && abrirValido(f.abrir.url) && { abrir: { rotulo: f.abrir.rotulo, url: f.abrir.url } }),
+    ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
+    ...(typeof f.desfeito === "string" && { desfeito: f.desfeito }),
+  };
+}
 
 const MAX_PROPOSTAS = 2;
 const textos = (v: unknown, max: number) =>

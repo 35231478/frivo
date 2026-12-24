@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, soProprios } from "@/lib/escopo/proprios";
-import { dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
+import { dataBR, diaBR, ehTecnico, escopoOs, escopoOsDaFicha, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { porNome } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { acharEquipamentosIA, lugarDoEquipamento, rotuloEquipamento } from "@/lib/ia/achar-equipamento-server";
@@ -92,7 +92,7 @@ async function historicoDoEquipamento(i: { equipamento: string; servico?: string
     };
   }
   const e = achados[0];
-  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOs(ctx));
+  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOsDaFicha(ctx));
   const veOs = podeCtx(ctx, "ordens");
   // "Quando foi a última limpeza": só os atendimentos concluídos que dizem o serviço (no título, no tipo ou no resumo)
   const pedido = i.servico ? semAcento(i.servico.trim().toLowerCase()) : null;

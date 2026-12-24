@@ -14,6 +14,7 @@ import { numeroArt } from "@/lib/arts/rotulo";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { filaDoDia } from "@/lib/rotinas/tempo";
 import { enviarEmail } from "@/lib/email";
 import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -265,7 +266,7 @@ export async function processarRenovacoesArt(agora = new Date()): Promise<Resumo
   const empresas = await prisma.configuracao.findMany({ where: { artRenovacaoAuto: true }, select: { empresaId: true } });
   const total = { empresas: 0, enviados: 0, falhas: 0, escritorio: 0, erros: 0 };
   // Rotinas: empresa inativa fica de fora; a falha da empresa fica registrada (aviso ao administrador)
-  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
+  for (const empresaId of await filaDoDia(await soAtivas(empresas.map((e) => e.empresaId)))) {
     try {
       const r = await processarRenovacoesDaEmpresa(empresaId, agora);
       total.empresas += r.empresas; total.enviados += r.enviados; total.falhas += r.falhas; total.escritorio += r.escritorio;

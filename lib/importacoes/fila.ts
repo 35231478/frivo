@@ -29,6 +29,9 @@ export type AbaFila = (typeof ABAS_FILA)[number]["id"];
 export const abaValida = (v: string | null | undefined): AbaFila => (ABAS_FILA.find((a) => a.id === v)?.id ?? "pendentes");
 export const situacaoDaAba = (a: AbaFila): SituacaoFila => ABAS_FILA.find((x) => x.id === a)!.situacao;
 
+/** Excel, CSV ou ODS pelo nome: vai para as planilhas de cadastro e lançamento, nunca para a fila de documentos */
+export const ehPlanilha = (nome: string) => /\.(xlsx|xls|xlsm|csv|ods)$/i.test(nome);
+
 /** Quantos arquivos por envio, o maior arquivo e quantos documentos por lançamento em lote */
 export const MAX_ARQUIVOS_POR_ENVIO = 10;
 export const TAMANHO_MAX_DOCUMENTO = 10 * 1024 * 1024;

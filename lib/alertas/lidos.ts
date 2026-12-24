@@ -115,7 +115,7 @@ export function marcarLido(lidos: LidosDoSino, campo: AvisoDoNumero, assinatura:
 /** Todos os avisos do número (lidos ou não): decide se o sino mostra a lista ou "Nenhum alerta" */
 export const totalDoSino = (d: DadosDoSino) => (Object.keys(AVISOS_DO_NUMERO) as AvisoDoNumero[]).reduce((s, c) => s + valorDe(d, c), 0);
 
-/** O NÚMERO do sino: só o que ainda não foi lido */
+/** A soma dos avisos com marca de lido, só o que ainda não foi lido. O número que o sino mostra é o de lib/alertas/resumo */
 export const numeroDoSino = (d: DadosDoSino, lidos: LidosDoSino, hoje: string) =>
   (Object.keys(AVISOS_DO_NUMERO) as AvisoDoNumero[]).reduce((s, c) => s + (estaLido(lidos, d, c, hoje) ? 0 : valorDe(d, c)), 0);
 

@@ -57,6 +57,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     tipoDescontoServicos: orcamento.tipoDescontoServicos,
     descontoProdutos: Number(orcamento.descontoProdutos),
     tipoDescontoProdutos: orcamento.tipoDescontoProdutos,
+    descontosPavimento: orcamento.descontosPavimento,
     issAliquota: Number(orcamento.issAliquota),
     proposta: {
       valorMensal: orcamento.valorMensal ? Number(orcamento.valorMensal) : null,
@@ -89,6 +90,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
       valorUnitario: s.materiais.length && s.valorBase != null ? Number(s.valorBase) / (Number(s.quantidade) || 1) : Number(s.valorUnitario),
       valorTotal: Number(s.valorTotal),
       observacao: s.observacao,
+      pavimento: s.pavimento, ambiente: s.ambiente, ordem: s.ordem,
       valorManual: s.valorManual,
       // Parte 3: os metros da linha
       ...metrosParaTela(s),
@@ -108,6 +110,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
       valorUnitario: Number(p.valorUnitario),
       valorTotal: Number(p.valorTotal),
       observacao: p.observacao,
+      pavimento: p.pavimento, ambiente: p.ambiente, ordem: p.ordem,
     })),
     ordensServicoIds: orcamento.ordensServico.map((o) => o.ordemServicoId),
     osPreCarregadas: orcamento.ordensServico.map((o) => ({

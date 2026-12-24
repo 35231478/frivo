@@ -50,6 +50,12 @@ export function temRequisito(req: Requisito, permissoes: Permissoes, role?: stri
   return !req || req.some(([m, a]) => pode(permissoes, m, a, role));
 }
 
+/** "Principal" escrito na planilha continua sendo o local principal, mesmo depois de ganhar o nome de verdade */
+function principalPeloNome(mapa: Map<string, string>, us: readonly { id: string; clienteId: string; principal: boolean }[]) {
+  const nome = chaveNome("Principal");
+  for (const u of us) if (u.principal && !mapa.has(`${u.clienteId}|${nome}`)) mapa.set(`${u.clienteId}|${nome}`, u.id);
+}
+
 /** O que já existe na empresa (chaves de dedup → id) e as opções dos campos referenciados. */
 export async function carregarContexto(
   entidade: EntidadeImportacao, empresaId: string, podeAtualizar: boolean, permitido?: ContextoImportacao["permitido"],
@@ -141,6 +147,7 @@ export async function carregarContexto(
         if (!mapas.unidades.has(k)) mapas.unidades.set(k, u.id);
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
+      principalPeloNome(mapas.unidades, us);
       // Tipos: os personalizados ativos da empresa primeiro; o tipo do sistema que um deles já representa
       // (chaveEnum) não repete — os apelidos dele passam para o personalizado
       const cobertos = new Set(tipos.map((t) => t.chaveEnum).filter(Boolean) as string[]);
@@ -249,6 +256,7 @@ export async function carregarContexto(
         if (!mapas.unidades.has(k)) mapas.unidades.set(k, u.id);
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
+      principalPeloNome(mapas.unidades, us);
       if (entidade === "contratos") {
         const servicos = await prisma.servico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, codigo: true }, orderBy: { nome: "asc" } });
         refs.servico = servicos.map((s) => ({ valor: s.id, rotulo: s.nome, aceitos: s.codigo ? [s.codigo] : [] }));

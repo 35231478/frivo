@@ -105,6 +105,8 @@ describe("Nova despesa: boleto e parcelado", () => {
     expect(txt($("[data-encaixe=forma]"))).toContain("Linha digitável");
     await escolher($("[data-parcelamento]") as HTMLSelectElement, "3");
     expect($("[data-encaixe=forma]")).toBeNull();
+    // O 1º vencimento cai num sábado (09/01/2027): até quando o boleto sai sem juros
+    expect(txt($("[data-vencimento-sem-banco]"))).toBe("Sábado. Boleto sem juros até segunda, 11/01.");
     await preencherBasico();
     await clicar($("[data-salvar]"));
     expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar"]);

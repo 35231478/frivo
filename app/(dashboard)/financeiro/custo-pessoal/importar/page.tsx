@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { ImportarPlanilha } from "@/components/folha/importar-planilha";
 
 export const metadata: Metadata = { title: "Importar colaboradores" };
@@ -13,9 +13,8 @@ export default async function ImportarColaboradoresPage() {
   const session = await exigirModuloNaPagina("folha");
   if (!pode(session.user.permissoes, "financeiro", "folha", session.user.role)) redirect("/sem-permissao");
   return (
-    <div >
-      <PageHeader title="Importar colaboradores" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
+    <TelaCheia titulo="Importar colaboradores" dica={AJUDA} lista="/financeiro/custo-pessoal">
       <ImportarPlanilha />
-    </div>
+    </TelaCheia>
   );
 }
