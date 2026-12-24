@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Unlink, X } from "lucide-react";
+import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Trash2, Unlink, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
@@ -57,6 +57,8 @@ export interface AbaPendentesProps {
   sugestoes?: Record<string, SugestaoLancamento>;
   /** O débito sem par que parece uma conta vencida paga com juros: a pessoa revisa e confirma, um a um */
   comJuros?: Record<string, SugestaoComJuros>;
+  /** As abas da conta, no alto do cartão como no Conta Azul */
+  abas?: ReactNode;
 }
 
 const SEM_SUGESTOES: Record<string, SugestaoLancamento> = {};
@@ -74,7 +76,7 @@ const Vazio = ({ className }: { className?: string }) => <span className={classN
  * as linhas de lançamento novo já preenchidas, e o Editar preenche várias de uma vez. O que cada linha tem preenchido
  * (`rascunhos`) fica aqui, e não no cartão, para o lote e o cartão verem a mesma coisa.
  */
-export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES, comJuros = SEM_JUROS }: AbaPendentesProps) {
+export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES, comJuros = SEM_JUROS, abas }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
   // Conciliação PR5: sem "Conciliar extrato", a tela é só para ver (o servidor recusa do mesmo jeito)
   const permissoes = usePermissoes();
@@ -227,21 +229,31 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         </div>
       )}
 
-      <div className="card p-4 space-y-4">
+      <div className={cn("card p-4 space-y-4", abas && "pt-1")}>
+        {abas}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
-              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
-            {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
+            {/* Sempre à vista, apagado sem filtro, como no Conta Azul */}
+            <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} disabled={!q && tipo === "TODOS"} data-limpar-pendentes
+              className={cn("h-10 inline-flex items-center gap-1.5 text-sm font-medium text-acento enabled:hover:underline disabled:opacity-50", !q && tipo === "TODOS" && "max-sm:hidden")}>
+              <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
+            </button>
           </div>
-          <Button variant="outline" className="max-md:hidden" onClick={onArquivados} data-ver-arquivados><Archive className="w-4 h-4" />Ver lançamentos arquivados</Button>
+          <Button variant="outline" size="sm" className="max-md:hidden" onClick={onArquivados} data-ver-arquivados><Archive className="w-4 h-4" />Ver lançamentos arquivados</Button>
         </div>
 
-        <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden" role="tablist" aria-label="Tipo de lançamento do banco">
+        {!podeConc && (
+          <p className="rounded-lg bg-atencao-claro border border-atencao px-3 py-2 text-sm text-atencao-texto" data-so-ver-conciliacao>{SO_VER_CONCILIACAO}</p>
+        )}
+        {/* Os três quadros e a barra de seleção numa peça só, sem vão, como no Conta Azul */}
+        <div className="border border-surface-border" data-quadros-pendentes>
+        <div className="grid grid-cols-3" role="tablist" aria-label="Tipo de lançamento do banco">
           {contadores.map((c) => (
             <button key={c.chave} type="button" role="tab" aria-selected={tipo === c.chave} onClick={() => setTipo(c.chave)} data-contador={c.chave}
-              className={cn("py-3 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-surface-alt/40 hover:bg-white",
+              className={cn("py-3 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-white hover:bg-surface-alt/40",
                 c.chave !== "TODOS" && "border-l border-l-surface-border")}>
               <span className="block text-xs text-ink-muted">{c.rotulo}</span>
               <span className={cn("block text-xl font-semibold tabular-nums", c.cor)}>{c.n}</span>
@@ -249,10 +261,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
           ))}
         </div>
 
-        {!podeConc && (
-          <p className="rounded-lg bg-atencao-claro border border-atencao px-3 py-2 text-sm text-atencao-texto" data-so-ver-conciliacao>{SO_VER_CONCILIACAO}</p>
-        )}
-        <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors", marcados.length ? "border-primary-300 bg-primary-50" : "border-surface-border bg-surface-alt/60")} data-barra-lote={marcados.length}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-3 py-2 transition-colors", marcados.length ? "bg-primary-50" : "bg-surface-alt/60")} data-barra-lote={marcados.length}>
           <div className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={todosMarcados} disabled={!visiveis.length} aria-label="Selecionar todos"
               onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
@@ -278,6 +287,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               <ItemMenu key={o} id={`ordem-${o}`} icone={o === ordem ? Check : Vazio} onClick={() => { fechar(); setOrdem(o); }} className={o === ordem ? "font-semibold text-primary-700" : undefined}>{ROTULO_ORDEM[o]}</ItemMenu>
             ))}
           </MenuAcoes>
+        </div>
         </div>
 
         {visiveis.length === 0 ? (

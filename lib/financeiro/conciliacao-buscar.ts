@@ -5,7 +5,7 @@
  * O que foi lançado em outra conta também concilia: a conta em aberto ganha a baixa na conta do banco, e a baixa já feita
  * muda para a conta do banco (a tela avisa antes, e o servidor pede o poder de lançar daquele lado).
  */
-import { distanciaDias, ehAberto, tipoDaLinha, type CandidatoFrivo, type LinhaBanco } from "@/lib/financeiro/conciliacao";
+import { diasDoPar, ehAberto, tipoDaLinha, type CandidatoFrivo, type LinhaBanco } from "@/lib/financeiro/conciliacao";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 /** Quantos a lista mostra de uma vez */
@@ -30,7 +30,7 @@ export function servirNaBusca(linha: LinhaBanco, todos: CandidatoFrivo[], f: Pic
     // O lançamento de folha oculto só aparece no valor da linha do banco: a lista não mostra o valor de cada pessoa
     .filter((c) => !c.folha || cent(c.valor) === banco)
     .filter((c) => !t || sem(`${c.descricao} ${c.nome} ${c.numero}`).includes(t))
-    .sort((a, b) => igual(a) - igual(b) || distanciaDias(linha.dia, a.dia) - distanciaDias(linha.dia, b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR"));
+    .sort((a, b) => igual(a) - igual(b) || diasDoPar(linha, a) - diasDoPar(linha, b) || a.descricao.localeCompare(b.descricao, "pt-BR"));
 }
 
 /* ───────── Fora do período ───────── */

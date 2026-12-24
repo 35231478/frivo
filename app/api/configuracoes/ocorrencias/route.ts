@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -18,10 +19,15 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
-  const parsed = configOcorrenciasSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = configOcorrenciasSchema.safeParse(envio.corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo.");
+  const atual = await dadosConfigOcorrencias(guard.session.user!.empresaId);
+  const { dados, recusa } = conferirConfig(envio, parsed.data, { ...atual.config, regras: atual.regras },
+    { reincidenciaDias: "Dias da reincidência", lembretes: "Lembretes", regras: "Quem trata" }, (v) => configOcorrenciasSchema.safeParse(v).data);
+  if (recusa) return recusa;
   try {
-    return NextResponse.json(await salvarConfigOcorrencias(guard.session.user!.empresaId, parsed.data));
+    return NextResponse.json(await salvarConfigOcorrencias(guard.session.user!.empresaId, dados));
   } catch (e) {
     return respostaDoErro(e);
   }

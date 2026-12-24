@@ -1,7 +1,7 @@
 "use client";
 
 import { acoesDeExportar } from "@/components/relatorios/exportar-da-tela";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackagePlus, PackageX, Sheet } from "lucide-react";
 import { BarraFiltros, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -13,11 +13,13 @@ import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { Dica } from "@/components/ui/dica";
 import { ABAS_ESTOQUE, type AbaEstoque } from "@/lib/estoque/abas";
 import { temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
+import { etiquetaDeCadastro, etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export interface TopoEstoqueProps {
   total: number; podeLancar: boolean;
@@ -40,15 +42,21 @@ export { AJUDA as AJUDA_ESTOQUE };
  * Nova movimentação ▾. O que é só do Frivo (Importar planilha, Importar NF de compra) fica em Mais ações. No celular os
  * botões entram no mesmo menu. A busca acha pelo nome, descrição, código, código de origem e local.
  */
-export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = false, podeInventario = false, podeCadastrar = false, situacoes, usos, categorias = [], locais = [], soFiltros = false }: TopoEstoqueProps & {
+export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = false, podeInventario = false, podeCadastrar = false, situacoes, usos, categorias = [], locais = [], soFiltros = false, parado, entre, children }: TopoEstoqueProps & {
   /** O relatório Posição de estoque: só a pesquisa e os filtros (o título é o topo dos relatórios) */
   soFiltros?: boolean;
+  /** Os atributos que param o alto e os filtros durante o Editar na lista */
+  parado?: { inert?: boolean; className?: string };
+  /** Entre o título e o painel (as abas Almoxarifado e Veículos) */
+  entre?: ReactNode;
+  /** A lista: fica no mesmo painel dos filtros, como no Conta Azul */
+  children?: ReactNode;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const [importando, setImportando] = useState(false);
   const seletor = (param: string, label: string, vazio: string, opcoes: Opcao[]): FiltroDef => ({
-    id: param, label, params: [param], etiqueta: () => `${label}: ${opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param)}`,
+    id: param, label, params: [param], etiqueta: () => (param === "categoria" || param === "local" ? etiquetaDeCadastro : etiquetaDeOpcao)(label, sp.get(param), opcoes),
     render: () => <FiltroSelectUrl param={param} vazio={vazio} opcoes={opcoes} rotulo={label} className="w-full" />,
   });
   const filtros: FiltroDef[] = [
@@ -78,17 +86,21 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
   ];
   return (
     <>
-      {!soFiltros && <CabecalhoLista
+      {!soFiltros && <div {...parado}><CabecalhoLista
         titulo="Situação de estoque" ajuda={<Dica texto={AJUDA} rotulo="Situação de estoque" lado="direita" />} total={total} carregando={pendente}
         maisAcoes={<><BotoesTopo botoes={botoes} /><MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} /></>}
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null}
-      />}
+      /></div>}
+      {entre}
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
-      <div className={soFiltros ? "space-y-2" : "mt-3 space-y-2"}>
+      <PainelDaLista>
+      <div {...parado}><div className="p-3 space-y-2 print:hidden">
       <LinhaPesquisa busca={<BuscaUrl lista="estoque" placeholder="Pesquisar" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
       <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
-      </div>
+      </div></div>
+      {children}
+      </PainelDaLista>
     </>
   );
 }

@@ -339,7 +339,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: banco, boleto, nota e con
   it("25: troca a conta de onde sai o pagamento de três contas", async () => {
     const p = await preparar("25", "preparar_mudanca_conta", (f) => ({ acao: "trocar_banco", lado: "pagar", contas: ler(f).match(/cp[- ]p\d/g), contaBancaria: trecho(f, /pelo (\w+)$/) }), "Alterar conta de 3 lançamentos");
     expect(p.linhas).toEqual([
-      "CP-p1, Refrigeração Polar Peças, R$ 1.250,00 (antes: Inter PJ)", "CP-p2, Enel Energia, R$ 640,00 (antes: Inter PJ)", "CP-p3, Aluguel do galpão, R$ 4.500,00 (antes: sem conta)",
+      "CP-p1, Refrigeração Polar Peças, R$ 1.250,00: Itaú movimento (antes: Inter PJ)", "CP-p2, Enel Energia, R$ 640,00: Itaú movimento (antes: Inter PJ)", "CP-p3, Aluguel do galpão, R$ 4.500,00: Itaú movimento (antes: sem conta)",
       "Conta de pagamento: Itaú movimento",
     ]);
     const r = await confirmar(p.token);

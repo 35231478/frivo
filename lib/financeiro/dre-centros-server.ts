@@ -16,15 +16,18 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 import { lerRateios } from "@/lib/financeiro/leitura-direta";
-import type { BaseDre, MovimentoDre } from "@/lib/financeiro/dre";
-import { PILULAS_DRE, SEM_FILTRO_DRE, TITULO_PILULA_DRE, filtrarMovimentosDre, opcoesDaDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
+import { rotuloDaLinhaDre, type BaseDre, type MovimentoDre } from "@/lib/financeiro/dre";
+import { PILULAS_DRE, SEM_FILTRO_DRE, TITULO_PILULA_DRE, filtrarMovimentosDre, movimentosDaLinhaDre, opcoesDaDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { foraDosTotais } from "@/lib/financeiro/extrato";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
-import { marcadosDaUrl, marcarOpcoes, type FiltroMontado } from "@/lib/relatorios/montador";
-import { dividirPeloRateio, montarDreCentros, regimeDaUrl, type DreCentros } from "@/lib/financeiro/dre-centros";
+import { filtrosEmTexto, marcadosDaUrl, marcarOpcoes, type FiltroMontado } from "@/lib/relatorios/montador";
+import { SEM_CENTRO_ID, dividirPeloRateio, montarDreCentros, regimeDaUrl, type DreCentros } from "@/lib/financeiro/dre-centros";
 import { origemDaLinhaDoExtrato, type MovimentoComOrigem, type OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
+import { montarLancamentosDoValor, type LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
   periodo: PeriodoTela;
@@ -113,20 +116,51 @@ export async function movimentosPorCentro(empresaId: string, periodo: Periodo, a
   return movimentosCompetencia(empresaId, dias, agora, db) as Promise<{ movimentos: MovimentoComOrigem[]; comRateio: number }>;
 }
 
+export interface OpcoesDreCentros {
+  /** Quem pede não tem a permissão Folha: a folha entra somada, sem o nome do colaborador (como na DRE) */
+  semFolha?: boolean;
+}
+
 /** O período inteiro da URL (sem fim, até onde houver lançamento) e o regime: a competência ou o caixa */
-export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {
+async function fonteDreCentros(empresaId: string, sp: ParamsUrl, o: OpcoesDreCentros, agora: Date, db: Db) {
   const periodo = lerPeriodo(sp, agora), base = regimeDaUrl(um(sp.regime));
   const dias = { de: periodo.dias?.de ?? "2000-01-01", ate: periodo.dias?.ate ?? "2100-12-31" };
-  const [{ movimentos, comRateio }, estrutura, centros] = await Promise.all([
+  const [{ movimentos: todos, comRateio }, estrutura, centros, folha] = await Promise.all([
     base === "caixa" ? movimentosDoCaixa(empresaId, dias, agora, db) : movimentosPorCentro(empresaId, periodo, agora, db),
     categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    folhaOculta(empresaId, o.semFolha, db),
   ]);
-  const opcoes = opcoesDaDre(movimentos as MovimentoComOrigem[], estrutura.categorias, centros, estrutura.itens);
+  const movimentos = folha.size ? juntarFolhaDosCentros(todos as MovimentoComOrigem[], folha) : (todos as MovimentoComOrigem[]);
+  const opcoes = opcoesDaDre(movimentos, estrutura.categorias, centros, estrutura.itens);
   const pedidos = marcadosDaUrl(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, um(v)])));
   const filtros: FiltroMontado[] = PILULAS_DRE.map((p) => ({ id: p, titulo: TITULO_PILULA_DRE[p], ...marcarOpcoes(opcoes[p], pedidos[p]) })).filter((f) => f.opcoes.length > 1 || f.marcados);
   const marcado = (p: PilulaDre) => filtros.find((f) => f.id === p)?.marcados ?? null;
-  const visiveis = filtrarMovimentosDre(movimentos as MovimentoComOrigem[], { ...SEM_FILTRO_DRE, grupos: marcado("grupos"), centros: marcado("centros"), pessoas: marcado("pessoas") }, estrutura.categorias, estrutura.itens);
-  const dre = montarDreCentros({ movimentos: visiveis, ...estrutura, centros });
-  return { ...dre, base, filtros, periodo: periodoTela(periodo), comRateio };
+  const visiveis = filtrarMovimentosDre(movimentos, { ...SEM_FILTRO_DRE, grupos: marcado("grupos"), centros: marcado("centros"), pessoas: marcado("pessoas") }, estrutura.categorias, estrutura.itens);
+  return { base, periodo, filtros, estrutura, centros, visiveis, comRateio };
+}
+
+export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, o: OpcoesDreCentros = {}): Promise<DreCentrosDaEmpresa> {
+  const f = await fonteDreCentros(empresaId, sp, o, agora, db);
+  const dre = montarDreCentros({ movimentos: f.visiveis, ...f.estrutura, centros: f.centros });
+  return { ...dre, base: f.base, filtros: f.filtros, periodo: periodoTela(f.periodo), comRateio: f.comRateio };
+}
+
+/** Os lançamentos que formam um valor da tela: a linha (o id dela) e o centro de custo ("total" = todos); null = não está no relatório */
+export async function lancamentosDoValorCentros(
+  empresaId: string, sp: ParamsUrl, valor: { linha: string; centro: string }, agora: Date = new Date(), db: Db = prisma, o: OpcoesDreCentros = {},
+): Promise<(LancamentosDoValor & { base: BaseDre }) | null> {
+  const f = await fonteDreCentros(empresaId, sp, o, agora, db);
+  const dre = montarDreCentros({ movimentos: f.visiveis, ...f.estrutura, centros: f.centros });
+  const coluna = valor.centro === "total" ? { id: "total", nome: "Todos os centros de custo" } : dre.colunas.find((c) => c.id === valor.centro);
+  const titulo = rotuloDaLinhaDre(dre.linhas, valor.linha);
+  if (!coluna || !titulo) return null;
+  const conhecidos = new Set(f.centros.map((c) => c.id));
+  const doCentro = coluna.id === "total" ? f.visiveis : f.visiveis.filter((m) => (m.centroCustoId && conhecidos.has(m.centroCustoId) ? m.centroCustoId : SEM_CENTRO_ID) === coluna.id);
+  const dias = f.periodo.dias, faixa = dias?.de && dias.ate ? new URLSearchParams({ de: dias.de, ate: dias.ate }) : null;
+  return {
+    base: f.base, titulo, periodo: `${coluna.nome} · ${periodoTela(f.periodo).rotulo}`, filtros: filtrosEmTexto(f.filtros),
+    ...montarLancamentosDoValor(movimentosDaLinhaDre(doCentro, f.estrutura.categorias, valor.linha, f.estrutura.itens), { categorias: f.estrutura.categorias, centros: f.centros }),
+    links: !faixa ? [] : f.base === "caixa" ? [{ rotulo: "Extrato do período", href: `/financeiro/extrato?${faixa}` }] : [{ rotulo: "Visão de competência do período", href: `/financeiro/competencia?${faixa}` }],
+  };
 }

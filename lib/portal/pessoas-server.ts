@@ -17,6 +17,8 @@ import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
 import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido, type SituacaoDoLimite } from "@/lib/portal/limite-acessos";
 import { gravarLocais, limiteDoCliente, locaisDoCliente, ondeOcupaVaga } from "@/lib/portal/limite-acessos-server";
+import { papelELocais, registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
+import type { AcaoDoAcesso } from "@/lib/portal/historico-acesso";
 
 type Usuario = PortalSession["user"];
 
@@ -136,6 +138,10 @@ async function semVaga(u: Usuario): Promise<Falha | null> {
   return null;
 }
 
+/** O histórico do acesso (#607, item e): o Administrador do cliente, pelo portal, fez isto nesta pessoa */
+const registrar = (u: Usuario, contato: { id: string; nome: string }, acao: AcaoDoAcesso, detalhe?: string | null) =>
+  registrarNoAcesso({ empresaId: u.empresaId, clienteId: u.clienteId, contato }, { contatoId: u.id, nome: u.name }, [{ acao, detalhe }]);
+
 export interface Convite {
   pessoa: Pessoa;
   conviteEnviado: boolean;
@@ -196,6 +202,7 @@ export async function convidarPessoa(
     await gravarLocais(tx, empresaId, c.id, escolha.locais, escolha.padrao);
     return c.id;
   });
+  await registrar(u, { id: contatoId, nome: d.nome }, "CONVIDOU", await papelELocais(empresaId, contatoId));
   return enviarConvite(u, contatoId, baseUrl);
 }
 
@@ -220,6 +227,7 @@ export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): 
     where: { id: p.id },
     data: { senha: await bcrypt.hash(gerarSenhaProvisoria(), 12), trocarSenha: true, senhaProvisoria: null },
   });
+  await registrar(u, p, situacao === "INATIVO" ? "REATIVOU" : "REENVIOU_CONVITE", situacao === "INATIVO" ? await papelELocais(u.empresaId, p.id) : p.email);
   return enviarConvite(u, p.id, baseUrl);
 }
 
@@ -234,6 +242,7 @@ export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: 
     data: { senha: null, senhaProvisoria: null, trocarSenha: false },
     select: SELECAO_PESSOA,
   });
+  if (p.senha) await registrar(u, p, "INATIVOU");
   return { pessoa: paraPessoa(c as Linha) };
 }
 
@@ -244,7 +253,10 @@ export async function trocarLocaisDaPessoa(u: Usuario, id: string, locais: strin
   if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const escolha = await locaisValidos(u, locais, localPadrao);
   if (!escolha) return { erro: MSG_LOCAL, status: 400, campo: "locais" };
+  const antes = await papelELocais(u.empresaId, p.id);
   await prisma.$transaction((tx) => gravarLocais(tx, u.empresaId, p.id, escolha.locais, escolha.padrao));
+  const agora = await papelELocais(u.empresaId, p.id);
+  if (agora !== antes) await registrar(u, p, "TROCOU_LOCAIS", agora);
   const c = await prisma.contatoCliente.findUniqueOrThrow({ where: { id: p.id }, select: SELECAO_PESSOA });
   return { pessoa: paraPessoa(c as Linha) };
 }

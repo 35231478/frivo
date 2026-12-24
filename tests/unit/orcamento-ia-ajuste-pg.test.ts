@@ -294,6 +294,38 @@ describe.skipIf(!URL_PG)("ajuste pela conversa, versões e margem que fecha (Pos
     expect(await prisma.orcamentoEvento.count({ where: { orcamentoId: "o1", tipo: "VERSAO_RESTAURADA" } })).toBe(1);
   });
 
+  it("a versão guarda o frete e as despesas: restaurar devolve o total mostrado; versão antiga mantém os de agora", async () => {
+    logar("uAna", "e1");
+    const despesa = (descricao: string, valor: number, frete: boolean) => prisma.orcamentoDespesa.create({ data: { orcamentoId: "o1", descricao, valorUnitario: valor, valorTotal: valor, frete, ordem: frete ? 999 : 0 } });
+    const gravadas = async () => (await prisma.orcamentoDespesa.findMany({ where: { orcamentoId: "o1" }, orderBy: { ordem: "asc" } })).map((d: any) => [d.descricao, Number(d.valorTotal), d.frete]);
+    const total = async () => Number((await prisma.orcamento.findUnique({ where: { id: "o1" } })).totalGeral);
+    const guardar = async (nome: string) => {
+      expect((await rotaVersoes.POST(json("/api/orcamentos/o1/ia/versoes", "POST", { nome }), p1("o1"))).status).toBe(200);
+      return prisma.orcamentoVersao.findFirst({ where: { orcamentoId: "o1", nome } });
+    };
+    const restaurar = async (id: string) => expect((await rotaVersao.POST(json(`/api/orcamentos/o1/ia/versoes/${id}`, "POST", {}), pV("o1", id))).status).toBe(200);
+    await despesa("Içamento", 300, false); await despesa("Frete", 487.35, true);
+    const completa = await guardar("Com frete");
+    await prisma.orcamentoDespesa.deleteMany({ where: { orcamentoId: "o1" } });
+    const semFrete = await guardar("Sem frete");
+    expect(Number(completa.totalGeral) - Number(semFrete.totalGeral)).toBeCloseTo(787.35, 2);
+
+    await restaurar(completa.id);
+    expect(await gravadas()).toEqual([["Içamento", 300, false], ["Frete", 487.35, true]]);
+    expect(await total()).toBe(Number(completa.totalGeral));
+
+    // guardada antes desta regra: não sabe do frete, então o do orçamento fica
+    const { despesas: _fora, ...antiga } = semFrete.dados as any;
+    await prisma.orcamentoVersao.update({ where: { id: semFrete.id }, data: { dados: antiga } });
+    await restaurar(semFrete.id);
+    expect(await gravadas()).toHaveLength(2);
+
+    await prisma.orcamentoVersao.update({ where: { id: semFrete.id }, data: { dados: semFrete.dados } });
+    await restaurar(semFrete.id);
+    expect(await gravadas()).toEqual([]);
+    expect(await total()).toBe(Number(semFrete.totalGeral));
+  });
+
   it("a porta: outra empresa, outro orçamento, quem só vê, módulo desligado e orçamento já enviado", async () => {
     const umAjuste = await prisma.orcamentoIaAjuste.findFirst({ where: { orcamentoId: "o1" } });
     const umaVersao = await prisma.orcamentoVersao.findFirst({ where: { orcamentoId: "o1" } });

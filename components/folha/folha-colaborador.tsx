@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,21 +53,32 @@ const AJUDA_CUSTO = "Os encargos usam os percentuais do modelo escolhido (Financ
 const paraTexto =(v: unknown) => (v == null ? "" : String(v).replace(".", ","));
 const valorNum = (s: string) => { const v = lerValor(s); return v == null || Number.isNaN(v) ? null : v; };
 
-export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
+const paraGravar = (e: Estado) => ({
+  ...Object.fromEntries(CAMPOS_VALOR.map((c) => [c, e[c].trim() || null])),
+  regime: e.regime, adicionalTipo: e.adicionalTipo, descontaVt: e.descontaVt,
+  modeloEncargosId: e.modeloEncargosId || null,
+  descontosDescricao: e.descontosDescricao || null, observacoes: e.observacoes || null,
+});
+
+/** `rodape`: na página própria (tela cheia), as ações antes do Salvar; sem ele, dentro da ficha do colaborador, o Salvar fica no fim */
+export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: string; rodape?: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [modelos, setModelos] = useState<Modelo[]>([]);
   const [e, setE] = useState<Estado | null>(null);
 
+  // A ficha como abriu: o servidor confere se outra pessoa mudou enquanto isso
+  const [aberta, setAberta] = useState<Estado | null>(null);
   function aplicar(d: any) {
     const f = d.folha;
     setModelos(d.modelos);
-    setE({
+    const ficha: Estado = {
       ...Object.fromEntries(CAMPOS_VALOR.map((c) => [c, paraTexto(f[c])])) as Record<CampoValor, string>,
       regime: f.regime, adicionalTipo: f.adicionalTipo, descontaVt: f.descontaVt,
       modeloEncargosId: f.modeloEncargosId ?? "", descontosDescricao: f.descontosDescricao ?? "", observacoes: f.observacoes ?? "",
-    });
+    };
+    setE(ficha); setAberta(ficha);
   }
 
   const carregar = useCallback(async () => {
@@ -111,15 +125,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
     }
     setSalvando(true);
     try {
-      const corpo = {
-        ...Object.fromEntries(CAMPOS_VALOR.map((c) => [c, e[c].trim() || null])),
-        regime: e.regime, adicionalTipo: e.adicionalTipo, descontaVt: e.descontaVt,
-        modeloEncargosId: e.modeloEncargosId || null,
-        descontosDescricao: e.descontosDescricao || null, observacoes: e.observacoes || null,
-      };
-      const r = await fetch(`/api/folha/colaboradores/${colaboradorId}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const r = await gravarConferindoMudanca(`/api/folha/colaboradores/${colaboradorId}`, { ...paraGravar(e), ...(aberta && { antes: paraGravar(aberta) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar os dados financeiros. Tente de novo."); return; }
       aplicar(d);
@@ -264,10 +270,15 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
       </div>
 
       {erro && <p className="flex items-center gap-2 text-sm text-atrasado"><AlertCircle className="w-4 h-4" /> {erro}</p>}
-      <div className="flex items-center justify-end gap-3">
-
-        <Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar dados financeiros</Button>
-      </div>
+      {rodape ? (
+        <RodapeTelaCheia>
+          <RodapeAcoes>{rodape}<Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar</Button></RodapeAcoes>
+        </RodapeTelaCheia>
+      ) : (
+        <div className="flex items-center justify-end gap-3">
+          <Button type="button" onClick={salvar} loading={salvando} data-acao="salvar-folha">Salvar dados financeiros</Button>
+        </div>
+      )}
     </div>
   );
 }

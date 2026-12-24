@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { montarDreColunas, type CategoriaDre } from "@/lib/financeiro/dre";
+import { gruposDaEstrutura, montarDreColunas, type CategoriaDre } from "@/lib/financeiro/dre";
+import { chaveHojeBR } from "@/lib/fuso";
 import { SEM_FILTRO_DRE, colunasDoAno } from "@/lib/financeiro/dre-filtros";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,13 +119,24 @@ describe("DRE: a tela", () => {
     await clicar($("[data-analise-horizontal]"));
     // fevereiro sobre janeiro: +20%; abril não compara com fevereiro (março não tem movimento)
     expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["—", "20,0%", "—", "—"]);
+    expect($$("[data-total-ano-anterior]")).toHaveLength(0);
+  });
+
+  it("a análise horizontal do Total é contra o ano anterior: o percentual, o valor de lá e o ano no título", async () => {
+    await montar({ anoAnterior: { [d.linhas.flatMap((l) => (l.tipo === "secao" && l.secao.secao === "RECEITA_BRUTA" ? [l.secao.id] : []))[0]]: 20000 } });
+    await clicar($("[data-analise-horizontal]"));
+    // 28.000 contra 20.000; os meses continuam contra o mês logo antes
+    expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["—", "20,0%", "—", "40,0%20.000,00"]);
+    expect($$("thead th").map(txt).filter((t) => t.startsWith("AH%"))).toEqual(["AH%", "AH%", "AH%", "AH% 2025"]);
+    // Sem lançamento no ano anterior, um traço
+    expect(txt($$('[data-secao-dre="CUSTOS"] [data-ah]').at(-1)!)).toBe("—");
   });
 
   it("ano, data e periodicidade valem ao escolher", async () => {
     await montar();
-    await clicar($("[data-ano-anterior]"));
+    await clicar($("[data-periodo-anterior]"));
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2025");
-    await clicar($("[data-ano-seguinte]"));
+    await clicar($("[data-periodo-seguinte]"));
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2027");
     await mudar($('[data-escolha="por"]'), "vencimento");
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&filtro=vencimento");
@@ -138,8 +150,34 @@ describe("DRE: a tela", () => {
     await montar({ params: { ...params, centros: ["cc-a"] } });
     expect($$("[data-pilulas-relatorio] [data-chip]").map((e) => e.getAttribute("data-chip"))).toEqual(["grupos", "centros", "pessoas"]);
     expect(txt($('[data-chip="centros"] [data-chip-rotulo]'))).toBe("Obras");
-    await clicar($("[data-ano-anterior]"));
+    await clicar($("[data-periodo-anterior]"));
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2025&centro=cc-a");
+  });
+
+  it("a DRE de um mês: as setas andam o mês, o menu troca para o ano, a coluna Valor no fim e a análise sobre o mês anterior", async () => {
+    const m = montarDreColunas({
+      colunas: 1, categorias: CATEGORIAS, coluna: () => 0, movimentos: [{ tipo: "ENTRADA", dia: "2026-12-10", valor: 6000, categoriaId: "servicos" }],
+      vazios: gruposDaEstrutura(CATEGORIAS),
+    });
+    await montar({ params: { ...params, mes: "2026-12" }, colunas: colunasDoAno(2026, "mensal").slice(11), linhas: m.linhas, receitaBruta: m.receitaBruta, quantidade: 1, anterior: { RECEITA_BRUTA: 5000 } });
+    expect(txt($("[data-periodo-dre-rotulo]"))).toBe("Dezembro de 2026");
+    expect($$("[data-coluna-periodo]").map(txt)).toEqual(["dez/2026", "Valor"]);
+    // Num mês só não há periodicidade nem lista de períodos
+    expect($('[data-escolha="periodicidade"]')).toBeNull();
+    expect($('[data-titulo-coluna="meses"]')).toBeNull();
+    // O grupo sem valor aparece zerado, com a linha Sem lançamentos; o zero não abre nada
+    expect($$("[data-grupo-dre]").map((e) => e.getAttribute("data-grupo-dre"))).toEqual([GRUPO, "03.1 Despesas com Vendas e Serviços"]);
+    expect($$("[data-sem-lancamentos-dre]").map(txt)).toEqual(["Sem lançamentos0,000,00"]);
+    expect($("[data-sem-lancamentos-dre] button")).toBeNull();
+    await clicar($("[data-analise-horizontal]"));
+    expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["20,0%", "—"]);
+    expect($$('[data-secao-dre="CUSTOS"] [data-ah]').map(txt)).toEqual(["—", "—"]);
+    await clicar($("[data-periodo-seguinte]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?mes=2027-01");
+    await clicar($("[data-escolher-periodo]"));
+    const ano = chaveHojeBR().slice(0, 4);
+    await clicar($('[data-item="periodo-ano"]'));
+    expect(nav.push).toHaveBeenLastCalledWith(`/financeiro/relatorios/dre?ano=${ano}`);
   });
 
   it("Visão de caixa: o mesmo, com o título e o endereço dela, sempre pela baixa", async () => {

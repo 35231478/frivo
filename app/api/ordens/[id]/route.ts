@@ -44,6 +44,7 @@ import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { chaveDiaBR, chaveDiaCivil, horaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
+import { lerMotivoReagendar, textoDoMotivo } from "@/lib/os/motivo-reagendar";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { LABELS_PRIORIDADE, LABELS_STATUS_OS, formatarData, formatarDataHora } from "@/lib/utils";
 
@@ -194,7 +195,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const conferirAgenda = !!body?.antes && body.gravarPorCima !== true;
   const agendaPedida = { agenda: `${data} ${horaTexto ?? ""}` };
-  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}${body?.confirmarConflito === true ? ", com conflito de horário confirmado" : ""}`;
+  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}${body?.confirmarConflito === true ? ", com conflito de horário confirmado" : ""}${textoDoMotivo(lerMotivoReagendar(body?.motivo))}`;
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id }, include: { tecnicosEquipe: { select: { tecnicoId: true } } } });
     if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });

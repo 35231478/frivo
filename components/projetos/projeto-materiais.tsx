@@ -12,6 +12,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ComprasSecao } from "@/components/compras/compras-secao";
+import { SepararEtapa } from "@/components/projetos/separar-etapa";
 import { cn } from "@/lib/utils";
 import { lerNumero, textoNumero } from "@/lib/projetos/planilha";
 import { HORIZONTES, LABEL_HORIZONTE, linhaDaEtapa, MSG_QUANTIDADE_RESERVA, osDaReserva, quantidadeDaReserva, type Horizonte, type LinhaMaterial } from "@/lib/projetos/materiais";
@@ -36,6 +37,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
   const [comprando, setComprando] = useState(false);
   const [reservar, setReservar] = useState<LinhaMaterial | null>(null);
   const [devolvendo, setDevolvendo] = useState(false);
+  const [separando, setSeparando] = useState(false);
   const [versaoPedidos, setVersaoPedidos] = useState(0);
 
   const carregar = useCallback(async (h: Horizonte) => {
@@ -56,6 +58,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
   const algoFalta = (dados?.linhas ?? []).some((l) => (horizonte ? l.faltaHorizonte : l.falta) > 0);
   const podeComprar = !!dados?.compras && projeto.ativo && (pode("compras", "gerenciar") || pode("projetos", "editar"));
   const podeReservar = !!dados?.estoque && projeto.ativo && pode("estoque", "separar") && (dados?.osAbertas.length ?? 0) > 0;
+  const podeSeparar = !!dados?.estoque && projeto.ativo && pode("estoque", "separar") && dados.linhas.some((l) => !l.naoPrevisto && l.etapas.some((e) => e.etapaId));
   const sobras = (dados?.sobras ?? []).filter((s) => !etapa || (s.etapaId ?? "") === etapa);
   const podeDevolver = !!dados?.estoque && pode("estoque", "separar") && sobras.length > 0;
 
@@ -93,6 +96,11 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
           {podeDevolver && (
             <Button variant="secondary" onClick={() => setDevolvendo(true)} className="w-full sm:w-auto" data-devolver-sobras>
               <Undo2 className="w-4 h-4" aria-hidden /> Devolver sobras
+            </Button>
+          )}
+          {podeSeparar && (
+            <Button variant="secondary" onClick={() => setSeparando(true)} className="w-full sm:w-auto" data-separar-etapa-abrir>
+              <PackageCheck className="w-4 h-4" aria-hidden /> Separar etapa
             </Button>
           )}
           {podeComprar && (
@@ -180,6 +188,12 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
       <div className="card p-4">
         <ComprasSecao projetoId={projeto.id} versaoExterna={versaoPedidos} onMudou={() => void carregar(horizonte)} />
       </div>
+
+      {separando && (
+        <SepararEtapa projetoId={projeto.id} etapaInicial={etapa}
+          etapas={dados.etapas.filter((e) => dados.linhas.some((l) => !l.naoPrevisto && l.etapas.some((x) => x.etapaId === e.id)))}
+          onFechar={() => setSeparando(false)} onSeparado={() => { setSeparando(false); void carregar(horizonte); }} />
+      )}
 
       {devolvendo && (
         <DevolverSobras projetoId={projeto.id} sobras={sobras} etapas={dados.etapas}

@@ -12,6 +12,8 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface VendasVendedoresViewProps {
@@ -32,14 +34,18 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
   const params = paramsDoPeriodo(p.periodo);
   const vendedores = p.linhas.filter((l) => l.vendedorId).length;
   const maiorPct = Math.max(1, ...p.linhas.map((l) => l.percentual));
+  /** As vendas de um vendedor (sem ele, as de todos) */
+  const vendas = (l: LinhaVendedor | null, medida: string | undefined, v: number, texto: string) => (
+    <NumeroRegistros href={hrefDosRegistros({ fonte: "vendas", periodo: p.periodo, medida, valor: v, campos: l ? { vendedor: l.vendedorId } : undefined })} valor={v} texto={texto} />
+  );
 
   return (
     <div className="space-y-3" data-relatorio-vendas-vendedores>
-      <CabecalhoRelatorio id="vendas-vendedores" titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES} />
+      <CabecalhoRelatorio id="vendas-vendedores" titulo={TITULO_VENDAS_VENDEDORES} sub={SUB_VENDAS_VENDEDORES}
+        acoes={<ExportarRelatorio href={(f) => hrefVendasVendedores(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-vendas-vendedores>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasVendedores(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-vendas-vendedores>
@@ -80,9 +86,9 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
                 {p.linhas.map((l) => (
                   <tr key={l.vendedorId ?? "sem"} className="hover:bg-surface-alt/40" data-vendedor={l.vendedorId ?? "sem"}>
                     <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left px-3 py-2 max-sm:text-xs", l.vendedorId ? "font-medium text-ink" : "font-normal text-ink-muted")}>{l.nome}</th>
-                    <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{vendas(l, undefined, l.vendas, String(l.vendas))}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.clientes}</td>
-                    <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{vendas(l, "liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 rounded bg-surface-alt overflow-hidden" aria-hidden>
@@ -92,21 +98,21 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
                       </div>
                     </td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
-                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{vendas(l, "recebido", l.recebido, valor(l.recebido))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{vendas(l, "aberto", l.aberto, valor(l.aberto))}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{vendas(l, "vencido", l.vencido, valor(l.vencido))}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-vendedor="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className={celula}>{p.total.vendas}</td>
+                  <td className={celula}>{vendas(null, undefined, p.total.vendas, String(p.total.vendas))}</td>
                   <td className={celula}>{p.total.clientes}</td>
-                  <td className={celula}>{valor(p.total.valor)}</td>
+                  <td className={celula}>{vendas(null, "liquido", p.total.valor, valor(p.total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />
                   <td className={celula}>{valor(p.total.ticket)}</td>
-                  <td className={celula}>{valor(p.total.recebido)}</td>
-                  <td className={celula}>{valor(p.total.aberto)}</td>
-                  <td className={cn(celula, p.total.vencido ? "text-atrasado" : "")}>{valor(p.total.vencido)}</td>
+                  <td className={celula}>{vendas(null, "recebido", p.total.recebido, valor(p.total.recebido))}</td>
+                  <td className={celula}>{vendas(null, "aberto", p.total.aberto, valor(p.total.aberto))}</td>
+                  <td className={cn(celula, p.total.vencido ? "text-atrasado" : "")}>{vendas(null, "vencido", p.total.vencido, valor(p.total.vencido))}</td>
                 </tr>
               </tbody>
             </table>

@@ -5,19 +5,26 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
+import { lerPeriodo, hojeBR, diaMais, inicioSemana } from "@/lib/periodo";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
 import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
+import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
+import { whereImpedimentoAberto } from "@/lib/pausas/servidor";
+import { pessoasDaEmpresa } from "@/lib/chat/pessoas-servidor";
+import { semSinalHa } from "@/lib/dashboard/operacao-dia";
+import { contarAlarmesWhatsapp } from "@/lib/whatsapp/alarmes-server";
+import type { PapelAtendimento } from "@/lib/whatsapp/atendimento";
 import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
-import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
+import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
@@ -29,10 +36,12 @@ import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/de
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { FILTRO_PARTE, hrefLancamentosSemConta, mesContraAnterior, type ParteFinanceira, filtroAmanha } from "@/lib/dashboard/visao-geral";
+import { fabricanteModelo, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
-import { dadosOsDoDia } from "@/lib/dashboard/dados";
+import { dadosOsDoDia, MAX_EQUIPE } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
+import { dadosInadimplentes } from "@/lib/dashboard/inadimplentes-server";
 
 type EscopoOs = Prisma.OrdemServicoWhereInput;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "—");
@@ -41,31 +50,37 @@ const PARTES: ParteFinanceira[] = ["vencidos", "hoje", "restante"];
 /* ───────── A receber / A pagar ───────── */
 
 export interface ParteValor { valor: number; quantidade: number }
-export type LadoFinanceiro = Record<ParteFinanceira, ParteValor>;
+export type LadoFinanceiro = Record<ParteFinanceira, ParteValor> & {
+  /** O que vence amanhã (também está no Restante do mês, menos no último dia do mês) */
+  amanha: ParteValor;
+};
 
 /**
- * Vencidos, Vencem hoje e Restante do mês: os cards da lista de contas a receber e a pagar (o mesmo where e o mesmo
+ * Vencidos, Vencem hoje, Amanhã e Restante do mês: os cards da lista de contas a receber e a pagar (o mesmo where e o mesmo
  * campo somado: o saldo do que está em aberto). `receber`: só com Financeiro › Contas a receber.
  */
 export async function dadosReceberPagar(empresaId: string, ver: { receber: boolean }, agora = new Date()) {
   // A faturar (Edione, 19/12): orçamentos aprovados ainda sem fatura, a OS concluída ou não. Fica numa linha à parte
   // do A receber e NÃO entra no total: é venda ainda não cobrada. A mesma função da lista (?faturar=1)
-  const periodo = (parte: ParteFinanceira) => condPeriodoVencimento(lerPeriodo(FILTRO_PARTE[parte], agora, { permitirTodos: true }));
-  const receber = (parte: ParteFinanceira) => prisma.contaReceber.aggregate({
-    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(parte) ?? {}, condCardPeriodoReceber(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+  const amanha = diaMais(hojeBR(agora), 1);
+  const filtros = [...PARTES.map((parte) => FILTRO_PARTE[parte]), filtroAmanha(amanha)];
+  type Filtro = (typeof filtros)[number];
+  const periodo = (f: Filtro) => condPeriodoVencimento(lerPeriodo(f, agora, { permitirTodos: true }));
+  const receber = (f: Filtro) => prisma.contaReceber.aggregate({
+    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(f) ?? {}, condCardPeriodoReceber(f.card, agora) ?? {}] as object[] },
     _sum: { valor: true, valorRecebido: true }, _count: { _all: true },
   }).then((a) => ({ valor: saldoDoAgregado(a), quantidade: a._count._all }));
-  const pagar = (parte: ParteFinanceira) => prisma.contaPagar.aggregate({
-    where: { empresaId, AND: [periodo(parte) ?? {}, condCardPeriodoPagar(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+  const pagar = (f: Filtro) => prisma.contaPagar.aggregate({
+    where: { empresaId, AND: [periodo(f) ?? {}, condCardPeriodoPagar(f.card, agora) ?? {}] as object[] },
     _sum: { saldoRestante: true }, _count: { _all: true },
   }).then((a) => ({ valor: Number(a._sum.saldoRestante ?? 0), quantidade: a._count._all }));
   const [r, p, aFaturar] = await Promise.all([
-    ver.receber ? Promise.all(PARTES.map(receber)) : null,
-    Promise.all(PARTES.map(pagar)),
+    ver.receber ? Promise.all(filtros.map(receber)) : null,
+    Promise.all(filtros.map(pagar)),
     ver.receber ? totalAFaturar(empresaId, agora) : null,
   ]);
-  const lado = (xs: ParteValor[]) => Object.fromEntries(PARTES.map((k, i) => [k, xs[i]])) as LadoFinanceiro;
-  return { receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
+  const lado = (xs: ParteValor[]) => Object.fromEntries([...PARTES, "amanha"].map((k, i) => [k, xs[i]])) as LadoFinanceiro;
+  return { amanha, receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
 }
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */
@@ -74,16 +89,27 @@ export async function dadosReceberPagar(empresaId: string, ver: { receber: boole
  * As atividades atrasadas (a regra e o where da lista de Atividades com `atrasadas=1`) e o MAIOR atraso em dias, pelo
  * dia de referência mais antigo (o prazo próprio ou, sem ele, o dia agendado); as solicitações aguardando triagem,
  * com quantas vêm de cada canal (portal do cliente e QR Code; WhatsApp).
+ *
+ * E o que ainda dá para resolver hoje: as visitas não iniciadas no horário, as paradas por impedimento (com o motivo), as OS
+ * com prazo hoje e as conversas em que o cliente espera resposta (`atendimento`: só para quem atende).
  */
-export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, agora = new Date()) {
+export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, agora = new Date(), atendimento: PapelAtendimento | null = null) {
   const where = whereAtividades(empresaId, { atrasadas: "1" }, agora, filtroOrdens(quem));
-  const [atrasadas, comPrazo, semPrazo, porOrigem] = await Promise.all([
+  const paradas = { AND: [whereAtividades(empresaId, { arquivadas: "1" }, agora, filtroOrdens(quem)), whereImpedimentoAberto(empresaId)] };
+  const [atrasadas, comPrazo, semPrazo, porOrigem, naoIniciadas, qtdParadas, motivos, prazoHoje, whatsappAlarmes] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: { not: null } }] }, _min: { prazo: true } }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: null }] }, _min: { dataAgendada: true } }),
     prisma.ordemServico.groupBy({
       by: ["origem"], where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as EscopoOs, filtroOrdens(quem)), _count: { _all: true },
     }),
+    prisma.atividadeOs.count({ where: whereAtividades(empresaId, { passouHorario: "1" }, agora, filtroOrdens(quem)) }),
+    prisma.atividadeOs.count({ where: paradas }),
+    prisma.atividadePausa.groupBy({ by: ["motivo"], where: { empresaId, fim: null, impedimento: true, atividade: paradas }, _count: { _all: true } }),
+    // sem-empresa: whereOrdensDaLista já leva a empresa
+    whereOrdensDaLista(empresaId, { prazo: "hoje", periodo: "todos" }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
+    // o alarme do atendimento nunca derruba a seção
+    atendimento ? contarAlarmesWhatsapp(empresaId, atendimento, agora).catch((err) => { console.error("[dashboard] conversas sem resposta", err); return null; }) : null,
   ]);
   const atraso = (dia: Date | null | undefined) => (dia ? Math.max(0, -(diasAteDiaCivil(dia, agora) ?? 0)) : 0);
   const maisAntigaSemPrazo = semPrazo._min?.dataAgendada;
@@ -93,7 +119,10 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
   );
   const origem = (o: string) => porOrigem.find((g) => g.origem === o)?._count._all ?? 0;
   const portal = origem("PORTAL_CLIENTE"), whatsapp = origem("WHATSAPP");
-  return { atrasadas, maiorAtraso: atrasadas ? maiorAtraso : 0, solicitacoes: portal + whatsapp, origem: { portal, whatsapp } };
+  return { atrasadas, maiorAtraso: atrasadas ? maiorAtraso : 0, solicitacoes: portal + whatsapp, origem: { portal, whatsapp },
+    naoIniciadas, prazoHoje, paradas: { total: qtdParadas, motivos: motivos.map((m) => ({ motivo: m.motivo, quantidade: m._count._all })) },
+    esperando: { total: whatsappAlarmes?.whatsappSemResposta ?? 0, conversaId: whatsappAlarmes?.whatsappSemRespostaId ?? null },
+  };
 }
 
 /* ───────── Operação do dia (Painel operacional) ───────── */
@@ -116,7 +145,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {
-    dia, hoje: hojeBR(agora), atividades,
+    dia, hoje: hojeBR(agora), agora: agora.toISOString(), atividades,
     tecnicos: Object.fromEntries(tecnicos.map((t) => [t.id, { nome: t.nome, foto: fotos.get(t.id) ?? null }])) as Record<string, { nome: string; foto: string | null }>,
   };
 }
@@ -158,38 +187,62 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
 export const DIAS_ANTES_FLUXO = 6;
 export const DIAS_DEPOIS_FLUXO = 7;
 
-/** O fluxo dos dias em volta de hoje, de todas as contas: a mesma conta do Fluxo de caixa (lib/financeiro/fluxo-diario) */
-export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[] }> {
+/** Uma semana (segunda a domingo): o que já entrou ou saiu mais o que ainda vence nela */
+export interface SemanaFluxo { de: string; ate: string; receitas: number; despesas: number }
+
+/**
+ * O fluxo dos dias em volta de hoje, de todas as contas: a mesma conta do Fluxo de caixa (lib/financeiro/fluxo-diario).
+ * A semana de hoje está sempre dentro desses dias, e soma como o Extrato de "Esta semana", que os totais abrem: a
+ * transferência não conta e o Pedido de compra previsto também não (só o gráfico o mostra).
+ */
+export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[]; semana: SemanaFluxo }> {
   const hoje = hojeBR(agora);
   const de = diaMais(hoje, -DIAS_ANTES_FLUXO), ate = diaMais(hoje, DIAS_DEPOIS_FLUXO);
   const e = await extratoDaEmpresa(empresaId, { de, ate }, agora, undefined, { comPedidosDeCompra: true, marcasDepois: true });
-  return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
+  const segunda = inicioSemana(hoje), semana = { de: segunda, ate: diaMais(segunda, 6) };
+  const daSemana = e.linhas.filter((l) => l.dia >= semana.de && l.dia <= semana.ate && !ehCompraPrevista(l));
+  const total = (tipo: "RECEITA" | "DESPESA") => totaisDoFiltro(daSemana, { tipo }).total.v;
+  return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias, semana: { ...semana, receitas: total("RECEITA"), despesas: 0 - total("DESPESA") } };
 }
 
 /* ───────── Gráfico de vendas ───────── */
 
 /**
  * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
- * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
- * pelo vencimento. A conta é a da Visão de competência (lib/financeiro/vendas-periodo-server): o parcelado inteiro no
- * dia do lançamento, sem as canceladas e sem a renegociação (vale a cobrança original).
- * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
+ * Edione), pela data da venda (a competência), e o mês corrente contra o anterior até o mesmo dia. A conta é a da
+ * Relação de vendas, que cada número abre: o parcelado inteiro no dia do lançamento, pelo valor da nota (o imposto
+ * retido na fonte conta), sem as canceladas e sem a renegociação (vale a cobrança original).
+ * Em janeiro, busca também dezembro: o gráfico é do ano, a comparação é com o mês anterior.
  */
 export async function dadosFaturamento(empresaId: string, agora = new Date()) {
-  const ano = hojeBR(agora).slice(0, 4);
+  const hoje = hojeBR(agora), ano = hoje.slice(0, 4);
+  const comparacao = mesContraAnterior(hoje);
+  const de = comparacao.anterior.de < `${ano}-01-01` ? comparacao.anterior.de : `${ano}-01-01`;
+  const vendas = (await valoresDasVendas(empresaId, { de, ate: `${ano}-12-31` }, agora)).map((v) => ({ dia: v.dia, centavos: Math.round(v.valor * 100) }));
+  const somar = (p: { de: string; ate: string }) => vendas.reduce((t, v) => (v.dia >= p.de && v.dia <= p.ate ? t + v.centavos : t), 0) / 100;
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-  const valores = await Promise.all(meses.map((mes) => vendasNoPeriodo(empresaId, lerPeriodo({ mes }, agora))));
-  return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
+  return {
+    ano: Number(ano), mesAtual: hoje.slice(0, 7),
+    meses: meses.map((mes) => ({ mes, valor: somar({ de: `${mes}-01`, ate: `${mes}-31` }) })),
+    atual: { ...comparacao.atual, valor: somar(comparacao.atual) },
+    anterior: { ...comparacao.anterior, valor: somar(comparacao.anterior) },
+  };
 }
 
 /* ───────── Equipe hoje ───────── */
 
+/** Quando a visita começou: a hora, se foi hoje; o dia (31/12), se vem de antes. A mesma regra do "desde" da Operação do dia e da Agenda. */
+const inicioCurto = (inicio: Date, agora: Date) =>
+  chaveDiaBR(inicio) === chaveDiaBR(agora) ? horaBR(inicio) : chaveDiaBR(inicio).split("-").slice(1).reverse().join("/");
+
 /**
  * Os técnicos com atividade hoje (a regra do dia da Agenda, lib/dashboard/dados › dadosOsDoDia) e, de cada um, a
  * atividade ATUAL: a que está em andamento; sem ela, a próxima ainda não concluída (null = o dia dele acabou).
+ * `presenca` (quem vê Conversas): há quanto tempo o app dele está calado, com visita em andamento ou com a hora já passada.
  */
-export async function dadosEquipe(empresaId: string, agora = new Date(), eo: EscopoOs = {}) {
-  const dia = await dadosOsDoDia(empresaId, agora, eo);
+export async function dadosEquipe(empresaId: string, agora = new Date(), eo: EscopoOs = {}, presenca = false) {
+  const [dia, pessoas] = await Promise.all([dadosOsDoDia(empresaId, agora, eo, Infinity), presenca ? pessoasDaEmpresa(empresaId) : []]);
+  const contatos = new Map(pessoas.map((p) => [p.tecnicoId, p.contatoEm]));
   const pendentes = dia.total ? await prisma.atividadeOs.findMany({
     where: {
       empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
@@ -207,22 +260,24 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
     const ja = atual.get(chave);
     if (!ja || (a.status === "EM_ANDAMENTO" && ja.status !== "EM_ANDAMENTO")) atual.set(chave, a);
   }
-  return {
-    outros: dia.outros,
-    linhas: dia.linhas.map((l) => {
-      const a = atual.get(l.chave);
-      return {
-        chave: l.chave, nome: l.nome, equipe: l.equipe ? rotuloEquipe(l.equipe) : null,
-        concluidas: l.concluidas, total: l.total, aoVivoDesde: l.aoVivoDesde,
-        atual: a ? {
-          osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
-          emAndamento: a.status === "EM_ANDAMENTO",
-          // a hora marcada (ou a do início, quando já começou); a visita "sem horário" fica sem hora
-          hora: a.status === "EM_ANDAMENTO" && a.iniciadaEm ? horaBR(a.iniciadaEm) : a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada),
-        } : null,
-      };
-    }),
-  };
+  const todas = dia.linhas.map((l) => {
+    const a = atual.get(l.chave);
+    return {
+      chave: l.chave, nome: l.nome, equipe: l.equipe ? rotuloEquipe(l.equipe) : null,
+      concluidas: l.concluidas, total: l.total, aoVivoDesde: l.aoVivoDesde,
+      semSinal: a && (a.status === "EM_ANDAMENTO" || (!a.semHorario && a.dataAgendada && a.dataAgendada < agora)) ? semSinalHa(contatos.get(l.chave), agora) : null,
+      atual: a ? {
+        osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
+        emAndamento: a.status === "EM_ANDAMENTO",
+        // a hora marcada (ou a do início, quando já começou; de outro dia, o dia: "desde 31/12"); a visita "sem horário" fica sem hora
+        hora: a.status === "EM_ANDAMENTO" && a.iniciadaEm ? inicioCurto(a.iniciadaEm, agora) : a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada),
+      } : null,
+    };
+  });
+  // Quem está sem sinal vem primeiro e nunca fica no "+ N": com 14 na rua, o corte esconderia justamente o que é urgente
+  const calados = todas.filter((l) => l.semSinal);
+  const linhas = [...calados, ...todas.filter((l) => !l.semSinal)].slice(0, Math.max(MAX_EQUIPE, calados.length));
+  return { linhas, outros: todas.length - linhas.length };
 }
 
 /* ───────── Vence nos próximos dias ───────── */
@@ -259,9 +314,9 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
     ver.has("equipamentos") ? prazosAvisoDaEmpresa(empresaId).then((p) => prisma.equipamento.findMany({
       where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) } },
       orderBy: { garantiaAte: "asc" },
-      select: { id: true, nome: true, marca: true, modelo: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
+      select: { id: true, nome: true, tipo: true, tipoEquipamento: { select: { nome: true } }, marca: true, modelo: true, capacidade: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
     })).then((xs) => xs.map((e): ItemVencimento => ({
-      fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || [e.marca, e.modelo].filter(Boolean).join(" ")}`,
+      fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || fabricanteModelo(e) || nomeDoEquipamento(e)}`,
       detalhe: nomeCliente(e.unidade?.cliente), href: `/equipamentos/${e.id}`,
     }))) : [],
     ver.has("veiculos") ? Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]).then(async ([dias, quitados]) => {
@@ -305,6 +360,7 @@ export type DadosBloco = {
   faturamento: Awaited<ReturnType<typeof dadosFaturamento>>;
   equipe: Awaited<ReturnType<typeof dadosEquipe>>;
   vencimentos: Awaited<ReturnType<typeof dadosVencimentos>>;
+  inadimplentes: Awaited<ReturnType<typeof dadosInadimplentes>>;
 };
 
 export interface ContextoUsuario {
@@ -316,6 +372,8 @@ export interface ContextoUsuario {
   fontesVencimento?: ReadonlySet<FonteVencimento>;
   /** O dia de "Operação do dia" (AAAA-MM-DD; sem ele, hoje) */
   dia?: string;
+  /** Quem atende o WhatsApp, com o módulo ligado: as conversas em que o cliente espera resposta */
+  atendimento?: PapelAtendimento | null;
 }
 
 /** Carrega só as seções pedidas; uma seção que falha não derruba o painel. */
@@ -325,12 +383,13 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
   const fontes = ctx.fontesVencimento ?? new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m)));
   const carregadores: { [K in BlocoId]: () => Promise<DadosBloco[K]> } = {
     "receber-pagar": () => dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora),
-    atencao: () => dadosAtencao(empresaId, ctx.quem, agora),
+    atencao: () => dadosAtencao(empresaId, ctx.quem, agora, ctx.atendimento),
     operacao: () => dadosOperacao(empresaId, ctx.quem, ctx.dia ?? hojeBR(agora), agora),
     saldo: () => dadosSaldo(empresaId, agora),
     fluxo: () => dadosFluxo(empresaId, agora),
     faturamento: () => dadosFaturamento(empresaId, agora),
-    equipe: () => dadosEquipe(empresaId, agora, eo),
+    inadimplentes: () => dadosInadimplentes(empresaId, agora),
+    equipe: () => dadosEquipe(empresaId, agora, eo, podeVer("conversas")),
     vencimentos: () => dadosVencimentos(empresaId, fontes, agora),
   };
   const resultados = await Promise.allSettled(ids.map((id) => carregadores[id]()));

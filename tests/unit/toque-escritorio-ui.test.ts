@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * O dia do dono pelo celular, parte 1: o toque de 44 px das peças comuns vale só no escritório e só abaixo de lg, o sino
+ * O dia do dono pelo celular, parte 1: o toque de 44 px das peças comuns vale só no escritório, abaixo de lg e no tablet deitado, o sino
  * abre nas Pendências quando não há notificação nova, o botão Solicitações fica abaixo do painel do sino e a Conta por
  * foto está no ⊕ do topo.
  */
@@ -88,6 +88,12 @@ describe("Conta por foto no ⊕ do topo", () => {
     expect(lerEGuardar).toHaveBeenCalledWith(foto, true);
     expect(push).toHaveBeenCalledWith("/financeiro/contas-pagar/nova?documento=abc");
   });
+  it("24/12: OS urgente, só no celular e logo depois de Ordem de serviço, abre a nova OS com a prioridade", async () => {
+    await topo([]);
+    const item = document.querySelector<HTMLAnchorElement>("[data-item=novo-os-urgente]")!;
+    expect([item.getAttribute("href"), item.className.includes("lg:hidden")]).toEqual(["/ordens/nova?prioridade=URGENTE", true]);
+    expect(item.previousElementSibling?.getAttribute("data-item")).toBe("novo-os");
+  });
   it("sem o módulo de leitura, não aparece", async () => {
     await topo(["frivoIa"]);
     expect(document.querySelector("[data-item=novo-conta-por-foto]")).toBeNull();
@@ -98,11 +104,22 @@ describe("Conta por foto no ⊕ do topo", () => {
 describe("toque de 44 px só no escritório", () => {
   const css = readFileSync("app/globals.css", "utf8");
   const bloco = css.slice(css.indexOf("Toque de 44 px nas telas do escritório"), css.indexOf("/* Configurações: a opção achada na busca"));
-  it("as regras ficam abaixo de lg e presas à casca do escritório", () => {
+  it("as regras valem abaixo de lg e ficam presas à casca do escritório", () => {
     expect(bloco).toContain("@media (max-width: 1023.98px)");
     const seletores = bloco.split("\n").map((l) => l.trim()).filter((l) => /^[:[.]/.test(l));
     expect(seletores.length).toBeGreaterThan(5);
-    for (const s of seletores) expect(s, s).toMatch(/^(:root:has\(\[data-escritorio\]\)|\[data-menu-celular\])/);
+    for (const s of seletores) expect(s, s).toMatch(/^(:root:has\(\[data-escritorio\]\)|:is\(\[data-menu-celular\], \[data-menu-lateral\]\))/);
+  });
+  it("tablet deitado (toque sem mouse, de 1024 para cima): as mesmas regras, e nenhuma vale com mouse", () => {
+    const medias = [...bloco.matchAll(/@media ([^{]+) \{/g)].map((m) => m[1]);
+    expect(medias).toContain("(max-width: 1023.98px), (pointer: coarse)");
+    for (const m of medias.slice(0, 3)) expect(m).toBe("(max-width: 1023.98px), (pointer: coarse)");
+    // as setas do período crescem 8 px, e o meio cede 8 px: a barra não quebra em duas linhas
+    expect(bloco).toContain("[data-periodo-menu] { min-width: 12.5rem; }");
+    expect(bloco).toContain("div.h-9.overflow-hidden:has(> :is(button, a, select))) { height: 46px; }");
+    // o botão pequeno da lista ganha área invisível, e não altura: a linha fica como está
+    expect(bloco).toMatch(/:is\(\.h-7, [^{]*::before \{\s+content: "";\s+position: absolute;/);
+    expect(bloco).not.toMatch(/^.*\b(tr|td)\b[^{\n]*\{[^}]*height/m);
   });
   it("só a casca do escritório tem a marca", () => {
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toContain("data-escritorio");

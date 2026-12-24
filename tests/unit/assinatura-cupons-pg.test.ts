@@ -15,6 +15,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { MSG_CORREIO_SEM_RESPOSTA } from "@/lib/email-provedor";
 
 /** O "R$ " do toLocaleString vem com espaço não separável. */
 const nb = (t: string) => t.replace(/R\$ /g, "R$\u00a0");
@@ -170,8 +171,10 @@ describe.skipIf(!URL_PG)("cupons da assinatura (PostgreSQL real)", () => {
     const enviar = vi.fn(async (_e: string, para: string, assunto: string) => { enviados.push(`${para}|${assunto}`); return { ok: true }; });
     quando("2027-03-02T15:00:00Z"); // 8 dias antes: nada ainda
     expect(await fim.avisarFimDoDesconto(new Date(), enviar)).toEqual({ descontosAvisados: 0, descontosEncerrados: 0, falhasDesconto: 0 });
-    quando("2027-03-03T15:00:00Z"); // 7 dias antes
-    expect(await fim.avisarFimDoDesconto(new Date(), enviar)).toEqual({ descontosAvisados: 1, descontosEncerrados: 1, falhasDesconto: 0 });
+    quando("2027-03-03T15:00:00Z"); // 7 dias antes, com o correio fora do ar: o preço volta ao cheio e o aviso fica para o dia seguinte
+    expect(await fim.avisarFimDoDesconto(new Date(), async () => ({ ok: false, erro: MSG_CORREIO_SEM_RESPOSTA }))).toEqual({ descontosAvisados: 0, descontosEncerrados: 1, falhasDesconto: 0 });
+    quando("2027-03-04T15:00:00Z");
+    expect(await fim.avisarFimDoDesconto(new Date(), enviar)).toEqual({ descontosAvisados: 1, descontosEncerrados: 0, falhasDesconto: 0 });
     expect(await fim.avisarFimDoDesconto(new Date(), enviar)).toEqual({ descontosAvisados: 0, descontosEncerrados: 0, falhasDesconto: 0 });
     expect(enviados).toEqual(["ana@b.exemplo|Frivo: o desconto do cupom VINTE termina em 09/03/2027"]);
     a = await assinatura("eB");

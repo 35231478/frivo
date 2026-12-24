@@ -8,6 +8,7 @@ import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { checklistPreenchidoSchema } from "@/lib/validations";
+import { hodometrosAConferir } from "@/lib/veiculos/hodometro-server";
 import { itemGeraAlerta, PAGINA_CHECKLISTS, primeiroObrigatorioFaltando, statusPelosAlertas } from "@/lib/veiculos/checklist";
 
 const MSG_VEICULO_INATIVO = "Veículo inativo não recebe checklist. Reative o veículo antes.";
@@ -56,10 +57,11 @@ export async function GET(req: NextRequest) {
   }), prisma.checklistPreenchido.count({ where })]);
   // A lista só precisa saber quantos itens e quantos em alerta, sem as fotos (base64) do banco (modelo novo com a
   // cópia feita; senão, as linhas de hoje)
-  const itensDe = await itensDosChecklistsVeiculo(empresaId, checklists.map((c) => c.id), { semFoto: true });
+  const ids = checklists.map((c) => c.id);
+  const [itensDe, conferir] = await Promise.all([itensDosChecklistsVeiculo(empresaId, ids, { semFoto: true }), hodometrosAConferir(empresaId, ids)]);
 
   return NextResponse.json(
-    checklists.map((c) => { const itens = itensDe.get(c.id) ?? []; return { ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length }; }),
+    checklists.map((c) => { const itens = itensDe.get(c.id) ?? []; return { ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length, conferirKm: conferir.has(c.id) }; }),
     { headers: { "X-Total-Count": String(total) } },
   );
 }

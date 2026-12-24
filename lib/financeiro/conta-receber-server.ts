@@ -27,6 +27,7 @@ import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-ser
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { contaDeFatura } from "@/lib/financeiro-status";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -244,7 +245,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     recorrenciaNumero: conta.recorrenciaNumero, recorrenciaTotal: conta.recorrencia?.ocorrencias ?? null,
     // Contrato: a cobrança da competência "7/12" (sem fim, "7")
     ...serieDoContrato(conta),
-    lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor) } : null,
+    lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor), medicaoId: lanc.medicaoId } : null,
     parcelas: parcelas.map((x) => ({
       id: x.id, numero: x.numero, valor: num(x.valor), status: x.status, dataVencimento: x.dataVencimento,
       parcelaNumero: x.parcelaNumero, parcelaTotal: x.parcelaTotal, boletoStatus: x.boletoStatus,
@@ -316,10 +317,12 @@ export interface ContaResumo {
   valorRecebido: number; parcelaNumero: number | null; parcelaTotal: number | null;
   /** Contratos PR3: a competência (do contrato) e o rótulo "Parcela X de N" (derivado, só nas cobranças do contrato) */
   refAno?: number | null; refMes?: number | null; rotulo?: string | null;
+  /** Vem de uma fatura (contaDeFatura) */
+  faturada?: boolean;
 }
 
-const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true, refAno: true, refMes: true } as const;
-type LinhaResumo = { id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null; refAno: number | null; refMes: number | null };
+const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true, refAno: true, refMes: true, medicaoId: true, lancamento: { select: { medicaoId: true } } } as const;
+type LinhaResumo = { medicaoId: string | null; lancamento: { medicaoId: string | null } | null; id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null; refAno: number | null; refMes: number | null };
 
 /** A conta parcelada (o lançamento) aparece pelas parcelas dela — são elas as cobranças */
 async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
@@ -331,7 +334,7 @@ async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
   return linhas.map((x) => ({
     id: x.id, numero: x.numero, valor: Number(x.valor), status: x.status, dataVencimento: x.dataVencimento,
     valorRecebido: Number(x.valorRecebido), parcelaNumero: x.parcelaNumero, parcelaTotal: x.parcelaTotal,
-    refAno: x.refAno, refMes: x.refMes,
+    refAno: x.refAno, refMes: x.refMes, faturada: contaDeFatura(x),
   }));
 }
 

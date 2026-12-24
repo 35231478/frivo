@@ -1,3 +1,4 @@
+import { juntarConfig, lerEnvio } from "@/lib/ao-mesmo-tempo/config";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -9,6 +10,7 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoRepetido, mensagemContatoRepetido, type DadosContato } from "@/lib/clientes/contato-repetido";
 import { cabeMaisUm } from "@/lib/portal/limite-acessos";
 import { limiteDoCliente, outroAdministrador } from "@/lib/portal/limite-acessos-server";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 
 /**
  * Caçada do portal P4-2: por que o contato com acesso ao portal volta SEM o acesso ao ser reativado. Inativo, ele não
@@ -45,6 +47,8 @@ async function repeteOutro(clienteId: string, empresaId: string, contatoId: stri
   return r ? erroNoCampo(r.campo === "e-mail" ? "email" : "telefone", mensagemContatoRepetido(r), 409) : null;
 }
 
+const ROTULOS = { nome: "Nome", cargo: "Cargo", tipo: "Tipo", telefone: "Telefone", whatsapp: "WhatsApp", email: "E-mail" };
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
@@ -70,19 +74,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(contatoSeguro(atualizado));
   }
 
-  const parsed = contatoClienteSchema.safeParse(body);
+  const envio = lerEnvio(body);
+  const parsed = contatoClienteSchema.safeParse(envio.corpo);
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
-  const erroPortal = await emailDoPortalRecusado(existente, parsed.data.email);
+  // 41ª volta: duas pessoas no mesmo contato: o que esta não mexeu fica como está gravado
+  const { dados, mudou } = juntarConfig({ envio, lido: parsed.data, antesLido: contatoClienteSchema.safeParse(envio.antes).data, gravado: { ...existente, senha: undefined }, rotulos: ROTULOS });
+  if (mudou) return NextResponse.json(mudou, { status: 409 });
+
+  const erroPortal = await emailDoPortalRecusado(existente, dados.email);
   if (erroPortal) return erroPortal;
-  const repetido = await repeteOutro(id, empresaId, contatoId, parsed.data);
+  const repetido = await repeteOutro(id, empresaId, contatoId, dados);
   if (repetido) return repetido;
 
   const atualizado = await prisma.contatoCliente.update({
     where: { id: contatoId },
-    data: parsed.data,
+    data: dados,
   });
 
   return NextResponse.json(contatoSeguro(atualizado));
@@ -113,6 +122,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       // Sem caber, o acesso sai como no "Revogar" (a senha e a troca pendente); o contato volta às listas
       data: motivo ? { ativo: true, senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } : { ativo: true },
     });
+    // O contato volta com o acesso que tinha; sem vaga, o acesso já estava fora desde a inativação
+    if (!existente.ativo && existente.senha && !motivo) await registrarNoAcesso({ empresaId, clienteId: id, contato: existente }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "REATIVOU", detalhe: "Contato reativado" }]);
     return NextResponse.json({ ...contatoSeguro(reativado), ...(motivo ? { aviso: avisoReativadoSemAcesso(motivo) } : {}) });
   }
   const parsed = contatoContextoSchema.safeParse(body);
@@ -143,5 +154,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { ativo: false } });
+  if (existente.ativo && existente.senha) await registrarNoAcesso({ empresaId, clienteId: id, contato: existente }, { usuarioId: session.user!.id, nome: session.user!.name }, [{ acao: "INATIVOU", detalhe: "Contato inativado" }]);
   return NextResponse.json({ ok: true });
 }

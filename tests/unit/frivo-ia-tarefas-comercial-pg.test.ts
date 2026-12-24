@@ -289,7 +289,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
 
   it("55: renovar o contrato por mais um ano", async () => {
     const p = await preparar("55", "preparar_renovacao", (f) => ({ cliente: trecho(f, /(bom pres?[sc]o|bom preco)/), meses: 12 }), "Renovar contrato");
-    expect(p.linhas).toEqual(["Contrato: CT-003, Bom Preço", "Fim atual: 10/01/2027", "Novo fim: 10/01/2028 (12 meses)"]);
+    expect(p.linhas).toEqual(["Contrato: CT-003, Bom Preço", "Fim da vigência: 10/01/2028 (antes: 10/01/2027)", "Prazo: mais 12 meses"]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto, r.href]).toEqual([200, "Contrato CT-003 renovado até 10/01/2028.", "/contratos/k3"]);
     const k = await prisma.contrato.findUnique({ where: { id: "k3" } });

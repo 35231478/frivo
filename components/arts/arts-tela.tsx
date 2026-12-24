@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -34,12 +35,12 @@ const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dad
  */
 /** As colunas da lista (componente único: esconder, arrastar, largura e "Restaurar padrão", salvo por usuário) */
 const COLUNAS_ARTS: ColunaPro[] = [
-  { id: "numero", titulo: "ART", obrigatoria: true, largura: 185, minimo: 150, classe: "whitespace-nowrap" },
+  { id: "numero", titulo: "ART", obrigatoria: true, largura: 185, minimo: 139, classe: "whitespace-nowrap" },
   { id: "cliente", titulo: "Cliente", minimo: 160 },
   { id: "tipo", titulo: "Tipo", largura: 105 },
   { id: "rt", titulo: "Responsável técnico", largura: 165 },
-  { id: "prazo", titulo: "Prazo", largura: 115, classe: "whitespace-nowrap" },
-  { id: "situacao", titulo: "Situação", largura: 140, classe: "whitespace-nowrap" },
+  { id: "prazo", titulo: "Prazo", largura: 115, minimo: 103, classe: "whitespace-nowrap" },
+  { id: "situacao", titulo: "Situação", largura: 140, minimo: 118, classe: "whitespace-nowrap" },
 ];
 
 export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: {
@@ -58,6 +59,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   const [config, setConfig] = useState<{ renovacaoAuto: boolean; avisoDias: string; lembreteDias: string; emailEscritorio: string } | null>(null);
   const [erroConfig, setErroConfig] = useState("");
   const [erroLista, setErroLista] = useState<string | null>(null);
+  const [configAberta, setConfigAberta] = useState<Record<string, unknown> | null>(null);
 
   const carregar = useCallback(async () => {
     const q = new URLSearchParams();
@@ -86,9 +88,10 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
     const c = r?.ok ? await r.json() : null;
     if (!c) { toast("Não foi possível abrir a configuração. Tente de novo.", "erro"); return; }
     setConfig({ renovacaoAuto: c.renovacaoAuto, avisoDias: String(c.avisoDias), lembreteDias: String(c.lembreteDias), emailEscritorio: c.emailEscritorio ?? "" });
+    setConfigAberta(c);
   }
   async function salvarConfig() {
-    const r = await fetch("/api/arts/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(config) }).catch(() => null);
+    const r = await gravarConferindoMudanca("/api/arts/config", { ...config, antes: configAberta }).catch(() => null);
     if (!r?.ok) { setErroConfig((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setConfig(null); toast("Renovação da ART salva."); await carregar();
   }

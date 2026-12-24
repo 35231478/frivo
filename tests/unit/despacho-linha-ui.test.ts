@@ -65,6 +65,6 @@ describe("O resto da tela", () => {
   it("feriado no topo e atualização automática ligada", async () => {
     await montar({ feriado: "Tiradentes" });
     expect(caixa.querySelector("[data-feriado]")!.textContent).toBe("Feriado: Tiradentes");
-    expect([...caixa.querySelectorAll("label")].find((l) => l.textContent!.includes("Atualizar periodicamente"))!.querySelector("input")!.checked).toBe(true);
+    expect([...caixa.querySelectorAll("label")].find((l) => l.textContent!.includes("Atualizar periodicamente"))!.querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("true");
   });
 });

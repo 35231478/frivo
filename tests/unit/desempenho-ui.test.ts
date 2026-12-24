@@ -600,7 +600,7 @@ describe("Configuração do Desempenho", () => {
     await clicar('[data-tipo-corretiva="Preventiva"]');
     await clicar('[data-tipo-corretiva="Manutenção Corretiva"]');
     await clicar("[data-salvar-ajustes]");
-    expect(enviados("PUT")).toEqual([{ url: "/api/desempenho/configuracao", metodo: "PUT", corpo: { retornoDias: 45, tiposRetorno: ["to2"] } }]);
+    expect(enviados("PUT")).toEqual([{ url: "/api/desempenho/configuracao", metodo: "PUT", corpo: { retornoDias: 45, tiposRetorno: ["to2"], antes: { retornoDias: 30, tiposRetorno: ["to1"] } } }]);
     expect(avisos.toasts.at(-1)).toBe("Ajustes salvos.");
   });
 

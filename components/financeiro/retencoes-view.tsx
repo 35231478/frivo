@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Filter, Percent, Receipt, Tag, Wallet } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Filter } from "lucide-react";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
   BASE_RETENCOES, COLUNAS_IMPOSTO, MESES_RETENCOES, SITUACOES_RETENCAO, URL_RETENCOES, brutoDoItem, descontoDoItem, hrefExportarRetencoes, liquidoDoItem,
   rotuloLancamento, rotuloNotaDoItem, situacaoDoItem, valorDoImposto, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
-import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { CabecalhoRelatorio, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { pilulasEmUso, useMaisFiltrosCelular } from "@/components/relatorios/mais-filtros-celular";
+import { CabecalhoRelatorio, useNavegarRelatorio, CartaoResumo } from "@/components/relatorios/cabecalho-relatorio";
 import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
 import type { Base } from "@/lib/relatorios/fontes";
 import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
@@ -44,10 +44,12 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
   const filtrar = () => navegar({ ano: String(rascunho.ano), mes: rascunho.mes ? String(rascunho.mes) : null, situacao: rascunho.situacao || null, cliente: rascunho.cliente || null });
   const notas = r.totais.faturas;
 
+  const mais = useMaisFiltrosCelular(Number(!!r.filtro.situacao) + Number(!!r.filtro.cliente) + Number(base !== BASE_RETENCOES) + pilulasEmUso(filtros));
   return (
     <div className="space-y-3" data-relatorio-retencoes>
       <CabecalhoRelatorio id="retencoes" titulo="Retenções na fonte" ajuda={AJUDA}
-        sub="Uma linha por nota, com cada imposto que o cliente reteve." />
+        sub="Uma linha por nota, com cada imposto que o cliente reteve."
+        acoes={<ExportarRelatorio href={(formato) => hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente, ...escolhas }, formato)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-retencoes>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
@@ -63,6 +65,8 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
             {MESES_RETENCOES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </label>
+        {mais.botao}
+        <div {...mais.campos}>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Situação da nota fiscal
           <select value={rascunho.situacao} onChange={(e) => setRascunho((x) => ({ ...x, situacao: e.target.value }))} className={cn(campo, "min-w-40")} data-filtro-situacao>
@@ -78,22 +82,22 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
           </select>
         </label>
         <FiltrarPeriodoPor base={base} padrao={BASE_RETENCOES} navegar={navegar} />
+        </div>
         <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio>
           <Filter className="w-4 h-4" /> Filtrar relatório
         </Button>
         <AtualizarRelatorio />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(formato) => hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente, ...escolhas }, formato)} /></div>
       </div>
 
-      <FaixaPilulas filtros={filtros} navegar={navegar} />
+      {filtros.length > 0 && <div {...mais.pilulas}><FaixaPilulas filtros={filtros} navegar={navegar} /></div>}
 
-      {/* Cartões compactos: o que a lista abaixo soma */}
-      <GradeCards colunas={4}>
-        <CardResumo id="bruto" rotulo="Valor bruto" icone={Receipt} cor="text-ink-muted" v={r.somas.bruto} legenda={`${notas} ${notas === 1 ? "nota" : "notas"} em ${periodo}`} />
-        <CardResumo id="desconto" rotulo="Desconto" icone={Tag} cor="text-ink-muted" v={r.somas.desconto} legenda="Nos serviços" />
-        <CardResumo id="retido" rotulo="Total de impostos retidos" icone={Percent} cor="text-atrasado-texto" v={r.totais.total} legenda="Retido pelos clientes" />
-        <CardResumo id="liquido" rotulo="Valor líquido" icone={Wallet} cor="text-ok-texto" v={r.somas.liquido} legenda="O que os clientes pagam" />
-      </GradeCards>
+      {/* O que a lista abaixo soma */}
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-retencoes>
+        <CartaoResumo rotulo="Valor bruto" valor={formatarMoeda(r.somas.bruto)} sub={`${notas} ${notas === 1 ? "nota" : "notas"} em ${periodo}`} data-card="bruto" />
+        <CartaoResumo rotulo="Desconto" valor={formatarMoeda(r.somas.desconto)} sub="Nos serviços" data-card="desconto" />
+        <CartaoResumo rotulo="Total de impostos retidos" valor={formatarMoeda(r.totais.total)} sub="Retido pelos clientes" data-card="retido" />
+        <CartaoResumo rotulo="Valor líquido" valor={formatarMoeda(r.somas.liquido)} sub="O que os clientes pagam" forte data-card="liquido" />
+      </div>
 
       <section className="card overflow-hidden" data-secao-retencoes="notas">
         {r.itens.length === 0 ? <SemResultado periodo frase={`Nenhuma nota com retenção em ${periodo}.`} data-sem-retencoes /> : (

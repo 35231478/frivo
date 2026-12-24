@@ -24,10 +24,12 @@ import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
+import { AVISO_REVISAO_KM } from "@/lib/veiculos/revisao-aviso";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export type VeiculoLinha = {
   id: string;
@@ -38,7 +40,7 @@ export type VeiculoLinha = {
   foto: string | null;
   responsavel: string | null; equipe: { nome: string; cor: string } | null;
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
-  revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } | null;
+  revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null; faltam: number | null } | null;
   checklistHoje: string | null;
 };
 
@@ -98,8 +100,8 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
     { id: "inativos", rotulo: "Inativos", valor: resumo.inativos, icone: Ban, cor: "text-ink-muted", ativo: f.status === "inativo", onClick: () => navegar({ status: f.status === "inativo" ? null : "inativo", inativos: null, aviso: null }) },
     { id: "doc_vencido", rotulo: "Documento vencido", valor: resumo.docVencido, icone: FileX, cor: "text-atrasado", ativo: f.aviso === "doc_vencido" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencido") },
     { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencendo") },
-    { id: "revisao_vencida", rotulo: "Revisão vencida", valor: resumo.revisaoVencida, icone: Wrench, cor: "text-atrasado", ativo: f.aviso === "revisao_vencida", onClick: () => alternarAviso("revisao_vencida") },
-    { id: "revisao_proxima", rotulo: `Revisão em ${resumo.diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias`, valor: resumo.revisaoProxima, icone: Wrench, cor: "text-atencao-texto", ativo: f.aviso === "revisao_proxima", onClick: () => alternarAviso("revisao_proxima") },
+    { id: "revisao_vencida", rotulo: "Revisão vencida", valor: resumo.revisaoVencida, icone: Wrench, cor: "text-atrasado", ativo: f.aviso === "revisao_vencida" || f.aviso === "revisao", onClick: () => alternarAviso("revisao_vencida") },
+    { id: "revisao_proxima", rotulo: "Revisão próxima", valor: resumo.revisaoProxima, icone: Wrench, cor: "text-atencao-texto", ativo: f.aviso === "revisao_proxima" || f.aviso === "revisao", onClick: () => alternarAviso("revisao_proxima") },
     ...(resumo.semChecklist != null ? [{ id: "sem_checklist", rotulo: "Sem checklist", valor: resumo.semChecklist, icone: ClipboardX, cor: "text-ink-muted", ativo: f.aviso === "sem_checklist", onClick: () => alternarAviso("sem_checklist") }] : []),
   ];
   const contadoresUi = <ContadoresLista contadores={contadores} />;
@@ -189,16 +191,18 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
   f: FiltrosVeiculos; tipos: Opcao[]; navegar: (m: Record<string, string | null>) => void; diasAviso?: number; usaChecklist: boolean;
 }): FiltroDef[] {
   const largo = "w-full max-w-none";
+  const dias = diasAviso ?? VEICULO_AVISO_DIAS_PADRAO, km = AVISO_REVISAO_KM.toLocaleString("pt-BR");
   const avisos: { value: Exclude<FiltrosVeiculos["aviso"], "">; label: string }[] = [
     { value: "doc_vencido", label: "Documento vencido" }, { value: "doc_vencendo", label: "Documento vencendo" },
     { value: "documentos", label: "Documento vencido ou vencendo" },
-    { value: "revisao_vencida", label: "Revisão vencida" }, { value: "revisao_proxima", label: `Revisão em ${diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias` },
+    { value: "revisao_vencida", label: "Revisão vencida" }, { value: "revisao_proxima", label: `Revisão em até ${dias} dias ou ${km} km` },
+    { value: "revisao", label: "Revisão vencida ou próxima" },
     ...(usaChecklist || f.aviso === "sem_checklist" ? [{ value: "sem_checklist" as const, label: "Sem checklist" }] : []),
   ];
   return [
     {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
-      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => etiquetaDeOpcao("Status", f.status, ROTULO_STATUS),
       render: () => (
         <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Disponíveis e em manutenção" className={largo}
           opcoes={[{ value: "disponivel", label: "Disponíveis" }, { value: "manutencao", label: "Em manutenção" }, { value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
@@ -206,12 +210,12 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
-      etiqueta: () => `Tipo: ${f.tipos.map((t) => tipos.find((o) => o.value === t)?.label ?? t).join(", ")}`,
+      etiqueta: () => etiquetaDeOpcao("Tipo", f.tipos.join(","), tipos),
       render: () => <CaixasEscolhas rotulo="Tipo" opcoes={tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} />,
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)
-      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => etiquetaDeOpcao("Avisos", f.aviso, avisos),
       render: () => (
         <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
       ),

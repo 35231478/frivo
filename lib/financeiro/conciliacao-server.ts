@@ -14,6 +14,7 @@
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
 import { semAcento } from "@/lib/listagem";
+import { cicloDaFatura, diasDoCartao, faturaDoLancamento, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
 import { lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
@@ -222,6 +223,16 @@ export async function candidatosDaConta(
   const daConta = busca ? (busca.conta ? { contaBancariaId: busca.conta } : {}) : { contaBancariaId: contaId };
   const abertaDaConta = busca ? daConta : { OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }] };
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
+  // Cartão: a compra vence (ou é paga) com a fatura, depois do dia dela; a faixa vai até o vencimento da última fatura
+  const cartao = busca ? null : diasDoCartao(await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { tipo: true, diaFechamento: true, diaVencimento: true } }));
+  const faturas = cartao && { contaBancariaId: contaId, dataVencimento: { gte: faixa.gte, lt: diaGravado(somarDias(vencimentoNoCartao(ate, cartao), 2)) } };
+  const compraNoCartao = (c: { dataVencimento: Date | null; dataCompetencia: Date | null }, baixa: Date | null): Pick<CandidatoFrivo, "compra" | "ciclo"> => {
+    const f = cartao && faturaDoLancamento({ vencimento: diaOuNada(c.dataVencimento), competencia: diaOuNada(c.dataCompetencia), baixa: diaOuNada(baixa) }, cartao);
+    if (!f) return {};
+    const ciclo = cicloDaFatura(f.mes, cartao), dentro = f.dia >= ciclo.inicio && f.dia <= ciclo.fim;
+    return { ...(dentro && { compra: f.dia }), ciclo: { de: ciclo.inicio, ate: ciclo.fim } };
+  };
+  const noCiclo = (x: Pick<CandidatoFrivo, "ciclo">) => !!x.ciclo && x.ciclo.de <= ate && x.ciclo.ate >= de;
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
   const inicio = linhasDesde ? await inicioDoSaldo(empresaId, contaId, db) : null;
   const corte = inicio && linhasDesde! >= inicio ? inicio : null;
@@ -241,10 +252,10 @@ export async function candidatosDaConta(
     }),
     db.pagamentoContaPagar.findMany({
       where: {
-        ...daConta, estornadoEm: null, dataPagamento: faixa,
+        ...daConta, estornadoEm: null, ...(faturas ? { OR: [{ dataPagamento: faixa }, { contaPagar: faturas }] } : { dataPagamento: faixa }),
         contaPagar: { empresaId, status: { not: "CANCELADO" } }, conciliacoes: { none: { desfeitaEm: null } },
       },
-      select: { id: true, valor: true, jurosMulta: true, desconto: true, dataPagamento: true, ...CONTA_DO_CANDIDATO, contaPagar: { select: { id: true, numero: true, descricao: true, dataVencimento: true, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA } } },
+      select: { id: true, valor: true, jurosMulta: true, desconto: true, dataPagamento: true, ...CONTA_DO_CANDIDATO, contaPagar: { select: { id: true, numero: true, descricao: true, dataVencimento: true, dataCompetencia: true, contaBancariaId: true, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA } } },
     }),
     db.transferenciaConta.findMany({
       where: {
@@ -263,10 +274,10 @@ export async function candidatosDaConta(
     }),
     db.contaPagar.findMany({
       where: {
-        empresaId, status: { in: [...STATUS_PAGAR_ABERTA] }, dataVencimento: faixa,
-        ...abertaDaConta,
+        empresaId, status: { in: [...STATUS_PAGAR_ABERTA] },
+        ...(faturas ? { AND: [abertaDaConta, { OR: [{ dataVencimento: faixa }, faturas] }] } : { dataVencimento: faixa, ...abertaDaConta }),
       },
-      select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA },
+      select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, dataCompetencia: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA },
     }),
   ]);
   // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
@@ -283,11 +294,13 @@ export async function candidatosDaConta(
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
-    if (!realizadoNoDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
+    const noCartao = c.contaBancariaId === contaId ? compraNoCartao(c, p.dataPagamento) : {};
+    if (!realizadoNoDia(p.dataPagamento) && !(noCiclo(noCartao) && (!corte || chaveDiaCivil(p.dataPagamento) >= corte))) continue;
+    if (!serve(valor)) continue;
     lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: p.contaBancariaId,
       contaNome: p.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(p.dataPagamento), categoria: c.categoriaFinanceira?.nome ?? null,
-      jurosMulta: Number(p.jurosMulta ?? 0), desconto: Number(p.desconto ?? 0), lancamentoId: c.id, ...semNome(c.id) });
+      jurosMulta: Number(p.jurosMulta ?? 0), desconto: Number(p.desconto ?? 0), lancamentoId: c.id, ...noCartao, ...semNome(c.id) });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
@@ -306,9 +319,10 @@ export async function candidatosDaConta(
   }
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));
-    if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
+    const noCartao = c.contaBancariaId === contaId ? compraNoCartao(c, null) : {};
+    if (!c.dataVencimento || !(noDia(c.dataVencimento) || noCiclo(noCartao)) || !valor || !serve(valor)) continue;
     lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId,
-      contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id, ...semNome(c.id) });
+      contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id, ...noCartao, ...semNome(c.id) });
   }
   return lista;
 }

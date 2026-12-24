@@ -10,7 +10,7 @@
  *  - configuração: permissão, modelo/colaborador de outra empresa, validações.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/checklist-diario-pg
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -500,14 +500,14 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
 
     it("grava a leitura e a foto, vira a quilometragem atual do veículo; o reenvio não duplica", async () => {
       TECNICO();
-      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000 });
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000, anteriorDia: null });
       const envio = feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" } });
       expect((await enviar(envio)).status).toBe(200);
       expect((await enviar(envio)).json.acao).toBe("repetido");
       expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" }]);
       expect(await kmDoVeiculo()).toBe(45230);
       const r = (await resumoPorteiro("e1", "t1"))!;
-      expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null }]);
+      expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null, anteriorDia: null }]);
       expect(JSON.stringify(r)).not.toContain("base64");
     });
 
@@ -517,14 +517,55 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect([await leituras(), await kmDoVeiculo()]).toEqual([[], 45000]);
     });
 
-    it("a leitura menor entra; a de um dia anterior, enviada depois, não volta a quilometragem atual", async () => {
+    it("a leitura menor que a do cadastro entra, e o cadastro espera a seguinte confirmar; a de um dia anterior, enviada depois, não muda nada", async () => {
       TECNICO();
       await enviar(feito({ hodometro: { km: 44000 } }));
-      expect(await kmDoVeiculo()).toBe(44000);
+      expect(await kmDoVeiculo()).toBe(45000);
       await enviar(feito({ dia: ontem, feitoEm: new Date(Date.now() - 24 * 3_600_000).toISOString(), hodometro: { km: 43900 } }));
       expect((await leituras()).map((l: any) => l.quilometragem)).toEqual([43900, 44000]);
-      expect(await kmDoVeiculo()).toBe(44000);
-      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 43900 });
+      expect(await kmDoVeiculo()).toBe(45000);
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 43900, anteriorDia: ontem });
+    });
+
+    it("mês da frota: o número errado de um dia não vira a quilometragem do veículo, fica para conferir e não entra nos rodados", async () => {
+      TECNICO();
+      const dia = (n: number) => new Date(Date.now() - n * 24 * 3_600_000);
+      const chave = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(dia(n));
+      const ler = (n: number, km: number) => enviar(feito({ dia: chave(n), feitoEm: dia(n).toISOString(), hodometro: { km } }));
+      await ler(5, 45100);
+      await ler(4, 4520); // faltou um dígito
+      expect(await kmDoVeiculo()).toBe(45100);
+      await ler(3, 45300);
+      expect(await kmDoVeiculo()).toBe(45300);
+      await ler(2, 454000); // sobrou um dígito
+      expect(await kmDoVeiculo()).toBe(45300);
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45300, anteriorDia: chave(3) });
+      await ler(1, 45500);
+      expect(await kmDoVeiculo()).toBe(45500);
+      const h = await import("@/lib/veiculos/hodometro-server");
+      expect((await h.hodometrosDoPeriodo("e1", { de: chave(5), ate: chave(0) }))!.rodados.get("v1")).toBe(400);
+      expect((await h.hodometrosDoPeriodo("e1", { de: chave(3), ate: chave(0) }))!.rodados.get("v1")).toBe(400); // a última de antes do período é a errada
+      GESTOR();
+      const { GET } = await import("@/app/api/checklists/route");
+      const lista = async () => (await (await GET(new NextRequest("http://localhost/api/checklists"))).json()) as { id: string; criadoEm: string; conferirKm: boolean }[];
+      const linhas = await lista();
+      expect(linhas.map((c) => c.conferirKm)).toEqual([false, true, false, true, false]);
+      // O escritório corrige: sai da conferência; o detalhe compara com a última leitura que serve
+      expect((await detalhe("GET", linhas[1].id)).json.hodometro.anterior).toEqual({ km: 45300, dia: chave(3) });
+      expect((await detalhe("PUT", linhas[1].id, { itens: [], quilometragem: 45400 })).status).toBe(200);
+      expect((await lista()).map((c) => c.conferirKm)).toEqual([false, false, false, true, false]);
+      expect(await kmDoVeiculo()).toBe(45500);
+    });
+
+    it("mês da frota: o escritório informa a quilometragem que o colaborador não informou", async () => {
+      TECNICO();
+      await enviar(feito());
+      const id = (await registros())[0].checklistId;
+      GESTOR();
+      expect((await detalhe("GET", id)).json.hodometro).toBeNull();
+      const r = await detalhe("PUT", id, { itens: [], quilometragem: 45120 });
+      expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45120, 45120]);
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45120, foto: null }]);
     });
 
     it("a correção do dia troca a mesma leitura, mantém a foto e fica na trilha; o escritório vê e corrige", async () => {
@@ -536,13 +577,71 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       const id = (await registros())[0].checklistId;
       GESTOR();
       const d = await detalhe("GET", id);
-      expect(d.json.hodometro).toEqual({ quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL", anterior: null });
+      expect(d.json.hodometro).toMatchObject({ quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL", anterior: null });
       expect(d.json.correcoes[0].detalhes).toContain("Quilometragem: 45.230 km → 45.320 km");
       const r = await detalhe("PUT", id, { itens: [], quilometragem: 45300 });
       expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45300, 45300]);
       expect((await detalhe("PUT", id, { itens: [], quilometragem: -1 })).status).toBe(400);
       GESTOR("e2");
       expect([(await detalhe("GET", id)).status, (await detalhe("PUT", id, { itens: [], quilometragem: 1 })).status, await kmDoVeiculo()]).toEqual([404, 404, 45300]);
+    });
+  });
+
+  describe("a troca de veículo no meio do dia", () => {
+    const padraoDeCarlos = (veiculoId: string) => prisma.tecnico.update({ where: { id: "t1" }, data: { veiculoId } });
+    const preenchidos = () => prisma.checklistPreenchido.findMany({ orderBy: [{ criadoEm: "asc" }, { veiculoId: "asc" }], select: { id: true, veiculoId: true } });
+    afterEach(async () => { await padraoDeCarlos("v1"); });
+
+    it("o checklist do segundo veículo entra, o do primeiro continua, e reenviar qualquer um não duplica", async () => {
+      TECNICO();
+      const manha = feito({ feitoEm: new Date(Date.now() - 60_000).toISOString(), hodometro: { km: 45230 } });
+      expect((await enviar(manha)).json.acao).toBe("criar");
+      await padraoDeCarlos("v3");
+      const r = (await resumoPorteiro("e1", "t1"))!;
+      expect(r).toMatchObject({ veiculo: { id: "v3" }, registro: null, feitoHoje: null, trocouDe: "ABC1D23" });
+      const tarde = feito({ veiculoId: "v3", hodometro: { km: 9100 } });
+      expect((await enviar(tarde)).json).toEqual({ ok: true, acao: "outroVeiculo", registro: { dia: hoje, situacao: "FEITO" } });
+      expect([(await enviar(manha)).json.acao, (await enviar(tarde)).json.acao]).toEqual(["repetido", "repetido"]);
+      expect((await preenchidos()).map((c: any) => c.veiculoId)).toEqual(["v1", "v3"]);
+      expect(await registros()).toEqual([expect.objectContaining({ veiculoId: "v3", clientId: tarde.clientId, situacao: "FEITO" })]);
+      expect((await prisma.veiculoHodometro.findMany({ orderBy: { quilometragem: "asc" } })).map((h: any) => [h.veiculoId, h.quilometragem])).toEqual([["v3", 9100], ["v1", 45230]]);
+      expect((await resumoPorteiro("e1", "t1"))!).toMatchObject({ registro: { situacao: "FEITO" }, feitoHoje: { hodometro: { km: 9100 } } });
+      expect((await resumoPorteiro("e1", "t1"))!).not.toHaveProperty("trocouDe");
+      // De volta ao primeiro, no mesmo dia: já tem o checklist dele, não pede de novo
+      await padraoDeCarlos("v1");
+      expect((await resumoPorteiro("e1", "t1"))!).toMatchObject({ registro: { situacao: "FEITO" }, feitoHoje: null });
+    });
+
+    it("a correção vale só para o último checklist e não muda o veículo; o segundo do MESMO veículo continua recusado", async () => {
+      TECNICO();
+      await enviar(feito());
+      const r = await enviar(feito({ veiculoId: "v3", correcao: true }));
+      expect([r.status, r.json.erro]).toEqual([400, "O veículo de hoje mudou. Só o último checklist do dia pode ser corrigido."]);
+      expect((await enviar(feito())).json.acao).toBe("manter");
+      expect((await preenchidos()).map((c: any) => c.veiculoId)).toEqual(["v1"]);
+    });
+
+    it("semanal: o checklist do outro veículo não libera o que ele assumiu", async () => {
+      TECNICO();
+      await prisma.checklistTemplate.update({ where: { id: "tpl" }, data: { frequencia: "MENSAL" } });
+      try {
+        await enviar(feito());
+        await prisma.checklistDiario.updateMany({ data: { dia: new Date(`${hoje.slice(0, 8)}01T00:00:00Z`) } });
+        const primeiro = hoje.endsWith("-01");
+        expect(!!(await resumoPorteiro("e1", "t1"))!.feitoNoPeriodo).toBe(true);
+        await padraoDeCarlos("v3");
+        if (!primeiro) expect((await resumoPorteiro("e1", "t1"))!.feitoNoPeriodo).toBeNull();
+      } finally { await prisma.checklistTemplate.update({ where: { id: "tpl" }, data: { frequencia: "DIARIO" } }); }
+    });
+
+    it("o relatório de uso conta os dois veículos no dia", async () => {
+      TECNICO();
+      await enviar(feito({ feitoEm: new Date(Date.now() - 60_000).toISOString() }));
+      await enviar(feito({ veiculoId: "v3" }));
+      const { painelVeiculos } = await import("@/lib/relatorios-operacional/veiculos-server");
+      const ctx = { empresaId: "e1", quem: { role: "ADMIN" }, filtros: { tecnicoIds: [], periodo: { dias: { de: hoje, ate: hoje } } } } as any;
+      expect((await painelVeiculos(ctx)).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1], ["v3", 1]]);
+      expect((await painelVeiculos({ ...ctx, filtros: { ...ctx.filtros, veiculoId: "v1" } })).veiculos.map((v) => [v.id, v.dias])).toEqual([["v1", 1]]);
     });
   });
 

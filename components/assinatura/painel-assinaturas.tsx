@@ -22,6 +22,7 @@ import { CuponsDono } from "@/components/assinatura/cupons-dono";
 import { CustosDono } from "@/components/assinatura/custos-dono";
 import { NotaDono } from "@/components/assinatura/nota-dono";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { chaveHojeBR, FUSO_OPERACAO } from "@/lib/fuso";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -118,11 +119,6 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const rotuloMes = (m: string) => `${MESES[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`;
 
-const hojeLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "historico"; linha: LinhaPainel } | null;
 
 /** O histórico da assinatura de uma empresa. */
@@ -148,7 +144,7 @@ function Historico({ empresaId }: { empresaId: string }) {
         <li key={e.id} className="py-2 text-sm" data-evento={e.tipo}>
           <div className="text-ink">{e.descricao}</div>
           <div className="text-xs text-ink-muted tabular-nums">
-            {new Date(e.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}{e.autorNome ? ` · ${e.autorNome}` : " · Sistema"}
+            {new Date(e.criadoEm).toLocaleString("pt-BR", { timeZone: FUSO_OPERACAO, dateStyle: "short", timeStyle: "short" })}{e.autorNome ? ` · ${e.autorNome}` : " · Sistema"}
           </div>
         </li>
       ))}
@@ -220,7 +216,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     setPlanoNovo(contrataveis.find((p) => p.id !== l.planoId)?.id ?? "");
     setCupom("");
     setValorNovo("");
-    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, l.descontoAte ?? null));
+    setDataReajuste(dataMinimaDoReajuste(chaveHojeBR(), l.precoGarantidoAte, l.descontoAte ?? null));
     setJanela({ tipo, linha: l });
   }
 
@@ -236,7 +232,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
   }
 
   // O novo fim do teste, para conferir antes de confirmar
-  const hoje = hojeLocal();
+  const hoje = chaveHojeBR();
   const fimAtual = janela?.linha.testeAte ?? null;
   const diasN = Number(dias);
   const novoFim = janela?.tipo === "prorrogar" && Number.isInteger(diasN) && diasN >= 1

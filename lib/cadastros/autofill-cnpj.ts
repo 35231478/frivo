@@ -6,6 +6,7 @@
  * Função pura (testável), sem React: a tela passa a fábrica do item novo (com _tempId etc.).
  * (O endereço não é preenchido pela consulta — fica no controle manual do usuário.)
  */
+import { avisoDaSituacao } from "@/lib/clientes/consulta-cnpj";
 
 export interface ContatoConsulta { email: string; telefone: string }
 
@@ -71,6 +72,9 @@ export function sugestaoComEndereco(resposta: unknown): Record<string, string> {
     const v = typeof r[de] === "string" ? (r[de] as string).trim() : "";
     if (v) saida[para] = v;
   }
+  // CNPJ baixado, inapto ou suspenso: o mini-cadastro mostra embaixo do campo (`_aviso` não é campo)
+  const aviso = avisoDaSituacao(r as { situacao?: string; dataSituacao?: string });
+  if (aviso) saida._aviso = aviso;
   return saida;
 }
 

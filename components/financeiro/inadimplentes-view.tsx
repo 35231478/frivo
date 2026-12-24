@@ -25,6 +25,7 @@ import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
+import { PerdaEmLote } from "@/components/financeiro/perda-em-lote";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
@@ -160,11 +161,11 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="inadimplentes" semVolta titulo={NOME_TELA}
+      <CabecalhoRelatorio id="inadimplentes" cartaoUnico={false} semVolta titulo={NOME_TELA}
         sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
         acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
-          <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
             gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
             {(f) => (
               <>
@@ -288,7 +289,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                           </label>
                         </td>
                         <td colSpan={5} className="px-3 py-2">
-                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} />
+                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
+                            onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} />
                         </td>
                       </tr>
                     )}
@@ -305,6 +307,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                           <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>
                             <span className="text-ink-muted mr-2">{p.numero}</span>{p.descricao}
                           </Link>
+                          {p.semNota && <span className="block text-xs text-atencao-texto" data-sem-nota>{SEM_NOTA}</span>}
                           {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span></td>
@@ -352,7 +355,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                     <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente-cartao": c.clienteId }}>{itensCliente(c)}</MenuAcoes>
                   </div>
                   {aberto && podePerdas && (
-                    <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} /></div>
+                    <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
+                            onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} /></div>
                   )}
                   {aberto && (
                     <ul className="mt-2 space-y-2">
@@ -368,6 +372,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                               <span className="text-ink-muted mr-1 whitespace-nowrap">{p.numero}</span>{p.descricao}
                             </Link>
                             <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span></span>
+                            {p.semNota && <span className="block text-xs text-atencao-texto">{SEM_NOTA}</span>}
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
                             <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>
                           </div>
@@ -404,6 +409,12 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
+      {acao?.tipo === "perdas" && (
+        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.cliente.nome}`} tamanho="sm">
+          <PerdaEmLote contas={acao.parcelas.map((p) => ({ id: p.id, numero: p.numero, saldo: p.saldoConta ?? p.saldo, motivo: motivoNaoPerdaDaParcela(p) }))}
+            onPronto={depoisDaAcao} onMudou={() => { setMarcadas(new Set()); router.refresh(); }} onCancelar={() => setAcao(null)} />
+        </Modal>
+      )}
       {acao?.tipo === "historico" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Histórico de cobranças — ${acao.parcela?.numero ?? acao.cliente.nome}`}>
           <HistoricoCobrancas clienteId={acao.cliente.clienteId} contaId={acao.parcela?.id} />
@@ -416,34 +427,40 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 /** Quem cobra: o nome, a chave PIX e se o e-mail da empresa está ativo (o Frivo envia; sem ele, abre o programa de e-mail) */
 type RemetenteLembrete = { empresa: string; pix: string | null; emailAtivo?: boolean };
 
+/** A fatura que venceu antes de a nota sair */
+const SEM_NOTA = "Fatura sem NFS-e";
+
 type Acao =
   | { tipo: "lembrete" | "renegociar"; cliente: ClienteInadimplente; /** Só estas contas (sem isso, todas as do cliente) */ contas?: string[] }
   | { tipo: "historico"; cliente: ClienteInadimplente; parcela?: ParcelaVencida }
-  | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida };
+  | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida }
+  | { tipo: "perdas"; cliente: ClienteInadimplente; parcelas: ParcelaVencida[] };
 
 /** As regras do servidor para a perda, com o que a linha sabe (a vencida em aberto, o saldo e o boleto) */
 const motivoNaoPerdaDaParcela = (p: ParcelaVencida) =>
-  motivoNaoMarcarPerda({ status: "ATRASADO", valor: p.saldo, valorRecebido: 0, boletoStatus: p.boletoStatus ?? null, excluidaEm: null });
+  motivoNaoMarcarPerda({ status: p.semNota ? "PREVISTO" : "ATRASADO", medicaoId: p.semNota ? p.id : null, valor: p.saldo, valorRecebido: 0, boletoStatus: p.boletoStatus ?? null, excluidaEm: null });
 
-/** Quantas contas do cliente estão marcadas, com o Renegociar só delas */
-function BarraSelecao({ marcadas, cliente, onRenegociar }: { marcadas: number; cliente: string; onRenegociar: () => void }) {
+/** Quantas contas do cliente estão marcadas, com o Renegociar e o Marcar como perda só delas */
+function BarraSelecao({ marcadas, cliente, onRenegociar, onPerda }: { marcadas: number; cliente: string; onRenegociar: () => void; onPerda: () => void }) {
+  const motivo = marcadas === 0 ? "Marque ao menos uma conta" : undefined;
   return (
     <div className="flex items-center gap-3 flex-wrap text-sm text-ink-muted" data-barra-selecao={cliente}>
       <span>{marcadas} {marcadas === 1 ? "registro selecionado" : "registros selecionados"}</span>
-      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={marcadas === 0 ? "Marque ao menos uma conta" : undefined} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
+      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
+      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onPerda} data-perda-marcadas={cliente}>Marcar como perda</Button>
     </div>
   );
 }
 
 /**
- * Enviar lembrete: as vencidas do cliente (todas marcadas, ou só a da linha; dá para mudar), a prévia da mensagem e o canal. O WhatsApp
+ * Enviar lembrete: as vencidas do cliente (todas marcadas, menos a fatura sem a nota, ou só a da linha; dá para mudar), a prévia da mensagem e o canal. O WhatsApp
  * abre com a mensagem; o e-mail sai pelo Frivo (sem o e-mail da empresa ativo, abre o programa de e-mail). A cobrança
  * fica no histórico de cada conta.
  */
 function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: {
   cliente: ClienteInadimplente; iniciais?: string[]; remetente: RemetenteLembrete | null; onPronto: () => void; onCancelar: () => void;
 }) {
-  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(iniciais ?? cliente.parcelas.map((p) => p.id)));
+  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(iniciais ?? cliente.parcelas.filter((p) => !p.semNota).map((p) => p.id)));
   const [erro, setErro] = useState("");
   // Caçada da cobrança K-1: o duplo clique abria duas janelas e gravava duas cobranças em cada conta (a janela só fecha
   // quando o registro volta); a trava é síncrona e só o erro destrava
@@ -485,7 +502,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
           <label key={p.id} className="flex items-center gap-2 text-sm min-w-0">
             <input type="checkbox" checked={marcadas.has(p.id)} onChange={() => alternar(p.id)} className="accent-primary-600" data-lembrete-conta={p.id} />
             <span className="text-ink-muted shrink-0">{p.numero}</span>
-            <span className="truncate flex-1 min-w-0">{p.descricao}</span>
+            <span className="truncate flex-1 min-w-0">{p.descricao}{p.semNota && <span className="text-atencao-texto"> · {SEM_NOTA}</span>}</span>
             <span className="tabular-nums shrink-0">{formatarMoeda(p.saldo)}</span>
           </label>
         ))}

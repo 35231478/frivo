@@ -9,6 +9,7 @@ import { CAIXA_CARTAO, ListaPorBloco, MioloEquipamento } from "@/components/tecn
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
+import { textoFaltaDaEtiqueta } from "@/lib/tecnico/cadastro-equipamento";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff } from "lucide-react";
@@ -93,7 +94,7 @@ import { PassoMateriais, chaveDosMateriais, linhasIniciais, opsDeMaterial, type 
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import { agoraAcertado, agoraMs } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraMs, horaDoToque } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -410,14 +411,17 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
               const com = comissoes.get(e.equipamento.id);
               const garantia = !!e.equipamento.garantiaAte;
+              // A ficha que o escritório abriu só com o tipo: a visita completa a marca e o modelo
+              const faltaCadastro = textoFaltaDaEtiqueta(e.equipamento, e.equipamento.etiquetaIlegivel || !!r?.fichas?.[e.equipamento.id]?.etiquetaIlegivel);
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
               // Direção A: o próximo equipamento (o mesmo do botão do rodapé) fica destacado na lista
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega || faltaCadastro) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                        {faltaCadastro && <span className="basis-full text-atencao-texto" data-falta-cadastro>{faltaCadastro}</span>}
                         {feito && <SeloFeito f={feito} />}
                         {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
                         {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}
@@ -1063,7 +1067,7 @@ export function ModalAdicional({ x, r, a, onFechar: fechar, registrar }: { x: Ex
 const TIPOS_DE_TRABALHO = new Set(["resposta", "audio", "tudoOk", "foto", "equipamento", "formulario", "scan", "vincular", "cadastrarEquipamento", "adicional", "adicionalFoto", "fotoOs", "material"]);
 /** A última gravação: a do servidor ou a mais recente no aparelho (sem sinal também). */
 export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): Date | null {
-  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => o.em ?? o.criadoEm)]);
+  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
 type TempoConclusao = { inicio: string | null; ultima: Date | null; limite: number };
@@ -1135,7 +1139,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // não mexe; o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
   const textoBase = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
-    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa, x.orcamento]); // eslint-disable-line react-hooks/exhaustive-deps
   // O texto da IA vale só para o texto de base de quando foi pedido (mudou algo na OS: volta o de base)
   const [ia, setIa] = useState<{ base: string; texto: string } | null>(() => {
     const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;

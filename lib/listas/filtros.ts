@@ -10,6 +10,7 @@ import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { LABELS_PERIODICIDADE, LABELS_SEGMENTO } from "@/lib/utils";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
+import { comPendencia } from "@/lib/clientes/pendencias";
 import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
@@ -17,6 +18,7 @@ import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, co
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
@@ -28,6 +30,7 @@ import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/fina
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { buscaDaOs } from "@/lib/listas/busca-os";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -114,8 +117,9 @@ export function periodoOrdens(sp: SP, agora = new Date()) {
  * `idsAtendimento`: as OS do filtro "Prazo de atendimento" (`?atendimento=`), já resolvidas por
  * `whereOrdensDaLista` (lib/listas/filtros-server.ts) — "vencendo" depende de uma fração do prazo de
  * cada OS, que o banco não calcula; a classificação é a regra única de lib/atendimento/prazo.ts.
+ * `telefone`: os donos do número pesquisado, já resolvidos (lib/clientes/busca-telefone-server).
  */
-export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null) {
+export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null, telefone?: DonosDoTelefone | null) {
   const statusList = listaDoEnum(sp.status, ENUMS_DA_URL.statusOs);
   const prioridadeList = listaDoEnum(sp.prioridade, ENUMS_DA_URL.prioridade);
   const where: any = { empresaId };
@@ -195,10 +199,13 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.material === FILTRO_MATERIAL_CONFERIR) e.push(WHERE_MATERIAL_A_CONFERIR);
   // R5: orçamento a fazer (filtro rápido, sino e painel de pendências): a regra única de lib/orcamentos/pendencia
   if (sp.orcamento === FILTRO_ORCAMENTO_A_FAZER) e.push(WHERE_OS_ORCAMENTO_A_FAZER);
+  // As OS que um aviso do sino contou (ressalva, nota baixa, orçamento vencido…)
+  const doAviso = whereDoAvisoOs(sp.aviso, agora);
+  if (doAviso) e.push(doAviso);
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = buscaDaOs(sp.busca);
+    where.OR = buscaDaOs(sp.busca, telefone);
   }
   return where;
 }
@@ -236,6 +243,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
   // O item das Pendências "Cliente sem contato para receber relatório" (`escopoOs`: o "Ver só os próprios" de quem vê)
   if (sp.relatorio === FILTRO_SEM_CONTATO_RELATORIO) where.AND = [...(where.AND ?? []), { ordensServico: { some: whereOsSemContatoRelatorio(empresaId, new Date(), escopoOs) } }];
+  // Com pendência: contrato em vigor, OS em aberto ou conta vencida (o inativo que ainda tem o que encerrar)
+  if (sp.pendencia === "1") where.AND = [...(where.AND ?? []), comPendencia(escopoOs)];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
@@ -288,7 +297,7 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio, sp.pendencia].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();
@@ -439,17 +448,22 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
 
 /* ───────── Financeiro (UX-4/E4): o filtro roda no BANCO — nada some por corte de fatia ───────── */
 
+/** Tudo menos a conta de fatura com o vencimento passado (por extenso: o NOT do banco perderia a conta sem data) */
+const semFaturaVencida = (hoje: Date) => ({ OR: [
+  { dataVencimento: null }, { dataVencimento: { gte: hoje } },
+  { medicaoId: null, OR: [{ lancamentoId: null }, { lancamento: { medicaoId: null } }] },
+] });
 /** Condição Prisma de cada status VISUAL das contas a receber (mesma régua de statusVisualReceber). */
 export function condStatusVisualReceber(chave: string, agora = new Date()) {
   // Vencimento é dia civil: "hoje" pelo calendário de Brasília (vence hoje até a meia-noite BR)
   const hoje = hojeDiaCivil(agora);
   const amanha = hojeDiaCivil(agora, 1);
   switch (chave) {
-    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida
-    case "PREVISTO": return { OR: [{ status: "PREVISTO" }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
+    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida; a da fatura vencida é (contaDeFatura)
+    case "PREVISTO": return { OR: [{ status: "PREVISTO", ...semFaturaVencida(hoje) }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
     case "A_VENCER": return { status: "A_RECEBER", dataVencimento: { gte: amanha } };
     case "VENCE_HOJE": return { status: "A_RECEBER", dataVencimento: { gte: hoje, lt: amanha } };
-    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }] };
+    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }, { status: "PREVISTO", dataVencimento: { lt: hoje }, ...condFaturaReceber() }] };
     case "PAGO": return { status: "RECEBIDO" };
     case "CANCELADO": return { status: "CANCELADO" };
     // Baixa parcial: entrou uma parte e ainda falta (o status continua o do vencimento)
@@ -658,7 +672,7 @@ export function condCardPeriodoReceber(card: string, agora = new Date()) {
     case "VENCE_HOJE": return { status: { in: ["PREVISTO", "A_RECEBER"] }, dataVencimento: { gte: hoje, lt: amanha } };
     case "A_VENCER": case "A_RECEBER": return { OR: [
       // A previsão de outro dia (ou sem data) não é cobrança vencida (C6/F5): fica em "A vencer"
-      { status: "PREVISTO", OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] },
+      { status: "PREVISTO", AND: [{ OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] }, semFaturaVencida(hoje)] },
       { status: "A_RECEBER", OR: [{ dataVencimento: null }, { dataVencimento: { gte: amanha } }] },
     ] };
     case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };

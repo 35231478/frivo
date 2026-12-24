@@ -18,6 +18,7 @@ import {
   HISTORICO_RECUSA, lerSituacaoSolicitacao, motivoDaRecusa, whereFiltrosSolicitacoes, whereSituacao,
   type Solicitacao, type SolicitacaoDaLista,
 } from "@/lib/solicitacoes-lista";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const SELECT_SOLICITACAO = {
   id: true, numero: true, chamadoNumero: true, prioridade: true, descricao: true, criadoEm: true,
@@ -92,9 +93,9 @@ export async function carregarSolicitacoes(empresaId: string, sp: ParamsUrl, que
   const [total, pendentes, clientes, tiposOs, responsaveis] = await Promise.all([
     prisma.ordemServico.count({ where }),
     prisma.ordemServico.count({ where: await whereDaLista(empresaId, {}, quem, "PENDENTE") }),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.usuario.findMany({ where: { empresaId, ativo: true, ordensResponsavel: { some: whereSituacao("todas") } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.cliente.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.clienteId) }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.tipoOsId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.usuario.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.responsavelId), ordensResponsavel: { some: whereSituacao("todas") } }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   const linhas = await prisma.ordemServico.findMany({ where, orderBy: ORDEM, select: SELECT_DA_LISTA, ...janela(pagina, porPagina) });
@@ -107,8 +108,8 @@ export async function carregarSolicitacoes(empresaId: string, sp: ParamsUrl, que
     linhas: linhas.map(linhaDaLista), doLink: doLink ? linhaDaLista(doLink) : null, total, pendentes, pagina, porPagina,
     opcoes: {
       clientes: opcoesDeClientes(clientes),
-      tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
-      responsaveis: responsaveis.map((u) => ({ value: u.id, label: u.nome })),
+      tiposOs: tiposOs.map((t) => opcaoDoFiltro(t.id, t.nome, t.ativo)),
+      responsaveis: responsaveis.map((u) => opcaoDoFiltro(u.id, u.nome, u.ativo)),
     },
   };
 }

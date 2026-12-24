@@ -22,7 +22,7 @@ type Dados = {
   linkEquipe?: string | null;
   proxima: { data: string; tipo: string } | null;
   /** PMOC PR C (C2): a situação do PMOC do equipamento (datas já em dd/mm/aaaa); null sem plano em vigor */
-  pmoc?: { vigenteAte: string; rtNome: string | null; rtRegistro: string | null; ultima: string | null; proxima: string | null } | null;
+  pmoc?: { vigenteAte: string; rtNome: string | null; rtRegistro: string | null; ultima: string | null; proxima: string | null; documento?: { href: string; todos: string | null; entrar: boolean } | null } | null;
   botoes: { whatsapp: string | null; site: string | null; chamado: Botao; orcamento: Botao };
 };
 
@@ -96,6 +96,17 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
               <div><dt className="text-xs text-ink-muted">Última manutenção do plano</dt><dd className="text-ink" data-qr-pmoc-ultima>{dados.pmoc.ultima ?? "Nenhuma ainda"}</dd></div>
               <div><dt className="text-xs text-ink-muted">Próxima prevista</dt><dd className="text-ink" data-qr-pmoc-proxima>{dados.pmoc.proxima ?? "Nenhuma prevista"}</dd></div>
             </dl>
+            {dados.pmoc.documento && (
+              <div className="mt-4 space-y-2">
+                <a href={dados.pmoc.documento.href} {...(dados.pmoc.documento.entrar ? {} : { target: "_blank", rel: "noopener noreferrer" })} data-qr-pmoc-documento
+                  className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary-500 text-white px-4 py-3 text-sm font-semibold shadow-sm">
+                  <FileText className="w-4 h-4" aria-hidden /> {dados.pmoc.documento.entrar ? "Documento do PMOC (entrar)" : "Documento do PMOC deste local"}
+                </a>
+                {dados.pmoc.documento.todos && (
+                  <a href={dados.pmoc.documento.todos} data-qr-pmoc-todos className="flex items-center justify-center w-full min-h-11 rounded-lg border border-surface-border px-4 text-sm font-semibold text-ink hover:bg-surface-page">Documentos deste local</a>
+                )}
+              </div>
+            )}
           </section>
         )}
 

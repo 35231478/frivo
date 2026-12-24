@@ -55,6 +55,54 @@ export function blocosPorLargura(larguras: readonly number[], util: number, larg
   return blocos.length ? blocos : [[]];
 }
 
+/** A letra da tabela no PDF (lib/pdf/desenho › tabela, no padrão) e o recuo dos dois lados da célula */
+const LETRA = 8.25, RECUO_CELULA = 12;
+/** O texto curto (a data com a hora, a situação) fica numa linha só; o comprido quebra entre as palavras */
+const TEXTO_INTEIRO = 18, TEXTO_CURTO_MAXIMO = 96;
+/** A coluna de texto: a menor largura do texto comprido e até onde ela cresce para o texto não quebrar */
+const TEXTO_MINIMO = 70, TEXTO_MAXIMO = 190, PRIMEIRA_MINIMA = 104;
+/** Quantas linhas medem a coluna: espalhadas pela seção, para o relatório de milhares de linhas não demorar */
+const LINHAS_MEDIDAS = 400;
+
+/**
+ * As colunas de uma seção no PDF: a largura de cada uma depois da 1ª (que fica com o resto da folha) e os blocos. A
+ * largura sai do conteúdo e o título nunca quebra no meio da palavra. Se tudo cabe com as colunas no mínimo, a tabela
+ * vai inteira numa folha, em vez de a última coluna ir sozinha para outra leva; só o que não cabe nem assim (a DRE de
+ * doze meses) segue em blocos.
+ */
+export function colunasDoPdf(s: SecaoTabela, util: number, medir: (texto: string, negrito: boolean) => number): { larguras: number[]; blocos: number[][] } {
+  const passo = Math.max(1, Math.ceil(s.linhas.length / LINHAS_MEDIDAS));
+  const amostra = s.linhas.filter((l, i) => i % passo === 0 || l.estilo === "total");
+  const colunas = s.colunas.map((c, i) => {
+    const texto = !c.tipo || c.tipo === "texto";
+    const titulo = Math.max(...c.titulo.split(/\s+/).map((p) => medir(p, true))) + RECUO_CELULA;
+    let curta = 0, palavra = 0;
+    const celulas = amostra.map((l) => {
+      const t = i || texto ? textoDaCelula(l.celulas[i], c.tipo, c.formato) : textoDaCelula(l.celulas[i]);
+      const w = medir(t, l.estilo === "secao" || l.estilo === "total") + RECUO_CELULA + (i ? 0 : (l.nivel ?? 0) * RECUO_NIVEL);
+      if (!texto || t.length <= TEXTO_INTEIRO) curta = Math.max(curta, w);
+      if (texto) for (const p of t.split(/\s+/)) palavra = Math.max(palavra, medir(p, false) + RECUO_CELULA);
+      return w;
+    }).sort((x, y) => x - y);
+    if (i && !texto) { const min = Math.max(titulo, Math.min(curta, LARG_NUM)); return { duro: min, min, bom: Math.max(min, LARG_NUM) }; }
+    // O texto que quase todas as linhas têm: um nome fora do comum quebra em vez de alargar a coluna
+    const comum = celulas[Math.floor((celulas.length - 1) * 0.95)] ?? 0;
+    const min = Math.max(titulo, Math.min(curta, TEXTO_CURTO_MAXIMO), Math.min(comum, i ? TEXTO_MINIMO : PRIMEIRA_MINIMA));
+    // No aperto, o texto curto também quebra, mas só entre as palavras
+    return { duro: Math.min(min, Math.max(titulo, palavra)), min, bom: Math.max(min, Math.min(comum, TEXTO_MAXIMO)) };
+  });
+  const repartir = (de: "duro" | "min", ate: "min" | "bom") => {
+    const sobra = util - colunas.reduce((t, c) => t + c[de], 0);
+    // A sobra vai para quem ainda quer mais largura, na mesma proporção; o que passar disso fica com a 1ª coluna
+    const parte = Math.min(1, sobra / (colunas.reduce((t, c) => t + c[ate] - c[de], 0) || 1));
+    return sobra < 0 ? null : { larguras: colunas.slice(1).map((c) => c[de] + (c[ate] - c[de]) * parte), blocos: [colunas.slice(1).map((_, i) => i + 1)] };
+  };
+  const inteira = repartir("min", "bom") ?? repartir("duro", "min");
+  if (inteira) return inteira;
+  const larguras = largurasPdf(s.colunas).map((l, i) => Math.max(l, colunas[i + 1].min));
+  return { larguras, blocos: blocosPorLargura(larguras, util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN) };
+}
+
 export interface ModeloTabelaPdf { relatorio: RelatorioTabela; empresa: EmpresaDoTimbre; geradoEm: string }
 
 async function folhasDaTabela(m: ModeloTabelaPdf, ajustes: AjustesFolhas) {
@@ -75,9 +123,8 @@ async function folhasDaTabela(m: ModeloTabelaPdf, ajustes: AjustesFolhas) {
     // A seção sem linha saiu junto da tabela de antes: não abre uma folha só para o aviso
     if (!s.linhas.length) { if (!r.secoes[n - 1]?.linhas.length) semLinhas(s); return; }
     const seguinte = r.secoes[n + 1]?.linhas.length === 0 ? r.secoes[n + 1] : null;
-    const larguras = largurasPdf(s.colunas);
+    const { larguras, blocos } = colunasDoPdf(s, d.util, (t, negrito) => (negrito ? d.negrito : d.normal).widthOfTextAtSize(d.limpo(t), LETRA));
     const ehTexto = (c: number) => !s.colunas[c].tipo || s.colunas[c].tipo === "texto";
-    const blocos = blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN);
     blocos.forEach((bloco, b) => {
       // A seção com o nome do relatório já tem o título do documento
       const titulo = blocos.length > 1 ? `${s.titulo} (colunas ${b + 1} de ${blocos.length})` : s.titulo;
@@ -133,9 +180,10 @@ export function planilhaDaTabela(r: RelatorioTabela, geradoEm: string): Buffer {
       nome: nomeDaAba(s.titulo),
       linhas: linhasDaPlanilha(s),
       larguras: s.colunas.map((c, i) => c.largura ?? (i === 0 ? 44 : 16)),
-      // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF
+      // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF; o dia na coluna de texto vai como data
       formatos: s.colunas.map((c) => {
-        const codigo = c.tipo && c.tipo !== "texto" ? codigoDaPlanilha(c.tipo, c.formato) : null;
+        if (!c.tipo || c.tipo === "texto") return "data";
+        const codigo = codigoDaPlanilha(c.tipo, c.formato);
         return codigo ? { codigo } : c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined;
       }),
     })),

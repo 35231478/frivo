@@ -43,8 +43,18 @@ function tabelaPreventivas(d: Desenho, linhas: LinhaPreventiva[]) {
   );
 }
 
-function preventivas(d: Desenho, r: RelatorioMensal) {
-  d.secao(1, `Preventivas de ${r.mesTitulo.charAt(0).toLowerCase()}${r.mesTitulo.slice(1)}`);
+/** A rede de lojas: uma linha por local, logo na abertura (o que a matriz lê) */
+function resumoPorLocal(d: Desenho, r: RelatorioMensal, numero: number) {
+  d.secao(numero, "Resumo por local");
+  const largura = (d.util - 150) / 4;
+  d.tabela(
+    [{ titulo: "Local", largura: 150 }, ...["PMOC em dia", "Preventivas do mês feitas", "Chamados do mês", "Próxima preventiva"].map((titulo) => ({ titulo, largura }))],
+    r.resumoPorLocal.map((l) => [l.local, l.pmocEmDia, l.preventivasFeitas, l.chamados, l.proximaPreventiva]),
+  );
+}
+
+function preventivas(d: Desenho, r: RelatorioMensal, numero: number) {
+  d.secao(numero, `Preventivas de ${r.mesTitulo.charAt(0).toLowerCase()}${r.mesTitulo.slice(1)}`);
   if (r.semPmoc) {
     d.paragrafo("Nenhum plano de manutenção (PMOC) ligado a este contrato.", { tamanho: 9, cor: C.apoio, depois: 12 });
     return;
@@ -53,7 +63,7 @@ function preventivas(d: Desenho, r: RelatorioMensal) {
   else tabelaPreventivas(d, r.preventivasDoMes);
 
   if (r.pendentesAnteriores.length) {
-    d.secao(2, "Preventivas de meses anteriores fora do prazo");
+    d.secao(numero + 1, "Preventivas de meses anteriores fora do prazo");
     tabelaPreventivas(d, r.pendentesAnteriores);
   }
 }
@@ -92,8 +102,10 @@ async function folhasDoRelatorio(r: RelatorioMensal, empresa: EmpresaDoTimbre, a
 
   capa(doc, r);
   numeros(d, r);
-  preventivas(d, r);
-  const seguinte = r.semPmoc ? 2 : r.pendentesAnteriores.length ? 3 : 2;
+  const primeira = r.resumoPorLocal.length ? 2 : 1;
+  if (r.resumoPorLocal.length) resumoPorLocal(d, r, 1);
+  preventivas(d, r, primeira);
+  const seguinte = primeira + (!r.semPmoc && r.pendentesAnteriores.length ? 2 : 1);
   chamados(d, r, seguinte);
   legenda(d, r, seguinte + 1);
   d.rodapes(d.paginas.length);

@@ -18,12 +18,12 @@ import { numeroDigitado } from "@/lib/forms/erros";
  * cadastro escolhido; a pessoa troca entre os parecidos, deixa fora do cadastro, cadastra o que falta ou descarta.
  * "Levar ao orçamento" abre o editor com as linhas; nada muda no orçamento até a pessoa salvar lá.
  *
- * Entrega C: para quem pode ver custo de compra, cada linha mostra o custo (e de onde saiu) e o preço pelo custo; sem
+ * Entrega C: para quem tem Ver custo e margem, cada linha mostra o custo (e de onde saiu) e o preço pelo custo; sem
  * custo, o preço fica em branco e marcado. O serviço recebe as horas (do documento ou preenchidas aqui) e a lista
  * ganha a linha do deslocamento (km e visitas).
  */
 
-/** O resumo do preço pelo custo (vem só para quem pode ver custo de compra) */
+/** O resumo do preço pelo custo (vem só para quem tem Ver custo e margem) */
 interface ResumoPreco { config: ConfigPreco; custoHora: number | null; pessoas: number }
 
 const FORA = "";

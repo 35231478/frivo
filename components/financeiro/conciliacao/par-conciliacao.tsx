@@ -3,6 +3,7 @@
 import { memo, useState } from "react";
 import { Pencil, Search, Unlink, Zap } from "lucide-react";
 import Link from "next/link";
+import { focoDaConciliacao } from "@/components/listagem/teclas-da-lista";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -106,16 +107,18 @@ export const ParConciliacao = memo(function ParConciliacao({
       setErros(c);
       if (Object.keys(c).length) return;
     }
+    const seguir = focoDaConciliacao(linha.id);
     setOcupado("conciliar");
     const base = `/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}`;
     const res = achado ? await enviar(`${base}/conciliar`, { chave: achado.chave })
       : r.aba === "novo" ? await enviar(`${base}/novo-lancamento`, { descricao: r.descricao, categoriaId: r.categoriaId, contraparteId: r.contraparteId || null, centroCustoId: r.centroCustoId || null })
       : await enviar(`${base}/transferencia`, { outraContaId: r.outraContaId, descricao: r.descricao });
     setOcupado("");
-    if (!res.ok) { setErros(res.campos ?? {}); toast(res.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
+    if (!res.ok) { setErros(res.campos ?? {}); toast(res.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); seguir(false); return; }
     // A conta do par ainda tem boleto valendo: o lembrete vai junto (o aviso do par some com a linha)
     const boleto = !!achado && temBoletoEmitido(achado);
     toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
+    seguir(true);
     aoMudar();
   }
 
@@ -163,7 +166,7 @@ export const ParConciliacao = memo(function ParConciliacao({
       {/* Conciliar, no meio (no celular, embaixo do par), com o grau da sugestão em cima */}
       <div className="order-last lg:order-none flex flex-col items-center justify-center gap-2">
         {grau && <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", SELO_GRAU[grau])} title={EXPLICA_GRAU[grau]} data-selo-grau={grau}>{ROTULO_GRAU[grau]}</span>}
-        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : bloqueado ? semLancar : undefined} className="w-full lg:w-auto" data-conciliar>Conciliar</Button>
+        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : bloqueado ? semLancar : undefined} className="w-full lg:w-auto" data-conciliar data-parada-lista>Conciliar</Button>
       </div>
 
       {/* Lançamento do Frivo */}
@@ -180,7 +183,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                   <p className="text-sm font-medium text-ink break-words">
                     {achado.href ? <Link href={achado.href} className="hover:underline">{achado.descricao}</Link> : achado.descricao}
                   </p>
-                  <p className="text-xs text-ink-muted tabular-nums">{[br(achado.dia), achado.contaNome ?? (achado.origem === "TRANSFERENCIA" ? null : conta.nome)].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-ink-muted tabular-nums">{[br(achado.compra ?? achado.dia), achado.contaNome ?? (achado.origem === "TRANSFERENCIA" ? null : conta.nome)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
                   <p className="text-sm font-semibold tabular-nums">{valorTexto(achado.valor)}</p>
@@ -231,7 +234,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                     </span>
                     {erro("descricao")}
                   </label>
-                  <div>
+                  <div data-falta-no-par>
                     <span className="block text-sm font-medium text-ink mb-1">Categoria <span className="text-atrasado">*</span></span>
                     {/* O raio vai dentro do campo, junto do Limpar e da seta: por cima dele, sobrava um vão */}
                     <span className={cn("block", catSugerida && "[&_[data-busca-select]]:border-primary-500")}>
@@ -254,7 +257,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block">
+                  <label className="block" data-falta-no-par>
                     <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Conta de origem" : "Conta de destino"} <span className="text-atrasado">*</span></span>
                     <select value={r.outraContaId} onChange={(e) => mudar({ outraContaId: e.target.value })} className={campo} data-campo-conc="outraContaId">
                       <option value="">Selecione…</option>

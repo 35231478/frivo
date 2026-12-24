@@ -175,6 +175,11 @@ async function abrirCadastro(config?: any) {
   expect(modal()).toBeTruthy();
 }
 const salvar = () => clicar($("[data-salvar-equipamento]"));
+/** Marca e modelo são obrigatórios no app: preenche os que o teste não digitou e salva */
+async function salvarComEtiqueta() {
+  for (const [sel, v] of [["[data-marca]", "Marca Fria"], ["[data-modelo]", "MF-12"]]) if (!($(sel) as HTMLInputElement).value) await digitar($(sel), v);
+  await salvar();
+}
 /** app-07: as opções da datalist do campo, na ordem (a barra do teclado do iPhone mostra as 3 primeiras) */
 const opcoes = (sel: string) => [...document.getElementById($(sel)!.getAttribute("list")!)!.querySelectorAll("option")].map((o) => (o as HTMLOptionElement).value);
 
@@ -293,12 +298,45 @@ describe("formulário enxuto", () => {
     expect(modal()).toBeTruthy();
   });
 
-  it("só com o tipo já salva (marca, modelo, série, capacidade, local e foto são opcionais)", async () => {
+  it("sem marca ou modelo: não salva e diz o que falta (a etiqueta está na frente do técnico; o PMOC usa os dois)", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "custom:teCam");
     await salvar();
+    expect(texto($("[data-erro-cadastro]"))).toBe("Informe a marca e o modelo, como na etiqueta.");
+    await digitar($("[data-marca]"), "Marca Fria");
+    expect($("[data-erro-cadastro]")).toBeNull();
+    await salvar();
+    expect(texto($("[data-erro-cadastro]"))).toBe("Informe o modelo, como na etiqueta.");
+    expect(await cadastrosNaFila()).toEqual([]);
+    expect(modal()).toBeTruthy();
+  });
+
+  it("etiqueta ilegível: um toque tira a exigência; sobe sem marca e modelo, com o aviso ao escritório", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "custom:teCam");
+    await clicar($("[data-etiqueta-ilegivel]"));
+    expect($("[data-etiqueta-ilegivel]")!.getAttribute("aria-pressed")).toBe("true");
+    await salvar();
     const [op] = await cadastrosNaFila();
-    expect(op.dados).toEqual({ id: op.dados.id, tipo: "custom:teCam" });
+    expect(op.dados).toEqual({ id: op.dados.id, tipo: "custom:teCam", etiquetaIlegivel: true });
+  });
+
+  it("etiqueta ilegível marcada, mas com os dois preenchidos: vai a marca e o modelo, sem aviso", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "custom:teCam");
+    await clicar($("[data-etiqueta-ilegivel]"));
+    await salvarComEtiqueta();
+    expect((await cadastrosNaFila())[0].dados).not.toHaveProperty("etiquetaIlegivel");
+  });
+
+  it("com o tipo, a marca e o modelo já salva (série, capacidade, local e foto são opcionais)", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "custom:teCam");
+    await digitar($("[data-marca]"), "Marca Fria");
+    await digitar($("[data-modelo]"), "MF-12");
+    await salvar();
+    const [op] = await cadastrosNaFila();
+    expect(op.dados).toEqual({ id: op.dados.id, tipo: "custom:teCam", marca: "Marca Fria", modelo: "MF-12" });
     expect(op.dados.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(modal()).toBeNull();
   });
@@ -360,7 +398,7 @@ describe("app-07: sugestões de Sala e Setor na ordem que importa, com chips", (
     online = false;
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await clicar($('[data-chips-sugestao="ambiente"] [data-chip-sugestao="Contêiner 03 fundo"]'));
-    await salvar();
+    await salvarComEtiqueta();
     // app-06: salvo, a tela oferece abrir, outro igual ou voltar para a atividade
     await clicar($("[data-voltar-atividade-cadastro]"));
     await esperar();
@@ -455,7 +493,7 @@ describe("SEM SINAL", () => {
     expect(texto(aviso)).not.toContain("Apenas um aviso");
     expect(texto($("[data-serie-sem-sinal]"))).toBe(MSG_SEM_SINAL_SERIE);
     expect(($("[data-salvar-equipamento]") as HTMLButtonElement).disabled).toBe(false); // só aviso: nunca trava
-    await salvar();
+    await salvarComEtiqueta();
     expect((await cadastrosNaFila())[0].dados.numeroSerie).toBe("serie-da-unidade-7");
   });
 
@@ -514,7 +552,7 @@ describe("COM sinal", () => {
     expect(texto($("[data-serie-repetida]"))).toContain("Split Hi-Wall — 9.000 BTU/h — LG S4 — Matriz › Farmácia (inativo)");
     expect(texto($("[data-serie-outro-cliente]"))).toBe("Existe em 2 equipamentos de outros clientes.");
     expect($("[data-serie-sem-sinal]")).toBeNull();
-    await salvar();
+    await salvarComEtiqueta();
     expect((await cadastrosNaFila())[0].dados.numeroSerie).toBe("ABC123XYZ");
   });
 
@@ -598,14 +636,14 @@ describe("COM sinal", () => {
     expect($("[data-leitura]")!.getAttribute("data-leitura")).toBe("aviso");
     expect(texto($("[data-leitura]"))).toBe("Não foi possível ler a etiqueta. Digite os dados.");
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
-    await salvar();
+    await salvarComEtiqueta();
     expect((await cadastrosNaFila())[0].dados.fotos).toEqual(["data:image/jpeg;base64,/9j/etiqueta.jpg"]);
   });
 
   it("salvar com sinal: sobe pela mesma fila (iniciar não é necessário aqui) e o servidor recebe o cadastro", async () => {
     await abrirCadastro();
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
-    await salvar();
+    await salvarComEtiqueta();
     await esperarAte(() => enviadas.some((o) => o.tipo === "cadastrarEquipamento"), "envio");
     expect(enviadas.filter((o) => o.tipo === "cadastrarEquipamento")).toHaveLength(1);
   });
@@ -620,7 +658,7 @@ describe("QR Code no cadastro", () => {
     await clicar($("[data-qr-cadastro] [aria-label='Ajuda: QR']"));
     expect(texto()).toContain("Sem etiqueta? O número do QR é gerado ao salvar.");
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
-    await salvar();
+    await salvarComEtiqueta();
     expect("qrLido" in (await cadastrosNaFila())[0].dados).toBe(false);
   });
 
@@ -631,7 +669,7 @@ describe("QR Code no cadastro", () => {
     await clicar($("[data-scanner-falso]"));
     expect(texto($("[data-qr-lido]"))).toContain("Etiqueta QR lida.");
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
-    await salvar();
+    await salvarComEtiqueta();
     expect((await cadastrosNaFila())[0].dados.qrLido).toBe("https://app.frivo.com.br/qr/tok-etiqueta-avulsa");
   });
 

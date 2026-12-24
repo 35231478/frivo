@@ -7,7 +7,7 @@
  * folha para quem não a vê, o nome de outra pessoa na linha do banco e a data diferente sem nome nenhum ficam
  * pendentes, com o par sugerido, para uma pessoa conferir.
  */
-import { combina, distanciaDias, ehAberto, nomeConfere, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
+import { combina, diasDoPar, ehAberto, nomeConfere, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco, type PreferenciasComAutomatica } from "@/lib/financeiro/conciliacao";
 
 export interface ParAutomatico { linha: LinhaBanco; par: CandidatoFrivo }
 
@@ -25,7 +25,7 @@ const semPergunta = (c: CandidatoFrivo, poderes: { podeReceber: boolean; podePag
 const semDuvida = (linha: LinhaBanco, c: CandidatoFrivo) => {
   if (c.origem === "TRANSFERENCIA") return true;
   const nome = nomeConfere(linha, c);
-  return nome === "CONFERE" || (nome === "SEM_NOME" && distanciaDias(linha.dia, c.dia) === 0);
+  return nome === "CONFERE" || (nome === "SEM_NOME" && diasDoPar(linha, c) === 0);
 };
 
 /**

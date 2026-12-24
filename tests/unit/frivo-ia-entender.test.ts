@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { melhores, nomesCitados, normalizarFala, numeroOsDaFala, periodoDaFala, pontuarNome } from "@/lib/ia/entender";
 import { numerosSemFonte } from "@/lib/ia/conferir";
+import { duvidaDoPeriodo } from "@/lib/ia/duvida";
 
 const AGORA = new Date("2026-12-15T13:00:00.000Z");
 const per = (fala: string) => {
@@ -45,20 +46,69 @@ describe("periodoDaFala: o período em datas, com a semana de segunda a domingo"
     expect(per(fala)).toEqual(esperado);
   });
 
-  it("mês sem o ano e dia solto são ambíguos: vale o mais perto de hoje, com o aviso", () => {
-    expect(per("e em janeiro, o que tem pra entrar?")).toEqual(["2027-01-01", "2027-01-31", true]);
-    expect(per("fluxo de caixa de novembro")).toEqual(["2026-11-01", "2026-11-30", true]);
-    expect(per("vencendo dia 28")).toEqual(["2026-12-28", "2026-12-28", true]);
+  it.each([
+    // o verbo diz se passou ou se vem
+    ["que cliente está para voltar em janeiro", ["2027-01-01", "2027-01-31", false]],
+    ["e em janeiro, o que tem pra entrar?", ["2027-01-01", "2027-01-31", false]],
+    ["quanto recebi em janeiro", ["2026-01-01", "2026-01-31", false]],
+    ["margem de março", ["2026-03-01", "2026-03-31", false]],
+    ["vencendo dia 28", ["2026-12-28", "2026-12-28", false]],
+    ["quanto entrou dia 28", ["2026-11-28", "2026-11-28", false]],
+    ["vencimento 15/01", ["2027-01-15", "2027-01-15", false]],
+    ["quem atendeu 15/01", ["2026-01-15", "2026-01-15", false]],
+    ["quanto entrou na sexta", ["2026-12-11", "2026-12-11", false]],
+    ["agenda de sexta", ["2026-12-18", "2026-12-18", false]],
+    // o mês que acabou de passar e o dia desta semana são o natural
+    ["fluxo de caixa de novembro", ["2026-11-01", "2026-11-30", false]],
+    ["OS do dia 10", ["2026-12-10", "2026-12-10", false]],
+    ["vencimento 20/12/2026", ["2026-12-20", "2026-12-20", false]],
+    // de um mês a outro
+    ["quanto deu de outubro a dezembro", ["2026-10-01", "2026-12-31", false]],
+    ["vendas de novembro e dezembro", ["2026-11-01", "2026-12-31", false]],
+    ["vendas de novembro de 2025 a fevereiro de 2026", ["2025-11-01", "2026-02-28", false]],
+    // duas leituras, sem verbo que resolva
+    ["fluxo de caixa de janeiro", ["2027-01-01", "2027-01-31", true]],
+    ["contas a receber de novembro", ["2027-11-01", "2027-11-30", true]],
+    ["OS do dia 2", ["2026-12-02", "2026-12-02", true]],
+    ["contas de 15/01", ["2027-01-15", "2027-01-15", true]],
+    ["o que vence até dia 10", ["2026-12-15", "2027-01-10", true]],
+  ])("o ano e o mês que faltam: %s", (fala, esperado) => {
+    expect(per(fala)).toEqual(esperado);
   });
 
-  it("data sem o ano vira a do ano mais perto (15/01 em dezembro é o janeiro que vem), com o aviso", () => {
-    expect(per("vencimento 15/01")).toEqual(["2027-01-15", "2027-01-15", true]);
-    expect(per("vencimento 20/12/2026")).toEqual(["2026-12-20", "2026-12-20", false]);
+  it("'segunda via' e 'segunda visita' não são o dia da semana", () => {
+    expect(per("manda a segunda via do boleto")).toBeNull();
+    expect(per("quem fez a segunda visita da os 107")).toBeNull();
+    expect(per("agenda de segunda")).toEqual(["2026-12-21", "2026-12-21", false]);
   });
 
   it("sem período na fala, nada", () => {
     expect(per("quem ta me devendo?")).toBeNull();
   });
+});
+
+describe("duvidaDoPeriodo: a pergunta de volta, com a pergunta refeita em cada opção", () => {
+  const duvida = (q: string) => duvidaDoPeriodo(q, periodoDaFala(normalizarFala(q), AGORA)!);
+  it.each([
+    ["Fluxo de caixa de janeiro?", "Qual período: janeiro de 2026 ou janeiro de 2027?", ["Fluxo de caixa de janeiro de 2026?", "Fluxo de caixa de janeiro de 2027?"]],
+    ["OS do dia 2", "Qual período: 02/12/2026 ou 02/01/2027?", ["OS do dia 02/12/2026", "OS do dia 02/01/2027"]],
+    ["o que vence até dia 10", "Qual período: 10/12/2026 ou 10/01/2027?", ["o que vence até dia 10/12/2026", "o que vence até dia 10/01/2027"]],
+    ["fluxo de março e abril", "Qual período: 01/03/2026 a 30/04/2026 ou 01/03/2027 a 30/04/2027?", ["fluxo de 01/03/2026 a 30/04/2026", "fluxo de 01/03/2027 a 30/04/2027"]],
+    ["OS do dia dois", "Qual período: 02/12/2026 ou 02/01/2027?", ["OS do dia dois (02/12/2026)", "OS do dia dois (02/01/2027)"]],
+  ])("%s", (q, resposta, opcoes) => {
+    const d = duvida(q);
+    expect(d?.resposta).toBe(resposta);
+    expect(d?.opcoes.map((o) => o.pergunta)).toEqual(opcoes);
+    // a opção escolhida não volta a perguntar, e vale o período escolhido
+    const anos = d!.opcoes.map((o) => periodoDaFala(normalizarFala(o.pergunta), AGORA)!);
+    for (const p of anos) expect(p.ambiguo).toBeUndefined();
+    expect(anos[0].ate < anos[1].ate).toBe(true);
+  });
+
+  it("lançamento novo não pergunta o ano, nem escrito errado", () => {
+    for (const q of ["lansa 900 da refrigeração em 3x primeira dia 10/01", "põe o aluguel de 4500 todo dia 20, começa em janeiro", "bota 300 de gasolina pra 10/01"]) expect(duvidaDoPeriodo(q, periodoDaFala(normalizarFala(q), AGORA)!), q).toBeNull();
+  });
+  it("sem dúvida, nada", () => expect(duvida("fluxo de caixa de novembro")).toBeNull());
 });
 
 describe("numeroOsDaFala", () => {
@@ -116,6 +166,23 @@ describe("numerosSemFonte: a resposta não pode inventar dinheiro nem contagem",
   it("dinheiro ou contagem que não veio do banco é pego", () => {
     expect(numerosSemFonte("São R$ 9.150,00 vencidos.", dados)).toEqual(["R$ 9.150,00"]);
     expect(numerosSemFonte("São 7 contas vencidas.", dados).length).toBe(1);
+    // o ano no fim da linha não vira contagem da linha de baixo; o milhar conta inteiro
+    expect(numerosSemFonte("Garantia até 01/03/2027\nEquipamentos: 1", [{ garantia: "01/03/2027" }], "", AGORA)).toEqual([]);
+    expect(numerosSemFonte("São 1.250 contas.", [{ total: 1250 }])).toEqual([]);
+    expect(numerosSemFonte("Prejuízo de R$ 340,00: -R$ 340,00.", [{ resultado: -340 }])).toEqual([]);
+    expect(numerosSemFonte("São 1.250 contas.", [{ total: 250 }])).toEqual(["1.250 contas"]);
+  });
+
+  it("data, porcentagem e código de registro também têm de vir do sistema", () => {
+    const d = [{ os: "OS-115", data: "22/09/2026", margem: 45.6, em: "2026-10-01T02:00:00.000Z" }];
+    expect(numerosSemFonte("Foi em 22/09/2026, na OS-115, com margem de 46%.", d, "", AGORA)).toEqual([]);
+    expect(numerosSemFonte("Foi em 22/09, na OS 115. A baixa saiu em 30/09/2026.", d, "", AGORA)).toEqual([]);
+    expect(numerosSemFonte("Foi em 23/09/2026, na OS-116, com margem de 60%.", d, "", AGORA)).toEqual(["60%", "23/09/2026", "OS-116"]);
+    // hoje, os dias em volta e a data que a pessoa disse
+    expect(numerosSemFonte("Hoje, 15/12, não há nada; amanhã, 16/12/2026, também não.", [], "", AGORA)).toEqual([]);
+    expect(numerosSemFonte("Nenhuma conta até 28/02/2027.", [], "contas até 28/02/2027", AGORA)).toEqual([]);
+    expect(numerosSemFonte("A OS-107 não foi encontrada.", [], "cadê a os 107", AGORA)).toEqual([]);
+    expect(numerosSemFonte("O plantão é 24/7.", [], "", AGORA)).toEqual([]);
   });
 
   it("o número que a própria pergunta trouxe passa (a cobrança de 980)", () => {

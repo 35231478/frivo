@@ -7,7 +7,10 @@
 import type { Prisma } from "@prisma/client";
 import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
+import { atividadesDoTecnico } from "@/lib/tecnico/atividades-do-tecnico";
 import { emModoTecnico } from "@/lib/tecnico/modo";
+
+export { atividadesDoTecnico };
 
 /** O técnico ATIVO com o e-mail do usuário (o mais antigo, se houver repetido). */
 export async function tecnicoDoUsuario(empresaId: string, email: string | null | undefined) {
@@ -19,11 +22,6 @@ export async function tecnicoDoUsuario(empresaId: string, email: string | null |
     select: { id: true, nome: true },
   });
 }
-
-/** Atividades atribuídas ao técnico: responsável (tecnico_id) ou na composição (atividade_tecnicos). */
-export const atividadesDoTecnico = (tecnicoId: string): Prisma.AtividadeOsWhereInput => ({
-  OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }],
-});
 
 export interface EscopoTecnico {
   /** Restrito às atividades do técnico (modo técnico) */

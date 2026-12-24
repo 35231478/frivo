@@ -94,6 +94,23 @@ describe("filtros lembrados (hook único das listas)", () => {
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
+  it("Abrir com (24/12): no começo do dia a lista abre com o filtro salvo da pessoa; já usada hoje, link ou outra pessoa, não", async () => {
+    const minha = "frivo:filtros:ordens:u1";
+    window.localStorage.setItem(minha, JSON.stringify({ favoritos: [], salvos: [{ nome: "Minhas", params: { responsavelId: "u1", periodo: "todos" } }], abrirCom: "Minhas" }));
+    await abrir("", { usuarioId: "u2", empresaId: "e1" });
+    await abrir("status=ABERTA");
+    expect(nav.replace).not.toHaveBeenCalled();
+    // Ontem ela usou outro filtro: hoje abre com o escolhido
+    window.localStorage.setItem(CHAVE, JSON.stringify({ q: "status=CONCLUIDA", dia: "2026-11-26" }));
+    await abrir();
+    expect(nav.replace.mock.calls).toEqual([["/ordens?responsavelId=u1&periodo=todos", { scroll: false }]]);
+    // Limpou os filtros hoje: não volta por cima
+    nav.replace.mockClear();
+    window.localStorage.setItem(CHAVE, JSON.stringify({ q: "", dia: "2026-11-27" }));
+    await abrir();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
   it("outro usuário ou outra empresa no mesmo navegador não herda; sem sessão, não lembra nem grava", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ q: "periodo=todos", dia: "2026-11-27" }));
     await abrir("", { usuarioId: "u2", empresaId: "e1" });

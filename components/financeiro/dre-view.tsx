@@ -9,20 +9,22 @@ import { valorSemMoeda } from "@/lib/planilha";
 import { chaveHojeBR } from "@/lib/fuso";
 import { analiseHorizontal, analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
-  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre, tituloColunaDre,
+  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre, tituloColunaDre, tituloTotalDre,
   type ColunaDre, type ColunaPeriodo, type OpcoesFiltroDre, type ParamsDre,
 } from "@/lib/financeiro/dre-filtros";
 import { TITULO_DRE } from "@/lib/financeiro/dre-exportar";
 import { TITULO_CONFIGURAR, URL_CONFIGURAR } from "@/lib/financeiro/dre-config";
-import { ROTULO_FILTRO_PERIODO, type FiltroPeriodo } from "@/lib/financeiro/relacao-contas";
+import { ROTULO_FILTRO_PERIODO, rotuloMes, type FiltroPeriodo } from "@/lib/financeiro/relacao-contas";
 import { EngrenagemNivel } from "@/components/financeiro/relacao-contas-view";
 import { CABECALHO_PRESO, MolduraRelatorio, PRIMEIRA_PRESA, PilulaRelatorio, TOTAL_PRESO } from "@/components/relatorios/moldura-relatorio";
-import { AnoComSetas, BotaoAtualizar, EscolhaRelatorio } from "@/components/relatorios/periodo-ano";
+import { AnoComSetas, BotaoAtualizar, EscolhaRelatorio, MesOuAnoComSetas } from "@/components/relatorios/periodo-ano";
 import { GavetaLancamentosDoValor, ValorClicavel } from "@/components/relatorios/lancamentos-valor";
 import { Dica } from "@/components/ui/dica";
 
 export interface DreViewProps {
   base: BaseDre;
+  /** Na DRE do ano, o total de cada linha no ano anterior (a análise horizontal do Total) */
+  anoAnterior?: Record<string, number>;
   params: ParamsDre;
   /** Os períodos com movimento; o total do ano vai no fim de cada linha */
   colunas: ColunaPeriodo[];
@@ -30,6 +32,8 @@ export interface DreViewProps {
   receitaBruta: ValoresDre;
   quantidade: number;
   opcoes: OpcoesFiltroDre;
+  /** Na DRE de um mês, o valor de cada linha no mês anterior (a análise horizontal) */
+  anterior?: Record<string, number>;
   /** Quem edita o plano de categorias abre Configurar DRE */
   configurar?: boolean;
 }
@@ -49,7 +53,7 @@ const POR: readonly FiltroPeriodo[] = ["competencia", "vencimento", "baixa"];
 const seguidas = (a: ColunaPeriodo, b: ColunaPeriodo) => new Date(`${a.ate}T00:00:00Z`).getTime() + 86_400_000 === new Date(`${b.de}T00:00:00Z`).getTime();
 
 /**
- * DRE Gerencial e Visão de caixa (lib/financeiro/dre.ts): o ano, a data e a periodicidade em cima; as pílulas de filtro; a
+ * DRE Gerencial e Visão de caixa (lib/financeiro/dre.ts): o mês ou o ano (a Visão de caixa, só o ano), a data e a periodicidade em cima; as pílulas de filtro; a
  * tabela com todos os níveis abertos. Cada valor abre os lançamentos que o formam.
  */
 export function DreView(p: DreViewProps) {
@@ -73,14 +77,25 @@ export function DreView(p: DreViewProps) {
   const ir = (m: Partial<ParamsDre>) => iniciar(() => router.push(hrefDreFiltrada(p.base, { ...p.params, ...m })));
   const alternar = (k: string) => setFechados((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
+  /** O Total do ano contra o ano anterior: o percentual e, embaixo, o valor de lá */
+  const sobreAnoAnterior = (valor: number, id: string) => {
+    const la = p.anoAnterior?.[id];
+    if (!la) return "—";
+    return <>{pct(analiseHorizontal(valor, la))}<span className="block text-[11px]" data-total-ano-anterior>{valorSemMoeda(la)}</span></>;
+  };
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
   const queAbrem = [...secoes.filter((s) => s.grupos.length).map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))];
   const tudoAberto = !queAbrem.some((id) => fechados.has(id));
   const n = p.colunas.length;
-  const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.rotulo, periodo: c.de })), { i: n, rotulo: `Total ${p.params.ano}`, periodo: "total" }];
+  const { mes } = p.params;
+  const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.rotulo, periodo: c.de })), { i: n, rotulo: tituloTotalDre(p.params), periodo: "total" }];
 
   /** A coluna do período anterior: a da esquerda ou, do mais novo ao mais antigo, a da direita */
   const antes = (i: number) => p.colunas.findIndex((c) => seguidas(c, p.colunas[i]));
+  const variacao = (valores: ValoresDre, id: string, i: number) => {
+    if (mes) return pct(analiseHorizontal(valores[i], p.anterior?.[id] ?? 0));
+    return antes(i) >= 0 ? pct(analiseHorizontal(valores[i], valores[antes(i)])) : "—";
+  };
   const celulas = (valores: ValoresDre, id: string, rotulo: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${id}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)}
@@ -90,7 +105,7 @@ export function DreView(p: DreViewProps) {
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
       {ah && (
         <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-ah>
-          {c.i < n && antes(c.i) >= 0 ? pct(analiseHorizontal(valores[c.i], valores[antes(c.i)])) : "—"}
+          {c.i < n ? variacao(valores, id, c.i) : sobreAnoAnterior(valores[n], id)}
         </td>
       )}
     </Fragment>
@@ -125,10 +140,12 @@ export function DreView(p: DreViewProps) {
         <EscolhaRelatorio rotulo="Filtrar período por" dado="por" valor={p.params.por} travado={p.base === "caixa"} aoEscolher={(por) => ir({ por })}
           opcoes={POR.map((valor) => ({ valor, rotulo: ROTULO_FILTRO_PERIODO[valor] }))} />
         </div>
-        <AnoComSetas ano={p.params.ano} ir={(ano) => ir({ ano })} />
+        {p.base === "competencia"
+          ? <MesOuAnoComSetas ano={p.params.ano} mes={mes} ir={(v) => ir({ ...v, ...(!!v.mes !== !!mes && { meses: null }) })} />
+          : <AnoComSetas ano={p.params.ano} ir={(ano) => ir({ ano })} />}
         <div className="contents" data-filtro-extra>
-        <EscolhaRelatorio rotulo="Periodicidade" dado="periodicidade" valor={p.params.periodicidade} aoEscolher={(periodicidade) => ir({ periodicidade, meses: null })}
-          opcoes={PERIODICIDADES.map((valor) => ({ valor, rotulo: ROTULO_PERIODICIDADE[valor] }))} />
+        {!mes && <EscolhaRelatorio rotulo="Periodicidade" dado="periodicidade" valor={p.params.periodicidade} aoEscolher={(periodicidade) => ir({ periodicidade, meses: null })}
+          opcoes={PERIODICIDADES.map((valor) => ({ valor, rotulo: ROTULO_PERIODICIDADE[valor] }))} />}
         </div>
         <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
         <button type="button" onClick={() => setMaisFiltros((v) => !v)} aria-expanded={maisFiltros} data-mais-filtros-dre
@@ -156,7 +173,7 @@ export function DreView(p: DreViewProps) {
           </Link>
         )}
         pilulas={PILULAS_DRE.map((k) => <PilulaRelatorio key={k} id={k} titulo={TITULO_PILULA_DRE[k]} opcoes={p.opcoes[k]} marcados={p.params[k]} aoMudar={(v) => ir({ [k]: v })} />)}>
-        {p.quantidade === 0 && <p className="sticky left-0 px-4 py-3 text-sm text-ink-muted" data-dre-vazia>Nenhum lançamento em {p.params.ano} com estes filtros.</p>}
+        {p.quantidade === 0 && <p className="sticky left-0 px-4 py-3 text-sm text-ink-muted" data-dre-vazia>Nenhum lançamento em {mes ? rotuloMes(mes) : p.params.ano} com estes filtros.</p>}
         <table className="min-w-full text-sm" data-tabela-dre>
           <thead className={CABECALHO_PRESO}>
             <tr>
@@ -164,14 +181,14 @@ export function DreView(p: DreViewProps) {
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {engrenagem("linhas", ["Da primeira à última linha", "Da última à primeira linha"], p.params.ordemLinha ?? "az", (ordemLinha) => ({ ordemLinha }))}
                   {engrenagem("categorias", ["De A a Z", "Do maior ao menor valor"], p.params.ordemCategoria === "valor" ? "za" : "az", (o) => ({ ordemCategoria: o === "za" ? "valor" : "az" }))}
-                  {engrenagem("meses", ["Do mais antigo ao mais novo", "Do mais novo ao mais antigo"], p.params.ordemMes ?? "az", (ordemMes) => ({ ordemMes }))}
+                  {!mes && engrenagem("meses", ["Do mais antigo ao mais novo", "Do mais novo ao mais antigo"], p.params.ordemMes ?? "az", (ordemMes) => ({ ordemMes }))}
                 </span>
               </th>
               {colunas.map((c) => (
                 <Fragment key={c.i}>
                   <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>
                   {av && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AV%</th>}
-                  {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AH%</th>}
+                  {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">{c.i === n && p.anoAnterior ? `AH% ${p.params.ano - 1}` : "AH%"}</th>}
                 </Fragment>
               ))}
             </tr>
@@ -202,7 +219,7 @@ export function DreView(p: DreViewProps) {
                         {celulas(g.valores, g.id, g.rotulo)}
                       </tr>
                       {!fechados.has(g.id) && g.categorias.map((c) => (
-                        <tr key={c.id} data-categoria-dre={c.rotulo}>
+                        <tr key={c.id} {...(c.vazia ? { "data-sem-lancamentos-dre": "" } : { "data-categoria-dre": c.rotulo })}>
                           <th scope="row" className={nome("bg-white font-normal text-ink-muted", "pl-8 sm:pl-[4.25rem] py-1.5")}>{c.rotulo}</th>
                           {celulas(c.valores, c.id, c.rotulo)}
                         </tr>

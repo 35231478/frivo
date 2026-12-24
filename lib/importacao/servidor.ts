@@ -10,11 +10,14 @@ import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { aplicarMudanca } from "@/lib/equipamento/mudanca-server";
+import { nomesDoEquipamento, registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
+import { plural } from "@/lib/texto/plural";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { proximoNumero, reservarNumeros } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
@@ -26,6 +29,7 @@ import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { mapaDeClientes } from "@/lib/clientes/sem-documento";
+import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha, MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
@@ -33,6 +37,7 @@ import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
 import { carregarContextoReceitas, gravarReceita, prepararReceitas, type PreparoReceitas } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa, prepararDespesas, type PreparoDespesas } from "@/lib/importacao/despesas-server";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { BANCOS } from "@/lib/financeiro/bancos";
@@ -45,6 +50,12 @@ export function temRequisito(req: Requisito, permissoes: Permissoes, role?: stri
   return !req || req.some(([m, a]) => pode(permissoes, m, a, role));
 }
 
+/** "Principal" escrito na planilha continua sendo o local principal, mesmo depois de ganhar o nome de verdade */
+function principalPeloNome(mapa: Map<string, string>, us: readonly { id: string; clienteId: string; principal: boolean }[]) {
+  const nome = chaveNome("Principal");
+  for (const u of us) if (u.principal && !mapa.has(`${u.clienteId}|${nome}`)) mapa.set(`${u.clienteId}|${nome}`, u.id);
+}
+
 /** O que já existe na empresa (chaves de dedup → id) e as opções dos campos referenciados. */
 export async function carregarContexto(
   entidade: EntidadeImportacao, empresaId: string, podeAtualizar: boolean, permitido?: ContextoImportacao["permitido"],
@@ -52,13 +63,17 @@ export async function carregarContexto(
   const existentes = new Map<string, string>();
   const refs: Record<string, OpcaoRef[]> = {};
   const mapas: Record<string, Map<string, string>> = {};
-  /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id */
+  /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id; e o nome → documento */
   const clientesPorDoc = async () => {
     const [cs, fs] = await Promise.all([
-      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
+      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } }),
       prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
     ]);
     mapas.clientes = mapaDeClientes(cs);
+    // A planilha que só traz o nome do cliente (as do Field Control) também acha o cadastro
+    const peloNome = clientesPeloNome(cs);
+    mapas.clientesNome = peloNome.docs;
+    mapas.clientesNomeAmbiguos = peloNome.ambiguos;
     // Para a linha com o documento de quem é só fornecedor dizer isso (e não "cliente não encontrado")
     mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   };
@@ -132,6 +147,7 @@ export async function carregarContexto(
         if (!mapas.unidades.has(k)) mapas.unidades.set(k, u.id);
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
+      principalPeloNome(mapas.unidades, us);
       // Tipos: os personalizados ativos da empresa primeiro; o tipo do sistema que um deles já representa
       // (chaveEnum) não repete — os apelidos dele passam para o personalizado
       const cobertos = new Set(tipos.map((t) => t.chaveEnum).filter(Boolean) as string[]);
@@ -165,7 +181,13 @@ export async function carregarContexto(
       break;
     }
     case "fornecedores": {
-      const fs = await prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true } });
+      const [fs, cs] = await Promise.all([
+        prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true } }),
+        prisma.cliente.findMany({ where: { empresaId, cpfCnpj: { not: null }, fornecedor: null }, select: { id: true, nome: true, cpfCnpj: true } }),
+      ]);
+      // O cliente de mesmo documento que ainda não é fornecedor: a linha se liga a ele, sem virar um segundo cadastro
+      mapas.clientesPorDoc = new Map(cs.map((c) => [String(c.cpfCnpj).replace(/\D/g, ""), c.id]));
+      mapas.nomesPorCliente = new Map(cs.map((c) => [c.id, c.nome]));
       porId(fs);
       for (const f of fs) if (f.documento) existentes.set(`doc:${f.documento}`, f.id);
       porNome(fs);
@@ -234,6 +256,7 @@ export async function carregarContexto(
         if (!mapas.unidades.has(k)) mapas.unidades.set(k, u.id);
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
+      principalPeloNome(mapas.unidades, us);
       if (entidade === "contratos") {
         const servicos = await prisma.servico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, codigo: true }, orderBy: { nome: "asc" } });
         refs.servico = servicos.map((s) => ({ valor: s.id, rotulo: s.nome, aceitos: s.codigo ? [s.codigo] : [] }));
@@ -577,7 +600,7 @@ export { ErroLinha, textoComErros };
 type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; ligadasAContrato?: { refAno: number; refMes: number }[] }
+interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; ligadasAContrato?: { refAno: number; refMes: number }[]; mudaram?: MudouDeLocal[] }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -601,7 +624,10 @@ async function gravarCliente(tx: Tx, l: LinhaAnalisada, dados: Record<string, un
   /** O cliente recém-criado não tem unidade: não precisa contar nem reler */
   let novo: Record<string, unknown> | null = null;
   if (l.status === "criar") {
-    const c = await tx.cliente.create({ data: { ...(dados as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    const { jaFornecedor, ...resto } = dados;
+    const c = await tx.cliente.create({ data: { ...(resto as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    // "Cliente e fornecedor" de quem já era fornecedor: um cadastro só, com as duas etiquetas, como na tela
+    if (jaFornecedor) await aplicarPerfilFornecedor(empresaId, c, true, tx);
     clienteId = c.id; resultado = "criado"; novo = c as unknown as Record<string, unknown>;
   } else {
     await atualizar(tx.cliente as unknown as Delegate, { id: l.existenteId, empresaId }, dados);
@@ -660,8 +686,12 @@ type TipoResolvido = { tipo: string; tipoEquipamentoId: string | null };
  * resolvido (uma vez por planilha). Cria nunca sem tipo (vazio = Outro); atualiza sem mudar de
  * cliente (pode mudar de unidade dentro do mesmo cliente) e só o que veio preenchido.
  */
-async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, tipos: Map<string, TipoResolvido>): Promise<Feito> {
+/** O equipamento que a planilha levou para outro local do mesmo cliente */
+interface MudouDeLocal { id: string; de: string; para: string; clienteId: string }
+
+async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, tipos: Map<string, TipoResolvido>, mudaram: MudouDeLocal[]): Promise<Feito> {
   const { clienteId, tipoRef, semChave: _s, ...campos } = dados as Record<string, unknown> & { clienteId: string; tipoRef?: string };
+  for (const c of ["dataInstalacao", "garantiaInicio", "garantiaAte"]) if (campos[c]) campos[c] = new Date(String(campos[c]));
   const unidade = await tx.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
   if (!unidade) throw new ErroLinha("A unidade desta linha não foi encontrada no cliente (na sua empresa).");
   const tipo = tipoRef ? tipos.get(tipoRef) : undefined;
@@ -669,12 +699,14 @@ async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string
   if (l.status === "criar") {
     const t = tipo ?? tipos.get("e:OUTRO");
     if (!t) throw new ErroLinha("Tipo de equipamento não encontrado. Atualize a página.");
-    const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
+    // Marca e modelo podem esperar a visita, como no cadastro pelo escritório
+    const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), marca: String(campos.marca ?? ""), modelo: String(campos.modelo ?? ""), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
-  const existe = await tx.equipamento.count({ where: { id: l.existenteId, empresaId, unidade: { clienteId } } });
-  if (existe !== 1) throw new ErroLinha("O equipamento a atualizar não foi encontrado neste cliente (na sua empresa).");
+  const existe = await tx.equipamento.findFirst({ where: { id: l.existenteId, empresaId, unidade: { clienteId } }, select: { unidadeId: true } });
+  if (!existe) throw new ErroLinha("O equipamento a atualizar não foi encontrado neste cliente (na sua empresa).");
   await atualizar(tx.equipamento as unknown as Delegate, { id: l.existenteId, empresaId }, { ...campos, ...(tipo && { tipo: tipo.tipo, tipoEquipamentoId: tipo.tipoEquipamentoId }) });
+  if (l.existenteId && existe.unidadeId !== unidade.id) mudaram.push({ id: l.existenteId, de: existe.unidadeId, para: unidade.id, clienteId });
   return { r: "atualizado", id: l.existenteId };
 }
 
@@ -881,7 +913,7 @@ async function gravarLinha(tx: Tx, entidade: EntidadeImportacao, l: LinhaAnalisa
   delete dados.empresaId; delete dados.id; delete dados.ativo;
   if (entidade === "clientes") return gravarCliente(tx, l, dados, empresaId, ef);
   if (entidade === "unidades" || entidade === "contatos") return gravarDoCliente(tx, entidade, l, dados, empresaId, ef);
-  if (entidade === "equipamentos") return gravarEquipamento(tx, l, dados, empresaId, tipos);
+  if (entidade === "equipamentos") return gravarEquipamento(tx, l, dados, empresaId, tipos, (ef.mudaram ??= []));
   if (entidade === "estoque") return gravarEstoque(tx, l, dados, empresaId, usuarioId, ef);
   if (entidade === "colaboradores") return gravarColaborador(tx, l, dados, empresaId);
   if (entidade === "veiculos") return gravarVeiculo(tx, l, dados, empresaId);
@@ -909,11 +941,14 @@ async function gravarLinha(tx: Tx, entidade: EntidadeImportacao, l: LinhaAnalisa
   if (l.status === "criar") {
     // O código já foi reservado para a linha (gravarImportacao); o schema do produto não aceita código
     const { codigo, ...semCodigo } = dados;
+    // O formulário curto do fornecedor não tem o endereço, os dados fiscais nem o cliente ligado: entram depois do schema dele
+    const fiscais: Record<string, unknown> = {};
+    if (entidade === "fornecedores") for (const c of [...CAMPOS_FISCAIS_FORNECEDOR, "clienteId"]) { if (semCodigo[c] !== undefined) fiscais[c] = semCodigo[c]; delete semCodigo[c]; }
     const cad = CADASTROS[entidade as "fornecedores" | "servicos" | "produtos"];
     const base = cad.schemaCriar.parse(semCodigo) as Record<string, unknown>;
     // Campo estruturado (ex.: materiais padrão do serviço, E3.2) não vem da planilha: o padrão do schema (lista vazia) fica de fora da gravação
     for (const c of cad.campos) if (c.tipo === "estruturado") delete base[c.key];
-    const novo = await tabela(entidade, tx).create({ data: { ...base, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
+    const novo = await tabela(entidade, tx).create({ data: { ...base, ...fiscais, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
     return { r: "criado", id: novo.id };
   }
   // Casou pelo nome: o nome é a chave — "gas r410a" na planilha não renomeia o "Gás R410A" do cadastro
@@ -1051,7 +1086,7 @@ export const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P
 export async function gravarImportacao(
   entidade: EntidadeImportacao, analise: Analise, empresaId: string,
   /** arquivo: o nome do arquivo enviado — com ele, a importação vira um LOTE (leva 5) */
-  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null; tempoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
+  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null; tempoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number; /** Quem importa pode cancelar OS (a preventiva que fica vazia ao mudar o equipamento de local) */ podeCancelarOs?: boolean } = {},
 ): Promise<ResultadoImportacao> {
   const primeira = analise.linhas.find((l) => l.status === "erro");
   if (primeira) throw new ErroGravacao(textoComErros(analise.resumo.erros), primeira);
@@ -1062,7 +1097,10 @@ export async function gravarImportacao(
     : [];
   const resta = Math.max(1_000, (o.tempoMs ?? TEMPO_GRAVACAO_MS) - (Date.now() - (o.inicio ?? Date.now())));
   try {
-    return await prisma.$transaction((tx) => gravarTudo(tx, entidade, analise, gravar, numeros, empresaId, o), { timeout: resta, maxWait: 15_000 });
+    const mudaram: MudouDeLocal[] = [];
+    const res = await prisma.$transaction((tx) => gravarTudo(tx, entidade, analise, gravar, numeros, empresaId, o, mudaram), { timeout: resta, maxWait: 15_000 });
+    await depoisDeMudarDeLocal(res, mudaram, empresaId, o);
+    return res;
   } catch (e) {
     if (e instanceof ErroGravacao) throw e;
     console.error("[importacao] nada gravado", { entidade, linhas: gravar.length }, e);
@@ -1072,15 +1110,32 @@ export async function gravarImportacao(
   }
 }
 
+/** Como na edição pela tela: o histórico guarda de onde para onde, e as preventivas futuras passam para o local novo */
+async function depoisDeMudarDeLocal(res: ResultadoImportacao, mudaram: MudouDeLocal[], empresaId: string, o: { usuarioId?: string | null; podeCancelarOs?: boolean }) {
+  if (!mudaram.length || !o.usuarioId) return;
+  const usuarioId = o.usuarioId;
+  const usuarioNome = (await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { nome: true } }))?.nome ?? null;
+  let falhas = 0;
+  for (const m of mudaram) {
+    try {
+      const [antes, depois] = await Promise.all([nomesDoEquipamento(empresaId, m.de, null, null), nomesDoEquipamento(empresaId, m.para, null, null)]);
+      await registrarAlteracaoEquipamento(m.id, "ATUALIZADO", { empresaId, usuarioId, usuarioNome }, { local: antes.local }, { local: depois.local });
+      await aplicarMudanca(m.id, { empresaId, usuarioId, usuarioNome, podeCancelarOs: !!o.podeCancelarOs }, m.de, { unidadeId: m.para, clienteId: m.clienteId });
+    } catch (e) { falhas++; console.error("[importacao] mudança de local", m.id, e); }
+  }
+  res.observacoes.push(`${plural(mudaram.length, "equipamento mudou", "equipamentos mudaram")} de local: as preventivas futuras acompanham.`);
+  if (falhas) res.observacoes.push(`${plural(falhas, "equipamento ficou", "equipamentos ficaram")} com preventiva no local antigo. Confira o plano de manutenção.`);
+}
+
 async function gravarTudo(
   tx: Tx, entidade: EntidadeImportacao, analise: Analise, gravar: LinhaAnalisada[], numeros: string[], empresaId: string,
-  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null },
+  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null }, mudaram: MudouDeLocal[] = [],
 ): Promise<ResultadoImportacao> {
   // Duas importações da mesma empresa ao mesmo tempo: a segunda espera e enxerga o que a primeira gravou
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${empresaId}`}))`;
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [],
     fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })) };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0 };
+  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0, mudaram };
   const usuarioId = o.usuarioId && (await tx.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
   await reservarCodigos(tx, entidade, gravar, empresaId);
   const itens: ItemLote[] = [];

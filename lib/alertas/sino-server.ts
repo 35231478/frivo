@@ -6,8 +6,11 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { colaboradoresQueNaoAprova } from "@/lib/despesas-campo/propria-server";
 import { contarExportacoesCompletas, SEM_EXPORTACAO_COMPLETA } from "@/lib/exportacao/completa-avisos";
 import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
+import { rotinasComFalta } from "@/lib/rotinas/vigia";
+import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
@@ -38,9 +41,10 @@ import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
+import { pendenciasDaMesa } from "@/lib/pmoc-mesa-rt-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
-import { situacaoCertificadoInter } from "@/lib/inter-api";
+import { situacaoCertificadoDosBancos } from "@/lib/bancos/certificados-server";
 import { diasParaVencer } from "@/lib/nfse/regras";
 import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
 import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/lib/licitacoes/datas-servidor";
@@ -80,7 +84,7 @@ export interface EntradaSino {
   /** O filtro do escopo do técnico (lib/tecnico/escopo › filtroEscopo) para os aceites */
   filtroTecnico: Parameters<typeof avisosDeAceite>[1];
   /** COM-1: quem vê ("Ver só os próprios" em Orçamentos/OS): as contagens de orçamento e de OS ficam no escopo */
-  quem?: QuemVe;
+  quem?: QuemVe & { tecnicoId?: string | null };
   agora?: Date;
   /** Só o Painel de Pendências pede: as contagens que o sino não usa e custam mais (PMOC B-2: as OS do PMOC atrasadas) */
   painel?: boolean;
@@ -97,7 +101,7 @@ export const SP_CONTAS_VENCIDAS = { card: "VENCIDO", periodo: "todos" } as const
 const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeitadas: 0, nfseRejeitadaMedicaoId: null, nfseAguardando: 0, nfseAguardandoMedicaoId: null };
 const SEM_VEICULOS = {
   checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0,
-  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
+  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisoesVeiculo: 0, revisaoVeiculoId: null,
 } satisfies Omit<Awaited<ReturnType<typeof contarAlertasVeiculos>>, "diasAvisoVeiculo">;
 /** O sino leva as contagens; os dias de aviso são do bloco Frota do painel (lib/dashboard/dados › dadosFrota) */
 const semDiasAviso = ({ diasAvisoVeiculo: _dias, ...contagens }: Awaited<ReturnType<typeof contarAlertasVeiculos>>) => contagens;
@@ -163,7 +167,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
 
   // Rotinas: a rotina automática ou o aviso de fora que falhou nesta empresa (o administrador; nunca derruba o sino)
   const rotinas = e.rotinas
-    ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
+    ? Promise.all([avisosDeRotinas(empresaId, agora), ehDonoDoFrivo(quem as { role?: string | null } | undefined) ? rotinasComFalta(agora) : []]).then(([l, faltas]) => ({
+      rotinasComFalha: l.length + faltas.length,
+      // O dono do Frivo vê também a rotina que não rodou, parou no meio ou deu erro (lib/rotinas/vigia)
+      rotinaComFalha: faltas[0] ? { texto: `${faltas[0].nome}. ${faltas[0].texto}`, href: "/admin/rotinas" } : l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null,
+    }))
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
@@ -211,7 +219,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
     // Boletos A5: o certificado da integração bancária ligada (dias até vencer); nunca derruba o painel
     painel && e.certificadoBanco && temFinanceiro
-      ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
+      ? situacaoCertificadoDosBancos(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
       : null,
     // O certificado digital A1 (o da nota fiscal, em Dados fiscais): dias até vencer; sem certificado enviado, nada
     painel && e.certificadoDigital && temFiscal
@@ -291,7 +299,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
-    e.despesasCampo && temFinanceiro ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
+    // (quem aprova só pela permissão de equipes não aprova as próprias: elas não contam)
+    e.despesasCampo && temFinanceiro
+      ? colaboradoresQueNaoAprova({ id: usuarioId, empresaId, role: quem?.role, permissoes: quem?.permissoes }).then((nao) => contarDespesasPendentes(empresaId, nao)) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só
     e.osSemTecnico
       ? Promise.all([prisma.ordemServico.count({ where: whereSemTecnico }), prisma.ordemServico.findFirst({ where: whereSemTecnico, orderBy: { criadoEm: "asc" }, select: { id: true } })])
@@ -397,6 +407,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await boletosAConferir),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
+  // Mesa do RT: os meses devolvidos ao escritório e os que esperam o RT (só o painel; nunca derruba o painel)
+  const mesaRt = painel && e.pmoc && temPmoc
+    ? await pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, e.pmocEditar, agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
+    : {};
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
   const avisosChegada = painel && e.avisosChegada
     ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
@@ -418,6 +432,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       contasPagarHoje, contasReceberHoje, contasPagarVencidas, contasReceberVencidas, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
       pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
+      ...mesaRt,
       obrasAtrasadas: obrasAtrasadas.obras, obraAtrasadaId: obrasAtrasadas.obraId,
       ...medicoesObra,
       ...custoObra,

@@ -49,6 +49,13 @@ describe.skipIf(!URL_PG)("Gráfico de vendas do Painel financeiro (PostgreSQL re
     await receber({ valor: 2000, comp: "2026-06-01", venc: "2026-07-01" }); // a parcela: em junho (a venda)
     await receber({ valor: 2000, comp: "2026-06-01", venc: "2026-08-01" });
     await receber({ valor: 777, comp: "2025-12-30", venc: "2026-01-10" }); // venda do ano passado: fora do gráfico
+    await receber({ valor: 500, comp: "2026-11-01", venc: "2026-11-30" });
+    await receber({ valor: 900, comp: "2026-11-28", venc: "2026-12-28" });
+    await receber({ valor: 600, comp: "2026-12-10", venc: "2027-01-10" });
+    // Setembro: a cobrança vem sem o imposto retido na nota; o juros recebido no mês não é venda
+    const comNota = await receber({ valor: 950, comp: "2026-09-10", venc: "2026-09-10", status: "RECEBIDO" });
+    await prisma.contaReceber.update({ where: { id: comNota.id }, data: { valorBruto: 1000, valorRetencoes: 50, retIssAliquota: 5 } });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: comNota.id, valor: 950, jurosMulta: 30, data: dia("2026-09-15") } });
     await receber({ valor: 5555, comp: "2026-03-10", venc: "2026-03-10", empresaId: "e2" }); // outra empresa
   }, 240_000);
 
@@ -63,23 +70,43 @@ describe.skipIf(!URL_PG)("Gráfico de vendas do Painel financeiro (PostgreSQL re
     expect(d.ano).toBe(2026);
     const v = Object.fromEntries(d.meses.map((m) => [m.mes.slice(5), m.valor]));
     expect(v).toMatchObject({ "01": 0, "03": 1300, "04": 0, "05": 250, "06": 4000, "07": 0, "08": 0 });
-    expect(d.meses.reduce((s, m) => s + m.valor, 0)).toBe(5550);
+    expect(d.meses.reduce((s, m) => s + m.valor, 0)).toBe(8550);
   });
 
-  it("a barra do mês abre a Visão de competência nas receitas, que soma o mesmo (prova de 22/12)", async () => {
+  it("a barra do mês abre a Relação de vendas, que soma o mesmo, com o imposto retido e o juros recebido no mês", async () => {
     const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
-    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { relacaoVendasDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
     const { hrefFaturamentoMes } = await import("@/lib/dashboard/visao-geral");
     const d = await dadosFaturamento("e1", AGORA);
-    for (const m of d.meses.filter((x) => ["2026-03", "2026-05", "2026-06", "2026-07"].includes(x.mes))) {
-      const href = hrefFaturamentoMes(m.mes, true);
-      expect(href).toBe(`/financeiro/competencia?mes=${m.mes}&card=RECEITAS`);
-      const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
-      const c = await competenciaDaEmpresa("e1", sp, AGORA);
-      expect(c.totais.receitas.v, m.mes).toBe(m.valor);
+    for (const m of d.meses) {
+      const href = hrefFaturamentoMes(m.mes);
+      expect(href).toBe(`/financeiro/relatorios/vendas-relacao?mes=${m.mes}`);
+      const lista = await relacaoVendasDaEmpresa("e1", Object.fromEntries(new URL(href, "http://x").searchParams), { exportar: true }, AGORA);
+      expect(lista.total.valor, m.mes).toBe(m.valor);
     }
-    // Sem a competência (sem Fluxo de caixa), a lista de contas a receber do mês, como antes
-    expect(hrefFaturamentoMes("2026-03")).toContain("/financeiro/contas-receber?");
+    // O imposto retido na fonte é parte da venda: 950,00 de cobrança e 50,00 retidos na nota
+    expect(d.meses.find((m) => m.mes === "2026-09")!.valor).toBe(1000);
+  });
+
+  it("o mês até hoje contra o anterior até o mesmo dia: cada número igual à lista que abre", async () => {
+    const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
+    const { relacaoVendasDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const { hrefVendasDoPeriodo } = await import("@/lib/dashboard/visao-geral");
+    const conferir = async (agora: Date) => {
+      const d = await dadosFaturamento("e1", agora);
+      for (const p of [d.atual, d.anterior]) {
+        const lista = await relacaoVendasDaEmpresa("e1", Object.fromEntries(new URL(hrefVendasDoPeriodo(p), "http://x").searchParams), { exportar: true }, agora);
+        expect(lista.total.valor, `${p.de} a ${p.ate}`).toBe(p.valor);
+      }
+      return [d.atual, d.anterior];
+    };
+    // 16/12: a venda de 28/11 ainda não conta no anterior
+    expect(await conferir(AGORA)).toEqual([{ de: "2026-12-01", ate: "2026-12-16", valor: 600 }, { de: "2026-11-01", ate: "2026-11-16", valor: 500 }]);
+    // Dia 1º do mês: um dia contra um dia
+    expect(await conferir(new Date("2026-12-01T12:00:00.000Z"))).toEqual([{ de: "2026-12-01", ate: "2026-12-01", valor: 0 }, { de: "2026-11-01", ate: "2026-11-01", valor: 500 }]);
+    // Dia 1º do ano: compara com dezembro do ano anterior, que o gráfico do ano não mostra
+    const janeiro = await conferir(new Date("2026-01-31T12:00:00.000Z"));
+    expect(janeiro[1]).toEqual({ de: "2025-12-01", ate: "2025-12-31", valor: 777 });
   });
 
   it("só da empresa", async () => {

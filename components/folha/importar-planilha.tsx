@@ -3,7 +3,10 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { cn } from "@/lib/utils";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import type { Analise, StatusLinha } from "@/lib/folha/importacao";
@@ -88,7 +91,7 @@ export function ImportarPlanilha() {
       {/* 2. Envio */}
       <section className="card-padded space-y-3">
         <h2 className="card-title">2. Envie a planilha preenchida</h2>
-        <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        <input ref={inputRef} type="file" accept={ACEITA_PLANILHA}
           className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo" />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando" || etapa === "gravando"}>
@@ -104,7 +107,7 @@ export function ImportarPlanilha() {
           <span>Atualizar colaboradores que já existem (mesmo CPF) com os dados da planilha
             <span className="block text-xs text-ink-muted">Desmarcado: quem já está cadastrado é ignorado. Células vazias nunca apagam o que já existe.</span></span>
         </label>
-        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx), até 2 MB e 500 linhas.</p>
+        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx ou .xls), até 2 MB e 500 linhas.</p>
         {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
       </section>
 
@@ -158,12 +161,6 @@ export function ImportarPlanilha() {
                 ? <>Serão gravados <strong>{plural(analise.resumo.novos, "colaborador novo", "colaboradores novos")}</strong> e <strong>{plural(analise.resumo.atualizar, "atualização", "atualizações")}</strong>.</>
                 : "Nenhuma linha para gravar."}
             </p>
-            <div className="flex gap-2">
-              <Button type="button" variant="secondary" onClick={recomecar}>Cancelar</Button>
-              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
-                Confirmar importação
-              </Button>
-            </div>
           </div>
         </section>
       )}
@@ -185,6 +182,19 @@ export function ImportarPlanilha() {
           </div>
         </section>
       )}
+
+      <RodapeTelaCheia>
+        <RodapeAcoes>
+          {analise && etapa !== "feito" && (
+            <>
+              <Button type="button" variant="secondary" onClick={recomecar}>Trocar planilha</Button>
+              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
+                Confirmar importação
+              </Button>
+            </>
+          )}
+        </RodapeAcoes>
+      </RodapeTelaCheia>
     </div>
   );
 }

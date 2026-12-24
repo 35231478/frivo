@@ -11,14 +11,16 @@ import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from
 import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
-import { cn } from "@/lib/utils";
+import { cn, LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { NAO_ENCONTRADO, etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 type Opcao = { value: string; label: string };
 
@@ -91,7 +93,7 @@ function ListaMarcar({ def, valor, aoMudar }: { def: ChipDef; valor: string; aoM
  * (Tipo só com proposta de contrato). Depois, as etiquetas dos filtros aplicados, os atalhos inclusive (quadro do período,
  * Aguardando pedido, links do sino e das pendências). Os totais ficam nos quadros (QuadrosOrcamentos).
  */
-export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false, periodo, atalhos }: {
+export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, chips, tipos, ajuda, diasVencendo = null, vistorias = false, periodo, atalhos, children }: {
   total: number; podeCriar: boolean; chips: ChipDef[];
   /** A venda já nasce aprovada: sem Orçamentos › Aprovar, a pessoa vê só Novo orçamento */
   podeVender?: boolean;
@@ -107,26 +109,28 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   periodo?: PeriodoTela;
   /** Os atalhos no fim da linha dos filtros (AtalhosOrcamentos) */
   atalhos?: ReactNode;
+  /** A lista: fica no mesmo painel dos filtros, como no Conta Azul */
+  children?: ReactNode;
 }) {
   const sp = useSearchParams();
   const { navegar, pendente } = useListaUrl();
   const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
 
-  const escolhido = (opcoes: Opcao[], param: string) => opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param);
   const filtros: FiltroDef[] = [
     ...chips.map((c): FiltroDef => ({
       id: c.param, label: c.rotulo, params: [c.param], largo: true,
       etiqueta: () => {
-        const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
-        return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
+        // Os de busca são cadastros (a lista filtra mesmo sem achar); os outros, lista fixa: o que não existe é ignorado
+        const nomes = lerLista(sp.get(c.param)).flatMap((v) => c.opcoes.find((o) => o.value === v)?.label ?? (c.busca ? NAO_ENCONTRADO : []));
+        return nomes.length === 0 ? null : `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
       },
       render: () => <ListaMarcar def={c} valor={sp.get(c.param) ?? ""} aoMudar={(v) => navegar({ [c.param]: v })} />,
     })),
     { id: "item", label: "Tipo de item", params: ["item"],
-      etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
+      etiqueta: () => etiquetaDeOpcao("Tipo de item", sp.get("item"), TIPOS_DE_ITEM),
       render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
     // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
-    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => etiquetaDeOpcao("Tipo", sp.get("tipo"), tipos.length ? tipos : LABELS_TIPO_ORCAMENTO),
       render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
     { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
   ];
@@ -145,7 +149,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   const novoOrcamento: AcaoLista = { id: "novo-orcamento", rotulo: "Novo orçamento", icone: FilePlus2, href: "/orcamentos/novo", dados: { "data-novo-orcamento": "" } };
 
   return (
-    <div className="space-y-2" data-topo-orcamentos>
+    <div className="space-y-3" data-topo-orcamentos>
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
@@ -156,6 +160,8 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
           </>
         ) : <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} />) : null}
       />
+      <PainelDaLista>
+      <div className="p-3 space-y-2 print:hidden">
       <LinhaPesquisa
         periodo={!vistorias && periodo && <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data do orçamento ou da venda." />}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
@@ -164,6 +170,9 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
         depois={atalhos}
       />
       {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
+      </div>
+      {children}
+      </PainelDaLista>
     </div>
   );
 }
