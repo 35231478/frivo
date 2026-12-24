@@ -69,6 +69,9 @@ import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/p
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
+import { enviarArquivo, prepararArquivo } from "@/lib/anexos-enviar";
+import { textoDaMedida } from "@/lib/tecnico/medidas";
+import { FotosDasMedidas, MedirAmbiente, type AmbienteMedido, type FotoDoAmbiente } from "@/components/orcamento/medir-ambiente";
 import { FaixaEsperandoSinal, useSalvarComSinal } from "@/components/orcamento/salvar-com-sinal";
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
@@ -747,6 +750,30 @@ function Formulario({
     },
   });
 
+  // Medir ambiente (24/12): o aparelho, a instalação com os metros medidos e a tubulação entram como linhas comuns
+  const [fotosMedidas, setFotosMedidas] = useState<FotoDoAmbiente[]>([]);
+  function adicionarAmbiente({ aparelho, instalacao, tubulacao, medida }: AmbienteMedido) {
+    const linha = (c: CatalogoItem, quantidade: number, observacao: string | null): ItemTabela => {
+      const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
+      const l: ItemTabela = { id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, observacao };
+      const t = tabelaPreco?.itens[c.id];
+      return t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l;
+    };
+    const texto = textoDaMedida(medida);
+    const semVazias = (l: ItemTabela[]) => l.filter((x) => x.descricao.trim() || x.valorUnitario || x.catalogoId);
+    if (instalacao) {
+      const l = { ...linha(instalacao, medida.aparelhos, texto), metrosMedidos: medida.metros };
+      setServicos((prev) => [...semVazias(prev), l]);
+      void materializarServico(l, instalacao);
+    }
+    const novos = [
+      ...(aparelho ? [linha(aparelho, medida.aparelhos, instalacao ? medida.ambiente : texto)] : []),
+      ...(tubulacao ? [linha(tubulacao.item, tubulacao.metros, medida.ambiente)] : []),
+    ];
+    if (novos.length) setProdutos((prev) => [...semVazias(prev), ...novos]);
+  }
+  const doCliente = (l: CatalogoItem[]) => l.filter((c) => itemDisponivelParaCliente(c, tabelaDoClienteId));
+
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
   const nomeDoCliente = clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null;
@@ -989,9 +1016,12 @@ function Formulario({
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: levadas }),
         }).catch(() => null);
       }
+      // As fotos das medidas, antes do envio (depois de enviado, os anexos não mudam); a que falhar é avisada
+      const semFoto = saved?.id && fotosMedidas.length ? await enviarFotosDasMedidas(saved.id, fotosMedidas) : 0;
+      if (semFoto) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` });
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
-      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
+      if (!semFoto && podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
           const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail. Tente de novo." };
@@ -1352,6 +1382,11 @@ function Formulario({
           tipo="PRODUTO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(produtos)}
           onUsar={(s) => setProdutos((prev) => [...prev, linhaDaSugestao(s)])}
         />
+        {modoVenda === "ORCAMENTO" && (
+          <div className="mb-3 flex justify-end" data-faixa-medir>
+            <MedirAmbiente servicos={doCliente(catalogoServicos)} produtos={doCliente(catalogoProdutos)} fotos={fotosMedidas} onFotos={setFotosMedidas} onAdicionar={adicionarAmbiente} />
+          </div>
+        )}
         <ItensUnicos
           titulo={tipo === "PROPOSTA_CONTRATO" ? "Itens inclusos no contrato" : "Itens"}
           dica={DICA_LINHAS}
@@ -1377,6 +1412,7 @@ function Formulario({
               custoUnit={!verCusto ? undefined : it.derivada ? it.custoUnit : it.catalogoId ? situacao?.produtos[it.catalogoId]?.custo : null} />
           )}
         />
+        <FotosDasMedidas fotos={fotosMedidas} onFotos={setFotosMedidas} />
       </fieldset>}
 
       {pedirMotivo && <MotivoPrecoTabela alterados={precosDeTabelaAlterados} valor={motivoPrecoTabela} onChange={setMotivoPrecoTabela} />}
@@ -1518,4 +1554,15 @@ async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string
   } catch {
     return { aviso: "Orçamento salvo, mas a venda não foi registrada: erro de conexão." };
   }
+}
+
+/** As fotos dos ambientes medidos viram anexos do orçamento, com o ambiente na legenda. Devolve quantas não foram */
+async function enviarFotosDasMedidas(id: string, fotos: FotoDoAmbiente[]): Promise<number> {
+  let falhas = 0;
+  for (const f of fotos) {
+    const p = await prepararArquivo(f.arquivo, { imagemPrecisaAbrir: true, fotoLeve: true });
+    const r = p.ok ? await enviarArquivo(`/api/orcamentos/${id}/anexos`, p.arquivo, { legenda: f.legenda }) : p;
+    if (!r.ok) falhas++;
+  }
+  return falhas;
 }
