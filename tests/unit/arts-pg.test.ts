@@ -296,7 +296,7 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     const a = await novaArt({ numero: "SP-45", termino: emDias(200) });
     await prisma.orcamento.create({ data: {
       id: "o1", empresaId: "e1", codigo: "ORC-1", nome: "Proposta (fictícia)", clienteId: "c1", criadoPorId: "uA", tokenPublico: "tok-orc-1",
-      tipo: "PROPOSTA_CONTRATO", status: "APROVADO", artId: a, artNumero: "SP-45", dataInicioContrato: new Date("2027-04-01"), dataFimContrato: new Date("2028-03-31"),
+      tipo: "PROPOSTA_CONTRATO", status: "APROVADO", valorMensal: 500, artId: a, artNumero: "SP-45", dataInicioContrato: new Date("2027-04-01"), dataFimContrato: new Date("2028-03-31"),
     } });
     como();
     const r = await chamar("gerarContrato", "POST", { id: "o1" });
