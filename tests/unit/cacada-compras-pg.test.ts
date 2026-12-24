@@ -178,6 +178,30 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     expect((await comprasDaEmpresa("e2", {})).total.valor).toBe(0);
   });
 
+  it("a compra que chega em partes: trocar a data depois da primeira entrega não tira do mês o que já entrou nele", async () => {
+    const { comprasDaEmpresa, comprasDetalheDaEmpresa } = await import("@/lib/financeiro/compras-relatorio-server");
+    const de = "2025-12-01", ate = "2025-12-31", jan = { de: "2026-01-01", ate: "2026-01-31" };
+    const corpo = (dataCompra: string) => compra({
+      movimento: "PEDIDO", dataCompra, prazoNecessario: "2026-01-20", dataRecebimento: null, frete: 0, parcelas: [{ vencimento: "2026-01-20", valor: 300 }], codigoReferencia: "PARTES",
+      itens: [{ produtoId: "pFiltro", descricao: "Filtro", quantidade: 3, unidade: "un", valorEstimado: 100 }],
+    });
+    const id = (await chamar("pedidos-compra", "POST", corpo("2025-12-14"))).json.id;
+    const receber = async (quantidade: number) => {
+      const aberta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json;
+      const r = await chamar("pedidos-compra/[id]/recebimentos", "POST", { itens: [{ pedidoItemId: aberta.itens[0].id, quantidade, valorUnitario: 100 }], parcelas: 1, primeiroVencimento: "2026-01-20" }, { id });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+    };
+    await receber(2);
+    const aberta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json;
+    const e = await chamar("pedidos-compra/[id]", "PUT", { ...corpo("2026-01-05"), itens: corpo("").itens.map((i, k) => ({ ...i, id: aberta.itens[k].id })) }, { id });
+    expect(e.status, JSON.stringify(e.json)).toBe(200);
+    await receber(1);
+    // A conta da primeira entrega continua em dezembro, e o relatório com ela
+    expect([(await comprasDaEmpresa("e1", { de, ate })).total.valor, (await comprasDaEmpresa("e1", jan)).total.valor]).toEqual([200, 100]);
+    expect((await comprasDetalheDaEmpresa("e1", { visao: "notas", de, ate })).notas!.linhas).toMatchObject([{ pedidoId: id, dia: "2025-12-14", valor: 200 }]);
+    expect((await comprasDetalheDaEmpresa("e1", { visao: "notas", ...jan })).notas!.linhas).toMatchObject([{ pedidoId: id, dia: "2026-01-05", valor: 100 }]);
+  });
+
   it("a sugestão de compra traz o fornecedor da compra sem nota, e a compra desfeita não conta como histórico", async () => {
     const { sugestoesDoEstoque } = await import("@/lib/compras/sugestao-compra-server");
     const nova = (n: number) => compra({ codigoReferencia: `R${n}`, frete: 0, parcelas: [{ vencimento: diaMais(10), valor: 300 }] });
