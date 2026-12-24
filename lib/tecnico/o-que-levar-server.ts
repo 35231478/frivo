@@ -7,6 +7,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDoMaterial, materiaisPrevistosDaOs, somarMateriais, type LinhaDaOs, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { kitsDosProdutos } from "@/lib/produtos/kit-server";
 import { previstoDasOs } from "@/lib/materiais/previsto-server";
 
 const PRODUTO = { id: true, nome: true, unidade: true, ativo: true, uso: true, categoriaProduto: { select: { comportamento: true } } } satisfies Prisma.ProdutoSelect;
@@ -44,13 +45,14 @@ export async function materiaisPorOs(empresaId: string, osIds: readonly string[]
     // A17: o serviço com material do campo cadastrado (por OS ou por equipamento) prevê por ele, × os equipamentos
     previstoDasOs(empresaId, ids, { ignorarExecutadas: true }),
   ]);
+  const kits = await kitsDosProdutos(empresaId, linhas.flatMap((l) => (l.tipo === "PRODUTO" && l.produto ? [l.produto.id] : [])));
   const porOs = new Map<string, LinhaDaOs[]>();
   for (const l of linhas) {
     // Linha de serviço com material do campo: o previsto dela vem das regras (somado abaixo), não da composição
     if (l.servicoId && doCampo.get(l.ordemServicoId)?.servicos.has(l.servicoId)) continue;
     const linha: LinhaDaOs = {
       tipo: l.tipo, executado: l.executado, descricao: l.descricao, quantidade: l.quantidade, materialId: l.materialId,
-      produto: l.produto, materiais: l.materiais, composicao: l.servico?.materiais ?? null,
+      produto: l.produto, kit: (l.produto && kits.get(l.produto.id)?.itens) ?? null, materiais: l.materiais, composicao: l.servico?.materiais ?? null,
     };
     porOs.set(l.ordemServicoId, [...(porOs.get(l.ordemServicoId) ?? []), linha]);
   }

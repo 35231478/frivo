@@ -17,6 +17,7 @@ import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { chaveDaCategoria } from "@/lib/financeiro/categoria";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
@@ -159,6 +160,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     const parte = comParte ? parteFiltrada(l.valor, r, filtros) : l.valor;
     if (parte !== l.valor) l.parte = parte;
   });
+  if (filtros.categoria && extrato.linhas.some((l) => !l.categoriaId && l.categoria)) {
+    const categorias = await db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } });
+    for (const l of extrato.linhas) if (!l.categoriaId && l.categoria) l.chaveCategoria = chaveDaCategoria(l, categorias);
+  }
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();

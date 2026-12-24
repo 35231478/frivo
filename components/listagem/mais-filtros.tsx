@@ -85,7 +85,7 @@ export function BotaoMaisFiltros({ filtros, menu, ativos }: {
     <div ref={ref} className="relative shrink-0">
       <button
         type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-mais-filtros
-        className={cn("inline-flex items-center gap-2 h-9 px-3 sm:px-4 rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap",
+        className={cn("inline-flex items-center gap-2 h-9 max-lg:min-h-11 px-3 sm:px-4 rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap",
           aberto || n ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-primary-700 hover:bg-primary-50")}
       >
         Mais filtros
@@ -101,7 +101,7 @@ export function BotaoMaisFiltros({ filtros, menu, ativos }: {
             return (
               <li key={f.id} role="none">
                 <button type="button" role="menuitem" onClick={() => { setAberto(false); menu.abrir(f.id); }} data-filtro-opcao={f.id}
-                  className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
+                  className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 max-lg:min-h-11 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
                   {f.label}
                   {v && <Check className="w-4 h-4 shrink-0" aria-hidden />}
                 </button>
@@ -130,7 +130,7 @@ export function CamposDosFiltros({ menu, className }: { menu: MenuFiltros; class
                 {...(ligado
                   ? { onClick: () => menu.fechar(f.id), "aria-label": `Fechar o campo ${f.label}`, title: "Fechar" }
                   : { onClick: () => menu.tirar(f), "aria-label": `Tirar o filtro ${f.label}`, title: "Tirar este filtro" })}
-                className="text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
+                className="alvo-44 text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
             </div>
             {f.render()}
           </div>

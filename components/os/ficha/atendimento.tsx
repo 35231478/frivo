@@ -61,6 +61,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
     return n ? `Visita ${n.numero} de ${n.total}` : atividades.find((a) => a.id === id)?.titulo ?? "";
   };
   // "Ver na visita": abre a visita (se recolhida) e leva até o equipamento
+  const [lugarDoConvite, setLugarDoConvite] = useState<HTMLElement | null>(null);
   const [foco, setFoco] = useState<{ atividadeId: string; equipamentoId: string; vez: number } | null>(null);
   const abrir = useMemo(() => {
     const deFora = abrirVisita ? { id: abrirVisita.id, vez: abrirVisita.vez * 2 + 1 } : null;
@@ -101,8 +102,9 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         antesDaLista={<>
           <PrecisaDeVoce pendentes={pendentes} nomeDaVisita={nomeDaVisita}
             onVer={(atividadeId, equipamentoId) => setFoco((f) => ({ atividadeId, equipamentoId, vez: (f?.vez ?? 0) + 1 }))} />
-          <OsVisitas osId={os.id} onMudou={onMudou} />
+          <OsVisitas osId={os.id} onMudou={onMudou} lugarDoConvite={lugarDoConvite} />
         </>}
+        depoisDaLista={<div ref={setLugarDoConvite} className="empty:hidden" data-lugar-do-convite />}
         abrir={abrir}
         noCabecalho={(a) => {
           const l = visitaComAtendimento(a) ? atendimentos[a.id] : null;

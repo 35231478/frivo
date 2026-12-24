@@ -37,11 +37,13 @@ function manutencoes(d: Desenho, r: RelatorioMensal) {
     d.paragrafo("O cronograma não previu manutenção neste mês.", { tamanho: 9, cor: C.apoio });
     return;
   }
+  // O plano de vários locais diz o local de cada equipamento
+  const comLocal = r.manutencoes.some((m) => m.local), fixas = comLocal ? 602 : 554;
   d.tabela(
-    [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: 170, negrito: true }, { titulo: "Serviço", largura: 120 }, { titulo: "Ordem de serviço", largura: 92 },
-      { titulo: "Situação", largura: 110 }, { titulo: "Técnico e observação", largura: d.util - 554 }],
-    r.manutencoes.map((m) => [m.data, m.equipamento, m.servico, m.os, m.situacao, m.atendimento || "—"]),
-    { links: r.manutencoes.map((m) => [null, null, null, m.osHref]) },
+    [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: comLocal ? 160 : 170, negrito: true }, ...(comLocal ? [{ titulo: "Local", largura: 94 }] : []), { titulo: "Serviço", largura: comLocal ? 110 : 120 },
+      { titulo: "Ordem de serviço", largura: 92 }, { titulo: "Situação", largura: comLocal ? 84 : 110 }, { titulo: "Técnico e observação", largura: d.util - fixas }],
+    r.manutencoes.map((m) => [m.data, m.equipamento, ...(comLocal ? [m.local ?? "—"] : []), m.servico, m.os, m.situacao, m.atendimento || "—"]),
+    { links: r.manutencoes.map((m) => [null, null, ...(comLocal ? [null] : []), null, m.osHref]) },
   );
   if (r.manutencoes.some((m) => m.osHref)) d.paragrafo("O número da OS abre o relatório completo dela: fotos de antes e depois, medições, checklist e assinatura.", { tamanho: 8.25, cor: C.apoio, depois: 4 });
 }

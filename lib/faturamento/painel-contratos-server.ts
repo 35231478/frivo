@@ -55,7 +55,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     prisma.contrato.findMany({
       where: { empresaId, status: "ATIVO", faturamentoAutomatico: true },
       select: {
-        id: true, numero: true, valorMensal: true, periodicidade: true, aprovacaoAutomatica: true, dataInicio: true, dataFim: true,
+        id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, aprovacaoAutomatica: true, dataInicio: true, dataFim: true,
         diaFaturamento: true, diaFixoMes: true, diaVencimento: true, cliente: { select: { nome: true, nomeFantasia: true, diaFaturamento: true } },
       },
       orderBy: { numero: "asc" },
@@ -65,7 +65,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
       include: {
         contrato: {
           select: {
-            id: true, numero: true, valorMensal: true, periodicidade: true, aprovacaoAutomatica: true,
+            id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, aprovacaoAutomatica: true,
             cliente: { select: { nome: true, nomeFantasia: true } },
           },
         },
@@ -101,12 +101,12 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
   const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
   const linhas: LinhaFaturamentoContrato[] = [];
   const vistos = new Set<string>();
-  const linhaDe = (c: { id: string; numero: string; valorMensal: unknown; periodicidade: string | null; aprovacaoAutomatica: boolean; cliente: { nome: string; nomeFantasia: string | null } }, previsto: string | null) => {
+  const linhaDe = (c: { id: string; numero: string; valorMensal: unknown; periodicidade: string | null; intervaloMeses: number | null; aprovacaoAutomatica: boolean; cliente: { nome: string; nomeFantasia: string | null } }, previsto: string | null) => {
     const e = porContrato.get(c.id);
     vistos.add(c.id);
     linhas.push({
       contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valores.get(c.id) ?? 0,
-      frequencia: textoFrequencia(passoCobranca(c.periodicidade)), aprovacaoAutomatica: c.aprovacaoAutomatica,
+      frequencia: textoFrequencia(passoCobranca(c)), aprovacaoAutomatica: c.aprovacaoAutomatica,
       previsto: e ? null : previsto,
       execucao: e ? {
         id: e.id, etapa: e.etapa, situacao: e.situacao, erro: e.erro, tentativas: e.tentativas, atualizadoEm: e.atualizadoEm.toISOString(),
@@ -118,7 +118,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
   };
 
   for (const c of contratos) {
-    const cobra = contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade));
+    const cobra = contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c));
     linhaDe(c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : "Sem cobrança neste mês");
   }
   // Execuções de contratos que deixaram de ser automáticos (ou de estar ativos) continuam visíveis
@@ -151,9 +151,9 @@ export type ContratoManualDoMes = {
 export async function contratosManuaisDoMes(empresaId: string, ano: number, mes: number): Promise<ContratoManualDoMes[]> {
   const contratos = (await prisma.contrato.findMany({
     where: { empresaId, status: "ATIVO", faturamentoAutomatico: false },
-    select: { id: true, numero: true, valorMensal: true, periodicidade: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     orderBy: { numero: "asc" },
-  })).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
+  })).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   if (!contratos.length) return [];
   const ids = contratos.map((c) => c.id);
   const viva = { status: { not: "CANCELADA" as const } };

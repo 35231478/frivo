@@ -319,6 +319,17 @@ describe("painel do pedido", () => {
     expect($("[data-acoes-pedido]")!.children).toHaveLength(0);
   });
 
+  it("celular: o menu traz o que os botões trazem, e cada item faz o mesmo", async () => {
+    const { PedidoPainel } = await import("@/components/compras/pedido-painel");
+    await renderizar(createElement(PedidoPainel, { inicial: { ...PEDIDO, podeDuplicar: true, podeConcluirSemNf: true, podeExcluir: true } }));
+    await act(async () => { $<HTMLButtonElement>("[data-acoes-pedido-celular] [data-mais-acoes]")!.click(); });
+    const itens = () => [...document.querySelectorAll('[role="menuitem"]')];
+    expect(itens().map((i) => i.textContent)).toEqual(["WhatsApp", "E-mail", "Baixar PDF", "Concluir sem NF", "Clonar", "Cancelar", "Excluir"]);
+    await act(async () => { (itens().find((i) => i.textContent === "Cancelar") as HTMLElement).click(); });
+    expect(itens()).toHaveLength(0);
+    expect(document.querySelector("[data-form-cancelar-pedido]")).toBeTruthy();
+  });
+
   it("Editar abre o editor inline; salvar volta com o pedido novo; Cancelar pede o motivo", async () => {
     respostas["PUT /api/pedidos-compra/pc1"] = { status: 200, corpo: { ...PEDIDO, observacao: "Nova obs", mudancas: ["Observação alterada"] } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
@@ -369,5 +380,35 @@ describe("seção Compras da OS", () => {
     expect($('[data-painel-pedido="pc1"]')).toBeNull();
     await clicar($("[data-solicitar-compra]"));
     expect($('[data-editor-pedido="novo"]')).toBeTruthy();
+  });
+});
+
+describe("pedido no celular: um botão principal e os três pontos", () => {
+  const cel = "[data-acoes-pedido-celular]";
+  const itens = () => $$("[role=menu] [data-item]").map((e) => e.getAttribute("data-item"));
+  async function abrir(p: Partial<PedidoTela> = {}) {
+    const { PedidoPainel } = await import("@/components/compras/pedido-painel");
+    await renderizar(createElement(PedidoPainel, { inicial: { ...PEDIDO, podeReceber: true, podeEnviar: true, podeEditar: true, ...p } as PedidoTela }));
+  }
+
+  it("com fornecedor, Receber à vista; o resto no menu, e o envio pelo menu é o mesmo do computador", async () => {
+    vi.stubGlobal("open", vi.fn(() => null));
+    await abrir({ podeDuplicar: true });
+    expect($(cel)!.getAttribute("data-acoes-pedido-celular")).toBe("receber");
+    expect(texto($$(`${cel} button`)[0])).toBe("Receber");
+    expect($("[data-acoes-pedido]")!.className).toContain("max-lg:hidden");
+    await clicar($(`${cel} [data-mais-acoes]`));
+    expect(itens()).toEqual(expect.arrayContaining(["editar", "enviar-whatsapp", "enviar-email", "enviar-baixar", "clonar", "cancelar"]));
+    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 200, corpo: { ok: true, status: "COTANDO" } };
+    await clicar($("[data-item=enviar-email]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ canal: "EMAIL" });
+  });
+
+  it("sem fornecedor, Editar à vista; Receber e os envios ficam no menu com o motivo", async () => {
+    await abrir({ fornecedor: null });
+    expect($(cel)!.getAttribute("data-acoes-pedido-celular")).toBe("editar");
+    await clicar($(`${cel} [data-mais-acoes]`));
+    expect($("[data-item=receber]")!.getAttribute("title")).toBe("Escolha o fornecedor (Editar) antes de receber.");
+    expect($("[data-item=enviar-email]")!.hasAttribute("data-desabilitado")).toBe(true);
   });
 });

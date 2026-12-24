@@ -3,7 +3,7 @@ import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { rotuloDiaCurto, textoVigencia } from "@/lib/orcamentos/recorrencia";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
-  aplicarVariaveis, LABELS_PERIODICIDADE,
+  aplicarVariaveis,
 } from "@/lib/utils";
 import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -12,6 +12,7 @@ import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/
 import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 
 export interface PropostaDocumentoProps {
@@ -28,6 +29,7 @@ export interface PropostaDocumentoProps {
     assinaturaUrl?: string | null;
     valorMensal?: unknown;
     frequenciaContrato?: string | null;
+    intervaloContrato?: number | null;
     diaExecucao?: number | null;
     dataInicioContrato?: Date | string | null;
     vigenciaMeses?: number | null;
@@ -89,7 +91,7 @@ const horas = (h: number) => `Em até ${h} ${h === 1 ? "hora" : "horas"}`;
  * nem uma página por seção: a proposta curta cabe em uma folha, e o que não foi preenchido não aparece (nem "—").
  */
 export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelTecnico, equipamentos = [] }: PropostaDocumentoProps) {
-  const freqLabel = o.frequenciaContrato ? LABELS_PERIODICIDADE[o.frequenciaContrato] ?? o.frequenciaContrato : null;
+  const freqLabel = o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null;
   const vars: Record<string, string> = {
     cliente_nome: nomeExibido(cliente),
     valor_mensal: formatarMoeda(n(o.valorMensal)),
