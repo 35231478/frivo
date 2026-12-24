@@ -9,7 +9,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { hrefConversa } from "@/lib/alertas/pendencias";
@@ -187,7 +187,25 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
 }
 
 export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMenuPainel[] }) {
-  return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
+  const curta = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+  return (
+    <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}>
+      <div className="mb-4 text-center text-xs text-ink-muted" data-semana-painel>
+        <p>Nesta semana, {curta(d.semana.de)} a {curta(d.semana.ate)}</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-3">
+          <Link href={hrefSemana("RECEITA")} className="block min-w-0 hover:opacity-80" data-numero-painel="semana-receitas">
+            <Rs valor={d.semana.receitas} className="block text-base font-medium text-ok" />
+            <span className="block mt-0.5">Receitas</span>
+          </Link>
+          <Link href={hrefSemana("DESPESA")} className="block min-w-0 hover:opacity-80" data-numero-painel="semana-despesas">
+            <Rs valor={d.semana.despesas} className="block text-base font-medium text-atrasado" />
+            <span className="block mt-0.5">Despesas</span>
+          </Link>
+        </div>
+      </div>
+      <GraficoFluxoPainel dias={d.dias} />
+    </Painel>
+  );
 }
 
 const mesDe = (dia: string) => rotuloMes(dia.slice(0, 7)).split(" ")[0];

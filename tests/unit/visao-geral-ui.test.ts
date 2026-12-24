@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
@@ -313,6 +313,15 @@ describe("eixo Y dos gráficos", () => {
     render(createElement(GraficoFluxoPainel, { dias } as any));
     alinhado($("[data-grafico-fluxo-painel]"));
     expect(caixa.querySelectorAll('[data-barra="recebimentos"]')).toHaveLength(14);
+  });
+});
+
+describe("Fluxo de caixa diário", () => {
+  it("em cima do gráfico, as receitas e as despesas da semana, cada uma com o Extrato dela", () => {
+    render(createElement(SecaoFluxo, { d: { dias: [], semana: { de: "2026-12-28", ate: "2027-01-03", receitas: 202443.17, despesas: 0 } } }));
+    expect(txt($("[data-semana-painel]"))).toBe("Nesta semana, 28/12 a 03/01 R$ 202.443,17 Receitas R$ 0,00 Despesas");
+    expect(href('[data-numero-painel="semana-receitas"]')).toBe("/financeiro/extrato?periodo=semana&tipo=RECEITA");
+    expect(href('[data-numero-painel="semana-despesas"]')).toBe("/financeiro/extrato?periodo=semana&tipo=DESPESA");
   });
 });
 

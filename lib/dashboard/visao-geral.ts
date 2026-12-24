@@ -35,6 +35,9 @@ export const hrefPagarAmanha = (amanha: string) => hrefLista(LISTA_PAGAR, filtro
 export const hrefReceber = (parte: ParteFinanceira) => hrefLista(LISTA_RECEBER, FILTRO_PARTE[parte]);
 export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILTRO_PARTE[parte]);
 
+/** As receitas ou as despesas da semana no Extrato: o "Total do período" dele é o número do painel */
+export const hrefSemana = (tipo: "RECEITA" | "DESPESA") => `/financeiro/extrato?${new URLSearchParams({ periodo: "semana", tipo })}`;
+
 /* ───────── Gráfico de vendas ───────── */
 
 /**

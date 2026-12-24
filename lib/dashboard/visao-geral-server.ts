@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
+import { lerPeriodo, hojeBR, diaMais, inicioSemana } from "@/lib/periodo";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
@@ -24,6 +24,7 @@ import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
@@ -183,12 +184,22 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
 export const DIAS_ANTES_FLUXO = 6;
 export const DIAS_DEPOIS_FLUXO = 7;
 
-/** O fluxo dos dias em volta de hoje, de todas as contas: a mesma conta do Fluxo de caixa (lib/financeiro/fluxo-diario) */
-export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[] }> {
+/** Uma semana (segunda a domingo): o que já entrou ou saiu mais o que ainda vence nela */
+export interface SemanaFluxo { de: string; ate: string; receitas: number; despesas: number }
+
+/**
+ * O fluxo dos dias em volta de hoje, de todas as contas: a mesma conta do Fluxo de caixa (lib/financeiro/fluxo-diario).
+ * A semana de hoje está sempre dentro desses dias, e soma como o Extrato de "Esta semana", que os totais abrem: a
+ * transferência não conta e o Pedido de compra previsto também não (só o gráfico o mostra).
+ */
+export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[]; semana: SemanaFluxo }> {
   const hoje = hojeBR(agora);
   const de = diaMais(hoje, -DIAS_ANTES_FLUXO), ate = diaMais(hoje, DIAS_DEPOIS_FLUXO);
   const e = await extratoDaEmpresa(empresaId, { de, ate }, agora, undefined, { comPedidosDeCompra: true, marcasDepois: true });
-  return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
+  const segunda = inicioSemana(hoje), semana = { de: segunda, ate: diaMais(segunda, 6) };
+  const daSemana = e.linhas.filter((l) => l.dia >= semana.de && l.dia <= semana.ate && !ehCompraPrevista(l));
+  const total = (tipo: "RECEITA" | "DESPESA") => totaisDoFiltro(daSemana, { tipo }).total.v;
+  return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias, semana: { ...semana, receitas: total("RECEITA"), despesas: 0 - total("DESPESA") } };
 }
 
 /* ───────── Gráfico de vendas ───────── */
