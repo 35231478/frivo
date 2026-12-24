@@ -92,6 +92,21 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     return { ...os, itens: await prisma.osItemOrcamento.findMany({ where: { ordemServicoId: os.id } }) };
   };
 
+  it("orçamento já enviado: editar com `reabrir` grava e volta a Rascunho; sem ele, ou aprovado no meio, recusa", async () => {
+    logar();
+    const id = (await criar()).json.id;
+    await prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date(), visualizadoEm: new Date(), visualizacoes: 2 } });
+    const put = (d: object) => chamar("orcamentos/[id]", "PUT", { id }, { ...BASE, ...d });
+    expect((await put({ nome: "Outro nome" })).status).toBe(400);
+    expect((await orc(id)).status).toBe("ENVIADO");
+    expect((await put({ nome: "Outro nome", reabrir: true })).status).toBe(200);
+    expect(await orc(id)).toMatchObject({ nome: "Outro nome", status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 });
+    expect(await prisma.orcamentoEvento.count({ where: { orcamentoId: id, tipo: "STATUS", detalhe: { endsWith: "Rascunho" } } })).toBe(1);
+    // `reabrir` não abre o cancelado
+    await prisma.orcamento.update({ where: { id }, data: { status: "CANCELADO" } });
+    expect((await put({ nome: "De novo", reabrir: true })).status).toBe(400);
+  });
+
   it("a forma de cada parcela chega à conta; sem forma, vale a da venda", async () => {
     const id = await vendaAprovada();
     expect((await contas(id)).map((c: any) => [Number(c.valor), c.formaPagamento])).toEqual([[400, "PIX"], [600, "BOLETO"]]);

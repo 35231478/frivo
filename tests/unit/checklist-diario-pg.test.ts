@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
   const enviar = (corpo: unknown) => chamar("tecnico/checklist-diario", "POST", corpo);
   const feito = (extra: Record<string, unknown> = {}) => ({
     clientId: randomUUID(), dia: hoje, feitoEm: new Date().toISOString(), veiculoId: "v1", situacao: "FEITO", templateId: "tpl",
-    itens: [{ itemTemplateId: "i-pneu", valor: "OK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,AAAA" }],
+    itens: [{ itemTemplateId: "i-pneu", valor: "OK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBBQUFB" }],
     ...extra,
   });
   const naoVou = (extra: Record<string, unknown> = {}) => ({ clientId: randomUUID(), dia: hoje, feitoEm: new Date().toISOString(), veiculoId: "v1", situacao: "NAO_VAI_USAR", motivo: "Serviço a pé", ...extra });
@@ -188,7 +188,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
 
   it("envio FEITO: grava o checklist como os outros (colaborador, veículo, itens, fotos) e o registro do dia; o alerta é decidido no servidor", async () => {
     TECNICO();
-    const r = await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,AAAA" }] }));
+    const r = await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBBQUFB" }] }));
     expect(r.status).toBe(200);
     expect(r.json).toEqual({ ok: true, acao: "criar", registro: { dia: hoje, situacao: "FEITO" } });
     const [reg] = await registros();
@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     await prisma.checklistItemTemplate.update({ where: { id: "i-pneu" }, data: { opcoes: [] } });
     try {
       TECNICO();
-      const r = await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "OK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,AAAA" }] }));
+      const r = await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "OK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBBQUFB" }] }));
       expect(r.status).toBe(200);
       const [reg] = await registros();
       const c = await prisma.checklistPreenchido.findUnique({ where: { id: reg.checklistId }, include: { itens: true } });
@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       // o porteiro manda o item como está (o app mostra OK e NOK pela regra opcoesDoItem)
       expect((await resumoPorteiro("e1", "t3"))!.modelo.itens.find((i: any) => i.id === "i-pneu")).toMatchObject({ tipo: "OK_NOK", opcoes: [] });
       TECNICO("t3", "e1", "u3");
-      await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,AAAA" }] }));
+      await enviar(feito({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBBQUFB" }] }));
       const [reg3] = await registros("t3");
       const c3 = await prisma.checklistPreenchido.findUnique({ where: { id: reg3.checklistId }, include: { itens: true } });
       expect(c3.status).toBe("COM_ALERTAS");
@@ -403,7 +403,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect(await prisma.checklistPreenchido.count()).toBe(1);
       expect(c.status).toBe("COM_ALERTAS");
       expect(c.itens.map((i: any) => [i.itemTemplateId, i.valor, i.foto, i.alerta])).toEqual([
-        ["i-foto", null, "data:image/jpeg;base64,AAAA", false], ["i-oleo", "Baixo", null, true], ["i-pneu", "NOK", null, true],
+        ["i-foto", null, "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBBQUFB", false], ["i-oleo", "Baixo", null, true], ["i-pneu", "NOK", null, true],
       ]);
       expect([c.observacaoGeral, c.editadoPorId, !!c.editadoEm]).toEqual(["Pneu traseiro murcho", "u1", true]);
       expect(c.correcoes.map((x: any) => [x.detalhes, x.usuarioId])).toEqual([["Calibragem: OK → NOK · Nível do óleo: Normal → Baixo · Observação: (sem) → “Pneu traseiro murcho”", "u1"]]);
@@ -427,9 +427,9 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect(c.itens.find((i: any) => i.itemTemplateId === "i-pneu").valor).toBe("NOK");
       expect(c.correcoes).toHaveLength(1);
       // trocar a foto: a nova vale e a trilha diz
-      await enviar(corrigir({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,BBBB" }] }));
+      await enviar(corrigir({ itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }, { itemTemplateId: "i-foto", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBCQkJC" }] }));
       const c2 = await checklistDeHoje();
-      expect(c2.itens.find((i: any) => i.itemTemplateId === "i-foto").foto).toBe("data:image/jpeg;base64,BBBB");
+      expect(c2.itens.find((i: any) => i.itemTemplateId === "i-foto").foto).toBe("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBCQkJC");
       expect(c2.correcoes.at(-1).detalhes).toBe("Foto do painel: foto trocada");
     });
 
@@ -501,10 +501,10 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     it("grava a leitura e a foto, vira a quilometragem atual do veículo; o reenvio não duplica", async () => {
       TECNICO();
       expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000 });
-      const envio = feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,KKKK" } });
+      const envio = feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" } });
       expect((await enviar(envio)).status).toBe(200);
       expect((await enviar(envio)).json.acao).toBe("repetido");
-      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45230, foto: "data:image/jpeg;base64,KKKK" }]);
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" }]);
       expect(await kmDoVeiculo()).toBe(45230);
       const r = (await resumoPorteiro("e1", "t1"))!;
       expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null }]);
@@ -529,14 +529,14 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
 
     it("a correção do dia troca a mesma leitura, mantém a foto e fica na trilha; o escritório vê e corrige", async () => {
       TECNICO();
-      await enviar(feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,KKKK" } }));
+      await enviar(feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" } }));
       await enviar(feito({ correcao: true, hodometro: { km: 45320 } }));
-      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45320, foto: "data:image/jpeg;base64,KKKK" }]);
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" }]);
       expect(await kmDoVeiculo()).toBe(45320);
       const id = (await registros())[0].checklistId;
       GESTOR();
       const d = await detalhe("GET", id);
-      expect(d.json.hodometro).toEqual({ quilometragem: 45320, foto: "data:image/jpeg;base64,KKKK", anterior: null });
+      expect(d.json.hodometro).toEqual({ quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL", anterior: null });
       expect(d.json.correcoes[0].detalhes).toContain("Quilometragem: 45.230 km → 45.320 km");
       const r = await detalhe("PUT", id, { itens: [], quilometragem: 45300 });
       expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45300, 45300]);

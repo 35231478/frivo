@@ -9,7 +9,7 @@
   "textoLongo": 0,
   "termo": 0,
   "tom": 11,
-  "fraseLonga": 14,
+  "fraseLonga": 13,
   "orientacao": 11
  },
  "totaisExcecoes": {
@@ -52,7 +52,6 @@
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,
-   "lib/folha/planilha.ts": 1,
    "lib/metricas-app/painel.ts": 1,
    "lib/pmoc-documento-pdf.ts": 1,
    "lib/pmoc.ts": 1

@@ -23,6 +23,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
@@ -278,11 +280,8 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
     for (const i of itens) expect(painel.find((x) => x.rotulo === i.rotulo)).toMatchObject({ valor: Number(i.detalhe!.split(" ")[0]), href: i.href });
     expect(itens.map((i: any) => i.rotulo)).toEqual(expect.arrayContaining(["OS a conferir", "Despesas de campo a aprovar"]));
     expect(r.listas[1].itens).toEqual([{ rotulo: "OS-107 · Restaurante Sabor da Terra", detalhe: "concluída em 11/12/2026 · Rafaela Souza", href: "/ordens/o107?conferir=1" }]);
-    // 24/12: o Supervisor aprova a despesa de campo e a vê; sem a permissão, não
-    expect((await consultar("37", "falta_conferir", () => ({}))).texto).toContain("Despesas de campo");
-    const ctx = ctxDe("gestor"); const p = ctx.permissoes as Record<string, Record<string, boolean>>;
-    const semAprovar = { ...ctx, permissoes: { ...p, equipes: { ...p.equipes, aprovarDespesas: false } } } as typeof ctx;
-    expect((await perguntar("o que falta conferir?", "falta_conferir", {}, "gestor", semAprovar)).texto).not.toContain("Despesas de campo");
+    // O supervisor não vê a despesa (é do financeiro)
+    expect((await consultar("37", "falta_conferir", () => ({}))).texto).not.toContain("Despesas de campo");
   });
 
   it("38: o histórico do equipamento, do jeito que a pessoa chama", async () => {

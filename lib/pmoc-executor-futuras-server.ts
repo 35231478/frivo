@@ -11,7 +11,7 @@ import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { osFuturasNaoIniciadas } from "@/lib/pmoc-futuras";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { executorDoItem, type Executor } from "@/lib/pmoc-executor";
-import { entraNaTroca, trocarExecutorDaAtividade } from "@/lib/executor-futuras-server";
+import { avisarTrocas, entraNaTroca, trocarExecutorDaAtividade, type TrocaFeita } from "@/lib/executor-futuras-server";
 import { plural } from "@/lib/texto/plural";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -75,13 +75,14 @@ export interface ResultadoTroca { levadas: string[]; ficaram: { numero: string; 
  */
 export async function levarExecutorAsFuturas(pmocId: string, ator: { empresaId: string; usuarioId: string }, t: TrocaExecutor, agora = new Date()): Promise<ResultadoTroca | null> {
   if (!t.para || (!t.para.tecnicoId && !t.para.equipeId)) return { levadas: [], ficaram: [] };
-  return prisma.$transaction(async (tx) => {
+  const avisos: TrocaFeita[] = [];
+  const feito = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${pmocId}`}))`;
     const c = await carregarCronograma(tx, pmocId, ator.empresaId);
     if (!c) return null;
     const r: ResultadoTroca = { levadas: [], ficaram: [] };
     for (const x of await alcancadas(tx, c, t, agora)) {
-      const comp = await trocarExecutorDaAtividade(tx, ator.empresaId, x.atividade, t.para!, x.tipoOsId);
+      const comp = await trocarExecutorDaAtividade(tx, ator.empresaId, x.atividade, t.para!, x.tipoOsId, avisos);
       if (!("responsavel" in comp)) { r.ficaram.push({ numero: x.os.numero, motivo: comp.motivo }); continue; }
       await tx.osHistorico.create({ data: { ordemServicoId: x.os.id, usuarioId: ator.usuarioId, acao: "Executor trocado pelo PMOC", detalhes: `${c.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} ${t.itemId ? "do item" : "do plano"} mudou.` } });
       r.levadas.push(x.os.numero);
@@ -94,6 +95,8 @@ export async function levarExecutorAsFuturas(pmocId: string, ator: { empresaId: 
     }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
+  await avisarTrocas(ator.empresaId, avisos);
+  return feito;
 }
 
 /** O aviso para quem salvou */

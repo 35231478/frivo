@@ -380,8 +380,9 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC · Configurações | `components/pmoc/pmoc-config-botao.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC · Laudos | `components/pmoc/laudos-qualidade-ar.tsx` | sim: “Nenhum laudo registrado para este local.” | sem pesquisa | sim | sim |
 | PMOC | `app/(dashboard)/pmoc/page.tsx` | sim: “Nenhum PMOC cadastrado.” | sim | página | página |
+| PMOC e Novo PMOC · Acompanhamento | `components/pmoc/pmoc-acompanhamento.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · Ambientes | `components/pmoc/pmoc-ambientes.tsx` | sim: “Nenhum ambiente cadastrado neste plano.” | sem pesquisa | sim | sim |
-| PMOC e Novo PMOC · Cronograma | `components/pmoc/pmoc-cronograma.tsx` | sim: “Nenhum item no cronograma.” | sem pesquisa | sim | sim |
+| PMOC e Novo PMOC · Cronograma | `components/pmoc/pmoc-cronograma.tsx` | sim: “Nenhum item no cronograma.” | sim | sim | sim |
 | PMOC e Novo PMOC · Envio | `components/pmoc/pmoc-envio.tsx` | não se aplica: o envio sempre tem o documento | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · Histórico | `components/pmoc/pmoc-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · PMOC editor | `components/pmoc/pmoc-editor.tsx` | sim: “Nenhum equipamento neste PMOC.” | sem pesquisa | página | sim |
@@ -391,7 +392,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Tabela de preço · Clientes | `components/cadastros/editores/clientes-da-tabela.tsx` | sim: “Nenhum cliente para adicionar.” | sim | página | sim |
 | Tipo de equipamento | `components/cadastros/editores/editor-tipo-equipamento.tsx` | sim: “Nenhum formulário vinculado.” | sem pesquisa | página | sim |
 | Várias telas · Aviso de série repetida | `components/equipamentos/aviso-serie-duplicada.tsx` | não se aplica: o aviso só aparece com série repetida | sem pesquisa | página | não se aplica: aviso de série repetida: sem ele, o cadastro continua |
-| Várias telas · Contatos | `components/forms/contatos-manager.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | página |
+| Várias telas · Contatos | `components/forms/contatos-manager.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | não se aplica: a lista vem com a página; o quadro de quem parou de receber só aparece quando a leitura responde |
 | Várias telas · Contatos | `components/forms/portal-contatos.tsx` | sim: “Nenhum contato cadastrado para conceder acesso.” | sem pesquisa | página | sim |
 | Várias telas · Contatos do cliente | `components/cadastro-rapido/contatos-no-contexto.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | sim | sim |
 | Várias telas · Contatos do local | `components/forms/contatos-local.tsx` | sim: “Nenhum contato adicionado.” | sem pesquisa | página | página |

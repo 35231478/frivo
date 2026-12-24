@@ -3,6 +3,8 @@ import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { MSG_JA_COMECOU, conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
+import { mudouDaTela, travarVisitaNoDia } from "@/lib/despacho/mover-server";
+import { MSG_AGENDA_MUDOU } from "@/lib/despacho/regras";
 import { limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
@@ -23,13 +25,14 @@ import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
-import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
+import { MSG_SOLICITACAO_TRATADA, SOLICITACAO_PENDENTE, ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
+import { notificarVisitaVoltou } from "@/lib/push/visita-cancelada";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
@@ -114,7 +117,8 @@ export async function GET(_: NextRequest, { params }: Params) {
 // vira hora). Com `hora`, a visita passa a ter hora marcada (semHorario = false).
 // Com a visita, a data prevista da OS acompanha as visitas (lib/os/visitas › ultimaVisita): antes só a
 // visita mudava e as duas datas se separavam.
-// Body: { data: "YYYY-MM-DD", hora?: "HH:mm", atividadeId?: string }
+// `naTela`: o dia e a hora que o cartão arrastado mostrava; se outra pessoa já moveu a visita, recusa (código MUDOU).
+// Body: { data: "YYYY-MM-DD", hora?: "HH:mm", atividadeId?: string, naTela?: { dia, hora } }
 const nomeDoUsuario = async (uid: string | null) => (uid ? (await prisma.usuario.findUnique({ where: { id: uid }, select: { nome: true } }))?.nome ?? null : null);
 
 /** O que a gaveta "Editar a OS" grava, como está agora (lib/ao-mesmo-tempo/edicao) */
@@ -194,19 +198,28 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const { conflitos } = compararEdicao(body.antes, agendaPedida, camposDaAgenda(ativ.dataAgendada, ativ.semHorario));
       if (conflitos.length) return NextResponse.json(corpoMudou(await quemEditouOs(id, { reagendada: true }), conflitos), { status: 409 });
     }
+    const naTela = typeof body?.naTela?.dia === "string" ? { dia: body.naTela.dia as string, hora: typeof body.naTela.hora === "string" ? body.naTela.hora as string : null } : null;
+    if (naTela && mudouDaTela(ativ, naTela)) return NextResponse.json({ erro: MSG_AGENDA_MUDOU, codigo: "MUDOU" }, { status: 409 });
     const semHorario = !horaNova && ativ.semHorario;
     // VO-39: conflito de horário de quem executa, como na Linha do tempo (lib/linha-do-tempo/regras › conflitosNoHorario).
     // Recusa com 409 e a lista; a tela pergunta e reenvia com `confirmarConflito`. Visita "sem horário" não conflita.
-    const conflitos = semHorario ? [] : await conflitosDaVisita(empresaId, ativ, quando);
-    if (conflitos.length && body?.confirmarConflito !== true) {
-      return NextResponse.json({ erro: `Conflito de horário: ${conflitos.join(", ")}.`, conflitos }, { status: 409 });
-    }
-    // Só move quem ainda está no dia lido lá em cima: outra pessoa que moveu no mesmo instante não perde a mudança
-    const { count } = await prisma.atividadeOs.updateMany({
-      where: { id: atividadeId, ...(conferirAgenda && { dataAgendada: ativ.dataAgendada }) },
-      data: { dataAgendada: quando, ...(horaNova ? { semHorario: false } : {}) },
+    // Conferir e gravar com a visita e o dia de cada executor travados (VO-45): dois despachantes não passam os dois.
+    // E só move quem ainda está no dia lido lá em cima: outra pessoa que moveu no mesmo instante não perde a mudança
+    const executores = [ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
+    const gravacao = await prisma.$transaction(async (tx) => {
+      await travarVisitaNoDia(tx, ativ.id, executores, data!);
+      const conflitos = semHorario ? [] : await conflitosDaVisita(tx, empresaId, ativ, quando);
+      if (conflitos.length && body?.confirmarConflito !== true) return { conflitos, count: 0 };
+      const { count } = await tx.atividadeOs.updateMany({
+        where: { id: atividadeId, status: "AGENDADA", dataAgendada: ativ.dataAgendada },
+        data: { dataAgendada: quando, ...(horaNova ? { semHorario: false } : {}) },
+      });
+      return { conflitos: [], count };
     });
-    if (!count) return NextResponse.json(corpoMudou(null), { status: 409 });
+    if (gravacao.conflitos.length) {
+      return NextResponse.json({ erro: `Conflito de horário: ${gravacao.conflitos.join(", ")}.`, conflitos: gravacao.conflitos }, { status: 409 });
+    }
+    if (!gravacao.count) return NextResponse.json(naTela ? { erro: MSG_AGENDA_MUDOU, codigo: "MUDOU" } : corpoMudou(null), { status: 409 });
     // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
     await aposReagendarVisita({ empresaId, usuarioId, osId: id, atividadeId, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
   } else {
@@ -438,6 +451,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   if (reabrindo) {
     await sincronizarStatusOs(id, empresaId, usuarioId);
+    // Quem recebeu "OS cancelada, não precisa mais ir" fica sabendo que ela voltou
+    agendarPush(() => notificarVisitaVoltou(empresaId, { osId: id }));
     return NextResponse.json(await prisma.ordemServico.findUniqueOrThrow({ where: { id } }));
   }
 
@@ -476,11 +491,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // Recusa de solicitação do cliente (gaveta de Solicitações): mesmo fluxo, mas só
   // vale enquanto a solicitação está pendente — evita "recusar" algo já aceito.
   const recusa = body?.recusa === true;
-  if (recusa && !ehSolicitacaoPendente(os))
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
+  if (recusa && !ehSolicitacaoPendente(os)) return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
-  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });
+  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes },
+    // Quem aceitou no mesmo instante ganha: a recusa só grava se ela ainda estiver pendente (antes, cancelava a OS já agendada)
+    { recusa, ...(recusa && { enquanto: { where: { ...SOLICITACAO_PENDENTE }, motivo: MSG_SOLICITACAO_TRATADA } }) });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
 }
@@ -490,13 +506,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
  * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover). Texto pronto: "OS-1234 às 09:00".
  */
 async function conflitosDaVisita(
+  db: Parameters<typeof visitasDosTecnicosNoDia>[0],
   empresaId: string,
   ativ: { id: string; tecnicoId: string | null; duracaoMin: number | null; tecnicosEquipe: { tecnicoId: string }[] },
   quando: Date,
 ): Promise<string[]> {
   const executores = [...new Set([ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
   if (!executores.length) return [];
-  const outras = await visitasDosTecnicosNoDia(prisma, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
+  const outras = await visitasDosTecnicosNoDia(db, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
   const p = partesBR(quando);
   return conflitosNoHorario(
     outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),

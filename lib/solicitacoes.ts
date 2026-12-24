@@ -32,6 +32,9 @@ export const ehOrigemSolicitacao = (origem: string | null | undefined) => (ORIGE
 export const ehSolicitacaoPendente = (os: { origem: string | null | undefined; status: string }) =>
   ehOrigemSolicitacao(os.origem) && os.status === "AGUARDANDO_ATENDIMENTO";
 
+/** Dois despachantes na mesma solicitação: quem chega depois recebe isto */
+export const MSG_SOLICITACAO_TRATADA = "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página.";
+
 /** Link da tela completa (lista de OS filtrada nas solicitações pendentes). */
 export const URL_SOLICITACOES = `/ordens?origem=${ORIGENS_SOLICITACAO.join(",")}&status=AGUARDANDO_ATENDIMENTO&periodo=todos`;
 

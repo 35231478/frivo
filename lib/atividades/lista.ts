@@ -15,6 +15,7 @@
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
  *   passouHorario=1  só as de hoje com a hora marcada já passada e sem início (lib/despacho/regras)
+ *   pendencia    esquecidas | impedimento | nao_concluida: as visitas de um item das Pendências (lib/atividades/pendencias)
  *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
  *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
  *                no Field)

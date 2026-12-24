@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { daOs, filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import { respostaFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS } from "@/lib/arquivos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
@@ -17,7 +18,11 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const escopo = escopoDaSessao(guard.session);
   const foto = await prisma.servicoAdicionalFoto.findFirst({
-    where: { id, empresaId: guard.session.user.empresaId, ...(escopo.restrito && { servico: { atividade: filtroEscopo(escopo) } }) },
+    where: {
+      id, empresaId: guard.session.user.empresaId,
+      // Técnico: as atividades dele; "Ver só os próprios": as OS dele (a mesma regra da foto do atendimento)
+      ...(escopo.restrito ? { servico: { atividade: filtroEscopo(escopo) } } : soProprios(guard.session.user, "ordens") && { servico: { atividade: daOs(filtroOrdens(guard.session.user)) } }),
+    },
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
   if (!foto) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });

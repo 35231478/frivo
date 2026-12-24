@@ -212,13 +212,13 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   // Mudou de propósito (PMOC B-1, decisão do Zé): as abas das próximas etapas ficam ESCONDIDAS até existirem
-  it("escopo: só as abas que existem (Identificação, Equipamentos, Cronograma, Ocorrências, Histórico); nada de 'em breve'", async () => {
+  it("escopo: só as abas que existem (Acompanhamento, Identificação, Equipamentos, Cronograma, Ocorrências, Histórico); nada de 'em breve'", async () => {
     await abrirEditor({ inicial: plano() });
     expect($$("[data-aba-futura]")).toEqual([]);
-    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
+    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["acompanhamento", "identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; D-28: a aprovação do mês; a relação dos ambientes; D-19: a contagem do novo executor
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; D-28: a aprovação do mês; a relação dos ambientes; D-19: a contagem do novo executor
     // O cronograma (regras e geração de OS) continua sem saber de envio ao cliente nem de PDF. A exceção é o push ao
     // colaborador escalado, quando a OS dele muda de dia ou é cancelada (docs/varredura/cacada-avisos.md)
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]

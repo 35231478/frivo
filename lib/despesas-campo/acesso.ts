@@ -17,6 +17,9 @@ const alguma = (lista: [string, Acao][]) => (permissoes: Perm, role?: string) =>
 export const podeVerDespesasCampo = alguma(PERMISSOES_VER_DESPESAS);
 export const podeAprovarDespesasCampo = alguma(PERMISSOES_APROVAR_DESPESAS);
 
+/** Quem aprova só pela permissão própria não aprova a despesa dele (lib/despesas-campo/propria-server). */
+export const MSG_DESPESA_PROPRIA = "A despesa é de quem está aprovando. Peça a aprovação a outra pessoa.";
+
 /** No lugar da chave PIX ou da conta, para quem aprova sem ver os dados de pagamento do colaborador. */
 export const DESTINO_NO_CADASTRO = "Dados de pagamento do cadastro";
 /** O destino do reembolso como a API devolve: sem dados cadastrados, a frase que avisa continua. */

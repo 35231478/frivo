@@ -497,6 +497,9 @@ model Empresa {
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
   /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
   dataFundacao         DateTime? @map("data_fundacao") @db.Date
+  /// "Minha empresa vende": Produto mostra a inscrição estadual, Serviço mostra a municipal
+  vendeProduto         Boolean  @default(true) @map("vende_produto")
+  vendeServico         Boolean  @default(true) @map("vende_servico")
   /// Responsável técnico padrão (Tecnico RESPONSAVEL_TECNICO com CREA): o orçamento novo nasce com ele
   responsavelTecnicoId String?  @map("responsavel_tecnico_id")
   plano                Plano    @default(BASICO)
@@ -635,6 +638,7 @@ model Empresa {
   fornecedores            Fornecedor[]
   emailTemplates          EmailTemplate[]
   emailLogs               EmailLog[]
+  avisosParados           AvisoParado[]
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
@@ -1373,6 +1377,22 @@ model EmailTemplate {
 
   @@unique([empresaId, tipo])
   @@map("email_templates")
+}
+
+/// O cliente parou de receber um aviso opcional por e-mail (link do rodapé ou Minha conta do portal). A linha existe = parou
+model AvisoParado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  /// Sempre em minúsculas
+  email     String
+  /// VISITA | ORCAMENTO | VENCIMENTO | PAGAMENTO | PEDIDO
+  grupo     String
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, email, grupo])
+  @@map("avisos_parados")
 }
 
 model EmailLog {
@@ -9567,6 +9587,10 @@ model NfseRascunho {
   emails           String[] @default([])
   /// Quem salvou por último (só o id: o nome é lido na hora)
   atualizadoPorId  String?  @map("atualizado_por_id")
+  /// "Excluir nota" da linha pronta para envio: a fatura saiu das notas a emitir (a conta a receber continua). Emitir ou
+  /// salvar o rascunho pela fatura limpa a marca. null = a linha segue na lista
+  excluidaEm       DateTime? @map("excluida_em")
+  excluidaPorId    String?   @map("excluida_por_id")
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
@@ -12849,6 +12873,8 @@ model ServicoMunicipio {
   issDevidoNoLocal Boolean  @default(false) @map("iss_devido_no_local")
   /// Código de tributação desta cidade (vai na nota quando o ISS é devido aqui); vazio = o do serviço
   codigoMunicipal  String?  @map("codigo_municipal")
+  /// Reter o INSS quando esta cidade é o local da prestação; vazio = a cidade em ISS por município, senão o serviço
+  retInss          Boolean? @map("ret_inss")
   observacao       String?
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")

@@ -11,7 +11,7 @@ const db = vi.hoisted(() => ({
   empresa: { findUnique: vi.fn() },
   ordemServico: { findFirst: vi.fn() },
   atividadeOs: { findFirst: vi.fn() },
-  atividadeAviso: { createMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  atividadeAviso: { createMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(async () => null), update: vi.fn() },
   osHistorico: { create: vi.fn() },
   tecnico: { findFirst: vi.fn() },
 }));

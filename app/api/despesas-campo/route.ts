@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirDespesasCampo } from "@/lib/permissoes-server";
 import { PERMISSOES_VER_DESPESAS, destinoVisivel } from "@/lib/despesas-campo/acesso";
+import { colaboradoresQueNaoAprova } from "@/lib/despesas-campo/propria-server";
 import { contarExcluidas, despesasExcluidas, paginaDespesas, soEscritorio } from "@/lib/execucao/despesas";
 import { filtrosDespesasDaUrl } from "@/lib/execucao/despesas-filtros";
 import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   }
   const { pagina, porPagina } = lerPaginacao(paramsDe(sp));
   const [r, qtdExcluidas] = await Promise.all([
-    paginaDespesas(empresaId, filtrosDespesasDaUrl(sp), pagina, porPagina),
+    paginaDespesas(empresaId, { ...filtrosDespesasDaUrl(sp), naoAprovaDe: await colaboradoresQueNaoAprova(guard.session.user) }, pagina, porPagina),
     contarExcluidas(empresaId),
   ]);
   // O PIX e a conta do colaborador só para quem vê os dados de pagamento (o encarregado aprova sem eles)

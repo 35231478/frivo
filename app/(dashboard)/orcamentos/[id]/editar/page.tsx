@@ -20,6 +20,7 @@ import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
 import { conferirEdicaoDaVenda } from "@/lib/orcamentos/editar-venda-server";
 import { VendaSemEdicao } from "@/components/orcamento/venda-sem-edicao";
+import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { emailConfigAtiva } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
@@ -49,7 +50,9 @@ export default async function EditarOrcamentoPage({
   const podeAprovar = pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const criarVenda = sp.venda === "1" && inicial.tipo === "COMUM" && !inicial.dataVenda && podeAprovar;
   let aprovada: { travaItens: string | null } | undefined;
-  if (gravado.status !== "RASCUNHO") {
+  // Já enviado ou recusado: abre direto, e o Salvar devolve a Rascunho (como no Conta Azul)
+  const reabre = !criarVenda && statusReabreAoSalvar(gravado.status);
+  if (gravado.status !== "RASCUNHO" && !reabre) {
     // A venda aprovada se edita enquanto não há nota nem recebimento; o orçamento aprovado, só ao criar a venda
     if (gravado.status !== "APROVADO" || !podeAprovar || !(inicial.dataVenda || criarVenda)) redirect(`/orcamentos/${id}`);
     const { motivo, travaItens } = await conferirEdicaoDaVenda(empresaId, id);
@@ -100,6 +103,7 @@ export default async function EditarOrcamentoPage({
       inicial={inicial}
       criarVenda={criarVenda}
       aprovada={aprovada}
+      reabre={reabre}
       venda={await vendaParaOFormulario(empresaId, { vendedorId: gravado.vendedorId, podeTrocar: false, codigo: inicial.codigo })}
       issAliquota={regraIss.aliquotaEmpresa}
       regraIss={regraIss}

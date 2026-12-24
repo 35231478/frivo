@@ -1,5 +1,6 @@
 // Divisão dos testes entre os shards do CI pelo tempo (scripts/ci/dividir-testes.mjs): nenhum teste fica de fora,
 // nenhum roda duas vezes, e os shards saem equilibrados.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { arquivosDeTeste, dividir, pesos, lerMedidas, CUSTO_FIXO_MS } from "../../scripts/ci/dividir-testes.mjs";
 import { duracoesDoLog } from "../../scripts/ci/atualizar-duracoes.mjs";
@@ -32,9 +33,16 @@ describe("CI: shards divididos pelo tempo", () => {
     expect(dividir(peso, 2)).toEqual(s);
   });
 
-  it("com as medidas reais, os 6 shards do CI ficam a menos de 2% um do outro", () => {
-    const ps = dividir(pesos(arquivos, lerMedidas()), 6).map((x) => x.peso);
+  it("com as medidas reais, os 8 shards do CI ficam a menos de 2% um do outro", () => {
+    const ps = dividir(pesos(arquivos, lerMedidas()), 8).map((x) => x.peso);
     expect((Math.max(...ps) - Math.min(...ps)) / Math.max(...ps)).toBeLessThan(0.02);
+  });
+
+  it("o CI roda todos os shards em que a suíte é dividida (número trocado num lugar só deixaria teste de fora)", () => {
+    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+    const total = Number(ci.match(/dividir-testes\.mjs \$\{\{ matrix\.shard \}\} (\d+)/)![1]);
+    const lista = ci.match(/shard: \[([\d, ]+)\]/)![1].split(",").map(Number);
+    expect(lista).toEqual(Array.from({ length: total }, (_, i) => i + 1));
   });
 
   it("arquivo sem medida entra com a mediana, mais o custo fixo", () => {
