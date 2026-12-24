@@ -205,7 +205,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
   // Contratos (itens, 15/12): os itens de serviço e o desconto; o valor de cada cobrança é DERIVADO deles (só exibido).
-  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com o valor dele num item.
+  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com os itens e o desconto dele.
   const [itensProprios, setItensProprios] = useState<ItemTabela[]>(() => {
     if (initialData) {
       return itensDaCobranca({ ...initialData, itens: initialData.itens ?? [] })
@@ -215,14 +215,14 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     if (modelo) return itensDaCobranca({ ...modelo, itens: modelo.itens ?? [] }).map((it, i) => linhaDoItem(it, i));
     // Licitação ganha: as linhas da planilha, com o preço final (ou o da proposta)
     if (daLicitacao?.itens.length) return daLicitacao.itens.map((it, i) => linhaDoItem(it, i));
-    if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
+    if (doOrcamento) return doOrcamento.itens.map((it, i) => linhaDoItem(it, i));
     return [];
   });
   // Na Nova venda, os itens são os da venda: trocar o tipo não perde o que já foi digitado
   const itens = naVenda ? naVenda.itens : itensProprios;
   const setItens = naVenda ? naVenda.onItens : setItensProprios;
   const [desconto, setDesconto] = useState<DescontoContrato>(() => ({
-    tipo: base?.descontoTipo ?? null, valor: base?.desconto != null ? Number(base.desconto) : null,
+    tipo: doOrcamento?.desconto ? "VALOR" : base?.descontoTipo ?? null, valor: doOrcamento?.desconto ?? (base?.desconto != null ? Number(base.desconto) : null),
   }));
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>(catalogoServicos);
   const cadastroServico: CadastroCatalogo = {
