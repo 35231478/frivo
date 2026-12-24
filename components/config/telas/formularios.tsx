@@ -19,6 +19,7 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { proximaOrdem, semAcento, TAMANHO_OPERACIONAL, type Ordem } from "@/lib/listagem";
 import { ordenarFormularios } from "@/lib/formularios/ordenar-lista";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarData } from "@/lib/utils";
@@ -401,7 +402,8 @@ export function TelaFormularios() {
         ) : (
           <SelecaoLinhasProvider idsPagina={idsDaPagina}>
             {podeGerenciar && <BarraMarcados arquivados={aba === "inativos"} onArquivar={arquivarMarcados} />}
-            {/* Celular: cada registro vira um cartão */}
+            {/* Celular: Selecionar a página e Ordenar, e cada registro vira um cartão */}
+            <LugarBarraCartoes tela="config-formularios" className="sm:hidden" />
             <ul className="sm:hidden space-y-2" data-cartoes>
                 {daPagina.map((f) => (
                   <li key={f.id} data-cartao={f.id} className="border border-surface-border rounded-lg bg-white p-3 flex items-start gap-2">
