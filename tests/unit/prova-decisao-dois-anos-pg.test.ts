@@ -300,7 +300,7 @@ describe.skipIf(!URL_PG)("Relatórios de decisão em dois anos de dados (Postgre
       const esperado = Object.fromEntries(fora.filter((l) => Number(l.movs) || Number(l.saldo)).map((l) => [l.id, { saldoFinal: Number(l.saldo), consumo: Number(l.consumo), estoqueMedio: Number(l.medio), valorEstoque: c2(Number(l.saldo) * medio.get(l.id)!), valorConsumo: c2(Math.max(0, Number(l.consumo)) * medio.get(l.id)!) }]).sort());
       expect(Object.fromEntries(g.linhas.map((l) => [l.produtoId, { saldoFinal: l.saldoFinal, consumo: l.consumo, estoqueMedio: l.estoqueMedio, valorEstoque: l.valorEstoque, valorConsumo: l.valorConsumo }]).sort()), p.de).toEqual(esperado);
       // O parado: sem consumo no período
-      expect(g.linhas.filter((l) => l.classe === "sem").map((l) => l.produtoId).sort()).toEqual(Object.entries(esperado).filter(([, l]) => l.consumo <= 0).map(([k]) => k).sort());
+      expect(g.linhas.filter((l) => l.classe === "sem").map((l) => l.produtoId).sort()).toEqual(Object.entries<{ consumo: number }>(esperado as any).filter(([, l]) => l.consumo <= 0).map(([k]) => k).sort());
     }
     const { listarEstoque } = await import("@/lib/estoque/servidor");
     const { itens } = await (listarEstoque as any)(E, {}, { comCusto: true, abaPadrao: "disponivel", todos: true });
