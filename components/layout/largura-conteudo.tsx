@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
-import { larguraDoConteudo } from "@/lib/layout/largura-conteudo";
+import { larguraDoConteudo, temReguaContaAzul } from "@/lib/layout/largura-conteudo";
 import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
 
 /**
@@ -15,7 +15,8 @@ import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
  * página que entra no lugar da lista (Novo colaborador).
  */
 export function LarguraConteudo({ children }: { children: ReactNode }) {
-  const largura = larguraDoConteudo(useSelectedLayoutSegments());
+  const segmentos = useSelectedLayoutSegments();
+  const largura = larguraDoConteudo(segmentos);
   // A memória da origem: o X da tela cheia (components/ui/tela-cheia.tsx) volta para a tela de onde a pessoa veio
-  return <div data-largura-conteudo={largura}><MemoriaDaOrigem />{children}</div>;
+  return <div data-largura-conteudo={largura} data-regua={temReguaContaAzul(segmentos) ? "conta-azul" : undefined}><MemoriaDaOrigem />{children}</div>;
 }

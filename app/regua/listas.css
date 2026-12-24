@@ -1,0 +1,5 @@
+/*
+ * A régua das listas do financeiro e do comercial: as medidas do Conta Azul na mesma largura de tela, com folga de 2px
+ * (docs/financeiro/regua-conta-azul.md). Só no computador: abaixo de 1024px valem o toque de 44px e os cartões. No papel,
+ * a folha manda. As listas do operacional (Field) não têm `data-regua` e não mudam.
+ */

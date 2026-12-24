@@ -1,0 +1,32 @@
+/*
+ * A régua dos formulários do financeiro e do comercial, em página, tela cheia, janela ou gaveta: as medidas do Conta Azul
+ * com folga de 2px (docs/financeiro/regua-conta-azul.md). `:root:has([data-regua])` alcança também o que abre fora do
+ * conteúdo. Só no computador: abaixo de 1024px valem o toque de 44px e a letra de 16 dos campos.
+ */
+@media screen and (min-width: 1024px) {
+  /* Tela cheia: margem de 32px dos lados, título de 24 e 16px entre os cartões */
+  :root:has([data-regua]) :is([data-tela-cheia-barra] > div, [data-tela-cheia-corpo] > div, [data-rodape-tela-cheia] > div) { padding-inline: 32px; }
+  :root:has([data-regua]) :is([data-painel-detalhe] > [role="dialog"] > :is(div, header, footer), [data-modal][data-tela-cheia] [data-cabecalho-janela], [data-gaveta][data-tamanho-janela="cheia"] :is([role="dialog"] > div:first-child, [data-rodape-acoes])) { padding-inline: max(32px, calc((100% - 1606px) / 2)); }
+  :root:has([data-regua]) :is([data-modal][data-tela-cheia], [data-gaveta][data-tamanho-janela="cheia"]) [data-corpo-janela] { padding-inline: 32px; }
+  :root:has([data-regua]) :is([data-modal][data-tela-cheia], [data-gaveta][data-tamanho-janela="cheia"]) [data-corpo-janela] [data-rodape-janela] { margin-inline: -32px; padding: 12px 32px; }
+  :root:has([data-regua]) :is([data-titulo-tela-cheia], [data-titulo-detalhe]) { font-size: 24px; line-height: 32px; }
+  [data-regua] [data-tela-cheia-corpo] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+
+  /* Rótulo de 13 sem negrito, 4px acima do campo; entre uma linha de campos e a outra, 32px */
+  :root:has([data-regua]) [data-form-campo] { gap: 4px; }
+  :root:has([data-regua]) [data-form-campo] > :is(label, div:has(> label)),
+  :root:has([data-regua]) [data-form-campo] > div:first-child > label { font-size: 13px; line-height: 16px; font-weight: 400; min-height: 16px; }
+  :root:has([data-regua]) [data-form-campo] > div:first-child:has(> label) { height: 16px; }
+  [data-regua] [data-tela-cheia-corpo] .grid:has(> [data-form-campo]) { row-gap: 32px; }
+  [data-regua] [data-tela-cheia-corpo] .grid:has(> [data-form-campo]) + .grid:has(> [data-form-campo]) { margin-top: 32px; }
+
+  /* Campo de 40px com letra de 13 */
+  :root:has([data-regua]) :is([data-form-campo], [data-painel-modal], [data-gaveta], [data-painel-detalhe]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea, [data-busca-select]) { font-size: 13px; }
+  :root:has([data-regua]) :is([data-form-campo], [data-painel-modal], [data-gaveta]) :is(input, select, button, div).py-2\.5.border { padding-block: 9px; line-height: 20px; }
+
+  :root:has([data-regua]) [data-busca-select] { height: 40px; }
+
+  /* Botões: 40px o do formulário, 24px o pequeno, letra de 13 */
+  :root:has([data-regua]) :is([data-regua], [data-painel-modal], [data-gaveta], [data-painel-detalhe]) [data-botao]:not(:is([data-topo-botoes], [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista], [data-barra-selecao], [data-barra-massa]) *).py-2\.5 { height: 40px; padding-block: 0; font-size: 13px; }
+  :root:has([data-regua]) :is([data-regua], [data-painel-modal], [data-gaveta], [data-painel-detalhe]) [data-botao]:not(:is([data-topo-botoes], [data-botoes-topo], [data-acoes-cabecalho], [data-acoes-relatorio], [data-cabecalho-lista], [data-barra-selecao], [data-barra-massa]) *).text-xs { height: 24px; padding-block: 0; padding-inline: 8px; font-size: 13px; }
+}

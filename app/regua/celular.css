@@ -1,0 +1,5 @@
+/*
+ * O topo das telas do financeiro e do comercial no celular, como no Extrato (docs/financeiro/regua-conta-azul.md): o botão
+ * principal e, depois dele, o ⋮ sem borda. Vale para o cabeçalho comum das listas (components/listagem/cabecalho-lista.tsx);
+ * as listas operacionais seguem o Field e não mudam.
+ */

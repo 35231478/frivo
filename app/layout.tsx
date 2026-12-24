@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { archivo, inter } from "./fonts";
 import "./fonts/subconjuntos.css";
 import "./globals.css";
+import "./regua/listas.css";
+import "./regua/formularios.css";
+import "./regua/janelas.css";
+import "./regua/celular.css";
 import { SoltarTrocaDeTela } from "@/components/navegacao/soltar-troca-de-tela";
 
 // Sistema de design: Inter no corpo e nos dados; Archivo em títulos e números. As fontes são
