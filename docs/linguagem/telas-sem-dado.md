@@ -316,6 +316,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Atendimento · OS e OS orçamentos | `components/atendimento/painel-os.tsx` | sim: “Nada ligado a esta conversa.” | sem pesquisa | página | sim |
 | Atividades · Rotas | `components/atividades/otimizador-rotas.tsx` | sim: “Nenhuma visita por fazer neste dia.” | sem pesquisa | sim | sim |
 | Atividades | `components/atividades/atividades-lista-client.tsx` | sim: “Nenhuma atividade agendada.” | sim | página | página |
+| Atividades do dia · atividades do dia | `components/atividades/atividades-do-dia-client.tsx` | sim: “Nenhuma atividade neste dia.” | sim | página | página |
 | Confirmar manutenção | `components/retornos/confirmar-manutencao.tsx` | sim: “Nenhuma manutenção para confirmar.” | sem pesquisa | página | página |
 | Conversas | `components/chat/conversas-escritorio.tsx` | sim: “Nenhum colaborador com acesso ao app.” | sim | sim | sim |
 | Conversas e App · Conversa | `components/chat/conversa.tsx` | sim: “Nenhuma mensagem.” | sem pesquisa | sim | sim |
