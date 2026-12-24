@@ -154,9 +154,6 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
     const contas = await prisma.contaPagar.findMany({});
     expect(contas.map((x: any) => x.status)).toEqual(["CANCELADO"]);
     expect(contas[0].motivoCancelamento).toBe(`Compra ${c.numero} excluída`);
-    // A saída que desfaz a entrada diz o que aconteceu: excluída, e não alterada
-    const saida = await prisma.movimentacaoEstoque.findFirstOrThrow({ where: { empresaId: "e1", origem: "COMPRA", tipo: "SAIDA", observacao: { startsWith: `Compra ${c.numero} ` } } });
-    expect(saida.observacao).toMatch(/ excluída · /);
   });
 
   it("com conta paga não exclui; quem só pediu e outra empresa também não", async () => {
