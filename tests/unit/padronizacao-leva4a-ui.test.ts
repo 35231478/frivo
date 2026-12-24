@@ -332,7 +332,7 @@ describe("QR Codes (impressão)", () => {
     expect(moldura.className).toContain("print:overflow-visible");
     expect($$("[data-etiqueta]", moldura)).toHaveLength(3);
     // a regra que impede as colunas de espremer (só na tela; no papel sai como sempre)
-    expect(txt($("style"))).toMatch(/@media screen \{ \.etiquetas-grid \{ min-width: max-content; \}/);
+    expect(txt($("style"))).toMatch(/@media screen \{ \/\*.*?\*\/ \.etiquetas-grid \{ width: 21cm; padding: 1cm;/);
     expect($("[data-opcoes-etiqueta]")!.className).toContain("grid-cols-1");
     expect($<HTMLElement>("[data-imprimir]")!.className).toContain("w-full sm:w-auto");
     expect(dica("Imprimir etiquetas")).toContain("tamanho real");
