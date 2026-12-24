@@ -369,7 +369,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
           {/* Sem escolha, cada baixa usa a conta bancária da sua conta; a que não tem fica de fora, com o motivo */}
           <CampoContaBancaria lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId} vazio="A de cada conta" />
           {atrasadas.length > 0 && (
-            <fieldset className="rounded-lg border border-surface-border" data-juros-lote>
+            <fieldset className="min-w-0 rounded-lg border border-surface-border" data-juros-lote>
               <legend className="ml-2 px-1 text-sm font-medium text-ink">Juros ou multa{" "}
                 <Dica rotulo="Juros ou multa" texto="Só nas pagas depois do prazo. O valor soma ao que sai da conta e ao total da despesa. Vazio, nada muda." />
               </legend>
