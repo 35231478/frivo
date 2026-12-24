@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
@@ -143,7 +143,7 @@ export function MargemView(p: MargemViewProps) {
                       onClick={() => navegar({ item: escolhida ? null : l.id })}>
                       <th scope="row" className={cn("sticky left-0 z-10 text-left px-3 py-2 font-normal max-sm:w-36 max-sm:text-xs", escolhida ? "bg-surface-alt" : "bg-white")}>
                         {l.href ? (
-                          <Link href={l.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-entidade>{l.rotulo}</Link>
+                          <LinkSePode href={l.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-entidade>{l.rotulo}</LinkSePode>
                         ) : <span className="font-medium text-ink">{l.rotulo}</span>}
                         {l.detalhe && <span className="block text-xs text-ink-muted sm:truncate max-w-[9rem] sm:max-w-[22rem]">{l.detalhe}</span>}
                       </th>

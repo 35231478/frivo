@@ -27,7 +27,7 @@ import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -163,15 +163,15 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       <div className="flex flex-wrap gap-x-6 gap-y-2 empty:hidden" data-origens>
       {/* Origem: volta ao orçamento/OS que gerou a venda (ponto 2 do detalhe consolidado) */}
       {hrefOrigem && rotuloOrigem && (
-        <Link href={hrefOrigem} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-origem-venda={rotuloOrigem}>
+        <LinkSePode href={hrefOrigem} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-origem-venda={rotuloOrigem}>
           <ArrowLeftRight className="w-4 h-4" aria-hidden /> Origem: {rotuloOrigem}
-        </Link>
+        </LinkSePode>
       )}
 
       {verObra && obra && (
-        <Link href={obra.href} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-obra-medicao={obra.numero}>
+        <LinkSePode href={obra.href} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-obra-medicao={obra.numero}>
           <Building2 className="w-4 h-4" aria-hidden /> Obra {obra.numero} — {obra.titulo}
-        </Link>
+        </LinkSePode>
       )}
       </div>
 

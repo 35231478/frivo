@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, FileText, ScrollText, Wrench } from "lucide-react";
 import { cn, CLASSE_STATUS_MEDICAO, formatarData, formatarMoeda, LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import type { ItemDentro, PassoDoTempo } from "@/lib/faturamento/fatura-detalhe";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * Faturar o mês (PR2): o topo do detalhe da fatura, no padrão do detalhe do lançamento. Situação, valor e vencimento;
@@ -33,7 +34,7 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebi
         <div>
           <dt className="text-xs text-ink-muted">Cliente</dt>
           <dd className="mt-1 text-sm font-medium truncate">
-            <Link href={`/clientes/${cliente.id}`} className="text-acento hover:underline">{cliente.nome}</Link>
+            <LinkSePode href={`/clientes/${cliente.id}`} className="text-acento hover:underline">{cliente.nome}</LinkSePode>
           </dd>
         </div>
         <div>

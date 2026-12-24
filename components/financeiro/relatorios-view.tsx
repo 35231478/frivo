@@ -10,6 +10,7 @@ import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 import { chavePersonalizado, MSG_PERSONALIZADO, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { URL_NOVO_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
 import { EstrelaDaLista } from "@/components/financeiro/estrela-da-lista";
 import { ListaPersonalizados } from "@/components/financeiro/relatorios-personalizados";
@@ -105,9 +106,9 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
         <h1 className="page-title">Relatórios</h1>
         <div className="flex flex-wrap items-center gap-2">
         {novo && (
-          <Link href={URL_NOVO_PERSONALIZADO} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-novo-personalizado>
+          <LinkSePode href={URL_NOVO_PERSONALIZADO} semAcesso={null} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-novo-personalizado>
             <Plus className="w-4 h-4" aria-hidden /> <span>Novo<span className="max-md:sr-only"> relatório personalizado</span></span>
-          </Link>
+          </LinkSePode>
         )}
         {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
         {agendador && (

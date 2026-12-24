@@ -9,7 +9,6 @@
  */
 import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -19,6 +18,7 @@ import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
 import { aguardandoNfe, rotuloNumeroNfe } from "@/lib/nfe/nota-nfe";
 import type { Pendencia } from "@/lib/nfse/nota";
 import { lerJson, ListaPendencias, SituacaoNfe, useNotaNfe, type NotaNfeTela, type OrigemNfeTela } from "@/components/fiscal/emitir-nfe";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 interface Conferida {
   origem: OrigemNfeTela; rotulo: string | null; link: string | null; destinatario: string | null; naturezaNome: string | null;
@@ -62,7 +62,7 @@ function LinhaConferida({ c, rotuloPadrao, aoCompletar }: { c: Conferida; rotulo
             <li key={i} className="text-xs text-atencao-texto">
               {p.texto}
               {clienteDaPendencia(p) ? <> <CompletarCliente clienteId={clienteDaPendencia(p)!} aoSalvar={aoCompletar} className="underline font-semibold" /></>
-                : p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
+                : p.link && <> <LinkSePode semAcesso={null} href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</LinkSePode></>}
             </li>
           ))}
         </ul>
@@ -101,7 +101,7 @@ function LinhaResultado({ r, c }: { r: Resultado; c: Conferida | undefined }) {
           <Button size="sm" onClick={a.reenviar} loading={a.reenviando} data-acao="reenviar-nfe">Enviar de novo</Button>
         )}
         {c?.link && (!a.nota || a.nota.status === "REJEITADO") && (
-          <Link href={c.link} target="_blank" className="text-xs font-semibold text-acento hover:underline inline-flex items-center gap-1">Abrir a receita<ExternalLink className="w-3 h-3" /></Link>
+          <LinkSePode semAcesso={null} href={c.link} target="_blank" className="text-xs font-semibold text-acento hover:underline inline-flex items-center gap-1">Abrir a receita<ExternalLink className="w-3 h-3" /></LinkSePode>
         )}
       </div>
     </li>

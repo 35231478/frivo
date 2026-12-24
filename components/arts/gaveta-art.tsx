@@ -2,7 +2,6 @@
 
 import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { FileText, Loader2, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -224,8 +224,8 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
             {(art.pmocs.length > 0 || art.orcamentos.length > 0 || art.anteriores.length > 0) && (
               <section className="space-y-1 text-sm" data-uso-art>
                 <h3 className="text-sm font-semibold text-ink">Onde é usada</h3>
-                {art.pmocs.map((p) => <Link key={p.id} href={`/pmoc/${p.id}`} className="block text-acento underline">PMOC {p.nome}</Link>)}
-                {art.orcamentos.map((o) => <Link key={o.id} href={`/orcamentos/${o.id}`} className="block text-acento underline">Orçamento {o.numero}</Link>)}
+                {art.pmocs.map((p) => <LinkSePode key={p.id} href={`/pmoc/${p.id}`} className="block text-acento underline">PMOC {p.nome}</LinkSePode>)}
+                {art.orcamentos.map((o) => <LinkSePode key={o.id} href={`/orcamentos/${o.id}`} className="block text-acento underline">Orçamento {o.numero}</LinkSePode>)}
                 {art.anteriores.map((a) => <p key={a.id} className="text-ink-muted">Renova a ART {a.numero} (término {dataBr(a.termino)})</p>)}
               </section>
             )}

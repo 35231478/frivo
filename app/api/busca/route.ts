@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!u) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const bloqueio = bloqueioPainelTecnico(session); // SEG-03: a busca do topo é do painel (achava as OS de todos)
   if (bloqueio) return bloqueio;
-  const quem = { id: u.id, empresaId: u.empresaId, permissoes: u.permissoes as Permissoes, role: u.role };
+  const quem = { id: u.id, empresaId: u.empresaId, permissoes: u.permissoes as Permissoes, role: u.role, somenteLeitura: u.somenteLeitura };
   const resposta: RespostaBusca = { grupos: await buscarNoTopo(quem, req.nextUrl.searchParams.get("q") ?? "") };
   return NextResponse.json(resposta);
 }

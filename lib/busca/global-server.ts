@@ -21,7 +21,7 @@ import { telasDaBusca } from "./telas";
 import { LIMITE_POR_GRUPO, TITULO_EXTRA, gruposDaBusca, tituloDoGrupo, verTudoNoGrupo, type GrupoResultado } from "./global";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
-export interface QuemBuscaNoTopo { id: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string | null }
+export interface QuemBuscaNoTopo { id: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string | null; somenteLeitura?: boolean }
 
 const contem = (termo: string) => ({ contains: termo, mode: "insensitive" as const });
 const detalheConta = (valor: unknown, venc: Date | null, nome: string) =>

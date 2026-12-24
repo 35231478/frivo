@@ -7,7 +7,6 @@
  * Cada mudança grava na hora e entra na linha do tempo do orçamento.
  */
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -15,6 +14,7 @@ import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { toast } from "@/components/ui/avisos";
 import { pesquisarPorNome } from "@/lib/os/ficha/dados-novos-field";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface MarcadorOrc { id: string; nome: string; cor: string }
 
@@ -97,9 +97,9 @@ export function MarcadoresOrcamento({ orcamentoId, iniciais, opcoes, podeEditar 
                 );
               })}
             </ul>
-            <Link href="/configuracoes/marcadores" className="mt-2 block border-t border-surface-linha pt-2 px-2 text-xs font-semibold text-acento hover:underline" data-gerenciar-marcadores>
+            <LinkSePode semAcesso={null} href="/configuracoes/marcadores" className="mt-2 block border-t border-surface-linha pt-2 px-2 text-xs font-semibold text-acento hover:underline" data-gerenciar-marcadores>
               Gerenciar marcadores
-            </Link>
+            </LinkSePode>
           </div>
         )}
       </div>

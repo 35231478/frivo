@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { Activity, CalendarCheck, ChevronDown, ExternalLink, Siren } from "lucide-react";
 import { SelectFiltro } from "@/components/listagem/listagem-ui";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
@@ -15,6 +14,7 @@ import {
   filtrarOsContrato, percentualConcluido, ROTULO_PRAZO_CONTRATO, SEM_FILTRO, type Acompanhamento, type FiltroOsContrato, type SituacaoPrazoContrato,
 } from "@/lib/contratos/acompanhamento";
 import type { OsDaLista } from "@/lib/contratos/acompanhamento-server";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /**
  * A parte operacional do contrato, como no Field (23/12): os números do Acompanhamento abrem a lista já filtrada, os
@@ -125,7 +125,7 @@ const opcoesDe = (valores: (string | null)[], rotulo: (v: string) => string = (v
 const quando = (o: OsDaLista) => (!o.data ? "Não agendada" : o.comHora ? formatarInstante(o.data, "dd/MM/yyyy HH:mm") : formatarData(o.data));
 const situacaoOs = (o: OsDaLista) => <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>;
 const prazoOs = (o: OsDaLista) => (o.prazo ? <StatusPill tom={TOM_PRAZO[o.prazo]} tamanho="sm">{ROTULO_PRAZO_CONTRATO[o.prazo]}</StatusPill> : null);
-const numeroOs = (o: OsDaLista) => <Link href={`/ordens/${o.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline whitespace-nowrap")}>{o.numero}</Link>;
+const numeroOs = (o: OsDaLista) => <LinkSePode href={`/ordens/${o.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline whitespace-nowrap")}>{o.numero}</LinkSePode>;
 
 /** `comPrazo`: a coluna do prazo só quando alguma OS tem um (sem prazo no contrato, seria uma coluna de traços) */
 function TabelaOs({ oss, ocorrencia, comPrazo = false, chave }: { oss: OsDaLista[]; ocorrencia: boolean; comPrazo?: boolean; chave: string }) {

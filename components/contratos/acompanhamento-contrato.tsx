@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { CalendarRange, FileBadge } from "lucide-react";
 import { CronogramaDoPlano, CronogramaRecolhido } from "@/components/contratos/cronograma-recolhido";
 import { formatarData } from "@/lib/utils";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** Até aqui, o cronograma de cada plano sai aberto */
 const PLANOS_ABERTOS = 3;
@@ -19,9 +19,9 @@ export function PainelCronograma({ planos }: { planos: PlanoDoCronograma[] }) {
     return <PrimeiraVez compacto frase="Nenhum plano de manutenção ligado a este contrato." data-sem-cronograma />;
   }
   const abrir = (id: string) => (
-    <Link href={`/pmoc/${id}?aba=cronograma`} className="btn-secondary min-h-[44px]" data-editar-cronograma={id}>
+    <LinkSePode semAcesso={null} href={`/pmoc/${id}?aba=cronograma`} className="btn-secondary min-h-[44px]" data-editar-cronograma={id}>
       <FileBadge className="w-4 h-4" aria-hidden /> Abrir o plano
-    </Link>
+    </LinkSePode>
   );
   if (planos.length > PLANOS_ABERTOS) return (
     <div className="space-y-2">{planos.map((p) => <CronogramaRecolhido key={p.id} {...p}>{abrir(p.id)}</CronogramaRecolhido>)}</div>

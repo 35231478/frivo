@@ -7,6 +7,7 @@ import { IconeConversas } from "@/components/chat/icone-conversas";
 import { FrivoIA } from "@/components/ia/frivo-ia";
 import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { hrefChecklistsComAlertas, hrefDocumentosVencendo, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { usePathname } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState } from "react";
@@ -437,13 +438,13 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
               ) : !item.temPagina ? (
                 <span className="text-ink-muted truncate" title={item.label} data-trilha-sem-pagina>{item.label}</span>
               ) : (
-                <Link
+                <LinkSePode
                   href={item.href}
                   title={item.label}
                   className="text-ink-muted hover:text-primary-600 transition-colors truncate"
                 >
                   {item.label}
-                </Link>
+                </LinkSePode>
               )}
               {!isLast && <SetaDaTrilha />}
             </span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
@@ -38,9 +39,9 @@ export function GavetaLancamentosDoValor({ url, onFechar }: { url: string | null
       rodape={dados ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 w-full" data-rodape-valor>
           {dados.links.map((l) => (
-            <Link key={l.href} prefetch={false} href={l.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline" data-abrir-lista>
+            <LinkSePode key={l.href} prefetch={false} href={l.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline" data-abrir-lista>
               {l.rotulo} <ArrowUpRight className="w-4 h-4" aria-hidden />
-            </Link>
+            </LinkSePode>
           ))}
           <p className="ml-auto text-sm text-ink-muted">
             Total <strong className={cn("ml-1 text-base tabular-nums", dados.total < 0 ? "text-atrasado" : "text-ink")} data-total-valor>{valorSemMoeda(dados.total)}</strong>
@@ -78,7 +79,7 @@ export function GavetaLancamentosDoValor({ url, onFechar }: { url: string | null
                       <tr key={l.chave} className="hover:bg-surface-alt/50" data-lancamento-valor>
                         <td className="px-3 py-2 tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
                         <td className="px-3 py-2 min-w-48">
-                          {l.href ? <Link prefetch={false} href={l.href} className="text-primary-700 hover:underline" data-abrir-lancamento>{l.descricao}</Link> : <span className="text-ink">{l.descricao}</span>}
+                          {l.href ? <LinkSePode prefetch={false} href={l.href} className="text-primary-700 hover:underline" data-abrir-lancamento>{l.descricao}</LinkSePode> : <span className="text-ink">{l.descricao}</span>}
                         </td>
                         <td className="px-3 py-2 text-ink">{l.nome}</td>
                         <td className="px-3 py-2 text-ink-muted">{l.categoria}</td>
@@ -100,7 +101,7 @@ export function GavetaLancamentosDoValor({ url, onFechar }: { url: string | null
                       <span className="block text-xs text-ink-muted">{[dataBr(l.dia), l.nome, l.categoria, l.centro].filter(Boolean).join(" · ")}</span>
                     </>
                   );
-                  return <li key={l.chave}>{l.href ? <Link prefetch={false} href={l.href} className="block px-3 py-2.5 space-y-1 active:bg-surface-alt">{corpo}</Link> : <div className="px-3 py-2.5 space-y-1">{corpo}</div>}</li>;
+                  return <li key={l.chave}>{l.href ? <LinkSePode prefetch={false} href={l.href} className="block px-3 py-2.5 space-y-1 active:bg-surface-alt">{corpo}</LinkSePode> : <div className="px-3 py-2.5 space-y-1">{corpo}</div>}</li>;
                 })}
               </ul>
             </>

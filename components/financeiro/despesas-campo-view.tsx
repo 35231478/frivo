@@ -35,6 +35,7 @@ import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
@@ -297,7 +298,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                   </div>
                   <p className="text-sm text-ink-muted">
                     {dataBR(d.data)} · {PAGAMENTO_ESCRITORIO[d.pagamento]}
-                    {d.os && <> · <Link href={`/ordens/${d.os.id}`} className="text-acento hover:underline" data-os-despesa>{d.os.numero}</Link></>}
+                    {d.os && <> · <LinkSePode href={`/ordens/${d.os.id}`} className="text-acento hover:underline" data-os-despesa>{d.os.numero}</LinkSePode></>}
                     {c?.os && <> · {c.os.cliente}{c.os.cidade ? ` (${c.os.cidade})` : ""}</>}
                     {d.descricao && <> · {d.descricao}</>}
                   </p>
@@ -442,7 +443,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
           {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
-          {linha("OS", c?.os ? <><Link href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</Link> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
+          {linha("OS", c?.os ? <><LinkSePode href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</LinkSePode> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
           {c?.atividade && linha("Atividade", <>{c.atividade.titulo} · {c.atividade.status === "CONCLUIDA" ? "concluída" : c.atividade.status === "EM_ANDAMENTO" ? "em andamento" : c.atividade.status.toLowerCase()}
             {c.atividade.iniciadaEm ? ` · início ${formatarDataHora(c.atividade.iniciadaEm)}` : ""}{c.atividade.concluidaEm ? ` · fim ${formatarDataHora(c.atividade.concluidaEm)}` : ""}
             {c.atividade.pausas ? ` · ${c.atividade.pausas} ${c.atividade.pausas === 1 ? "pausa" : "pausas"}` : ""}</>, "atividade")}

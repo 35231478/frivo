@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -127,7 +127,7 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
                 {aberta ? <ChevronDown className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> : <ChevronRight className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />}
                 {rotulo}
               </button>
-            ) : l.href ? <Link prefetch={false} href={l.href} className="text-primary-700 hover:underline whitespace-nowrap">{rotulo || "Abrir"}</Link> : rotulo}
+            ) : l.href ? <LinkSePode prefetch={false} href={l.href} className="text-primary-700 hover:underline whitespace-nowrap">{rotulo || "Abrir"}</LinkSePode> : rotulo}
           </th>
           {valores(l, agrupado ? 0 : 1)}
         </tr>,

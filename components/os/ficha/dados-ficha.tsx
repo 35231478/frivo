@@ -16,6 +16,7 @@ import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabili
 import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
 import { rotuloOrigemChamado } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 function Linha({ rotulo, children, ...dados }: { rotulo: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
@@ -80,9 +81,9 @@ export function LinhaOrigem({ os }: { os: any }) {
           </Link>
         ))}
         {os.orcamentoOrigem && (modulos.tem("orcamentos") ? (
-          <Link href={`/orcamentos/${os.orcamentoOrigem.id}`} data-orcamento-origem={os.orcamentoOrigem.id} className="inline-flex items-center gap-1 text-acento hover:underline">
+          <LinkSePode href={`/orcamentos/${os.orcamentoOrigem.id}`} data-orcamento-origem={os.orcamentoOrigem.id} className="inline-flex items-center gap-1 text-acento hover:underline">
             <FileSignature className="w-3.5 h-3.5" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}
-          </Link>
+          </LinkSePode>
         ) : (
           <span data-orcamento-origem={os.orcamentoOrigem.id} className="inline-flex items-center gap-1">
             <FileSignature className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}

@@ -28,6 +28,7 @@ import {
 import type { EntregaTela } from "@/lib/projetos/entrega-server";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 type Pendencia = EntregaTela["pendencias"][number];
 const TOM_PENDENCIA: Record<string, "atencao" | "ok" | "previsto"> = { ABERTA: "atencao", RESOLVIDA: "ok", JUSTIFICADA: "previsto" };
@@ -244,7 +245,7 @@ function ListaEquipamentos({ equipamentos, aoRemover }: { equipamentos: EntregaT
           <tbody>
             {equipamentos.map((e) => (
               <tr key={e.id} className="border-b border-surface-border/60 last:border-0" data-equipamento-obra={e.id}>
-                <td className="py-1.5 pr-2"><Link href={`/equipamentos/${e.id}`} className="text-acento hover:underline">{e.nome}</Link></td><td className="py-1.5 pr-2">{v(e.fabricante)}</td>
+                <td className="py-1.5 pr-2"><LinkSePode href={`/equipamentos/${e.id}`} className="text-acento hover:underline">{e.nome}</LinkSePode></td><td className="py-1.5 pr-2">{v(e.fabricante)}</td>
                 <td className="py-1.5 pr-2">{v(e.capacidade)}</td><td className="py-1.5 pr-2">{v(e.numeroSerie)}</td><td className="py-1.5 pr-2">{v(e.patrimonio)}</td>
                 <td className="py-1.5 pr-2">{v(e.setor)}</td><td className="py-1.5 pr-2">{v(e.localizacao)}</td><td className="py-1.5 tabular-nums">{dataBR(e.garantiaAte)}</td>{aoRemover && <td className="text-right">{botaoRemover(e)}</td>}
               </tr>

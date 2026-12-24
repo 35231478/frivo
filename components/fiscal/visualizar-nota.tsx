@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { Ban, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
@@ -159,7 +160,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
             <p className="text-ink-muted">
               {TEXTO_RETENCOES_NA_FATURA}{" "}
-              {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
+              {a?.origem && <LinkSePode prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</LinkSePode>}
             </p>
           </BlocoNota>
 
@@ -186,10 +187,10 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           {/* No celular as ações ficam numa linha só, que rola de lado: o rodapé não toma a tela */}
           <div className="flex items-center gap-2 min-w-0 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
             {a.reconsultar && <button type="button" onClick={() => reconsultar(n.id)} disabled={ocupado === n.id} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", ocupado === n.id && "animate-spin")} /> Reconsultar situação</button>}
-            {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
+            {a.reemitir && <LinkSePode semAcesso={null} prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</LinkSePode>}
             {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
             {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-            {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+            {a.origem && <LinkSePode semAcesso={null} prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</LinkSePode>}
             {a.excluir && <button type="button" onClick={() => excluir(n.id)} disabled={ocupado === n.id} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
             {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
           </div>

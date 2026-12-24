@@ -20,6 +20,7 @@ import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefAnalise } from "@/lib/financeiro/analise-categorias";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export interface FluxoDiarioViewProps {
   /** "AAAA-MM" */
@@ -118,7 +119,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
         <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
         {!!p.comprasPrevistas && (
           <p className="mt-2 text-xs text-ink-muted" data-compras-previstas>
-            Inclui {formatarMoeda(p.comprasPrevistas)} de <Link href="/compras/pedidos" className="text-ink underline underline-offset-2">pedidos de compra</Link> em aberto.
+            Inclui {formatarMoeda(p.comprasPrevistas)} de <LinkSePode href="/compras/pedidos" className="text-ink underline underline-offset-2">pedidos de compra</LinkSePode> em aberto.
           </p>
         )}
       </div>

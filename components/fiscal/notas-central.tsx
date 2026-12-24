@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
 import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
@@ -386,9 +386,9 @@ function Origem({ n }: { n: NotaLinha }) {
   }
   return (
     <span className="inline-flex flex-col gap-0.5" data-origem>
-      {os && <Link prefetch={false} href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
+      {os && <LinkSePode prefetch={false} href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</LinkSePode>}
       {n.medicaoId && n.medicaoNumero && (
-        <Link prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
+        <LinkSePode prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</LinkSePode>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
       <SeloNegociacao n={n} />
