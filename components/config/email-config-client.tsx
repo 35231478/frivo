@@ -26,10 +26,10 @@ const NOTIFS: { key: string; label: string; desc: string }[] = [
 ];
 
 const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
-  { key: "lembreteOrcNaoRespondido", label: "Orçamento não respondido", desc: "Enviado após o prazo configurado sem resposta do cliente." },
-  { key: "lembreteOrcVencendo", label: "Orçamento vencendo", desc: "Enviado com a antecedência configurada antes do fim da validade." },
-  { key: "lembreteOrcVencido", label: "Orçamento vencido", desc: "Enviado quando a validade vence sem resposta." },
-  { key: "lembreteOrcAprovadoSemOs", label: "Aprovado sem OS gerada", desc: "Enviado após o prazo configurado sem OS vinculada ao orçamento aprovado." },
+  { key: "lembreteOrcNaoRespondido", label: "Orçamento não respondido", desc: "Enviado sem resposta do cliente, a cada prazo configurado, até o máximo de lembretes." },
+  { key: "lembreteOrcVencendo", label: "Orçamento vencendo", desc: "Enviado uma vez, com a antecedência configurada antes do fim da validade." },
+  { key: "lembreteOrcVencido", label: "Orçamento vencido", desc: "Enviado uma vez, quando a validade vence sem resposta." },
+  { key: "lembreteOrcAprovadoSemOs", label: "Aprovado sem OS gerada", desc: "Enviado a cada prazo configurado sem OS vinculada ao orçamento aprovado." },
 ];
 
 const COMO_CONFIGURAR = "Em resend.com, gere uma API Key e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste.";

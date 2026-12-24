@@ -524,13 +524,17 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   return r;
 }
 
+/** Quem recebe o orçamento e os lembretes dele: o contato A/C primeiro; os de comunicação de orçamentos, em cópia */
+async function destinatariosDoOrcamento(o: { unidadeId: string | null; cliente: { id: string; emailsCopia: string[] }; contatoCliente: { email: string | null; ativo: boolean } | null }) {
+  const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
+  return montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
+}
+
 export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
-  // O contato A/C do orçamento recebe primeiro; os de comunicação de orçamentos vão em cópia
-  const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
-  const dest = montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
+  const dest = await destinatariosDoOrcamento(o);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
@@ -548,16 +552,17 @@ const TIPO_TPL_ORC: Record<TipoLembreteOrc, string> = {
 };
 
 export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLembreteOrc): Promise<ResultadoEmail> {
-  const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true } });
+  const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
-  const dest = montarDestinatarios(await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId }), o.cliente);
+  const dest = await destinatariosDoOrcamento(o); // os mesmos que receberam o orçamento
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
-  return enviarEmail(o.empresaId, {
+  const r = await enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
     variaveis: { cliente_nome: nomeExibido(o.cliente), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
+  return { ...r, para: dest.para, cc: dest.cc };
 }
 
 /**
