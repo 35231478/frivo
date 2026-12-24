@@ -5,7 +5,10 @@
  * `DIAS_ANTES` dias antes do vencimento em diante e nos últimos `DIAS_ESPERA` dias (depois disso a cobrança volta).
  * Parcelas de clientes diferentes com o mesmo valor: se a descrição do banco traz o nome ou o documento de um deles, só a
  * dele fica segura; sem nome que decida, todas ficam, até alguém conciliar.
+ * O PIX que já foi devolvido não segura: o dinheiro voltou para o cliente, e a parcela continua em aberto.
  */
+import { paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
+
 export const DIAS_ANTES = 30;
 export const DIAS_ESPERA = 15;
 
@@ -39,4 +42,14 @@ export function parcelasEmConciliacao(parcelas: readonly ParcelaCobrada[], entra
     for (const p of doNome.length ? doNome : iguais) if (!seguras.has(p.id)) seguras.set(p.id, e.dia);
   }
   return seguras;
+}
+
+/** As entradas do extrato sem as devolvidas, conta por conta. Com dúvida de qual entrada voltou, todas continuam segurando */
+export function semDevolvidas<T extends EntradaDoExtrato & { id: string; conta: string }>(linhas: readonly T[]): T[] {
+  const contas = new Map<string, T[]>();
+  for (const l of linhas) contas.set(l.conta, [...(contas.get(l.conta) ?? []), l]);
+  return [...contas.values()].flatMap((daConta) => {
+    const pares = paresDeDevolucao(daConta);
+    return daConta.filter((l) => l.valor > 0 && !pares.get(l.id)?.volta);
+  }).sort((a, b) => a.dia.localeCompare(b.dia));
 }
