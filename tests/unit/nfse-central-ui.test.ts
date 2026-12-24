@@ -519,6 +519,15 @@ describe("a nota em tela própria", () => {
     expect($('[data-item="detalhes"]', await abrirMenu("nD"))!.getAttribute("href")).toBe("/financeiro/notas-fiscais/nD");
   });
 
+  it("nota autorizada: os impostos retidos e o líquido de verdade no painel", async () => {
+    await telaNota({ ...DETALHE, status: "CONCLUIDO", motivo: null, valorServicos: 1000, valorDesconto: 0, issRetido: false, retencoes: [{ chave: "ir", rotulo: "IRRF", valor: 15 }, { chave: "inss", rotulo: "INSS", valor: 110 }] });
+    const g = $("[data-gaveta-nota]", document.body)!;
+    expect($$("[data-retido]", g).map(txt)).toEqual(["IRRF (R$)R$ 15,00", "INSS (R$)R$ 110,00"]);
+    expect(txt($('[data-total-nota="subtraem"]', g))).toBe("Impostos que subtraem na nota−R$ 125,00");
+    expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 875,00");
+    expect($("[data-totais-sem-retencoes]", g)).toBeNull();
+  });
+
   it("mostra o motivo, dados fiscais, valores, discriminação, itens, histórico e ações do status", async () => {
     await telaNota(DETALHE);
     const g = $("[data-gaveta-nota]", document.body)!;
@@ -529,7 +538,7 @@ describe("a nota em tela própria", () => {
     expect(txt($("[data-gaveta-iss]", g))).toBe("ISS (%)5%");
     expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 270,00");
     expect(txt($('[data-total-nota="desconto"]', g))).toBe("Desconto incondicionado−R$ 30,00");
-    expect($('[data-total-nota="inss"]', g)).toBeNull(); // a nota emitida não guarda as retenções federais
+    expect($('[data-total-nota="inss"]', g)).toBeNull(); // nota recusada: as retenções ficam na fatura
     expect($("[data-totais-sem-retencoes]", g)).toBeTruthy();
     expect(txt($("[data-gaveta-discriminacao]", g))).toBe("Instalação de equipamento de ar-condicionado. | Instalação split 18k");
     expect($$("[data-gaveta-historico] li", g).map(txt)).toEqual([

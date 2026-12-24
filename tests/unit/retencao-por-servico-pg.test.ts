@@ -111,6 +111,11 @@ describe.skipIf(!URL_PG)("cada serviço com a sua retenção, da venda ao relat�
     const rel = (await retencoesDoPeriodo("e1", { de: `${ano - 1}-01-01`, ate: `${ano + 1}-12-31` })).find((r) => r.medicaoId === id)!;
     expect(rel.linhas.map((l) => [l.chave, l.valor])).toEqual([["iss", 55.13], ["ir", 12.75], ["inss", 220]]);
     expect(linhas.reduce((s, l) => s + (l.issRetido ? cent(l.iss) : 0), 0)).toBe(5513);
+    // A tela de cada nota mostra o mesmo líquido, com o que foi retido nela
+    const [{ detalheNota }, { totaisDaNota }] = await Promise.all([import("@/lib/nfse/central-server"), import("@/lib/nfse/totais-nota")]);
+    const telas = await Promise.all(linhas.map((l) => detalheNota("e1", l.id)));
+    expect(telas.map((t) => totaisDaNota({ ...t!, retencoes: t!.retencoes! }).liquido)).toEqual(linhas.map((l) => l.liquido));
+    expect(telas.flatMap((t) => t!.retencoes!.map((r) => [r.chave, r.valor])).sort()).toEqual([["inss", 220], ["ir", 12.75]]);
   });
 
   it("mudar as retenções da fatura à mão muda a nota junto; e dá para voltar à de cada serviço", async () => {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ban, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
-import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TEXTO_RETIDOS, TEXTO_SEM_RETIDOS, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { StatusPill } from "@/components/ui/status-pill";
 import { RodapeTelaCheia, SairDaTela, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -156,8 +156,13 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           </BlocoNota>
 
           <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
+            {n.retencoes && n.retencoes.length > 0 && (
+              <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 mb-3" data-retidos>
+                {n.retencoes.map((r) => <CampoNota key={r.chave} rotulo={`${r.rotulo} (R$)`} data-retido={r.chave}>{formatarMoeda(r.valor)}</CampoNota>)}
+              </div>
+            )}
             <p className="text-ink-muted">
-              {TEXTO_RETENCOES_NA_FATURA}{" "}
+              {!n.retencoes ? TEXTO_RETENCOES_NA_FATURA : n.retencoes.length ? TEXTO_RETIDOS : TEXTO_SEM_RETIDOS}{" "}
               {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
             </p>
           </BlocoNota>
@@ -175,7 +180,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
         </div>
 
         <aside className="lg:sticky lg:top-0">
-          <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido })} />
+          <TotaisDaNota semRetencoes={!n.retencoes} t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido, retencoes: n.retencoes ?? undefined })} />
         </aside>
       </div>
 
