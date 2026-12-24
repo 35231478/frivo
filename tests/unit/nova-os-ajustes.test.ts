@@ -15,10 +15,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), criada: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: () => {} }),
   usePathname: () => "/ordens/nova", useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/listagem/painel-sobre-lista", async (original) => ({
+  ...(await original<typeof import("@/components/listagem/painel-sobre-lista")>()), abrirFichaCriada: nav.criada,
 }));
 
 let root: Root;
@@ -33,6 +36,7 @@ beforeAll(async () => {
 beforeEach(() => {
   chamadas.length = 0;
   nav.push.mockClear();
+  nav.criada.mockClear();
   respostas = {
     "/api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }, { id: "c2", nome: "Padaria Pão Dourado" }] },
     // Fase 2 do cadastro único: o campo de cliente lê /api/escolha-cadastro
@@ -118,7 +122,7 @@ async function tecla(el: Element | null, key: string) {
 // O campo inteiro (FormField): com ⓘ, o rótulo fica numa linha própria dentro dele
 const campo = (rotulo: string) => [...caixa.querySelectorAll("label")].find((l) => txt(l).replace(/\*$/, "").trim() === rotulo)?.closest(".flex-col") ?? null;
 /** A seção (FormSection) de um título. */
-const secao = (titulo: string) => [...caixa.querySelectorAll("h3")].find((h) => txt(h) === titulo)?.parentElement ?? null;
+const secao = (titulo: string) => [...caixa.querySelectorAll("h3")].find((h) => txt(h) === titulo)?.closest<HTMLElement>("[data-form-secao]") ?? null;
 async function escolherNoSelect(rotulo: string, opcao: string) {
   // Fase 2 do cadastro único: o Cliente é o campo único (vazio, a busca; preenchido, o botão que reabre a busca)
   const cc = campo(rotulo)!.querySelector<HTMLElement>("[data-campo-cadastro]");
@@ -256,7 +260,7 @@ describe("datas da Nova OS", () => {
     });
     // prazo e agenda não se misturam mais: a tela não escreve a data prevista
     expect("previsaoConclusao" in post()!.corpo).toBe(false);
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
   });
 
   it("os dois campos são opcionais: a data já vem para hoje e “Deixar sem data” tira (sem prazo, sem agendamento)", async () => {
@@ -299,7 +303,22 @@ describe("F3: a Nova OS como a gaveta do Field", () => {
     expect(Date.parse(execucao.dataAgendada)).toBeGreaterThan(0);
     expect(outrasAtividades).toHaveLength(1);
     expect(outrasAtividades[0]).toMatchObject({ equipeId: "eq1", dataAgendada: null });
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
+  });
+
+  it("o Nova atividade fica no alto da coluna, ao lado do título, como no Field", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    const botao = $("[data-nova-atividade]")!;
+    expect(botao.parentElement!.textContent).toContain("Atividades (1/20)");
+    expect(botao.compareDocumentPosition(visita(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a OS criada entra no lugar do formulário: fechar não volta para um formulário em branco (como no orçamento)", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await equipe(visita(1), "eq2");
+    await abrirOs();
+    expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
   it("a atividade a mais pode ser excluída; a primeira fica", async () => {
@@ -327,12 +346,12 @@ describe("F3: a Nova OS como a gaveta do Field", () => {
     await esperar();
     expect($$("[data-anexo-escolhido]")).toHaveLength(1);
     await abrirOs(); await esperar();
-    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.criada).not.toHaveBeenCalled();
     expect(txt($("[data-envio-falhas]"))).toContain("projeto.pdf");
     falhar = false;
     await clicar($("[data-envio-tentar]")); await esperar();
     await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Ver ordem de serviço") ?? null);
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
     expect(chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/ordens")).toHaveLength(1);
   });
 
@@ -381,7 +400,7 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
     await abrirOs();
     expect(post()!.corpo).toMatchObject({ clienteId: "c1", contratoId: "ct1", chamadoDoCliente: true });
     expect("chamadoAbertoEm" in post()!.corpo).toBe(false);
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(nav.criada).toHaveBeenCalledWith("/ordens/osNova", { substituir: true });
   });
 
   it("sem marcar (ou desmarcando), a OS vai como OS comum; tirar o contrato some com o marcador e não manda nada", async () => {

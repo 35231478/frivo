@@ -31,6 +31,12 @@ export function linkDoBoleto(base: string, c: { id: string; boletoId: string | n
   return t ? `${base}${PREFIXO_PAGINA}${t}` : "";
 }
 
+/** O caminho da página do boleto dentro do próprio sistema (o "Pagar" das Faturas do portal); null sem boleto ou sem segredo */
+export function paginaDoBoleto(c: { id: string; boletoId: string | null }): string | null {
+  const t = c.boletoId ? tokenDoBoleto(c.id, c.boletoId) : null;
+  return t ? `${PREFIXO_PAGINA}${t}` : null;
+}
+
 /** O link direto do PDF (o mesmo token) */
 export function linkPdfDoBoleto(base: string, c: { id: string; boletoId: string | null }): string {
   if (!base || !c.boletoId) return "";

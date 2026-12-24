@@ -46,6 +46,9 @@ export const TABELAS_FORA: Record<string, string> = {
   CustoFrivoPreco: "custos do próprio Frivo",
   CustoFrivoConfig: "custos do próprio Frivo",
   PlataformaConfig: "configuração do próprio Frivo",
+  // A nota da mensalidade vai (número e link); a configuração fiscal do Frivo e o controle do envio, não
+  NotaFrivoConfig: "configuração do próprio Frivo",
+  NotaFrivoAssinatura: TECNICO,
   ConversaLeitura: MARCA_DE_LEITURA,
   ConversaLeituraCanal: MARCA_DE_LEITURA,
   OsComentarioLeitura: MARCA_DE_LEITURA,
@@ -53,8 +56,8 @@ export const TABELAS_FORA: Record<string, string> = {
 };
 
 const NOME_SECRETO = /senha|token|segredo|secret|hash|cripto|cifrad|chavePrivada|chaveWebhook|chaveImpressao|apiKey|totp|p256dh|^certificado$|^auth$|^endpoint$/i;
-/** O código do link público do relatório abre o relatório sem login */
-const SECRETAS_SEM_PISTA = new Set(["RelatorioLink.codigo"]);
+/** O código do link público do relatório abre o relatório sem login; o motivo da recusa da nota do Frivo é só do dono */
+const SECRETAS_SEM_PISTA = new Set(["RelatorioLink.codigo", "NotaFrivo.motivo"]);
 /** Nome suspeito, conteúdo inofensivo (só sim/não ou data) */
 const LIBERADAS = new Set(["Usuario.trocarSenha"]);
 

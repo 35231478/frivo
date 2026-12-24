@@ -90,9 +90,10 @@ describe("b) satisfação = média do aceite das OS", () => {
   });
 
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
-    expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
+    // A coluna ordena pela média do aceite, calculada na página (linha 111 do Field); nunca pelo campo antigo do banco
+    expect(fonte("lib/listas/ordenacao.ts")).toContain("satisfacao: () => ({ nome: \"asc\" })");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, ordenar: "satisfacao", oculta: true }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
     expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");

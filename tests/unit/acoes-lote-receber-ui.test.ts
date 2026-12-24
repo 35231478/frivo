@@ -168,7 +168,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await clicar($("[data-confirmar-lote]"));
     expect(posts()).toEqual([{ url: "/api/contas-receber/lote/cobranca", metodo: "POST", corpo: { ids: ["cr1", "cr3", "cr4"] } }]);
     expect(criar).toHaveBeenCalledTimes(1);
-    expect(await avisoDoCanto()).toEqual(["1 incluída no PDF.\n2 ignoradas: 2 sem boleto emitido.", "sucesso"]);
+    expect(await avisoDoCanto()).toEqual(["1 conta incluída no PDF.\n2 ignoradas: 2 sem boleto emitido.", "sucesso"]);
     expect($('[role="dialog"]')).toBeNull();
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -254,7 +254,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect($("[data-motivo-lote]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: ["cr1", "cr2", "cr3", "cr5"] });
-    expect(await avisoDoCanto()).toEqual(["2 reabertas · R$ 1.300,00.", "sucesso"]);
+    expect(await avisoDoCanto()).toEqual(["2 contas reabertas · R$ 1.300,00.", "sucesso"]);
   });
 
   it("Alterar vencimento ou previsão: uma janela só; a previsão muda quem entra (o boleto entra; recebida não; ±dias sem previsão fica) e vai no pedido", async () => {
@@ -316,7 +316,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "conta", ids: ["cr1", "cr4", "cr6"], contaBancariaId: "cb1" });
-    expect((await avisoDoCanto())[0]).toMatch(/^1 alterada\.\n2 ignoradas: /);
+    expect((await avisoDoCanto())[0]).toMatch(/^1 conta alterada\.\n2 ignoradas: /);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 

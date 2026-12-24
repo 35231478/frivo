@@ -5,7 +5,7 @@
  *  - filtro da lista por etapa; transições da equipe; IP da requisição.
  */
 import { describe, expect, it } from "vitest";
-import {
+import { rotuloEtapa,
   ETAPAS_CICLO, LABELS_ETAPA, CLASSE_ETAPA, MOTIVOS_RECUSA, ROTULO_EVENTO, TRANSICOES_EQUIPE,
   dataDaEtapa, ehAberturaDaPagina, ehRobo, etapaCiclo, ipDaRequisicao, marcosCiclo, podeMudarStatus, podeResponder, whereEtapa,
 } from "@/lib/orcamentos/ciclo";
@@ -187,4 +187,9 @@ describe("ehAberturaDaPagina (só a navegação de uma pessoa conta)", () => {
 it("motivos rápidos e rótulos de evento", () => {
   expect(MOTIVOS_RECUSA).toContain("Preço acima do orçado");
   for (const t of ["ENVIADO", "ENVIADO_EMAIL", "ENVIADO_WHATSAPP", "LINK_COPIADO", "VISUALIZADO", "APROVADO", "RECUSADO", "STATUS"]) expect(ROTULO_EVENTO[t]).toBeTruthy();
+});
+
+it("a venda concorda no feminino: Aprovada, Cancelada; Rascunho não muda", () => {
+  expect(["APROVADO", "CANCELADO", "ENVIADO", "RASCUNHO"].map((e) => rotuloEtapa(e as never, true))).toEqual(["Aprovada", "Cancelada", "Enviada", "Rascunho"]);
+  expect(rotuloEtapa("APROVADO")).toBe("Aprovado");
 });

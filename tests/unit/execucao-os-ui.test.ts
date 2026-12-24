@@ -363,6 +363,7 @@ describe("detalhe da OS: equipamentos atendidos", () => {
 /* ───────── Nova OS ───────── */
 describe("nova OS: equipamentos atendidos (opcional)", () => {
   it("vincula pela gaveta (equipamentos do cliente); os escolhidos vão no corpo da criação (na 1ª atividade)", async () => {
+    const criada = vi.spyOn(window.location, "replace").mockImplementation(() => {});
     window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&tipoOsId=tp1&descricao=Preventiva%20mensal");
     respostas["/api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] };
     respostas["/api/unidades"] = { status: 200, corpo: [{ id: "un1", nome: "Matriz" }, { id: "un2", nome: "Anexo" }] };
@@ -393,7 +394,7 @@ describe("nova OS: equipamentos atendidos (opcional)", () => {
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent?.includes("Abrir ordem de serviço"))!);
     const post = escritas().find((c) => c.url === "/api/ordens")!;
     expect(post.corpo).toMatchObject({ clienteId: "c1", unidadeId: "un1", equipamentoIds: ["eqB"], execucao: { equipeId: "eq1", tecnicoIds: ["t1"] } });
-    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(criada).toHaveBeenCalledWith("/ordens/osNova");
   });
 });
 

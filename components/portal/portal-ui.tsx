@@ -20,7 +20,7 @@ export function PortalTitulo({ titulo, descricao, dica, acoes, voltar }: {
   return (
     <header className="space-y-2" data-portal-titulo>
       {voltar && (
-        <Link href={voltar.href} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-acento" data-portal-voltar>
+        <Link href={voltar.href} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-acento max-md:-my-3 max-md:min-h-[44px] max-md:pr-3" data-portal-voltar>
           <ChevronLeft className="w-4 h-4" aria-hidden /> {voltar.rotulo}
         </Link>
       )}
@@ -46,7 +46,8 @@ export function PortalSecao({ titulo, apoio, acao, children, corpo = "padded", c
           {titulo}
           {apoio !== undefined && <span className="ml-2 font-normal text-ink-muted tabular-nums">{apoio}</span>}
         </h2>
-        {acao && <div className="shrink-0 text-sm">{acao}</div>}
+        {/* No celular o link do quadro tem 44 px de toque, sem aumentar o cabeçalho (docs/padrao-celular.md) */}
+        {acao && <div className="shrink-0 text-sm max-md:-my-3 max-md:[&>a]:inline-flex max-md:[&>a]:min-h-[44px] max-md:[&>a]:items-center max-md:[&>a]:pl-4">{acao}</div>}
       </div>
       <div className={corpo === "padded" ? "p-5" : ""}>{children}</div>
     </section>

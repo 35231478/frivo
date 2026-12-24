@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
-import { COLUNAS_LANCAMENTOS, lerCriar, lerLeitura } from "@/lib/importacao/lancamentos";
+import { COLUNAS_LIDAS_LANCAMENTOS, lerCriar, lerLeitura } from "@/lib/importacao/lancamentos";
 import { conferirLancamentos, gravarLancamentos } from "@/lib/importacao/lancamentos-server";
 import { textoComErros } from "@/lib/importacao/erro-linha";
 import { ErroGravacao } from "@/lib/importacao/servidor";
@@ -29,14 +29,14 @@ export async function POST(req: NextRequest) {
   try {
     const conferencia = await conferirLancamentos(g.quem, {
       tabela: lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), nome, MAX_BYTES_IMPORTACAO),
-      ligacoes: lerLigacoes(form.get("ligacoes"), COLUNAS_LANCAMENTOS), leitura: lerLeitura(form.get("leitura")),
+      ligacoes: lerLigacoes(form.get("ligacoes"), COLUNAS_LIDAS_LANCAMENTOS), leitura: lerLeitura(form.get("leitura")),
       criar: lerCriar(form.get("criar")), contaId: typeof conta === "string" && conta ? conta : null,
     });
     if (form.get("etapa") !== "confirmar") return NextResponse.json(conferencia.previa);
     // Antes dos erros: sem a conta, a linha já baixada também sai com erro
     if (conferencia.previa.precisaDeConta && conferencia.previa.contas.length && !conferencia.contaId) return NextResponse.json({ erro: "Escolha a conta financeira." }, { status: 400 });
     if (conferencia.analise.resumo.erros > 0) return NextResponse.json({ erro: textoComErros(conferencia.analise.resumo.erros), previa: conferencia.previa }, { status: 400 });
-    if (conferencia.analise.resumo.criar === 0) return NextResponse.json({ erro: "Nenhuma linha válida para importar: corrija a planilha e envie de novo." }, { status: 400 });
+    if (conferencia.analise.resumo.criar === 0) return NextResponse.json({ erro: conferencia.analise.resumo.fora ? "Nada a gravar: tudo já está no Frivo." : "Nenhuma linha válida para importar: corrija a planilha e envie de novo." }, { status: 400 });
     return NextResponse.json({ ok: true, ...(await gravarLancamentos(g.quem, conferencia, nome || "planilha", inicio)) });
   } catch (e) {
     if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });

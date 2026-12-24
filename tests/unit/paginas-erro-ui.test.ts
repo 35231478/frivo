@@ -5,7 +5,7 @@
  * "Application error: a server-side exception has occurred… (see the server logs…)".
  *
  * O que se prova, tela por tela:
- *  - 404 fora do painel: título, uma linha, "Ir para o início" sem sessão e "Ir para o painel" com;
+ *  - 404 fora do painel: título, uma linha, "Ir para o Início" (o nome da tela no menu), com ou sem sessão;
  *  - 404 dentro do painel: a mesma mensagem, sem a marca (o menu continua ali);
  *  - erro inesperado (raiz, painel e o global): "Tentar de novo" que busca de novo e remonta; nenhum
  *    detalhe técnico na tela — a mensagem do erro não aparece; o código só no ⓘ;
@@ -60,26 +60,26 @@ const semTecnico = (html: string) => {
 describe("404 fora do painel (app/not-found.tsx)", () => {
   const render = async () => { const { default: P } = await import("@/app/not-found"); return renderToStaticMarkup(await P()); };
 
-  it("sem sessão: \"Página não encontrada\", uma linha e \"Ir para o início\"", async () => {
+  it("sem sessão: \"Página não encontrada\", uma linha e \"Ir para o Início\"", async () => {
     const html = await render();
     expect(html).toContain("Página não encontrada");
     expect(html).toContain("O endereço não existe ou foi alterado.");
-    expect(saida(html, "inicio")).toEqual(["Ir para o início", "/"]);
-    expect(html).not.toContain("Ir para o painel");
+    expect(saida(html, "inicio")).toEqual(["Ir para o Início", "/"]);
+    expect(html).not.toContain('data-acao-erro="painel"');
     expect(html, "fora do painel: a marca do Frivo").toContain("frivo");
     semTecnico(html);
   });
 
-  it("com sessão: \"Ir para o painel\" (\"/\" leva cada um ao seu: Dashboard ou app do técnico)", async () => {
+  it("com sessão: \"Ir para o Início\" (\"/\" leva cada um ao seu: Dashboard ou app do técnico)", async () => {
     sessao.atual = { user: { id: "u1", role: "OPERADOR", permissoes: {} } };
     const html = await render();
-    expect(saida(html, "painel")).toEqual(["Ir para o painel", "/"]);
-    expect(html).not.toContain("Ir para o início");
+    expect(saida(html, "painel")).toEqual(["Ir para o Início", "/"]);
+    expect(html).not.toContain('data-acao-erro="inicio"');
   });
 
   it("a página de erro não quebra se a sessão não puder ser lida (banco fora): segue como sem sessão", async () => {
     sessao.falha = true;
-    expect(await render()).toContain("Ir para o início");
+    expect(await render()).toContain("Ir para o Início");
   });
 
   it("título da aba em português", async () => {
@@ -95,7 +95,7 @@ describe("404 dentro do painel (app/(dashboard)/not-found.tsx)", () => {
     expect(html).toContain("Página não encontrada");
     expect(html).toContain("O registro não existe mais ou o link está incompleto.");
     expect(html).toContain('data-pagina-erro="404-painel"');
-    expect(html).toContain("Ir para o painel");
+    expect(html).toContain("Ir para o Início");
     expect(html).not.toContain("min-h-[100dvh]");
     semTecnico(html);
   });
@@ -141,12 +141,12 @@ describe("erro inesperado", () => {
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("fora do painel (app/error.tsx): tela cheia com a marca, \"Ir para o início\" e \"Tentar de novo\"", async () => {
+  it("fora do painel (app/error.tsx): tela cheia com a marca, \"Ir para o Início\" e \"Tentar de novo\"", async () => {
     const { default: P } = await import("@/app/error");
     const reset = vi.fn();
     await montar(createElement(P, { error: ERRO, reset }));
     expect($('[data-pagina-erro="erro"]')!.className).toContain("min-h-[100dvh]");
-    expect($('[data-acao-erro="inicio"]')!.textContent).toBe("Ir para o início");
+    expect($('[data-acao-erro="inicio"]')!.textContent).toBe("Ir para o Início");
     semTecnico(caixa!.innerHTML);
     await act(async () => { $('[data-acao-erro="tentar"]')!.click(); });
     expect(reset).toHaveBeenCalledTimes(1);

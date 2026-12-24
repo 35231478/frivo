@@ -131,6 +131,10 @@ describe("Centros de custo", () => {
   it("282, 284, 285 e 286: Código e Nome, blocos com o número, Ações com três itens e o uso completo", async () => {
     await abrir();
     expect($$("[data-abas-em-bloco] [data-aba]").map((e) => e.textContent)).toEqual(["Ativos2", "Inativos5", "Todos7"]);
+    // Os blocos encostam na tabela: o Colunas fica no fim do cabeçalho (⊕), sem uma faixa só para ele no meio
+    const colunas = $$("[data-colunas-menu]");
+    expect(colunas).toHaveLength(1);
+    expect(colunas[0].closest("thead")).not.toBeNull();
     const linha = $('[data-linha="k1"]')!;
     expect(linha.textContent).toContain("10");
     expect(linha.textContent).toContain("3 receitas, 1 despesa e 2 contratos");

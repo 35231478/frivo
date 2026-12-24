@@ -39,6 +39,7 @@ import { contarParaRetrato } from "@/lib/ia/contar-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
+import { marcaDaAtividade } from "@/lib/execucao/marca-retrato";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 import { fotosExternaParaRetrato, sugestoesExternaParaRetrato } from "@/lib/execucao/unidade-externa-campo";
 
@@ -49,7 +50,7 @@ type Params = { params: Promise<{ atividadeId: string }> };
  * (cliente, endereço, rota), a execução por equipamento (checklist do tipo, respostas, fotos, o que
  * falta), os serviços adicionais e a lista de equipamentos ativos da unidade (para vincular o que faltou).
  */
-export async function GET(_: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
@@ -57,11 +58,15 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { atividadeId } = await params;
   const empresaId = guard.session.user.empresaId;
   const escopo = escopoDaSessao(guard.session);
+  // Só a marca do que já foi gravado (a OS aberta em dupla pergunta de tempos em tempos: lib/execucao/marca-retrato).
+  // No retrato, ela é lida ANTES dos dados: uma gravação no meio só faz o app baixar de novo
+  const marca = await marcaDaAtividade(empresaId, atividadeId, filtroEscopo(escopo));
+  if (marca && new URL(req.url).searchParams.get("marca")) return NextResponse.json({ marca }, { headers: { "Cache-Control": "private, no-store" } });
   const cartao = await cartaoDaAtividade(empresaId, atividadeId, filtroEscopo(escopo));
   if (!cartao) {
     const existe = escopo.restrito && await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true } });
     return existe
-      ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 })
+      ? NextResponse.json({ erro: MSG_FORA_DO_ESCOPO, foraDoEscopo: true }, { status: 403 })
       : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
   const execucao = await carregarExecucao(empresaId, cartao.osId, atividadeId);
@@ -258,6 +263,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     fichas,
     // A9: "Quem está com você hoje?" (lido junto com o material padrão e as fichas): `eu` é quem está com o aparelho
     presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },
+    marca,
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -28,7 +28,7 @@ export function PrimeiraVez({ frase, texto, acao, icone = Inbox, compacto, zero,
 }
 
 /** 2. A pesquisa ou o filtro não achou nada. Sem `onLimpar`, tira do endereço a pesquisa e os filtros */
-export function SemResultado({ frase, busca, texto, onLimpar, rotulo = "Limpar filtros", acao, periodo, compacto, ...marcas }: {
+export function SemResultado({ frase, busca, texto, onLimpar, rotulo = "Limpar filtros", filtros, acao, periodo, compacto, ...marcas }: {
   /** Quando dá para ser mais exato: "Nenhuma conta vencida em novembro de 2026." */
   frase?: ReactNode;
   /** O que foi pesquisado: entra na frase */
@@ -36,6 +36,8 @@ export function SemResultado({ frase, busca, texto, onLimpar, rotulo = "Limpar f
   texto?: ReactNode;
   onLimpar?: () => void;
   rotulo?: string;
+  /** O que nesta lista é filtro, embora noutra seja aba ou período ("tipo"): lib/listagem/tem-filtro.ts */
+  filtros?: readonly string[];
   /** Outra saída ao lado de "Limpar filtros": "Ver todo o período" */
   acao?: ReactNode;
   /** Relatório do período: a saída é escolher outro período; "Limpar filtros" só aparece com filtro no endereço */
@@ -47,7 +49,7 @@ export function SemResultado({ frase, busca, texto, onLimpar, rotulo = "Limpar f
     <Quadro caso="sem-resultado" icone={SearchX} titulo={titulo} texto={texto ?? (periodo ? "Escolha outro período." : undefined)} compacto={compacto} marcas={marcas}
       acao={
         <span className="flex flex-wrap items-center justify-center gap-2">
-          {onLimpar ? <button type="button" onClick={onLimpar} className={BOTAO} data-limpar-sem-resultado>{rotulo}</button> : <LimparDoEndereco rotulo={rotulo} />}
+          {onLimpar ? <button type="button" onClick={onLimpar} className={BOTAO} data-limpar-sem-resultado>{rotulo}</button> : <LimparDoEndereco rotulo={rotulo} filtros={filtros} />}
           {acao}
         </span>
       } />

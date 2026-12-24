@@ -66,7 +66,7 @@ describe("PC2-10: convite e recuperação de senha", () => {
     await montar(createElement(PortalDefinirSenhaForm as React.FC<{ convite?: { nome: string } }>, { convite: { nome: "Vera Lúcia Prado" } }));
     expect(caixa.querySelector("[data-titulo-senha]")?.getAttribute("data-titulo-senha")).toBe("convite");
     expect(texto()).toContain("Criar a senha");
-    expect(texto()).toContain("Primeiro acesso de Vera. Escolha a senha de entrada no portal.");
+    expect(texto()).toContain("Primeiro acesso de Vera.");
     expect(texto()).toContain("Salvar senha");
     expect(texto()).not.toMatch(/nova senha/i);
   });

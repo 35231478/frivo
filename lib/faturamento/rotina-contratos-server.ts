@@ -10,7 +10,7 @@
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
 import { prisma } from "@/lib/prisma";
-import { TEXTO_ITAU_DESLIGADO } from "@/lib/bancos/itau";
+import { TEXTO_ITAU_DESLIGADO, boletoItauPodeTerSaido } from "@/lib/bancos/itau";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
 import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
@@ -234,6 +234,8 @@ async function emailDoBoletoSaiu(c: { id: string; empresaId: string; boletoEmiti
  * (A receber/atrasada, sem boleto) e manda ao cliente por e-mail (D6). Já tem boleto = não emite outro.
  */
 async function etapaBoleto(ex: Execucao): Promise<boolean> {
+  // O Itaú não respondeu e o boleto pode ter saído: só o "Tentar de novo" de uma pessoa emite outro
+  if (ex.situacao === "PENDENCIA" && boletoItauPodeTerSaido(ex.erro)) return false;
   if (await medicaoCancelada(ex)) return false;
   const m = ex.medicao!;
   const ct = ex.contrato;
@@ -261,6 +263,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
     } catch (e) {
       if (!(e instanceof ErroBoleto)) throw e;
       if (e instanceof BoletoEmEspera) { esperando = true; continue; }
+      if (boletoItauPodeTerSaido(e.message)) { await pendencia(ex, `O boleto não saiu (${c.numero}: ${e.message}) Depois, use "Tentar de novo".`); return false; }
       if (e instanceof BoletoRecusado) { recusados.push(`${c.numero}: ${e.message}`); continue; }
       if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }

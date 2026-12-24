@@ -8,7 +8,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
 
 const FazerOrcamento = ({ v }: { v: VistoriaSemOrcamento }) => (
-  <Link prefetch={false} href={`/orcamentos/novo?osId=${encodeURIComponent(v.id)}`} className="btn-outline !px-2.5 !py-1 text-xs whitespace-nowrap" data-fazer-orcamento={v.id}>
+  <Link prefetch={false} href={`/orcamentos/novo?origemOsId=${encodeURIComponent(v.id)}`} className="btn-outline !px-2.5 !py-1 text-xs whitespace-nowrap" data-fazer-orcamento={v.id}>
     <FilePlus2 className="w-3.5 h-3.5" aria-hidden /> Fazer orçamento
   </Link>
 );

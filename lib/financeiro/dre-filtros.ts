@@ -81,6 +81,8 @@ export interface ParamsDre extends FiltrosDre {
   por: FiltroPeriodo;
   /** "za" = do período mais novo ao mais antigo (padrão: do mais antigo ao mais novo) */
   ordemMes?: (typeof ORDENS_MES)[number];
+  /** "za" = da última linha à primeira (padrão: na ordem da DRE) */
+  ordemLinha?: (typeof ORDENS_MES)[number];
   /** "valor" = do maior ao menor valor do ano dentro de cada grupo (padrão: de A a Z) */
   ordemCategoria?: (typeof ORDENS_CATEGORIA)[number];
 }
@@ -102,8 +104,8 @@ export function filtrosDreDaUrl(sp: Sp): FiltrosDre {
     linhas: listaDaUrl(primeiro(sp.linhas)), meses: listaDaUrl(primeiro(sp.meses)), categorias: listaDaUrl(primeiro(sp.categorias)),
   };
 }
-export const ordensDreDaUrl = (sp: Sp): Pick<ParamsDre, "ordemMes" | "ordemCategoria"> =>
-  ({ ordemMes: primeiro(sp.ordemMes) === "za" ? "za" : "az", ordemCategoria: primeiro(sp.ordemCategoria) === "valor" ? "valor" : "az" });
+export const ordensDreDaUrl = (sp: Sp): Pick<ParamsDre, "ordemMes" | "ordemLinha" | "ordemCategoria"> =>
+  ({ ordemMes: primeiro(sp.ordemMes) === "za" ? "za" : "az", ordemLinha: primeiro(sp.ordemLinha) === "za" ? "za" : "az", ordemCategoria: primeiro(sp.ordemCategoria) === "valor" ? "valor" : "az" });
 
 /** A data que vale: na Visão de caixa, a da baixa; na DRE, a escolhida (sem escolha, a competência) */
 export const porDaUrl = (base: BaseDre, v: string | null | undefined): FiltroPeriodo =>
@@ -128,6 +130,7 @@ function parametros(base: BaseDre, p: ParamsDre): URLSearchParams {
   for (const nome of p.pessoas ?? []) q.append("pessoa", nome);
   for (const k of ["linhas", "meses", "categorias"] as const) if (p[k]?.length) q.set(k, p[k].join(","));
   if (p.ordemMes === "za") q.set("ordemMes", "za");
+  if (p.ordemLinha === "za") q.set("ordemLinha", "za");
   if (p.ordemCategoria === "valor") q.set("ordemCategoria", "valor");
   return q;
 }
@@ -156,6 +159,10 @@ export type PilulaDre = keyof typeof TITULO_PILULA_DRE;
 /** Os filtros das engrenagens dos títulos da tabela */
 export const TITULO_COLUNA_DRE = { linhas: "Linha", meses: "Período", categorias: "Categoria" } as const;
 export type ColunaDre = keyof typeof TITULO_COLUNA_DRE;
+const MES_DE: Record<FiltroPeriodo, string> = { competencia: "Mês de competência", vencimento: "Mês de vencimento", baixa: "Mês da baixa" };
+/** O título na tabela, como no Conta Azul: "DRE", "Categoria" e, mês a mês, "Mês de competência" (ou a data escolhida) */
+export const tituloColunaDre = (k: ColunaDre, base: BaseDre, p: Pick<ParamsDre, "por" | "periodicidade">) =>
+  k === "linhas" && base === "competencia" ? "DRE" : k === "meses" && p.periodicidade === "mensal" ? MES_DE[p.por] : TITULO_COLUNA_DRE[k];
 export type OpcoesFiltroDre = Record<PilulaDre | ColunaDre, OpcaoChip[]>;
 export const PILULAS_DRE = Object.keys(TITULO_PILULA_DRE) as PilulaDre[];
 export const SEM_GRUPO_FILTRO = "sem-grupo";

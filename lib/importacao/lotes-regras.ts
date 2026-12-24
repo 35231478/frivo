@@ -147,6 +147,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
   // Veículo no Financeiro (D-44): o fornecedor da manutenção segura o desfazer
   manutencoesVeiculo: "manutenções de veículos",
+  // Checklist do veículo: a leitura do hodômetro segura o veículo e o colaborador
+  hodometros: "leituras do hodômetro",
   checklistsDiarios: "checklists diários", colaboradoresPadrao: "colaboradores com este veículo padrão", atividadesOs: "atividades de OS",
   clientesResponsavel: "clientes (responsável técnico)", contratosResponsavel: "contratos (responsável técnico)",
   atividadesEquipe: "atividades de OS", atividadesPresente: "atividades de OS (presente)", atividadesEquipes: "atividades de OS",

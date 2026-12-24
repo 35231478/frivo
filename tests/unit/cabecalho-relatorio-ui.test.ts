@@ -71,12 +71,32 @@ describe("todo relatório do catálogo com o topo", () => {
   it("os relatórios da página têm o topo comum, a moldura ou o quadro da Relação de contas", () => {
     const fontes = telas.map(([, s]) => s).join("\n");
     const ids = ["fluxo-diario", "inadimplentes", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "posicao-contas", "retencoes",
-      "impostos-notas", "margem", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "situacao-contratos", "situacao-orcamentos", "compras-categorias", "movimentacoes-estoque"];
+      "impostos-notas", "margem", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "situacao-contratos", "situacao-orcamentos", "compras-categorias", "movimentacoes-estoque", "faturamento-contratos", "posicao-estoque"];
     for (const id of ids) expect(fontes, id).toContain(`<CabecalhoRelatorio id="${id}"`);
     // Uma tela, dois relatórios
     for (const par of ['"servicos-prestados" : "produtos-vendidos"', '"baixas-pagar" : "baixas"', '"visao-caixa-centro" : "dre-centro-custo"', '"curva-abc" : "giro-abc"']) expect(fontes).toContain(par);
     expect(fontes).toContain("id={`compras-${p.visao}`}");
-    expect(comTopo.length).toBe(22);
+    expect(comTopo.length).toBe(24);
+  });
+
+  it("os do operacional e o Custo de pessoal também: aberto pela página Relatórios, o topo é o dos relatórios", () => {
+    for (const [f, id] of [["app/(dashboard)/financeiro/custo-pessoal/page.tsx", "custo-pessoal"], ["components/contratos/relatorio-contratos-client.tsx", "manutencoes"],
+      ["components/relatorios-operacional/relatorios-client.tsx", "cumprimento-prazos"]] as const) {
+      expect(ler(f), id).toContain(`<CabecalhoRelatorio id="${id}"`);
+      expect(ler(f), id).toMatch(/<AtualizarRelatorio \/>|data-atualizar/);
+    }
+  });
+
+  it("Manutenções: pelos Relatórios, o topo comum e o Atualizar; por Contratos, a seta de volta para Contratos", async () => {
+    const { RelatorioContratosClient } = await import("@/components/contratos/relatorio-contratos-client");
+    const tela = (deRelatorios: boolean) => act(async () => { root.render(createElement(RelatorioContratosClient, { key: String(deRelatorios), mes: 12, ano: 2026, itens: [], tecnicos: [], clientes: [], deRelatorios })); });
+    await tela(true);
+    expect($("h1")?.textContent).toBe("Manutenções de contratos");
+    for (const s of ["[data-favoritar-relatorio=manutencoes]", "[data-voltar-relatorios]", "[data-acessar-outro]", "[data-tela-cheia]", "[data-barra-manutencoes] [data-atualizar-relatorio]"]) expect($(s), s).toBeTruthy();
+    expect($("[data-voltar-manutencoes]")).toBeNull();
+    await tela(false);
+    expect($("[data-voltar-manutencoes]")?.getAttribute("href")).toBe("/contratos");
+    expect($("[data-cabecalho-relatorio]")).toBeNull();
   });
 
   it("cada tabela fica direto numa caixa que rola, que é o que o CSS prende; e o Atualizar está em todas", () => {

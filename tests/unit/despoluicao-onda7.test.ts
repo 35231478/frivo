@@ -61,7 +61,9 @@ describe("glossário nos rótulos", () => {
     expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Alterar vencimento e/ou previsão"');
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain('"Editar equipamentos"');
     const sobras = UI.flatMap((f) => [...semComentarios(ler(f)).matchAll(/"Alterar [^"]*"|>Alterar [^<]*</g)].map((m) => `${f}: ${m[0]}`));
-    expect(sobras).toEqual([]);
+    // No financeiro valem os nomes do Conta Azul (docs/glossario.md): o botão da janela Excluir categoria é o de lá
+    const doContaAzul = ["components/financeiro/excluir-categoria.tsx: >Alterar e excluir categoria<"];
+    expect(sobras).toEqual(doContaAzul);
   });
 });
 
