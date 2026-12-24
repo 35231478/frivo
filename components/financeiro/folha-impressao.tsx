@@ -10,7 +10,7 @@ export const SELECT_EMPRESA_FOLHA = {
 } as const;
 
 /**
- * A folha dos impressos do financeiro (extrato, fluxo de caixa diário e competência): o timbre da empresa, à direita o
+ * A folha dos impressos do financeiro (extrato, fluxo de caixa diário e competência) e da ficha do cliente: o timbre da empresa, à direita o
  * período e a data de emissão, o título no centro e, no pé de cada folha, o documento e "Página X de Y", como nos outros.
  */
 export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos }: {
@@ -29,7 +29,7 @@ export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos 
       )}
       <h1 className="text-center text-base font-bold tracking-wide text-ink my-5 print:mt-4 print:mb-1">{titulo.toLocaleUpperCase("pt-BR")}</h1>
       {children}
-      {empresa && <RodapeDocumento empresa={empresa} documento={`${titulo}, ${dados[0][1]}`} />}
+      {empresa && <RodapeDocumento empresa={empresa} documento={[titulo, dados[0]?.[1]].filter(Boolean).join(", ")} />}
       <AutoPrint />
     </div>
   );
