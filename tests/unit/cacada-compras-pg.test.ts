@@ -163,6 +163,9 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     expect((await comprasDaEmpresa("e1", {})).total.valor).toBe(220);
     // O mesmo número da conta a pagar que sobrou
     expect(Number((await prisma.contaPagar.findFirst({ where: { recebimentoCompraId: rec.id } })).valorTotal)).toBe(220);
+    // Na Competência a origem é Compra, como a da nota
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    expect((await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) })).todas.map((l) => [l.origem, l.valor])).toEqual([["COMPRA", 220]]);
     const notas = (await comprasDetalheDaEmpresa("e1", { visao: "notas" })).notas!;
     expect(notas.linhas).toMatchObject([{ pedidoId: compraId, dia: hoje, fornecedor: "Fornecedor fC (fictício)", categoria: "Materiais", itens: 1, valor: 220 }]);
     const itens = (await comprasDetalheDaEmpresa("e1", { visao: "itens" })).itens!;
@@ -173,6 +176,30 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     // Fora do período e na outra empresa, nada
     expect((await comprasDaEmpresa("e1", { de: diaMais(1), ate: diaMais(2) })).total.valor).toBe(0);
     expect((await comprasDaEmpresa("e2", {})).total.valor).toBe(0);
+  });
+
+  it("a compra que chega em partes: trocar a data depois da primeira entrega não tira do mês o que já entrou nele", async () => {
+    const { comprasDaEmpresa, comprasDetalheDaEmpresa } = await import("@/lib/financeiro/compras-relatorio-server");
+    const de = "2025-12-01", ate = "2025-12-31", jan = { de: "2026-01-01", ate: "2026-01-31" };
+    const corpo = (dataCompra: string) => compra({
+      movimento: "PEDIDO", dataCompra, prazoNecessario: "2026-01-20", dataRecebimento: null, frete: 0, parcelas: [{ vencimento: "2026-01-20", valor: 300 }], codigoReferencia: "PARTES",
+      itens: [{ produtoId: "pFiltro", descricao: "Filtro", quantidade: 3, unidade: "un", valorEstimado: 100 }],
+    });
+    const id = (await chamar("pedidos-compra", "POST", corpo("2025-12-14"))).json.id;
+    const receber = async (quantidade: number) => {
+      const aberta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json;
+      const r = await chamar("pedidos-compra/[id]/recebimentos", "POST", { itens: [{ pedidoItemId: aberta.itens[0].id, quantidade, valorUnitario: 100 }], parcelas: 1, primeiroVencimento: "2026-01-20" }, { id });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+    };
+    await receber(2);
+    const aberta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json;
+    const e = await chamar("pedidos-compra/[id]", "PUT", { ...corpo("2026-01-05"), itens: corpo("").itens.map((i, k) => ({ ...i, id: aberta.itens[k].id })) }, { id });
+    expect(e.status, JSON.stringify(e.json)).toBe(200);
+    await receber(1);
+    // A conta da primeira entrega continua em dezembro, e o relatório com ela
+    expect([(await comprasDaEmpresa("e1", { de, ate })).total.valor, (await comprasDaEmpresa("e1", jan)).total.valor]).toEqual([200, 100]);
+    expect((await comprasDetalheDaEmpresa("e1", { visao: "notas", de, ate })).notas!.linhas).toMatchObject([{ pedidoId: id, dia: "2025-12-14", valor: 200 }]);
+    expect((await comprasDetalheDaEmpresa("e1", { visao: "notas", ...jan })).notas!.linhas).toMatchObject([{ pedidoId: id, dia: "2026-01-05", valor: 100 }]);
   });
 
   it("a sugestão de compra traz o fornecedor da compra sem nota, e a compra desfeita não conta como histórico", async () => {
@@ -187,5 +214,21 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     expect(c.status).toBe(200);
     s = (await sugestoesDoEstoque("e1")).find((x) => x.produtoId === "pGas")!;
     expect(s.vezes).toBe(2);
+  });
+
+  it("a compra em três parcelas é uma linha só na Competência, com 3x e a soma no centavo, e o detalhe da parcela mostra as irmãs", async () => {
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { detalheContaPagar } = await import("@/lib/financeiro/conta-pagar-detalhe-server");
+    const antes = await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) });
+    const r = await chamar("pedidos-compra", "POST", compra({ frete: 0, codigoReferencia: "3X", parcelas: [[30, 33.33], [60, 33.33], [90, 33.34]].map(([d, valor]) => ({ vencimento: diaMais(d), valor })),
+      itens: [{ produtoId: "pGas", descricao: "Gás R410A", quantidade: 1, unidade: "kg", valorEstimado: 100 }] }));
+    expect(r.status).toBe(201);
+    const contas = await prisma.contaPagar.findMany({ where: { recebimentoCompra: { pedidoId: r.json.id } }, orderBy: { parcelaNumero: "asc" }, select: { id: true, numero: true } });
+    expect(contas).toHaveLength(3);
+    const c = await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) });
+    expect(c.todas).toHaveLength(antes.todas.length + 1);
+    expect(c.todas.find((l) => l.contaId === contas[0].id)).toMatchObject({ valor: 100, condicao: "3x", origem: "COMPRA", numero: contas[0].numero, parcelas: contas });
+    const d = await detalheContaPagar("e1", contas[1].id, { permissoes: null, role: "ADMIN" } as never);
+    expect(d!.parcelas.map((x) => [x.id, x.valorTotal])).toEqual([[contas[0].id, 33.33], [contas[1].id, 33.33], [contas[2].id, 33.34]]);
   });
 });

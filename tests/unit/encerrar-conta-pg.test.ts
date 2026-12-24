@@ -124,6 +124,30 @@ describe.skipIf(!URL_PG)("Excluir a conta financeira com lançamentos (PostgreSQ
     expect(await prisma.contaBancaria.findUnique({ where: { id: "velha" }, select: { nome: true, ativo: true } })).toEqual({ nome: "Conta velha", ativo: true });
   });
 
+  it("perda numa conta encerrada depois: o recebimento não entra nela; na conta escolhida, entra", async () => {
+    await conta("sul", { nome: "Banco Sul" });
+    await receber("perdida", 300, "sul", { status: "PERDA", valorPerda: 300, perdaEm: new Date() });
+    await receber("volta", 100, "sul", { status: "PERDA", valorPerda: 100, perdaEm: new Date() });
+    expect((await encerrar("sul", null)).status).toBe(200);
+    const chamar = async (rota: "perda/reverter" | "recebimentos", id: string, corpo: object) => {
+      const mod = rota === "recebimentos" ? await import("@/app/api/contas-receber/[id]/recebimentos/route") : await import("@/app/api/contas-receber/[id]/perda/reverter/route");
+      const res = await mod.POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }), { params: Promise.resolve({ id }) });
+      return { status: res.status, erro: (await res.json()).erro };
+    };
+    const recusa = { status: 400, erro: "A conta Banco Sul (Encerrada) está inativa. Escolha outra conta de recebimento." };
+    const { chaveHojeBR } = await import("@/lib/fuso");
+    const data = chaveHojeBR(), total = async () => (await saldos()).porConta.get("sul") ?? 0;
+    expect(await chamar("perda/reverter", "perdida", { modo: "RECUPERAR", valor: 300, data })).toEqual(recusa);
+    expect(await prisma.contaReceber.findUnique({ where: { id: "perdida" }, select: { status: true, valorRecebido: true } }).then((c: any) => [c.status, Number(c.valorRecebido)])).toEqual(["PERDA", 0]);
+    expect((await chamar("perda/reverter", "perdida", { modo: "RECUPERAR", valor: 300, data, contaBancariaId: "destino" })).status).toBe(200);
+    // Voltar a cobrar não pede conta; o recebimento depois, sim
+    expect((await chamar("perda/reverter", "volta", { modo: "REABRIR" })).status).toBe(200);
+    expect(await chamar("recebimentos", "volta", { data })).toEqual(recusa);
+    expect((await chamar("recebimentos", "volta", { data, contaBancariaId: "destino" })).status).toBeLessThan(300);
+    expect(await total()).toBe(0);
+    expect((await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: { in: ["perdida", "volta"] } } })).map((r: any) => r.contaBancariaId)).toEqual(["destino", "destino"]);
+  });
+
   it("só quem cuida das contas exclui; quem não tem o Fluxo de caixa não move o saldo", async () => {
     logar({ financeiro: { visualizar: true } } as unknown as Permissoes);
     expect((await encerrar("destino", "velha")).status).toBe(403);

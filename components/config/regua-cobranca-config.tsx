@@ -9,6 +9,8 @@ import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
@@ -58,7 +60,7 @@ export function ReguaCobrancaConfig() {
   const [fora, setFora] = useState<ClienteFora[]>([]);
   const [novoN, setNovoN] = useState("1");
   const [novoLado, setNovoLado] = useState<"antes" | "dia" | "depois">("depois");
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
   const [clienteId, setClienteId] = useState("");
   const [mexendo, setMexendo] = useState("");
@@ -91,9 +93,9 @@ export function ReguaCobrancaConfig() {
   function adicionarEtapa() {
     const n = Number(novoN);
     const d = novoLado === "dia" ? 0 : novoLado === "antes" ? -n : n;
-    if (novoLado !== "dia" && (!Number.isInteger(n) || n < 1)) { setErro(MSG_REGUA.diasInvalidos); return; }
-    if (d < DIA_MIN || d > DIA_MAX || dias.includes(d) || dias.length >= MAX_ETAPAS) { setErro(MSG_REGUA.diasInvalidos); return; }
-    setErro("");
+    if (novoLado !== "dia" && (!Number.isInteger(n) || n < 1)) { erros.definirCampo("dias", MSG_REGUA.diasInvalidos); return; }
+    if (d < DIA_MIN || d > DIA_MAX || dias.includes(d) || dias.length >= MAX_ETAPAS) { erros.definirCampo("dias", MSG_REGUA.diasInvalidos); return; }
+    erros.limpar("dias");
     setDias((l) => [...l, d].sort((a, b) => a - b));
   }
 
@@ -101,17 +103,26 @@ export function ReguaCobrancaConfig() {
     if (leitura !== "ok") return;
     const waSalvar = semModelosSumidos(wa, situacao.modelos);
     const corpo = { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: waSalvar };
-    const motivo = motivoNaoSalvarRegua(corpo) ?? motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos);
-    if (motivo) { setErro(motivo); return; }
-    setErro(""); setSalvando(true);
+    // Tudo o que falta de uma vez, cada motivo no seu campo
+    const doModelo = (id: string | null) => motivoNaoSalvarWhatsapp({ ativo: false, modeloAntesId: id, modeloAtrasoId: null }, situacao.modelos);
+    const motivos = {
+      dias: motivoNaoSalvarRegua({ dias, maxEnvios: 1 }),
+      maxEnvios: motivoNaoSalvarRegua({ dias: [0], maxEnvios: corpo.maxEnvios }),
+      modeloAntesId: waPronto ? doModelo(waSalvar.modeloAntesId) ?? (waSalvar.modeloAtrasoId ? null : motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos)) : null,
+      modeloAtrasoId: waPronto ? doModelo(waSalvar.modeloAtrasoId) : null,
+    };
+    const campos = Object.fromEntries(Object.entries(motivos).filter((x): x is [string, string] => !!x[1]));
+    // Sem modelos na tela (WhatsApp desconectado), o motivo não tem campo: vai para a faixa
+    if (!erros.validar(campos, waPronto ? null : motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos))) return;
+    setSalvando(true);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar. Tente de novo.")); return; }
+      if (!r.ok) { erros.erroDaApi(await r.json().catch(() => null), "Não foi possível salvar. Tente de novo."); return; }
       const d = await r.json();
       setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa); if (d.whatsapp) setWa(d.whatsapp);
       toast(MSG_REGUA.salvo);
       void carregarPrevia();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function mudarCliente(id: string, ficaNaRegua: boolean) {
@@ -135,7 +146,8 @@ export function ReguaCobrancaConfig() {
   const limiteCurto = Number.isInteger(maxNum) && maxNum > 0 && maxNum < dias.length;
 
   return (
-    <div className="space-y-4" data-config-regua>
+    <ErrosDoFormulario valor={erros}>
+    <div ref={erros.ref} className="space-y-4" data-config-regua>
       {leitura === "ok" && !emailAtivo && (
         <p className="flex items-start gap-2 rounded-lg bg-atencao-claro border border-atencao px-3 py-2.5 text-sm text-atencao-texto" data-regua-sem-email>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -163,6 +175,7 @@ export function ReguaCobrancaConfig() {
                 </li>
               ))}
             </ul>
+            <FormField label="Quando mandar" name="dias" valor={dias.length} rotuloOculto>
             <div className="flex flex-wrap items-end gap-2">
               {novoLado !== "dia" && (
                 <Input type="number" min={1} max={novoLado === "antes" ? -DIA_MIN : DIA_MAX} value={novoN} onChange={(e) => setNovoN(e.target.value)}
@@ -175,14 +188,16 @@ export function ReguaCobrancaConfig() {
               </Select>
               <Button type="button" variant="outline" onClick={adicionarEtapa} disabled={dias.length >= MAX_ETAPAS} data-adicionar-etapa><Plus className="w-4 h-4" />Adicionar</Button>
             </div>
+            </FormField>
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-semibold text-ink" htmlFor="regua-max">Limite de lembretes por parcela</label>
+            <FormField label="Limite de lembretes por parcela" name="maxEnvios" valor={maxEnvios} className="gap-1 [&>label]:font-semibold">
             <div className="flex items-center gap-2">
               <Input id="regua-max" type="number" min={1} max={MAX_ENVIOS_LIMITE} value={maxEnvios} onChange={(e) => setMaxEnvios(e.target.value)} className="w-24" data-regua-max />
               <span className="text-xs text-ink-muted">de 1 a {MAX_ENVIOS_LIMITE}; o envio manual não conta</span>
             </div>
+            </FormField>
             {limiteCurto && <p className="text-xs text-atencao-texto" data-regua-limite-curto>{MSG_REGUA.limiteMenorQueEtapas}</p>}
           </div>
         </section>
@@ -203,11 +218,12 @@ export function ReguaCobrancaConfig() {
             <div className="grid gap-4 sm:grid-cols-2">
               {([["modeloAntesId", MSG_REGUA_WHATSAPP.modeloAntes, modeloAntes], ["modeloAtrasoId", MSG_REGUA_WHATSAPP.modeloAtraso, modeloAtraso]] as const).map(([campo, rotulo, escolhido]) => (
                 <div key={campo} className="min-w-0 space-y-1.5">
-                  <label className="text-sm font-medium text-ink" htmlFor={`regua-${campo}`}>{rotulo}</label>
+                  <FormField label={rotulo} name={campo} valor={`${wa.ativo}-${wa.modeloAntesId}-${wa.modeloAtrasoId}`}>
                   <Select id={`regua-${campo}`} value={wa[campo] ?? ""} onChange={(e) => setWa((w) => ({ ...w, [campo]: e.target.value || null }))} data-regua-modelo={campo}>
                     <option value="">{MSG_REGUA_WHATSAPP.nenhum}</option>
                     {situacao.modelos.map((m) => <option key={m.id} value={m.id}>{m.nome} ({m.idioma})</option>)}
                   </Select>
+                  </FormField>
                   {escolhido && <p className="rounded-lg bg-surface-alt px-3 py-2 text-xs text-ink whitespace-pre-line break-words" data-regua-modelo-exemplo={campo}>{exemploDoModelo(escolhido)}</p>}
                 </div>
               ))}
@@ -223,11 +239,11 @@ export function ReguaCobrancaConfig() {
       </fieldset>
 
       {leitura === "falhou" && <ErroAoCarregar compacto oque="a régua de cobrança" onTentar={() => { setLeitura("lendo"); setTentativa((n) => n + 1); }} data-regua-falha-leitura />}
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-regua-erro>{erro}</p>}
+      <ResumoDeErros />
       {podeEditar && (
         <div className="flex flex-wrap justify-end gap-2">
           <VoltarAoPadrao disabled={leitura !== "ok"} fica="Os clientes fora da régua ficam como estão." aplicar={() => {
-            setAtiva(PADRAO_REGUA.reguaCobrancaAtiva); setMaxEnvios(String(PADRAO_REGUA.reguaCobrancaMaxEnvios)); setDias([...REGUA_PADRAO]); setWa((w) => ({ ...w, ativo: false })); setErro("");
+            setAtiva(PADRAO_REGUA.reguaCobrancaAtiva); setMaxEnvios(String(PADRAO_REGUA.reguaCobrancaMaxEnvios)); setDias([...REGUA_PADRAO]); setWa((w) => ({ ...w, ativo: false })); erros.limparTudo();
           }} />
           <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-regua>Salvar</Button>
         </div>
@@ -301,5 +317,6 @@ export function ReguaCobrancaConfig() {
         )}
       </section>
     </div>
+    </ErrosDoFormulario>
   );
 }

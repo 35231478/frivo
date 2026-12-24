@@ -126,6 +126,30 @@ describe.skipIf(!URL_PG)("Caçada do Estoque (PostgreSQL real)", () => {
     expect((await custosMedios("e1", ["pTubo"], prisma, { excetoNotaId: "nota-x" })).get("pTubo")).toBe((await custosMedios("e1", ["pTubo"])).get("pTubo"));
   });
 
+  it("a última compra traz o preço pago, e não o custo com frete, impostos e desconto", async () => {
+    const { ultimasCompras } = await import("@/lib/compras/pedido-server");
+    const { ultimosCustos } = await import("@/lib/estoque/custo");
+    const { sugestoesDoEstoque } = await import("@/lib/compras/sugestao-compra-server");
+    await prisma.produto.createMany({ data: ["pCap", "pIso"].map((id, k) => ({ id, empresaId: "e1", codigo: 20 + k, nome: `Produto ${id} (fictício)`, unidade: "un", controlaEstoque: true, estoqueMinimo: 900 })) });
+    // Sem nota: 10 a R$ 19,90, com R$ 35,00 de frete e R$ 5,00 de desconto
+    const comFrete = compra("pCap", 10, 19.9, { frete: 35, desconto: 5, parcelas: [{ vencimento: diaMais(10), valor: 229 }] });
+    await comprar(comFrete); await comprar({ ...comFrete, codigoReferencia: "2a" });
+    expect((await ultimosCustos("e1", ["pCap"])).get("pCap")).toBe(22.9);
+    expect((await ultimasCompras("e1", ["pCap"])).pCap).toMatchObject({ valorUnitario: 19.9, fornecedor: "Fornecedor fC (fictício)" });
+    // Com nota: a caixa de 50 a R$ 180,00 é R$ 3,60 por unidade; o custo gravado leva o IPI
+    for (const n of [1, 2]) {
+      const nota = await prisma.notaCompra.create({ data: {
+        empresaId: "e1", fornecedorId: "fA", chaveAcesso: String(n).padStart(44, "0"), numero: `99${n}`, serie: "1", emitenteNome: "Fornecedor fA (fictício)", emitenteCnpj: "11222333000181",
+        dataEmissao: new Date(`${diaMais(n)}T12:00:00.000Z`), valorTotal: 388, status: "LANCADA", xml: "<x/>",
+        itens: { create: { numeroItem: 1, codigoFornecedor: "ISO", descricaoFornecedor: "ISOLANTE CX", unidade: "CX", quantidade: 2, valorUnitario: 180, valorTotal: 360, fatorConversao: 50, produtoId: "pIso" } },
+      } });
+      await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "pIso", tipo: "ENTRADA", origem: "COMPRA", quantidade: 100, saldoApos: 100 * n, custoUnitario: 3.88, refId: nota.id } });
+    }
+    expect((await ultimasCompras("e1", ["pIso"])).pIso.valorUnitario).toBe(3.6);
+    const sugestoes = new Map((await sugestoesDoEstoque("e1")).map((s) => [s.produtoId, s]));
+    expect([sugestoes.get("pCap")!.valorUnitario, sugestoes.get("pIso")!.valorUnitario]).toEqual([19.9, 3.6]);
+  });
+
   it("devolver a compra que não entrou no estoque abate a conta e não tira do estoque", async () => {
     await prisma.produto.create({ data: { id: "pFora", empresaId: "e1", codigo: 4, nome: "Comprado com o Estoque desligado", unidade: "un", controlaEstoque: true } });
     const id = await comprar(compra("pFora", 5, 10));

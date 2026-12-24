@@ -9,6 +9,7 @@
  * Empresa sempre a da sessão (quem chama passa).
  */
 import { prisma } from "@/lib/prisma";
+import { precosPagos } from "@/lib/compras/preco-pago-server";
 import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
 import { ORIGENS_ENTRADA_COM_PRECO, situacaoEstoque } from "@/lib/estoque/regras";
 import {
@@ -63,6 +64,8 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
     : [];
   const recebimentoPorId = new Map(recebimentos.map((r) => [r.id, r]));
 
+  const precoDe = await precosPagos(empresaId, movs);
+
   const compras: CompraDoHistorico[] = [];
   for (const m of movs) {
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
@@ -73,7 +76,7 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
       // A nota é o documento da compra: a entrada e o item da MESMA nota são uma compra só
       compraId: m.refId ?? `mov:${m.id}`,
       fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : recebimento?.pedido.fornecedor?.nome ?? null,
-      valorUnitario: Number(m.custoUnitario),
+      valorUnitario: precoDe(m),
       data: nota?.dataEmissao ?? m.data,
     });
   }
