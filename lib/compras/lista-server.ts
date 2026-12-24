@@ -7,6 +7,7 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma, type StatusPedidoCompra } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { pode, podeVerNotasRecebidas, type Permissoes } from "@/lib/permissoes";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -198,10 +199,10 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
     await prisma.pedidoCompraInterno.findMany({ where: onde, orderBy: ORDEM, select: { id: true, dataCompra: true } }), avulsas,
   ).slice(corte.skip, corte.skip + corte.take);
   const [pedidos, notas] = await Promise.all([
-    faixa === "RECORRENTE" || corte.take === 0 ? [] : prisma.pedidoCompraInterno.findMany({
+    faixa === "RECORRENTE" || corte.take === 0 ? [] : lerPorPartes({
       where: chaves ? { empresaId, id: { in: chaves } } : onde, orderBy: ORDEM, ...(chaves ? {} : corte),
       include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE },
-    }),
+    } satisfies Prisma.PedidoCompraInternoFindManyArgs, (a) => prisma.pedidoCompraInterno.findMany(a), 4),
     !chaves ? [] : prisma.notaCompra.findMany({ where: { empresaId, id: { in: chaves } }, select: SELECT_AVULSA }),
   ]);
   const dosPedidos = pedidos.map((p): LinhaCompra => {

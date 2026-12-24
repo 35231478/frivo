@@ -8,6 +8,7 @@ import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
 import { custosLevados, custosQueFaltam, valorDasNotas, lerParcelas, movimentoDoPedido, parcelasQueFaltam, resumoDaCompra, totaisDaCompra, type TipoCompra } from "@/lib/compras/movimento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import type { QuemVe } from "@/lib/escopo/proprios";
@@ -157,7 +158,7 @@ export const INCLUDE_PEDIDO = {
 export type PedidoCompleto = Prisma.PedidoCompraInternoGetPayload<{ include: typeof INCLUDE_PEDIDO }>;
 
 export function carregarPedido(id: string, empresaId: string) {
-  return prisma.pedidoCompraInterno.findFirst({ where: { id, empresaId }, include: INCLUDE_PEDIDO });
+  return lerPorPartes({ where: { id, empresaId }, include: INCLUDE_PEDIDO } satisfies Prisma.PedidoCompraInternoFindFirstArgs, (a) => prisma.pedidoCompraInterno.findFirst(a), 4);
 }
 
 /**
