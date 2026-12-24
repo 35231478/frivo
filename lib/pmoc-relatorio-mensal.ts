@@ -14,7 +14,7 @@ import { registroRt } from "@/lib/pmoc-rt-relatorio";
 import { anterioresNoDocumento, rtDoMes } from "@/lib/pmoc-troca-rt";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import {
-  ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, type ExecucaoClassificada,
+  cumprimentoDoPlano, textoDaExecucao, textoPercentual,
 } from "@/lib/pmoc-cumprimento";
 import { camposDoLocal, descricaoEquipamento, equipamentosDoRegistro, hrefDaOs, mesesDoPlano, rtDoPmoc, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel } from "@/lib/pmoc-documento";
 
@@ -84,6 +84,8 @@ export interface RelatorioMensal {
   nomeArquivo: string;
 }
 
+/** A observação do técnico e, depois dela, a justificativa do escritório */
+const comJustificativa = (texto: string, justificativa: string) => (texto && justificativa ? `${texto.replace(/\.$/, "")}. ${justificativa}` : texto || justificativa);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** "Em novembro de 2026, 4 manutenções no cronograma: 2 realizadas, 1 atrasada e 1 não realizada (50% das que já venceram)." */
@@ -129,7 +131,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
   const equipamento = new Map(equipamentosDoRegistro(d).map((e) => [e.id, e]));
   const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
   const servico = new Map(d.itens.map((i) => [i.id, i.tipoOsNome]));
-  const situacao = (x: ExecucaoClassificada) => (x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao]);
+  const situacao = textoDaExecucao;
 
   // O mês: o que o cronograma previu para ele
   const doMes = cumprimentoDoPlano(d.estado.execucoes.filter((x) => x.periodo === mes), vigencia, hoje);
@@ -151,7 +153,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     return {
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), ...(variosLocais ? { local: txt(equipamento.get(x.equipamentoId)?.unidadeNome) || "—" } : {}),
       servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
-      atendimento: [feito, dia !== x.dia ? `Feita em ${dataBR(dia)}` : "", txt(a?.observacao)].filter(Boolean).join(". "),
+      atendimento: comJustificativa([feito, dia !== x.dia ? `Feita em ${dataBR(dia)}` : "", txt(a?.observacao)].filter(Boolean).join(". "), txt(x.justificativa?.observacao)),
     };
   });
 

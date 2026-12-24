@@ -19,7 +19,7 @@ import {
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
 import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLaudo, textoSituacaoLaudo, type ParametrosLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
-import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type ExecucaoClassificada, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
+import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type ExecucaoClassificada, type SituacaoExecucao, textoDaExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
@@ -475,7 +475,7 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
     execucoes: registroDasExecucoes(d, c.execucoes, nomeDoServico),
     pendencias: c.pendencias.map((x) => ({
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: nomeDoServico(x.cronogramaId), os: x.osNumero ?? "—",
-      situacao: x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
+      situacao: textoDaExecucao(x),
       osHref: hrefDaOs(d, x.osId),
     })),
   };
