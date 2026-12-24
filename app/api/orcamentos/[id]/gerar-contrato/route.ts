@@ -11,7 +11,7 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { definirArtDoContrato } from "@/lib/arts/art-server";
 import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { faturamentoDoContrato } from "@/lib/orcamentos/venda-server";
 import { gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 
@@ -59,6 +59,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "A proposta está sem o valor mensal. Informe em Editar antes de converter." }, { status: 400 });
   }
 
+  // Proposta sem início: o contrato começa hoje, o DIA de Brasília. Com o instante, depois das 21h as cobranças começavam
+  // no dia seguinte: em 31/12 a tela dizia dezembro e a primeira conta a receber nascia em janeiro
+  const dataInicio = orcamento.dataInicioContrato ?? hojeDiaCivil();
+
   // Unidades cobertas: derivadas dos equipamentos selecionados na proposta; sem equipamento escolhido, o local da proposta
   let unidadeIds = orcamento.equipamentosCobertos.length
     ? [...new Set(
@@ -95,11 +99,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
         // sem total). Antes ia o total dos itens da proposta, que não é o valor do contrato.
         valorTotal: valorTotalDaVigencia(
           orcamento.valorMensal != null ? Number(orcamento.valorMensal) : null,
-          chaveDiaCivil(orcamento.dataInicioContrato ?? new Date()),
+          chaveDiaCivil(dataInicio),
           orcamento.dataFimContrato ? chaveDiaCivil(orcamento.dataFimContrato) : null,
           repeticao,
         ),
-        dataInicio: orcamento.dataInicioContrato ?? new Date(),
+        dataInicio,
         dataFim: orcamento.dataFimContrato,
         // Venda recorrente (como no CA): o dia da geração vira o do contrato; "vencer sempre no dia" vira dia fixo do mês
         // (sem ele, vence no dia da geração, como antes)

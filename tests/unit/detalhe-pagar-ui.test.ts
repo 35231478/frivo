@@ -410,9 +410,9 @@ describe("PR E — Editar lançamento empilhado", () => {
   });
 
   it("conta que fechou desde que o detalhe abriu: o motivo do servidor (409) no painel, e o Voltar", async () => {
-    respostas["GET /api/contas-pagar/cp1/editar"] = { status: 409, corpo: { erro: "Conta já paga não muda: lance um estorno ou um ajuste." } };
+    respostas["GET /api/contas-pagar/cp1/editar"] = { status: 409, corpo: { erro: "Conta cancelada não muda." } };
     await abrirEditar();
-    expect(txt($("[data-erro-editar]"))).toBe("Conta já paga não muda: lance um estorno ou um ajuste.");
+    expect(txt($("[data-erro-editar]"))).toBe("Conta cancelada não muda.");
     await clicar($("[data-voltar-editar]"));
     expect($("[data-painel-editar]")).toBeNull();
   });

@@ -36,7 +36,7 @@ export const ROTULO_TIPO_RESPOSTA: Record<TipoRespostaItem, string> = {
 export const MAX_TEXTO_LONGO = 2000;
 export const MSG_TEXTO_LONGO = "Item de texto: escreva a resposta (ou “Não se aplica”).";
 /** Unidades sugeridas na tela (a empresa pode escrever outra) */
-export const UNIDADES_SUGERIDAS = ["psi", "bar", "kgf/cm²", "°C", "K", "A", "V", "Hz", "%", "m³/h", "Pa", "mm", "kW"];
+export const UNIDADES_SUGERIDAS = ["psi", "bar", "kgf/cm²", "°C", "K", "A", "V", "Hz", "%", "m³/h", "Pa", "mm", "kW", "µmHg", "kg", "g", "m", "mm²", "MΩ"];
 /** Limite do número da faixa (o mesmo da medição) */
 export const FAIXA_MAX = 1_000_000;
 /**

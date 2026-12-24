@@ -58,6 +58,7 @@ export async function avisarFimDoDesconto(agora: Date = new Date(), enviar: Envi
       const envios = [];
       for (const { email } of admins) envios.push(await enviar(a.empresaId, email, assunto, html));
       // O correio fora do ar: a marca volta, e a rotina do dia seguinte avisa
+      // sem-empresa: rotina do Frivo; a assinatura é a que acabou de ser marcada acima
       if (soCorreioForaDoAr(envios)) await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, descontoAvisadoEm: agora }, data: { descontoAvisadoEm: null } });
       else avisados++;
     }

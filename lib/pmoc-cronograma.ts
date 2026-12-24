@@ -37,6 +37,7 @@ import { z } from "zod";
 import { proximasOcorrencias } from "@/lib/recorrencia-helpers";
 import { chaveDiaBR, diaCivilUTC, instanteBR } from "@/lib/fuso";
 import { hojeISO, situacaoPmoc, type ContratoDoPmoc } from "@/lib/pmoc";
+import type { MotivoDoMes } from "@/lib/pmoc-mes";
 
 /* ───────── o item do cronograma ───────── */
 
@@ -186,6 +187,8 @@ export interface OsDaExecucao {
   feitos: string[];
   /** Os que o técnico marcou como NÃO atendidos, com o motivo (fora do "feito" e com observação: a regra do app) */
   naoAtendidos?: Record<string, string>;
+  /** O escritório justificou por que a visita não foi feita (lib/pmoc-mes) */
+  justificativa?: { motivo: MotivoDoMes; observacao: string | null };
   /** Alguma visita já começou (lib/os/comecou): a data passada não é atraso */
   comecou?: boolean;
   /** A OS foi dividida em visitas diárias (lib/os/visitas): o reagendamento do cronograma não mexe nela */

@@ -44,7 +44,7 @@ describe.skipIf(!URL_PG)("responsável do local (PostgreSQL real)", () => {
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Rede Fictícia", email: "rede@x.test", celular: "11900000000" } });
     await prisma.contatoCliente.createMany({ data: [
       // Rui atende só o Sul e é o contato principal do cadastro
-      { id: "rui", empresaId: "e1", clienteId: "c1", nome: "Rui", email: "rui@x.test", whatsapp: "11911110001", papelPortal: "LOCAL", principal: true },
+      { id: "rui", empresaId: "e1", clienteId: "c1", nome: "Rui", email: "rui@x.test", whatsapp: "11911110001", papelPortal: "LOCAL", senha: "x", principal: true },
       { id: "nina", empresaId: "e1", clienteId: "c1", nome: "Nina", email: "nina@x.test", whatsapp: "11911110002" },
     ] });
     await prisma.unidade.createMany({ data: [

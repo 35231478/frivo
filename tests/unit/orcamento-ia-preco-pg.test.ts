@@ -24,12 +24,14 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 
-type Perfil = "admin" | "custo" | "semCusto";
+type Perfil = "admin" | "custo" | "semCusto" | "estoque" | "tecnico";
 const logar = (id: string, empresaId: string, perfil: Perfil = "admin") => {
   const permissoes = perfil === "admin" ? permissoesTotais()
     : perfil === "custo" ? montarPermissoes({ orcamentos: ["visualizar", "editar", "verCusto"], configuracoes: ["visualizar", "gerenciar"] })
+    : perfil === "estoque" ? montarPermissoes({ orcamentos: ["visualizar", "editar"], estoque: ["visualizar", "gerenciar"] })
+    : perfil === "tecnico" ? montarPermissoes({ orcamentos: ["visualizar", "editar", "verCusto"] })
     : montarPermissoes({ orcamentos: ["visualizar", "editar"], configuracoes: ["visualizar", "gerenciar"] });
-  sessao.atual = { user: { id, name: id, email: `${id}@x.com`, empresaId, role: perfil === "admin" ? "ADMIN" : "OPERADOR", tecnicoId: null, permissoes } };
+  sessao.atual = { user: { id, name: id, email: `${id}@x.com`, empresaId, role: perfil === "admin" ? "ADMIN" : perfil === "tecnico" ? "TECNICO" : "OPERADOR", tecnicoId: null, permissoes } };
 };
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -232,6 +234,17 @@ describe.skipIf(!URL_PG)("preço pelo custo na lista dos documentos (PostgreSQL 
     expect((await itens.linhasParaOEditor("e1", "o1")).every((l) => l.custo === undefined)).toBe(true);
     logar("uCida", "e1", "custo");
     expect((await itens.linhasParaOEditor("e1", "o1")).some((l) => l.custo)).toBe(true);
+  });
+
+  it("Estoque › Visualizar não basta: sem Ver custo e margem em Orçamentos, nem a lista nem o editor trazem o custo", async () => {
+    for (const perfil of ["estoque", "tecnico"] as const) {
+      logar("uEst", "e1", perfil);
+      const r = await lista();
+      expect(JSON.stringify(r)).not.toMatch(/custoUnit|"preco"|margem/i);
+      expect((await itens.linhasParaOEditor("e1", "o1")).every((l) => l.custo === undefined)).toBe(true);
+    }
+    logar("uCida", "e1", "custo");
+    expect(JSON.stringify(await lista())).toContain("custoUnit");
   });
 
   it("a leitura nova guarda a linha do deslocamento e as horas que o documento escreve (as de material, não)", async () => {

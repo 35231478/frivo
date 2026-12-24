@@ -64,7 +64,7 @@ const props = (o: Record<string, unknown> = {}) => ({
   contas: [
     base,
     { ...base, id: "cp2", numero: "NF 4521/1-2", descricao: "NF 4521/1 — parcela 2/3", valorTotal: 98765.4, valorPago: 765.4, saldoRestante: 98000,
-      status: "PAGO_PARCIAL", dataVencimento: "2026-11-02T00:00:00.000Z", temBoleto: true, notaCompra: { id: "n9", numero: "4521/1" },
+      status: "PAGO_PARCIAL", dataVencimento: "2026-11-02T00:00:00.000Z", temBoleto: true, linhaDigitavel: "23791111111111111111511170000134216260000379672", notaCompra: { id: "n9", numero: "4521/1" },
       fornecedor: { id: null, nome: "Fornecedor antigo em texto", documento: null, ativo: true, semCadastro: true } },
   ],
   resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" },
@@ -187,8 +187,44 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt($("[data-a-pagar]", l2))).toBe("98.000,00");
     expect($<HTMLAnchorElement>("[data-origem-conta]", l2)!.getAttribute("href")).toBe("/estoque/notas/n9");
     expect(txt($("[data-origem-conta]", l2))).toBe("NF 4521/1");
-    expect($("[data-tem-boleto]", l2)).not.toBeNull();
+    expect($("[data-copiar-pagamento=boleto]", l2)).not.toBeNull();
     expect(txt($("[data-fornecedor]", l2))).toBe("Fornecedor antigo em texto(sem cadastro)");
+  });
+
+  it("copiar em um toque na lista: o código de barras e o Pix, no computador e no celular (44 px); sem eles, nada", async () => {
+    const copiar = vi.fn(async (_: string) => {});
+    const antes = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copiar } });
+    const p = props();
+    await montarTela({ contas: [p.contas[0], { ...p.contas[1], pix: "financeiro@tubos.exemplo" }] });
+    expect($("[data-linha-conta=cp1] [data-copiar-pagamento]")).toBeNull();
+    const l2 = $("[data-linha-conta=cp2]")!, c2 = $("[data-cartao-conta=cp2]")!;
+    await clicar($("[data-copiar-pagamento=boleto]", l2));
+    expect(copiar).toHaveBeenLastCalledWith("23791111111111111111511170000134216260000379672");
+    expect($("[data-copiar-pagamento=boleto]", l2)!.hasAttribute("data-copiado")).toBe(true);
+    expect($("[data-copiar-pagamento=boleto]", c2)!.className).toContain("w-11 h-11");
+    await clicar($("[data-copiar-pagamento=pix]", c2));
+    expect(copiar).toHaveBeenLastCalledWith("financeiro@tubos.exemplo");
+    // Copiar não abre o detalhe da conta
+    expect($("[data-detalhe-lancamento]")).toBeNull();
+    if (antes) Object.defineProperty(navigator, "clipboard", antes); else delete (navigator as any).clipboard;
+  });
+
+  it("a pagar por conta: a soma de cada conta bancária; clicar filtra por ela, clicar de novo tira", async () => {
+    await montarTela();
+    expect($("[data-a-pagar-por-conta]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    const porConta = [{ id: "cbA", nome: "Banco Azul", quantidade: 3, aberto: 1500.5 }, { id: null, nome: "Sem conta", quantidade: 1, aberto: 80 }];
+    await montarTela({ porConta });
+    expect($$("[data-a-pagar-conta]").map((b) => [txt(b), b.title])).toEqual([["Banco AzulR$ 1.500,50", "3 contas"], ["Sem contaR$ 80,00", "1 conta"]]);
+    await clicar($("[data-a-pagar-conta=cbA]"));
+    expect(ultimaUrl()).toContain("contas=cbA");
+    act(() => root.unmount()); caixa.remove();
+    nav.qs = "contas=branco";
+    await montarTela({ porConta, filtros: { ...props().filtros, contas: "branco" } });
+    expect($("[data-a-pagar-conta=branco]")!.getAttribute("aria-pressed")).toBe("true");
+    await clicar($("[data-a-pagar-conta=branco]"));
+    expect(ultimaUrl()).not.toContain("contas=");
   });
 
   it("celular: as mesmas contas em cartões (md:hidden) com valor, situação, vencimento, o que falta e o ⋮", async () => {
@@ -204,7 +240,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect($("button", c2)).not.toBeNull(); // o ⋮
   });
 
-  it("⋮ único (o mesmo menu de Contas a Receber): o que o status permite; quitada não paga nem edita", async () => {
+  it("⋮ único (o mesmo menu de Contas a Receber): o que o status permite; quitada não paga nem cancela", async () => {
     await montarTela({ contas: [base, { ...base, id: "cp3", numero: "CP-2026-0103", status: "PAGO_TOTAL", valorPago: 1200, saldoRestante: 0 }] });
     const itens = async (id: string) => {
       await clicar($(`[data-linha-conta=${id}] [data-acao=menu]`));
@@ -217,20 +253,35 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
     // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
     expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar"]);
-    // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
+    // Quitada: não paga, mas edita (categoria, competência e centro de custo mudam sem estorno). "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
-    // CE-06: na quitada, Editar e Cancelar ficam desligados, com o motivo
+    expect(await itens("cp3")).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar"]);
+    // CE-06: na quitada, o Cancelar fica desligado, com o motivo; o Editar abre
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]"));
-    for (const id of ["editar", "cancelar"]) expect($(`[data-menu-acoes] [data-item=${id}]`)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
+    expect($("[data-menu-acoes] [data-item=cancelar]")!.getAttribute("title")).toMatch(/[Ee]storn/);
+    expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("aria-disabled")).not.toBe("true");
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]")); // fecha
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
     expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: o Editar empilha no painel, não navega").toBeNull();
+  });
+
+  it("boleto que venceu no fim de semana: na segunda, a lista diz que ainda sai sem juros; na terça, não; sem boleto, nunca", async () => {
+    const no = async (agora: string) => {
+      vi.setSystemTime(new Date(agora));
+      await montarTela({ contas: [{ ...base, dataVencimento: "2026-11-14T00:00:00.000Z", temBoleto: true }, { ...base, id: "cp2", numero: "CP-2", dataVencimento: "2026-11-14T00:00:00.000Z" }] });
+      const r = $$("[data-sem-juros]").map((e) => txt(e));
+      act(() => root.unmount()); caixa.remove();
+      return r;
+    };
+    // Na tabela e no cartão do celular
+    expect(await no("2026-11-16T15:00:00.000Z")).toEqual(["sem juros até hoje", "sem juros até hoje"]);
+    expect(await no("2026-11-17T15:00:00.000Z")).toEqual([]);
+    await montarTela();
   });
 
   it("rodapé: total do filtro e o que está em aberto, só com filtro além do período (FIN-21)", async () => {

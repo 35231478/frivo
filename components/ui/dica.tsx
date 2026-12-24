@@ -18,6 +18,20 @@ const MARGEM = 8;
 /** Abaixo disso de espaço livre sob o ícone, o balão abre para cima */
 const ESPACO_MINIMO = 140;
 
+/** Onde se digita: dentro disso o Tab passa de campo em campo */
+const FORMULARIO = '[data-form-campo], [data-form-secao], form, [role="dialog"]';
+
+let dicasEmFormulario = 0;
+
+/** F1: a dica do campo com o foco; sem ela, a da seção, a do formulário ou a da janela em volta (a que não é de outro campo) */
+export function abrirAjudaDoCampo(e: KeyboardEvent) {
+  if (e.key !== "F1" || e.defaultPrevented) return;
+  for (let em = (e.target as Element | null)?.closest?.(FORMULARIO); em; em = em.parentElement?.closest(FORMULARIO)) {
+    const achada = [...em.querySelectorAll<HTMLElement>("[data-dica]")].find((d) => em!.matches("[data-form-campo]") || !d.closest("[data-form-campo]"));
+    if (achada) { e.preventDefault(); achada.click(); return; }
+  }
+}
+
 /**
  * Ícone ⓘ com a explicação num balão (Princípio 7: rótulo curto na tela, o detalhe na dica).
  * O ÚNICO tooltip do sistema: use este em toda tela (direto ou pela prop `dica` de FormField,
@@ -25,7 +39,8 @@ const ESPACO_MINIMO = 140;
  *
  * - Desktop: abre no hover e fecha ao sair o mouse.
  * - Celular: abre e fecha no toque; toque fora ou rolar a tela fecha.
- * - Teclado: abre no foco, Esc fecha.
+ * - Teclado: abre no foco, Esc fecha. Dentro de um formulário ou de uma janela o ⓘ fica fora do Tab (quem lança o dia
+ *   inteiro passa de campo em campo, como no Conta Azul) e o F1 abre a dica do campo em que o foco está.
  * - Leitor de tela: o botão diz "Ajuda: <rótulo>" e é descrito pelo balão (`aria-describedby`,
  *   `role="tooltip"`), presente no DOM mesmo fechado.
  *
@@ -54,6 +69,16 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
   const [montada, setMontada] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
   const botao = useRef<HTMLButtonElement>(null);
+  // Num formulário, o Tab vai de campo em campo; fora dele (títulos, listas, cartões), o ⓘ continua no caminho do Tab
+  const [foraDoTab, setForaDoTab] = useState(false);
+  useLayoutEffect(() => setForaDoTab(!!botao.current?.closest(FORMULARIO)), []);
+  // A mesma função para todas as dicas da tela: o navegador guarda um ouvinte só
+  useEffect(() => {
+    if (!foraDoTab) return;
+    dicasEmFormulario += 1;
+    document.addEventListener("keydown", abrirAjudaDoCampo);
+    return () => { dicasEmFormulario -= 1; if (!dicasEmFormulario) document.removeEventListener("keydown", abrirAjudaDoCampo); };
+  }, [foraDoTab]);
   const envolvido = useRef<HTMLSpanElement>(null);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ancora = () => (children ? envolvido.current : botao.current);
@@ -100,7 +125,7 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
     };
     // Esc fecha SÓ o balão: na captura e sem deixar subir, para a gaveta ou o modal em volta não fecharem
     // junto (e levarem o formulário que estava sendo preenchido). O Esc seguinte fecha o painel.
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } else if (e.key === "Tab") fechar(); };
     document.addEventListener("pointerdown", fora, true);
     document.addEventListener("keydown", tecla, true);
     const rolar = (e: Event) => { if (rolagemMoveAncora(e, ancora())) fechar(); };
@@ -158,6 +183,7 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
         aria-describedby={montada ? id : undefined}
         aria-expanded={aberta}
         data-dica
+        tabIndex={foraDoTab ? -1 : undefined}
         onPointerEnter={(e) => { if (e.pointerType === "mouse") setAberta(true); }}
         // Sair do ícone para dentro do balão não fecha (WCAG 1.4.13: o conteúdo do tooltip pode ser
         // apontado e selecionado); sair do balão fecha

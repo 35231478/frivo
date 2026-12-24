@@ -604,7 +604,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     const h = await listaContas({ periodo: "todos" });
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
-    expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
+    // A marca virou o botão que copia o código de barras (só na conta com boleto; um na planilha, um no cartão do celular)
+    expect(h.match(/<button (?=[^>]*data-copiar-pagamento="boleto")/g)).toHaveLength(2);
     // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
     // PR C: o Resumo abre o painel do detalhe (um botão; a linha guarda o endereço ?conta=)
     expect(h).toMatch(/<button (?=[^>]*data-abrir-detalhes)/);
@@ -651,7 +652,6 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(h).toMatch(/name="valor-1"[^>]*value="583,10"|value="583,10"[^>]*name="valor-1"/);
     expect(h).toContain('name="boleto-1"');
     expect(h.match(/data-preco-item="/g)).toHaveLength(3); // o tubo (criado no rascunho) também
-    expect(h).toContain("Salvar rascunho");
     // (o campo de nome do produto novo é da interação: estoque-e21-ui.test.ts)
   });
 

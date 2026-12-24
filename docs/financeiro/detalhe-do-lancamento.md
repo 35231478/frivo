@@ -966,8 +966,8 @@ O link "Renegociar" da faixa continua onde estava.
 - A coluna "Forma de pagamento" do receber passou a "Forma de recebimento", o nome do CA.
 - No pagar, o filtro "Valor da parcela (de / até)" passou a "Valor da parcela", como no CA e no receber. Os dois
   campos (de e até) continuam dentro dele.
-- O lote do pagar ganhou o mesmo **Editar**, no mesmo lugar (antes do Cancelar). Na despesa já paga, o Editar abre e
-  mostra o motivo ("Conta já paga não muda: lance um estorno ou um ajuste."), como o ⋮ › Editar lançamento.
+- O lote do pagar ganhou o mesmo **Editar**, no mesmo lugar (antes do Cancelar). Na despesa já paga, o Editar abre
+  com categoria, competência e centro de custo livres e o resto travado, como o ⋮ › Editar lançamento.
 
 | Tela (1366) | Antes | Depois |
 |---|---|---|

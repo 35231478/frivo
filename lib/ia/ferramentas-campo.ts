@@ -13,7 +13,7 @@ import type { Prisma } from "@prisma/client";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
 import { enderecoEmLinha, localDoAtendimento } from "@/lib/tecnico/cartao";
-import { dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
+import { clientesVisiveis, dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { camposPeriodo, periodoDaTela, schemaPeriodo } from "@/lib/ia/periodo-tela";
 import { semAcento } from "@/lib/ia/entender";
 import { chaveDiaBR, chaveDiaCivil, inicioHojeBR } from "@/lib/fuso";
@@ -107,15 +107,16 @@ const entradaVisitas = z.object({ quando: z.enum(["proximas", "ultimas"]), clien
 async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
   const agora = agoraDe(ctx), e = ctx.empresaId, campo = ehTecnico(ctx);
   const cond: Prisma.AtividadeOsWhereInput[] = [{ ordemServico: comEscopo({ empresaId: e, status: { not: "CANCELADA" as const } }, escopoOs(ctx)) }];
-  let quem = "", href = `/linha-do-tempo?dia=${chaveDiaBR(agora)}`;
+  // Quem não abre a Linha do tempo recebe o link da lista de OS, que é a permissão desta consulta
+  let quem = "", href = podeCtx(ctx, "calendario") ? `/linha-do-tempo?dia=${chaveDiaBR(agora)}` : "/ordens";
   if (i.cliente) {
-    const achados = await acharClientesIA(i.cliente, e);
+    const achados = await acharClientesIA(i.cliente, e, { visiveis: clientesVisiveis(ctx) });
     const igual = achados.filter((c) => [c.nome, c.nomeFantasia].some((n) => n && semAcento(n.trim().toLowerCase()) === semAcento(i.cliente!.trim().toLowerCase())));
     const c = igual.length === 1 ? igual[0] : achados.length === 1 ? achados[0] : null;
     if (!achados.length) return { encontrado: false, mensagem: `Nenhum cliente com "${t(i.cliente, 80)}".` };
     if (!c) return { escolher: "cliente", opcoes: achados.map((x) => nomeCli(x)!) };
     cond.push({ ordemServico: { clienteId: c.id } });
-    quem = ` em ${nomeCli(c)}`; href = `/clientes/${c.id}`;
+    quem = ` em ${nomeCli(c)}`; if (podeCtx(ctx, "clientes")) href = `/clientes/${c.id}`;
   }
   // No app de campo, as visitas são as da pessoa, salvo quando ela pergunta de um cliente
   const eu = campo ? await euTecnico(ctx) : null;
@@ -148,6 +149,8 @@ async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
       },
     }),
   ]);
+  // O endereço vai dentro do texto da linha: com "Exibir dados do cliente" desligado no app, não é escrito
+  const comEndereco = proximas && (!campo || (await carregarConfigApp(e)).exibirDadosCliente);
   const titulo = `${proximas ? "Próximas visitas" : "Últimas visitas"}${quem}`;
   if (!total) return { encontrado: false, mensagem: proximas ? `Nenhuma visita marcada${quem}.` : `Nenhuma visita concluída${quem}.`, href };
   return lista(titulo, href, total, linhas.map((a) => {
@@ -155,7 +158,7 @@ async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
     const equipe = [a.tecnico?.nome, ...a.tecnicosEquipe.map((x) => x.tecnico.nome)].filter(Boolean).join(", ");
     return {
       rotulo: `${dataBR(quando) ?? "Sem data"} · ${nomeCli(o.cliente)}`,
-      detalhe: [o.numero, t(a.titulo, 80), equipe || "sem técnico", proximas ? enderecoEmLinha(localDoAtendimento({ unidade: o.unidade, cliente: o.cliente }).endereco) || o.unidade?.nome : null].filter(Boolean).join(" · "),
+      detalhe: [o.numero, t(a.titulo, 80), equipe || "sem técnico", comEndereco ? enderecoEmLinha(localDoAtendimento({ unidade: o.unidade, cliente: o.cliente }).endereco) || o.unidade?.nome : null].filter(Boolean).join(" · "),
       href: `/ordens/${o.id}`,
     };
   }), 5, undefined, ["visita", "visitas"]);

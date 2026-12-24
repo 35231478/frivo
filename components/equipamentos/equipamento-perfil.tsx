@@ -58,6 +58,8 @@ interface Props {
   trocas?: { trocadoPor: { id: string; rotulo: string } | null; noLugarDe: { id: string; rotulo: string } | null };
   /** A24/A30: quantos dados deste cadastro foram alterados em campo e ainda estão a conferir */
   alteracoesPendentes?: number;
+  /** O único aviso a conferir é o da etiqueta ilegível (lib/equipamento/etiqueta-ilegivel) */
+  soEtiquetaIlegivel?: boolean;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
   visaoGeral?: DadosVisaoGeral | null;
   /** GER-05: os dias de aviso da garantia da empresa (sem eles, o padrão de fábrica) */
@@ -118,7 +120,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, soEtiquetaIlegivel = false, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const painel = usePainelSobreLista();
   const podeEditar = pode("equipamentos", "editar");
@@ -282,7 +284,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
         <Link href={`/equipamentos/conferir?equipamentoId=${e.id}`} data-alteracoes-pendentes={alteracoesPendentes}
           className="flex items-center gap-2 rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 text-sm font-medium hover:underline">
           <PencilLine className="w-4 h-4 shrink-0" />
-          {alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
+          {soEtiquetaIlegivel ? "Etiqueta ilegível na visita: falta completar a marca e o modelo" : alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
         </Link>
       )}
 
@@ -457,10 +459,11 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
         <Icone className="hidden sm:block w-3.5 h-3.5 shrink-0" aria-hidden /> {rotulo}
       </p>
       <p className={cn("text-[15px] sm:text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
-      <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-2">{detalhe}</p>
+      {/* No celular a coluna é estreita e não há dica do mouse: o texto aparece inteiro */}
+      <p className="text-[11px] text-ink-muted mt-0.5 sm:line-clamp-2 [overflow-wrap:anywhere]">{detalhe}</p>
     </>
   );
-  const classe = "block text-left p-2.5 sm:p-4 min-w-0";
+  const classe = "flex flex-col items-start text-left p-2.5 sm:p-4 min-w-0";
   if (href) return <Link href={href} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;

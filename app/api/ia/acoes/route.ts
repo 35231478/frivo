@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { contextoDaSessao } from "@/lib/ia/contexto-server";
-import { lerProposta, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
+import { assinarProposta, lerProposta, VALIDADE_PROPOSTA_MS, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import { iaLigada, MODULO_IA, podeUsar, type ContextoIA } from "@/lib/ia/ferramentas";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
@@ -20,6 +20,7 @@ import { executarOs } from "@/app/api/ia/acoes/executar-os";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
+import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
@@ -35,6 +36,8 @@ import { abrirValido } from "@/lib/ia/proposta";
  * 4. A gravação passa pela MESMA rota da tela (Nova OS, agenda da atividade, Nova conta a receber), com as regras
  *    e o histórico dela; o que der errado lá volta como erro no cartão, que continua com o Confirmar.
  * 5. O registro do que foi feito fica em ia_uso (origem "chat_acao") e, na OS, uma linha no histórico.
+ * 6. Quando há volta exata, a resposta traz o Desfazer (app/api/ia/acoes/desfazer): outro selo, com os passos que voltam
+ *    atrás pelas rotas da tela, que passa por todas as conferências acima.
  * Fase 6: os tipos de Sua semana (gerar as OS do PMOC, renovar contrato, lembrete de cobrança, faturar o mês) passam
  * pelo mesmo Confirmar; a permissão é a de lib/ia/requisitos-acao e o nível de autonomia da empresa tem de ser 2 ou 3.
  */
@@ -101,7 +104,7 @@ async function erroDa(r: Response) {
   return (geral && !geral.startsWith("Dados inválidos") ? geral : (campo as string | undefined) ?? geral) ?? "Não foi possível salvar. Tente de novo.";
 }
 
-type Execucao = { ok: true; feito: FeitoIA; registro: string } | { ok: false; erro: string; status: number };
+type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[] } | { ok: false; erro: string; status: number };
 
 /** Fase 6 (Sua semana): os quatro tipos preparados pela consulta, cada um pelo mesmo caminho da tela */
 async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string): Promise<Execucao | null> {
@@ -194,7 +197,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
   }
   const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: OBSERVACAO }));
   if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-  const conta = await r.json() as { id: string; numero?: string | null; parcelas?: unknown[] };
+  const conta = await r.json() as { id: string; numero?: string | null; parcelas?: { id: string }[] };
   const venc = String(d.dataVencimento).split("-").reverse().join("/");
   const vezes = Array.isArray(d.parcelas) ? d.parcelas.length : 0;
   return {
@@ -204,7 +207,20 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
       href: conta.numero ? `/financeiro/contas-receber?q=${encodeURIComponent(conta.numero)}&periodo=todos` : "/financeiro/contas-receber",
     },
     registro: conta.id,
+    ids: conta.parcelas?.length ? conta.parcelas.map((p) => p.id) : [conta.id],
   };
+}
+
+/** O selo do Desfazer para a tela (nada quando a ação não tem volta, o perfil não pode ou a lista é grande demais) */
+async function oferecerVolta(c: ConteudoProposta, antes: Awaited<ReturnType<typeof fotoDeAntes>>, r: Extract<Execucao, { ok: true }>, ctx: ContextoIA): Promise<FeitoIA["desfazer"]> {
+  try {
+    const v = await montarVolta(c, antes, { registro: r.registro, ids: r.ids, href: r.feito.href }, ctx);
+    const token = v && assinarProposta({ tipo: c.tipo, dados: {}, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, volta: v.volta });
+    return token && token.length <= 8000 ? { token, texto: v.texto, ate: Date.now() + VALIDADE_PROPOSTA_MS } : undefined;
+  } catch (e) {
+    console.error(`[frivo-ia] o Desfazer de ${c.tipo} não pôde ser montado:`, e);
+    return undefined;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -227,12 +243,13 @@ export async function POST(req: NextRequest) {
 
   // Grava uma vez só: a reserva com a referência do selo; entre duas ao mesmo tempo, vale a primeira
   const ref = `ref:${c.ref}`;
-  const acao = `acao:${c.tipo}`;
+  const volta = c.volta as Volta | undefined;
+  const acao = `${volta ? "desfazer" : "acao"}:${c.tipo}`;
   let reservaId: string;
   try {
     const reserva = await prisma.iaUso.create({
       data: {
-        empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `Confirmar: ${ROTULO[c.tipo]}`,
+        empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
         ferramentas: [acao, ref], sucesso: false, erro: "em andamento", origem: "chat_acao",
       },
       select: { id: true },
@@ -244,7 +261,7 @@ export async function POST(req: NextRequest) {
     });
     if (primeira?.id !== reservaId) {
       await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, "repetida"], erro: "Confirmação repetida" } });
-      return NextResponse.json({ erro: "Esta proposta já foi confirmada." }, { status: 409 });
+      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada." }, { status: 409 });
     }
   } catch (e) {
     console.error("[frivo-ia] reserva da ação falhou:", e);
@@ -253,19 +270,26 @@ export async function POST(req: NextRequest) {
 
   const inicio = Date.now();
   let r: Execucao;
+  let desfazer: FeitoIA["desfazer"];
+  let antes: Awaited<ReturnType<typeof fotoDeAntes>> = {};
   try {
-    r = await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome);
+    if (!volta) antes = await fotoDeAntes(c, ctx);
+    r = volta
+      ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO })
+      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome);
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };
   }
+  // O Desfazer vem depois e à parte: se ele não puder ser montado, o que foi gravado continua gravado e só não há botão
+  if (r.ok && !volta) desfazer = await oferecerVolta(c, antes, r, ctx);
   // O registro do que foi feito. Se falhou, a referência sai da reserva e o Confirmar pode tentar de novo.
   await prisma.iaUso.update({
     where: { id: reservaId },
     data: r.ok
-      ? { pergunta: `Feito pelo chat: ${r.feito.texto}`.slice(0, 300), ferramentas: [acao, ref, `registro:${r.registro}`], sucesso: true, erro: null, duracaoMs: Date.now() - inicio }
+      ? { pergunta: `${volta ? "Desfeito" : "Feito"} pelo chat: ${r.feito.texto}`.slice(0, 300), ferramentas: [acao, ref, `registro:${r.registro}`], sucesso: true, erro: null, duracaoMs: Date.now() - inicio }
       : { ferramentas: [acao], erro: r.erro.slice(0, 300), duracaoMs: Date.now() - inicio },
   }).catch((e) => console.error("[frivo-ia] registro da ação falhou:", e));
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status >= 400 && r.status < 600 ? r.status : 400 });
-  return NextResponse.json({ feito: r.feito });
+  return NextResponse.json({ feito: { ...r.feito, ...(desfazer && { desfazer }) } });
 }

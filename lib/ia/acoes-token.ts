@@ -34,6 +34,8 @@ export interface ConteudoProposta {
   usuarioId: string;
   /** Validade (ms desde 1970) */
   expira: number;
+  /** O Desfazer do que já foi confirmado (app/api/ia/acoes/desfazer): os passos que voltam atrás. Só o servidor sela */
+  volta?: unknown;
   /** Uma proposta só grava uma vez: a referência vai para o registro (ia_uso) */
   ref: string;
 }
@@ -54,6 +56,7 @@ export function assinarProposta(c: Omit<ConteudoProposta, "expira" | "ref">, ago
 export type LeituraProposta = { ok: true; conteudo: ConteudoProposta } | { ok: false; erro: string; vencida?: boolean };
 
 export const MSG_PROPOSTA_INVALIDA = "Esta proposta não vale mais. Peça de novo no chat.";
+export const MSG_DESFAZER_VENCIDO = "O prazo do Desfazer acabou. Corrija pela tela do registro.";
 export const MSG_PROPOSTA_VENCIDA = "Esta proposta venceu. Peça de novo no chat para conferir os dados atuais.";
 
 /** Confere o selo, a validade e o formato. Empresa e pessoa são conferidas por quem chama, contra a sessão. */
@@ -71,6 +74,6 @@ export function lerProposta(token: unknown, agora = Date.now()): LeituraProposta
     || typeof c.expira !== "number" || typeof c.ref !== "string" || !c.dados || typeof c.dados !== "object") {
     return { ok: false, erro: MSG_PROPOSTA_INVALIDA };
   }
-  if (c.expira < agora) return { ok: false, erro: MSG_PROPOSTA_VENCIDA, vencida: true };
+  if (c.expira < agora) return { ok: false, erro: c.volta ? MSG_DESFAZER_VENCIDO : MSG_PROPOSTA_VENCIDA, vencida: true };
   return { ok: true, conteudo: c };
 }

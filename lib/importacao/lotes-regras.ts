@@ -102,6 +102,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
   contatosPortal: "acessos ao portal deste local",
   locaisPortal: "locais do acesso ao portal",
+  // O histórico do acesso (Cliente.acessosPortalEventos): quem já teve acesso liberado está em uso e não some no Desfazer
+  acessosPortalEventos: "histórico do acesso ao portal",
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",
@@ -167,7 +169,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   documentacaoItens: "envios de documentação", dependentes: "dependentes", formTypeMappings: "formulários do tipo",
   // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
   formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
-  checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
+  checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", atividadesFormulario: "formulários das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
   relatorios: "relatórios", reajustes: "reajustes", reajustesPreparo: "reajustes em preparo", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
