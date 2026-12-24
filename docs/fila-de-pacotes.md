@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AW já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330 e #2341, commit `e17c79b54`). Na fila: AX (#2345) e AY, por cima dele.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AX já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341 e #2345, commit `c5a5af460`). Na fila: AY.
 
 ## Situação
 
@@ -16,10 +16,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
-| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | a ponta do ramo | #2345 |
-| AY | 1, até agora | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, por cima do AX | a ponta do ramo | PR próprio, depois do AX |
+| AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
+| AY | 1 (#2347), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o AY, com os PRs de Paridade com o Conta Azul. Conserto de tela do AX também.
+- **O que chegar agora:** vai para o AY enquanto o PR dele não abrir, e depois para o AZ.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -180,10 +180,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AY
 
-- **PRs, na ordem:** #2346 (build na Vercel com um processo só para as páginas). Sem SQL.
+- **PRs:** #2347 (CI com as regras de memória da Vercel e lint de verdade). O #2346 entrou direto na master. Sem SQL.
 - **Consertos achados na conferência do AX** (`claude/soma-ax-correcoes`, `6e5dbbb1e`): número de contrato repetido por duas pessoas salvando juntas vira aviso no campo Número; o Valor contratado do quadro Execução não cai mais com glosa ou retenção antes da nota. Tipos dos arquivos mexidos, 6 testes sem banco e 38 com banco verdes. Falta ver os dois em tela.
 - **CI:** os oito grupos de teste divididos de novo pelo tempo medido, e o limite de cada um sobe de 20 para 30 minutos. Os mesmos 3.056 arquivos, nenhum pulado (`docs/ci-tempo.md`). A primeira rodada do PR confirma.
-- **Falta entrar:** o #2347 (memória do build), depois do envio que mantém o lint na CI e com a CI verde; e os PRs de Paridade com o Conta Azul, conforme abrirem.
+- **Falta entrar:** os PRs de Paridade com o Conta Azul. O que não chegar a tempo fica para o pacote seguinte.
 
 ## Arquivos de SQL
 
@@ -215,7 +215,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AX:** com a CI do #2345 verde, merge.
-2. **AY:** juntar a Paridade e os consertos de tela que chegarem. Depois do AX na master, juntar a master e abrir o PR.
+1. **AY:** com a CI do PR verde e a conferência de tela, merge.
+2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
