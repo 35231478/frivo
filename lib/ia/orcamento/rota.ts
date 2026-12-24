@@ -16,7 +16,7 @@ import { MSG_MODULO_DESLIGADO, empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroIA } from "@/lib/ia/assistente";
 import { ErroDocumentoIA } from "@/lib/ia/orcamento/documentos-server";
-import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { veCustoNaListaDaIa } from "@/lib/orcamentos/estoque-margem-server";
 
 export const MSG_CANCELADO = "Orçamento cancelado. Reabra para enviar documentos ou perguntar.";
 
@@ -56,8 +56,8 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   const local = o.unidade ? [o.unidade.nome, o.unidade.cidade && `${o.unidade.cidade}${o.unidade.estado ? `/${o.unidade.estado}` : ""}`].filter(Boolean).join(", ") : null;
   return {
     empresaId, usuarioId: u.id,
-    // Entrega C: o custo e o preço pelo custo só para quem pode ver custo de compra (lib/estoque/custo-acesso)
-    veCusto: usuarioVeCustoDeCompra(u),
+    // Entrega C: o custo e o preço pelo custo só para quem tem Orçamentos › Ver custo e margem
+    veCusto: veCustoNaListaDaIa(u),
     orcamento: { id: o.id, codigo: o.codigo, nome: o.nome, status: o.status, cliente: o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null, local },
   };
 }
