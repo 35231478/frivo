@@ -253,6 +253,8 @@ describe("preço de venda por margem (sobre a venda) ou fixo", () => {
     const h = await paginaProduto("pGas");
     const t = texto(h);
     expect(h).toContain('data-card-preco');
+    // Linha 602 da tabela do Conta Azul: o nome da lista é o do menu que leva até ela
+    expect(t).toContain("Histórico de movimentações");
     expect(t).toMatch(/Custo R\$ 100,00 Custo médio · por kg/);
     expect(t).toMatch(/Preço R\$ 142,86/);
     expect(t).toMatch(/Margem 30,0% sobre a venda/);
