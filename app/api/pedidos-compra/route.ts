@@ -238,7 +238,7 @@ export async function POST(req: NextRequest) {
       if (ligada && compra.movimento === "COMPRA" && ligada.status !== "CONCLUIDO") throw new ErroConciliacao(MSG_NOTA_NAO_COBRE, 409);
       // Quem ligou foi a própria pessoa: o sino dela não acende
       if (ligada) await tx.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { nfVistaEm: new Date() } });
-      if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
+      if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos, itens: pedido.itens })).avisos;
     }
     return { ...pedido, avisos };
   }, { timeout: 30_000 });
