@@ -83,7 +83,7 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
 
 /**
  * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os sete filtros do
- * Field, Tipo só com proposta de contrato, e Cancelados), Imprimir, Mais ações, Nova venda de produto, Nova venda de serviço e Novo orçamento. Logo abaixo, as etiquetas dos
+ * Field, Tipo só com proposta de contrato, e Cancelados), Mais ações (Exportar e Imprimir), Nova venda de produto, Nova venda de serviço e Novo orçamento. Logo abaixo, as etiquetas dos
  * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
  * O período fica na faixa da tabela (FaixaOrcamentos) e os totais nos quadros (QuadrosOrcamentos).
  */
@@ -140,8 +140,8 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
         maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
-        filtros={<BotoesTopo botoes={[imprimir]} />}
-        maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} soCelular={[...(podeCriar ? [VENDA_DE_SERVICO, novoOrcamento] : []), imprimir]} />}
+        larguraBusca="sm:w-44 xl:w-48"
+        maisAcoes={<MaisAcoes acoes={vistorias ? [imprimir] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, imprimir]} soCelular={podeCriar ? [VENDA_DE_SERVICO, novoOrcamento] : []} />}
         novo={podeCriar ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />
