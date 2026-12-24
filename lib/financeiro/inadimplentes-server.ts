@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteContasVencidas } from "@/lib/email";
-import { MSG_JA_PAGA, semAsPagasNoBanco } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
+import { MSG_JA_PAGA, semAsPagasNoBanco } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
