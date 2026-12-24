@@ -374,7 +374,7 @@ describe("documento do PMOC: o PDF", () => {
     expect(m.meses).toHaveLength(24);
     expect(m.totalExecucoes).toBe(60 * 24);
     const pdf = await gerarPdfDocumento(m);
-    expect(pdf.paginas).toBeGreaterThan(8);
+    expect(pdf.paginas).toBeGreaterThan(7); // eram 9: a última, quase vazia, coube nas outras com os espaços apertados
     expect(pdf.bytes.length).toBeLessThan(400_000);
     const texto = await textoDoPdf(pdf.bytes);
     expect(texto).toContain("AC-060");

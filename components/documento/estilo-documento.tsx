@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
+import { AjusteFolhas } from "@/components/documento/ajuste-folhas";
+import { CSS_APERTO } from "@/lib/documentos/folhas-impressao";
 import { cn, formatarCpfCnpj } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
 
@@ -50,16 +52,22 @@ export function CorpoTabela({ linhas, linhaTotal, fecho, colunas, partir = false
   );
 }
 
-/** A folha A4 dos documentos: a mesma margem em todos, com lugar para o rodapé */
+/**
+ * A folha A4 dos documentos: a mesma margem em todos, com lugar para o rodapé. O elemento com `data-folhas` é o documento
+ * medido: a última folha com menos de um terço de conteúdo aperta os espaços (lib/documentos/folhas-impressao.ts).
+ */
 export function EstiloFolha() {
   return (
-    <style>{`
+    <>
+      <style>{`
         @page { size: A4; margin: 1.5cm; }
         @media print {
           html, body { background: white !important; }
           .print-hide { display: none !important; }
         }
-      `}</style>
+      ${CSS_APERTO}`}</style>
+      <AjusteFolhas />
+    </>
   );
 }
 

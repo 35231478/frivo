@@ -9,10 +9,12 @@
  *
  * Nada apaga conta: documento removido ou sem valor deixa a conta como está (o Financeiro cancela, se for o caso).
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
-import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
+import { hojeDiaCivil } from "@/lib/fuso";
+import { TIPOS_DOC_QUITAVEIS, VEICULO_AVISO_DIAS_MAX, competenciaDaDespesa, contaAcompanhaDocumento, documentoQuitado, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
@@ -23,6 +25,36 @@ export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<numb
   return diasAvisoVeiculo(c?.veiculoAvisoDias);
 }
 
+/** D-43: os ids dos documentos da empresa cuja conta já foi paga (documentoQuitado): ficam fora dos avisos da frota. Só os que já podem avisar (o prazo máximo da empresa) */
+export async function documentosQuitados(empresaId: string): Promise<string[]> {
+  const docs = await prisma.veiculoDocumento.findMany({
+    where: { veiculo: { empresaId }, tipo: { in: [...TIPOS_DOC_QUITAVEIS] }, contaPagarId: { not: null }, dataVencimento: { lte: hojeDiaCivil(new Date(), VEICULO_AVISO_DIAS_MAX) } },
+    select: { id: true, tipo: true, dataVencimento: true, contaPagarId: true },
+  });
+  if (!docs.length) return [];
+  const contas = await prisma.contaPagar.findMany({
+    where: { empresaId, id: { in: [...new Set(docs.map((d) => d.contaPagarId!))] }, status: "PAGO_TOTAL" },
+    select: { id: true, status: true, dataVencimento: true, vencimentoOriginal: true, parcelas: { select: { status: true } } },
+  });
+  // O vencimento que a conta cobriu: o mais tarde entre o de agora e o original (o Financeiro pode ter mudado a data para pagar)
+  const maisTarde = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b);
+  const porId = new Map(contas.map((c) => [c.id, { status: c.status, vencimento: maisTarde(c.dataVencimento, c.vencimentoOriginal), parcelas: c.parcelas }]));
+  return docs.filter((d) => documentoQuitado(d, porId.get(d.contaPagarId!))).map((d) => d.id);
+}
+
+/**
+ * As contas a pagar que vieram do veículo: dos documentos (seguro, IPVA, licenciamento) e das manutenções (D-44). Os dois
+ * guardam o id da conta, sem FK. Um lugar só para a coluna Origem, o filtro, a planilha, o Extrato e o detalhe.
+ */
+export async function idsDasContasDeVeiculo(empresaId: string, contas: { in?: string[] } = {}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<string[]> {
+  const where = { veiculo: { empresaId }, contaPagarId: contas.in ? { in: contas.in } : { not: null } };
+  const [docs, manutencoes] = await Promise.all([
+    db.veiculoDocumento.findMany({ where, select: { contaPagarId: true } }),
+    db.veiculoManutencao.findMany({ where, select: { contaPagarId: true } }),
+  ]);
+  return [...new Set([...docs, ...manutencoes].flatMap((d) => (d.contaPagarId ? [d.contaPagarId] : [])))];
+}
+
 /** O que cada documento com conta pedia ANTES deste salvar (conta → despesa): os documentos são regravados a cada salvar */
 export type DespesasDeAntes = Map<string, DespesaDoDocumento | undefined>;
 
@@ -31,7 +63,7 @@ export async function contasDosDocumentos(veiculoId: string | null): Promise<Des
   if (!veiculoId) return new Map();
   const docs = await prisma.veiculoDocumento.findMany({
     where: { veiculoId, contaPagarId: { not: null } },
-    select: { contaPagarId: true, tipo: true, nome: true, valor: true, dataVencimento: true, veiculo: { select: { placa: true, modelo: true } } },
+    select: { contaPagarId: true, tipo: true, nome: true, valor: true, dataVencimento: true, dataInicioValidade: true, veiculo: { select: { placa: true, modelo: true } } },
   });
   return new Map(docs.map((d) => [d.contaPagarId!, despesaDoDocumento(d, d.veiculo) ?? undefined]));
 }
@@ -44,7 +76,7 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
   if (!(await temModulo(empresaId, "financeiro"))) return r;
   const veiculo = await prisma.veiculo.findFirst({
     where: { id: veiculoId, empresaId },
-    select: { placa: true, modelo: true, documentos: { select: { id: true, tipo: true, nome: true, valor: true, dataVencimento: true, contaPagarId: true } } },
+    select: { placa: true, modelo: true, documentos: { select: { id: true, tipo: true, nome: true, valor: true, dataVencimento: true, dataInicioValidade: true, contaPagarId: true } } },
   });
   if (!veiculo) return r;
 
@@ -70,12 +102,12 @@ async function lancarDocumento(
   const deAntes = conta ? antes.get(conta.id) : undefined;
   if (conta && !documentoRenovado(conta, deAntes, despesa)) {
     if (!contaAcompanhaDocumento(conta)) return;
-    const { valor, vencimento, descricao } = mudancasDaConta(conta, deAntes, despesa);
-    if (valor === undefined && !vencimento && !descricao) return;
+    const { valor, vencimento, descricao, competencia } = mudancasDaConta(conta, deAntes, despesa);
+    if (valor === undefined && !vencimento && !descricao && competencia === undefined) return;
     await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: conta.id } }, async () => {
       await tx.contaPagar.update({
         where: { id: conta.id },
-        data: { ...(valor !== undefined && { valorTotal: valor, saldoRestante: valor }), ...(vencimento && { dataVencimento: vencimento }), ...(descricao && { descricao }) },
+        data: { ...(valor !== undefined && { valorTotal: valor, saldoRestante: valor }), ...(vencimento && { dataVencimento: vencimento }), ...(descricao && { descricao }), ...(competencia !== undefined && { dataCompetencia: competencia }) },
       });
       // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção
       if (valor !== undefined) await acompanharValorNoRateioPagar(tx, { empresaId, contaId: conta.id, novoTotal: valor });
@@ -84,6 +116,7 @@ async function lancarDocumento(
     r.atualizadas++;
     return;
   }
+  const dataCompetencia = competenciaDaDespesa(deAntes, despesa);
   const nova = await prisma.$transaction(async (tx) => {
     // Um salvar por vez no veículo: cada documento gera uma conta só, mesmo com dois cliques
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`veiculo-despesas:${veiculoId}`}))`;
@@ -95,11 +128,11 @@ async function lancarDocumento(
     });
     const ligadas = new Set((await tx.veiculoDocumento.findMany({ where: { contaPagarId: { in: iguais.map((x) => x.id) } }, select: { contaPagarId: true } })).map((d) => d.contaPagarId));
     const solta = iguais.find((x) => !ligadas.has(x.id));
-    if (!solta) await exigirMesAberto(tx, empresaId, [despesa.vencimento]);
+    if (!solta) await exigirMesAberto(tx, empresaId, [dataCompetencia ?? despesa.vencimento]);
     const criada = solta ?? await tx.contaPagar.create({
       data: {
         empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: despesa.fornecedor, descricao: despesa.descricao,
-        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
+        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento, dataCompetencia,
         contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
         // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
         categoriaId: await categoriaPadraoId(tx, empresaId, "VEICULO"),

@@ -12,7 +12,7 @@ import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from 
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
-import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
+import { quantidadeDaLinha, round2, totalDaLinhaDaFatura, totalDoItem, totalDoUnitario, unitarioDoTotal, type LinhaGravada } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
@@ -34,6 +34,8 @@ export interface ItemTabela {
   valorTabela?: number;
   /** O preço já gravado no documento (mudar de volta para ele não pede motivo) */
   valorGravado?: number;
+  /** Fatura: a linha como está gravada (o total aprovado fica enquanto quantidade e unitário não mudam) */
+  gravada?: LinhaGravada | null;
   /** E3.3 (serviço): snapshot dos materiais/peças da linha; com eles, `valorUnitario` é o BASE e o total = base + ajuste */
   materiais?: MaterialOrcamento[];
   /** E3.3: o total digitado na mão vale (não segue base + ajuste) */
@@ -280,7 +282,8 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 }
 
 // Desktop: Descrição (com a observação embaixo) | Qtd | Unitário | Total | (excluir) — linhas compactas, tipo planilha
-const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
+// Celular: a quantidade é estreita e o total ganha o espaço (com três iguais, "15.000,00" saía cortado)
+const COLUNAS = "grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
 export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros }: ItensTabelaProps) {
@@ -372,7 +375,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   }
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
-  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDoUnitario(it.quantidade, it.valorUnitario));
+  const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDaLinhaDaFatura(it));
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (

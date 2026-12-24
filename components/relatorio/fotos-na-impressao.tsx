@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ajustarFolhas } from "@/lib/documentos/folhas-impressao";
 
 /**
  * As fotos da tela carregam quando aparecem (loading="lazy"). Na impressão não há rolagem: a foto fora da tela
@@ -46,6 +47,8 @@ export function useImprimirComFotos() {
     if (imprimindo.current) return;
     imprimindo.current = true;
     await esperarFotos((prontas, total) => { if (vivo.current) setFotos(prontas < total ? { prontas, total } : null); });
+    // A última folha quase vazia: os espaços já ajustados antes de abrir a impressão
+    await ajustarFolhas();
     imprimindo.current = false;
     if (!vivo.current) return;
     setFotos(null);

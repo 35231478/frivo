@@ -158,6 +158,8 @@ export interface FotoDoColaborador {
   encargos: { nome: string; valor: number }[];
   beneficios: { vt: number; va: number; plano: number; outros: number };
   custoTotal: number;
+  /** Demitido no mês da folha: o acerto é pago na rescisão (D-42) */
+  demitido?: boolean;
 }
 
 /* ───────── A prévia ───────── */
@@ -184,6 +186,8 @@ export interface LinhaDaFolha {
   bonus: number;
   /** Quantos colaboradores somam na conta da empresa */
   pessoas: number;
+  /** Quantos deles foram demitidos no mês */
+  demitidos: number;
   /** A conta que esta linha já gerou */
   lancada: ContaDaFolha | null;
   /** Valor da folha quando foi lançada, se hoje é outro */
@@ -223,7 +227,7 @@ export function montarPrevia(p: {
     informacoes.set(k, { nome, motivo, valor: soma([atual?.valor ?? 0, valor]) });
   };
 
-  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; horasExtras?: number; bonus?: number; manuais: ContaManual[] }) => {
+  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; manuais: ContaManual[] }) => {
     const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave) ?? (x.colaborador && daPessoa.get(x.colaborador.colaboradorId));
     // O item desligado depois de lançado continua à vista com a conta dele
     if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
@@ -237,7 +241,7 @@ export function montarPrevia(p: {
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId,
       competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento),
       valorFolha: x.valor, valor: reais(Math.max(0, cent(x.valor) - jaPorFora)),
-      horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, pessoas: x.pessoas,
+      horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, pessoas: x.pessoas, demitidos: x.demitidos,
       lancada: ja?.conta ?? null, valorAntes: ja && cent(ja.valorFolha) !== cent(x.valor) ? ja.valorFolha : null,
       manuais: ja ? [] : x.manuais.map(({ tecnicoId: _t, categoriaId: _c, ...m }) => m),
     });
@@ -250,7 +254,7 @@ export function montarPrevia(p: {
     const bruto = cent(f.base) + cent(f.adicional) + cent(f.horasExtras) + cent(f.bonus) - cent(f.descontos);
     if (bruto < 0) informar("Descontos", reais(bruto), MOTIVO_DESCONTO);
     incluir(item, {
-      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, horasExtras: f.horasExtras, bonus: f.bonus,
+      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras: f.horasExtras, bonus: f.bonus,
       manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId))),
     });
   }
@@ -264,12 +268,13 @@ export function montarPrevia(p: {
     linhas.push({
       chave: ja.chave, item, grupo: DEFINICAO[item].grupo, colaboradorId: pessoa, favorecido: ja.conta.nome ?? "", fornecedorId: null,
       descricao: `${item === "SALARIO" ? DEFINICAO[item].rotulo : "Remuneração"} de ${mes}`, categoriaId: c.categoriaId, centroCustoId: c.centroCustoId,
-      competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento), valorFolha: 0, valor: 0, horasExtras: 0, bonus: 0, pessoas: 1,
+      competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento), valorFolha: 0, valor: 0, horasExtras: 0, bonus: 0, pessoas: 1, demitidos: 0,
       lancada: ja.conta, valorAntes: ja.valorFolha, manuais: [],
     });
   }
 
   /* As guias e os benefícios: uma conta da empresa por item */
+  const demitidos = new Set(p.fotos.filter((f) => f.demitido).map((f) => f.colaboradorId));
   const conjunto = (item: ItemFolha, partes: { pessoa: string; valor: number }[]) => {
     const com = partes.filter((x) => cent(x.valor) > 0);
     const cat = config.itens[item].categoriaId;
@@ -277,6 +282,7 @@ export function montarPrevia(p: {
     const dona = ITENS_FOLHA.find((i) => DEFINICAO[i].grupo !== "PESSOAS" && config.itens[i].conta && config.itens[i].categoriaId === cat);
     incluir(item, {
       chave: item, valor: soma(com.map((x) => x.valor)), pessoas: new Set(com.map((x) => x.pessoa)).size,
+      demitidos: new Set(com.map((x) => x.pessoa).filter((id) => demitidos.has(id))).size,
       manuais: cat && dona === item ? manuais.filter((m) => !m.tecnicoId && m.categoriaId === cat) : [],
     });
   };
@@ -293,8 +299,11 @@ export function montarPrevia(p: {
 
 /** Pode nascer: a que já foi lançada, não */
 export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
-/** Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença */
-export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length;
+/**
+ * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de
+ * quem foi demitido no mês vem desmarcado: o acerto é pago na rescisão (D-42).
+ */
+export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length && !(l.colaboradorId && l.demitidos);
 
 /**
  * O rateio da conta do colaborador: horas extras e bônus nas categorias deles e o resto na categoria da conta. Sem

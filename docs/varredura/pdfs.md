@@ -72,6 +72,19 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 
 **Recibo de comissão:** não encontrei um documento com esse nome no sistema. O pagamento de comissão que vira conta a pagar usa o recibo de conta a pagar.
 
+## Etiquetas
+
+Etiqueta não leva cabeçalho nem página X de Y: o papel é recortado ou adesivo. O que vale é a posição na folha e o código legível.
+
+| Etiqueta | Problema | Correção |
+|---|---|---|
+| Produto, folha adesiva de 14 e de 21 | A primeira folha saía 0,5 cm mais baixa que o papel adesivo e abria uma folha em branco depois dela | Todas as folhas começam no mesmo ponto; nenhuma em branco |
+| Produto, código de barras | Números esticados; barras com até 9,2 cm de largura | Números na proporção certa; barras com até 5,6 cm, dentro da faixa do EAN-13 |
+| Produto | O preço mudava de altura conforme o nome tinha uma ou duas linhas | Preço e barras no mesmo lugar em todas |
+| QR Code | Nome longo e logo aumentavam a etiqueta além da conta da folha; logo larga passava da borda | Nome em até duas linhas; a conta usa os textos e a logo de verdade; logo dentro da etiqueta |
+| QR Code e avulsas | O tamanho do papel ficava por conta da impressora | A4 em pé |
+| QR Code | A prévia "em tamanho real" acompanhava a largura da tela | A prévia é a folha A4, com a margem |
+
 ## Lote 1
 
 | Defeito | Antes | Depois |
@@ -164,10 +177,37 @@ O que a norma pede no PMOC e no laudo não mudou: as seções, a ordem delas, os
 
 De 1 a 60 itens, nos quatro documentos: 0 avisos. Antes eram 17, só nos seis casos.
 
+## Última folha
+
+Quando a última folha fica com menos de um terço de conteúdo, o documento aperta os espaços entre os blocos, nunca a letra, até caber em uma folha a menos. Os espaços ficam entre 80% e 40% do normal, no primeiro grau que resolve; o lugar de assinar não passa de 70%. Se nem assim couber, os espaços voltam ao normal e o bloco que desce leva outro junto. Vale para todos os documentos desta tabela já no padrão.
+
+- PDFs do servidor: `lib/pdf/folhas.ts`. O documento é gerado de novo só quando a última folha fica curta.
+- Impressão do navegador: `lib/documentos/folhas-impressao.ts`. O documento é medido em um quadro escondido, com as regras da impressão, antes de a janela de imprimir abrir. O elemento medido leva `data-folhas`.
+- `tests/pdfs/gerar.mjs` avisa quando a última folha fica abaixo do terço. `--sem-ajuste` mostra como sairia sem a regra.
+
+| Conferência | Avisos antes | Avisos depois | Folhas a menos |
+|---|---|---|---|
+| Seis casos de prova, 25 documentos | 45 | 0 | 17 |
+| De 1 a 30 itens, 25 documentos | 214 | 9 | 80 |
+
+Dos 9 avisos que restam, 6 são do relatório da obra, em que a última folha tem fotos e a conferência conta só o texto. Os outros 3 (orçamento de 24 itens e proposta de 29 e 30) ficam com 23% e 24%.
+
+## Ficha do cliente
+
+"Imprimir", em Mais ações do cadastro, abria a janela de impressão da própria tela. Agora abre `/clientes/[id]/ficha`, uma folha com o mesmo padrão dos outros documentos. Só o cadastro: nenhum valor do financeiro.
+
+| Documento | Problema | Correção |
+|---|---|---|
+| Ficha do cliente | Saía a tela, com abas, botões ("Editar", "Inativar", "Novo local") e o topo cortado | Folha própria: cabeçalho com a logo, título, seções e rodapé com página X de Y |
+| Ficha do cliente | Contatos só com o nome | Tabela com nome, cargo, telefone e e-mail |
+| Ficha do cliente | Locais em cartões, sem repetir cabeçalho | Tabela com cabeçalho repetido em cada folha; a linha não parte |
+| Ficha do cliente | Sem o nome da empresa no papel e sem nome de arquivo | Timbre da empresa; o PDF sai como "Ficha do cliente - Nome" |
+
+Conferência: seis casos de prova e de 1 a 30 locais, nenhum aviso.
+
 ## Depois
 
-- Última folha com menos de um terço de conteúdo: apertar os espaços entre os blocos, nunca a letra, para caber numa folha a menos. Se não couber, o bloco que desce leva outro junto. Vale para todos os documentos, a começar pelo orçamento de 1 item.
-- Ficha do cliente e etiquetas.
+- Relatório da OS, relatório da atividade e anexos da medição (lote 7).
 
 ## Espera decisão do Edione
 
