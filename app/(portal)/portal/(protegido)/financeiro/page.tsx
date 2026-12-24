@@ -53,9 +53,10 @@ export default async function PortalFinanceiro() {
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
         id: true, numero: true, lancamentoId: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
-        boletoId: true, boletoStatus: true, boletoVencimento: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+        boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true, valorLiquido: true, valorRetencoes: true } },
         ...SELECT_SERIE_RECEBER,
+        boletoVencimento: true,
       },
       orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
