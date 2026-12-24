@@ -92,17 +92,18 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     movidas.length ? prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(movidas.map((t) => t.produtoId))] } }, select: { id: true, nome: true, codigo: true, sku: true, unidade: true } }) : [],
   ]);
   const produto = new Map(produtos.map((p) => [p.id, p]));
+  const rotulo = (p: { nome: string; codigo: number | null; sku: string | null }) => nomeProduto({ nome: p.nome, codigo: codigoDoProduto(p) });
   const linhas: LinhaMovimentacao[] = daPagina.map((m) => {
     if (ehTransferencia(m)) {
       const p = produto.get(m.produtoId)!;
       return {
-        id: m.id, data: m.data.toISOString(), produtoId: p.id, produto: nomeProduto({ nome: p.nome, codigo: codigoDoProduto(p) }), unidade: p.unidade, tipo: "TRANSFERENCIA", origem: null, locais: m.locais,
+        id: m.id, data: m.data.toISOString(), produtoId: p.id, produto: rotulo(p), unidade: p.unidade, tipo: "TRANSFERENCIA", origem: null, locais: m.locais,
         quantidade: m.quantidade, saldoApos: saldo.get(m.id) ?? 0, custoUnitario: null, valor: null, observacao: m.observacao, usuario: m.criadoPorId ? pessoa.get(m.criadoPorId) ?? null : null,
       };
     }
     const q = Number(m.quantidade), custo = valores?.get(m.id);
     return {
-      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto({ nome: m.produto.nome, codigo: codigoDoProduto(m.produto) }), unidade: m.produto.unidade,
+      id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: rotulo(m.produto), unidade: m.produto.unidade,
       tipo: m.tipo, origem: origemNoExtrato(m), locais: null, quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
