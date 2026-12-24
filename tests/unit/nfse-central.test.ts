@@ -8,6 +8,7 @@ import {
   acoesDaNota, AMBIENTES_FILTRO, faturasParaEmitir, whereAbertas, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
   motivoSemArquivo, rotuloMes, TOM_STATUS_NOTA, whereBusca, whereNotas, wherePeriodo,
 } from "@/lib/nfse/central";
+import { whereFalhaResolvida } from "@/lib/nfse/nota";
 
 const agora = new Date("2026-10-29T12:00:00Z");
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -105,8 +106,10 @@ describe("where", () => {
     // Com uma situação escolhida, o corte de canceladas não entra (fica {}); o ambiente vem depois
     expect(w.AND[3]).toEqual({});
     expect(w.AND[4]).toEqual({ ambiente: "HOMOLOGACAO" });
+    // A com falha já reemitida não conta como falha
+    expect(w.AND.at(-1)).toEqual({ NOT: whereFalhaResolvida() });
     // Sem situação e sem "Mostrar cancelados": a lista esconde as canceladas por padrão
-    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, { status: { notIn: ["CANCELADO"] } }, {}]);
+    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, { status: { notIn: ["CANCELADO"] } }, {}, { NOT: whereFalhaResolvida() }]);
     // "Canceladas" (grupo) ou cancelados=1 trazem as canceladas de volta (sem o corte)
     expect(whereNotas("e1", lerFiltros({ situacao: "canceladas" }, agora)).AND.slice(1)).toEqual([{}, { status: { in: ["CANCELADO"] } }, {}, {}]);
     expect(whereNotas("e1", lerFiltros({ cancelados: "1" }, agora)).AND.slice(1)).toEqual([{}, {}, {}, {}]);
