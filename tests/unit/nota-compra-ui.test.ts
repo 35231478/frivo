@@ -176,6 +176,24 @@ describe("conciliação (de-para)", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("produto parecido: um clique liga; os pedidos sugeridos são refeitos com o produto, sem salvar", async () => {
+    const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
+    const itens = [ITENS[0], { ...ITENS[1], unidade: "UN", parecido: produto("pCap", "Capacitor 35uF", "un") }, ITENS[2]];
+    respostas["/api/compras/notas/n1/sugestoes"] = { status: 200, corpo: { automaticoId: null, sugestoes: [{ pedidoId: "ped1", numero: "PC-0312", pontos: 80, identico: false, motivos: ["Mesmo fornecedor da NF"], divergencias: ["Capacitor: a NF traz 3 un e o pedido espera 2 un"] }] } };
+    await montar(createElement(ConciliacaoNota, props({ itens })));
+    await passar(1000);
+    const pedidas = () => chamadas.filter((c) => c.url.includes("/sugestoes"));
+    expect(pedidas()).toEqual([]); // nada mudou na tela: valem as sugestões da página
+    expect($('[data-item="2"] [data-vinculo]')!.getAttribute("data-vinculo")).toBe("pendente"); // só sugere, não liga sozinho
+    await clicar($('[data-usar-parecido="2"]'));
+    expect($('[data-item="2"] [data-vinculo]')!.getAttribute("data-vinculo")).toBe("existente");
+    await passar(500);
+    expect(pedidas()).toHaveLength(1);
+    expect(pedidas()[0]).toMatchObject({ url: "/api/compras/notas/n1/sugestoes", metodo: "POST" });
+    expect(pedidas()[0].corpo.itens[1]).toEqual({ itemId: "i2", produtoId: "pCap", fator: 1 });
+    expect($('[data-sugestao-pedido="ped1"] [data-divergencias-pedido]')!.textContent).toBe("Capacitor: a NF traz 3 un e o pedido espera 2 un");
+  });
+
   it("ES-04: com o Financeiro desligado, o aviso de lançada não fala em conta a pagar", async () => {
     const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
     const { ModulosProvider } = await import("@/components/providers/modulos-provider");
