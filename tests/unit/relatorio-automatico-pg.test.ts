@@ -272,7 +272,7 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
       expect(resend.enviados[1].html).toMatch(/Seu Jorge, a OS-\d+ terminou\./);
       await gravar({ ativo: false });
       await concluida();
-      expect(resend.enviados[2].subject).toBe("Relatório de serviço · Clima Total");
+      expect(resend.enviados[2].subject).toMatch(/^Relatório de serviço da OS\S+ · Clima Total$/);
     } finally { await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: "OS_CONCLUIDA" } }); }
   });
 

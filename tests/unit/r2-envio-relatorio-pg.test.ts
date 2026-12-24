@@ -214,7 +214,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(resend.enviados).toHaveLength(1);
       const m = resend.enviados[0];
       expect([m.to].flat()).toEqual(["manutencao@hospital.exemplo"]);
-      expect(m.subject).toBe("Relatório de serviço · Clima Total");
+      expect(m.subject).toMatch(/^Relatório de serviço da (OS|CH)\S+ · Clima Total$/);
       const codigo = codigoDe(m.html);
       // Varredura EML-08: o link só no botão (a linha do link sai do corpo; antes vinham o link longo e o botão)
       expect(m.html).toContain(`<a href="${ORIGEM}/r/${codigo}" style=`);
