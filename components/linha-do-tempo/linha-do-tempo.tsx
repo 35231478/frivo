@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
-import { instanteBR } from "@/lib/fuso";
+import { chaveDiaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
@@ -103,6 +103,10 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
     const relogio = setInterval(() => setAgora(new Date()), 30_000);
     return () => clearInterval(relogio);
   }, []);
+  // Virou o dia com a tela aberta em Hoje (sem dia no endereço): passa para o dia novo sozinha
+  useEffect(() => {
+    if (dia === hoje && chaveDiaBR(agora) > hoje && !new URLSearchParams(window.location.search).get("dia") && !arrasto && !pedido) router.refresh();
+  }, [agora, dia, hoje, arrasto, pedido, router]);
   // "Atualizar periodicamente": pergunta a versão do dia e só busca de novo quando algo mudou, como na Agenda. Com uma barra
   // na mão ou uma janela aberta, espera
   useAgendaViva({ de: dia, ate: dia, versao, atualizar, ligada: periodico });
@@ -243,7 +247,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
           <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
           <InputData value={dia} aria-label="Dia" className="w-36" onChange={(iso) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) router.push(`?dia=${iso}`); }} />
           <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
-          <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
+          <Link href="?" className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
           <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
           {feriado && <span className="rounded bg-atencao-claro px-2 py-0.5 text-xs font-medium text-atencao-texto" data-feriado>Feriado: {feriado}</span>}
         </div>
