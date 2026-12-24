@@ -25,6 +25,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
 | Pavimento | Andar, Piso, Bloco (como nome do grupo) | O grupo opcional dos itens do orçamento e da OS, com subtotal. O nome de cada um é livre: "Térreo", "Cobertura", "Bloco B". |
 | Ambiente | Cômodo, Sala (como nome do grupo) | O grupo dentro do pavimento: "Recepção", "Sala 101". |
+| Desconto do pavimento | Desconto do grupo, Desconto parcial | O desconto de um pavimento, em R$ ou %, sobre os itens dele. |
+| Desconto da venda | Desconto geral, Desconto total (como nome do campo) | O desconto da venda inteira. Com desconto do pavimento, vale sobre o que sobra. |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações

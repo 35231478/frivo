@@ -5429,6 +5429,9 @@ model Orcamento {
   tipoDescontoServicos    TipoDesconto      @default(VALOR) @map("tipo_desconto_servicos")
   descontoProdutos        Decimal           @default(0) @map("desconto_produtos") @db.Decimal(12, 2)
   tipoDescontoProdutos    TipoDesconto      @default(VALOR) @map("tipo_desconto_produtos")
+  /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
+  /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
+  descontosPavimento      Json?             @map("descontos_pavimento")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)

@@ -11,6 +11,7 @@
  * Nada disso envia o orçamento ao cliente: ele continua em rascunho até a pessoa enviar pelo caminho de sempre.
  * Empresa, usuário e orçamento vêm da rota (portaIaOrcamento); toda leitura e escrita é filtrada pela empresa.
  */
+import { lerDescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { temGrupos } from "@/lib/orcamentos/grupos";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
@@ -71,9 +72,10 @@ export async function lerOrcamento(empresaId: string, orcamentoId: string, db: P
 
 /** As linhas gravadas como o formulário as mandaria (o mesmo do "Editar este item": lib/orcamentos/editar-linha-server) */
 export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
-  const agrupado = temGrupos([...o.servicos, ...o.produtos]);
+  const agrupado = temGrupos([...o.servicos, ...o.produtos]), descontosPavimento = lerDescontosPorPavimento(o.descontosPavimento);
   const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number }) => (agrupado ? { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem } : {});
   return {
+    ...(descontosPavimento && { descontosPavimento }),
     servicos: o.servicos.map((s) => {
       const comMateriais = s.materiais.length > 0;
       return {
