@@ -10,6 +10,7 @@ import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, 
 
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
@@ -26,7 +27,7 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 const AJUDA = "Entradas, saídas, transferências e ajustes lançados à mão. O que vem de compra, venda, OS e inventário fica no histórico do produto.";
-const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-acento", custo: "text-ink", todos: "text-ink" };
+const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-ink", custo: "text-ink", todos: "text-acento" };
 
 export interface MovimentacoesManuaisProps {
   linhas: LinhaManual[]; contagem: Record<AbaManual, number>; aba: AbaManual; total: number; pagina: number; porPagina: number;
@@ -78,9 +79,10 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
     <div className="space-y-3" data-movimentacoes-manuais>
       <CabecalhoLista titulo="Movimentações manuais" total={total} carregando={pendente} ajuda={<Dica texto={AJUDA} rotulo="Movimentações manuais" lado="direita" />}
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null} />
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da movimentação." />}
-        busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar produto ou observação no período selecionado" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar produto ou observação no período selecionado" />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "produto", label: "Produto", params: ["produto"], etiqueta: () => textoEtiqueta("Produto", linhas[0]?.produto), render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },
@@ -92,7 +94,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="movimentacoes-manuais" quebra="md" vazia={vazia}
+            tela="movimentacoes-manuais" colunasNoCabecalho quebra="md" vazia={vazia}
             colunas={[
               { id: "data", titulo: "Data", largura: 152, obrigatoria: true },
               { id: "tipo", titulo: "Tipo", largura: 170, obrigatoria: true },
@@ -141,6 +143,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40"><PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="movimentações" /></div>
       </div>
+      </PainelDaLista>
       <Drawer aberto={!!detalhe} onFechar={() => setDetalhe(null)} titulo="Detalhes da movimentação">
         {detalhe && <Detalhes l={detalhe} veCusto={veCusto} />}
       </Drawer>
