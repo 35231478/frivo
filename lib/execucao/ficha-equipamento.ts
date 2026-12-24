@@ -113,8 +113,9 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
   const [planos, pendencias, ultimas, medicoes, pecas] = await Promise.all([
     modulos.pmoc ? prisma.pmocEquipamento.findMany({
       where: { equipamentoId: { in: achados }, pmoc: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } } },
-      select: { equipamentoId: true, pmoc: { select: { nome: true, dataExpiracao: true } } },
-    }) : Promise.resolve([]),
+      select: { equipamentoId: true, equipamento: { select: { unidade: { select: { clienteId: true } } } }, pmoc: { select: { nome: true, dataExpiracao: true, clienteId: true } } },
+      // O plano do cliente antigo não vale mais para o equipamento que mudou de cliente
+    }).then((l) => l.filter((x) => x.pmoc.clienteId === x.equipamento.unidade.clienteId)) : Promise.resolve([]),
     // Pendências abertas: a ocorrência (A34, com Ocorrências ligada) e a não conformidade do PMOC (com o módulo)
     (ocorrencias.ligadas || modulos.pmoc) ? prisma.pmocOcorrencia.findMany({
       where: {

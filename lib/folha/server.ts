@@ -157,6 +157,21 @@ async function lerFolha(db: DbFolha, empresaId: string, competencia?: string) {
   return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []))), modelos };
 }
 
+/** O mês fechado, pela foto dele (vazio: o mês não foi fechado) */
+export async function folhaFechada(empresaId: string, competencia: string) {
+  const fotos = await prisma.folhaSnapshot.findMany({ where: { empresaId, competencia }, orderBy: { nome: "asc" } });
+  return fotos.map((f) => {
+    const detalhe = (f.detalhe ?? {}) as { semDados?: boolean; demitidoNoMes?: boolean };
+    return {
+      nome: f.nome, funcao: f.funcao ?? "", equipe: f.equipe, regime: f.regime as Regime, semDados: !!detalhe.semDados, demitidoNoMes: !!detalhe.demitidoNoMes,
+      custo: {
+        base: Number(f.base), adicional: Number(f.adicionais), horasExtras: 0, encargos: Number(f.encargos), beneficios: Number(f.beneficios),
+        descontos: Number(f.descontos), total: Number(f.custoTotal), custoHora: Number(f.custoHora),
+      },
+    };
+  });
+}
+
 export interface Agrupado { chave: string; qtd: number; total: number }
 
 export function agrupar(linhas: LinhaFolha[], por: (l: LinhaFolha) => string): Agrupado[] {

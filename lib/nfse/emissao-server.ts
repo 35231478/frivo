@@ -551,7 +551,7 @@ export async function consultarNota(
 const SELECT_NOTA = {
   id: true, status: true, origem: true, ambiente: true, codigoLc116: true, codigoTributacao: true, aliquotaIss: true, issRetido: true,
   valorServicos: true, valorDesconto: true, discriminacao: true, tomadorNome: true, tomadorCpfCnpj: true, protocolo: true,
-  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true, clienteId: true,
+  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true, clienteId: true, cancelamentoStatus: true,
   contaReceber: { select: { id: true, numero: true } },
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },

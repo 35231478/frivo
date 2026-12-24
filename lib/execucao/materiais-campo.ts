@@ -16,6 +16,7 @@
  * Leva I.2 — materiais "Cobrado à parte" (regra da OS = A_PARTE): o uso vira item cobrado da OS, a conferir pelo
  * escritório (lib/os/material-campo-cobranca). Criado, corrigido e removido NA MESMA TRANSAÇÃO do uso.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { agendarPush, notificarEstoqueNegativo } from "@/lib/push/eventos";
@@ -349,7 +350,7 @@ async function nomesDeUsuarios(empresaId: string, ids: (string | null)[]) {
 
 export interface LinhaEscritorio {
   id: string; atividadeId: string; atividade: string; equipamento: string | null; produtoId: string | null; descricao: string; unidade: string;
-  quantidade: number; veiculo: string | null; daSeparacao: boolean; criadoPor: string | null; criadoEm: string;
+  quantidade: number; veiculo: string | null; daSeparacao: boolean; doCliente: boolean; criadoPor: string | null; criadoEm: string;
   corrigidoPor: string | null; corrigidoEm: string | null; removidoPor: string | null; removidoEm: string | null;
 }
 
@@ -370,9 +371,9 @@ export async function materiaisCampoDaOs(empresaId: string, osId: string): Promi
   const nome = (u: string | null) => (u ? nomes.get(u) ?? null : null);
   return linhas.map((l) => ({
     id: l.id, atividadeId: l.atividadeId, atividade: l.atividade.titulo,
-    equipamento: l.equipamento ? (l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`).trim() : null,
+    equipamento: l.equipamento ? nomeOuFabricante(l.equipamento) : null,
     produtoId: l.produtoId, descricao: l.descricao, unidade: l.unidade, quantidade: Number(l.quantidade),
-    veiculo: l.veiculoId ? placa.get(l.veiculoId) ?? null : null, daSeparacao: !!l.osMaterialId,
+    veiculo: l.veiculoId ? placa.get(l.veiculoId) ?? null : null, daSeparacao: !!l.osMaterialId, doCliente: l.doCliente,
     criadoPor: nome(l.criadoPorId), criadoEm: l.criadoEm.toISOString(),
     corrigidoPor: nome(l.corrigidoPorId), corrigidoEm: l.corrigidoEm?.toISOString() ?? null,
     removidoPor: nome(l.removidoPorId), removidoEm: l.removidoEm?.toISOString() ?? null,

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { contaDeFatura } from "@/lib/financeiro-status";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { repartir, type ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
@@ -14,10 +15,12 @@ const cent = (v: number) => Math.round(v * 100);
 
 export const SITUACAO_DA_CONTA = {
   id: true, valor: true, valorRecebido: true, valorPerda: true, status: true, dataVencimento: true, renegociadaEmId: true,
+  medicaoId: true, lancamento: { select: { medicaoId: true } },
   recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
 } as const;
 export type ContaSituacao = {
   id: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown; status: string; dataVencimento: Date | null; renegociadaEmId: string | null;
+  medicaoId: string | null; lancamento: { medicaoId: string | null } | null;
   recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[];
 };
 
@@ -26,8 +29,8 @@ function situacaoDaConta(c: ContaSituacao, hoje: string) {
   const recebido = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   const aberto = cent(saldoDaConta(c));
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
-  // A previsão de contrato ainda não é cobrança: fica só no em aberto, como na Relação e na Posição de contas
-  const atrasada = !!venc && venc < hoje && aberto > 0 && c.status !== "PREVISTO";
+  // A previsão de contrato ainda não é cobrança: fica só no em aberto, como na Relação e na Posição de contas (a da fatura vencida é)
+  const atrasada = !!venc && venc < hoje && aberto > 0 && (c.status !== "PREVISTO" || contaDeFatura(c));
   return {
     recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
     diasAtraso: atrasada ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada ? 1 : 0,

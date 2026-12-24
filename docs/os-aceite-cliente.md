@@ -89,6 +89,13 @@ só existe no caminho remoto (link/portal); a assinatura no local não tem esse 
 No banco a ressalva mora na coluna `observacao` de `os_aceites` (era o campo "Observação" da primeira
 versão da página); no código o campo se chama `ressalva`.
 
+### Cliente ausente
+
+Sem ninguém do cliente no local, quem edita a OS registra **Cliente ausente** (no celular, na seta de "Pedir a confirmação do
+cliente"), com uma observação opcional. `POST /api/ordens/[id]/aceite/ausente` grava no histórico quem informou, o dia e a
+hora. Ninguém assina no lugar do cliente: o aceite continua **pendente**, o link continua valendo e o aviso sai da OS quando
+o cliente confirma. Sem coluna nova.
+
 ## A avaliação do cliente
 
 No momento do aceite o cliente pode **avaliar o serviço**: de **1 a 5 estrelas**, com um **comentário

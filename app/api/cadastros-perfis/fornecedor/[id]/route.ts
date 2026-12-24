@@ -18,7 +18,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
     return NextResponse.json({ erro: "Sem permissão para editar fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const { id } = await params;
-  const atual = await prisma.fornecedor.findFirst({ where: { id, empresaId: u.empresaId, clienteId: null } });
+  const atual = await prisma.fornecedor.findFirst({ where: { id, empresaId: u.empresaId, clienteId: null },
+    include: { contatos: true, marcadores: { select: { marcadorId: true } } } });
   if (!atual) return NextResponse.json({ erro: "Cadastro não encontrado. Atualize a página." }, { status: 404 });
   // 35ª volta: duas pessoas no mesmo cadastro (lib/ao-mesmo-tempo/cadastro)
   const { antes, gravarPorCima, ...corpo } = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;

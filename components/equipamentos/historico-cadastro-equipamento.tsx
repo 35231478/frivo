@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Pencil, Plus, Wrench } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Replace, Wrench } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia } from "@/lib/clientes/atendimentos";
 import { fraseDaAlteracaoEquipamento, type AcaoEquipamento, type AlteracaoCampo } from "@/lib/equipamento/historico-cadastro";
@@ -45,7 +45,7 @@ export function HistoricoCadastroEquipamento({ equipamentoId, ativo }: { equipam
               <li key={r.id} className="rounded-card border border-surface-border bg-white px-4 py-3" data-registro-cadastro={r.acao}>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-surface-alt text-ink-muted">
-                    {r.acao === "CRIADO" ? <Plus className="w-3.5 h-3.5" aria-hidden /> : r.acao === "CAMPO" ? <Wrench className="w-3.5 h-3.5" aria-hidden /> : <Pencil className="w-3.5 h-3.5" aria-hidden />}
+                    {r.acao === "CRIADO" ? <Plus className="w-3.5 h-3.5" aria-hidden /> : r.acao === "CAMPO" ? <Wrench className="w-3.5 h-3.5" aria-hidden /> : r.acao === "TROCADO" ? <Replace className="w-3.5 h-3.5" aria-hidden /> : <Pencil className="w-3.5 h-3.5" aria-hidden />}
                   </span>
                   <span className="text-sm font-medium text-ink">{fraseDaAlteracaoEquipamento(r.acao, r.quem)}</span>
                   {r.os && <Link href={`/ordens/${r.os.id}`} className="text-sm text-primary-600 hover:underline" data-os-do-registro>OS {r.os.numero}</Link>}

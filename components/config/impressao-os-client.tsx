@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import Link from "next/link";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
@@ -137,10 +138,13 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   // A seção aparece quando as duas chaves estão ligadas; o interruptor grava as duas juntas
   const liga = (id: SecaoRelatorioId, v: boolean) => mudar(id, { ativo: v, cliente: v });
 
+  const corpo = { ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, higienizacao: hig }) };
+  const gravar = useGravarConfig("/api/configuracoes/impressao-os", corpo);
+
   async function salvar() {
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, higienizacao: hig }) }) });
+      const r = await gravar(corpo);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");

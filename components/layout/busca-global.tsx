@@ -116,7 +116,7 @@ export function BuscaGlobal() {
       {noCelular && <div className="md:hidden fixed inset-0 z-30 bg-ink/40" aria-hidden onClick={fechar} />}
 
       <div
-        className={cn(noCelular ? "fixed inset-x-4 top-3 z-30" : "hidden", "md:block md:relative md:inset-auto md:top-auto md:z-auto")}
+        className={cn(noCelular ? "fixed inset-x-4 max-md:top-[calc(0.75rem+var(--area-segura-topo))] z-30" : "hidden", "md:block md:relative md:inset-auto md:top-auto md:z-auto")}
         data-busca-global-caixa
       >
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
@@ -134,7 +134,7 @@ export function BuscaGlobal() {
           {carregando ? (
             <Loader2 className="w-4 h-4 text-ink-subtle animate-spin" aria-label="Buscando" />
           ) : valor ? (
-            <button type="button" onClick={() => { setValor(""); campo.current?.focus(); }} className="text-ink-subtle hover:text-ink p-0.5" aria-label="Limpar busca" title="Limpar busca">
+            <button type="button" onClick={() => { setValor(""); campo.current?.focus(); }} className="text-ink-subtle hover:text-ink p-0.5 max-md:p-3.5 max-md:-mr-2.5" aria-label="Limpar busca" title="Limpar busca">
               <X className="w-4 h-4" />
             </button>
           ) : null}
@@ -143,7 +143,7 @@ export function BuscaGlobal() {
         {mostrarPainel && (
           <div
             id="busca-global-resultados"
-            className="absolute left-0 right-0 md:left-auto md:w-[26rem] top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto bg-white border border-surface-border rounded-card shadow-elevated z-30 text-sm"
+            className="absolute left-0 right-0 md:left-auto md:w-[26rem] top-full mt-2 max-h-[calc(100dvh-6rem-var(--area-segura-topo))] overflow-y-auto bg-white border border-surface-border rounded-card shadow-elevated z-30 text-sm"
             data-busca-global-painel
           >
             {termo.length < MIN_LETRAS_BUSCA ? (

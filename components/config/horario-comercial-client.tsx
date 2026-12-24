@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,12 +39,13 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
 
   const mudar = (dia: number, parte: Partial<Linha>) => { setLinhas((l) => l.map((x, i) => (i === dia ? { ...x, ...parte } : x))); setMsg(null); };
   const lido = horarioComercialSchema.safeParse(paraHorario(linhas));
+  const gravar = useGravarConfig("/api/configuracoes/horario-comercial", lido.data);
 
   async function salvar() {
     if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Horário comercial inválido. Confira o campo."); return; }
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/horario-comercial", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
+      const r = await gravar(lido.data);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");

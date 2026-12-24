@@ -24,7 +24,7 @@ import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
 import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloCurtoDoPeriodo, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
 import { versaoDaAgenda } from "@/lib/calendario/versao-server";
-import { nomeDoFeriado } from "@/lib/dias-uteis";
+import { nomesDeFeriadoDaEmpresa } from "@/lib/calendario/feriados-server";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -158,7 +158,7 @@ export default async function CalendarioPage({
   // OS em campanha: cada dia mostra qual visita é ("Visita 3 de 12"); a foto de cada pessoa vai como endereço
   // (lib/colaborador/foto-server), não o base64 de todo mundo dentro da página
   const idsPessoas = [...new Set([...tecnicos.map((t) => t.id), ...ordens.flatMap((os) => os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]))])].filter(Boolean) as string[];
-  const [visitas, fotos] = await Promise.all([numerosDasVisitas(ordens.flatMap((os) => os.atividades)), fotosDosColaboradores(idsPessoas)]);
+  const [visitas, fotos, nomeDoFeriado] = await Promise.all([numerosDasVisitas(ordens.flatMap((os) => os.atividades)), fotosDosColaboradores(idsPessoas), nomesDeFeriadoDaEmpresa(empresaId)]);
   const foto = (id: string | null | undefined) => (id ? fotos.get(id) ?? null : null);
   // Os filtros de cliente e de local: os que têm OS no período (o filtro age sobre elas) e o já escolhido
   const porId = <T extends { id: string }>(l: T[]) => [...new Map(l.map((x) => [x.id, x])).values()];

@@ -115,6 +115,29 @@ describe.skipIf(!URL_PG)("Encerrar com proporcional e multa sugeridos (D5, Postg
     expect(await prisma.contaReceber.count({ where: { contratoId: id, status: "PREVISTO" } })).toBe(10);
   });
 
+  it("sem a categoria Multas recebidas: a janela avisa e a multa entra numa categoria de receita que existe, nunca sem categoria", async () => {
+    const guardada = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", nome: "Multas recebidas" } });
+    const comMulta = async () => {
+      const id = await novo({ multaRescisaoTipo: "VALOR", multaRescisao: 500 });
+      const s = (await sugestao(id)).sugestao;
+      const r = await encerrar(id, { multa: { valor: 500, vencimento: "2027-03-31" } });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      const m = await prisma.contaReceber.findUnique({ where: { id: r.json.multa.id }, include: { eventos: { where: { tipo: "CRIADA" } } } });
+      return { aviso: s.multa.aviso as string | undefined, categoria: m.categoria, comId: !!m.categoriaId, detalhe: m.eventos[0].detalhe as string };
+    };
+    // Com a categoria: sem aviso
+    expect(await comMulta()).toMatchObject({ aviso: undefined, categoria: "Multas recebidas", comId: true });
+    try {
+      // Inativa e sem ser a padrão: vai para a de receita parecida que a empresa tem
+      await prisma.categoriaFinanceira.update({ where: { id: guardada.id }, data: { ativo: false } });
+      const r = await comMulta();
+      expect(r).toMatchObject({ aviso: "Sem a categoria “Multas recebidas”, a multa entra em “Juros recebidos”.", categoria: "Juros recebidos", comId: true });
+      expect(r.detalhe).toContain("a multa entra em “Juros recebidos”");
+    } finally {
+      await prisma.categoriaFinanceira.update({ where: { id: guardada.id }, data: { ativo: true } });
+    }
+  });
+
   it("multa percentual: sobre as cobranças que saem (abr a dez = 9 × R$ 900)", async () => {
     const id = await novo({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 10 });
     const s = (await sugestao(id)).sugestao;

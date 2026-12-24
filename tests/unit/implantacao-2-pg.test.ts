@@ -126,16 +126,15 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
       [CNPJ_A, "Filial Norte", "split", "LG", "S4", "12000", "", "", "", "LGX-0003", "", ""], // 7: unidade que não existe
       [CNPJ_A, "", "split", "LG", "S4", "60", "", "", "", "LGX-0004", "", ""], // 8: capacidade sem unidade
       [CNPJ_A, "", "Tipo antigo", "LG", "S4", "", "", "", "", "LGX-0005", "", ""], // 9: tipo inativo
-      [CNPJ_A, "", "split", "", "", "", "", "", "", "LGX-0006", "", ""], // 10: sem marca/modelo
+      [CNPJ_A, "", "split", "", "", "", "", "", "", "LGX-0006", "", ""], // 10: sem marca/modelo, entra e avisa
       ["52998224725", "", "split", "LG", "S4", "", "", "", "", "LGX-0007", "", ""], // 11: cliente que não existe
     ]));
     expect(r.status).toBe(200);
-    expect(r.json).toMatchObject({ criados: 5, atualizados: 0, comErro: 5 });
+    expect(r.json).toMatchObject({ criados: 6, atualizados: 0, comErro: 4 });
     const erro = (n: number) => r.json.erros.find((e: any) => e.linha === n).erros.join(" ");
     expect(erro(7)).toMatch(/unidade: “Filial Norte” não existe neste cliente\. Importe a planilha de unidades antes/);
     expect(erro(8)).toMatch(/capacidade: “60” sem unidade — escreva BTU ou TR/);
     expect(erro(9)).toMatch(/tipo “Tipo antigo” não existe/);
-    expect(erro(10)).toMatch(/marca: obrigatória\..*modelo: obrigatório\./);
     expect(erro(11)).toMatch(/nenhum cliente com o CPF/);
 
     const por = async (serie: string | null, pat?: string) => prisma.equipamento.findFirst({ where: { empresaId: "e1", ...(serie ? { numeroSerie: serie } : { patrimonio: pat }) } });
@@ -225,7 +224,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     const b = await baixar("exportar");
     expect(b.status).toBe(200);
     const tabela = lerXlsx(b.buf).map((l) => l.map((c) => (c == null ? "" : String(c))));
-    expect(tabela[0]).toEqual(["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "capacidade", "fluido", "tensao", "ambiente", "setor", "numero_serie", "patrimonio", "nome", "observacoes", "id_sistema"]);
+    expect(tabela[0]).toEqual(["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "capacidade", "fluido", "tensao", "ambiente", "setor", "numero_serie", "patrimonio", "data_instalacao", "garantia_inicio", "garantia_fim", "nome", "observacoes", "id_sistema"]);
     expect(tabela.length - 1).toBe(6); // só os da empresa da sessão
     const iId = tabela[0].indexOf("id_sistema"), iAmb = tabela[0].indexOf("ambiente"), iUn = tabela[0].indexOf("unidade"), iTipo = tabela[0].indexOf("tipo");
     const sem = tabela.find((l) => l[iId] === "q-sem")!;
@@ -268,7 +267,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
   it("modelo: exemplo e instruções com os tipos DA EMPRESA (personalizados ativos + os do sistema); planilha de outro sistema com colunas ligadas", async () => {
     const m = await baixar("modelo");
     const linhas = lerXlsx(m.buf);
-    expect(linhas[0]).toEqual(["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "capacidade", "fluido", "tensao", "ambiente", "setor", "numero_serie", "patrimonio", "nome", "observacoes", "id_sistema"]);
+    expect(linhas[0]).toEqual(["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "capacidade", "fluido", "tensao", "ambiente", "setor", "numero_serie", "patrimonio", "data_instalacao", "garantia_inicio", "garantia_fim", "nome", "observacoes", "id_sistema"]);
 
     const outro = csv([
       ["Doc. do titular", "Local de atendimento", "Fabricante", "Modelo", "BTUs", "Gás", "Voltagem", "Ambiente", "Nº de série", "TAG"],
@@ -311,5 +310,19 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     const linha = (n: number, unidadeId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId: "c1", unidadeId, marca: "Z", modelo: "Z", tipoRef: "e:OUTRO" } });
     await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): A unidade desta linha não foi encontrada no cliente (na sua empresa). Nada foi gravado.");
     expect(await prisma.equipamento.count({ where: { marca: "Z" } })).toBe(0);
+  });
+
+  it("datas de instalação e garantia: entram, voltam na exportação e a data trocada é apontada (mudar de sistema)", async () => {
+    const CABG = ["cnpj_cpf", "tipo", "marca", "modelo", "numero_serie", "Data de instalação", "Início da garantia", "Fim da garantia"];
+    const l = (serie: string, ...datas: string[]) => [CNPJ_A, "split", "Alfa", "X1", serie, ...datas];
+    const arq = (...ls: string[][]) => new File([gerarCsv([CABG, ...ls])], "eq.csv", { type: "text/csv" });
+    const p = await previa(arq(l("S1", "10/03/2025", "10/03/2025", "10/03/2026"), l("S2", "", "10/03/2026", "10/03/2025")));
+    expect(p.json.analise.colunasIgnoradas).toEqual([]);
+    expect([erroDa(p, 2), erroDa(p, 3)]).toEqual(["", "garantia_inicio: deve ser anterior ao fim da garantia."]);
+    expect((await confirmar(arq(l("S1", "10/03/2025", "10/03/2025", "10/03/2026")))).status).toBe(200);
+    const g = await prisma.equipamento.findFirst({ where: { numeroSerie: "S1" }, select: { dataInstalacao: true, garantiaInicio: true, garantiaAte: true } });
+    expect(Object.values(g).map((d: any) => d.toISOString().slice(0, 10))).toEqual(["2025-03-10", "2025-03-10", "2026-03-10"]);
+    const { buf } = await baixar("exportar");
+    expect(lerXlsx(buf).some((r: any[]) => r.includes("10/03/2026"))).toBe(true);
   });
 });

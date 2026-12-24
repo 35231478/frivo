@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_REGUA } from "@/lib/config/padroes";
 import { useCallback, useEffect, useState } from "react";
@@ -70,6 +71,7 @@ export function ReguaCobrancaConfig() {
   const [lendoPrevia, setLendoPrevia] = useState(false);
   const [falhouPrevia, setFalhouPrevia] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const gravar = useGravarConfig("/api/configuracoes/regua-cobranca", { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: wa }, { pronto: leitura === "ok" });
 
   const carregarPrevia = useCallback(async () => {
     setLendoPrevia(true); setFalhouPrevia(false);
@@ -116,7 +118,7 @@ export function ReguaCobrancaConfig() {
     if (!erros.validar(campos, waPronto ? null : motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos))) return;
     setSalvando(true);
     try {
-      const r = await fetch("/api/configuracoes/regua-cobranca", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = await gravar(corpo);
       if (!r.ok) { erros.erroDaApi(await r.json().catch(() => null), "Não foi possível salvar. Tente de novo."); return; }
       const d = await r.json();
       setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa); if (d.whatsapp) setWa(d.whatsapp);

@@ -76,15 +76,14 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     await prisma.$disconnect();
   });
 
-  it("23/12: a lista traz os 29 aniversários de janeiro, de qualquer índice, e o que falta em cada um", async () => {
+  it("23/12: a lista traz os 28 aniversários de janeiro, de qualquer índice, sem o contrato Sem reajuste, e o que falta em cada um", async () => {
     expect(CASOS).toHaveLength(39);
     const l = await lista();
-    expect([...l.keys()].sort()).toEqual(CASOS.map((c) => c.id).filter((id) => !/^outro|^novo$|semregra-outro/.test(id)).sort());
+    expect([...l.keys()].sort()).toEqual(CASOS.map((c) => c.id).filter((id) => !/^outro|^novo$|^semregra/.test(id)).sort());
     expect([...l.values()].every((x) => x.situacao === "EM_BREVE" && x.aniversario.ano === 2027 && x.aniversario.mes === 1)).toBe(true);
     const falta = (f: unknown) => [...l.values()].filter((x) => x.falta === f).length;
-    // 8 IPCA + 4 IGP-M + 3 INPC + o que pede aceite + o sem reajuste: 17 sem percentual; 1 termina antes; 11 já podem
-    expect([falta("PERCENTUAL"), falta("RENOVACAO"), falta(null), [...l.values()].filter((x) => x.aplicavel).length]).toEqual([17, 1, 11, 11]);
-    expect(l.get("semregra")).toMatchObject({ semRegra: true, indice: null, falta: "PERCENTUAL" });
+    // 8 IPCA + 4 IGP-M + 3 INPC + o que pede aceite: 16 sem percentual; 1 termina antes; 11 já podem
+    expect([falta("PERCENTUAL"), falta("RENOVACAO"), falta(null), [...l.values()].filter((x) => x.aplicavel).length]).toEqual([16, 1, 11, 11]);
     expect(l.get("termina")).toMatchObject({ falta: "RENOVACAO", valeDesde: null, aplicavel: false });
     // Período anterior: a cobrança de janeiro é de dezembro; o valor novo entra na de fevereiro
     expect(l.get("anterior")!.valeDesde).toEqual({ ano: 2027, mes: 2 });
@@ -104,8 +103,12 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     expect(await linha("jan01")).toMatchObject({ indice: "IPCA", percentual: 4.46, valorAtual: 1000, valorNovo: 1044.6, falta: null, aplicavel: true });
     expect((await contrato("jan01")).valor).toBe(1000);
     expect(await prisma.reajusteContrato.count()).toBe(0);
-    // Sem reajuste no cadastro: recebe o percentual e, se a pessoa quer, fica ligado para os próximos anos
+    // Sem reajuste no cadastro: não está em aberto, então não recebe percentual; ligado no contrato, volta à lista
+    expect((await P.informarPercentual("e1", { contratos: [{ id: "semregra", ano: 2027 }], indice: "IPCA", percentual: 4.46, ligar: true })).feitos).toBe(0);
+    await prisma.contrato.update({ where: { id: "semregra" }, data: { reajusteAtivo: true, reajusteIndice: "IPCA" } });
+    expect(await linha("semregra")).toMatchObject({ semRegra: false, falta: "PERCENTUAL" });
     await P.informarPercentual("e1", { contratos: [{ id: "semregra", ano: 2027 }], indice: "IPCA", percentual: 4.46, ligar: true });
+    expect(await linha("semregra")).toMatchObject({ percentual: 4.46, aplicavel: true });
     expect(await prisma.contrato.findUnique({ where: { id: "semregra" }, select: { reajusteAtivo: true, reajusteIndice: true, valorMensal: true } })).toMatchObject({ reajusteAtivo: true, reajusteIndice: "IPCA" });
     // Índice de 12 meses negativo: a prévia diminui e o contrato continua como está até aplicar
     await P.informarPercentual("e1", { contratos: [{ id: "jan13", ano: 2027 }], indice: "INPC", percentual: -3.32, ligar: false });

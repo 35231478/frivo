@@ -2,11 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
-  Copy, PenLine, Pencil, Printer, Receipt, RotateCcw, Send, Share2, SlidersHorizontal,
-  UserRound, X,
-} from "lucide-react";
+import { Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal, Copy, PenLine, Pencil, Printer, Receipt, RotateCcw, Send, Share2, SlidersHorizontal, UserRound, X, ShoppingCart, UserX } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { faturadaPorInteiro } from "@/lib/os/painel-conferir";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
@@ -97,8 +93,10 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
   return { pode, temFinanceiro, podeEditar, status, prazoOs, cancelada, fechada, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem };
 }
 
-export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite, pedidoDeEdicao = 0 }: {
+export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite, solicitarCompra, pedidoDeEdicao = 0 }: {
   os: any;
+  /** Pedir material para a OS (a aba Movimentações, com o pedido aberto); null = sem permissão */
+  solicitarCompra?: (() => void) | null;
   central: CentralOs;
   /** Levar ao painel, a uma aba ou a um bloco da tela */
   onIr: (destino: DestinoAcao) => void;
@@ -208,10 +206,13 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.faturar && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar": "" }} dica="na aba Cobrança">Faturar</ItemMenu>}
                     {itensMais.saldo && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
-                    {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
+                    {/* A ordem do Field: Imprimir, Arquivar atividades e Abrir relatório */}
                     <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
+                    {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
                     {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Clonar OS</LinkMenu>}
+                    {/* 24/12: no celular, "Movimentações" fica no fim da faixa de abas */}
+                    {solicitarCompra && !cancelada && <ItemMenu soCelular icone={ShoppingCart} onClick={() => { fechar(); solicitarCompra(); }} dados={{ "data-mais-solicitar-compra": "" }}>Solicitar compra</ItemMenu>}
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
@@ -323,19 +324,21 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
 function LinkMenu({ href, icone: Icone, children, dados, mesmaAba }: { href: string; icone: typeof Pencil; children: ReactNode; dados?: Record<`data-${string}`, string>; mesmaAba?: boolean }) {
   const alvo = mesmaAba ? {} : { target: "_blank", rel: "noopener" };
   return (
-    <Link href={href} role="menuitem" {...alvo} {...dados} className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
+    <Link href={href} role="menuitem" {...alvo} {...dados} className="flex items-center gap-2 px-3 py-2 max-lg:min-h-11 text-sm text-ink hover:bg-surface-page">
       <Icone className="w-4 h-4 text-ink-muted" aria-hidden /> {children}
     </Link>
   );
 }
 
-function ItemMenu({ children, icone: Icone, onClick, desabilitado, titulo, perigo, dica, dados }: {
+function ItemMenu({ children, icone: Icone, onClick, desabilitado, titulo, perigo, dica, dados, soCelular }: {
+  /** Atalho que no computador já está à vista em outro lugar */
+  soCelular?: boolean;
   children: React.ReactNode; icone: typeof Pencil; onClick?: () => void; desabilitado?: boolean; titulo?: string; perigo?: boolean; dica?: string;
   dados?: Record<`data-${string}`, string>;
 }) {
   return (
     <button type="button" role="menuitem" onClick={onClick} disabled={desabilitado} title={titulo} {...dados}
-      className={cn("w-full flex items-start gap-2 px-3 py-2 text-sm text-left hover:bg-surface-page disabled:opacity-60 disabled:cursor-not-allowed", perigo ? "text-atrasado-texto" : "text-ink")}>
+      className={cn(soCelular && "lg:hidden", "w-full flex items-start gap-2 px-3 py-2 max-lg:min-h-11 max-lg:items-center text-sm text-left hover:bg-surface-page disabled:opacity-60 disabled:cursor-not-allowed", perigo ? "text-atrasado-texto" : "text-ink")}>
       <Icone className={cn("w-4 h-4 mt-0.5 shrink-0", perigo ? "text-atrasado-texto" : "text-ink-muted")} aria-hidden />
       <span className="min-w-0">{children}{dica && <span className="block text-xs text-ink-muted">{dica}</span>}</span>
     </button>
@@ -399,6 +402,8 @@ function AcoesDoAceite({ controle, fechar }: { controle: ControleAceite; fechar:
         <>
           <ItemMenu icone={Copy} onClick={() => { fechar(); void controle.copiar(); }} dados={{ "data-mais-copiar-aceite": "" }}>Copiar o link da confirmação</ItemMenu>
           <ItemMenu icone={PenLine} onClick={() => { fechar(); controle.colher(); }} dados={{ "data-mais-colher-aceite": "" }}>Colher a assinatura na hora</ItemMenu>
+          {/* 24/12: não havia ninguém do cliente para assinar (o encarregado, no celular) */}
+          <ItemMenu soCelular icone={UserX} onClick={() => { fechar(); controle.abrirAusente(); }} dados={{ "data-mais-cliente-ausente": "" }} dica="registra sem assinatura">Cliente ausente</ItemMenu>
         </>
       )}
     </>
@@ -414,7 +419,7 @@ function TambemFalta({ itens, onIr, pedidoAceite }: { itens: { chave: string; te
   return (
     <div className="relative text-right" data-tambem-falta={itens.length}>
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-abrir-tambem-falta
-        className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink">
+        className="inline-flex items-center gap-1 max-lg:min-h-11 text-xs font-semibold text-ink-muted hover:text-ink">
         Também falta ({itens.length}) <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} aria-hidden />
       </button>
       {aberto && (

@@ -12,7 +12,7 @@ import type { Acao } from "@/lib/permissoes";
 import { avaliacoesTexto, mediaTexto } from "@/lib/clientes/satisfacao";
 
 /** `icone: "estrela"`: o selo da satisfação leva o ícone Star na frente (como a lista), não um caractere no texto */
-export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
+export interface SinalCliente { id: "etiquetas" | "aPagarVencido" | "aPagar" | "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
 
 export interface DadosDoCabecalho {
   clienteId: string;
@@ -26,9 +26,20 @@ export interface DadosDoCabecalho {
   podeVerReceber?: boolean;
   /** Quem não vê o financeiro não recebe os valores: só se há atraso ("Inadimplente", sem o valor) */
   emAtraso?: boolean;
+  /** O cadastro também é fornecedor: as duas etiquetas aparecem na ficha (só cliente é o normal: não ocupa espaço) */
+  etiquetas?: string[];
+  /** O lado do fornecedor, à parte do a receber; null para quem não vê o contas a pagar (lib/clientes/a-pagar-server) */
+  aPagar?: LadoAPagar | null;
   /** Quem vê os contratos: "N contratos ativos" vira link para os contratos ativos do cliente */
   podeVerContratos?: boolean;
 }
+
+/** As contas a pagar do fornecedor do mesmo cadastro */
+export interface LadoAPagar { fornecedorId: string; vencido: number; proximos30Dias: number }
+
+/** As etiquetas para o topo da ficha: só quando há Fornecedor no meio */
+export const etiquetasDoTopo = (perfis: { cliente: boolean; fornecedor: boolean }) =>
+  perfis.fornecedor ? [...(perfis.cliente ? ["Cliente"] : []), "Fornecedor"] : [];
 
 /** IN-20: o cliente se inativa (como os locais e os contatos). O texto da confirmação, igual na lista e na ficha */
 export const TEXTO_INATIVAR_CLIENTE = "O cadastro sai da lista e fica na situação Inativo. Nada é apagado: as OS, os contratos e o histórico continuam.";
@@ -38,12 +49,18 @@ const centavos = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 
 export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const s: SinalCliente[] = [];
+  if (d.etiquetas?.length) s.push({ id: "etiquetas", rotulo: d.etiquetas.join(" e ").replace(" e Fornecedor", " e fornecedor"), tom: "previsto" });
   if (!d.ativo) s.push({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
   const atraso = centavos(d.valorEmAtraso);
   if (atraso > 0 || d.emAtraso) s.push({ id: "inadimplente", rotulo: atraso > 0 ? `Inadimplente · ${formatarMoeda(atraso)} em atraso` : "Inadimplente", tom: "atrasado", ...(d.podeVerReceber ? { href: `/financeiro/contas-receber?clienteId=${d.clienteId}&card=VENCIDO&periodo=todos` } : {}) });
   if (d.contratosAtivos > 0) s.push({ id: "contratos", rotulo: `${d.contratosAtivos} contrato${d.contratosAtivos > 1 ? "s" : ""} ativo${d.contratosAtivos > 1 ? "s" : ""}`, tom: "ok", ...(d.podeVerContratos ? { href: `/contratos?clienteId=${d.clienteId}&status=ATIVO` } : {}) });
   const aReceber = centavos(d.totalProximos30Dias);
   if (aReceber > 0) s.push({ id: "aReceber", rotulo: `A receber em 30 dias · ${formatarMoeda(aReceber)}`, tom: "acento" });
+  // O que se deve ao mesmo cadastro, nunca somado nem descontado do a receber
+  const pagarHref = d.aPagar ? `/financeiro/contas-pagar?fornecedorId=${encodeURIComponent(d.aPagar.fornecedorId)}&periodo=todos` : "";
+  const vencido = centavos(d.aPagar?.vencido ?? 0), aPagar = centavos(d.aPagar?.proximos30Dias ?? 0);
+  if (vencido > 0) s.push({ id: "aPagarVencido", rotulo: `A pagar vencido · ${formatarMoeda(vencido)}`, tom: "atencao", href: `${pagarHref}&card=VENCIDO` });
+  if (aPagar > 0) s.push({ id: "aPagar", rotulo: `A pagar em 30 dias · ${formatarMoeda(aPagar)}`, tom: "previsto", href: `${pagarHref}&card=EM_ABERTO` });
   const sat = d.satisfacao;
   if (sat && sat.avaliacoes > 0 && sat.media != null) s.push({ id: "satisfacao", rotulo: `${mediaTexto(sat.media)} (${sat.avaliacoes})`, icone: "estrela", tom: "previsto", titulo: `Média ${mediaTexto(sat.media)} de 5 em ${avaliacoesTexto(sat.avaliacoes)} no aceite das OS` });
   return s;

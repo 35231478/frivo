@@ -15,9 +15,10 @@ import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
+import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
@@ -32,12 +33,14 @@ import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { EVENTO_ATIVIDADE_ARQUIVADA } from "@/components/os/ficha/arquivar-atividades";
+import { ExcluirAtividade } from "@/components/os/ficha/excluir-atividade";
 import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
 import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
+import { ResponderOQueFalta, faltaResponder } from "@/components/os/ficha/responder-o-que-falta";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { ReabrirOs } from "@/components/os/reabrir-os";
@@ -117,6 +120,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erroStatus, setErroStatus] = useState("");
+  /** A atividade que não concluiu por falta de resposta: o aviso leva à tela em que se responde */
+  const [faltaNa, setFaltaNa] = useState<string | null>(null);
   /** Atividade que a trava de equipamento barrou (oferece "concluir sem equipamento — justificar") */
   const [travadaSemEquip, setTravadaSemEquip] = useState<string | null>(null);
   /** RP2: a atividade que pergunta a próxima manutenção antes de concluir */
@@ -206,19 +211,6 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
-  async function confirmarExclusao() {
-    if (!excluindo) return;
-    setProcessando(true); setErroModal("");
-    try {
-      const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
-      setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
-      setExcluindo(null);
-      onMudou?.();
-    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
-  }
-
   useEffect(() => {
     fetch("/api/tipos-os").then((r) => r.json()).then(setTiposOs).catch(() => {});
   }, []);
@@ -290,7 +282,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
-    setErroStatus(""); setTravadaSemEquip(null);
+    setErroStatus(""); setTravadaSemEquip(null); setFaltaNa(null);
     // RP2: concluir a última atividade em aberto pergunta a próxima manutenção (o servidor decide se pergunta)
     if (novoStatus === "CONCLUIDA" && proximaManutencao === undefined) {
       const oferta = await buscarOfertaRetorno(osId, atividadeId);
@@ -317,6 +309,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       const e = await res.json().catch(() => ({}));
       setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
+      if (faltaResponder(e)) setFaltaNa(atividadeId);
     }
   }
 
@@ -427,7 +420,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </button>
           )}
           {podeExcluir && (
-            <button type="button" onClick={() => { setErroModal(""); setExcluindo(a); }} title="Excluir atividade"
+            <button type="button" onClick={() => setExcluindo(a)} title="Excluir atividade"
               className="p-2 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
               <Trash2 className="w-4 h-4" />
             </button>
@@ -481,6 +474,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
+          {faltaNa && <ResponderOQueFalta osId={osId} atividadeId={faltaNa} />}
           {travadaSemEquip && (
             <ConcluirSemEquipamento osId={osId} atividadeId={travadaSemEquip}
               onConcluido={() => {
@@ -590,6 +584,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               />
             </FormField>
           </FormGrid>
+          {editando && <AvisoTrocaTipo osId={osId} atividadeId={editando.id} trocou={formEdicao.tipoOsId !== (editando.tipoOs?.id ?? editando.tipoOsId ?? "")} />}
           {atividadeSemExecutor(editando) && (
             <p data-aviso-sem-executor className="flex items-start gap-1.5 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Atividade antiga sem executor: para salvar, escolha a equipe ou os colaboradores.
@@ -621,22 +616,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </div>
       </Modal>
 
-      {/* ── Excluir atividade ── */}
-      <Modal aberto={!!excluindo} onFechar={() => setExcluindo(null)} titulo="Excluir atividade?" tamanho="sm">
-        <div className="space-y-4">
-          <p className="text-sm text-ink">
-            Tem certeza? A atividade <strong>{excluindo?.titulo}</strong> sai da OS (fica no histórico). Com execução registrada, não pode ser excluída: cancele-a.
-          </p>
-          {erroModal && <ErroModal texto={erroModal} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setExcluindo(null)}>Voltar</Button>
-            <button type="button" onClick={confirmarExclusao} disabled={processando}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-lg bg-atrasado hover:brightness-95 text-white disabled:opacity-60">
-              {processando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Sim, excluir
-            </button>
-          </div>
-        </div>
-      </Modal>
+      {/* ── Excluir atividade: a janela diz antes o que ela já tem e oferece cancelar ── */}
+      {excluindo && (
+        <ExcluirAtividade osId={osId} atividade={excluindo} podeCancelar={podeStatus} onFechar={() => setExcluindo(null)}
+          onExcluida={() => { setAtividades((p) => p.filter((x) => x.id !== excluindo.id)); setExcluindo(null); onMudou?.(); }}
+          onCancelada={(d) => { setAtividades((p) => p.map((x) => (x.id === excluindo.id ? { ...x, ...d } : x))); setExcluindo(null); onMudou?.(); }} />
+      )}
 
       {/* RP2: concluir a última atividade em aberto com a próxima manutenção (opcional) */}
       {concluirComRetorno && (

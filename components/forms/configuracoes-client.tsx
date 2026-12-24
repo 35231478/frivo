@@ -1,5 +1,6 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { GARANTIA_SERVICO_DIAS_MAX, GARANTIA_SERVICO_DIAS_PADRAO } from "@/lib/garantia/regras";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_CADASTRO_CLIENTES, PADRAO_MATERIAIS_CAMPO, PADRAO_REGRAS_OS } from "@/lib/config/padroes";
@@ -157,6 +158,11 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
 
   const [cfg, setCfg] = useState<ConfigTela>(initialConfig);
+  const corpoDaEmpresa = (e: typeof emp) => ({ ...e, regimeTributario: e.regimeTributario && e.regimeTributario !== (regimeTributario ?? "") ? e.regimeTributario : undefined });
+  const gravarEmpresa = useGravarConfig("/api/empresa", corpoDaEmpresa(emp));
+  // Só o que esta tela mostra: as outras configurações não voltam com um valor velho desta aba
+  const preferencias = () => (parte === "empresa" ? {} : Object.fromEntries(Object.keys(PREFERENCIAS[parte].padrao).map((k) => [k, cfg[k as keyof ConfigTela]])));
+  const gravarConfig = useGravarConfig("/api/configuracoes", preferencias());
 
   function updateEmp(field: string, value: any) {
     setEmp((f) => ({ ...f, [field]: value }));
@@ -252,12 +258,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     if (!errosEmpresa.validar(errosDaEmpresa())) return;
     setSalvandoEmpresa(true);
     try {
-      const res = await fetch("/api/empresa", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        // O regime só vai quando mudou: o resto do cadastro salva mesmo sem Financeiro › Fiscal
-        body: JSON.stringify({ ...emp, regimeTributario: emp.regimeTributario && emp.regimeTributario !== (regimeTributario ?? "") ? emp.regimeTributario : undefined }),
-      });
+      // O regime só vai quando mudou: o resto do cadastro salva mesmo sem Financeiro › Fiscal
+      const res = await gravarEmpresa(corpoDaEmpresa(emp));
       // O erro do servidor cai no campo certo (CNPJ inválido ou de outra empresa, RT, CNAE…)
       if (!res.ok) { errosEmpresa.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
       const { avisoRegime } = await res.json().catch(() => ({})) as { avisoRegime?: string };
@@ -273,14 +275,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   async function salvarConfig() {
     setSalvandoConfig(true);
     if (parte === "empresa") return;
-    // Só o que esta tela mostra: as outras configurações não voltam com um valor velho desta aba
-    const preferencias = Object.fromEntries(Object.keys(PREFERENCIAS[parte].padrao).map((k) => [k, cfg[k as keyof ConfigTela]]));
     try {
-      const res = await fetch("/api/configuracoes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(preferencias),
-      });
+      const res = await gravarConfig(preferencias());
       if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
       toast(`${PREFERENCIAS[parte].titulo}: salvo.`);
       marcarFormularioSalvo();

@@ -455,7 +455,7 @@ describe("PR E — Editar lançamento empilhado", () => {
 });
 
 describe("PR C — a conta paga e as linhas do pagamento", () => {
-  it("cada pagamento é uma linha: Valor sem os juros, Juros/Multa à parte; sem ação principal no rodapé", async () => {
+  it("cada pagamento é uma linha: Valor sem os juros, Juros/Multa à parte; a ação principal do rodapé é o recibo", async () => {
     await tela();
     await abrirConta("cp2");
     const pg1 = $("[data-linha-movimento=pg1]")!;
@@ -464,6 +464,8 @@ describe("PR C — a conta paga e as linhas do pagamento", () => {
     expect($("[data-linha-aberta]")).toBeNull();
     expect($("[data-detalhes-pagar]")).toBeNull();
     expect(txt($("[data-total-recebido] p:last-child"))).toBe("125,00");
+    expect($("[data-detalhes-pagar]")).toBeNull();
+    expect($("[data-detalhes-recibo]")!.getAttribute("href")).toContain("cp2");
   });
 
   it("Ações ▾ do pagamento: Estornar abre já com ele escolhido; Baixar comprovante busca o arquivo", async () => {

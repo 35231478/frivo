@@ -3,6 +3,7 @@
  * texto e a LISTA que volta com links (Fase 1). Fica aqui, e não em lib/ia/ferramentas, para as ferramentas de cada
  * área (lib/ia/ferramentas-*.ts) usarem sem importar umas às outras.
  */
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
@@ -48,6 +49,9 @@ export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "vi
 
 /** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */
 export const escopoOs = (ctx: ContextoIA) => filtroOrdens({ id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes });
+
+/** Os clientes que a pessoa pode ver pelo nome: o técnico, só os das OS do escopo dele; os outros perfis já filtram por cliente na tela */
+export const clientesVisiveis = (ctx: ContextoIA): Prisma.ClienteWhereInput => (ehTecnico(ctx) ? { ordensServico: { some: escopoOs(ctx) } } : {});
 
 /** Corta textos vindos do banco (o modelo recebe só o necessário; reduz superfície de injeção). */
 export const t = (s: string | null | undefined, max = 300) => (s == null ? null : s.length > max ? `${s.slice(0, max)}…` : s);

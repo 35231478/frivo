@@ -32,6 +32,7 @@ import {
   formaDoBillingType, lerPlano, planoContratavel, proximaSituacao, reais, primeiraFaturaEmAberto, rotuloDoEstado, situacaoDoAviso,
   cartaoDaCobranca, type AvisoAsaasLido, type CartaoDaFatura, type CobrancaAsaas, type EstadoDoAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
+import { contadorDeQueda } from "@/lib/rotinas/fora-do-ar";
 
 export { ErroAssinatura };
 
@@ -685,25 +686,29 @@ export async function cobrancaDaSimulacao(empresaId: string, cobrancaId: string)
  * A conferência diária (cron), só com o Asaas de verdade: relê as faturas de cada assinatura e corrige o que um aviso
  * perdido deixou para trás (ex.: a fatura paga cujo aviso não chegou, que deixaria a empresa em atraso sem estar).
  */
-export async function conferirAssinaturas(): Promise<{ modo: ModoAsaas; assinaturas: number; faturas: number; falhas: number; canceladas: number }> {
+export async function conferirAssinaturas(): Promise<{ modo: ModoAsaas; assinaturas: number; faturas: number; falhas: number; canceladas: number; foraDoAr?: boolean }> {
   const gw = gatewayAsaas();
   const modo = modoAsaas();
   if (!gw || gw.modo !== "real") return { modo, assinaturas: 0, faturas: 0, falhas: 0, canceladas: 0 };
   const lista = await prisma.assinaturaFrivo.findMany({ where: { asaasAssinaturaId: { not: null }, situacao: { notIn: ["ISENTA", "CANCELADA"] } }, select: { id: true, empresaId: true, asaasAssinaturaId: true } });
   let faturas = 0, falhas = 0, canceladas = 0;
+  const queda = contadorDeQueda();
   for (const a of lista) {
+    if (queda.foraDoAr()) break;
     try {
       // Removida no painel do Asaas e o aviso se perdeu. Só com a resposta dizendo "removida" ou "inativa": a assinatura
       // que o Asaas não acha (ex.: a chave trocada de ambiente) não cancela ninguém
       const s = await gw.assinatura(a.asaasAssinaturaId!);
+      queda.respondeu();
       if (s && assinaturaEncerradaNoAsaas(s)) { await cancelarAssinatura(a.empresaId, "ASAAS"); canceladas++; continue; }
       for (const c of await gw.cobrancasDaAssinatura(a.asaasAssinaturaId!)) { await aplicarCobranca(a, c); faturas++; }
     } catch (e) {
       falhas++;
+      queda.falhou(e);
       console.error("[assinatura] conferência da assinatura falhou", a.id, e instanceof Error ? e.message : e);
     }
   }
-  return { modo, assinaturas: lista.length, faturas, falhas, canceladas };
+  return { modo, assinaturas: lista.length, faturas, falhas, canceladas, ...(queda.foraDoAr() && { foraDoAr: true }) };
 }
 
 /**

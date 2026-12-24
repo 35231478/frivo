@@ -55,6 +55,17 @@ export const agoraMs = (): number => Date.now() + desvioDoRelogio();
 /** Um instante anotado pelo relógio do aparelho (a hora em que a lista desceu), mostrado na hora certa */
 export const horaCertaDe = (msDoAparelho: number): number => msDoAparelho + desvioDoRelogio();
 
+/**
+ * A hora do toque guardado na fila, para a tela. O app de hoje já guarda a hora acertada (`acertada`); a gravação da
+ * versão anterior tem a do aparelho e sai acertada aqui, no mesmo relógio do que o servidor já gravou.
+ */
+export function horaDoToque(op: { em?: string | null; criadoEm: string; acertada?: boolean }): string {
+  const iso = op.em ?? op.criadoEm;
+  const d = op.acertada ? 0 : desvioDoRelogio();
+  const t = d ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? new Date(t + d).toISOString() : iso;
+}
+
 /** Só para testes: esquece a diferença guardada */
 export function esquecerDesvio(): void {
   desvio = null;
