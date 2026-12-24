@@ -293,7 +293,7 @@ describe("PMOC › Renovar: depois de renovar", () => {
   it("a faixa de vencimento do plano aponta para 'Renovar' (e não mais para a cópia)", async () => {
     await abrirEditor({ config: { diasAviso: 30, textoPadrao: null } });
     const faixa = texto($("[data-aviso-vencimento]"));
-    expect(faixa).toBe("Expira em 22 dias (11/11/2027). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Ciente");
+    expect(faixa).toBe("Expira em 22 dias (11/11/2027). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Renovar Ciente");
     expect(faixa).not.toContain("Criar cópia");
   });
 

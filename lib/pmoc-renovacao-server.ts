@@ -84,7 +84,7 @@ async function carregarOrigem(pmocId: string, empresaId: string) {
 }
 
 /** Planos ativos desta empresa já gerados como renovação deste (pela linha do histórico) */
-async function renovacoesDoPlano(pmocId: string, empresaId: string): Promise<{ id: string; nome: string }[]> {
+export async function renovacoesDoPlano(pmocId: string, empresaId: string): Promise<{ id: string; nome: string }[]> {
   const linhas = await prisma.pmocHistorico.findMany({ where: { pmocId, acao: { startsWith: PREFIXO_RENOVACAO_GERADA } }, select: { detalhes: true }, orderBy: { criadoEm: "asc" } });
   const ids = [...new Set(linhas.map((l) => lerReferencia(l.detalhes).pmocId).filter((id): id is string => !!id))];
   if (!ids.length) return [];
