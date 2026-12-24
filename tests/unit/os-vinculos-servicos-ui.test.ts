@@ -19,12 +19,14 @@ vi.mock("@/components/ui/avisos", () => ({ toast: avisos.toast, confirmar: aviso
 let root: Root;
 let caixa: HTMLDivElement;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+let usos: unknown[] | "erro" = [];
 
 beforeAll(async () => {
   for (const m of [() => import("@/components/os/ficha/vinculos-aba"), () => import("@/components/os/os-orcamento"), () => import("@/components/providers/permissoes-provider")]) await m();
 }, 120_000);
 beforeEach(() => {
   chamadas.length = 0;
+  usos = [];
   avisos.toast.mockClear();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
@@ -38,6 +40,7 @@ beforeEach(() => {
     if (url === "/api/ordens/os1/orcamentos" && metodo === "GET") return json([{ id: "orc7", codigo: "ORC-0151", nome: "Troca do compressor", status: "ENVIADO", totalGeral: 1200 }]);
     if (url === "/api/ordens/os1/orcamentos" && metodo === "POST") return json({ ok: true });
     if (url === "/api/ordens/osV/vinculos") return json({ ligadas: [] });
+    if (url === "/api/ordens/os1/materiais-campo") return usos === "erro" ? json({ erro: "falhou" }, 500) : json({ linhas: usos });
     if (url.startsWith("/api/cadastros/")) return json([]);
     return json({});
   }));
@@ -165,5 +168,46 @@ describe("abas Serviços e Produtos (igual ao Field)", () => {
     expect(txt($("[data-itens-vazio]"))).toContain("Nenhum serviço adicionado.");
     expect(txt($("[data-itens-vazio] [data-acao=adicionar-servico]"))).toBe("Adicionar serviço");
     expect($("[data-rodape-itens]")).toBeNull();
+  });
+
+  const uso = (id: string, extra: Record<string, unknown> = {}) => ({ id, atividadeId: "a1", atividade: "Instalação", equipamento: "Split Sala 1", produtoId: null, descricao: "Evaporadora 12.000 BTU", unidade: "un", quantidade: 4,
+    veiculo: null, daSeparacao: false, doCliente: false, criadoPor: "Rafael", criadoEm: "2026-12-20T13:00:00.000Z", corrigidoPor: null, corrigidoEm: null, removidoPor: null, removidoEm: null, ...extra });
+
+  it("Produtos: o usado em campo aparece à parte, sem valor, e a aba não diz que está vazia", async () => {
+    usos = [uso("u1"), uso("u2", { descricao: "Cabo PP", doCliente: true }), uso("u3", { descricao: "Estornado", removidoEm: "2026-12-21T10:00:00.000Z" })];
+    await montarItens("PRODUTO", []);
+    expect($("[data-vazio-da-aba]")!.hidden).toBe(true);
+    expect(txt($("[data-titulo-itens]"))).toBe("Produtos (0)");
+    expect(txt($("[data-sem-cobranca]"))).toBe("Nenhum produto na cobrança.");
+    expect($("[data-cabecalho-itens] [data-acao=adicionar-produto]")).not.toBeNull();
+    expect($$("[data-uso]").map((u) => u.getAttribute("data-uso"))).toEqual(["u1", "u2"]);
+    expect(txt($("[data-uso=u1]"))).toContain("Evaporadora 12.000 BTU");
+    expect(txt($("[data-uso=u1] [data-uso-quantidade]"))).toBe("4 un");
+    expect(txt($("[data-uso=u2]"))).toContain("Material do cliente");
+    expect(txt($("[data-usado-em-campo]"))).not.toContain("R$");
+    expect($("[data-rodape-itens]")).toBeNull();
+  });
+
+  it("Produtos: o uso que virou item da cobrança fica marcado, e o total cobrado não muda", async () => {
+    usos = [uso("u1"), uso("u2", { descricao: "Capacitor 35uF", quantidade: 1 })];
+    await montarItens("PRODUTO", [{ ...ITENS[2], materialCampoId: "u2", conferirCampo: false }]);
+    expect($("[data-uso=u1] [data-uso-cobrado]")).toBeNull();
+    expect($("[data-uso=u2] [data-uso-cobrado]")).not.toBeNull();
+    expect(txt($("[data-titulo-itens]"))).toBe("Produtos (1)");
+    expect(txt($("[data-total-tipo]"))).toMatch(/R\$\s80,00/);
+  });
+
+  it("Produtos: sem uso, o vazio de sempre; com falha, o vazio e o aviso com Tentar de novo; Serviços nem consulta", async () => {
+    await montarItens("PRODUTO", []);
+    expect($("[data-vazio-da-aba]")!.hidden).toBe(false);
+    expect(txt($("[data-itens-vazio]"))).toContain("Nenhum produto adicionado.");
+    expect($("[data-usado-em-campo]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    usos = "erro";
+    await montarItens("PRODUTO", []);
+    expect($("[data-erro-usado-campo]")).not.toBeNull();
+    act(() => root.unmount()); caixa.remove(); chamadas.length = 0;
+    await montarItens("SERVICO");
+    expect(chamadas.some((c) => c.url.includes("materiais-campo"))).toBe(false);
   });
 });
