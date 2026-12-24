@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
+import { MSG_GARANTIA_COM_FATURA, MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import { Dica } from "@/components/ui/dica";
 
@@ -52,6 +52,9 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const equipamentos = garantia.equipamentos.filter((e) => e.situacao !== "vencida");
   const pecas = (s?.pecas ?? []).filter((p) => p.situacao === "vigente");
   if (!verServico && !equipamentos.length && !pecas.length) return null;
+  // Já faturada como cobrança normal: não dá mais para marcar como garantia, e a faixa só ocuparia o alto de cada aba.
+  // O selo ao lado do número continua
+  if (!garantia.emGarantia && garantia.motivoNaoMarcar === MSG_GARANTIA_COM_FATURA && !equipamentos.length && !pecas.length) return null;
 
   async function alternar(emGarantia: boolean, motivoCortesia?: string) {
     setErro(""); setSalvando(true);

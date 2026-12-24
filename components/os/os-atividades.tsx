@@ -397,7 +397,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
       {a.resumo && (
         <div>
-          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
+          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do técnico:</p>
           <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
         </div>
       )}
@@ -533,7 +533,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     <ChipPrazo a={a} />
                     {noCabecalho?.(a)}
-                    {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+                    {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">
                     <TecnicosAtividade a={a} />
@@ -814,7 +814,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             )}
             <ChipPrazo a={a} />
             {noRodape}
-            {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+            {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">

@@ -84,6 +84,9 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   // OS avulsa: o faturado é o da origem (inclui a fatura do orçamento que gerou a OS, faturado direto ou na aprovação)
   const totalFaturado = !temContrato && faturamento ? Math.max(totalMedido, faturamento.faturado) : totalMedido;
   const jaTemFatura = !temContrato && (!!fatura || (faturamento?.faturas.length ?? 0) > 0);
+  // A fatura que o bloco do faturamento (no fim da aba) já lista não aparece uma segunda vez no alto, com outra situação
+  const idsNoFaturamento = new Set(temContrato || !temFinanceiro ? [] : [fatura?.id, ...(faturamento?.faturas ?? []).map((f) => f.id)].filter(Boolean));
+  const medicoesNaLista = medicoes.filter((m) => !idsNoFaturamento.has(m.id));
   // OS avulsa concluída sem nada a faturar (nenhum item executado): o "Faturar" não aparece — diz o porquê e
   // onde resolver, em vez de deixar só "ainda não foi faturada" sem saída
   const nadaAFaturar = !temContrato && !!concluida && !fatura && !!faturamento && faturamento.saldo <= 0
@@ -138,11 +141,11 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
             </button>
           )}
         </p>
-      ) : medicoes.length === 0 && jaTemFatura ? null : medicoes.length === 0 ? (
+      ) : medicoesNaLista.length === 0 && jaTemFatura ? null : medicoesNaLista.length === 0 ? (
         <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">
-          {medicoes.map((m) => (
+          {medicoesNaLista.map((m) => (
             <a key={m.id} href={`/financeiro/faturas/${m.id}`} className="flex items-center justify-between border border-surface-border rounded-lg p-4 hover:border-primary-300 transition-colors">
               <div className="flex items-center gap-2 min-w-0">
                 <Receipt className="w-4 h-4 text-ink-muted shrink-0" />
