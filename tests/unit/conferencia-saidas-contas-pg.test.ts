@@ -11,6 +11,8 @@ import { permissoesTotais } from "@/lib/permissoes";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 
 const sessao = vi.hoisted(() => ({ atual: null as any, portal: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
 vi.mock("@/lib/portal-server", async (orig) => ({
@@ -296,9 +298,9 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
     for (const v of [756.77, 33.33, 83.32, 1691.69, 2565.11]) expect(texto(p), String(v)).toContain(moeda(v).replace("R$ ", ""));
     // Com filtro, o rodapé soma o filtro: a renegociada (100,00 que entraram) está no Total, como no card
     const filtro = texto(tela(ContasReceberView, await paginaReceber({ categoria: "manut" })));
-    // 11.160,78 menos as outras duas partes da rateada (33,33 + 33,33); aberto 2.812,05 menos 16,67 + 16,67
-    expect(filtro).toMatch(/Total do filtro: R\$ 11\.094,12 · em aberto: R\$ 2\.778,71/);
-    expect(texto(tela(ContasPagarView, await paginaPagar({ categoria: "esc" })))).toMatch(/Total do filtro: R\$ 33,33 · em aberto: R\$ 16,67/);
+    // 11.160,78 menos as outras duas partes da rateada (33,33 + 33,33); aberto 2.812,05 menos 16,67 + 16,66
+    expect(filtro).toMatch(/Total do filtro: R\$ 11\.094,12 · em aberto: R\$ 2\.778,72/);
+    expect(texto(tela(ContasPagarView, await paginaPagar({ categoria: "esc" })))).toMatch(/Total do filtro: R\$ 33,33 · em aberto: R\$ 16,66/);
     for (const v of [666.67, 400.1, 49.99, 710.01, 900.62]) expect(cartoes(r), String(v)).toContain(moeda(v).replace("R$ ", ""));
     for (const v of [666.67, 90.1, 49.99]) expect(cartoes(p), String(v)).toContain(moeda(v).replace("R$ ", ""));
   });
@@ -337,11 +339,11 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
     expect(linhas).toHaveLength(15);
     expect(linhas.find((x) => x["Número"] === numeros[cr.parcela1])!["Data do recebimento"]).toBe("30/11/2026");
     expect(linhas.find((x) => x["Número"] === numeros[cr.parcela2])!["Situação"]).toBe("Vence hoje");
-    // 50,01 recebidos nas três categorias = 16,69 + 16,66 + 16,66 (a sobra na 1ª): a Instalação tem 33,33, 16,66 e 16,67
+    // 50,01 recebidos nas três categorias = 16,68 + 16,67 + 16,66 (cada centavo da conta é sempre da mesma parte): a Instalação tem 33,33, 16,67 e 16,66
     const parte = (await csv("contas-receber/exportar", "periodo=todos&categoria=inst"))[0];
-    expect([num(parte["Valor"]), num(parte["Recebido"]), num(parte["Em aberto"])]).toEqual([33.33, 16.66, 16.67]);
+    expect([num(parte["Valor"]), num(parte["Recebido"]), num(parte["Em aberto"])]).toEqual([33.33, 16.67, 16.66]);
     const tela = await paginaReceber({ categoria: "inst" });
-    expect([tela.totalFiltrado, tela.abertoFiltrado]).toEqual([33.33, 16.67]);
+    expect([tela.totalFiltrado, tela.abertoFiltrado]).toEqual([33.33, 16.66]);
   });
 
   it("receber e pagar: posição de contas, relação (tela, planilhas, PDF) e baixas do mês", async () => {

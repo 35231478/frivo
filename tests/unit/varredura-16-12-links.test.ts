@@ -106,17 +106,17 @@ describe("CO-03: 'Decidir em Contratos › Reajustes' só é link para quem edit
   const c = { status: "ATIVO", dataInicio: new Date("2025-11-01T12:00:00Z"), valorMensal: 1000, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5, reajusteMesAniversario: null };
 
   it("com Contratos › Editar: link; só visualizar: o mesmo texto, sem link", () => {
-    const com = renderToStaticMarkup(createElement(ProximoReajuste, { c, decididos: [], comSugestao: true, podeDecidir: true }));
+    const com = renderToStaticMarkup(createElement(ProximoReajuste, { c, decididos: [], podeDecidir: true }));
     expect(com).toContain('data-proximo-reajuste="pendente"');
     expect(com).toContain('href="/contratos/reajustes"');
-    const sem = renderToStaticMarkup(createElement(ProximoReajuste, { c, decididos: [], comSugestao: true, podeDecidir: false }));
+    const sem = renderToStaticMarkup(createElement(ProximoReajuste, { c, decididos: [], podeDecidir: false }));
     expect(sem).toContain("Decidir em Contratos › Reajustes");
     expect(sem).not.toContain("/contratos/reajustes");
   });
 
   it("a visualização e a edição passam a permissão de editar", () => {
-    expect(fonte("components/contratos/contrato-visualizacao.tsx")).toContain("comSugestao podeDecidir={podeEditar}");
-    expect(fonte("components/forms/contrato-form.tsx")).toContain('podeDecidir={podePerm("contratos", "editar")}');
+    expect(fonte("components/contratos/contrato-visualizacao.tsx")).toContain("podeDecidir={podeEditar}");
+    expect(fonte("components/forms/contrato-form.tsx")).toContain('podeDecidir={isEditing && podePerm("contratos", "editar")}');
     // A tela exige exatamente isso
     expect(fonte("app/(dashboard)/contratos/reajustes/page.tsx")).toContain('pode(session.user.permissoes, "contratos", "editar", session.user.role)');
   });

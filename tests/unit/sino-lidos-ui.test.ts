@@ -121,7 +121,7 @@ describe("sino: o toque marca como lido", () => {
 describe("sino: cada aviso leva ao item certo", () => {
   it("chamados do portal, compras, veículos em manutenção e prazo de atendimento", async () => {
     await sino({ chamadosPortal: 2, pedidosPendentes: 3, veiculosManutencao: 1, atendimentoEstourado: 1, atendimentoVencendo: 1, total: 8, totalGeral: 8 });
-    expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/ordens?origem=PORTAL_CLIENTE,WHATSAPP&status=AGUARDANDO_ATENDIMENTO&periodo=todos");
+    expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/solicitacoes");
     expect(link("Compras pendentes")?.getAttribute("href")).toBe("/compras/pedidos?abertos=1");
     expect(link("Veículos em manutenção")?.getAttribute("href")).toBe("/veiculos?status=manutencao");
     expect(link("Prazo de atendimento estourado")?.getAttribute("href")).toBe("/ordens?atendimento=estourado&periodo=todos");

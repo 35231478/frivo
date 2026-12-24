@@ -67,8 +67,9 @@ describe("o código", () => {
   const servidor = ler("lib/tecnico/qr-na-ficha-server.ts");
   const escritorio = ler("app/api/equipamentos/[id]/qrcode/route.ts");
   it("a rota do app confere a MESMA permissão e o módulo da rota do escritório", () => {
-    const permissao = 'exigirAlgumaPermissao([["equipamentos", "editar"], ["equipamentos", "criar"]])';
+    const permissao = 'exigirAlgumaPermissao([["equipamentos", "editar"], ["equipamentos", "criar"]]';
     expect(escritorio).toContain(permissao);
+    // Na rota do app, com { noCampo }: a OS em andamento continua com a assinatura do Frivo em atraso
     expect(rota).toContain(permissao);
     expect(rota).toContain('exigirModuloNaApi(empresaId, "qrcodes")');
     expect(rota).toContain('exigirModuloNaApi(empresaId, "app-tecnico")');

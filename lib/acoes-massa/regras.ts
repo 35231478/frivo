@@ -214,7 +214,7 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem, op: { ign
   return ok();
 }
 
-/** Excluir de vez, pela mesma regra do Excluir da linha (lib/exclusao/servidor): só o rascunho que nunca foi enviado */
+/** Excluir de vez, pela mesma regra do Excluir da linha (lib/exclusao/servidor): o aprovado e o que está em uso ficam */
 export async function excluirOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const r = await excluirRegistro("orcamento", id, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes });
   if (r.ok) return ok("Excluído");

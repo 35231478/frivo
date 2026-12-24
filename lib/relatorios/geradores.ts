@@ -22,14 +22,16 @@ import { arquivoCompras, tabelaCompras } from "@/lib/financeiro/compras-relatori
 import { comprasDaEmpresa, comprasDetalheDaEmpresa } from "@/lib/financeiro/compras-relatorio-server";
 import { arquivoDreCentros, tabelaDreCentros } from "@/lib/financeiro/dre-centros";
 import { dreCentrosDaEmpresa } from "@/lib/financeiro/dre-centros-server";
-import { analiseCategoriasDaEmpresa, fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { analiseCategoriasDaEmpresa } from "@/lib/financeiro/analise-categorias-server";
+import { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { tabelaAnaliseCategorias, tabelaFluxoDiario, tabelaFluxoMensal } from "@/lib/financeiro/fluxo-exportar";
 import { arquivoImpostosNotas, tabelaImpostosNotas } from "@/lib/financeiro/impostos-notas";
 import { impostosNotasDaEmpresa } from "@/lib/financeiro/impostos-notas-server";
 import {
   ehAbaInadimplentes, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, filtrosInadimplentesEmTexto, tabelaInadimplentes, tabelaResolvidas,
 } from "@/lib/financeiro/inadimplentes";
-import { inadimplentesDaEmpresa, resolvidasDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
+import { periodoEmTexto } from "@/lib/financeiro/analise-base";
+import { relatorioInadimplentes } from "@/lib/financeiro/inadimplentes-server";
 import { arquivoMargem, tabelaMargem } from "@/lib/financeiro/margem";
 import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
 import { arquivoPosicao, tabelaPosicao } from "@/lib/financeiro/posicao-contas";
@@ -37,6 +39,7 @@ import { ladosDaPosicao, posicaoDaEmpresa } from "@/lib/financeiro/posicao-conta
 import { tabelaRetencoes } from "@/lib/financeiro/relatorio-retencoes";
 import { relatorioRetencoesDaEmpresa } from "@/lib/financeiro/relatorio-retencoes-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { podeVerFolha } from "@/lib/financeiro/sigilo-folha";
 import { arquivoSituacaoContratos, tabelaSituacaoContratos } from "@/lib/financeiro/situacao-contratos";
 import { situacaoContratosDaEmpresa } from "@/lib/financeiro/situacao-contratos-server";
 import { arquivoSituacaoOrcamentos, tabelaSituacaoOrcamentos } from "@/lib/financeiro/situacao-orcamentos";
@@ -63,18 +66,18 @@ const GERADORES: Record<string, Gerador> = {
   "visao-caixa-centro": (p) => GERADORES["dre-centro-custo"]({ ...p, sp: { ...p.sp, regime: "caixa" } }),
   "fluxo-diario": async ({ empresaId, sp, agora }) => [tabelaFluxoDiario(await fluxoDiarioDaEmpresa(empresaId, sp, agora))],
   "fluxo-mensal": async ({ empresaId, sp, agora }) => [tabelaFluxoMensal(await fluxoMensalDaEmpresa(empresaId, { ...sp, visao: "mensal" }, agora))],
-  "analise-categorias": async ({ empresaId, sp, agora }) => [tabelaAnaliseCategorias(await analiseCategoriasDaEmpresa(empresaId, sp, agora))],
-  "categorias-mensal": async ({ empresaId, sp, agora }) => {
-    const c = await categoriasMensalDaEmpresa(empresaId, sp, agora);
-    return [tabelaCategoriasMes(c, { rotuloPeriodo: c.periodo.rotulo, lado: c.lado, contas: c.nomesContas, arquivo: arquivoCategoriasMes(c.tipo, c.periodo.dias, c.periodo.mes) })];
+  "analise-categorias": async ({ empresaId, sp, quem, agora }) => [tabelaAnaliseCategorias(await analiseCategoriasDaEmpresa(empresaId, sp, agora, undefined, semFolhaPara(quem)))],
+  "categorias-mensal": async ({ empresaId, sp, quem, agora }) => {
+    const c = await categoriasMensalDaEmpresa(empresaId, sp, agora, undefined, semFolhaPara(quem));
+    return [tabelaCategoriasMes(c, { rotuloPeriodo: c.periodo.rotulo, base: c.base, filtros: filtrosEmTexto(c.filtros), arquivo: arquivoCategoriasMes(c.tipo, c.periodo.dias, c.periodo.mes) })];
   },
-  "analise-centros": async ({ empresaId, sp, agora }) => {
-    const a = await analiseCentrosDaEmpresa(empresaId, sp, agora);
-    return [tabelaCentros(a, { rotuloPeriodo: a.periodo.rotulo, arquivo: arquivoCentros(a.periodo.dias, a.periodo.mes) })];
+  "analise-centros": async ({ empresaId, sp, quem, agora }) => {
+    const a = await analiseCentrosDaEmpresa(empresaId, sp, agora, undefined, semFolhaPara(quem));
+    return [tabelaCentros(a, { base: a.base, filtros: filtrosEmTexto(a.filtros), rotuloPeriodo: a.periodo.rotulo, arquivo: arquivoCentros(a.periodo.dias, a.periodo.mes) })];
   },
   "lancamentos-centros": async ({ empresaId, sp, quem, agora }) => {
     const l = await lancamentosCentrosDaEmpresa(empresaId, sp, { exportar: true, semFolha: semFolhaPara(quem) }, agora);
-    return [tabelaLancamentosCentros(l, { rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) })];
+    return [tabelaLancamentosCentros(l, { base: l.base, pilulas: filtrosEmTexto(l.pilulas), rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) })];
   },
   // Sem o lado no endereço, um arquivo por lado que a pessoa vê (os recebimentos e os pagamentos)
   "baixas-pagar": (p) => GERADORES.baixas({ ...p, sp: { ...p.sp, lado: "pagar" } }),
@@ -98,18 +101,19 @@ const GERADORES: Record<string, Gerador> = {
   },
   inadimplentes: async ({ empresaId, sp, agora }) => {
     const o = { aba: ehAbaInadimplentes(sp.aba) ? sp.aba : "atrasadas" as const, faixa: ehFaixaAtraso(sp.faixa) ? sp.faixa : null, busca: sp.busca ?? "", hoje: chaveDiaCivil(hojeDiaCivil(agora)) };
-    const filtros = filtrosInadimplentesEmTexto(o);
+    const r = await relatorioInadimplentes(empresaId, sp, agora);
+    const filtros = filtrosInadimplentesEmTexto({ ...o, periodo: periodoEmTexto(r), pilulas: filtrosEmTexto(r.filtros) });
     return [o.aba === "resolvidas"
-      ? tabelaResolvidas(filtrarResolvidas(await resolvidasDaEmpresa(empresaId, agora), o.busca), filtros, o.hoje)
-      : tabelaInadimplentes(filtrarInadimplentes(await inadimplentesDaEmpresa(empresaId, agora), { busca: o.busca, faixa: o.faixa, aba: o.aba }), filtros, o.hoje)];
+      ? tabelaResolvidas(filtrarResolvidas(r.resolvidas, o.busca), filtros, o.hoje)
+      : tabelaInadimplentes(filtrarInadimplentes(r.analise, { busca: o.busca, faixa: o.faixa, aba: o.aba }), filtros, o.hoje)];
   },
   retencoes: async ({ empresaId, sp, agora }) => [tabelaRetencoes(await relatorioRetencoesDaEmpresa(empresaId, sp, agora))],
   "impostos-notas": async ({ empresaId, sp, agora }) => {
     const r = await impostosNotasDaEmpresa(empresaId, sp, agora);
     return [tabelaImpostosNotas(r, { rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, situacao: r.situacao, cliente: r.cliente?.nome ?? null, arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes) })];
   },
-  margem: async ({ empresaId, sp, agora }) => {
-    const m = await margemDaEmpresa(empresaId, sp, agora);
+  margem: async ({ empresaId, sp, agora, quem }) => {
+    const m = await margemDaEmpresa(empresaId, sp, agora, undefined, podeVerFolha(quem));
     return [tabelaMargem(m, { rotuloPeriodo: m.periodo.rotulo, arquivo: arquivoMargem(m.visao, m.periodo.dias, m.periodo.mes) })];
   },
   "vendas-clientes": async ({ empresaId, sp, agora }) => {

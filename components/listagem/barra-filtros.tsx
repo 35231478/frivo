@@ -6,6 +6,7 @@ import { Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { BotaoMaisFiltros, CamposDosFiltros, FiltroUnico, useMenuFiltros } from "@/components/listagem/mais-filtros";
 
 type Navegar = (m: Record<string, string | null>) => void;
@@ -70,7 +71,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   /** Botões à direita (Exportar, alternar visão…) */
   extras?: ReactNode;
   className?: string;
-  /** Faixa enxuta, sem o card branco: tudo numa linha e "Limpar filtros" discreto ao lado (estilo Conta Azul) */
+  /** Faixa enxuta, sem o card branco (estilo Conta Azul) */
   compacto?: boolean;
   /** Filtros rápidos (botões liga/desliga com contagem e total), ao lado de "Mais filtros" */
   rapidos?: FiltroRapido[];
@@ -103,12 +104,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2.5">
         {periodo}
         {/* sem campo de busca (a tela não tem o que pesquisar), nem o rótulo aparece: rótulo sozinho é poluição */}
-        {busca ? (
-          <label className="flex-1 min-w-0 sm:min-w-[240px] flex flex-col gap-1" data-busca-caixa>
-            <span className="text-xs font-medium text-ink-muted">{periodo ? "Pesquisar no período selecionado" : "Pesquisar"}</span>
-            {busca}
-          </label>
-        ) : <div className="flex-1 min-w-0" />}
+        {busca && <CaixaPesquisa rotulo={periodo ? "Pesquisar no período selecionado" : undefined} className="max-sm:flex-none">{busca}</CaixaPesquisa>}
         {campos}
         {unico && <FiltroUnico filtro={unico} comRotulo className="sm:w-52" />}
         <div className="flex items-center gap-2 flex-wrap">
@@ -127,29 +123,29 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
           })}
           {filtros.length > 1 && <BotaoMaisFiltros filtros={filtros} menu={menu} ativos={ativos} />}
           {extras}
-          {/* Compacto: "Limpar filtros" discreto na mesma linha (sem ocupar uma linha só) */}
-          {compacto && botaoLimpar}
         </div>
       </div>
-      {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
-      {!compacto && <div className="mt-2">{botaoLimpar}</div>}
-      {/* Como no Conta Azul: uma etiqueta por filtro com valor; o × tira e o nome reabre o campo */}
-      {!unico && menu.ligados.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-filtros-selecionados>
-          <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
-          {menu.ligados.map((f) => {
-            const texto = f.etiqueta?.() ?? f.label;
-            return (
-              <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
-                <button type="button" onClick={() => menu.alternar(f.id)} aria-expanded={menu.abertos.includes(f)} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
-                <button type="button" onClick={() => menu.tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="alvo-44 p-0.5 rounded-full hover:bg-primary-100 shrink-0">
-                  <X className="w-3.5 h-3.5" aria-hidden />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      )}
+      {/* Linha 2, como no Conta Azul: uma etiqueta por filtro com valor (o × tira e o nome reabre o campo) e, à esquerda ou
+          depois delas, Limpar filtros (zera os filtros e a busca; o período fica). No celular, só quando há o que limpar */}
+      <div className={cn("mt-2 flex flex-wrap items-center gap-1.5", nada && "max-sm:hidden")}>
+        {!unico && menu.ligados.length > 0 && (
+          <div className="contents" data-filtros-selecionados>
+            <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
+            {menu.ligados.map((f) => {
+              const texto = f.etiqueta?.() ?? f.label;
+              return (
+                <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
+                  <button type="button" onClick={() => menu.alternar(f.id)} aria-expanded={menu.abertos.includes(f)} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
+                  <button type="button" onClick={() => menu.tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="alvo-44 p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                    <X className="w-3.5 h-3.5" aria-hidden />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        )}
+        {botaoLimpar}
+      </div>
       {/* Os campos escolhidos no menu, cada um com rótulo e × */}
       {!unico && <CamposDosFiltros menu={menu} className="mt-3 pt-3 border-t border-surface-border" />}
     </div>

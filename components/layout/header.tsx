@@ -43,12 +43,15 @@ interface HeaderProps {
   avatarUrl?: string | null;
   /** O ícone do Frivo IA (lib/ia/ferramentas › iaNoTopo): configurada e com algo que o perfil pode perguntar */
   frivoIA?: boolean;
+  /** A empresa vê "Plano e faturamento" (lib/assinatura/servidor › assinaturaDaEmpresaAparece) */
+  planoAparece?: boolean;
 }
 
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Início",
   localizacoes: "Localizações",
   "atividades-do-dia": "Atividades do dia",
+  solicitacoes: "Solicitações",
   recentes: "Acessados recentemente",
   viagens: "Histórico de viagens",
   admin: "Administração",
@@ -172,7 +175,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "situacao-contratos": "Situação dos contratos",
   "situacao-orcamentos": "Situação dos orçamentos",
   retencoes: "Retenções",
-  margem: "Margem por OS, obra e contrato",
+  margem: "Margem de lucro",
   "analise-centros": "Análise por centros de custo",
   "categorias-mensal": "Receitas e despesas por categoria",
   imprimir: "Imprimir",
@@ -233,7 +236,7 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   return itens;
 }
 
-export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
+export function Header({ session, avatarUrl, frivoIA = false, planoAparece = false }: HeaderProps) {
   const usuario = session.user;
   // Atalhos do sino seguem o RBAC: cada item só aparece para quem pode abrir o destino (T1) — e com o
   // módulo dele ligado (Loja de Módulos: "Boletos pagos hoje" não aparece com o Financeiro desligado)
@@ -484,7 +487,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
 
         {/* Avatar / usuário */}
         <div className="flex items-center gap-2.5">
-          <MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl} />
+          <MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl}
+            empresaNome={usuario.empresaNome} planoAparece={planoAparece} contador={usuario.somenteLeitura === true} />
           <button
             onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"

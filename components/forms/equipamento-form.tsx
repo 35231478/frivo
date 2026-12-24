@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { GaleriaImagens } from "@/components/ui/galeria-imagens";
 import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
 import { plural } from "@/lib/texto/plural";
@@ -33,6 +35,7 @@ import { toast } from "@/components/ui/avisos";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { versaoDe } from "@/lib/equipamento/versao";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 
 type EquipamentoLigavel = { id: string; nome?: string | null; marca?: string | null; modelo?: string | null; localizacao?: string | null; tipoChave?: string | null; tipo?: { nome?: string | null } | null };
@@ -114,6 +117,11 @@ type UnidadeItem = { id: string; nome: string; cidade?: string | null; logradour
 
 /** EQP-01 (09/12): a aba QR Code saiu; ?aba=qrcode antigo vai para a ficha com o "QR Code" aberto (página de edição) */
 type Aba = "identificacao" | "localizacao" | "tecnicos";
+/** Campo que pode ter erro → aba da edição em que ele fica (só a aba aberta está montada) */
+const ABA_DO_CAMPO: Record<string, Aba> = {
+  tipo: "identificacao", marca: "identificacao", modelo: "identificacao", clienteId: "localizacao", unidadeId: "localizacao",
+  garantiaInicio: "tecnicos", garantiaAte: "tecnicos",
+};
 
 interface EquipamentoFormProps {
   initialData?: any;
@@ -142,8 +150,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       ? (abaInicial as Aba)
       : "identificacao";
   const [aba, setAba] = useState<Aba>(abaInicialValida);
-  const [erroGlobal, setErroGlobal] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const faixaDeAbas = useFaixaDeAbas<HTMLDivElement>(aba);
+  const erros = useErrosDoFormulario({ abaDoCampo: ABA_DO_CAMPO, abrirAba: (a) => setAba(a as Aba) });
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
 
   // Os valores como estão no banco (data URL antiga ou "arquivo:"): voltam iguais ao salvar; a tela mostra por srcFoto
   const [fotos, setFotos] = useState<string[]>(initialData?.fotos ?? []);
@@ -196,6 +205,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
   function set(campo: string, valor: any) {
     setForm((f) => ({ ...f, [campo]: valor }));
+    erros.limpar(campo);
   }
 
   // O MESMO seletor de cliente da Nova OS (busca + "+ Novo cliente" com RBAC) — UX-2/E1
@@ -305,38 +315,22 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       .catch(() => {});
   }, [form.unidadeId]);
 
-  // Ao dar erro, leva a pessoa até a mensagem (VO-41: na edição também; quem salvava do fim da aba não via o aviso)
-  useEffect(() => {
-    if (erroGlobal) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [erroGlobal]);
-
   // A conclusão mais recente entre as OS do equipamento (a página calcula; a lista de OS fica na ficha, aba Atendimento)
   const ultimaManutencao: Date | string | null = initialData?.ultimaManutencao ?? null;
 
   const unidadeSel = unidades.find((u) => u.id === form.unidadeId);
 
   async function salvar() {
-    setErroGlobal("");
-    // Validações mínimas com salto para a aba do erro
-    if (!form.marca || !form.modelo || !form.tipo) {
-      setAba("identificacao");
-      setErroGlobal("Preencha marca, modelo e tipo de equipamento.");
-      return;
-    }
-    if (!form.unidadeId) {
-      setAba("localizacao");
-      setErroGlobal("Selecione o cliente e o endereço/unidade.");
-      return;
-    }
+    // Tudo o que falta de uma vez, cada erro no seu campo; o foco abre a aba do primeiro
+    if (!erros.validar({
+      ...(!form.tipo && { tipo: "Escolha o tipo de equipamento." }),
+      ...(!form.marca.trim() && { marca: "Informe a marca." }),
+      ...(!form.modelo.trim() && { modelo: "Informe o modelo." }),
+      ...(!form.unidadeId && (clienteId ? { unidadeId: "Escolha o local." } : { clienteId: "Escolha o cliente." })),
+      ...(form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte && { garantiaAte: "O fim da garantia deve ser depois do início." }),
+    })) return;
 
-    if (form.garantiaInicio && form.garantiaAte && form.garantiaInicio > form.garantiaAte) {
-      setAba("tecnicos");
-      setErroGlobal("O início da garantia deve ser anterior ao fim.");
-      return;
-    }
-
-    setSalvando(true);
-    let saindo = false; // a página vai carregar de novo: o botão fica em "salvando" (um 2º clique duplicaria)
+    if (!comecar()) return;
     try {
       const tipoCustomId = form.tipo.startsWith(PREFIXO_CUSTOM) ? form.tipo.slice(PREFIXO_CUSTOM.length) : null;
       const payload = {
@@ -377,8 +371,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.status === 413) { setErroGlobal("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); return; }
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErroGlobal(e.erro ?? "Não foi possível salvar o equipamento. Tente de novo."); return; }
+      if (res.status === 413) { erros.definirGeral("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); erros.focar(); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o equipamento. Tente de novo."); return; }
       // PMOC B-1: levado para a unidade de outro cliente, sai das OS futuras dos planos do cliente antigo (o aviso vem junto)
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
@@ -386,8 +380,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       // Cadastro novo: abre a ficha do equipamento criado (ou volta à origem do ?de=: o PMOC, a ficha da evaporadora),
       // carregando a página de novo. Pelo router (push e logo depois refresh), a ida para a ficha (rota interceptada
       // pela camada da lista) era cancelada, como no cliente e no orçamento (abrirFichaCriada)
+      vaiSair();
       if (!isEditing) {
-        saindo = true;
         abrirFichaCriada(rotaInternaSegura(voltar) ?? (salvo?.id ? `/equipamentos/${salvo.id}` : "/equipamentos"));
         return;
       }
@@ -395,7 +389,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       // a navegação suave de /editar para a ficha ficaria presa na rota interceptada (o mesmo do cliente)
       if (isEditing && !painel) window.location.assign(destino);
       else { router.push(destino); router.refresh(); }
-    } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { if (!saindo) setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { terminar(); }
   }
 
   const tipoLabel = form.tipo ? (opcoesTipo.find((o) => o.value === form.tipo)?.label ?? LABELS_TIPO_EQUIPAMENTO[form.tipo] ?? null) : null;
@@ -427,7 +421,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
     const linkFoto = "/equipamentos/novo/foto";
     return (
-      <div className="space-y-6" data-cadastro-novo>
+      <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-6" data-cadastro-novo>
         {/* Título (na tela cheia, o título fica na barra dela) */}
         {!telaCheia && (
           <div className="flex items-start gap-3">
@@ -472,10 +467,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           ))}
         </div>
 
-        {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro>{erroGlobal}</div>}
+        <ResumoDeErros />
 
         <Bloco numero={1} titulo="Identificação" descricao="Tipo, marca e modelo do equipamento.">
-          <FormField label="Tipo de equipamento" required>
+          <FormField label="Tipo de equipamento" name="tipo" required>
             <SelectCadastroRapido
               value={form.tipo} onChange={(v) => set("tipo", v)} opcoes={opcoesTipo}
               entidade={{ singular: "tipo de equipamento", plural: "tipos de equipamento" }} placeholder="Selecione o tipo"
@@ -484,10 +479,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             />
           </FormField>
           <FormGrid>
-            <FormField label="Marca" required>
+            <FormField label="Marca" name="marca" required>
               <Input aria-label="Marca" caixa="nome" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
             </FormField>
-            <FormField label="Modelo" required>
+            <FormField label="Modelo" name="modelo" required>
               <Input aria-label="Modelo" value={form.modelo} onChange={(e) => set("modelo", e.target.value)} placeholder="Como está na etiqueta" />
             </FormField>
           </FormGrid>
@@ -503,16 +498,16 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
         <Bloco numero={2} titulo="Localização" descricao="Cliente, local e ambiente de instalação.">
           <FormGrid>
-            <FormField label="Cliente" required>
+            <FormField label="Cliente" name="clienteId" required>
               <SelectCadastroRapido
-                value={clienteId} onChange={(id) => { setClienteId(id); set("unidadeId", ""); }}
+                value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
                 opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                 carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                 campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
                   edicao={CLIENTE.edicao()}
               />
             </FormField>
-            <FormField label="Local" required>
+            <FormField label="Local" name="unidadeId" required>
               <SelectCadastroRapido
                 value={form.unidadeId} onChange={(v) => set("unidadeId", v)} opcoes={opcoesUnidade} entidade={UNIDADE.entidade}
                 contexto="para este cliente" placeholder="Selecione o endereço" disabled={!clienteId} textoDesabilitado="Selecione um cliente primeiro"
@@ -586,8 +581,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
             <div className="mt-4 space-y-4">
               <FormGrid cols={3}>
                 <FormField label="Data de instalação"><InputData value={form.dataInstalacao} onChange={(v) => set("dataInstalacao", v)} /></FormField>
-                <FormField label="Início da garantia"><InputData value={form.garantiaInicio} onChange={(v) => set("garantiaInicio", v)} /></FormField>
-                <FormField label="Fim da garantia"><InputData value={form.garantiaAte} onChange={(v) => set("garantiaAte", v)} /></FormField>
+                <FormField label="Início da garantia" name="garantiaInicio"><InputData value={form.garantiaInicio} onChange={(v) => set("garantiaInicio", v)} /></FormField>
+                <FormField label="Fim da garantia" name="garantiaAte"><InputData value={form.garantiaAte} onChange={(v) => set("garantiaAte", v)} /></FormField>
               </FormGrid>
               <FormField label="Observações"><Textarea value={form.observacoes} onChange={(e) => set("observacoes", e.target.value)} rows={2} placeholder="Particularidades, acessórios…" /></FormField>
               <FormField label="Observações técnicas"><Textarea value={form.observacoesTecnicas} onChange={(e) => set("observacoesTecnicas", e.target.value)} rows={2} placeholder="Notas técnicas, peças trocadas…" /></FormField>
@@ -616,11 +611,13 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </div>
         </RodapeTelaCheia>
       </div>
+      </ErrosDoFormulario>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <ErrosDoFormulario valor={erros}>
+    <div ref={erros.ref} className="space-y-5">
       {/* Cabeçalho fixo — mesmo vocabulário visual da ficha (ícone do tipo, selos, local) */}
       <div className="sticky top-0 z-20 bg-white border border-surface-border rounded-card shadow-sm px-3 sm:px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
@@ -648,11 +645,11 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
       </div>
 
-      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 scroll-mt-40" role="alert" data-erro>{erroGlobal}</div>}
+      <ResumoDeErros className="scroll-mt-40" />
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        <div className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
+        <div ref={faixaDeAbas} className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
           {abas.filter((a) => !a.oculta).map((a) => {
             const Icone = a.icone;
             const ativa = aba === a.id;
@@ -683,7 +680,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 <FormField label="Nome do equipamento" dica="Apelido ou identificação interna. Opcional.">
                   <Input value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: Split Sala de Reuniões" />
                 </FormField>
-                <FormField label="Tipo de equipamento" required>
+                <FormField label="Tipo de equipamento" name="tipo" required>
                   <SelectCadastroRapido
                     value={form.tipo}
                     onChange={(v) => set("tipo", v)}
@@ -699,10 +696,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               <FormGrid cols={3}>
-                <FormField label="Marca" required>
+                <FormField label="Marca" name="marca" required>
                   <Input value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: Trane, Carrier, LG" />
                 </FormField>
-                <FormField label="Modelo" required>
+                <FormField label="Modelo" name="modelo" required>
                   <Input value={form.modelo} onChange={(e) => set("modelo", e.target.value)} />
                 </FormField>
                 <FormField label="Número de série">
@@ -727,16 +724,16 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           {/* ABA 2 — Localização */}
           {aba === "localizacao" && (
             <div className="space-y-5">
-              <FormField label="Cliente" required>
+              <FormField label="Cliente" name="clienteId" required>
                 <SelectCadastroRapido
-                  value={clienteId} onChange={(id) => { setClienteId(id); set("unidadeId", ""); }}
+                  value={clienteId} onChange={(id) => { setClienteId(id); erros.limpar("clienteId"); set("unidadeId", ""); }}
                   opcoes={opcoesCliente} entidade={CLIENTE.entidade} placeholder="Selecione o cliente"
                   carregando={carregandoClientes} campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais}
                   campoBusca="nome" permissao={CLIENTE.permissao} linkCadastroCompleto={CLIENTE.link} criar={criarCliente}
                   edicao={CLIENTE.edicao()}
                 />
               </FormField>
-              <FormField label="Local" required>
+              <FormField label="Local" name="unidadeId" required>
                 <SelectCadastroRapido
                   value={form.unidadeId}
                   onChange={(v) => set("unidadeId", v)}
@@ -816,10 +813,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               <FormGrid cols={3}>
-                <FormField label="Início da garantia">
+                <FormField label="Início da garantia" name="garantiaInicio">
                   <InputData value={form.garantiaInicio} onChange={(v) => set("garantiaInicio", v)} />
                 </FormField>
-                <FormField label="Fim da garantia">
+                <FormField label="Fim da garantia" name="garantiaAte">
                   <InputData value={form.garantiaAte} onChange={(v) => set("garantiaAte", v)} />
                 </FormField>
               </FormGrid>
@@ -833,5 +830,6 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
       </div>
     </div>
+    </ErrosDoFormulario>
   );
 }

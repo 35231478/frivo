@@ -245,7 +245,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
           {erro && <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => setVersao((n) => n + 1)} />}
           {fora.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-atencao/40 bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" role="status" data-fora-do-periodo={fora.length}>
-              <span>{avisoForaDoPeriodo(fora.length)}</span>
+              <span>{avisoForaDoPeriodo(fora.length, !!q.trim())}</span>
               <button type="button" onClick={verFora} className="font-semibold underline underline-offset-2 max-sm:min-h-11" data-ver-fora>Mostrar na lista</button>
             </div>
           )}
