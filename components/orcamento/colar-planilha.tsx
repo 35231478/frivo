@@ -50,7 +50,7 @@ export function ColarPlanilha({ inicial, cadastro, linhaDe, totalDe, onAdicionar
           <label className="block text-sm font-medium text-ink">
             Linhas copiadas do Excel ou do Google Planilhas
             <textarea autoFocus rows={8} defaultValue="" onChange={(e) => { if (/[\t\n]/.test(e.target.value.trim())) ler(e.target.value); }} data-campo-colar
-              onBlur={(e) => { if (e.target.value.trim()) ler(e.target.value); }} className="input mt-1 h-auto font-normal" />
+              onBlur={(e) => { if (e.target.value.trim()) ler(e.target.value); }} className="input-base mt-1 font-normal" />
           </label>
         ) : (
           <>
@@ -60,7 +60,7 @@ export function ColarPlanilha({ inicial, cadastro, linhaDe, totalDe, onAdicionar
                 {colunas.map((c, i) => (
                   <label key={i} className="min-w-0 text-xs text-ink-muted">
                     <span className="block truncate" title={exemplo(i)}>{(comCabecalho && linhas[0][i]) || `Coluna ${i + 1}`}{exemplo(i) && `: ${exemplo(i)}`}</span>
-                    <select value={c} onChange={(e) => trocarColuna(i, e.target.value as Colunas[number])} data-coluna-colada={i} className="input mt-0.5">
+                    <select value={c} onChange={(e) => trocarColuna(i, e.target.value as Colunas[number])} data-coluna-colada={i} className="input-base select-seta mt-0.5 py-1.5 pr-9">
                       <option value="">Não entra</option>
                       {COLUNAS_COLAR.map((x) => <option key={x.id} value={x.id}>{x.rotulo}</option>)}
                     </select>
