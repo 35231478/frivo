@@ -11,7 +11,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { MAX_DIAS_TESTE, dataBR, type PlanoTela } from "@/lib/assinatura/regras";
 import { ROTULO_TIPO_DESCONTO, TIPOS_DESCONTO, resumoDoCupom, type CupomTela, type TipoDesconto } from "@/lib/assinatura/cupons";
 import type { UsoTela } from "@/lib/assinatura/cupons-servidor";
@@ -25,11 +25,6 @@ export function situacaoDoCupom(c: CupomTela, hoje: string): { rotulo: string; t
   if (c.limiteUsos !== null && c.usos >= c.limiteUsos) return { rotulo: "Esgotado", tom: "atencao" };
   return { rotulo: "Ativo", tom: "ok" };
 }
-
-const hojeLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 const texto = (n: number | null | undefined) => (n == null ? "" : String(n));
 
@@ -158,7 +153,7 @@ function UsosDoCupom({ cupom }: { cupom: CupomTela }) {
 export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; planos: PlanoTela[]; aoMudar: (lista: CupomTela[]) => void }) {
   const [editando, setEditando] = useState<CupomTela | "novo" | null>(null);
   const [vendoUsos, setVendoUsos] = useState<CupomTela | null>(null);
-  const hoje = hojeLocal();
+  const hoje = chaveHojeBR();
 
   const trocar = (c: CupomTela) => aoMudar(cupons.some((x) => x.id === c.id) ? cupons.map((x) => (x.id === c.id ? c : x)) : [c, ...cupons]);
 

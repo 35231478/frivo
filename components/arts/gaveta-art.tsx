@@ -18,6 +18,7 @@ import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { FUSO_OPERACAO } from "@/lib/fuso";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -237,7 +238,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
               <ul className="space-y-1 text-xs">
                 {art.envios.map((e) => (
                   <li key={e.id} data-envio-art={e.etapa} className={e.ok ? "text-ink" : "text-atrasado-texto"}>
-                    {new Date(e.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {ROTULO_ETAPA[e.etapa] ?? e.etapa} · {e.canal === "WHATSAPP" ? "WhatsApp" : e.canal === "LINK" ? "pelo link" : "e-mail"}
+                    {new Date(e.criadoEm).toLocaleString("pt-BR", { timeZone: FUSO_OPERACAO, dateStyle: "short", timeStyle: "short" })} · {ROTULO_ETAPA[e.etapa] ?? e.etapa} · {e.canal === "WHATSAPP" ? "WhatsApp" : e.canal === "LINK" ? "pelo link" : "e-mail"}
                     {e.para ? ` · ${e.para}` : ""}{e.cc ? ` (cc ${e.cc})` : ""}{!e.ok && e.erro ? ` — ${e.erro}` : ""}
                   </li>
                 ))}
