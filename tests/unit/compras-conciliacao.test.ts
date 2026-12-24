@@ -69,6 +69,24 @@ describe("divergências entre a NF e o pedido", () => {
     ]);
     expect(avaliarPedido(ped({ itens: [GAS, FIL] }), nf([NGAS, NFIL]))!.divergencias).toEqual([]);
   });
+  it("a NF em caixa e o pedido em metro: sem a conversão não compara quantidade nem preço; com ela, compara", () => {
+    const pedido = ped({ itens: [ip("iso", { descricao: "Isolamento 1/4", quantidade: 100, unidade: "m", valorEstimado: 3.6 }), GAS] });
+    const caixa = ni("a", { numeroItem: 1, descricao: "ISOLAMENTO 1/4 CX 50M", quantidade: 2, valorUnitario: 180, semConversao: "CX" });
+    const gas = { ...NGAS, numeroItem: 2, valorUnitario: 110, semConversao: null };
+    const a = avaliarPedido(pedido, nf([caixa, gas]))!;
+    expect(a.divergencias.map(n)).toEqual(["Gás R410A: R$ 110,00 por un na NF e R$ 100,00 no pedido"]);
+    expect(a.motivos.slice(2)).toEqual(["Quantidade e valor a conferir: falta a conversão de 1 item (CX)", "NF emitida 9 dias depois do pedido"]);
+    const b = avaliarPedido(pedido, nf([{ ...caixa, quantidade: 100, disponivel: 100, valorUnitario: 3.6, semConversao: null }, { ...gas, valorUnitario: 100 }]))!;
+    expect(b.divergencias).toEqual([]);
+    expect(b.motivos.slice(2)).toEqual(["Quantidades: a NF cobre tudo o que falta", "NF emitida 9 dias depois do pedido", "Valor da NF igual ao estimado"]);
+    // A mesma unidade escrita de outro jeito não pede conversão
+    expect(avaliarPedido(ped({ itens: [GAS] }), nf([{ ...NGAS, semConversao: "UN" }]))!.motivos).toContain("Valor da NF igual ao estimado");
+  });
+  it("os dias entre o pedido e a NF são os do calendário, em Brasília", () => {
+    const dia = (criadoEm: string, dataEmissao: string) => avaliarPedido(ped({ itens: [GAS], criadoEm: new Date(criadoEm) }), nf([NGAS], { dataEmissao: new Date(dataEmissao) }))!.motivos.find((m) => m.startsWith("NF emitida"));
+    expect(dia("2026-12-01T19:30:00Z", "2026-12-08T11:00:00Z")).toBe("NF emitida 7 dias depois do pedido");
+    expect(dia("2026-12-02T01:30:00Z", "2026-12-01T13:00:00Z")).toBe("NF emitida no dia do pedido");
+  });
   it("sem preço no pedido não há o que comparar; a sobra não se repete em duas linhas do mesmo produto", () => {
     expect(divergenciasDaNota([{ descricao: "Gás", unidade: "kg", pedido: 2, sobra: 0, precoNota: 10, precoPedido: null }])).toEqual([]);
     const pedido = ped({ itens: [ip("x", { produtoId: "g", descricao: "Gás A", quantidade: 1 }), ip("y", { produtoId: "g", descricao: "Gás B", quantidade: 1 })] });

@@ -400,6 +400,27 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect([s.nfPedidos, s.nfPedidoId]).toEqual([2, "pcE"]);
   });
 
+  it("caixa na NF e unidade no pedido: só compara com a conversão da tela, a gravada ou a já aprendida do fornecedor", async () => {
+    const { sugestoesDaNota } = await import("@/lib/compras/conciliacao-server");
+    await prisma.produto.create({ data: { id: "pCaixa", empresaId: "e1", codigo: 77, nome: "Fita isolante caixa (fictícia)", unidade: "un", controlaEstoque: true } });
+    await prisma.pedidoCompraInterno.create({ data: { id: "pcCaixa", empresaId: "e1", numero: "PCI-CAIXA", solicitanteId: "uSol", fornecedorId: "fFrig", criadoEm: D("2026-10-18"),
+      itens: { create: { produtoId: "pCaixa", descricao: "Fita isolante caixa (fictícia)", quantidade: 24, unidade: "un", valorEstimado: 5 } } } });
+    const item = { produtoId: "pCaixa", descricao: "FITA ISOLANTE CAIXA", quantidade: 2, valorUnitario: 60, unidade: "CX" };
+    const id = await nota([item]);
+    const ver = async (notaId: string, naTela?: any) => (await sugestoesDaNota("e1", notaId, prisma, naTela))!.sugestoes.find((s) => s.pedidoId === "pcCaixa")!;
+    const falta = "Quantidade e valor a conferir: falta a conversão de 1 item (CX)";
+    expect(await ver(id)).toMatchObject({ divergencias: [], identico: false });
+    expect((await ver(id)).motivos).toContain(falta);
+    const i = await prisma.notaCompraItem.findFirst({ where: { notaId: id } });
+    expect((await ver(id, [{ itemId: i.id, produtoId: "pCaixa", fator: 12 }])).motivos).toEqual(expect.arrayContaining(["Quantidades: a NF cobre tudo o que falta", "Valor da NF igual ao estimado"]));
+    expect((await ver(await nota([{ ...item, fator: 12 }]))).identico).toBe(true);
+    // O fornecedor já ensinou que 1 CX = 1 un: vale como conversão
+    await prisma.deParaProdutoFornecedor.create({ data: { empresaId: "e1", fornecedorId: "fFrig", codigoFornecedor: i.codigoFornecedor, descricaoFornecedor: "FITA", produtoId: "pCaixa", unidadeOrigem: "CX", fatorConversao: 1 } });
+    expect((await ver(id)).motivos).not.toContain(falta);
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pcCaixa" } });
+    await prisma.notaCompra.deleteMany({ where: { itens: { some: { produtoId: "pCaixa" } } } });
+  });
+
   it("pedido cancelado depois do vínculo: desvincular não o reabre; solicitante inativo não recebe e-mail", async () => {
     await prisma.pedidoCompraInterno.create({ data: { id: "pcF", empresaId: "e1", numero: "PCI-2026-0030", solicitanteId: "uSol", fornecedorId: "fFrig", status: "COTANDO", criadoEm: D("2026-10-07"),
       itens: { create: [{ id: "fFil", produtoId: "pFil", descricao: "Filtro secador", quantidade: 3, unidade: "un", valorReal: 20 }] } } });

@@ -13,6 +13,7 @@
  *   janela de datas ............. 5 NF até 60 dias depois do pedido · 2 mais que isso
  *                                  (NF ANTES do pedido = não é candidato)
  *   valor (NF × estimado) ....... 10 até 10% de diferença · 5 até 25% ou sem estimado · 0 mais
+ * Item da NF em outra unidade (caixa × metro) sem a conversão informada: quantidade e valor não são comparados.
  * SUGERE a partir de 40 pontos (com pelo menos 1 item casado), no máximo 3, o idêntico primeiro e depois da
  * maior para a menor (empate: o pedido mais novo).
  * IDÊNTICO (vincula sozinho no lançamento, reversível): mesmo fornecedor + todos os itens do pedido
@@ -23,6 +24,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { round2 as arredondar } from "@/lib/arredondar";
 import { LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 import { statusDoMovimento } from "@/lib/compras/movimento";
+import { mesmaUnidade } from "@/lib/estoque/preco";
+import { chaveDiaBR } from "@/lib/fuso";
 
 export const PEDIDO_ABERTO_PARA_NF = ["SOLICITADO", "COTANDO", "PARCIAL"] as const;
 export const LIMIAR_DESCRICAO = 0.5;
@@ -30,6 +33,7 @@ export const LIMIAR_SUGESTAO = 40;
 export const MAX_SUGESTOES = 3;
 const EPS = 1e-6;
 const DIA = 86_400_000;
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA);
 
 export const arred2 = arredondar;
 export const arred4 = (n: number) => Math.round(n * 10_000) / 10_000;
@@ -89,6 +93,8 @@ export interface ItemNotaConc {
   valorUnitario: number;
   /** o que ainda não foi para nenhum pedido */
   disponivel: number;
+  /** A unidade da NF enquanto ninguém disse quanto ela vale na do produto ("CX"): quantidade e preço ainda são os da NF */
+  semConversao?: string | null;
 }
 export interface NotaConc { id: string; numero: string; fornecedorId: string; dataEmissao: Date; itens: ItemNotaConc[] }
 export type Criterio = "PRODUTO" | "DESCRICAO";
@@ -166,6 +172,12 @@ export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | n
   if (!abertos.length) return null;
   const pares = casarItens(pedido, nota);
   if (!pares.length) return null;
+  // Caixa na NF e metro no pedido, sem a conversão: nem a quantidade nem o preço podem ser comparados
+  const itemDoPedido = new Map(pedido.itens.map((i) => [i.id, i])), itemDaNota = new Map(nota.itens.map((n) => [n.id, n]));
+  const semConversao = new Map(pares.flatMap((p) => {
+    const un = itemDaNota.get(p.notaItemId)!.semConversao;
+    return un && !mesmaUnidade(un, itemDoPedido.get(p.pedidoItemId)!.unidade) ? [[p.pedidoItemId, un] as const] : [];
+  }));
 
   const porItem = new Map<string, Par[]>();
   for (const p of pares) porItem.set(p.pedidoItemId, [...(porItem.get(p.pedidoItemId) ?? []), p]);
@@ -175,14 +187,14 @@ export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | n
   const mesmoFornecedor = !!pedido.fornecedorId && pedido.fornecedorId === nota.fornecedorId;
   const ptsFornecedor = mesmoFornecedor ? 20 : pedido.fornecedorId ? 0 : 10;
   // datas
-  const dias = Math.max(0, Math.floor((nota.dataEmissao.getTime() - pedido.criadoEm.getTime()) / DIA));
+  const dias = Math.max(0, diasEntre(chaveDiaBR(pedido.criadoEm), chaveDiaBR(nota.dataEmissao)));
   const ptsData = dias <= 60 ? 5 : 2;
   // valor: só os pares com valor estimado no item do pedido
   const estimadoDe = new Map(pedido.itens.map((i) => [i.id, i.valorEstimado]));
   let estimado = 0, real = 0;
   for (const p of pares) {
     const e = estimadoDe.get(p.pedidoItemId);
-    if (e == null) continue;
+    if (e == null || semConversao.has(p.pedidoItemId)) continue;
     estimado += e * p.quantidade;
     real += p.valorUnitario * p.quantidade;
   }
@@ -208,18 +220,18 @@ export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | n
   const motivos = [
     mesmoFornecedor ? "Mesmo fornecedor da NF" : pedido.fornecedorId ? "Fornecedor do pedido é outro" : "Pedido sem fornecedor definido",
     `${porItem.size} de ${abertos.length} ${abertos.length === 1 ? "item bate" : "itens batem"}: ${casadosTexto.join("; ")}`,
-    cobertos.length === abertos.length
+    semConversao.size ? `Quantidade e valor a conferir: falta a conversão de ${semConversao.size} ${semConversao.size === 1 ? "item" : "itens"} (${[...new Set(semConversao.values())].join(", ")})`
+    : cobertos.length === abertos.length
       ? "Quantidades: a NF cobre tudo o que falta"
       : `Quantidades: ${cobertos.length} de ${abertos.length} ${abertos.length === 1 ? "item coberto" : "itens cobertos"} inteiros (entrega parcial)`,
     dias === 0 ? "NF emitida no dia do pedido" : `NF emitida ${dias} ${dias === 1 ? "dia" : "dias"} depois do pedido`,
-    dif == null ? "Pedido sem valor estimado para comparar"
+    ...(semConversao.size ? [] : [dif == null ? "Pedido sem valor estimado para comparar"
       : Math.abs(dif) < 0.005 ? "Valor da NF igual ao estimado"
-        : `Valor da NF ${pct(Math.abs(dif))} ${dif > 0 ? "acima" : "abaixo"} do estimado`,
+        : `Valor da NF ${pct(Math.abs(dif))} ${dif > 0 ? "acima" : "abaixo"} do estimado`]),
   ];
-  const itemDoPedido = new Map(pedido.itens.map((i) => [i.id, i]));
   // A sobra do item da NF vai na última linha do pedido que ele atendeu (não se repete)
   const ultimoPar = new Map(pares.map((p) => [p.notaItemId, p]));
-  const divergencias = divergenciasDaNota([...porItem.entries()].map(([id, ps]) => {
+  const divergencias = divergenciasDaNota([...porItem.entries()].filter(([id]) => !semConversao.has(id)).map(([id, ps]) => {
     const i = itemDoPedido.get(id)!, q = ps.reduce((s, p) => s + p.quantidade, 0);
     return {
       descricao: i.descricao, unidade: i.unidade, pedido: arred4(q), precoPedido: i.valorEstimado,
