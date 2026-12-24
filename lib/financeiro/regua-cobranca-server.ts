@@ -18,6 +18,7 @@ import {
   MSG_REGUA,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
+import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
@@ -77,14 +78,16 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
       lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
     },
   });
-  return contas
+  const comSaldo = contas
     // O filtro já exige o cliente na régua; o flatMap só diz isso para o tipo
     .flatMap((c) => (c.cliente ? [{ ...c, cliente: c.cliente }] : []))
-    .filter((c) => saldoDaConta(c) > 0)
+    .filter((c) => saldoDaConta(c) > 0);
+  const seguras = await emConciliacao(empresaId, comSaldo.map((c) => parcelaCobrada(c, saldoDaConta(c))), agora);
+  return comSaldo.map((c) => ({ ...c, emConciliacao: seguras.get(c.id) ?? null }))
     .map((c) => {
       const atraso = -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0);
       // K-6: só contam as etapas do vencimento atual (a data mudou: a régua recomeça)
@@ -105,6 +108,8 @@ const MSG_SEM_WHATSAPP = "Sem WhatsApp de cobrança nem contato com o Financeiro
  * lista, e depois das 9h30 ela ficava vazia. O lembrete da etapa já enviado continua na lista, com este aviso
  */
 export const MSG_JA_ENVIADO = "Já enviado";
+/** A parcela com entrada de mesmo valor no extrato, ainda sem conciliar: o cliente pode ter pago (./em-conciliacao) */
+export const msgEmConciliacao = (dia: string) => `Entrada de mesmo valor em ${dia.slice(8)}/${dia.slice(5, 7)} aguarda conciliação`;
 const jaEnviado = (d: object) => "motivo" in d && d.motivo === "JA_ENVIADA";
 /** A etapa que a prévia mostra: a do lembrete de hoje ou a que já saiu hoje; null = não entra */
 const etapaNaPrevia = (d: { etapa: number } | { motivo: string; etapa?: number }) =>
@@ -125,7 +130,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
     itens.push({
       ...base(c, etapa, "EMAIL"), para,
       // A prévia mostra o que sairia; com o e-mail da régua desligado, diz por que não sai (o WhatsApp liga à parte)
-      motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO
+      motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao)
         : !cfg.ativa ? MSG_REGUA.emailDesligado
         : !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
     });
@@ -139,7 +144,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
       const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
       itens.push({
         ...base(c, etapa, "WHATSAPP"), para,
-        motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
+        motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : c.emConciliacao ? msgEmConciliacao(c.emConciliacao) : typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
       });
     }
   }
@@ -268,9 +273,13 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   return resumo;
 
   /** Um lembrete por e-mail, reservado antes (uma vez só) e registrado no histórico da conta */
-  async function mandarEmail(empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number) {
+  async function mandarEmail(empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number, diasAntes = 0) {
     try {
-      const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
+      // Antes do vencimento, o e-mail que a parcela recebeu desde o dia da etapa vale como o lembrete dela: não sai outro
+      // no dia seguinte. Do vencimento em diante, só o de hoje segura (o de ontem não era a cobrança do atraso)
+      const passados = etapa < 0 ? Math.max(0, -(diasAteDiaCivil(conta.dataVencimento, agora) ?? 0) - etapa) : 0;
+      const desde = new Date(inicioDoDia.getTime() - (passados + (etapa < 0 ? diasAntes : 0)) * 86_400_000);
+      const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: desde } } });
       if (outro) { resumo.outroEmailHoje++; return; }
       if (!(await reservar(empresaId, conta.id, "EMAIL", etapa, venc(conta)))) return;
       const r = await enviarLembreteRegua(conta.id, etapa, {
@@ -296,7 +305,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     const contas = await prisma.contaReceber.findMany({
       where: { ...ondeProgramado(agora), empresaId }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
       select: {
-        id: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, lembreteDiasAntes: true,
+        id: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, lembreteDiasAntes: true, cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
         lembretesCobranca: { where: { canal: "EMAIL", status: "ENVIADO" }, select: { etapa: true, chave: true } },
       },
     });
@@ -310,7 +319,11 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       return "motivo" in d ? [] : [{ conta: c, etapa: d.etapa }];
     });
     if (!hoje.length || !(await emailConfigAtiva(empresaId))) return;
-    for (const { conta, etapa } of hoje) await mandarEmail(empresaId, conta, etapa);
+    const seguras = await emConciliacao(empresaId, hoje.flatMap(({ conta: c }) => (c.cliente ? [parcelaCobrada({ ...c, cliente: c.cliente }, saldoDaConta(c))] : [])), agora);
+    for (const { conta, etapa } of hoje) {
+      // A régua já lembrou ontem ou anteontem: o lembrete combinado seria o mesmo aviso de novo
+      if (!seguras.has(conta.id)) await mandarEmail(empresaId, conta, etapa, 2);
+    }
   }
 
   async function reguaDaEmpresa(empresaId: string) {
@@ -319,7 +332,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
       for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
-        if ("motivo" in decisao) continue;
+        if ("motivo" in decisao || conta.emConciliacao) continue;
         await mandarEmail(empresaId, conta, decisao.etapa);
       }
     }
@@ -328,7 +341,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     if (!canal.ok) return;
     resumo.whatsapp.empresas++;
     for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
-      if ("motivo" in decisao) continue;
+      if ("motivo" in decisao || conta.emConciliacao) continue;
       const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa);
       if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
       try {
