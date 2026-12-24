@@ -20,6 +20,12 @@ import type { OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos
 const VERSAO = 1;
 
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
+/**
+ * Condições ruins (24/12): a bateria acaba e o celular desliga. Por padrão o navegador diz "gravado" antes de o sistema
+ * passar para o disco (pode levar segundos): a foto e a resposta que a tela já mostrava sumiam. O que o TÉCNICO fez
+ * espera o disco; a cópia do que está no servidor (retratos, listas) não precisa. O navegador que não conhece a opção a ignora.
+ */
+const NO_DISCO: IDBTransactionOptions = { durability: "strict" };
 const fim = (t: IDBTransaction) => new Promise<void>((ok, falha) => { t.oncomplete = () => ok(); t.onerror = () => falha(t.error); t.onabort = () => falha(t.error); });
 
 /** As chaves de `dados` que são cópia do servidor (ChaveLista do motor, a imagem das conversas e o "saiu do dia") */
@@ -161,7 +167,7 @@ export class BancoTecnico {
     return (await this.fila()).filter((o) => o.atividadeId === atividadeId);
   }
   async enfileirar(op: OperacaoFila): Promise<OperacaoFila> {
-    const t = this.db.transaction("fila", "readwrite");
+    const t = this.db.transaction("fila", "readwrite", NO_DISCO);
     const seq = await req(t.objectStore("fila").add(op));
     const gravada = congelar({ ...op, seq: seq as number });
     try { await fim(t); } catch (e) { this.descartarFila(); throw e; }
@@ -225,7 +231,7 @@ export class BancoTecnico {
     return (await req(this.db.transaction("dados").objectStore("dados").get(chave))) ?? null;
   }
   async gravar(chave: string, valor: unknown): Promise<void> {
-    const t = this.db.transaction("dados", "readwrite");
+    const t = this.db.transaction("dados", "readwrite", COPIA_DO_SERVIDOR.test(chave) ? undefined : NO_DISCO);
     t.objectStore("dados").put(valor, chave);
     await fim(t);
   }

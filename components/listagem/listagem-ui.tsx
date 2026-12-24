@@ -212,8 +212,10 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
           else if (e.key === "ArrowUp") { e.preventDefault(); setDestaque((i) => Math.max(i - 1, -1)); }
           else if (e.key === "Enter" && destaque >= 0) { e.preventDefault(); escolher(sugestoes[destaque]); }
         }}
-        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden",
-          comLupa ? "pl-3 pr-[4.75rem]" : "pl-9 pr-16")}
+        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm text-ellipsis text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden",
+          comLupa ? "pl-3" : "pl-9",
+          // No celular não há o atalho "/": a reserva à direita só entra com o que mostrar ali (o Limpar, o Buscando)
+          comLupa ? (valor || carregando ? "pr-[4.75rem]" : "pr-12 md:pr-[4.75rem]") : (valor || carregando ? "pr-12 md:pr-16" : "pr-2 md:pr-16"))}
       />
       <span className={cn("absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5", comLupa ? "right-12" : "right-2.5")}>
         {carregando && <Loader2 className="w-3.5 h-3.5 text-ink-subtle animate-spin" aria-label="Buscando" />}

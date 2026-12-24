@@ -79,7 +79,7 @@ describe("os links no documento", () => {
 
   it("o PDF: a manutenção e a ocorrência viram link para o relatório da OS; sem links, nenhum", async () => {
     const pdf = await gerarPdfDocumento(montarDocumento(dados()));
-    expect(await linksDoPdf(pdf.bytes)).toEqual([`${ORIGEM}/relatorio/os/${TOKEN}`, `${ORIGEM}/relatorio/os/${TOKEN}`]); // a célula de janeiro e a ocorrência
+    expect(await linksDoPdf(pdf.bytes)).toEqual(Array(3).fill(`${ORIGEM}/relatorio/os/${TOKEN}`)); // a célula de janeiro, o registro das execuções e a ocorrência
     const semLinks = await gerarPdfDocumento(montarDocumento({ ...dados(), linksOs: undefined }));
     expect(await linksDoPdf(semLinks.bytes)).toEqual([]);
   });

@@ -264,6 +264,8 @@ export interface SaidaContrato {
   proporcionalSugerido?: boolean;
   /** OS do contrato que já andaram: seguem */
   osSeguem: string[];
+  /** OS agendadas em que ninguém mexeu e cuja data já passou: continuam na agenda, atrasadas */
+  osAtrasadas?: string[];
 }
 
 /** O que acontece ao sair de Ativo (lib/financeiro-server › encerrarFinanceiroDoContrato), dito antes. */
@@ -290,14 +292,27 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");
     a.push(`Tem ${qtd} (${ate3(seguem)}): ${seguem.length === 1 ? "segue" : "seguem"} normalmente.`);
   }
+  const atrasadas = s.osAtrasadas ?? [];
+  if (atrasadas.length) {
+    const um = atrasadas.length === 1, qtd = pl(atrasadas.length, "OS atrasada", "OS atrasadas");
+    const [comecou, continua] = um ? ["começou", "continua"] : ["começaram", "continuam"];
+    a.push(`Tem ${qtd} que não ${comecou} (${ate3(atrasadas)}): ${continua} na agenda até concluir ou cancelar.`);
+  }
   return a;
 }
+
+type Competencia = { ano: number; mes: number };
+const comp = (c: Competencia) => `${String(c.mes).padStart(2, "0")}/${c.ano}`;
 
 export interface VoltaContrato {
   /** OS que a saída de Ativo cancelou e voltam para a agenda */
   osVoltam: string[];
   /** canceladas pela saída cuja data já passou: ficam canceladas */
   osPassadas: number;
+  /** as cobranças que entram na previsão, do mês atual em diante */
+  previstas?: { quantas: number; valor: number; desde: Competencia } | null;
+  /** contrato que nunca cobrou: as cobranças de antes do mês atual, que a previsão não cria */
+  semPrevisao?: { quantas: number; valor: number; de: Competencia; ate: Competencia } | null;
 }
 
 /** O que acontece ao voltar para Ativo (lib/financeiro-server › reabrirOsDoContrato), dito antes. */
@@ -312,6 +327,17 @@ export function avisosVoltaContrato(v: VoltaContrato): string[] {
     const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
     const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
     a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
+  }
+  if (v.previstas) {
+    const { quantas, valor, desde } = v.previstas;
+    const entram = `${quantas === 1 ? "Entra" : "Entram"} ${pl(quantas, "cobrança prevista", "cobranças previstas")}`;
+    a.push(`${entram} a partir de ${comp(desde)} (${formatarMoeda(valor)}).`);
+  }
+  if (v.semPrevisao) {
+    const { quantas, valor, de, ate } = v.semPrevisao, um = quantas === 1;
+    const quais = `${pl(quantas, "cobrança", "cobranças")} de ${um ? comp(de) : `${comp(de)} a ${comp(ate)}`} (${formatarMoeda(valor)})`;
+    const passaram = um ? "passou e não entra" : "passaram e não entram";
+    a.push(`${quais} já ${passaram} na previsão: cobre pelo Faturar o mês.`);
   }
   return a;
 }

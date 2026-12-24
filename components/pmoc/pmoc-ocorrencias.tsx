@@ -27,8 +27,8 @@ import {
   type FiltroOcorrencias, type FiltroSituacao, type GravidadeOcorrencia, type OcorrenciaPmoc, type OrdemDaOcorrencia, type SituacaoOcorrencia,
 } from "@/lib/pmoc-ocorrencias";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
-import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const TOM_GRAVIDADE: Record<GravidadeOcorrencia, TomStatus> = { BAIXA: "previsto", MEDIA: "atencao", ALTA: "atrasado", CRITICA: "atrasado-solido" };
 const TOM_SITUACAO: Record<SituacaoOcorrencia, TomStatus> = { ABERTA: "atencao", EM_ANDAMENTO: "acento", RESOLVIDA: "ok" };

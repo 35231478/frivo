@@ -199,7 +199,7 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     const c1 = $<HTMLInputElement>("[data-marcar=d1]")!, c2 = $<HTMLInputElement>("[data-marcar=d2]")!;
     expect([c1.disabled, c2.disabled]).toEqual([false, true]);
     expect(c2.getAttribute("aria-label")).toBe("Com alerta: decida esta sozinha");
-    expect(texto($("[data-barra-massa]"))).toBe("Marcar as 1 sem alerta");
+    expect(texto($("[data-barra-massa]"))).toBe("Marcar a despesa sem alerta");
     // o card "A aprovar" continua contando todas as pendentes
     expect(texto($("[data-card=PENDENTE] [data-card-valor]"))).toBe("R$ 133,00");
     expect(texto($("[data-card=PENDENTE] [data-card-qtd]"))).toBe("2 despesas · R$ 133,00 de reembolso");

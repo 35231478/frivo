@@ -149,6 +149,30 @@ describe.skipIf(!URL_PG)("N9: gravação atrasada do colega depois da conclusão
     expect(rel.equipamentos.find((e) => e.id === "eqB")!.resumoChecklist).toMatchObject({ ok: 1, atencao: 1 });
   });
 
+  it("24/12: “Tudo normal”, situação e início do João entram depois da conclusão, sem trocar o que a Maria respondeu; o material não", async () => {
+    const { os, a } = await osDosDois();
+    await mariaConclui(a);
+    joao();
+    const r = await sync([
+      op("iniciarLimpeza", a, { equipamentoId: "eqB" }),
+      op("resposta", a, { equipamentoId: "eqA", itemId: "i1", dados: { status: "NAO_SE_APLICA" } }),
+      op("tudoOk", a, { equipamentoId: "eqB" }),
+      op("situacaoEquipamento", a, { equipamentoId: "eqB", dados: { situacao: "FUNCIONANDO", antes: { situacao: null, necessidade: null } } }),
+      op("adicional", a, { dados: { clientId: "extra-n9-joao-02", descricao: "Troca do controle remoto" } }),
+    ]);
+    expect(r.map((x) => [x.ok, x.status])).toEqual([[true, 200], [true, 200], [true, 200], [true, 200], [false, 410]]);
+    const respostas = await prisma.checklistResposta.findMany({ where: { atividadeId: a }, orderBy: [{ equipamentoId: "asc" }, { itemId: "asc" }] });
+    expect(respostas.map((x: any) => [x.equipamentoId, x.itemId, x.status, x.respondidoPorId])).toEqual([
+      ["eqA", "i1", "OK", "uT2"], ["eqA", "i2", "OK", "uT2"], ["eqB", "i1", "OK", "uT"], ["eqB", "i2", "OK", "uT"],
+    ]);
+    const v = await prisma.atividadeEquipamento.findFirst({ where: { atividadeId: a, equipamentoId: "eqB" } });
+    expect([v.feito, v.situacao, !!v.limpezaIniciadaEm]).toEqual([true, "FUNCIONANDO", true]);
+    expect((await prisma.ordemServico.findUnique({ where: { id: os } })).status).toBe("CONCLUIDA");
+    // O escritório vê na OS que chegou registro depois da conclusão: uma linha por equipamento, não uma por gravação
+    expect((await prisma.osHistorico.findMany({ where: { ordemServicoId: os, acao: "Registro enviado depois da conclusão" }, select: { usuarioId: true, detalhes: true } })))
+      .toEqual([{ usuarioId: "uT", detalhes: '"Preventiva mensal" · Split Sala 2' }]);
+  });
+
   it("só o app ganha a exceção: pelo escritório, a gravação na atividade concluída continua recusada (reabra)", async () => {
     const { os, a } = await osDosDois();
     await mariaConclui(a);

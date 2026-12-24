@@ -83,13 +83,25 @@ describe("a faixa de sugestões do pedido avulso", () => {
     await montar();
     const faixa = $("[data-sugestoes-compra]")!;
     expect(faixa).not.toBeNull();
-    expect(txt(faixa)).toContain("O estoque está no mínimo ou abaixo nestes produtos");
+    expect(txt(faixa)).toContain("2 produtos no mínimo ou abaixo, já descontados os pedidos em aberto");
 
     const gas = $('[data-usar-sugestao-compra="pGas"]')!;
     expect(txt(gas)).toContain("Gás R410A");
     expect(txt(gas)).toContain("faltam 3 un");
     expect(txt(gas)).toContain("R$ 980,00");
     expect(gas.getAttribute("title")).toBe("Refrimais · 2 compras nos últimos 6 meses");
+  });
+
+  it("mais de seis: diz quantos são e abre o resto; o que está em pedido aparece no produto", async () => {
+    const item = (n: number, aCaminho = 0) => ({ produtoId: `p${n}`, nome: `Produto ${n}`, unidade: "un", saldo: 0, estoqueMinimo: 4, faltam: 4 - aCaminho, aCaminho, fornecedor: null, valorUnitario: null, vezes: 0 });
+    respostas["/api/compras/sugestoes"] = { status: 200, corpo: { itens: Array.from({ length: 9 }, (_, n) => item(n, n === 0 ? 1 : 0)) } };
+    await montar();
+    const quantos = () => $$("[data-usar-sugestao-compra]").length;
+    expect(txt($("[data-sugestoes-compra]"))).toContain("9 produtos no mínimo ou abaixo");
+    expect(txt($('[data-usar-sugestao-compra="p0"]'))).toContain("faltam 3 un· 1 em pedido");
+    expect([quantos(), txt($("[data-ver-mais-sugestoes]"))]).toEqual([6, "Ver mais 3"]);
+    await clicar($("[data-ver-mais-sugestoes]"));
+    expect([quantos(), txt($("[data-ver-mais-sugestoes]"))]).toEqual([9, "Ver menos"]);
   });
 
   // Cobertura do operacional VO-21: com 1 compra no período (abaixo do mínimo de 2), segue sem preço (não chuta),

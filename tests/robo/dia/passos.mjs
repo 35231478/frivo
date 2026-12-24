@@ -249,3 +249,20 @@ export async function despesa(cel, valor, categoria = 0) {
 /** Abre o equipamento n da OS pela lista */
 export async function abrirEquipamento(cel, id) { await voltarAOs(cel); await tocar(cel, `[data-equip-linha="${id}"]`, 900); }
 export async function proximo(cel) { const p = botao(cel, /^(Próximo equipamento|Equipamento seguinte)/); if (!(await visivel(p))) return false; await tocar(cel, p.last(), 1100); return true; }
+/** O que o app pede antes do 1º serviço: o checklist do veículo e o primeiro acesso (já feitos, não aparecem) */
+export async function abrirODia(cel) {
+  const { page } = cel, main = page.locator("main");
+  await ate(async () => /Enviar checklist|Primeiro acesso/.test(await cel.texto()), 3500); // o guia chega um instante depois da lista
+  if (await visivel(botao(cel, "Enviar checklist"))) {
+    for (let i = 0, ok = botao(cel, /^OK$/); i < await ok.count(); i++) await tocar(cel, ok.nth(i), 80);
+    await tocar(cel, botao(cel, "Enviar checklist"), 1500);
+  }
+  for (let i = 0; i < 25 && /Primeiro acesso/.test(await cel.texto()); i++) {
+    const caixa = main.locator("input[type=checkbox]"), assinar = botao(cel, "Salvar assinatura");
+    if (await visivel(assinar)) { const q = await page.locator("canvas").first().boundingBox(); await page.mouse.move(q.x + 40, q.y + q.height / 2); await page.mouse.down(); for (let k = 1; k <= 12; k++) await page.mouse.move(q.x + 40 + k * 14, q.y + q.height / 2 + (k % 2 ? -18 : 18)); await page.mouse.up(); await tocar(cel, assinar, 1000); continue; }
+    if (await caixa.count() && await visivel(botao(cel, "Confirmar"))) { await caixa.first().click(); await tocar(cel, botao(cel, "Confirmar"), 1000); continue; }
+    let andou = false;
+    for (const nome of ["Está tudo certo", /^Fazer quando tiver sinal/, "Agora não", /^(Continuar|Avançar|Concluir|Permitir|Ativar|Confirmar|Começar)/]) if (await visivel(botao(cel, nome))) { await tocar(cel, botao(cel, nome), 800); andou = true; break; }
+    if (!andou) await cel.esperar(700); // a etapa ainda carregando
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoRascunho, esquecerRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
@@ -30,8 +31,10 @@ import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
+import { cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
+import { resumoComTextoDoTecnico } from "@/lib/relatorio-os/resumo-cliente";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -51,7 +54,7 @@ import { ModalNaoAtendido, TelaEquipamento } from "@/components/tecnico/equipame
 import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tecnico/desvincular";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
-import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -86,11 +89,11 @@ import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concl
 import {
   acompanhanteDaConclusao, escolhaAoAbrir, guardarRascunhoAcompanhante, lerRascunhoAcompanhante, type DadosAcompanhante, type EscolhaAcompanhante,
 } from "@/lib/tecnico/acompanhante";
-import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
+import { PassoMateriais, chaveDosMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import { agoraAcertado } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraMs } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -167,7 +170,7 @@ export function ordemDaLista<T extends EquipamentoTela>(lista: readonly T[]): T[
 /** A OS no app: local, equipamentos (com o que falta), serviço extra e a conclusão (com a trava da Etapa 1). */
 export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, primeiro, fotos }: {
   atividadeId: string; equipamentoId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
-  /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos */ fotos?: boolean;
+  /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos ("camera" = com a câmera aberta) */ fotos?: boolean | "camera";
   /** QR lido no Meu dia: equipamento da unidade fora desta atividade — pergunta se inclui */ incluir?: string | null;
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
@@ -177,10 +180,10 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
-  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
+  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
-    const id = proximoEquipamento(tela, null);
+    const id = primeiroAoChegar(tela);
     irPara({ ver: "os", a: atividadeId }, true);
     if (id) irPara({ ver: "os", a: atividadeId, e: id });
   }, [primeiro, pronta]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -203,13 +206,13 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   }
   // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
-  if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
+  if (!podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
-    daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={!!fotos} />;
+    daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={fotos} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -637,7 +640,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
         // Dia inteiro simulado (22/12): o material planejado da OS ("O que levar") já vem na lista; a OS dividida em
         // visitas fica de fora (o planejado é da OS inteira)
-        planejado={r.cartao.visita ? null : r.cartao.materiais ?? null}
+        planejado={r.cartao.visita ? null : r.cartao.materiais ?? []}
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
         // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
         pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
@@ -958,11 +961,17 @@ function BotaoCadastrar({ r, onCadastrar }: { r: RetratoAtividade; onCadastrar: 
 export const srcFotoAdicional = (f: { id: string | null; local?: string }) => f.local ?? `/api/servicos-adicionais/fotos/${f.id}`;
 
 /** Serviço extra: entra na MESMA OS e no MESMO relatório (destacado como "Adicional"); o escritório avalia a cobrança. */
-function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: RetratoAtividade; a: AdicionalTela | null; onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+export function ModalAdicional({ x, r, a, onFechar: fechar, registrar }: { x: ExecucaoTela; r: RetratoAtividade; a: AdicionalTela | null; onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const atividadeId = x.atividade.id;
   const [descricao, setDescricao] = useState(a?.descricao ?? "");
   const [equipamentoId, setEquipamentoId] = useState(a?.equipamentoId ?? "");
   const [fotosNovas, setFotosNovas] = useState<string[]>([]);
+  // 24/12: o serviço extra começado volta se o sistema fechar o app com a câmera aberta (a correção parte do que já existe)
+  const guardado = useRascunhoGuardado({
+    chave: a ? null : `extra:${atividadeId}`, campos: { descricao, equipamentoId, fotosNovas }, preenchido: !!descricao.trim() || fotosNovas.length > 0,
+    restaurar: (c) => { setDescricao(c.descricao); setEquipamentoId(c.equipamentoId); setFotosNovas(c.fotosNovas); },
+  });
+  const onFechar = () => { guardado.esquecer(); fechar(); };
   const ref = a?.clientId ? { clientId: a.clientId } : a?.id ? { id: a.id } : null;
   // G13: "Split Hi-Wall" 2× não diz qual é qual — a sala e a TAG diferenciam no select. g2-14: um rótulo só no app
   // ("Split Sala 101 · VR-01"), sem "TAG", sem travessão e sem repetir a sala
@@ -1010,6 +1019,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setDescricao(""); setEquipamentoId(""); setFotosNovas([]); guardado.dispensar(); }} />
         {/* g2-27: o (i) na linha do campo, não sozinho numa linha; o rótulo sem barra */}
         <div className="relative">
           <span className="absolute right-0 top-0 z-[1]"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></span>
@@ -1083,6 +1093,8 @@ export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
 export const MSG_RASCUNHO_RESUMO = "Texto sugerido com o que foi registrado. Confira antes de concluir.";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
+/** Com material já baixado pelo escritório, o botão do passo é "Não usei outro material" */
+export const MSG_TRAVA_OUTRO_MATERIAL = "Confirme os materiais ou toque em Não usei outro material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
 export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null }) =>
   `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}`;
@@ -1129,19 +1141,24 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;
     return t ? { base: textoBase, texto: t } : null;
   });
-  const automatico = ia && ia.base === textoBase ? ia.texto : textoBase;
+  // OS reaberta: o resumo escrito na conclusão anterior continua valendo até ser trocado (antes, concluir de novo gravava
+  // o texto montado pelo app por cima do que o técnico tinha escrito). O que era só linha montada pelo app não conta
+  const anterior = resumoComTextoDoTecnico(x.atividade.resumoAnterior);
+  const [usarAnterior, setUsarAnterior] = useState(true);
+  const doAnterior = usarAnterior && !!anterior && anterior !== textoBase;
+  const automatico = doAnterior ? anterior : ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
   const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
   // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
   const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;
-  const { config } = useTecnico();
+  const { config, motor } = useTecnico();
   // P-03: "Conclusão obrigatória" (Configuracao.appConclusaoObrigatoria) = o técnico revisa o resumo que o app escreveu.
   // Ligada, o botão só conclui com "Revisei o resumo" marcado ou com o texto editado por ele. Vale o texto revisado: se
   // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
   // (rascunho guardado no aparelho) conta como revisado. Tudo no aparelho, sem sinal também.
   // Fase 4: o texto escrito pela IA é rascunho: com ele na tela (sem edição do técnico), só conclui com "Revisei o resumo"
-  const textoDaIa = editado === null && !!ia && ia.base === textoBase && ia.texto !== textoBase;
+  const textoDaIa = editado === null && !doAnterior && !!ia && ia.base === textoBase && ia.texto !== textoBase;
   const exigeRevisao = config.conclusaoObrigatoria || textoDaIa;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
@@ -1185,7 +1202,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   });
   // N13: sem equipamento atendido, quem conclui OS justifica aqui e segue para a conclusão de sempre (resumo, término,
   // quantidade): o motivo vai JUNTO do "concluir", na fila — sem sinal também, depois do que já está no aparelho
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(() => lerRascunhoResumo(`${chaveRascunho}:motivo`) ?? "");
   const [justificado, setJustificado] = useState<string | null>(null);
   // Item 16 (2ª rodada): as salas atendidas abaixo das fotos mínimas do tipo de OS (no aparelho: retrato + fila). Avisa
   // antes do resumo; "Concluir mesmo assim" só com a permissão (o servidor confere de novo e grava quem pulou)
@@ -1200,7 +1217,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [matPendente, setMatPendente] = useState<MaterialPendente>({ linhas: [], invalida: false });
   // Item 15 (A26): equipamento não atendido fica para outra equipe — o recado (opcional) vai pela fila, antes do concluir
   const pedeRecado = !!registrar && pedeRecadoNoConcluir(x);
-  const [recado, setRecado] = useState("");
+  const [recado, setRecado] = useState(() => lerRascunhoResumo(`${chaveRascunho}:recado`) ?? "");
+  // 24/12: como o resumo, o motivo e o recado digitados voltam se o app fechar antes de concluir
+  useEffect(() => {
+    guardarRascunhoResumo(`${chaveRascunho}:motivo`, motivo.trim() ? motivo : null);
+    guardarRascunhoResumo(`${chaveRascunho}:recado`, recado.trim() ? recado : null);
+  }, [chaveRascunho, motivo, recado]);
   // P-07 (g2-37): UMA folha, "Antes de concluir", com tudo o que falta (as regras de sempre, só juntas:
   // lib/tecnico/faltam-ao-concluir); daqui ela segue para o Concluir ("Continuar", "Concluir mesmo assim" ou o atalho
   // dos materiais). No Concluir, o que ainda trava fica numa linha com "Ver" e o botão não conclui.
@@ -1264,7 +1286,11 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     { falta: faltaRevisao, nome: "conferir o resumo", onde: "[data-resumo-escritorio]" },
     { falta: quantidadeInvalida, nome: "quantidade executada", onde: "[data-quantidade-obra]" },
   ].find((f) => f.falta) ?? null;
-  const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
+  const irAoEquipamento = (id: string, nasFotos?: boolean | "camera") => {
+    // Foto em pé: o sensor de movimento é pedido ainda dentro do toque (o iOS só pergunta num gesto)
+    if (nasFotos === "camera" && cameraAoVivoDisponivel()) void pedirMovimento();
+    onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: nasFotos }) });
+  };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
       {naFolha ? (
@@ -1360,12 +1386,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} planejado={planejado} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
-          {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
+          {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{x.doEscritorio?.some((m) => m.usado > 0) ? MSG_TRAVA_OUTRO_MATERIAL : MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
           <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}
-            data-resumo-origem={editado !== null ? "tecnico" : automatico !== textoBase ? "ia" : "base"}>
+            data-resumo-origem={editado !== null ? "tecnico" : doAnterior ? "anterior" : automatico !== textoBase ? "ia" : "base"}>
             {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
             <ObservacaoVoz rotulo="Resumo" obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {doAnterior && editado === null && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-muted" data-resumo-anterior>
+                Resumo da conclusão anterior
+                {textoBase && <button type="button" onClick={() => setUsarAnterior(false)} data-trocar-resumo className="font-semibold text-primary-700 min-h-[44px] touch-target">Usar o automático</button>}
+              </p>
+            )}
             {pedindoIa && editado === null && (
               <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1.5" role="status" data-resumo-ia-pedindo>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}
@@ -1431,7 +1463,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             const marcacao = orcamentoDaConclusao(x, orcamento);
             // Item 4: o acompanhante só entra confirmado ou digitado (a sugestão sem toque não sobe)
             const quem = acompanhanteDaConclusao(x.acompanhante, acompanhante);
-            guardarRascunhoResumo(chaveRascunho, null);
+            for (const k of ["", ":motivo", ":recado"]) guardarRascunhoResumo(`${chaveRascunho}${k}`, null);
+            esquecerRascunho(motor?.banco, chaveDosMateriais(x.atividade.id));
             if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
             else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);

@@ -10,6 +10,7 @@
  * Contar é gravação por item, idempotente e tolerante à fila do celular: o mesmo item reenviado não duplica, e o que
  * chega atrasado (contado ANTES do que já está gravado) não sobrescreve o mais novo.
  */
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -237,12 +238,12 @@ export async function contagemParaContar(ator: AtorContagem, id: string) {
   const itens = await prisma.contagemEstoqueItem.findMany({
     where: { contagemId: id, ...(recontagem && { OR: [{ situacao: "RECONTAR" }, { recontagens: { gt: 0 } }] }) },
     orderBy: { produto: { nome: "asc" } },
-    select: { id: true, produtoId: true, quantidade: true, situacao: true, incluido: true, produto: { select: { nome: true, codigo: true, gtin: true, unidade: true } } },
+    select: { id: true, produtoId: true, quantidade: true, situacao: true, incluido: true, produto: { select: { nome: true, codigo: true, sku: true, gtin: true, unidade: true } } },
   });
   return {
     ...(await cabecalho(c)), recontagem, comAprovacao: await inventarioComAprovacao(ator.empresaId),
     itens: itens.map((i) => ({
-      id: i.id, produtoId: i.produtoId, nome: i.produto.nome, codigo: i.produto.codigo, gtin: i.produto.gtin, unidade: i.produto.unidade,
+      id: i.id, produtoId: i.produtoId, nome: i.produto.nome, codigo: codigoDoProduto(i.produto), gtin: i.produto.gtin, unidade: i.produto.unidade,
       quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), recontar: i.situacao === "RECONTAR", incluido: i.incluido,
     })),
   };
@@ -259,12 +260,12 @@ export async function buscarParaIncluir(ator: AtorContagem, id: string, q: strin
     where: await ignorarAcento<Prisma.ProdutoWhereInput>("Produto", ator.empresaId, {
       // Anotações 01/12 (F): produto que não controla estoque não entra na contagem (nem incluído por quem conta)
       empresaId: ator.empresaId, ativo: true, controlaEstoque: true,
-      OR: [{ nome: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])],
+      OR: [{ nome: { contains: t, mode: "insensitive" } }, { sku: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])],
       NOT: { contagemItens: { some: { contagemId: id } } },
     }),
-    orderBy: { nome: "asc" }, take: 20, select: { id: true, nome: true, codigo: true, gtin: true, unidade: true },
+    orderBy: { nome: "asc" }, take: 20, select: { id: true, nome: true, codigo: true, sku: true, gtin: true, unidade: true },
   });
-  return ps;
+  return ps.map(({ sku, ...p }) => ({ ...p, codigo: codigoDoProduto({ sku, codigo: p.codigo }) }));
 }
 
 /**
@@ -382,7 +383,7 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
     select: {
       id: true, produtoId: true, quantidade: true, saldoSistema: true, custoUnitario: true, situacao: true, incluido: true, recontagens: true,
       contadoEm: true, contadoPorId: true, aprovadoEm: true, aprovadoPorId: true, movimentacaoId: true,
-      produto: { select: { id: true, nome: true, codigo: true, unidade: true } },
+      produto: { select: { id: true, nome: true, codigo: true, sku: true, unidade: true } },
     },
   });
   const saldos = await saldosCorrigidos(prisma, c, itens);
@@ -390,7 +391,7 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
   const linhas = itens.map((i) => {
     const base = { quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), saldoSistema: saldos.get(i.id) ?? null, custoUnitario: i.custoUnitario == null ? null : Number(i.custoUnitario) };
     return {
-      id: i.id, produtoId: i.produto.id, nome: i.produto.nome, codigo: i.produto.codigo, unidade: i.produto.unidade, ...base,
+      id: i.id, produtoId: i.produto.id, nome: i.produto.nome, codigo: codigoDoProduto(i.produto), unidade: i.produto.unidade, ...base,
       diferenca: diferencaDoItem(base), valor: valorDaDiferenca(base), situacao: i.situacao as SituacaoItem, incluido: i.incluido,
       conta: contas.porItem.get(i.id) ?? null,
       recontagens: i.recontagens, contadoEm: i.contadoEm, aprovadoEm: i.aprovadoEm, aprovadoPorId: i.aprovadoPorId, movimentacaoId: i.movimentacaoId,

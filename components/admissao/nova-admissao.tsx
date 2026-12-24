@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Copy, Mail, Send, UserPlus } from "lucide-react";
@@ -175,7 +176,7 @@ export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "No
           )}
 
           {erro && (
-            <div className="flex items-start gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-admissao>
+            <div ref={aVista} className="flex items-start gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-admissao>
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {erro}
             </div>
           )}

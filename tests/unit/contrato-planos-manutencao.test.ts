@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { textoDosLocais, visitasParadas } from "@/lib/contratos/locais";
 import { hrefNovoPlanoDoContrato, PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 
 const editor = vi.hoisted(() => ({ props: null as any }));
@@ -93,5 +94,40 @@ describe("a aba Planos de manutenção", () => {
     // contrato sem fim, ou com os planos até o fim: nada
     expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: null }))).not.toContain("termina");
     expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: "2027-11-30" }))).not.toContain("termina");
+  });
+
+  it("local que saiu do contrato: o plano dele em dia ganha o aviso; o vencido, o encerrado junto e o contrato sem local, não", () => {
+    const planos = [
+      { id: "p5", nome: "PMOC Loja 05", status: "PUBLICADO", unidadeId: "u5", dataInicio: "2027-01-04", dataExpiracao: "2999-05-31" },
+      { id: "p6", nome: "PMOC Loja 06", status: "PUBLICADO", unidadeId: "u6", dataInicio: "2027-01-04", dataExpiracao: "2999-05-31" },
+      { id: "p5a", nome: "PMOC Loja 05 antigo", status: "PUBLICADO", unidadeId: "u5", dataInicio: "2020-01-04", dataExpiracao: "2020-12-31" },
+    ];
+    const aba = (x: object) => renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, locaisIds: ["u6", "u13"], ...x }));
+    const html = aba({});
+    expect(html).toContain('data-planos-fora-do-contrato="1"');
+    expect(html).toContain("1 plano é de um local que saiu do contrato e continua gerando OS.");
+    expect(html.match(/data-local-fora/g)).toHaveLength(1);
+    // sai do outro aviso: renovar o plano do local que saiu não é o caminho
+    expect(aba({ contratoFim: "2999-12-31" })).toContain('data-planos-terminam-antes="1"');
+    for (const x of [{ contratoStatus: "ENCERRADO" }, { contratoStatus: "SUSPENSO" }, { locaisIds: [] }, { locaisIds: ["u5", "u6"] }]) expect(aba(x)).not.toContain("data-planos-fora-do-contrato");
+  });
+
+  it("a linha do histórico diz o local que saiu e o que entrou", () => {
+    expect(textoDosLocais(["Loja 05"], ["Loja 13"])).toBe("Locais: saiu Loja 05; entrou Loja 13");
+    expect(textoDosLocais([], ["A", "B"])).toBe("Locais: entraram A, B");
+    expect(textoDosLocais(["1", "2", "3", "4", "5", "6", "7"], [])).toBe("Locais: saíram 1, 2, 3, 4, 5 e mais 2");
+  });
+
+  it("contrato em vigor com os planos vencidos: diz quantos locais ficaram sem visita e desde quando", () => {
+    const planos = [
+      { unidadeId: "u1", dataExpiracao: "2027-05-31" }, { unidadeId: "u2", dataExpiracao: "2027-06-30" },
+      { unidadeId: "u3", dataExpiracao: "2027-05-31" }, { unidadeId: "u3", dataExpiracao: "2028-05-31" }, // o da Loja 3 foi renovado
+      { unidadeId: "u9", dataExpiracao: "2027-01-31" }, // saiu do contrato
+    ];
+    const c = { status: "ATIVO", dataFim: "2028-05-31", locais: ["u1", "u2", "u3", "u4"] };
+    expect(visitasParadas(planos, c, "2027-07-15")).toEqual({ locais: 2, desde: "2027-05-31" });
+    expect(visitasParadas(planos, { ...c, dataFim: null }, "2027-06-10")).toEqual({ locais: 1, desde: "2027-05-31" });
+    expect(visitasParadas(planos, c, "2027-05-31")).toBeNull();
+    for (const x of [{ status: "SUSPENSO" }, { dataFim: "2027-06-30" }]) expect(visitasParadas(planos, { ...c, ...x }, "2027-07-15")).toBeNull();
   });
 });

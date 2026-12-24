@@ -55,9 +55,17 @@ describe("leitura da planilha do inventário", () => {
     expect(erros[6]).toMatch(/negativa/);
     expect(erros[7]).toMatch(/3 casas/);
     expect(erros[8]).toMatch(/codigo ou o nome/);
-    expect(erros[9]).toMatch(/inválido/);
+    expect(erros[9]).toMatch(/código 1A não está neste inventário/);
     expect(erros[11]).toMatch(/repetido: já está na linha 10/);
     expect(r.contadas.map((l) => l.produtoId)).toEqual(["gas"]);
+  });
+
+  it("casa pelo SKU, sem diferença de maiúsculas; o número do produto com SKU ainda vale, e a planilha sai com o SKU", () => {
+    const comSku = [{ id: "cap35", codigo: 1, sku: "CAP-35", nome: "Capacitor 35 µF", unidade: "un" }, { id: "num", codigo: 2, sku: null, nome: "Filtro", unidade: "un" }, { id: "sku3", codigo: 9, sku: "3", nome: "Fita", unidade: "un" }, { id: "p3", codigo: 3, sku: "TUB-3", nome: "Tubo", unidade: "m" }];
+    const r = lerInventario([CAB, ["cap-35", "", "", 5], [2, "", "", 1], ["3", "", "", 7], ["TUB-3", "", "", 8]], comSku);
+    expect(r.contadas.map((l) => [l.produtoId, l.codigo, l.quantidade])).toEqual([["cap35", "CAP-35", 5], ["num", 2, 1], ["sku3", "3", 7], ["p3", "TUB-3", 8]]);
+    expect(lerInventario([CAB, [1, "", "", 5]], comSku).contadas.map((l) => l.produtoId)).toEqual(["cap35"]);
+    expect(linhasDaPlanilhaInventario(comSku).slice(1).map((l) => l[0])).toEqual(["CAP-35", 2, "3", "TUB-3"]);
   });
 
   it("cabeçalho com outros nomes, linhas em branco no meio e a linha certa", () => {

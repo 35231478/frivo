@@ -10,7 +10,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_DESTAQUE, type TipoDestaque } from "@/lib/materiais/regras";
 import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferencia-server";
 
-const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
+const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { BAIXA_REPETIDA: "atrasado", ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
 interface Resposta { conferencia: { situacao: SituacaoConferenciaOs; item: ItemFila } | null; podeAprovar: boolean }
 

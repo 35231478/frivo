@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
@@ -10,7 +11,6 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { cn, whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -366,7 +366,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           <div className="space-y-2" data-cobranca-email-sistema>
             <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
             <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
-            {erroEmail && <p className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
+            {erroEmail && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
           </div>
         ) : (
           <>

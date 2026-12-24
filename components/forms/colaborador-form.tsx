@@ -377,7 +377,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                         <Trash2 className="w-3.5 h-3.5" /> Excluir
                       </Button>
                     )}
-                    <p className="text-xs text-ink-subtle">PNG, JPG ou WEBP — máx. 2 MB</p>
+                    <p className="text-xs text-ink-subtle">PNG, JPG ou WEBP até 2 MB</p>
                     {erroFoto && <p className="text-xs text-atrasado">{erroFoto}</p>}
                   </div>
                 </div>

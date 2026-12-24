@@ -6,6 +6,7 @@
  *  - DEPOIS: as outras OS de hoje ainda por fazer; ENCERRADAS: as concluídas e canceladas, no fim.
  * A OS de hoje vem sempre antes das paradas.
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
 
@@ -44,7 +45,7 @@ export function gruposDoInicio<T>(hoje: readonly T[], anteriores: readonly T[], 
 }
 
 /** A visita começou (ou o técnico chegou) ontem ou hoje, no relógio de Brasília: é o mesmo atendimento, não uma OS esquecida */
-export function atravessouMeiaNoite(comecou: string | null | undefined, agora: number = Date.now()): boolean {
+export function atravessouMeiaNoite(comecou: string | null | undefined, agora: number = agoraMs()): boolean {
   if (!comecou || Number.isNaN(Date.parse(comecou))) return false;
   return chaveDiaBR(comecou) >= diaMais(chaveDiaBR(agora), -1);
 }
@@ -66,13 +67,13 @@ const DIAS_LONGOS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
 const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /** A data pequena acima do "Hoje", no relógio de Brasília: "Sábado, 19 de dezembro" */
-export function dataLongaBR(d: Date | number = new Date()): string {
+export function dataLongaBR(d: Date | number = agoraMs()): string {
   const p = partesBR(d);
   return `${DIAS_LONGOS[p.diaSemana]}, ${p.dia} de ${MESES_LONGOS[p.mes]}`;
 }
 
 /** "desde 10:30" (hoje) ou "desde 06/12" (outro dia), no relógio de Brasília */
-export function desdeQuando(iso: string | null | undefined, agora: number = Date.now()): string | null {
+export function desdeQuando(iso: string | null | undefined, agora: number = agoraMs()): string | null {
   if (!iso) return null;
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return null;
@@ -106,7 +107,7 @@ export function textoPausada(motivo: string | null | undefined): string {
 export function linhaParado(
   c: { pausa?: { motivo: string; inicio: string } | null; iniciadaEm?: string | null; dia?: string | null },
   pausada: boolean,
-  agora: number = Date.now(),
+  agora: number = agoraMs(),
 ): { texto: string; pausada: boolean } {
   if (pausada && c.pausa) {
     const desde = desdeQuando(c.pausa.inicio, agora);

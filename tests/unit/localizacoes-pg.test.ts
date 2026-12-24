@@ -156,6 +156,23 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     expect(await ids("?unidade=l2")).toEqual(["a2"]);
   });
 
+  it("filtros: um ou mais clientes e cidades, só da empresa, com a mesma cidade escrita de dois jeitos numa opção só", async () => {
+    const { carregarLocalizacoes, opcoesDasLocalizacoes } = await import("@/lib/localizacoes/lista-server");
+    await prisma.cliente.create({ data: { id: "cF", empresaId: "e1", nome: "Farol", cpfCnpj: "77" } });
+    await prisma.unidade.createMany({ data: [["f1", "Recife"], ["f2", "RECIFE"], ["f3", "Olinda"]].map(([id, cidade]) => ({ id, empresaId: "e1", clienteId: "cF", nome: `Filial ${id}`, cidade })) });
+    const ids = async (sp: Record<string, string>) => (await carregarLocalizacoes("e1", sp)).linhas.map((l) => l.id).sort();
+    expect(await ids({ cliente: "cF" })).toEqual(["f1", "f2", "f3"]);
+    expect(await ids({ cidade: "Recife" })).toEqual(["f1", "f2"]);
+    expect(await ids({ cidade: "Recife,Olinda", q: "f3" })).toEqual(["f3"]);
+    expect((await ids({ cliente: "cF,c1" })).length).toBe((await ids({ cliente: "c1" })).length + 3);
+    expect(await ids({ cliente: "c2" })).toEqual([]); // de outra empresa
+    const o = await opcoesDasLocalizacoes("e1");
+    expect(o.clientes.map((c) => c.value)).toContain("cF");
+    expect(o.clientes.map((c) => c.value)).not.toContain("c2");
+    expect(o.cidades.filter((c) => c.value.toLowerCase() === "recife")).toHaveLength(1);
+    await prisma.unidade.deleteMany({ where: { clienteId: "cF" } });
+    await prisma.cliente.delete({ where: { id: "cF" } });
+  });
   it("planilhas: com a permissão de exportar; sem ela, 403", async () => {
     const { GET } = await import("@/app/api/unidades/exportar/route");
     const viagens = (await import("@/app/api/veiculos/viagens/exportar/route")).GET;

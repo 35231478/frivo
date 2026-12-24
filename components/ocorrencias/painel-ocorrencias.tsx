@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Pencil, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
@@ -66,8 +67,8 @@ const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção o
 
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
-  const sp = useSearchParams();
   const caminho = usePathname();
+  const { sp, mudar } = useEnderecoNaHora(caminho);
   const abas = ABAS_OCORRENCIAS.filter((a) => a.tipos.some((t) => tipos.includes(t)));
   const [aba, setAba] = useState(abas.some((a) => a.id === abaInicial) ? abaInicial : abas[0]?.id ?? "equipamentos");
   // Situação, etapa e "só as minhas" ficam na URL (?situacao=encerradas, ?etapa=, ?minhas=1): viram etiquetas no alto da lista
@@ -139,11 +140,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
 
   const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
 
-  const navegar = (m: Record<string, string | null>) => {
-    const q = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
-    router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
-  };
+  const navegar = (m: Record<string, string | null>) => mudar(m, { manterPagina: true });
   const filtros: FiltroDef[] = [
     {
       id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => "Situação: Encerradas",

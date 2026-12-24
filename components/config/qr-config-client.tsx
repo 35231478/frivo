@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
 
   return (
     <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-8" data-qr-config>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-qr>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-qr>{erro}</div>}
       <fieldset disabled={!podeEditar} className="space-y-8 min-w-0">
 
       <ToggleGroup title="Acesso público" dica="Informações exibidas na página aberta pelo QR Code.">

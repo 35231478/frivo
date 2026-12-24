@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { TriangleAlert } from "lucide-react";
+import { reabrirNaVersaoNova } from "@/lib/tecnico/versao-nova";
 import { TelaErro, LinkErro } from "@/components/erro/tela-erro";
 import { BotaoTentarDeNovo, DicaCodigoErro, useRegistrarErro } from "@/components/erro/acoes-erro";
 
@@ -11,6 +13,8 @@ import { BotaoTentarDeNovo, DicaCodigoErro, useRegistrarErro } from "@/component
  */
 export default function Erro({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useRegistrarErro(error);
+  // Câmera e leitor da OS, baixados só ao abrir: o arquivo da versão antiga que saiu do ar não é erro, é versão nova
+  useEffect(() => { void reabrirNaVersaoNova(error); }, [error]);
   return (
     <TelaErro
       cheia icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível abrir esta página."

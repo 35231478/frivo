@@ -239,7 +239,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
             <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
-            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar as ${elegiveis.length} sem alerta${total > (lista?.length ?? 0) ? " desta página" : ""}`}
+            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar ${elegiveis.length === 1 ? "a despesa" : `as ${elegiveis.length}`} sem alerta${total > (lista?.length ?? 0) ? " desta página" : ""}`}
           </label>
           {marcadas.size > 0 && (
             <div className="ml-auto flex gap-2">

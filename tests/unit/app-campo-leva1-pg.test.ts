@@ -279,6 +279,10 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       // Tira a contagem e o "Carregado" para os testes seguintes
       await prisma.estoqueTransferencia.deleteMany({ where: { empresaId: "e1" } });
       await prisma.contagemEstoque.delete({ where: { id: "cntStrada" } });
+      // Unidade de uso do cadastro: vai só no produto que tem (o app digita nela e grava na de estoque)
+      await prisma.produto.update({ where: { id: "pCabo" }, data: { unidadeUso: "rolo", fatorUso: 100 } });
+      expect((await chamar("tecnico/catalogo", "GET")).json.produtos.filter((p: any) => p.unidadeUso).map((p: any) => [p.id, p.unidadeUso, p.fatorUso])).toEqual([["pCabo", "rolo", 100]]);
+      await prisma.produto.update({ where: { id: "pCabo" }, data: { unidadeUso: null, fatorUso: null } });
       // Quem não grava execução não baixa o catálogo
       comoTecnico("t1", "uT", "joao@clima.com", montarPermissoes({ ordens: ["visualizar"] } as never));
       expect((await chamar("tecnico/catalogo", "GET")).status).toBe(403);
@@ -334,7 +338,11 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       // D5: o retrato leva o separado desta OS que o próximo uso consome (o app soma ao saldo do catálogo)
       const separado = async () => (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aA" })).json.execucao.separado;
       expect(await separado()).toEqual({ pGas: 4 });
+      // O separado aparece como lançado pelo escritório; com o uso do campo ligado nele, sai (já está nos materiais)
+      const doEscritorio = async () => (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aA" })).json.execucao.doEscritorio;
+      expect(await doEscritorio()).toEqual([expect.objectContaining({ produtoId: "pGas", separado: 4, usado: 0 })]);
       await sync([material({ clientId: "gas1", produtoId: "pGas", quantidade: 3, equipamentoId: "eqA" })]);
+      expect(await doEscritorio()).toEqual([]);
       expect(await separado()).toEqual({ pGas: 1 }); // sobra 1 kg da separação para o próximo uso
       expect(await saldo("pGas")).toBe(16); // líquido zero: já tinha saído na separação
       let m = await prisma.osMaterial.findUnique({ where: { id: "mGas" } });

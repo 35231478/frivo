@@ -5,6 +5,7 @@
  * a pessoa diminui o que não voltou e informa o CFOP de entrada de cada item (o usual aparece ao lado). É nota de entrada, com número próprio. A venda, a cobrança e o estoque não mudam.
  * Só homologação (sandbox do PlugNotas).
  */
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
@@ -124,7 +125,7 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
             <p className="text-xs text-ink-muted">A venda, a cobrança e o estoque não mudam.</p>
           </>
         )}
-        {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-devolucao>{erro}</div>}
+        {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-devolucao>{erro}</div>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onFechar} disabled={enviando}>Voltar</Button>
           <Button onClick={emitir} loading={enviando} disabled={!pronto} data-acao="emitir-devolucao">Emitir devolução</Button>

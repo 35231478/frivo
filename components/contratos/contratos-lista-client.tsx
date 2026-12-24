@@ -2,8 +2,9 @@
 
 import { FiltroCliente } from "@/components/clientes/filtro-cliente";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -13,7 +14,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import Link from "next/link";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { PERIODICIDADES_COBRANCA, passoCobranca, rotuloPeriodicidade, textoFrequencia, FREQUENCIA_OUTRA } from "@/lib/financeiro/contrato-previsao";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO, LABELS_PERIODICIDADE } from "@/lib/utils";
 import { textoPercentual } from "@/lib/contratos/reajuste";
@@ -96,21 +97,15 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   const podeEditar = pode("contratos", "editar");
   const router = useRouter();
   const pathname = usePathname();
-  const sp = useSearchParams();
+  const { sp, pendente, mudar } = useEnderecoNaHora(pathname);
   const get = (k: string) => sp.get(k) ?? "";
   const sortAtual = get("sort") || "dataInicio";
   const dirAtual = (get("dir") || "desc") as "asc" | "desc";
 
   const [buscaLocal, setBuscaLocal] = useState(get("busca"));
 
-  const [pendente, startTransition] = useTransition();
   /** Muda a URL; qualquer filtro novo volta para a página 1 (só a paginação mantém a página). */
-  function setParams(updates: Record<string, string | null>, manterPagina = false) {
-    const novo = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
-    if (!manterPagina && !("pagina" in updates)) novo.delete("pagina");
-    startTransition(() => router.replace(`${pathname}?${novo.toString()}`, { scroll: false }));
-  }
+  const setParams = (updates: Record<string, string | null>, manterPagina = false) => mudar(updates, { manterPagina });
   // Filtros lembrados (por usuário e empresa, no dia) e os itens por página preferidos: o hook único das listas
   useFiltrosLembrados("contratos");
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=contratos"), []);

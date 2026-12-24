@@ -71,6 +71,13 @@ describe("pré-validação", () => {
     id: "c1", nome: "Condomínio", cpfCnpj: "11.222.333/0001-81", endereco: "Rua A", numero: "1", bairro: "Centro",
     cidade: "Goiânia", estado: "go", cep: "74000-000", codigoCidade: "5208707",
   };
+  it("tomador do exterior: uma pendência só, com o caminho; com CPF ou CNPJ daqui segue como os outros", () => {
+    const fora = { ...tomador, tipoPessoa: "ESTRANGEIRA", cpfCnpj: "AR30712345678", estado: "", cep: "", codigoCidade: null };
+    expect(pendenciasTomador(fora, "m1")).toEqual([{ area: "tomador", texto: "Cliente estrangeiro: emita a nota no site da prefeitura e registre o número dela na fatura.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a fatura" }]);
+    expect(pendenciasTomador({ ...tomador, tipoPessoa: "ESTRANGEIRA", cpfCnpj: "529.982.247-25" })).toEqual([]);
+    // só o cadastro estrangeiro: um CPF digitado errado continua com o aviso dele
+    expect(textos(pendenciasTomador({ ...tomador, tipoPessoa: "JURIDICA", cpfCnpj: "AR30712345678" }))).toEqual(["CPF/CNPJ do cliente inválido."]);
+  });
   it("tomador: CPF/CNPJ com dígito certo, nome, endereço completo, código IBGE", () => {
     expect(pendenciasTomador(tomador)).toEqual([]);
     expect(pendenciasTomador({ ...tomador, cpfCnpj: "529.982.247-25" })).toEqual([]);
@@ -214,6 +221,12 @@ describe("corpo da nota (POST /nfse)", () => {
       },
       servico: [{ ...servico, discriminacao: "Texto", valor: { servico: 400, descontoIncondicionado: 40 } }],
     });
+  });
+
+  it("órgão público e inscrição municipal vão quando existem; sem eles, o corpo é o de antes", () => {
+    const corpo = (extra: object) => corpoNotaPlugNotas({ id: "n", prestadorCnpj: "12345678000190", tomador: { ...tomador, ...extra }, servico, discriminacao: "x", valorServicos: 10, valorDesconto: 0 }).tomador;
+    expect(corpo({ orgaoPublico: true, inscricaoMunicipal: " 12345-6 " })).toMatchObject({ orgaoPublico: true, inscricaoMunicipal: "12345-6" });
+    expect(corpo({ orgaoPublico: false, inscricaoMunicipal: " " })).toEqual(corpo({}));
   });
 
   it("sem e-mail, sem complemento e sem desconto: os campos não vão", () => {

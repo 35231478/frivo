@@ -115,6 +115,13 @@ describe("Fila Conferir materiais: destaques", () => {
     expect(lancou(1).map((d) => d.tipo)).toEqual(["FORA_DO_PREVISTO"]);
     expect(lancou(6.5, 100)).toEqual([]);
   });
+  it("baixa repetida: o mesmo produto baixado pelo escritório e lançado em campo; o do escritório conta no previsto", () => {
+    const placa = { produtoId: "p", nome: "Placa", unidade: "un", quantidade: 1 };
+    const doEscritorio = new Map([["p", 1]]);
+    expect(destaquesDaOs({ ...base, doEscritorio, lancados: [placa] })).toEqual([{ tipo: "BAIXA_REPETIDA", texto: "Placa: 1 un pelo escritório e 1 un em campo", produtoId: "p" }]);
+    expect(destaquesDaOs({ ...base, doEscritorio, lancados: [{ ...placa, produtoId: "outro" }], previstos: [placa] })).toEqual([]);
+    expect(destaquesDaOs({ ...base, doEscritorio })).toEqual([]); // tudo baixado pelo escritório: não é "sem material"
+  });
   it("estoque negativo primeiro (um por produto), depois fora do previsto", () => {
     const d = destaquesDaOs({
       ...base, saldos: new Map([["p", -2]]),

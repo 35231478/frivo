@@ -44,6 +44,7 @@ import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
+import { motivoCurto } from "@/lib/nfse/motivo";
 import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 /**
@@ -342,7 +343,7 @@ function Situacao({ n }: { n: NotaLinha }) {
         {(n.status === "ENVIANDO" || n.status === "PROCESSANDO") && <Loader2 className="w-3 h-3 animate-spin" />}{n.statusLabel}
       </StatusPill>
       {falhou && n.motivo && (
-        <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
+        <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{motivoCurto(n.motivo)}</p>
       )}
       {rotuloDoPedido(n.status, n.cancelamentoStatus) && <p className="text-xs text-atencao-texto" data-pedido-cancelamento={n.cancelamentoStatus}>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</p>}
       {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.vendaMantida} data-venda-mantida><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.vendaMantida}</p>}

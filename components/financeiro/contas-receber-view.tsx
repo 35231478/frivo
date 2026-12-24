@@ -4,6 +4,7 @@ import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-
 import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
 import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { Tabs } from "@/components/ui/tabs";
+import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -262,16 +263,12 @@ function ContasReceberCorpo({
   const caixa = (c: ContaView) => <CheckboxSelecao id={c.id} rotulo={c.numero} data-escolher-conta={c.id} />;
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const totaisSelecao = useMemo(() => totaisReceber(selecionadas.map(naLista)), [selecionadas]);
-  const statusChips = useMemo(() => new Set(filtros.status.split(",").filter(Boolean)), [filtros.status]);
+  const { marcados: statusMarcados, alternar: toggleStatus } = useEscolhasNaHora(filtros.status, (status) => navegar({ status }));
+  const statusChips = new Set(statusMarcados);
   const card = filtros.card as CardKey | "";
   const centroPorId = useMemo(() => new Map(centros.map((c) => [c.id, c.nome])), [centros]);
 
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento)) })), [contas]);
-  function toggleStatus(chave: string) {
-    const s = new Set(statusChips);
-    s.has(chave) ? s.delete(chave) : s.add(chave);
-    navegar({ status: [...s].join(",") || null });
-  }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
     baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
