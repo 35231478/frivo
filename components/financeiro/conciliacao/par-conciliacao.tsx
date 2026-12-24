@@ -14,6 +14,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
+import { AvisoComJuros } from "@/components/financeiro/conciliacao/aviso-com-juros";
 import { SEM_PERMISSAO_CONCILIAR, SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
   avisoAoConciliar, ehAberto, MSG_BOLETO_AO_CONCILIAR, situacaoDoCandidato, temBoletoEmitido, tipoDaLinha,
@@ -233,6 +234,7 @@ export const ParConciliacao = memo(function ParConciliacao({
               </div>
               <button type="button" onClick={() => onBuscar(linha)} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
+            <AvisoComJuros linha={linha} travado={!podeConc || !lanca || !conta.ativo} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : lanca ? undefined : semLancar} />
             <div className="p-4 flex-1">
               {r.aba === "novo" && bloqueado ? (
                 <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>

@@ -76,9 +76,9 @@ const PARES = [
 const CADASTROS = [{ id: "catR", nome: "Serviços", tipo: "RECEITA", ativo: true }, { id: "catD", nome: "Tarifas", tipo: "DESPESA", ativo: true }];
 const SUG = { i4: { origem: "HISTORICO" as const, descricao: null, categoriaId: "catD", contraparteId: null, centroCustoId: null } };
 
-async function montar(p = perms(), sugestoes: any = SUG) {
+async function montar(p = perms(), sugestoes: any = SUG, comJuros: any = undefined) {
   const aba = createElement(AbaPendentes, {
-    conta: CONTA, pares: PARES, resumo: { todos: 4, recebimentos: 3, pagamentos: 1 }, sugestoes,
+    conta: CONTA, pares: PARES, resumo: { todos: 4, recebimentos: 3, pagamentos: 1 }, sugestoes, comJuros,
     aviso: null, importou: true, hoje: "2026-12-10", contas: [CONTA, { ...CONTA, id: "c2", nome: "Caixinha" }],
   });
   const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false }, children: aba as ReactNode });
@@ -187,5 +187,41 @@ describe("os cartões", () => {
     await montar(perms(), { i3: { origem: "HISTORICO", descricao: null, categoriaId: "catR", contraparteId: null, centroCustoId: null } });
     await clicar("[data-par=i3] [data-conciliar]");
     expect(corpos.at(-1)).toEqual({ url: "/api/financeiro/conciliacao/i3/novo-lancamento", corpo: { descricao: "Pix avulso", categoriaId: "catR", contraparteId: null, centroCustoId: null } });
+  });
+});
+
+describe("o débito que parece uma conta paga com juros", () => {
+  const POLAR = candidato({ chave: "cp:z", origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: "2026-12-01", valor: 6, nome: "Polar Peças", numero: "CP-9", lancamentoId: "z" });
+  const JUROS = { i4: { conta: POLAR, juros: 0.5 } };
+
+  it("mostra a conta e abre o Revisar valores com os juros; só o Conciliar de lá grava", async () => {
+    await montar(perms(), {}, JUROS);
+    const aviso = $("[data-par=i4] [data-com-juros='cp:z']")!;
+    expect(aviso.textContent).toContain("CP-9 · Polar Peças");
+    expect(aviso.textContent!.replace(/\u00a0/g, " ")).toContain("Venceu em 01/12/2026. R$ 6,00 + R$ 0,50 de juros");
+    expect(document.querySelectorAll("[data-com-juros]").length).toBe(1);
+    await clicar("[data-revisar-juros]");
+    expect(corpos).toEqual([]);
+    expect($("[data-janela-buscar='revisar']")).toBeTruthy();
+    expect($<HTMLInputElement>("[data-revisar='cp:z'] [data-revisar-campo=juros]")!.value).toBe("0,50");
+    await clicar("[data-buscar-conciliar]");
+    expect(corpos).toHaveLength(1);
+    expect(corpos[0]).toMatchObject({ url: "/api/financeiro/conciliacao/i4/conciliar", corpo: { chaves: ["cp:z"], revisoes: [{ chave: "cp:z", juros: 0.5 }] } });
+  });
+
+  it("o lote não lança a despesa de novo: a linha fica de fora, a não ser que a pessoa preencha", async () => {
+    await montar(perms(), SUG, JUROS);
+    await clicar("[data-selecionar-todos]"); await clicar("[data-lote-conciliar]");
+    expect(corpos.at(-1)!.corpo.pares.map((x: any) => x.itemId)).toEqual(["i1", "i2"]);
+    expect(avisos.toast.mock.calls.some(([m]) => String(m).includes("parece paga com juros"))).toBe(true);
+    await digitar("[data-par=i4] [data-campo-conc=descricao]", "Tarifa nova");
+    await clicar("[data-selecionar-todos]"); await clicar("[data-lote-conciliar]");
+    expect(corpos.at(-1)!.corpo.pares.map((x: any) => x.itemId)).toEqual(["i1", "i4", "i2"]);
+  });
+
+  it("sem o poder de lançar despesa, o botão fica travado", async () => {
+    const p = perms(); p.financeiro.fluxoCaixa = false;
+    await montar(p, {}, JUROS);
+    expect($<HTMLButtonElement>("[data-revisar-juros]")!.disabled).toBe(true);
   });
 });

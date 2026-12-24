@@ -50,6 +50,8 @@ import { linhasRepetidas, MOTIVO_REPETIDA } from "@/lib/financeiro/conciliacao-a
 import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import type { SugestaoComJuros } from "@/lib/financeiro/conciliacao-juros";
+import { debitosComJuros } from "@/lib/financeiro/conciliacao-juros-server";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { lancarTarifa } from "@/lib/financeiro/conciliacao-tarifa-server";
 
@@ -347,6 +349,8 @@ export interface TelaConciliacao {
   arquivadas: number;
   /** O que o Novo lançamento de cada linha já traz (automação ou a última conciliação da mesma descrição) */
   sugestoes: Record<string, SugestaoLancamento>;
+  /** O débito sem par que parece uma conta vencida paga com juros (lib/financeiro/conciliacao-juros): só sugestão */
+  comJuros: Record<string, SugestaoComJuros>;
 }
 
 /** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
@@ -368,14 +372,18 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
     ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
     : [];
   const pares = paresSugeridos(linhas, candidatos, preferencias);
-  const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
+  const semPar = linhas.filter((l) => !pares.has(l.id));
+  const [sugestoes, comJuros] = await Promise.all([
+    sugestoesDasLinhas(empresaId, semPar, db),
+    debitosComJuros(empresaId, contaId, semPar, new Set([...pares.values()].map((c) => c.chave)), db, semFolha),
+  ]);
   const porMes = new Map<string, number>();
   for (const a of antes) { const m = chaveDiaCivil(a.data).slice(0, 7); porMes.set(m, (porMes.get(m) ?? 0) + 1); }
   return {
     pares: linhas.map((linha) => ({ linha, par: pares.get(linha.id) ?? null })),
     resumo: resumoDasPendentes(linhas),
     aviso: avisoMesesAnteriores([...porMes].map(([mes, quantidade]) => ({ mes, quantidade })), dias.de.slice(0, 7)),
-    preferencias, arquivadas, sugestoes,
+    preferencias, arquivadas, sugestoes, comJuros: Object.fromEntries(comJuros),
   };
 }
 
