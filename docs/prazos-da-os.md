@@ -209,7 +209,7 @@ Até o PR 4 o expediente estava escrito no código (segunda a sexta, 8h–18h, i
 - **Quem lê:** só `jornadaDaEmpresa` (`lib/atendimento/prazo-server.ts`), na hora de fixar os limites
   de um chamado cuja promessa conta "só em horário comercial". Mudar a jornada vale **dali em
   diante**: os limites já gravados nas OS não mudam.
-- **Feriados** não entram aqui (cadastro de feriados, frente à parte).
+- **Feriados** não contam: Configurações › Feriados (docs/feriados.md).
 
 ### No contrato
 
