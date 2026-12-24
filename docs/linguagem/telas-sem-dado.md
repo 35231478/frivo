@@ -82,6 +82,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Chamados | `components/portal/chamados-portal.tsx` | sim: “Nenhum chamado registrado.” | sim | página | página |
 | Portal · Equipamentos (detalhe) | `app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx` | sim: “Nenhum atendimento registrado.” | sem pesquisa | página | página |
 | Portal · Equipamentos | `components/portal/equipamentos-portal.tsx` | sim: “Nenhum equipamento cadastrado.” | sim | página | página |
+| Portal · Locais | `components/portal/locais-portal.tsx` | sim: “Nenhum local.” | sim | página | página |
 | Portal · Financeiro | `app/(portal)/portal/(protegido)/financeiro/page.tsx` | sim: “Nenhuma fatura em aberto.” | sem pesquisa | página | página |
 | Portal · Início | `app/(portal)/portal/(protegido)/dashboard/page.tsx` | sim: “Nenhuma pendência.” | sem pesquisa | página | página |
 | Portal · Notas fiscais | `components/portal/notas-fiscais-portal.tsx` | sim | sem pesquisa | página | página |
