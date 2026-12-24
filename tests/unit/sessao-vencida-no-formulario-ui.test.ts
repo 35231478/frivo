@@ -19,7 +19,7 @@ const avisos = vi.hoisted(() => [] as string[]);
 vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<typeof import("@/components/ui/avisos")>()), toast: (t: string) => { avisos.push(t); } }));
 
 import { EntrarDeNovo, MSG_SESSAO_NO_FORMULARIO, MSG_SESSAO_RETOMADA } from "@/components/acesso/entrar-de-novo";
-import { RecarregarAoVoltar } from "@/components/pwa/recarregar-ao-voltar";
+import { FaixaConexao } from "@/components/pwa/faixa-conexao";
 import { SincronizarAcesso, INTERVALO_FOCO_MS } from "@/components/acesso/sincronizar-acesso";
 import { apiDoEscritorio, esquecerDigitado } from "@/lib/ui/algo-digitado";
 
@@ -37,7 +37,7 @@ async function digitar(el: HTMLInputElement, v: string) {
 const salvar = async () => { const r = await fetch("/api/clientes", { method: "POST" }); await flush(); return r; };
 const Tela = ({ comFormulario = true }) => h("main", null,
   comFormulario && h("form", null, h("input", { name: "nome" })), h("input", { type: "search", name: "busca" }),
-  h(EntrarDeNovo, { email: "ana@canario.exemplo", usuarioId: "u1" }), h(RecarregarAoVoltar), h(SincronizarAcesso, { mudou: false }));
+  h(EntrarDeNovo, { email: "ana@canario.exemplo", usuarioId: "u1" }), h(FaixaConexao), h(SincronizarAcesso, { mudou: false }));
 const montar = async (p = {}) => { await act(async () => { root.render(h(Tela, p)); }); await flush(); };
 
 beforeEach(async () => {
@@ -102,11 +102,11 @@ describe("salvar com a sessão vencida", () => {
 });
 
 describe("a página que se recarrega sozinha", () => {
-  it("volta da conexão: recarrega, menos com algo digitado", async () => {
+  it("volta da conexão: relê os dados sem recarregar a página, e o digitado fica", async () => {
     await digitar(campo("nome"), "Padaria");
-    window.dispatchEvent(new Event("online")); expect(recarregar).not.toHaveBeenCalled();
-    esquecerDigitado();
-    window.dispatchEvent(new Event("online")); expect(recarregar).toHaveBeenCalledOnce();
+    await act(async () => { window.dispatchEvent(new Event("offline")); });
+    await act(async () => { window.dispatchEvent(new Event("online")); }); await flush();
+    expect([recarregar.mock.calls.length, nav.refresh, campo("nome").value]).toEqual([0, 1, "Padaria"]);
   });
 
   it("volta para a aba com a sessão vencida: com algo digitado abre a entrada; sem, segue para o login", async () => {

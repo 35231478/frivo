@@ -122,7 +122,7 @@ const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
   register: true,
-  // Recarregar quando a conexão volta: só no sistema do escritório (components/pwa/recarregar-ao-voltar);
+  // Reler quando a conexão volta: só no sistema do escritório (components/pwa/faixa-conexao), sem recarregar a página;
   // no app do técnico a volta do sinal só sincroniza (não interrompe uma foto ou observação)
   reloadOnOnline: false,
   // Desligados (docs/performance-abertura-telas.md): a cada troca de endereço, um worker baixava de novo o HTML inteiro
