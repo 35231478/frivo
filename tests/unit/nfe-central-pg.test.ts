@@ -283,4 +283,13 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     logar("u8", "e1", "nada");
     await expect(pagina.default({ searchParams: Promise.resolve({ tipo: "nfe" }) })).rejects.toThrow("REDIRECT /sem-permissao");
   });
+
+  it("o período da NF-e é o da autorização, como a coluna Data; sem ela, o do envio (a NFS-e é que segue a emissão)", async () => {
+    await prisma.notaFiscalProduto.deleteMany({});
+    const virou = await nota({ criadoEm: new Date("2026-10-31T23:00:00Z"), autorizadaEm: new Date("2026-11-02T12:00:00Z") });
+    const espera = await nota({ status: "PROCESSANDO", criadoEm: new Date("2026-10-31T12:00:00Z"), autorizadaEm: null });
+    const doMes = async (mes: string) => { const d = await central.carregarCentralNfe("e1", { mes }); return [d.notas.map((n) => n.id), d.resumo.total.q]; };
+    expect(await doMes("2026-10")).toEqual([[espera], 1]);
+    expect(await doMes("2026-11")).toEqual([[virou], 1]);
+  });
 });
