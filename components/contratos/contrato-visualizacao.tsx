@@ -31,6 +31,8 @@ import {
   LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda,
 } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { EmpenhosDoContrato } from "@/components/contratos/empenhos-contrato";
+import type { EmpenhoParaVer } from "@/lib/contratos/empenhos";
 import type { Execucao } from "@/lib/contratos/execucao";
 import { ExecucaoDoContrato } from "@/components/contratos/execucao-contrato";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
@@ -122,6 +124,8 @@ export interface ContratoVisualizacaoProps {
   cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
   /** Contrato com órgão público ou Sistema S: contratado, faturado, glosa, retenções e saldo. null/ausente = particular */
   execucao?: Execucao | null;
+  /** Contrato com órgão público ou Sistema S: os empenhos com o saldo. null/ausente = particular */
+  empenhos?: EmpenhoParaVer[] | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
   /** Financeiro › Medições: o atalho para o Faturamento de contratos */
@@ -213,6 +217,8 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         <div className="card-padded space-y-8" data-secao="faturamento">
           <PainelFaturamento {...p} />
         </div>
+
+        {p.empenhos && <EmpenhosDoContrato contratoId={c.id} empenhos={p.empenhos} podeEditar={p.podeEditar} />}
 
         <BlocoRecolhido titulo="Atendimento" aberto={NO_ATENDIMENTO.includes(p.abaInicial ?? "")} dado="atendimento" resumo={resumo || "Locais, OS, responsável técnico, ART e PMOC"}>
           <FiltrosDasOs>

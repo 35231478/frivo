@@ -42,6 +42,8 @@ export interface MedicaoDocumentoProps {
     valorTotal: unknown;
     descontoValor: unknown;
     descontoPercent: unknown;
+    /** Contrato público: por que o órgão descontou (a glosa) */
+    glosaMotivo?: string | null;
     /** O valor da nota (bruto − desconto), antes das retenções na fonte */
     valorLiquido: unknown;
     /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
@@ -121,6 +123,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, or
           <>
             <LinhaTotal rotulo="Valor bruto" valor={formatarMoeda(n(medicao.valorTotal))} />
             <LinhaTotal rotulo="Desconto" valor={`− ${formatarMoeda(desconto)}`} desconto />
+            {medicao.glosaMotivo && <p className="pl-3 text-xs text-ink-muted [overflow-wrap:anywhere]" data-glosa-documento>Motivo da glosa: {medicao.glosaMotivo}</p>}
           </>
         )}
         {pagar && (

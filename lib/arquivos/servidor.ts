@@ -53,7 +53,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila, excluidos, fotosProduto, manuais] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila, excluidos, fotosProduto, manuais, empenhos] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -92,8 +92,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.produtoFoto.count({ where: { chaveArquivo: chave } }).catch((e) => { if (e?.code === "P2021") return 0; throw e; }),
     // Frivo IA, manuais: o PDF do manual ou a tabela de códigos
     prisma.manualEquipamento.count({ where: { chaveArquivo: chave } }),
+    // Contrato público: a nota de empenho
+    prisma.contratoEmpenho.count({ where: { chaveArquivo: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila + excluidos + fotosProduto + manuais > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila + excluidos + fotosProduto + manuais + empenhos > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */
