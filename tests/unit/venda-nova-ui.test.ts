@@ -132,6 +132,22 @@ describe("a tela muda com o tipo", () => {
     expect($("[data-pagamento-venda]")).not.toBeNull();
   });
 
+  it("à vista mostra 100% e o valor na linha do pagamento; na recorrente, não", async () => {
+    await montar({ venda: VENDA });
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($<HTMLInputElement>("[data-percentual-a-vista]")!.value).toBe("100,00");
+    expect($<HTMLInputElement>("[data-valor-a-vista]")!.disabled).toBe(true);
+    await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
+    expect($("[data-percentual-a-vista]")).toBeNull();
+  });
+
+  it("a categoria padrão da empresa já vem no registro novo e vai no salvar", async () => {
+    await montar({ venda: { ...VENDA, categoriaPadrao: { id: "cat-padrao", nome: "Serviços avulsos" } } });
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento().categoriaId).toBe("cat-padrao");
+  });
+
   it("orçamento sem mexer em nada: sem data da venda, sem vencimento e sem número no corpo", async () => {
     await montar({ venda: VENDA });
     await adicionarServico();
@@ -432,7 +448,7 @@ describe("recorrente", () => {
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
     await escolher($<HTMLSelectElement>("[data-termino]"), "PERSONALIZAR");
     await digitar($("[data-ocorrencias]"), "9");
-    await escolher($<HTMLSelectElement>("[data-repetir-quantidade]"), "2");
+    await digitar($("[data-repetir-quantidade]"), "2");
     expect($<HTMLInputElement>("[data-ocorrencias]")!.value).toBe("9");
     await adicionarServico();
     await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");

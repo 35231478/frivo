@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Camera, ChevronDown, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "@/components/ui/avisos";
-import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
+import { ACEITA_CONTA_POR_FOTO, useContaPorFoto } from "@/components/layout/use-conta-por-foto";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ATALHOS_NOVO, itensNovoPermitidos } from "@/lib/atalhos/novo";
@@ -22,23 +20,10 @@ export function NovoCelular() {
     return ATALHOS_NOVO.filter((a) => ok.includes(a.item));
   }, [pode, tem]);
   // Conta por foto: a câmera ou a galeria abre daqui, e a Nova despesa já abre preenchida
-  const router = useRouter();
-  const comLeitura = tem("frivoIa");
-  const porFoto = comLeitura && itens.some((i) => i.item === "pagar");
-  const [lendo, setLendo] = useState(false);
-  async function lerFoto(f: File | undefined) {
-    if (!f || lendo) return;
-    const pergunta = confirmarFecharSemSalvar(null);
-    if (pergunta && !(await pergunta)) return;
-    setLendo(true);
-    try {
-      const { lerEGuardar } = await import("@/components/financeiro/lancamento/ler-e-guardar");
-      const destino = await lerEGuardar(f, comLeitura);
-      setAberto(false);
-      window.dispatchEvent(new Event("frivo:close-menu"));
-      router.push(destino);
-    } catch { toast("Sem conexão. A foto não foi enviada.", "erro"); } finally { setLendo(false); }
-  }
+  const { disponivel: porFoto, lendo, ler } = useContaPorFoto(itens.some((i) => i.item === "pagar"), () => {
+    setAberto(false);
+    window.dispatchEvent(new Event("frivo:close-menu"));
+  });
   if (!itens.length) return null;
   return (
     <div className="mb-4" data-novo-celular>
@@ -53,8 +38,8 @@ export function NovoCelular() {
             <label className="col-span-2 flex items-center gap-2 min-h-11 px-3 rounded-lg border border-surface-border text-sm text-ink hover:bg-surface-page focus-within:ring-2 focus-within:ring-acento" data-conta-por-foto aria-busy={lendo}>
               {lendo ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Camera className="w-4 h-4 text-acento" aria-hidden />}
               {lendo ? "Lendo a foto…" : "Conta por foto"}
-              <input type="file" accept="image/*,application/pdf" className="sr-only" disabled={lendo}
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void lerFoto(f); }} />
+              <input type="file" accept={ACEITA_CONTA_POR_FOTO} className="sr-only" disabled={lendo}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void ler(f); }} />
             </label>
           )}
           {itens.map((i) => (

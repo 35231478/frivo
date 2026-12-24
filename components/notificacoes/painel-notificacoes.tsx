@@ -9,14 +9,31 @@ import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 type AbaDoSino = "todas" | "favoritas" | "pendencias";
 
+/** A última aba usada neste aparelho (só no celular) */
+const CHAVE_ABA = "frivo:aba-do-sino";
+const noCelular = () => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1023.98px)").matches;
+/**
+ * A aba que abre. No computador, Todas. No celular, um toque a menos: sem notificação por ler, as Pendências; com
+ * notificação nova, a última aba usada (Pendências só se houver alguma).
+ */
+function abaInicial(naoLidas: number, pendencias: number): AbaDoSino {
+  if (!noCelular() || pendencias <= 0) return "todas";
+  if (naoLidas <= 0) return "pendencias";
+  try { return localStorage.getItem(CHAVE_ABA) === "pendencias" ? "pendencias" : "todas"; } catch { return "todas"; }
+}
+
 /**
  * O que o sino abre: as abas Todas e Favoritas (um aviso por acontecimento) e Pendências (os totais do que espera ação),
  * com o caminho para a tela inteira de cada uma no rodapé.
  */
-export function PainelNotificacoes({ pendencias, totalPendencias, onFechar, onNaoLidas }: {
-  pendencias: React.ReactNode; totalPendencias: number; onFechar: () => void; onNaoLidas: (n: number) => void;
+export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes = 0, onFechar, onNaoLidas }: {
+  pendencias: React.ReactNode; totalPendencias: number; /** Quantas o sino mostrava por ler ao abrir */ naoLidasAntes?: number; onFechar: () => void; onNaoLidas: (n: number) => void;
 }) {
-  const [aba, setAba] = useState<AbaDoSino>("todas");
+  const [aba, setAba] = useState<AbaDoSino>(() => abaInicial(naoLidasAntes, totalPendencias));
+  const escolherAba = (nova: AbaDoSino) => {
+    setAba(nova);
+    try { if (noCelular()) localStorage.setItem(CHAVE_ABA, nova); } catch { /* sem armazenamento: abre em Todas */ }
+  };
   const { pagina, erro, marcar, marcarTodas, recarregar } = useNotificacoes(aba === "favoritas" ? "favoritas" : "todas");
   const naoLidas = pagina?.naoLidas;
   // O número do sino acompanha a marca na hora
@@ -40,8 +57,8 @@ export function PainelNotificacoes({ pendencias, totalPendencias, onFechar, onNa
       </div>
       <div className="flex gap-1 px-2 border-b border-surface-border shrink-0" role="tablist" aria-label="Notificações">
         {abas.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)} data-aba-sino={a.id}
-            className={cn("px-2 py-2.5 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
+          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => escolherAba(a.id)} data-aba-sino={a.id}
+            className={cn("px-2 py-2.5 max-lg:min-h-11 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
             {a.rotulo} <span className="tabular-nums">({a.n})</span>
           </button>
         ))}

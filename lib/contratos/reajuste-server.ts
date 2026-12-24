@@ -19,14 +19,14 @@ import { gravarItensDoContrato, itensDoContrato } from "@/lib/contratos/itens-se
 import { Prisma } from "@prisma/client";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
-import { partesBR } from "@/lib/fuso";
+import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import {
   MESES_DE_ANTECEDENCIA, desdeDoReajuste, primeiraComValorNovo, resumoReajustesLigados, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
   type Competencia, type ContratoReajuste, type HojeReajuste, type PreparoReajuste, type ResumoReajustesLigados, type SugestaoReajuste,
 } from "@/lib/contratos/reajuste";
-import type { PercentualAvulso } from "@/lib/contratos/renovacao";
+import { valorTotalDaVigencia, type PercentualAvulso } from "@/lib/contratos/renovacao";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 
 export class ErroReajuste extends Error {
@@ -41,7 +41,7 @@ export const hojeReajuste = (agora = new Date()): HojeReajuste => {
 type Db = Prisma.TransactionClient | typeof prisma;
 
 const CAMPOS = {
-  id: true, numero: true, status: true, dataInicio: true, dataFim: true, periodicidade: true, nfseReferencia: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true,
+  id: true, numero: true, status: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true, valorMensal: true, reajusteAtivo: true, reajusteIndice: true,
   reajustePercentual: true, reajusteMesAniversario: true, reajusteNotificar: true, reajusteNotificarDias: true, reajusteAdiadoAte: true, reajusteExigeAceite: true,
   descontoTipo: true, desconto: true, servicoId: true,
   itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
@@ -222,6 +222,12 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
   return depoisDoReajuste(contratoId, feito, usuarioId, agora);
 }
 
+/** O valor total da vigência acompanha o valor novo (a mesma conta do Salvar e do Renovar); sem término, fica como está */
+function totalComValor(c: { dataInicio: Date; dataFim: Date | null; periodicidade: string; intervaloMeses: number | null }, valor: number) {
+  const valorTotal = valorTotalDaVigencia(valor, chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null, c);
+  return valorTotal != null ? { valorTotal } : {};
+}
+
 /** Grava o reajuste e o valor novo do contrato (trancado). `aniversario` null = o percentual avulso, sem aniversário */
 async function gravarReajuste(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, x: {
   indice: string; percentual: number; valorAtual: number; aniversario: Competencia | null; motivo: string | null; usuarioId: string; agora: Date;
@@ -243,7 +249,7 @@ async function gravarReajuste(tx: Prisma.TransactionClient, empresaId: string, c
   await gravarItensDoContrato(tx, contratoId, r.itens);
   await tx.contrato.update({
     where: { id: contratoId },
-    data: { valorMensal: r.liquido, ...(r.desconto.tipo === "VALOR" ? { desconto: r.desconto.valor } : {}), ...(x.aniversario ? { reajusteAdiadoAte: null } : {}) },
+    data: { valorMensal: r.liquido, ...totalComValor(antes, r.liquido), ...(r.desconto.tipo === "VALOR" ? { desconto: r.desconto.valor } : {}), ...(x.aniversario ? { reajusteAdiadoAte: null } : {}) },
   });
   return { antes, valorNovo: r.liquido };
 }
@@ -314,7 +320,7 @@ function duplicado(e: unknown): never {
 // ───────────────────────── Desfazer (CO-06) ─────────────────────────
 
 type ReajusteAplicado = { contratoId: string; anoReferencia: number | null; mesReferencia: number | null; valorAnterior: unknown; data: Date; criadoEm: Date };
-type RegraDoContrato = { periodicidade: string | null; nfseReferencia: string | null };
+type RegraDoContrato = { periodicidade: string | null; intervaloMeses: number | null; nfseReferencia: string | null };
 
 /** De que competência em diante as cobranças levam o valor deste reajuste */
 function desdeDoAplicado(r: ReajusteAplicado, c: RegraDoContrato): Competencia {
@@ -366,7 +372,7 @@ export async function saiuCobrancaComValorNovo(db: Db, r: ReajusteAplicado, c: R
  * ele deu e nenhuma cobrança com o valor novo. Devolve o aniversário (o `ano` que o POST manda; null = avulso) ou null.
  */
 export async function reajusteDesfazivel(empresaId: string, contratoId: string): Promise<{ id: string; ano: number | null } | null> {
-  const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { valorMensal: true, periodicidade: true, nfseReferencia: true } });
+  const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { valorMensal: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true } });
   if (!contrato) return null;
   const r = await ultimoAplicado(prisma, contratoId);
   if (!r) return null;
@@ -444,7 +450,7 @@ export async function desfazerReajuste(empresaId: string, contratoId: string, an
     await gravarItensDoContrato(tx, contratoId, v.itens);
     await tx.contrato.update({
       where: { id: contratoId },
-      data: { valorMensal: v.liquido, ...(antes.descontoTipo === "VALOR" ? { desconto: v.desconto } : {}) },
+      data: { valorMensal: v.liquido, ...totalComValor(antes, v.liquido), ...(antes.descontoTipo === "VALOR" ? { desconto: v.desconto } : {}) },
     });
     await tx.reajusteContrato.update({
       where: { id: r.id },

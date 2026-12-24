@@ -177,6 +177,17 @@ describe("lista: filtros por data", () => {
     await escolher($("[data-filtro-atualizacao]"), "");
     expect(new Set(linhas())).toEqual(new Set(["f1", "f2"]));
   });
+
+  it("Limpar filtros tira também as datas", async () => {
+    await abrirTela();
+    const select = (s: string) => ($(s) as HTMLSelectElement);
+    await escolher($("[data-filtro-criacao]"), "30d");
+    await escolher($("[data-filtro-visibilidade]"), "INTERNO");
+    expect(todos("[data-formulario]")).toEqual([]);
+    await clicar([...document.querySelectorAll("[data-lista-vazia] button")].find((b) => txt(b) === "Limpar filtros") as HTMLElement);
+    expect([select("[data-filtro-criacao]").value, select("[data-filtro-visibilidade]").value]).toEqual(["", ""]);
+    expect(new Set(todos("[data-formulario]").map((l) => l.getAttribute("data-formulario")))).toEqual(new Set(["f1", "f2"]));
+  });
 });
 
 describe("aba Vínculos", () => {

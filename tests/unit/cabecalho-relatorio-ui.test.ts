@@ -44,6 +44,17 @@ describe("o topo do relatório", () => {
     expect($("[data-cabecalho-relatorio] [data-exportar]")).toBeTruthy();
   });
 
+  it("no celular, só a volta, o título e os três pontos; os três pontos mostram e recolhem os outros botões", async () => {
+    const mais = $("[data-mais-do-relatorio]")!;
+    const recolhido = () => $("[data-acoes-relatorio]")!.className.includes("max-md:hidden");
+    expect($("[data-voltar-celular]")?.getAttribute("href")).toBe("/financeiro/relatorios");
+    expect([mais.getAttribute("aria-expanded"), recolhido()]).toEqual(["false", true]);
+    await clicar(mais);
+    expect([mais.getAttribute("aria-expanded"), recolhido()]).toEqual(["true", false]);
+    await clicar(mais);
+    expect(recolhido()).toBe(true);
+  });
+
   it("Atualizar, ao lado do período, pede os dados de novo", async () => {
     expect($("[data-periodo] [data-atualizar-relatorio]")).toBeTruthy();
     await clicar($("[data-atualizar-relatorio]"));

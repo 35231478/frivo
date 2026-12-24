@@ -99,7 +99,7 @@ export const somaParcelas = (ps: { valor: number }[]) => reais(ps.reduce((s, p) 
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** O dia "AAAA-MM-DD" existe no calendário (30/02 não) */
-export const diaValido = (v: string) => DIA.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+export const diaValido = (v: string) => DIA.test(v) && v >= "1900" && v < "2200" && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** O plano não vale: quantidade fora de 2–48, valor ≤ 0, data inválida ou soma diferente do total */
 export function motivoPlanoInvalido(total: number, parcelas: ParcelaPlano[], maximo = MAX_PARCELAS): string | null {

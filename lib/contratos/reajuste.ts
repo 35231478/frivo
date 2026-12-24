@@ -38,6 +38,7 @@ export type ContratoReajuste = {
   reajusteExigeAceite?: boolean | null;
   dataFim?: Date | string | null;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   nfseReferencia?: string | null;
   /** O que já foi preparado, por aniversário (percentual do índice, carta e aceite) */
   preparos?: readonly PreparoReajuste[];
@@ -153,21 +154,22 @@ export function reajusteSugerivel(c: ContratoReajuste): boolean {
  * A 1ª competência de cobrança que o reajuste do aniversário alcança. Na cobrança vencida (referência ANTERIOR), a
  * parcela descreve o período de antes: a de janeiro cobra dezembro e ainda sai no valor antigo.
  */
-export function inicioDoReajuste(c: Pick<ContratoReajuste, "periodicidade" | "nfseReferencia">, aniversario: Competencia): Competencia {
-  return c.nfseReferencia === "ANTERIOR" ? somarMeses(aniversario.ano, aniversario.mes, passoCobranca(c.periodicidade)) : aniversario;
+export function inicioDoReajuste(c: Pick<ContratoReajuste, "periodicidade" | "intervaloMeses" | "nfseReferencia">, aniversario: Competencia): Competencia {
+  return c.nfseReferencia === "ANTERIOR" ? somarMeses(aniversario.ano, aniversario.mes, passoCobranca(c)) : aniversario;
 }
 const maior = (a: Competencia, b: Competencia) => (indice(a) >= indice(b) ? a : b);
 /** De que competência em diante as previsões levam o valor novo: a do aniversário, nunca um mês que já passou */
-export const desdeDoReajuste = (c: Pick<ContratoReajuste, "periodicidade" | "nfseReferencia">, aniversario: Competencia, aplicadoEm: Competencia) =>
+export const desdeDoReajuste = (c: Pick<ContratoReajuste, "periodicidade" | "intervaloMeses" | "nfseReferencia">, aniversario: Competencia, aplicadoEm: Competencia) =>
   maior(inicioDoReajuste(c, aniversario), aplicadoEm);
 
 /** A 1ª cobrança com o valor novo: dentro da vigência, na periodicidade do contrato e ainda não cobrada */
 export function primeiraComValorNovo(c: ContratoReajuste, desde: Competencia): Competencia | null {
   const cobradas = new Set((c.cobradas ?? []).map(indice));
   const inicio = new Date(c.dataInicio), fim = c.dataFim ? new Date(c.dataFim) : null;
-  for (let n = 0; n <= 24; n++) {
+  // Dois anos à frente ou, de mais de um ano em mais de um ano, um período inteiro
+  for (let n = 0; n <= Math.max(24, passoCobranca(c)); n++) {
     const m = somarMeses(desde.ano, desde.mes, n);
-    if (!cobradas.has(indice(m)) && contratoCobraNaCompetencia(inicio, fim, m.ano, m.mes, passoCobranca(c.periodicidade))) return m;
+    if (!cobradas.has(indice(m)) && contratoCobraNaCompetencia(inicio, fim, m.ano, m.mes, passoCobranca(c))) return m;
   }
   return null;
 }

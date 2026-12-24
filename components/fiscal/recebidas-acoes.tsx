@@ -60,7 +60,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/compra`, { method: "POST" });
     setOcupado(false);
     if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a compra. Tente de novo."), "erro"); router.refresh(); return; }
-    toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
+    toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas de compras. As duas foram ligadas.");
     router.push(hrefCompra(String(dados.notaCompraId)));
   }
 

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { hrefFornecedorAvulso, podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { excluirFornecedorAvulso } from "@/lib/clientes/exclusao-server";
-import { dadosFornecedorAvulso } from "@/lib/clientes/fornecedor-avulso-server";
+import { dadosFornecedorAvulso, gravarPartesDoFornecedor } from "@/lib/clientes/fornecedor-avulso-server";
 
 /** Edita o cadastro só de fornecedor (sem cliente ligado). Outra empresa ou já ligado a um cliente: 404. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +18,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!atual) return NextResponse.json({ erro: "Cadastro não encontrado. Atualize a página." }, { status: 404 });
   const r = await dadosFornecedorAvulso(u.empresaId, await req.json().catch(() => null), id);
   if ("resposta" in r) return r.resposta;
-  await prisma.fornecedor.update({ where: { id }, data: r.dados });
+  await prisma.$transaction(async (tx) => {
+    await tx.fornecedor.update({ where: { id }, data: r.dados });
+    await gravarPartesDoFornecedor(tx, u.empresaId, id, r.partes);
+  });
   return NextResponse.json({ id, href: hrefFornecedorAvulso(id) });
 }
 

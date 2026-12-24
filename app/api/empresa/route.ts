@@ -18,8 +18,8 @@ const textoBanco = (max: number) =>
 
 const empresaUpdateSchema = z.object({
   // Mensagens em português: o erro cai no campo da tela (ERRO NO CAMPO)
-  nome: z.string().trim().min(2, "Informe a razão social (mín. 2 letras).").optional(),
-  nomeFantasia: z.string().optional(),
+  nome: z.string().trim().min(2, "Informe a razão social (mín. 2 letras).").max(200, "Use até 200 caracteres").optional(),
+  nomeFantasia: z.string().max(200, "Use até 200 caracteres").optional(),
   cnpj: z.string().optional(),
   email: z.string().trim().email("E-mail inválido: confira o endereço.").optional(),
   telefone: z.string().optional(),

@@ -63,7 +63,7 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   fornecedor: "/clientes/novo?perfil=fornecedor",
   produto: `${hrefSecaoConfig("produtos")}&novo=1`,
   servico: `${hrefSecaoConfig("servicos")}&novo=1`,
-  compra: "/compras/pedidos/novo",
+  compra: "/compras/pedidos/novo?movimento=COMPRA",
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };

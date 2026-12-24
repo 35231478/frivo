@@ -10,9 +10,9 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const { session } = guard;
 
-  const formData = await req.formData();
-  const file = formData.get("logo") as File | null;
-  if (!file) return NextResponse.json({ erro: "Envie apenas imagens." }, { status: 400 });
+  // Corpo que não é formulário, ou texto no lugar do arquivo: 400 com o motivo, nunca erro do servidor
+  const file = (await req.formData().catch(() => null))?.get("logo");
+  if (!file || typeof file === "string") return NextResponse.json({ erro: "Nenhum arquivo enviado." }, { status: 400 });
   // Tipo decidido pelos BYTES (SVG/HTML disfarçado de imagem é recusado); grava o data URL normalizado
   const r = await validarArquivoUpload(file, {
     tipos: TIPOS_IMAGEM, tamanhoMax: 2 * 1024 * 1024,

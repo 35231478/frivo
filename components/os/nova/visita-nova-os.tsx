@@ -98,7 +98,7 @@ export function CartaoVisita({ numero, visita, tipoOsId, opcoes, horaPadrao, cla
           onChange={(v) => onChange({ agendarPara: v, erro: null })} onProblema={(p) => { if (p !== visita.horaRuim) onChange({ horaRuim: p }); }} />
       </FormField>
       <FormField label="Equipe ou colaboradores" required error={visita.horaRuim ? undefined : visita.erro ?? undefined}>
-        <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !visita.horaRuim && !temExecutor(visita.execucao)} />
+        <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !visita.horaRuim && !temExecutor(visita.execucao)} enxuto />
       </FormField>
       <DetalhesDaVisita valor={visita} onChange={onChange} classificacoes={classificacoes} />
     </div>
