@@ -2,7 +2,7 @@
 
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
-import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
+import { DICA_PRAZO_ATENDIMENTO, DICA_PRAZO_DAQUI_EM_DIANTE, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -15,11 +15,12 @@ import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rap
 import { rtPadrao } from "@/lib/rt/registro";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
-import { contratoSchema, MAX_DESCRICAO_SERVICOS, type ContratoInput } from "@/lib/validations";
+import { contratoSchema, MAX_DESCRICAO_SERVICOS, MAX_NOME_CONTRATO, type ContratoInput } from "@/lib/validations";
 import { novoLocalDoCliente, temEndereco, textoEndereco, unidadeDoCliente, type EnderecoCliente, type NovoLocal } from "@/lib/contratos/local-padrao";
 import { descricaoContratoDaObra, idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
@@ -82,6 +83,9 @@ const PERMISSAO_UNIDADE_CONTRATO: PermissaoCriar = [
   { modulo: "contratos", acao: "criar" },
   { modulo: "contratos", acao: "editar" },
 ];
+
+/** O número guardado no formulário ("" e indefinido = vazio) */
+const numeroDoCampo = (v: unknown): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 function toDateInput(date: Date | null | undefined) {
   return date ? chaveDiaCivil(date) : "";
@@ -329,6 +333,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
+          nome: base.nome ?? "",
+          replicarDescricaoOs: base.replicarDescricaoOs ?? false,
           // RT
           artVencimento: toDateInput(base.artVencimento),
           exibirRTPDF: base.exibirRTPDF ?? false,
@@ -767,6 +773,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 )}
               </div>
             </FormField>
+            <FormField label="Nome do contrato" name="nome" dica="Para achar o contrato certo quando o cliente tem mais de um. Aparece na lista, na pesquisa e ao abrir uma OS.">
+              <Input {...register("nome")} maxLength={MAX_NOME_CONTRATO} placeholder="Ex.: Lojas do centro" data-nome-do-contrato />
+            </FormField>
           </FormGrid>
         </FormSection>
       </div>
@@ -1065,6 +1074,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {/* Os prazos são um campo do formulário (prazosAtendimento): o erro leva até aqui; a tabela mostra a mensagem */}
           <div data-campo-nome="prazosAtendimento" data-campo-com-erro={erroPrazos ? "" : undefined}>
             <PrazosAtendimento value={prazosAtendimento} onChange={(v) => { setPrazosAtendimento(v); setErroPrazos(""); erros.limpar("prazosAtendimento"); }} horario={horarioComercial} erro={erroPrazos} />
+            {isEditing && <p className="mt-3 text-xs text-ink-muted" data-prazo-daqui-em-diante>{DICA_PRAZO_DAQUI_EM_DIANTE}</p>}
           </div>
         </FormSection>
 
@@ -1137,7 +1147,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               </FormField>
               {reajusteIndiceVal === "PERCENTUAL_FIXO" && (
                 <FormField label="Percentual ao ano (%)">
-                  <Input {...register("reajustePercentual")} type="number" step="0.001" min={0} placeholder="0,00" />
+                  <InputNumero valor={numeroDoCampo(reajustePercentualVal)} onChange={(n) => setValue("reajustePercentual", n as any, { shouldDirty: true })} placeholder="0,00" data-reajuste-percentual />
                 </FormField>
               )}
               <FormField label="Mês de aniversário" hint="Vazio: o mês do início.">
@@ -1173,12 +1183,12 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
           {multaTipoVal === "PERCENTUAL" && (
             <FormField label="Percentual (%)" name="multaRescisao" hint="Sobre as cobranças que o encerramento cancela.">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="20" data-multa-rescisao />
+              <InputNumero valor={numeroDoCampo(watch("multaRescisao"))} onChange={(n) => setValue("multaRescisao", n as any, { shouldDirty: true })} placeholder="20" data-multa-rescisao />
             </FormField>
           )}
           {multaTipoVal === "VALOR" && (
             <FormField label="Valor (R$)" name="multaRescisao">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="0,00" data-multa-rescisao />
+              <InputNumero valor={numeroDoCampo(watch("multaRescisao"))} onChange={(n) => setValue("multaRescisao", n as any, { shouldDirty: true })} placeholder="0,00" data-multa-rescisao />
             </FormField>
           )}
         </FormGrid>
@@ -1191,6 +1201,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             {descricaoVal.length}/{MAX_DESCRICAO_SERVICOS}
           </p>
         </FormField>
+        <ToggleSwitch label="Replicar descrição nas ordens de serviço" dica="A descrição dos serviços vai junto na descrição das OS que o plano de manutenção gerar daqui em diante. As já geradas não mudam."
+          description="" checked={!!watch("replicarDescricaoOs")} onChange={(v) => setValue("replicarDescricaoOs", v, { shouldDirty: true })} />
         <FormField label="Observações internas" name="observacoes" dica="Cláusulas especiais, restrições e acordos adicionais. Ficam no contrato, não vão ao cliente.">
           <Textarea {...register("observacoes")} rows={4} />
         </FormField>

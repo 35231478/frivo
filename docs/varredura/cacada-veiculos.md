@@ -17,8 +17,8 @@ Testes: `tests/unit/veiculo-despesas-vencimento-pg.test.ts` e `tests/unit/licita
 
 ## Decisões para o Edione
 
-- **D-43 Documento pago ainda avisa que vai vencer?** Hoje o IPVA com a conta paga continua em "Documentos de veículo vencendo" até alguém mudar a data. Recomendação: IPVA e licenciamento com a conta paga param de avisar; o seguro continua, porque a data dele é o fim da apólice.
-- **D-44 Manutenção do veículo no Financeiro.** O custo da manutenção fica só na ficha do veículo e não vira conta a pagar. Recomendação: um botão "Lançar no financeiro" na manutenção, como a despesa do documento.
+- **D-43 Documento pago ainda avisa que vai vencer?** (aprovado em 23/12 e feito: ver veiculo-no-financeiro.md) Hoje o IPVA com a conta paga continua em "Documentos de veículo vencendo" até alguém mudar a data. Recomendação: IPVA e licenciamento com a conta paga param de avisar; o seguro continua, porque a data dele é o fim da apólice.
+- **D-44 Manutenção do veículo no Financeiro.** (aprovado em 23/12 e feito: ver veiculo-no-financeiro.md) O custo da manutenção fica só na ficha do veículo e não vira conta a pagar. Recomendação: um botão "Lançar no financeiro" na manutenção, como a despesa do documento.
 
 ## O que confere depois de publicar
 

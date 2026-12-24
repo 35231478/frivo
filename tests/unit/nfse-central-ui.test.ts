@@ -72,7 +72,7 @@ const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
   notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50, temNoLote: true,
   resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
   opcoes: { clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split 18k" }] },
-  filtros: { q: "", situacao: "", ambiente: "", clienteId: "", servicoId: "", venda: "", numero: "", rps: "", negociacao: "", ordem: "data", dir: "desc", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
+  filtros: { q: "", situacao: "", ambiente: "", clienteId: "", servicoId: "", venda: "", numero: "", rps: "", negociacao: "", ordem: "data", dir: "desc", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, ref: null, dias: { de: "2026-03-01", ate: "2026-03-31" }, rotulo: "Março de 2026" } },
   ...o,
 });
 /** `permissoes`: true = administrador; um conjunto = o operador com ele; sem nada, sem o provedor */
@@ -184,7 +184,7 @@ describe("período, busca e filtros (na URL)", () => {
   });
 
   it("intervalo ativo: mostra o rótulo e o menu já abre nos campos preenchidos", async () => {
-    await tela(DADOS({ filtros: { ...DADOS().filtros, periodo: { tipo: "intervalo", mes: null, de: "2026-03-05", ate: "2026-03-20", rotulo: "05/03/2026 a 20/03/2026" } } }));
+    await tela(DADOS({ filtros: { ...DADOS().filtros, periodo: { tipo: "intervalo", mes: null, de: "2026-03-05", ate: "2026-03-20", ref: null, dias: { de: "2026-03-05", ate: "2026-03-20" }, rotulo: "05/03/2026 a 20/03/2026" } } }));
     expect($("[data-periodo]")!.getAttribute("data-periodo")).toBe("intervalo");
     expect(txt($("[data-periodo-rotulo]"))).toBe("05/03/2026 a 20/03/2026");
     await clicar($("[data-periodo-menu]"));

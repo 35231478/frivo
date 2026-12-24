@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import {
   TIPOS_VEICULO, datasAviso, lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos, whereAviso,
 } from "@/lib/veiculo-listagem";
-import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 import { chaveDiaBR } from "@/lib/fuso";
 import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client";
@@ -28,10 +28,10 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const empresaId = session.user.empresaId;
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
-  const dias = await diasAvisoVeiculoDaEmpresa(empresaId);
-  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : []);
+  const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
+  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [], quitados);
   const { inicioHoje, limite } = datasAviso(new Date(), dias);
-  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias);
+  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias, quitados);
 
   // ── Página atual (paginação no servidor; fotos NÃO vêm aqui — só se existem) ──
   const [linhas, total] = await Promise.all([
@@ -50,7 +50,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       : Promise.resolve([]),
     ids.length
       ? prisma.veiculoDocumento.findMany({
-          where: { veiculoId: { in: ids }, dataVencimento: { not: null } },
+          where: { veiculoId: { in: ids }, dataVencimento: { not: null }, id: { notIn: quitados } },
           select: { veiculoId: true, nome: true, dataVencimento: true },
           orderBy: { dataVencimento: "asc" },
         })

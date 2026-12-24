@@ -3,6 +3,7 @@
  * (components/documento/timbre-empresa.tsx): a logo, o nome, a razão social, o CNPJ, o endereço e os contatos; à direita o
  * que identifica o documento; o filete na cor da casa e o título no centro, em caixa alta.
  */
+import type { AjustesFolhas } from "@/lib/pdf/folhas";
 import type { PDFDocument, PDFImage } from "pdf-lib";
 import { timbreEmpresa, type EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
@@ -28,9 +29,9 @@ export const nomeECnpj = (e: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj
 export interface DocumentoPadrao { d: Desenho; empresa: EmpresaDoTimbre; logo: PDFImage | null }
 
 /** Começa um documento no padrão: a letra, a logo e o pé de cada folha. `nome`: como o documento se chama no pé */
-export async function documentoPadrao(doc: PDFDocument, empresa: EmpresaDoTimbre, nome: string, geradoEm: string): Promise<DocumentoPadrao> {
+export async function documentoPadrao(doc: PDFDocument, empresa: EmpresaDoTimbre, nome: string, geradoEm: string, ajustes?: AjustesFolhas): Promise<DocumentoPadrao> {
   const [normal, negrito] = await fontesDoDocumento(doc);
-  const d = new Desenho(doc, normal, negrito, { empresa: empresa.nomeFantasia?.trim() || empresa.nome, titulo: nome, geradoEm, pe: `${nome} · ${nomeECnpj(empresa)}` });
+  const d = new Desenho(doc, normal, negrito, { empresa: empresa.nomeFantasia?.trim() || empresa.nome, titulo: nome, geradoEm, pe: `${nome} · ${nomeECnpj(empresa)}`, ajustes });
   return { d, empresa, logo: await embutirLogo(doc, empresa.logo ?? null) };
 }
 
@@ -95,11 +96,11 @@ export function timbre({ d, empresa, logo }: DocumentoPadrao, titulo: string, di
     d.escrever(l, x, y, { tamanho: w > util ? (APOIO * util) / w : APOIO, cor: C.apoio }); y += ENTRE;
   }
 
-  d.y = Math.max(topo + altura, y, yd) + 8;
+  d.y = Math.max(topo + altura, y, yd) + d.vao(8);
   d.reta(MARGEM, d.y, fim, d.y, C.acento, 1.5);
-  d.y += 14;
+  d.espaco(14);
   for (const l of d.linhas(titulo.toLocaleUpperCase("pt-BR"), d.util, 12, d.negrito)) {
     d.escrever(l, (d.largura - d.negrito.widthOfTextAtSize(l, 12)) / 2, d.y, { tamanho: 12, fonte: d.negrito }); d.y += 16;
   }
-  d.y += 10;
+  d.espaco(10);
 }

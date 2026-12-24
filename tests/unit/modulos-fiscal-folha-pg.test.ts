@@ -77,6 +77,12 @@ describe.skipIf(!URL_PG)("Loja de Módulos — NFS-e e Custo de pessoal (Postgre
       await desligar(prisma, "e1", "fiscal");
       expect(await chamarRota("fiscal/notas", "POST", { medicaoId: "m1", origem: "MEDICAO" })).toMatchObject({ status: 403, json: { modulo: "fiscal" } });
       expect(await chamarRota("fiscal/emitente", "GET")).toMatchObject({ status: 403, json: { modulo: "fiscal" } });
+      // Cancelar a NFS-e também é do módulo: sem ele não há tela de notas, e a rota seguia aceitando
+      const nota = await prisma.notaFiscal.findFirstOrThrow({ where: { empresaId: "e1" }, select: { id: true, status: true } });
+      for (const metodo of ["GET", "POST"]) {
+        expect(await chamarRota("fiscal/notas/[id]/cancelamento", metodo, metodo === "POST" ? { acao: "cancelar", codigo: "1", motivo: "Teste" } : undefined, { id: nota.id }))
+          .toMatchObject({ status: 403, json: { modulo: "fiscal" } });
+      }
       expect(await prisma.notaFiscal.count({ where: { empresaId: "e1" } })).toBe(1);
       logarComo(sessao, { id: "uB", empresaId: "e2" });
       expect((await chamarRota("fiscal/emitente", "GET")).status).not.toBe(403);
