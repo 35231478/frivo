@@ -76,7 +76,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
 
 /**
  * CANCELAR uma conta que se repete: a pergunta não é "tem certeza", é ATÉ ONDE.
- *  - "Só esta ocorrência": cancela o mês e a repetição continua (o mês seguinte nasce normalmente);
+ *  - "Só esta ocorrência": cancela o mês e a repetição continua (as próximas, já lançadas ou por lançar);
  *  - "Esta e as próximas em aberto": encerra a repetição — as futuras em aberto saem do caminho.
  * Em nenhum dos dois alguma conta é apagada, e conta paga não muda.
  */
@@ -91,7 +91,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
   const [salvando, setSalvando] = useState(false);
 
   const ajuda: Record<EscopoEdicao, string> = {
-    ESTA: "Esta conta fica no histórico como cancelada. A repetição continua: o mês seguinte nasce normalmente.",
+    ESTA: "Esta conta fica no histórico como cancelada. As próximas continuam.",
     ESTA_E_PROXIMAS: "Encerra a repetição. Esta conta e as próximas ainda em aberto ficam canceladas; as já pagas não mudam.",
   };
 
@@ -112,7 +112,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
       toast(escopo === "ESTA_E_PROXIMAS"
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
-        : `Conta ${conta.numero} cancelada. A repetição continua.`);
+        : `Conta ${conta.numero} cancelada. As próximas continuam.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -135,7 +135,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Voltar</Button>
-        <Button loading={salvando} onClick={confirmar} variant="danger" data-confirmar-cancelar>Cancelar conta</Button>
+        <Button loading={salvando} onClick={confirmar} variant="danger" data-confirmar-cancelar>Cancelar lançamento</Button>
       </div>
     </div>
   );
