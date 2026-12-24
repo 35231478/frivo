@@ -1080,7 +1080,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               Portal do cliente desligado em Configurações › Empresa › Módulos. Os acessos ficam guardados.
             </p>
           ) : (
-          <fieldset disabled={consulta} className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-4">
           {/* Na ficha (consulta) os botões ficam desligados: o caminho é o Editar, dito aqui (antes, nada explicava) */}
           {consulta && editarHref && (
             <p className="text-xs text-ink-muted" data-portal-consulta>
@@ -1092,9 +1092,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
             </p>
           )}
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={naTela("portal")} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
-          {isEditing && <PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} />}
-          </fieldset>
+          {isEditing && <PortalContatos clienteId={initialData!.id} consulta={consulta} ativo={naTela("portal")} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && <fieldset disabled={consulta} className="min-w-0 empty:hidden"><PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} /></fieldset>}
+          </div>
           )}
         </SecaoCadastro>
       )}

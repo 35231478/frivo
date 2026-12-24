@@ -89,7 +89,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Orçamentos | `app/(portal)/portal/(protegido)/orcamentos/page.tsx` | sim: “Nenhum orçamento.” | sim | página | página |
 | Portal · Pedido compra | `components/portal/pedido-compra-portal.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
 | Portal · Pedidos de compra | `app/(portal)/portal/(protegido)/pedidos-compra/page.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
-| Portal · Pessoas | `components/portal/pessoas-portal.tsx` | sim: “Nenhum usuário de local.” | sem pesquisa | página | não se aplica: a lista vem com a página; a leitura é só depois de gravar |
+| Portal · Pessoas | `components/portal/pessoas-portal.tsx` | sim: “Nenhum usuário de local.” | sim | página | não se aplica: a lista vem com a página; a leitura é só depois de gravar |
 | Portal · PMOC | `components/portal/pmoc-portal.tsx` | sim: “Nenhum plano de manutenção (PMOC) publicado para os seus locais.” | sem pesquisa | página | página |
 | Portal · Relatórios e documentos | `app/(portal)/portal/(protegido)/documentos/page.tsx` | sim: “Nenhum relatório de ….” | sem pesquisa | página | página |
 | Portal · Sem acesso | `components/portal/sem-acesso.tsx` | não se aplica: não é lista | sem pesquisa | sim | página |
@@ -396,7 +396,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Tipo de equipamento | `components/cadastros/editores/editor-tipo-equipamento.tsx` | sim: “Nenhum formulário vinculado.” | sem pesquisa | página | sim |
 | Várias telas · Aviso de série repetida | `components/equipamentos/aviso-serie-duplicada.tsx` | não se aplica: o aviso só aparece com série repetida | sem pesquisa | página | não se aplica: aviso de série repetida: sem ele, o cadastro continua |
 | Várias telas · Contatos | `components/forms/contatos-manager.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | não se aplica: a lista vem com a página; o quadro de quem parou de receber só aparece quando a leitura responde |
-| Várias telas · Contatos | `components/forms/portal-contatos.tsx` | sim: “Nenhum contato cadastrado para conceder acesso.” | sem pesquisa | página | sim |
+| Várias telas · Contatos | `components/forms/portal-contatos.tsx` | sim: “Nenhum contato cadastrado para conceder acesso.” | sim | página | sim |
 | Várias telas · Contatos do cliente | `components/cadastro-rapido/contatos-no-contexto.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | sim | sim |
 | Várias telas · Contatos do local | `components/forms/contatos-local.tsx` | sim: “Nenhum contato adicionado.” | sem pesquisa | página | página |
 | Várias telas · Ficha do cliente | `components/clientes/ficha-cliente.tsx` | sim: “Nenhum contato cadastrado.” | sem pesquisa | página | página |
