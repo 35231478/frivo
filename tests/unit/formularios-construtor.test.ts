@@ -289,7 +289,8 @@ describe("Configurações › Formulários: o construtor", () => {
 
   it("duplicar formulário: abre um NOVO com '(cópia)' e as perguntas sem id; só existe depois do Salvar", async () => {
     await abrirTela();
-    await clicar($("[data-formulario='f1'] [data-duplicar-formulario]"));
+    await clicar($("[data-formulario='f1'] [data-menu-formulario]"));
+    await clicar($("[role='menu'] [data-duplicar-formulario]"));
     const g = gaveta()!;
     expect(txt(g.querySelector("h2, h3"))).toBe("Novo formulário");
     expect(($("[data-nome-formulario]", g) as HTMLInputElement).value).toBe("Preventiva split (cópia)");
@@ -320,7 +321,7 @@ describe("Configurações › Formulários: o construtor", () => {
 
   it("quem só vê: sem paleta, sem arrastar, sem duplicar; campos travados; a prévia continua", async () => {
     await abrirTela(SO_VE);
-    expect($("[data-duplicar-formulario]")).toBeNull();
+    expect($("[data-menu-formulario]")).toBeNull();
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
     expect($("[data-paleta-perguntas]", g)).toBeNull();

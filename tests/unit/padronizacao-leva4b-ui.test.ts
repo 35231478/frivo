@@ -508,6 +508,11 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await montar(createElement(TelaFormularios), permissoes);
   }
   const linhas = () => $$("[data-formulario]").map((l) => l.getAttribute("data-formulario"));
+  /** As ações da linha ficam no botão Ações (o menu abre em portal) */
+  const noMenu = async (id: string, seletor: string) => {
+    await clicar($(`[data-formulario='${id}'] [data-menu-formulario]`));
+    await clicar($(`[role='menu'] ${seletor}`));
+  };
   const aba = (id: string) => clicar($(`[data-formularios] [data-aba="${id}"]`));
   const abasTxt = () => $$("[data-formularios] [data-aba]").map(txt);
 
@@ -520,21 +525,22 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await aba("inativos");
     expect(linhas()).toEqual(["f2"]);
     expect($$("[data-inativar-formulario]")).toEqual([]);
-    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Desarquivar Formulário antigo");
+    await clicar($("[data-formulario='f2'] [data-menu-formulario]"));
+    expect(txt($("[role='menu'] [data-reativar-formulario]"))).toBe("Desarquivar");
   });
 
   it("quem só visualiza vê os inativos, sem Reativar", async () => {
     await abrir(montarPermissoes({ configuracoes: ["visualizar"] }));
     await aba("inativos");
     expect(linhas()).toEqual(["f2"]);
-    expect($$("[data-reativar-formulario]")).toEqual([]);
+    expect($$("[data-menu-formulario]")).toEqual([]);
   });
 
   it("Reativar manda { ativo: true }: o formulário volta para os Ativos e a tela avisa", async () => {
     respostas["PUT /api/formularios/f2"] = { status: 200, corpo: { ...F2, ativo: true } };
     await abrir(CONFIG);
     await aba("inativos");
-    await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
+    await noMenu("f2", "[data-reativar-formulario]");
     // o botão padrão confirma antes (o mesmo modal de todo cadastro)
     expect(txt($("h3", dialogo()))).toBe("Desarquivar Formulário antigo?"); // o nome já diz "Formulário"
     await clicar(botao("Desarquivar", dialogo()));
@@ -551,7 +557,7 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     respostas["PUT /api/formularios/f2"] = RECUSA;
     await abrir(CONFIG);
     await aba("inativos");
-    await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
+    await noMenu("f2", "[data-reativar-formulario]");
     await clicar(botao("Desarquivar", dialogo()));
     // a recusa fica no modal, com o motivo (sem aviso de sucesso)
     expect(txt(dialogo())).toContain("Sem permissão para esta ação");
@@ -564,7 +570,7 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     respostas["DELETE /api/formularios/f1"] = { status: 200, corpo: { ok: true } };
     respostas["GET /api/formularios/f1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     await abrir(CONFIG);
-    await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
+    await noMenu("f1", "[data-inativar-formulario]");
     await clicar(botao("Sim, arquivar", dialogo()));
     expect(await toasts()).toEqual([["Formulário arquivado. Está na aba Arquivados.", "sucesso"]]);
     expect(abasTxt()).toEqual(["Ativos (0)", "Arquivados (2)"]);

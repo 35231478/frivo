@@ -43,8 +43,8 @@ export const custosDosDados = (d: DadosCompra): CustosCompra =>
   ({ frete: d.frete ?? 0, seguro: d.seguro ?? 0, impostos: d.impostos ?? 0, outrasDespesas: d.outrasDespesas ?? 0, desconto: d.desconto ?? 0 });
 
 /** O que falta para o movimento escolhido, por campo (vazio = pode gravar) */
-export const errosDaCompra = (d: CompraEscolhida, fornecedorId: string | null | undefined, temFinanceiro: boolean, agora = new Date()) => faltaNaCompra({
-  ...d, tipoCompra: d.tipoCompra ?? "PRODUTO", fornecedorId, gerarFinanceiro: d.gerarFinanceiro ?? true, parcelas: d.parcelas ?? [], custos: custosDosDados(d),
+export const errosDaCompra = (d: CompraEscolhida, fornecedorId: string | null | undefined, temFinanceiro: boolean, agora = new Date(), nova = false) => faltaNaCompra({
+  ...d, nova, tipoCompra: d.tipoCompra ?? "PRODUTO", fornecedorId, gerarFinanceiro: d.gerarFinanceiro ?? true, parcelas: d.parcelas ?? [], custos: custosDosDados(d),
 }, chaveDiaBR(agora), temFinanceiro);
 
 /** Categoria, centro e conta: da empresa e ativos (o que já estava no pedido pode ficar). Recusa com ErroRefEmpresa */
@@ -163,14 +163,14 @@ export function mexeNoLancamento(antes: { compra: CompraDoPedidoTela; fornecedor
 
 /** Permissão, campos e cadastros da tela da compra, num lugar só para criar e editar. Devolve a recusa ou null */
 export async function recusaDaCompra(u: UsuarioPedido & { empresaId: string }, d: CompraEscolhida, p: {
-  modulos: { financeiro: boolean }; recebida?: boolean; atual?: { categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null };
+  modulos: { financeiro: boolean }; recebida?: boolean; nova?: boolean; atual?: { categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null };
 }): Promise<NextResponse | null> {
   if ((d.movimento === "COMPRA" || p.recebida) && !podeVincularNf(u)) {
     return NextResponse.json({ erro: "Lançar ou alterar a compra precisa da permissão de gerenciar compras." }, { status: 403 });
   }
-  const falta = errosDaCompra(d, d.fornecedorId, p.modulos.financeiro);
+  const falta = errosDaCompra(d, d.fornecedorId, p.modulos.financeiro, new Date(), p.nova);
   if (Object.keys(falta).length) return errosNosCampos(falta);
-  if (d.movimento === "CANCELADA") return null;
+  if (d.movimento === "CANCELADA" && !p.nova) return null;
   try { await conferirClassificacao(d, u.empresaId, p.atual); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   return null;

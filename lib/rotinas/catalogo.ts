@@ -29,7 +29,7 @@ export interface DefRotina {
 export const ROTINAS = {
   "notas-recebidas": {
     nome: "Notas recebidas", origem: "AGENDADA", caminho: "/api/cron/notas-recebidas", cron: "7 10 * * *",
-    acao: "Confira o certificado e a busca automática em Notas recebidas.", href: "/financeiro/notas-recebidas",
+    acao: "Confira o certificado e a busca automática em Notas de compras.", href: "/financeiro/notas-recebidas",
   },
   "fiscal-reconciliar": {
     nome: "Conferência das NFS-e", origem: "AGENDADA", caminho: "/api/fiscal/reconciliar", cron: "17 10 * * *",

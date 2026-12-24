@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
 
 /**
  * Atualizar o calendário: busca de novo as OS do período que está na tela (os filtros, o mês e a
@@ -22,7 +23,9 @@ export function AtualizarCalendario() {
       title={buscando ? "Atualizando…" : "Atualizar"}
       data-atualizar-calendario
       className={cn(
-        "p-2 rounded-lg border border-surface-border text-ink-muted transition-colors",
+        "p-2 rounded-lg border border-surface-border text-ink-muted transition-colors", ALVO_TOQUE_LG,
+        // no celular, puxar a tela para baixo atualiza: o botão sai e o topo cabe numa linha
+        "max-sm:hidden",
         buscando ? "bg-surface-alt cursor-progress" : "bg-white hover:bg-surface-alt hover:text-ink",
       )}
     >

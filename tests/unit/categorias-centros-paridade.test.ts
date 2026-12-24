@@ -32,7 +32,7 @@ describe("Centros de custo em Financeiro › Cadastros", () => {
   it("a página usa a tela do cadastro padronizado e pede o módulo financeiro", () => {
     const pg = ler("app/(dashboard)/financeiro/centros-custo/page.tsx");
     expect(pg).toMatch(/exigirModuloNaPagina\("financeiro"\)/);
-    expect(pg).toMatch(/<CentrosCustoTela \/>/);
+    expect(pg).toMatch(/<CentrosCustoTela titulo="Centros de custo"/);
   });
 
   it("no menu, entre Categorias financeiras e Fornecedores; a rota está entre as páginas do painel", () => {

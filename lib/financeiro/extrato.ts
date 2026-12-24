@@ -75,6 +75,8 @@ export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   /** Todas as categorias e centros do rateio da conta */
   rateio?: ClassificacaoRateio;
+  /** A categoria que a tela mostra, no valor do filtro (a receita antiga só tem o texto); o servidor marca quando há filtro */
+  chaveCategoria?: string;
   /** Com filtro de categoria ou centro: a parte do valor que é do filtro (a lista mostra e soma só ela; o saldo é o da conta) */
   parte?: number;
   origem: OrigemLinha;

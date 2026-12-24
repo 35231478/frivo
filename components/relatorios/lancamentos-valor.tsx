@@ -121,12 +121,17 @@ function Valor({ l }: { l: LancamentosDoValor["linhas"][number] }) {
   );
 }
 
-/** O valor da tabela que abre os lançamentos dele. O zero não tem o que abrir */
-export function ValorClicavel({ valor, texto, rotulo, onAbrir }: { valor: number; texto: string; rotulo: string; onAbrir: () => void }) {
+const CLASSE_VALOR = "tabular-nums [font:inherit] text-inherit hover:text-primary-700 hover:underline focus-visible:underline";
+
+/** O valor da tabela que abre os lançamentos dele: a lista (`abre`) ou, sem ela, a gaveta. O zero não tem o que abrir */
+export function ValorClicavel({ valor, texto, rotulo, onAbrir, abre }: { valor: number; texto: string; rotulo: string; onAbrir: () => void; abre?: { href: string; lista: string } | null }) {
   if (!valor) return <>{texto}</>;
+  if (abre) {
+    return <Link href={abre.href} prefetch={false} aria-label={`${rotulo}: ${texto}. Abrir ${abre.lista}`} title={`Abrir ${abre.lista}`} className={CLASSE_VALOR} data-abrir-lista-valor>{texto}</Link>;
+  }
   return (
     <button type="button" onClick={onAbrir} aria-label={`${rotulo}: ${texto}. Ver lançamentos`} title="Ver lançamentos"
-      className="tabular-nums [font:inherit] text-inherit hover:text-primary-700 hover:underline focus-visible:underline" data-abrir-valor>
+      className={CLASSE_VALOR} data-abrir-valor>
       {texto}
     </button>
   );

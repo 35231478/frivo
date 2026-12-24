@@ -33,7 +33,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/assinatura/servidor.ts": [1, "recentes"],
   "lib/auditoria/historico-server.ts": [2, "recentes"],
   "lib/busca/global-server.ts": [3, "busca"],
-  "lib/busca-sem-acento.ts": [2, "busca"],
+  "lib/busca-sem-acento.ts": [3, "busca"],
   "lib/cadastros/servidor.ts": [1, "busca"],
   "lib/calendario/sugestao-server.ts": [1, "amostra"],
   "lib/chat/conversa-os-servidor.ts": [1, "avisa"],

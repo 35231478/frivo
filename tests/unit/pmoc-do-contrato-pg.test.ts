@@ -119,6 +119,16 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
   });
   const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+  it("a proposta de repetir a cada 4 meses leva o intervalo ao contrato, ao plano e às OS periódicas", async () => {
+    const k = await propostaConvertida({ intervaloContrato: 4 });
+    expect(await prisma.contrato.findUnique({ where: { id: k }, select: { periodicidade: true, intervaloMeses: true } })).toEqual({ periodicidade: "TRIMESTRAL", intervaloMeses: 4 });
+    const r = await chamar("doContrato", "POST", { corpo: { contratoId: k } });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const itens = (await planos(k)).flatMap((p: any) => p.cronograma);
+    expect(itens.length).toBeGreaterThan(0);
+    expect(itens.every((c: any) => c.intervaloMeses === 4)).toBe(true);
+  });
+
   it("a proposta convertida cria um rascunho por local, já preenchido, sem gerar OS", async () => {
     const k = await propostaConvertida();
     const r = await chamar("doContrato", "POST", { corpo: { contratoId: k } });

@@ -1,6 +1,6 @@
 /** A regra da Nova compra (lib/compras/movimento): movimento, totais, parcelas, previsão e o que falta em cada caso */
 import { describe, expect, it } from "vitest";
-import { SEM_CUSTOS, faltaNaCompra, lerParcelas, motivoParcelas, movimentoDoPedido, parcelasParaTotal, previsaoDoPedido, statusDoMovimento, totaisDaCompra } from "@/lib/compras/movimento";
+import { SEM_CUSTOS, custosLevados, custosQueFaltam, faltaNaCompra, lerParcelas, motivoParcelas, movimentoDoPedido, parcelasParaTotal, parcelasQueFaltam, previsaoDoPedido, resumoDaCompra, statusDoMovimento, totaisDaCompra } from "@/lib/compras/movimento";
 
 const HOJE = "2026-12-23";
 const base = {
@@ -44,15 +44,47 @@ describe("total e parcelas", () => {
 describe("previsão do pedido no fluxo de caixa", () => {
   const pedido = {
     status: "SOLICITADO", movimento: "PEDIDO", gerarFinanceiro: true, prazo: "2027-01-05", custos: { ...SEM_CUSTOS, frete: 20 },
-    parcelas: [{ vencimento: "2027-01-10", valor: 60 }, { vencimento: "2027-02-10", valor: 60 }], itens: [{ quantidade: 10, valorEstimado: 10, recebido: 0 }],
+    parcelas: [{ vencimento: "2027-01-10", valor: 60 }, { vencimento: "2027-02-10", valor: 60 }], levados: SEM_CUSTOS, itens: [{ quantidade: 10, valorEstimado: 10, recebido: 0, recebidoPorNf: 0, valorRecebido: 0 }],
   };
   it("entra com as parcelas; sem condição, no prazo", () => {
     expect(previsaoDoPedido(pedido)).toEqual(pedido.parcelas);
     expect(previsaoDoPedido({ ...pedido, parcelas: null })).toEqual([{ vencimento: "2027-01-05", valor: 120 }]);
   });
-  it("recebido pela metade, só a outra metade; cotação, pedido antigo, encerrado e sem financeiro ficam fora", () => {
-    expect(previsaoDoPedido({ ...pedido, status: "PARCIAL", itens: [{ quantidade: 10, valorEstimado: 10, recebido: 5 }] }).reduce((s, p) => s + p.valor, 0)).toBe(60);
+  it("recebido por NF pela metade, só a outra metade; cotação, pedido antigo, encerrado e sem financeiro ficam fora", () => {
+    expect(previsaoDoPedido({ ...pedido, status: "PARCIAL", itens: [{ quantidade: 10, valorEstimado: 10, recebido: 5, recebidoPorNf: 5, valorRecebido: 50 }] }).reduce((s, p) => s + p.valor, 0)).toBe(60);
     for (const x of [{ movimento: "COTACAO" }, { movimento: null }, { status: "CONCLUIDO" }, { status: "CANCELADO" }, { gerarFinanceiro: false }]) expect(previsaoDoPedido({ ...pedido, ...x })).toEqual([]);
+  });
+});
+
+describe("compra recebida em partes: o que veio + o que falta = o total", () => {
+  // O caso do teste de ponta a ponta: frete 60, desconto 30, três parcelas; a primeira entrega leva parte do frete e do desconto
+  const custos = { ...SEM_CUSTOS, frete: 60, desconto: 30 };
+  const plano = ["2027-01-10", "2027-02-10", "2027-03-10"].map((vencimento) => ({ vencimento, valor: 343.34 }));
+  const rec = (frete: number, desconto: number, q: number, vu: number, devolvido = 0) => ({ ...SEM_CUSTOS, frete, desconto, itens: [{ quantidade: q, devolvido, valorUnitario: vu }] });
+  const itens = (recebido: number, valorRecebido: number, recebidoPorNf = 0) => [{ quantidade: 10, valorEstimado: 100, recebido, valorRecebido, recebidoPorNf }];
+
+  it("a previsão desconta o frete e o desconto que o recebimento já levou, e o total fecha", () => {
+    const levados = custosLevados([rec(40, 20, 8, 102)]);
+    expect(custosQueFaltam(custos, levados)).toEqual({ ...SEM_CUSTOS, frete: 20, desconto: 10 });
+    const soma = parcelasQueFaltam({ itens: itens(8, 816), custos, levados, parcelas: plano, prazo: null }).reduce((s, p) => s + Math.round(p.valor * 100), 0) / 100;
+    expect(soma).toBe(210); // 2 × 100 + 20 − 10
+    const { totalItens, total } = resumoDaCompra(itens(8, 816), custos, levados);
+    expect([totalItens, total]).toEqual([1016, 1046]);
+    expect(816 + 40 - 20 + soma).toBe(total);
+  });
+  it("devolver ao fornecedor devolve a parte do frete e do desconto; devolver tudo volta ao combinado", () => {
+    expect(custosLevados([rec(40, 20, 8, 100, 4)])).toEqual({ ...SEM_CUSTOS, frete: 20, desconto: 10 });
+    expect(custosLevados([rec(40, 20, 8, 100, 8)])).toEqual(SEM_CUSTOS);
+  });
+  it("tudo recebido sem NF: só os custos que vieram, e nada mais a pagar; por NF, os do pedido", () => {
+    const levados = custosLevados([rec(50, 0, 10, 100)]);
+    expect(resumoDaCompra(itens(10, 1000), custos, levados)).toMatchObject({ total: 1050, custos: { frete: 50, desconto: 0 } });
+    expect(parcelasQueFaltam({ itens: itens(10, 1000), custos, levados, parcelas: plano, prazo: null }).reduce((s, p) => s + p.valor, 0)).toBe(0);
+    expect(resumoDaCompra(itens(10, 1020, 10), custos, SEM_CUSTOS).total).toBe(1050);
+  });
+  it("nada recebido: o total do pedido; preço real antigo sem recebimento vale", () => {
+    expect(resumoDaCompra(itens(0, 0), custos, SEM_CUSTOS).total).toBe(1030);
+    expect(resumoDaCompra([{ ...itens(0, 0)[0], valorReal: 90 }], SEM_CUSTOS, SEM_CUSTOS).total).toBe(900);
   });
 });
 

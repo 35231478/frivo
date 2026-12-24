@@ -155,7 +155,7 @@ describe("F1: onde a regra é usada", () => {
     expect(tela).toMatch(/export const ROTULO_SEM_CONTA = "Lançamentos sem conta";/);
     expect(tela).toMatch(/<dt className="inline-flex items-center gap-1 text-ink-muted">\{ROTULO_SEM_CONTA\}<Dica texto=\{DICA_SEM_CONTA\}/);
     expect(tela).toMatch(/formatarMoeda\(emBranco\)/);
-    expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
+    expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums whitespace-nowrap font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
     expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).not.toMatch(/mais o que entrou/);
   });
 });
