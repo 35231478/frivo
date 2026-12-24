@@ -79,6 +79,8 @@ export interface MovGiro {
   /** Com sinal */
   quantidade: number;
   saldoApos: number;
+  /** Quanto o lançamento vale, sempre positivo (lib/estoque/custo-na-data › custearRazao) */
+  valor?: number | null;
 }
 
 export interface LinhaGiro {
@@ -129,13 +131,13 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
   }
   const base = produtos.flatMap((p) => {
     const ms_ = porProduto.get(p.id) ?? [];
-    let saldoInicial = 0, entradas = 0, consumo = 0, ajustes = 0, movNoPeriodo = 0;
+    let saldoInicial = 0, entradas = 0, consumo = 0, consumido = 0, ajustes = 0, movNoPeriodo = 0;
     for (const m of ms_) {
       if (m.dia < dias.de) { saldoInicial = m.saldoApos; continue; }
       movNoPeriodo += 1;
       if (m.tipo === "ENTRADA" || (m.tipo === "SAIDA" && m.origem === "COMPRA")) entradas += m.quantidade;
       else if (m.tipo === "AJUSTE") ajustes += m.quantidade;
-      else if (TIPOS_CONSUMO.includes(m.tipo)) consumo -= m.quantidade;
+      else if (TIPOS_CONSUMO.includes(m.tipo)) { consumo -= m.quantidade; consumido -= Math.sign(m.quantidade) * cent(m.valor ?? 0); }
     }
     const saldoFinal = ms_.length ? ms_[ms_.length - 1].saldoApos : 0;
     if (!movNoPeriodo && arred3(saldoFinal) === 0) return [];
@@ -160,7 +162,8 @@ export function giroEAbc(produtos: readonly ProdutoGiro[], movs: readonly MovGir
       giro: estoqueMedio > 0 ? um(Math.max(0, c) / estoqueMedio) : null,
       cobertura: c > 0 && saldoFinal > 0 && nDias > 0 ? Math.floor(saldoFinal / (c / nDias)) : null,
       custoMedio: custo,
-      valorConsumo: custo != null && c > 0 ? cent(c * custo) / 100 : 0,
+      // Cada saída pelo custo da hora dela: a compra seguinte não muda o que já foi consumido
+      valorConsumo: c > 0 ? Math.max(0, consumido) / 100 : 0,
       valorEstoque: custo != null && saldoFinal > 0 ? cent(saldoFinal * custo) / 100 : 0,
     }];
   });
@@ -212,17 +215,17 @@ export interface LinhaMovimentacao {
   quantidade: number;
   saldoApos: number;
   custoUnitario: number | null;
-  /** |quantidade| × custo unitário (null = sem custo no movimento) */
+  /** Quanto o lançamento vale (null = produto sem custo) */
   valor: number | null;
   observacao: string | null;
   usuario: string | null;
 }
 
-/** O resumo por tipo: quantos movimentos e o valor (só os que têm custo) */
-export function resumoMovimentacoes(movs: readonly { tipo: TipoMov; quantidade: number; custoUnitario: number | null }[]) {
+/** O resumo por tipo: quantos movimentos e o valor (o estorno desconta da saída que ele desfez; no ajuste, negativo é perda) */
+export function resumoMovimentacoes(movs: readonly { tipo: TipoMov; quantidade: number; valor: number | null }[]) {
   return TIPOS_MOV.map((tipo) => {
-    const ls = movs.filter((m) => m.tipo === tipo);
-    return { tipo, rotulo: LABEL_TIPO[tipo], movimentos: ls.length, valor: ls.reduce((t, m) => t + (m.custoUnitario != null ? cent(totalDaConta(Math.abs(m.quantidade), m.custoUnitario)) : 0), 0) / 100 };
+    const ls = movs.filter((m) => m.tipo === tipo), soma = ls.reduce((t, m) => t + Math.sign(m.quantidade) * cent(m.valor ?? 0), 0);
+    return { tipo, rotulo: LABEL_TIPO[tipo], movimentos: ls.length, valor: (tipo === "AJUSTE" ? soma : Math.abs(soma)) / 100 };
   });
 }
 

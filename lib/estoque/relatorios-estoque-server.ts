@@ -1,6 +1,7 @@
 /**
  * Giro, curva ABC e movimentações do estoque no servidor (as regras em relatorios-estoque.ts): o razão do estoque e os
- * produtos que controlam estoque, só da empresa. O custo médio é o de hoje (lib/estoque/custo › custosMedios).
+ * produtos que controlam estoque, só da empresa. O estoque vale pelo custo médio de hoje (lib/estoque/custo › custosMedios); o que
+ * saiu, pelo custo médio da hora da saída (lib/estoque/custo-na-data), igual ao custo na OS, à Margem e ao CMV.
  *  - Giro e curva ABC: sem período na URL, o ano de hoje; "Todo o período" vai do primeiro movimento até hoje.
  *  - Movimentações: sem período na URL, o mês de hoje; a tela pagina, o Exportar leva tudo (até LIMITE_EXPORTAR).
  */
@@ -10,10 +11,12 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { custosMedios } from "@/lib/estoque/custo";
+import { custearRazao } from "@/lib/estoque/custo-na-data";
+import { lancamento, ORDEM_DO_RAZAO, SELECT_LANCAMENTO } from "@/lib/estoque/custo-na-data-server";
 import { origemNoExtrato } from "@/lib/estoque/regras";
 import { condOrigem } from "@/lib/estoque/servidor";
 import {
-  classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl, valorDoMovimento,
+  classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl,
   type LinhaMovimentacao, type MovGiro, type ProdutoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 
@@ -35,12 +38,12 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
     }),
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, ...(periodo.lt && { data: { lt: periodo.lt } }) },
-      orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-      select: { produtoId: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true },
+      orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
     }),
   ]);
   const custos = await custosMedios(empresaId, produtos.map((p) => p.id));
-  const razao: MovGiro[] = movs.map((m) => ({ produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
+  const valores = custearRazao(movs.map(lancamento));
+  const razao: MovGiro[] = movs.map((m) => ({ valor: valores.get(m.id)?.valor ?? null, produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
   const cadastro: ProdutoGiro[] = produtos.map((p) => ({
     id: p.id, nome: p.nome, codigo: p.codigo, unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null,
   }));
@@ -56,26 +59,30 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
   const where: Prisma.MovimentacaoEstoqueWhereInput = { ...semTipo, ...(tipo && { tipo }) };
   const [total, todas] = await Promise.all([
     prisma.movimentacaoEstoque.count({ where }),
-    prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { tipo: true, quantidade: true, custoUnitario: true } }),
+    prisma.movimentacaoEstoque.findMany({ where: o.exportar ? where : semTipo, select: { id: true, produtoId: true, tipo: true, quantidade: true } }),
   ]);
+  // O custo de cada saída depende do que entrou antes: o razão dos produtos do período, do começo até o fim dele
+  const valores = o.comCusto && todas.length ? custearRazao((await prisma.movimentacaoEstoque.findMany({
+    where: { empresaId, produtoId: { in: [...new Set(todas.map((m) => m.produtoId))] }, ...(periodo.lt && { data: { lt: periodo.lt } }) }, orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
+  })).map(lancamento)) : null;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, total);
   const movs = total ? await prisma.movimentacaoEstoque.findMany({
     where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
     ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)),
     select: {
-      id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, custoUnitario: true, observacao: true, refId: true,
+      id: true, data: true, tipo: true, origem: true, quantidade: true, saldoApos: true, observacao: true, refId: true,
       produto: { select: { id: true, nome: true, codigo: true, unidade: true } }, usuario: { select: { nome: true } },
     },
   }) : [];
   const linhas: LinhaMovimentacao[] = movs.map((m) => {
-    const q = Number(m.quantidade), custo = o.comCusto && m.custoUnitario != null ? Number(m.custoUnitario) : null;
+    const q = Number(m.quantidade), custo = valores?.get(m.id);
     return {
       id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: nomeProduto(m.produto), unidade: m.produto.unidade,
-      tipo: m.tipo, origem: origemNoExtrato(m), quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo, valor: valorDoMovimento(q, custo),
+      tipo: m.tipo, origem: origemNoExtrato(m), quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
   });
-  const resumo = resumoMovimentacoes(todas.map((m) => ({ tipo: m.tipo, quantidade: Number(m.quantidade), custoUnitario: o.comCusto && m.custoUnitario != null ? Number(m.custoUnitario) : null })));
+  const resumo = resumoMovimentacoes(todas.map((m) => ({ tipo: m.tipo, quantidade: Number(m.quantidade), valor: valores?.get(m.id)?.valor ?? null })));
   return { periodo: periodoTela(periodo), tipo, origem, linhas, total, pagina, porPagina, resumo, truncado: !!o.exportar && total > LIMITE_EXPORTAR };
 }

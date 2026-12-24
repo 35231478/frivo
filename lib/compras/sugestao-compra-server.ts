@@ -9,7 +9,7 @@
  * Empresa sempre a da sessão (quem chama passa).
  */
 import { prisma } from "@/lib/prisma";
-import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
+import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
 import { ORIGENS_ENTRADA_COM_PRECO, situacaoEstoque } from "@/lib/estoque/regras";
 import {
   inicioDaJanela, sugestoesDeCompra, type CompraDoHistorico, type ProdutoEmFalta, type SugestaoCompra,
@@ -31,7 +31,7 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
 
   const ids = emFalta.map((p) => p.produtoId);
   const desde = inicioDaJanela(agora);
-  const [movs, itensNf] = await Promise.all([
+  const [movs, itensNf, desfeitos] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 }, data: { gte: desde } },
       select: { id: true, produtoId: true, custoUnitario: true, data: true, refId: true },
@@ -43,7 +43,10 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
         nota: { select: { dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } } },
       },
     }),
+    recebimentosDesfeitos(empresaId, ids),
   ]);
+  // A compra alterada, cancelada ou excluída não é compra
+  const naoValem = new Set(desfeitos);
 
   // O fornecedor e a data da entrada vêm da nota que a originou, quando existe
   const notaIds = movs.map((m) => m.refId).filter((x): x is string => !!x);
@@ -54,11 +57,11 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
       })
     : [];
   const notaPorId = new Map(notas.map((n) => [n.id, n]));
-  // A compra recebida sem NF: a referência é o recebimento. O desfeito (compra alterada ou cancelada) não é compra
+  // A compra recebida sem NF: a referência é o recebimento
   const recebimentos = notaIds.length
     ? await prisma.pedidoCompraRecebimento.findMany({
         where: { empresaId, id: { in: notaIds } },
-        select: { id: true, observacao: true, pedido: { select: { fornecedor: { select: { nome: true } } } } },
+        select: { id: true, pedido: { select: { fornecedor: { select: { nome: true } } } } },
       })
     : [];
   const recebimentoPorId = new Map(recebimentos.map((r) => [r.id, r]));
@@ -67,7 +70,7 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
   for (const m of movs) {
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
     const recebimento = m.refId ? recebimentoPorId.get(m.refId) : undefined;
-    if (recebimento?.observacao === RECEBIMENTO_DESFEITO) continue;
+    if (m.refId && naoValem.has(m.refId)) continue;
     compras.push({
       produtoId: m.produtoId,
       // A nota é o documento da compra: a entrada e o item da MESMA nota são uma compra só

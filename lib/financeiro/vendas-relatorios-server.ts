@@ -265,7 +265,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const [itensMed, servOrc, prodOrc, itensCt] = await Promise.all([
     medicoes.length ? db.medicaoItem.findMany({
       where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+      select: { medicaoId: true, orcamentoId: true, ordemServicoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
@@ -301,13 +301,13 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...(produto && id && { produtoId: id }) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
       itens = [
         ...(porOrcServ.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) })),
-        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal), ...(i.produtoId && { produtoId: i.produtoId }) })),
+        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal), ...(i.produtoId && { produtoId: i.produtoId, saiuPor: { orcamentoId: c.orcamentoId } }) })),
       ];
     } else if (c.contratoId) {
       itens = (porContrato.get(c.contratoId) ?? []).map((i): ItemBruto => ({

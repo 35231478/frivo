@@ -114,7 +114,7 @@ export async function equipamentosDaOs(empresaId: string, osId: string): Promise
 }
 
 /**
- * O CUSTO da OS de garantia: as peças que saíram do estoque para a OS, pelo custo de compra da data (a mesma regra da
+ * O CUSTO da OS de garantia: as peças que saíram do estoque para a OS, pelo custo médio da hora (a mesma regra da
  * margem, lib/estoque/custo-os), e as despesas de campo aprovadas. Mão de obra não entra: não há custo por hora do técnico.
  */
 export async function custoDaGarantia(empresaId: string, osId: string): Promise<{ materiais: number; despesas: number; total: number }> {
