@@ -232,7 +232,7 @@ describe("o link do RT (sem login)", () => {
     resposta = (url) => (url.startsWith("/api/publico/arts/") ? { status: 201, corpo: { numero: "ART 1020270012345", avisado: false } } : null);
     await form();
     await clicar($("[data-enviar-renovacao]"));
-    expect(txt($("[data-renovacao-recebida]"))).toBe("ART 1020270012345 recebida. O aviso ao escritório não saiu: informar a empresa.");
+    expect(txt($("[data-renovacao-recebida]"))).toBe("ART 1020270012345 recebida. O aviso ao escritório não saiu: informe a empresa.");
   });
 
   it("o mesmo erro aparece uma vez só", async () => {

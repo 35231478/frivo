@@ -6,6 +6,7 @@ import {
   emOrdem, meiosDoContato, secoesDaFicha,
   type ClienteDaFicha, type ContatoDaFicha,
 } from "@/lib/clientes/ficha";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const ICONE: Record<string, React.ReactNode> = {
   identificacao: <Building2 className="w-3.5 h-3.5" />,
@@ -42,7 +43,7 @@ export function FichaCliente({ cliente, layoutField = false }: {
 
       {!layoutField && <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
         {contatos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-ficha-vazio="contatos">Nenhum contato cadastrado.</p>
+          <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-ficha-vazio="contatos" />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2" data-ficha-contatos>
             {contatos.map((c) => (

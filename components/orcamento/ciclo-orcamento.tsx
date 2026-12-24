@@ -4,6 +4,7 @@ import { motivoDoEvento, mudancasDoEvento } from "@/lib/orcamentos/historico-cam
 import {
   CLASSE_ETAPA, ROTULO_EVENTO, rotuloEtapa, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
 } from "@/lib/orcamentos/ciclo";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface EventoLinha {
   id: string;
@@ -94,7 +95,7 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Histórico de alterações</p>
         {eventos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-eventos>Nenhuma alteração registrada.</p>
+          <PrimeiraVez compacto frase="Nenhum envio registrado." data-sem-eventos />
         ) : (
           <div className="text-sm">
             <div className={cn(COLUNAS, "hidden md:grid border-b border-surface-border pb-1.5 text-xs font-semibold text-ink-muted")} aria-hidden data-cabecalho-historico>

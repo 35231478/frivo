@@ -54,7 +54,7 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
     setErro("");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/logo`, { method: "DELETE" });
-      if (!res.ok) { setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível excluir o logo."); return; }
+      if (!res.ok) { setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível excluir o logo. Tente de novo."); return; }
       setLogo(null);
     } catch {
       setErro("Sem conexão. Tente de novo.");

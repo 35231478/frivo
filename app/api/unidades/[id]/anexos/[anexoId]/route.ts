@@ -6,7 +6,7 @@ import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 import { SELECT_ARQUIVO_ANEXO_LOCAL, exigirLocal } from "@/lib/localizacoes/anexos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
 
 /** Baixa o anexo (?inline=1 abre no navegador: só imagem comum e PDF). De outra empresa ou de outro local: 404. */
 export async function GET(req: NextRequest, { params }: Params) {

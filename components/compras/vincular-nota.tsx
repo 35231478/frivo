@@ -21,7 +21,7 @@ export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/notas-disponiveis`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (r.ok && Array.isArray(d)) setNotas(d); else { setNotas([]); setErro(d?.erro ?? "Não foi possível carregar as notas."); }
+      if (r.ok && Array.isArray(d)) setNotas(d); else { setNotas([]); setErro(d?.erro ?? "Não foi possível carregar as notas. Tente de novo."); }
     } catch { setNotas([]); setErro("Sem conexão. Tente de novo."); }
   }
   async function vincular(n: NotaDisponivel) {
@@ -29,7 +29,7 @@ export function VincularNota({ pedidoId, onFeito, disabled }: { pedidoId: string
     try {
       const r = await fetch(`/api/compras/notas/${n.id}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedidoId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível vincular."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível vincular. Tente de novo."); return; }
       if (!d?.criados) { setErro("Nenhum item desta nota corresponde aos produtos da compra."); return; }
       setAberto(false);
       toast(`NF ${n.numero} vinculada.`);

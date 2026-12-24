@@ -55,7 +55,7 @@ export async function compartilharOs(
   ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, canal: CanalCompartilhar,
 ): Promise<ResultadoCompartilhar> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS });
-  if (!os) throw new ErroCompartilhar("OS não encontrada", 404);
+  if (!os) throw new ErroCompartilhar("OS não encontrada. Atualize a página.", 404);
   const link = await linkDaOsNoServidor(ator.empresaId, os.id);
   if (link.tipo === "nenhum") throw new ErroCompartilhar(link.motivo, 409);
 

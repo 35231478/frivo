@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { FormLicitacao, licitacaoVazia, valorParaCampo, type Pessoa, type ValoresLicitacao } from "@/components/licitacoes/form-licitacao";
@@ -23,6 +22,8 @@ import { FormEncerrar, FormEtapa } from "@/components/licitacoes/acoes-licitacao
 import { DatasDoCartao, FormDataCritica, ListaDeDatas, type Cartao } from "@/components/licitacoes/datas-licitacao";
 import { JANELA_PROXIMAS_DIAS, nomeDaData, situacaoData, type DataDoCartao } from "@/lib/licitacoes/datas";
 import type { ItemData } from "@/lib/licitacoes/datas-servidor";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_RESULTADO: Record<EtapaEncerrada, TomStatus> = { GANHA: "ok", PERDIDA: "atrasado", DESISTIDA: "previsto" };
 const dataBr = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "");
@@ -86,8 +87,8 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     // O JSON também no erro: a mensagem da API ({ erro }) aparece na aba Datas
     const d = r ? await r.json().catch(() => null) : null;
     if (aba === "datas") {
-      if (!r) { setErroLista("Erro de conexão: as datas não foram carregadas."); return; }
-      if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas."); return; }
+      if (!r) { setErroLista("Sem conexão: as datas não foram carregadas. Tente de novo."); return; }
+      if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas. Tente de novo."); return; }
       setTodasDatas(d);
     } else setProximas(r?.ok && Array.isArray(d?.itens) ? d.itens : []);
   }, [aba]);
@@ -98,8 +99,8 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     void carregarDatas();
     const r = await fetch(`/api/licitacoes${encerradas ? "?encerradas=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r) { setDados(null); setErroLista("Erro de conexão: as licitações não foram carregadas."); return; }
-    if (!r.ok || !Array.isArray(d?.licitacoes)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar as licitações."); return; }
+    if (!r) { setDados(null); setErroLista("Sem conexão: as licitações não foram carregadas. Tente de novo."); return; }
+    if (!r.ok || !Array.isArray(d?.licitacoes)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar as licitações. Tente de novo."); return; }
     setDados(d);
   }, [aba, encerradas, carregarDatas]);
   useEffect(() => { setDados(null); setTodasDatas(null); void carregar(); }, [carregar]);
@@ -131,7 +132,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/licitacoes/${l.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Licitação excluída."); await carregar();
   }
 
@@ -182,7 +183,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
         </div>
       </div>
 
-      {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
+      {erroLista !== null && <ErroAoCarregar oque={aba === "datas" ? "as datas" : "as licitações"} motivo={erroLista} onTentar={() => void carregar()} />}
 
       {aba === "abertas" && proximas.length > 0 && (
         <section data-proximas-datas>
@@ -201,7 +202,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
 
       {aba === "datas" && todasDatas && (
         !todasDatas.itens.length
-          ? <p className="text-sm text-ink-muted" data-sem-datas>Nenhuma data pela frente.</p>
+          ? <PrimeiraVez frase="Nenhuma data pela frente." data-sem-datas />
           : gruposDeDatas(todasDatas.itens).map((g) => (
             <section key={g.id} data-grupo-datas={g.id}>
               <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.rotulo} <span className="font-normal">{g.itens.length}</span></h2>
@@ -223,7 +224,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
 
       {dados && aba === "abertas" && (
         !dados.licitacoes.length
-          ? <p className="text-sm text-ink-muted" data-sem-licitacoes>Nenhuma licitação aberta.</p>
+          ? <PrimeiraVez frase="Nenhuma licitação aberta." acao={podeCriar && <AcaoVazio rotulo="Nova licitação" onClick={novo} />} data-sem-licitacoes />
           : (
             <div className="flex flex-col gap-3 md:flex-row md:overflow-x-auto md:pb-2" data-quadro>
               {ETAPAS_ABERTAS.map((e) => {
@@ -273,7 +274,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
             </div>
           )}
           {!filtradas.length
-            ? <p className="text-sm text-ink-muted" data-sem-licitacoes>{texto ? "Nada encontrado." : "Nenhuma licitação encerrada."}</p>
+            ? texto ? <SemResultado busca={texto.trim()} onLimpar={() => setTexto("")} data-sem-licitacoes /> : <PrimeiraVez frase="Nenhuma licitação encerrada." data-sem-licitacoes />
             : (
               <ul className="divide-y divide-surface-border rounded-lg border border-surface-border bg-surface-card" data-encerradas>
                 {filtradas.map((l) => (

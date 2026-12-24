@@ -33,7 +33,7 @@ import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
@@ -42,6 +42,8 @@ import { AcaoMassaImprimir } from "@/components/orcamento/acao-massa-imprimir";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
@@ -180,6 +182,10 @@ export default async function OrcamentosPage({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
   });
 
+  const novoNoVazio = sp.negociacao === "VENDA"
+    ? <AcaoVazio rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" />
+    : <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />;
+
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
@@ -193,7 +199,7 @@ export default async function OrcamentosPage({
           { param: "clienteId", rotulo: "Cliente", opcoes: clientes, busca: true, clientes: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
-          { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
+          { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}
       />
@@ -244,7 +250,7 @@ export default async function OrcamentosPage({
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
-              { id: "criado", titulo: "Criado", largura: 90, ordenar: "criado", oculta: true },
+              { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
@@ -302,15 +308,11 @@ export default async function OrcamentosPage({
           />
         </div>
         {/* Sem nenhum, o cabeçalho da tabela continua à vista, como no Conta Azul */}
-        {orcamentos.length === 0 && (
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum resultado encontrado</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
-            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
-          </div>
-        )}
+        {orcamentos.length === 0 && (temFiltro(sp)
+          ? <SemResultado busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
+          : periodo.tipo !== "todos"
+            ? <SemResultado frase={`Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}.`} acao={<><VerTodoPeriodo />{podeCriar && novoNoVazio}</>} />
+            : <PrimeiraVez frase="Nenhum orçamento cadastrado." acao={podeCriar && novoNoVazio} />)}
         </ConteudoUrl>
         {orcamentos.length > 0 && (
           <PainelTotaisOrcamentos periodo={periodoTela(periodo)} resumo={resumo}

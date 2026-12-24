@@ -7,7 +7,7 @@ import { exigirFotosProduto, fotosDoProduto, produtoDaEmpresa, SELECT_FOTO_PRODU
 
 type Params = { params: Promise<{ id: string }> };
 
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
 class Cheio extends Error {}
 
 /** As fotos do produto, na ordem em que entraram (só os dados; a imagem sai em /fotos/[fotoId]) */

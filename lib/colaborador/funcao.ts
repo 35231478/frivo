@@ -64,5 +64,5 @@ export function erroDoCadastro(e: ZodError): string {
   const i = e.issues[0];
   // O e-mail é "e-mail OU vazio" (uma união): a mensagem que serve é a do e-mail
   if (i?.code === "invalid_union" && i.unionErrors[0]) return erroDoCadastro(i.unionErrors[0]);
-  return i && !["invalid_type", "invalid_enum_value", "unrecognized_keys"].includes(i.code) ? i.message : "Dados inválidos";
+  return i && !["invalid_type", "invalid_enum_value", "unrecognized_keys"].includes(i.code) ? i.message : "Dados inválidos. Confira os campos e tente de novo.";
 }

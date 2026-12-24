@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (g.erro) return g.resposta;
   const corpo = await req.json().catch(() => ({}));
   const parsed = transferenciaSchema.safeParse(corpo);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const u = g.session.user!;
   const r = await criarTransferencia(u.empresaId, u.id ?? null, parsed.data, undefined, undefined, { conferirRepetida: corpo?.confirmarRepetida !== true });
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos, ...(r.repetida && { repetida: true }) }, { status: r.status });

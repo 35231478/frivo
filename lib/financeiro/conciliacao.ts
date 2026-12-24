@@ -234,10 +234,10 @@ export function lerChave(chave: string): { origem: OrigemCandidato; id: string }
 }
 
 export const MSG_CONCILIACAO = {
-  itemNaoEncontrado: "Lançamento do banco não encontrado.",
+  itemNaoEncontrado: "Lançamento do banco não encontrado. Atualize a página.",
   jaConciliado: "Este lançamento do banco já foi conciliado.",
   arquivado: "Este lançamento do banco está arquivado. Restaure antes de conciliar.",
-  parNaoEncontrado: "Lançamento do Frivo não encontrado.",
+  parNaoEncontrado: "Lançamento do Frivo não encontrado. Atualize a página.",
   parJaConciliado: "Este lançamento do Frivo já está conciliado com outro lançamento do banco.",
   valorDiferente: "O valor do lançamento do Frivo é diferente do valor do banco.",
   sentidoDiferente: "O lançamento do banco é um recebimento e o do Frivo um pagamento (ou o contrário).",
@@ -345,7 +345,7 @@ export const MSG_CONCILIACAO_F11 = {
   repetido: "O mesmo lançamento do Frivo foi escolhido duas vezes.",
   naoConciliado: "Este lançamento não está conciliado.",
   texto: "Informe o texto que a descrição do banco deve conter.",
-  automacaoNaoEncontrada: "Automação não encontrada.",
+  automacaoNaoEncontrada: "Automação não encontrada. Atualize a página.",
 } as const;
 
 /**

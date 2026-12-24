@@ -97,7 +97,7 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect(ultimaUrl()).toMatch(/^\/orcamentos\?pedido=/);
   });
 
-  it("os filtros de várias escolhas no painel viram etiquetas; X tira um; Limpar filtros tira todos e os atalhos, menos a busca", async () => {
+  it("os filtros de várias escolhas viram etiquetas; X tira um; Limpar filtros tira todos e os atalhos, menos a busca", async () => {
     nav.qs = "busca=hospital&situacoes=APROVADO,RECUSADO&clienteId=c2&tipo=SERVICO&inativos=1&card=TOTAL";
     await montar();
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situações: 2 escolhidos", "Cliente: Hotel", "Tipo: Serviço", "Com os cancelados", "Total do período"]);
@@ -105,10 +105,11 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital&situacoes=APROVADO%2CRECUSADO&tipo=SERVICO&inativos=1&card=TOTAL");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital");
-    // no painel: marcar uma opção vale na hora
+    // no menu, escolher abre o campo; marcar uma opção vale na hora
     act(() => root.unmount()); caixa.remove(); nav.qs = "";
     await montar();
-    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-filtro-opcao=clienteId]"));
     await clicar($('[data-lista-chip="clienteId"] [data-opcao-chip="c1"]'));
     expect(ultimaUrl()).toBe("/orcamentos?clienteId=c1");
   });
