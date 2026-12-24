@@ -9,6 +9,7 @@
  *
  * O servidor monta as linhas (lib/os/movimentacoes-server); a tela filtra e busca aqui.
  */
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import type { TipoMov } from "@/lib/estoque/regras";
 
 export const FILTROS_MOVIMENTACAO = ["deposito", "inventario"] as const;
@@ -22,7 +23,7 @@ export interface LinhaMovimentacao {
   /** ISO */
   data: string;
   produto: string;
-  codigo: number | null;
+  codigo: CodigoVisto;
   unidade: string;
   /** com sinal: + volta ao estoque (ou entra no veículo), − sai do estoque */
   quantidade: number;
