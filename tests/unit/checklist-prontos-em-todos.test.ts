@@ -81,4 +81,26 @@ describe("a janela", () => {
     expect(texto("[data-erro-listas]")).toBe("Um tipo de OS mudou. Atualize a página.");
     expect(aplicado).not.toHaveBeenCalled();
   });
+  it("na tela Tipos de equipamento, um botão à vista abre a janela; quem não gerencia configurações não vê", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => new Response(JSON.stringify(
+      String(u).includes("listas-prontas") ? { tiposOs: [], tiposEquipamento: [] }
+        : String(u).startsWith("/api/cadastros/") ? { itens: [], total: 0, pagina: 1, porPagina: 50, contagens: { ativos: 0, inativos: 0, todos: 0 } } : { valor: null }))));
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { TelaTiposEquipamento } = await import("@/components/config/telas/tipos-equipamento");
+    const { permissoesTotais } = await import("@/lib/permissoes");
+    const abrir = async (role: "ADMIN" | "OPERADOR", permissoes: any) => {
+      if (root) act(() => root!.unmount());
+      const caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      await act(async () => { root!.render(createElement(PermissoesProvider, { role, permissoes, children: createElement(TelaTiposEquipamento) })); });
+      await esperar();
+    };
+    const todas = permissoesTotais();
+    await abrir("OPERADOR", { ...todas, configuracoes: { ...(todas as any).configuracoes, gerenciar: false } });
+    expect($("[data-abrir-listas-prontas]")).toBeNull();
+    await abrir("OPERADOR", todas);
+    expect(texto("[data-cabecalho-lista] [data-abrir-listas-prontas]")).toBe("Aplicar listas prontas");
+    await act(async () => { $("[data-abrir-listas-prontas]")!.click(); });
+    await esperar();
+    expect($("[data-aplicar-listas]")).not.toBeNull();
+  });
 });

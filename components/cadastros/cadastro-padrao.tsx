@@ -961,6 +961,7 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );
+  const so = !acoes.length && maisOpcoes.length === 1 ? maisOpcoes[0] : null;
   return (
     <div className="space-y-2">
       <CabecalhoLista
@@ -969,7 +970,10 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
         maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
-        maisAcoes={<MaisAcoes acoes={acoes} />}
+        // A ação própria da tela, quando é a única, fica à vista como botão (sem menu para um item)
+        maisAcoes={so ? (
+          <Button type="button" variant="secondary" onClick={so.onClick} title={so.rotulo} className="shrink-0" {...so.dados}><so.icone className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">{so.rotulo}</span></Button>
+        ) : <MaisAcoes acoes={[...acoes, ...maisOpcoes]} />}
         novo={novo}
       />
       {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
