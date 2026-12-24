@@ -367,7 +367,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                   </div>
                 </div>
               </FormField>
-              <FormGrid>
+              <FormGrid cols={3}>
                 <FormField label="Nome completo" required name="nome">
                   <Input {...register("nome")} caixa="nome" />
                 </FormField>
@@ -376,8 +376,11 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                     <Input {...register("cpf")} placeholder="000.000.000-00" inputMode="numeric" />
                   </FormField>
                 )}
+                <FormField label="E-mail" name="email" formato="email">
+                  <Input {...register("email")} caixa="email" type="email" placeholder="colaborador@empresa.com.br" />
+                </FormField>
               </FormGrid>
-              <FormGrid cols={3}>
+              <FormGrid cols={4}>
                 {verDadosPessoais && (
                   <FormField label="RG" name="rg">
                     <Input {...register("rg")} placeholder="00.000.000-0" />
@@ -386,15 +389,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de nascimento" name="dataNascimento" formato="data">
                   <Controller name="dataNascimento" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de nascimento" />} />
                 </FormField>
-                <FormField label="E-mail" name="email" formato="email">
-                  <Input {...register("email")} caixa="email" type="email" placeholder="colaborador@empresa.com.br" />
-                </FormField>
-              </FormGrid>
-              <FormGrid cols={3}>
                 <FormField label="Telefone" required name="telefone" formato="telefone">
                   <Input {...register("telefone")} placeholder="(00) 00000-0000" inputMode="tel" />
                 </FormField>
-                <div className="sm:col-span-2 flex flex-col justify-end gap-1 pb-1" data-telefone-whatsapp>
+                <div className={cn("flex flex-col justify-end gap-1 pb-1", antigos.length > 0 && "sm:col-span-2")} data-telefone-whatsapp>
                   <div className="sm:max-w-[14rem]"><ToggleSwitch checked={telefoneWhatsapp} onChange={setTelefoneWhatsapp} label="É WhatsApp" disabled={somenteLeitura} /></div>
                   {antigos.length > 0 && (
                     <p className="text-xs text-ink-muted" data-numeros-antigos>
@@ -406,7 +404,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
             </FormSection>
 
             <FormSection title="Endereço">
-              <FormGrid cols={3}>
+              <FormGrid cols={4}>
                 <CampoCep nome="cep" valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                   onEndereco={(d) => {
                     // O mesmo jeito de toda tela (lib/cep › enderecoDoCep): o logradouro do colaborador é "endereco"
@@ -414,13 +412,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                     for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
                   }} />
                 <FormField label="Logradouro" className="sm:col-span-2" name="endereco"><Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" /></FormField>
-              </FormGrid>
-              <FormGrid cols={3}>
                 <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
                 <FormField label="Complemento"><Input caixa="endereco" {...register("complemento")} /></FormField>
                 <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
-              </FormGrid>
-              <FormGrid>
                 <FormField label="Cidade" name="cidade"><Input {...register("cidade")} caixa="cidade" /></FormField>
                 <FormField label="Estado" name="estado"><Input {...register("estado")} placeholder="UF" maxLength={2} /></FormField>
               </FormGrid>

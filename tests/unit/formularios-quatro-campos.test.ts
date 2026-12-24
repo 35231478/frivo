@@ -24,6 +24,14 @@ describe("quatro campos por linha", () => {
     expect(ordem.every((x) => x > -1)).toBe(true);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
   });
+  it("colaborador: o telefone na linha do RG e o endereço numa grade só", () => {
+    const f = ler("components/forms/colaborador-form.tsx");
+    const id = bloco(f, '<FormSection title="Identificação">', "</FormSection>"), e = bloco(f, '<FormSection title="Endereço">', "</FormSection>");
+    expect(id.match(/<FormGrid/g)).toHaveLength(2);
+    for (const c of ["Nome completo", "CPF", "E-mail", "RG", "Data de nascimento", "Telefone"]) expect(id).toContain(`label="${c}"`);
+    expect(e.match(/<FormGrid/g)).toHaveLength(1);
+    for (const c of ["Logradouro", "Número", "Complemento", "Bairro", "Cidade", "Estado"]) expect(e).toContain(`label="${c}"`);
+  });
   it("cliente: os campos fiscais numa grade só, sem perder nenhum", () => {
     const f = bloco(ler("components/forms/cliente-form.tsx"), "data-secao-fiscal>", "</SecaoCadastro>");
     expect(f.match(/<FormGrid/g)).toHaveLength(1);
