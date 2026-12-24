@@ -1,11 +1,12 @@
 "use client";
 
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,7 +210,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const massa = useMassa(def);
   const router = useRouter();
   const pathname = usePathname();
-  const sp = useSearchParams();
+  const { sp, mudar } = useEnderecoNaHora(pathname);
   // As faixas próprias (Todas, Ativas, Agendadas…) ou Ativos / Inativos / Todos; a primeira é a padrão e fica fora da URL
   const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : abasDe(def);
   const aba: Aba = abas.find((x) => x.id === sp.get("aba"))?.id ?? abas[0].id;
@@ -239,12 +240,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const [errosEdicao, setErrosEdicao] = useState<Record<string, string>>({});
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
-  function mudarUrl(m: Record<string, string | null>, manterPagina = false) {
-    const p = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(m)) { if (v) p.set(k, v); else p.delete(k); }
-    if (!manterPagina && !("pagina" in m)) p.delete("pagina");
-    router.replace(`${pathname}${p.toString() ? `?${p}` : ""}`, { scroll: false });
-  }
+  const mudarUrl = (m: Record<string, string | null>, manterPagina = false) => mudar(m, { manterPagina });
 
   // Atalho "?novo=1" (ex.: "Cadastrar produto" no Estoque vazio): abre o formulário novo uma vez e tira o parâmetro
   const abriuNovoDaUrl = useRef(false);

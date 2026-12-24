@@ -6,6 +6,7 @@
  */
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 
 /** A cor e o nome; mais de dois, os dois primeiros e "+N" (todos no título) */
 export function MarcadoresNaLista({ marcadores }: { marcadores: { nome: string; cor: string }[] }) {
@@ -30,14 +31,14 @@ export const nomesEscolhidos = (opcoes: readonly { value: string; label: string 
 export function FiltroMarcadores({ opcoes, valor, onChange, dado = "marcador" }: {
   opcoes: readonly { value: string; label: string; cor?: string }[]; valor: string; onChange: (v: string | null) => void; dado?: string;
 }) {
-  const escolhidos = lista(valor);
+  const escolhas = useEscolhasNaHora(valor, onChange);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {opcoes.map((m) => {
-        const marcado = escolhidos.includes(m.value);
+        const marcado = escolhas.marcado(m.value);
         return (
           <button key={m.value} type="button" aria-pressed={marcado} {...{ [`data-filtro-${dado}`]: m.label }}
-            onClick={() => onChange((marcado ? escolhidos.filter((x) => x !== m.value) : [...escolhidos, m.value]).join(",") || null)}
+            onClick={() => escolhas.alternar(m.value)}
             className={cn("text-xs px-2.5 py-1 rounded-full border transition-colors inline-flex items-center gap-1.5",
               marcado ? "bg-acento-claro border-acento/40 text-acento font-semibold" : "bg-white border-surface-border text-ink-muted hover:border-acento/40 hover:text-ink")}>
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: m.cor }} aria-hidden />{m.label}
