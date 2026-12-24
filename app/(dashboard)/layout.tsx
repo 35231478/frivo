@@ -1,3 +1,4 @@
+import { EntrarDeNovo } from "@/components/acesso/entrar-de-novo";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { cookies } from "next/headers";
@@ -150,6 +151,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </main>
           </div>
           <MobileBottomNav />
+          {/* Sessão vencida no meio de um formulário: a entrada por cima da tela, sem perder o que foi digitado */}
+          <EntrarDeNovo email={session.user.email ?? ""} usuarioId={session.user.id} />
           {/* ANOTAÇÕES INTERNAS — ferramenta de construção do DONO do Frivo (role SUPER_ADMIN), não
               recurso do cliente. Esta é a 1ª das três travas: quem não é o dono não recebe nem a
               tag no HTML, e por isso nem chega a baixar o chunk da ferramenta (a 2ª trava está em
