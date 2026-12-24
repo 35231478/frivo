@@ -259,6 +259,8 @@ export async function impactoVeiculo(id: string, empresaId: string): Promise<Imp
       responsavel: { select: { nome: true } },
       equipe: { select: { nome: true } },
       colaboradoresPadrao: { where: { ativo: true }, select: { nome: true } },
+      documentos: { where: { contaPagarId: { not: null } }, select: { contaPagarId: true } },
+      manutencoes: { where: { contaPagarId: { not: null } }, select: { contaPagarId: true } },
       _count: { select: { checklists: true, manutencoes: true } },
     },
   });
@@ -268,6 +270,13 @@ export async function impactoVeiculo(id: string, empresaId: string): Promise<Imp
     avisos.push(`O histórico (${plural(v._count.checklists, "checklist", "checklists")}, ${plural(v._count.manutencoes, "manutenção", "manutenções")}) é preservado.`);
   const marcadas = await prisma.ordemServico.count({ where: { empresaId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, atividades: { some: { veiculoId: id, status: "AGENDADA" } } } });
   if (marcadas) avisos.push(`${plural(marcadas, "OS marcada continua", "OS marcadas continuam")} com este veículo: troque o veículo na OS.`);
+  // Veículo vendido ou devolvido: o seguro, o IPVA e a oficina que ainda vão vencer não saem sozinhos do Financeiro
+  const contas = [...v.documentos, ...v.manutencoes].map((x) => x.contaPagarId).filter((x): x is string => !!x);
+  const abertas = contas.length
+    ? await prisma.contaPagar.findMany({ where: { empresaId, id: { in: contas }, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } }, orderBy: { numero: "asc" }, select: { numero: true } })
+    : [];
+  if (abertas.length)
+    avisos.push(`${plural(abertas.length, "conta a pagar deste veículo continua", "contas a pagar deste veículo continuam")} em aberto no Financeiro: ${lista(abertas.map((c) => c.numero))}.`);
   if (v.responsavel) avisos.push(`O responsável (${v.responsavel.nome}) continua vinculado.`);
   if (v.equipe) avisos.push(`Continua vinculado à equipe ${v.equipe.nome}.`);
   if (v.colaboradoresPadrao.length)
