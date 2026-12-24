@@ -247,11 +247,12 @@ function Avisos({ v, vazio }: { v: VeiculoLinha; vazio?: React.ReactNode }) {
 const COLUNAS: ColunaPro[] = [
   // Uma coluna para cada dado, como no Field; Combustível, Cor, RENAVAM e Criado em ficam sob pedido (Colunas)
   { id: "veiculo", titulo: "Placa", ordenar: "placa", obrigatoria: true, largura: 138 },
+  // Modelo e Responsável dividem o espaço que sobra: o nome e a equipe aparecem inteiros
   { id: "modelo", titulo: "Modelo", ordenar: "modelo", minimo: 130, classe: "truncate" },
   { id: "marca", titulo: "Marca", ordenar: "marca", largura: 116, classe: "truncate" },
   { id: "tipo", titulo: "Tipo", ordenar: "tipo", largura: 90 },
   { id: "ano", titulo: "Ano", ordenar: "ano", largura: 92 },
-  { id: "responsavel", titulo: "Responsável e equipe", ordenar: "responsavel", largura: 180 },
+  { id: "responsavel", titulo: "Responsável e equipe", ordenar: "responsavel", minimo: 180 },
   { id: "avisos", titulo: "Avisos", largura: 176 },
   { id: "status", titulo: "Status", ordenar: "status", largura: 128 },
   { id: "combustivel", titulo: "Combustível", largura: 120, classe: "truncate", oculta: true },

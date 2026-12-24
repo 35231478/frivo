@@ -117,7 +117,7 @@ function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: st
       {primeira.foto
         ? <img src={primeira.foto} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover shrink-0 border border-surface-border" data-foto-equipe-os />
         : <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />}
-      <span className="line-clamp-2 break-words">{primeira.nome}</span>
+      <span className="truncate">{primeira.nome}</span>
       {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
     </span>
   );
@@ -544,14 +544,14 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               // rola para o lado (nenhuma coluna some por falta de espaço), com o número e o Editar presos nas pontas
               { id: "numero", titulo: "Identificador", largura: 140, ordenar: "numero", obrigatoria: true },
               // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
-              { id: "tipo", titulo: "Tipo de OS", largura: 190, ordenar: "tipo" },
+              { id: "tipo", titulo: "Tipo de OS", largura: 170, ordenar: "tipo" },
               { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente" },
               // O local de atendimento (a unidade do cliente); o endereço dele e a descrição ligam em "Colunas"
-              { id: "localizacao", titulo: "Localização", largura: 200, ordenar: "localizacao" },
+              { id: "localizacao", titulo: "Localização", largura: 170, ordenar: "localizacao" },
               { id: "endereco", titulo: "Endereço", largura: 240, oculta: true, classe: "truncate" },
               { id: "descricao", titulo: "Descrição", largura: 240, oculta: true, classe: "truncate" },
               { id: "status", titulo: "Status", largura: 150, ordenar: "status" },
-              { id: "equipe", titulo: "Equipe", largura: 170 },
+              { id: "equipe", titulo: "Equipe", largura: 220 },
               { id: "abertura", titulo: "Abertura", largura: 104, ordenar: "criadoEm" },
               { id: "previsao", titulo: "Prevista", largura: 104, ordenar: "previsaoConclusao" },
               // Escondida por padrão: quase sempre é a própria data prevista (quem liga em Colunas vê a diferença explicada)
