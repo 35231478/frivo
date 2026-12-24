@@ -1,7 +1,7 @@
-import { podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import type { Metadata } from "next";
+import { podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";

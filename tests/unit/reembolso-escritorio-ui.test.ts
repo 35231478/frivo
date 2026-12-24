@@ -153,6 +153,16 @@ describe("Despesas de campo para quem só aprova (24/12: o Supervisor, sem o fin
     await clicar("[data-confirmar-aprovar]");
     expect(posts("/aprovar").map((p) => p.url)).toEqual(["/api/despesas-campo/d1/aprovar"]);
   });
+  it("paga pela empresa: escolhe a conta que pagou, sem a lista de categorias (que não viria)", async () => {
+    lista = [D({ pagamento: "EMPRESA" })];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { dia: "2026-11-28", meio: null, contas: [{ id: "cb1", nome: "Caixa", tipo: "CAIXA" }], sugerida: "cb1", centros: [], centroPadrao: null } });
+    await abrirDespesas(SO_APROVA);
+    await clicar("[data-aprovar]");
+    expect($("[data-conta-que-pagou]")).toBeTruthy();
+    expect($("[data-categoria-financeira]")).toBeNull();
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar")[0].corpo).toEqual({ contaBancariaId: "cb1", centroCustoId: null });
+  });
 });
 
 describe("Despesas de campo: filtros, contexto e sinais", () => {

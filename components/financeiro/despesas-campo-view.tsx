@@ -610,13 +610,15 @@ function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito
                 ) : (
                   <p className="text-sm text-atrasado-texto" data-sem-contas>Nenhuma conta financeira ativa. {verFinanceiro ? <>Cadastre o caixa, a conta ou o cartão em <Link href="/financeiro/contas-financeiras" className="text-acento hover:underline">Contas financeiras</Link>.</> : "Peça ao financeiro para cadastrar a conta ou o cartão."}</p>
                 )}
-                <label className="block space-y-1">
-                  <span className="text-sm font-semibold text-ink">Categoria financeira</span>
-                  <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
-                    <option value="">{d.categoriaNome} (nova)</option>
-                    {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                  </Select>
-                </label>
+                {verFinanceiro && (
+                  <label className="block space-y-1">
+                    <span className="text-sm font-semibold text-ink">Categoria financeira</span>
+                    <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
+                      <option value="">{d.categoriaNome} (nova)</option>
+                      {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                    </Select>
+                  </label>
+                )}
                 <label className="block space-y-1">
                   <span className="text-sm font-semibold text-ink">Centro de custo</span>
                   <Select value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de custo" data-centro-custo>
