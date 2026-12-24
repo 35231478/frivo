@@ -8,8 +8,10 @@ import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDas
 import { escopoDoContrato, locaisDoContato } from "@/lib/portal/escopo-local";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
 import { pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { caminhoPublicoAceite } from "@/lib/os/aceite";
 import { podeResponder } from "@/lib/orcamentos/ciclo";
@@ -82,7 +84,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     // Caçada do portal P-4: o cartão leva às Faturas, que pedem "Ver financeiro"; só "Ver boletos" dava um link para "Sem acesso"
     permissoes.verFinanceiro && permissoes.verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
-      select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
+      select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true, formaPagamento: true, boletoStatus: true }, orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
     permissoes.verDocumentos && modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias }, ...escopoDoContrato(user) }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
     // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado (lib/portal/orcamento-local-server)
@@ -109,6 +111,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;
 
   // ── 1. Precisa de você ──
+  const feriados = await feriadosDaEmpresa(prisma, empresaId);
   const laudos = laudosAVencer(locaisComLaudo);
   const aguardando = itensAguardando({
     verValores: !!permissoes.verValores,
@@ -120,7 +123,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido), pagar: aPagarDaFatura(m) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
-    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: diaCivilPassou(b.dataVencimento), saldo: Number(saldoDaConta(b)) })),
+    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: !!b.dataVencimento && passouDoPrazo(chaveDiaCivil(b.dataVencimento), chaveDiaBR(), cobradaPorBoleto(b), feriados), saldo: Number(saldoDaConta(b)) })),
     confirmar: pendencias.map((p) => ({
       osId: p.osId, numero: p.numero, servico: p.servico, concluidaEm: p.concluidaEm ? chaveDiaBR(new Date(p.concluidaEm)) : null, href: caminhoPublicoAceite(p.token),
     })),

@@ -21,6 +21,9 @@ import { formatarTelefone, telefoneParaWhatsapp } from "@/lib/whatsapp/telefone"
 import {
   MSG_REGUA_WHATSAPP, modeloWhatsappDaEtapa, valoresWhatsapp, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export interface ModeloRegua { id: string; nome: string; idioma: string; corpo: string; variaveis: number }
@@ -105,9 +108,10 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
   const conta = await contaDaEmpresa(empresaId);
   if (!conta || !conta.ativo) return { ok: false, erro: MSG_REGUA_WHATSAPP.semNumero };
 
+  const semJuros = c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), chaveDiaBR(agora), cobradaPorBoleto(c), await feriadosDaEmpresa(prisma, empresaId)) : null;
   const valores = valoresWhatsapp({
     cliente: cliente.nomeFantasia || cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
-    vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "-", descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }),
+    vencimento: c.dataVencimento ? [formatarData(c.dataVencimento), semJuros].filter(Boolean).join(", ") : "-", descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }),
   }, modelo.variaveis);
   const conteudo = { tipo: "modelo" as const, nome: modelo.nome, idioma: modelo.idioma, variaveis: valores, textoExibido: preencher(modelo.corpo, valores) };
 

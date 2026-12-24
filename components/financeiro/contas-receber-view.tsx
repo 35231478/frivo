@@ -81,6 +81,8 @@ export interface ContaView {
   formaPagamento: string | null;
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   descontoAntecipado?: number | null; boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
+  /** O boleto que venceu em dia sem banco e ainda não tem juros */
+  semJuros?: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
   /** O pedido de boleto que o banco ainda não resolveu (o selo ao lado da situação) */
   pedidoBoleto?: PedidoNaTela | null;
@@ -591,7 +593,7 @@ function ContasReceberCorpo({
                   titulos: { numero: c.numero },
                   celulas: {
                     sel: caixa(c),
-                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} /></span>,
+                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} semJuros={c.semJuros} /></span>,
                     recebimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-recebimento>{c.dataRecebimento ? formatarData(c.dataRecebimento) : "—"}</span>,
                     parcela: <span className={cn(PLANILHA.data, "text-ink")} data-parcela-coluna>{numeroNoConjunto(c) ?? "—"}</span>,
                     resumo: <ResumoLancamento c={c} categorias={categorias} origem={origem} onAbrir={() => abrirDetalhe(c.id)} />,
@@ -685,6 +687,7 @@ function ContasReceberCorpo({
                     <SeloPedido pedido={c.pedidoBoleto} />
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
+                    {textoVencida(sv) && c.semJuros && <span className="text-xs text-ink-muted" data-sem-juros>{c.semJuros}</span>}
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
                     {numeroNotaDaLista(c.notas) && <span className="text-xs text-ink-muted" data-nf-conta={numeroNotaDaLista(c.notas)}>NF {numeroNotaDaLista(c.notas)}</span>}
                     {c.aguardandoPedido && <span className="pill-atencao text-[11px] px-2" data-aguardando-pedido-conta>Aguardando pedido</span>}

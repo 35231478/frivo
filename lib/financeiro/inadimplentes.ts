@@ -52,6 +52,7 @@ export interface ContaInadimplencia {
   boletoStatus?: string | null;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
+  semJuros?: string | null;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
@@ -74,6 +75,8 @@ export interface ParcelaVencida {
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
+  /** "sem juros até hoje": o boleto venceu em fim de semana ou feriado e ainda pode ser pago sem multa (./dia-util-cobranca) */
+  semJuros?: string | null;
 }
 
 export interface ClienteInadimplente {
@@ -122,7 +125,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     g.parcelas.push({
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null,
+      boletoStatus: c.boletoStatus ?? null, ...(c.semJuros && { semJuros: c.semJuros }),
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);

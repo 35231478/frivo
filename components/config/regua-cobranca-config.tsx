@@ -65,6 +65,8 @@ export function ReguaCobrancaConfig() {
   const [clienteId, setClienteId] = useState("");
   const [mexendo, setMexendo] = useState("");
   const [previa, setPrevia] = useState<ItemPrevia[] | null>(null);
+  /** Fim de semana ou feriado: por que nada sai hoje */
+  const [semEnvio, setSemEnvio] = useState<string | null>(null);
   const [wa, setWa] = useState<ConfigReguaWhatsapp>(WHATSAPP_DESLIGADO);
   const [situacao, setSituacao] = useState<SituacaoWhatsapp>(SITUACAO_VAZIA);
   const [lendoPrevia, setLendoPrevia] = useState(false);
@@ -76,7 +78,7 @@ export function ReguaCobrancaConfig() {
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca/previa", { cache: "no-store" });
       const d = r.ok ? await r.json() : null;
-      if (Array.isArray(d?.itens)) setPrevia(d.itens); else setFalhouPrevia(true);
+      if (Array.isArray(d?.itens)) { setPrevia(d.itens); setSemEnvio(d.semEnvio ?? null); } else setFalhouPrevia(true);
     } catch { setFalhouPrevia(true); } finally { setLendoPrevia(false); }
   }, []);
 
@@ -159,7 +161,7 @@ export function ReguaCobrancaConfig() {
         <section className="bg-white rounded-card border border-surface-border p-4 sm:p-5 space-y-4">
           <div data-regua-ativa>
             <ToggleSwitch checked={ativa} onChange={setAtiva} disabled={!podeEditar || leitura !== "ok"} label="Mandar os lembretes automáticos por e-mail"
-              description="Todo dia de manhã, para as parcelas em aberto" dica={MSG_REGUA.dica} />
+              description="Nos dias úteis, de manhã, para as parcelas em aberto" dica={MSG_REGUA.dica} />
           </div>
 
           <div className="space-y-2">
@@ -283,7 +285,7 @@ export function ReguaCobrancaConfig() {
         </div>
         {!ativa && !wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
         {!ativa && wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-so-whatsapp>O e-mail da régua está desligado: sai só o WhatsApp.</p>}
-        {falhouPrevia ? <ErroAoCarregar compacto oque="os lembretes de hoje" onTentar={() => void carregarPrevia()} /> : previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <PrimeiraVez compacto frase={MSG_REGUA.vazioPrevia} data-previa-vazia /> : (
+        {falhouPrevia ? <ErroAoCarregar compacto oque="os lembretes de hoje" onTentar={() => void carregarPrevia()} /> : previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <PrimeiraVez compacto frase={semEnvio ?? MSG_REGUA.vazioPrevia} data-previa-vazia /> : (
           <>
             <table className="hidden sm:table w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-muted border-b border-surface-border">

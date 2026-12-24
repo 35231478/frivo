@@ -52,7 +52,7 @@ describe.skipIf(!URL_PG)("Configurar cobranças (PostgreSQL real)", () => {
     await prisma?.$disconnect();
   });
 
-  const ler = async () => { const r = await rota.GET(); return { status: r.status, json: await r.json() }; };
+  const ler = async () => { const r = await rota.GET(new NextRequest("http://localhost/api/configuracoes/cobrancas")); return { status: r.status, json: await r.json() }; };
   const gravar = async (corpo: unknown) => {
     const r = await rota.PUT(new NextRequest("http://localhost/api/configuracoes/cobrancas", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
@@ -76,6 +76,16 @@ describe.skipIf(!URL_PG)("Configurar cobranças (PostgreSQL real)", () => {
     expect([Number(c.pixMultaPercentual), Number(c.pixJurosMesPercentual)]).toEqual([2, 0.33]);
   });
 
+  it("o Informar recebimento pede também os feriados da empresa: só os dela, e só os ativos", async () => {
+    await prisma.feriado.createMany({ data: [
+      { empresaId: "e1", nome: "Aniversário da cidade", data: new Date("2027-04-15T00:00:00Z"), todoAno: true },
+      { empresaId: "e1", nome: "Ponte", data: new Date("2027-04-16T00:00:00Z") },
+      { empresaId: "e1", nome: "Inativo", data: new Date("2027-04-19T00:00:00Z"), ativo: false },
+      { empresaId: "e2", nome: "De outra empresa", data: new Date("2027-04-20T00:00:00Z") },
+    ] });
+    const r = await rota.GET(new NextRequest("http://localhost/api/configuracoes/cobrancas?feriados"));
+    expect((await r.json()).feriados).toEqual({ datas: ["2027-04-16"], todoAno: ["04-15"] });
+  });
   it("fora da faixa (ou faltando um meio) é recusado e nada muda", async () => {
     logar();
     expect((await gravar({ ...NOVO, PIX: { multaPercentual: 11, jurosPercentualMes: 1 } })).status).toBe(400);

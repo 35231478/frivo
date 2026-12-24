@@ -14,7 +14,9 @@ import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarE
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
-import { diasAteDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
@@ -451,13 +453,16 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
   const dias = diasAteDiaCivil(c.dataVencimento) ?? 0;
+  // O boleto que venceu em fim de semana ou feriado ainda pode ser pago sem juros: não é cobrança em atraso
+  const semJuros = c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), chaveDiaBR(), cobradaPorBoleto(c), await feriadosDaEmpresa(prisma, c.empresaId)) : null;
+  const vencida = dias < 0 && !semJuros;
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
-    tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    tipo: modeloDaEtapa(vencida ? Math.max(1, etapa) : Math.min(0, etapa)), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: (destinos: string[]) => unico.antesDeEnviar(destinos.join(", ")) } : {}),
     variaveis: {
       cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
-      vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+      vencimento: c.dataVencimento ? [formatarData(c.dataVencimento), semJuros].filter(Boolean).join(", ") : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
     },
