@@ -69,13 +69,13 @@ export const apagarInscricao = (s: Situacao) => s === "inscricao_morta" || s ===
 /** O motivo em português, curto, para o diagnóstico e o registro do envio (sem endpoint, sem chave) */
 export function motivoDaResposta(r: RespostaServico): string {
   const s = situacaoDaResposta(r);
-  if (s === "ok") return "Aceito pelo serviço de push.";
-  if (s === "inscricao_morta") return "A inscrição expirou ou foi desativada neste aparelho. Ative de novo no aparelho.";
-  if (s === "chave_diferente") return "A inscrição foi feita com outra chave VAPID (ou a chave do servidor está errada). O aparelho precisa ativar de novo: o app faz isso sozinho ao abrir.";
-  if (r.status === 413) return "Mensagem grande demais para o serviço de push.";
-  if (r.status === 429) return "O serviço de push pediu para esperar (muitos envios).";
-  if (s === "temporario") return r.status === null ? "Sem resposta do serviço de push (rede)." : `Erro temporário no serviço de push (${r.status}).`;
-  return `Recusado pelo serviço de push (${r.status}).`;
+  if (s === "ok") return "Notificação enviada.";
+  if (s === "inscricao_morta") return "As notificações foram desativadas neste aparelho. Ative de novo no aparelho.";
+  if (s === "chave_diferente") return "O aparelho precisa ativar as notificações de novo. O app faz isso ao abrir.";
+  if (r.status === 413) return "Mensagem grande demais para a notificação. Encurte o texto.";
+  if (r.status === 429) return "Muitos envios ao mesmo tempo. Tente de novo em instantes.";
+  if (s === "temporario") return r.status === null ? "O aparelho não respondeu. Tente de novo em instantes." : "A notificação não saiu. Tente de novo em instantes.";
+  return "O aparelho recusou a notificação. Ative as notificações de novo no aparelho.";
 }
 
 /** Um trecho seguro do corpo da recusa (sem quebras, curto) */

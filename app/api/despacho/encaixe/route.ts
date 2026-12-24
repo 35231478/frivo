@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
   if (!e.u) return e.resposta;
   const { u } = e;
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos." }, { status: 400 });
   const { vagaId, atividadeId, avisarCliente } = lido.data;
   const vaga = await lerVaga(u, vagaId);
   if (!vaga) return NextResponse.json({ erro: vaga === null ? SEM_VAGA : "Atividade não encontrada. Atualize a página." }, { status: vaga === null ? 422 : 404 });

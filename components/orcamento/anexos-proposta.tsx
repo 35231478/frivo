@@ -67,7 +67,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
     const ok = await confirmar({ titulo: "Tirar do orçamento?", mensagem: `“${a.legenda ?? a.nome}” deixa de ir no documento do cliente.`, confirmarTexto: "Tirar" });
     if (!ok) return;
     const r = await fetch(`${base}/${a.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível tirar o anexo.", "erro"); return; }
+    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível tirar o anexo. Tente de novo.", "erro"); return; }
     setExcluidos((n) => n + 1);
     await depois();
   }
@@ -201,7 +201,7 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
     try {
       const fotos = marcadas.map((k) => { const [origem, id] = k.split(":"); return { origem, id }; });
       const r = await fetch(`${base}/fotos-os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fotos }) });
-      if (!r.ok) { const j = await r.json().catch(() => ({})); toast(j.erro ?? "Não foi possível adicionar as fotos.", "erro"); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); toast(j.erro ?? "Não foi possível adicionar as fotos. Tente de novo.", "erro"); return; }
       toast(`${plural(marcadas.length, "foto adicionada", "fotos adicionadas")} ao orçamento.`);
       onCopiadas();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }

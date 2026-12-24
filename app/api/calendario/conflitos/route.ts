@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const quando = new Date(sp.get("quando") ?? "");
   const pedidos = [...new Set((sp.get("tecnicos") ?? "").split(",").filter(Boolean))].slice(0, 30);
-  if (Number.isNaN(quando.getTime())) return NextResponse.json({ erro: "Data inválida." }, { status: 400 });
+  if (Number.isNaN(quando.getTime())) return NextResponse.json({ erro: "Data inválida. Confira o dia, o mês e o ano." }, { status: 400 });
   if (!pedidos.length) return NextResponse.json({ conflitos: [] });
   const duracao = Number(sp.get("duracao")) || null;
   const [visitas, tecnicos] = await Promise.all([

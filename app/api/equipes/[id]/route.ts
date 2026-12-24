@@ -124,13 +124,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const motivo = lerMotivo(await req.json().catch(() => ({})));
   // Mesma função do select de status do formulário (lib/acoes-massa/regras.ts)
   const r = await inativarEquipe(id, { empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário", motivo });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrada" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Registro não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }
 
 const edicaoRapidaSchema = z.object({
-  nome: z.string().trim().min(1, "Nome é obrigatório").transform(caixaNome).optional(),
-  cor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida").optional(),
+  nome: z.string().trim().min(1, "Informe o nome.").transform(caixaNome).optional(),
+  cor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida. Escolha outra.").optional(),
 }).strict().refine((d) => Object.keys(d).length > 0, "Nada para alterar");
 
 /** Exige "gerenciar". { ativo: true } reativa a equipe; { nome?, cor? } corrige esses campos. */
@@ -155,6 +155,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const u = guard.session.user!;
   const r = await reativarEquipe(id, { empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrada" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Registro não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }

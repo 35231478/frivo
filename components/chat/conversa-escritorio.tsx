@@ -138,7 +138,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       setLocais((l) => l.filter((m) => m.clientId !== clientId));
       return null;
     } catch {
-      return "Sem conexão: a mensagem não foi enviada.";
+      return "Sem conexão: a mensagem não foi enviada. Tente de novo.";
     }
   }
 
@@ -168,7 +168,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       void carregar();
       return null;
     } catch {
-      return "Sem conexão: a mensagem não foi apagada.";
+      return "Sem conexão: a mensagem não foi apagada. Tente de novo.";
     }
   }
 

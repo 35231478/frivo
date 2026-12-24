@@ -235,7 +235,7 @@ describe("Dados da empresa: a lista de responsáveis técnicos", () => {
     await clicar($("[data-salvar-rt]"));
     expect(gravacoes()).toEqual([]);
     expect(txt(form())).toContain(MSG_RNP);
-    expect(txt(form())).toContain("E-mail inválido.");
+    expect(txt(form())).toContain("E-mail inválido: confira o endereço.");
 
     await digitar($("[data-rt-rnp]"), "260.000.000-1");
     await digitar($("[data-rt-email]"), "caio.rt@exemplo.test");

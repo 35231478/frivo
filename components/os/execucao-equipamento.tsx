@@ -405,7 +405,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, semRotulo = f
 }
 
 /** Por que a foto não entrou: antes, a HEIC que o navegador não abre sumia sem aviso */
-const motivoDaFoto = async (e: unknown) => (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto.");
+const motivoDaFoto = async (e: unknown) => (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto. Envie outra.");
 
 /** Múltiplas imagens: miniaturas, adicionar várias de uma vez (até o limite) e excluir uma */
 function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar, onErro }: {

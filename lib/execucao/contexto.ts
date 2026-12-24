@@ -16,7 +16,7 @@ import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offli
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
-export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada.";
+export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
 /** OS cancelada no escritório: nada da execução é gravado (chegada, início, equipamento, conclusão...), nem avisa o cliente */
 export const MSG_OS_CANCELADA = "Esta OS está cancelada: nada foi registrado. Para continuar o serviço, a OS precisa ser reaberta no escritório.";
 

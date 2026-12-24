@@ -213,7 +213,7 @@ export async function reenviarConviteContador(p: { ator: Ator; id: string; baseU
 export async function revogarContador(p: { ator: Ator; id: string }) {
   const login = await loginDoContador(p.ator.empresaId, p.id);
   if (!login) return { ok: false as const, status: 404, erro: MSG_NAO_E_CONTADOR };
-  if (!login.ativo) return { ok: false as const, status: 409, erro: "Este contador já foi revogado." };
+  if (!login.ativo) return { ok: false as const, status: 409, erro: "O acesso deste contador já foi revogado. Atualize a página." };
   await prisma.$transaction(async (tx) => {
     await tx.usuario.update({ where: { id: login.id }, data: { ativo: false } });
     await encerrarConvitesAbertos(login.id, "BLOQUEADO", tx as typeof prisma);

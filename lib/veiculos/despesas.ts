@@ -26,7 +26,7 @@ export const VEICULO_AVISO_DIAS_MAX = 365;
 /** O que a rota própria (/api/configuracoes/veiculos) aceita: inteiro de 0 a 365 */
 export const veiculoAvisoDiasSchema = z.object({
   avisoDias: z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
-    .min(0, "Os dias não podem ser negativos.").max(VEICULO_AVISO_DIAS_MAX, `No máximo ${VEICULO_AVISO_DIAS_MAX} dias.`),
+    .min(0, "Os dias não podem ser negativos. Informe zero ou mais.").max(VEICULO_AVISO_DIAS_MAX, `No máximo ${VEICULO_AVISO_DIAS_MAX} dias.`),
 }).strict();
 
 export const tipoTemDespesa =(tipo: string | null | undefined): tipo is TipoDocComDespesa =>

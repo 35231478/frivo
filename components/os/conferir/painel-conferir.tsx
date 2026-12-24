@@ -149,7 +149,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
           <CheckCheck className="w-4 h-4 text-ok" aria-hidden />
           {dados?.conferencia?.situacao === "conferida"
             ? `Conferida${item?.conferidoPor ? ` por ${item.conferidoPor}` : ""}.`
-            : "Esta OS não está esperando a conferência."}
+            : "Esta OS não está esperando a conferência. Atualize a página."}
         </p>
       ) : (
         <>

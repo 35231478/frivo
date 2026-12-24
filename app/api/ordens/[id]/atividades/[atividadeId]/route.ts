@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
       return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
-      return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
+      return NextResponse.json({ erro: "Informe o título da atividade." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
       return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });

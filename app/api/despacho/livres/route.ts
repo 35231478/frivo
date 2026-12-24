@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const u = guard.session.user!, sp = req.nextUrl.searchParams;
   const quando = new Date(sp.get("quando") ?? "");
-  if (Number.isNaN(quando.getTime())) return NextResponse.json({ erro: "Data inválida." }, { status: 400 });
+  if (Number.isNaN(quando.getTime())) return NextResponse.json({ erro: "Data inválida. Confira o dia, o mês e o ano." }, { status: 400 });
   const unidadeId = sp.get("unidade"), duracao = Number(sp.get("duracao"));
   const [unidade, candidatos] = await Promise.all([
     unidadeId ? prisma.unidade.findFirst({ where: { id: unidadeId, empresaId: u.empresaId }, select: { latitude: true, longitude: true } }) : null,

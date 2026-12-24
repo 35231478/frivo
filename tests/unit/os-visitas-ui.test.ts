@@ -130,7 +130,7 @@ describe("OS › visitas: o convite para planejar", () => {
     await abrir({ ...BASE, origem: null, bloqueio: "Para planejar visitas, a OS precisa de uma atividade agendada, ainda não iniciada, com 2 equipamentos ou mais." });
     expect(texto()).toBe("");
     // OS cancelada: ainda há atividade com equipamentos, mas o bloqueio impede o convite
-    await abrir({ ...BASE, bloqueio: "OS cancelada: visitas não podem ser planejadas." });
+    await abrir({ ...BASE, bloqueio: "OS cancelada: reabra a OS para planejar visitas." });
     expect(texto()).toBe("");
     respostas[`GET ${URL_V}`] = { status: 403, corpo: { erro: "O planejamento das visitas é feito pelo escritório." } };
     await abrir(null);
@@ -317,7 +317,7 @@ describe("OS › visitas: replanejar e ajustar", () => {
     const dia = "[data-modal-dia] input[aria-label='Dia da nova visita']";
     expect(($("[data-confirmar-visitas]") as HTMLButtonElement).disabled).toBe(true);
     await digitar(dia, "13/11/2026");
-    expect([texto($("[data-erro-visitas]")), ($("[data-confirmar-visitas]") as HTMLButtonElement).disabled]).toEqual(["Já existe uma visita pendente nesse dia.", true]);
+    expect([texto($("[data-erro-visitas]")), ($("[data-confirmar-visitas]") as HTMLButtonElement).disabled]).toEqual(["Já existe uma visita pendente nesse dia. Escolha outro dia.", true]);
     await digitar(dia, "17/11/2026");
     expect(previa()).toEqual(["3 visitas, de sex, 13/11/2026 a ter, 17/11/2026", ["sex, 13/11 · 12", "seg, 16/11 · 12", "ter, 17/11 · 11"]]);
     await clicar($("[data-confirmar-visitas]"));

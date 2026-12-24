@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
   const prazoDigitado = lerPrazoDigitado(parsed.data.prazoExecucao);
   // Chamado do cliente: a abertura é AGORA, pelo relógio do servidor (não se digita nem se edita)
   const chamadoAbertoEm = parsed.data.chamadoDoCliente ? new Date() : null;
-  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
+  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido. Confira o campo.");
 
   // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo (no app do colaborador é opcional)
   if (!body?.execucao?.tipoOsId) return erroNoCampo("tipoOsId", MSG_SEM_TIPO_OS);
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
   parsed.data.clienteId = escolha.paraConferir ?? "";
   // Cliente/endereço/contrato da mesma empresa
   if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
-    return erroNoCampo("clienteId", "Cliente inválido.");
+    return erroNoCampo("clienteId", "Cliente inválido. Escolha outro.");
   // Do contrato em vigor ou do retorno já marcado, a OS sai mesmo com o cliente inativo: o que existe segue até o fim
   const inativo = parsed.data.contratoId || parsed.data.retornoId ? null : await erroClienteInativo(empresaId, parsed.data.clienteId);
   if (inativo) return erroNoCampo("clienteId", inativo);

@@ -50,7 +50,7 @@ export const MSG_CHAT_SEM_PERMISSAO = "Para escrever no chat é preciso a permis
  */
 export function textoDaCarga(c: Pick<Carga, "dados" | "baixadoEm" | "erro">, semSinal: boolean): string {
   const guardada = c.dados ? `conversa da última sincronização${c.baixadoEm ? ` (às ${horaBR(c.baixadoEm)})` : ""}` : null;
-  if (c.erro) return guardada ? `${c.erro} Mostrando a ${guardada}.` : `${c.erro} Toque em Atualizar para tentar de novo.`;
+  if (c.erro) return guardada ? `${c.erro} Mostrando a ${guardada}.` : `${c.erro.replace(/ (Tente de novo|Atualize a tela)\.$/, "")} Toque em Atualizar para tentar de novo.`;
   if (guardada) return `Sem sinal: ${guardada}.`;
   return semSinal ? MSG_CONVERSA_SEM_SINAL : "Não foi possível carregar a conversa. Toque em Atualizar para tentar de novo.";
 }
@@ -455,7 +455,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
       const j = await r.json().catch(() => null);
       if (!r.ok) return j?.erro ?? "Não foi possível excluir. Tente de novo.";
     } catch {
-      return "Sem conexão: a mensagem não foi apagada.";
+      return "Sem conexão: a mensagem não foi apagada. Tente de novo.";
     }
     await carregar();
     return null;

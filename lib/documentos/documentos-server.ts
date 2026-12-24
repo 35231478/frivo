@@ -41,7 +41,7 @@ export class ErroDocumento extends Error {
 export const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
 export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_SEM_SELFIE = "Tire a foto para concluir a assinatura.";
-export const MSG_JA_ASSINADO = "Este documento já foi assinado.";
+export const MSG_JA_ASSINADO = "Este documento já foi assinado. Atualize a página.";
 export const MSG_CANCELADO = "Este documento foi cancelado.";
 export const MSG_SEM_ASSINATURA = "Este documento não pede assinatura.";
 export const DOCUMENTOS_POR_COLABORADOR_MAX = 300;

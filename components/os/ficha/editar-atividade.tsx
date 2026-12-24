@@ -144,7 +144,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   const [conhecidos] = useState(() => conhecidosDaAtividade(a));
 
   async function salvar() {
-    if (!f.titulo.trim()) { setMaisCampos(true); setErro("O título é obrigatório."); return; }
+    if (!f.titulo.trim()) { setMaisCampos(true); setErro("Informe o título."); return; }
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(msgSemExecutor(execucao)); return; }
     if (campoRuim) { setErro(`${NOME_DA_HORA[campoRuim]}: ${MSG_HORA_CURTA}`); return; }
     // Como no Field, a data é obrigatória: tirar a que existia faria a atividade sumir do app do colaborador

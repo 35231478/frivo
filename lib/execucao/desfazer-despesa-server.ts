@@ -175,7 +175,7 @@ export async function reabrirDespesaRecusada(empresaId: string, id: string, usua
     const { count } = await tx.despesaCampo.updateMany({
       where: { id, empresaId, status: "RECUSADA" }, data: { status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null },
     });
-    if (!count) return { ok: false as const, status: 409, erro: "Só a despesa recusada pode ser reaberta." };
+    if (!count) return { ok: false as const, status: 409, erro: "Só a despesa recusada pode ser reaberta. Atualize a página." };
     await tx.despesaCampoHistorico.create({
       data: { empresaId, despesaId: id, clientId: d.clientId, tecnicoId: d.tecnicoId, usuarioId, acao: "REABERTA", detalhes: `Recusa desfeita.${d.motivoRecusa ? ` Motivo da recusa: ${d.motivoRecusa}` : ""}` },
     });

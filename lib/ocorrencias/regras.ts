@@ -295,16 +295,16 @@ export const orcamentoComOutroResponsavel = (r: RegraQuemTrata, etapa: EtapaOcor
 
 /* ───────── validação (Configurações › Ocorrências) ───────── */
 
-const papelSchema = z.enum(PAPEIS, { message: "Papel inválido." });
+const papelSchema = z.enum(PAPEIS, { message: "Papel inválido. Escolha outro." });
 const dias = (max: number, msg: string) => z.coerce.number({ message: msg }).int(msg).min(0, msg).max(max, msg);
 
 export const regraSchema = z.object({
-  tipo: z.enum(TIPOS_OCORRENCIA, { message: "Tipo inválido." }),
-  responsavel: z.enum(RESPONSAVEIS, { message: "Responsável inválido." }),
+  tipo: z.enum(TIPOS_OCORRENCIA, { message: "Tipo inválido. Escolha outro." }),
+  responsavel: z.enum(RESPONSAVEIS, { message: "Responsável inválido. Escolha outro." }),
   papel: papelSchema.nullable().optional(),
   usuarioId: z.string().trim().min(1).nullable().optional(),
   escalonaPapel: papelSchema.nullable().optional(),
-  escalonaDias: z.coerce.number().int("Dias para escalonar inválidos.").min(1, "Escalone depois de pelo menos 1 dia.").max(365, "Escalone em até 365 dias.").nullable().optional(),
+  escalonaDias: z.coerce.number().int("Dias para escalonar inválidos. Confira o campo.").min(1, "Escalone depois de pelo menos 1 dia.").max(365, "Escalone em até 365 dias.").nullable().optional(),
   avisoSino: z.boolean(),
   avisoPush: z.boolean(),
   avisoResumo: z.boolean(),
@@ -390,7 +390,7 @@ export const reclamacaoSchema = z.object({
 
 /** A ocorrência aberta à mão no escritório: qualquer tipo */
 export const novaOcorrenciaSchema = reclamacaoSchema.extend({
-  tipo: z.enum(TIPOS_OCORRENCIA, { message: "Tipo inválido." }),
+  tipo: z.enum(TIPOS_OCORRENCIA, { message: "Tipo inválido. Escolha outro." }),
   clienteId: z.string().trim().min(1, "Escolha o cliente."),
   gravidade: z.enum(["BAIXA", "MEDIA", "ALTA", "CRITICA"]).optional(),
 });

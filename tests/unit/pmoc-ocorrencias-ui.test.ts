@@ -273,13 +273,13 @@ describe("PMOC › Ocorrências: registrar", () => {
     expect(await erro()).toBe("Escolha a gravidade.");
     await preencher({ gravidade: "ALTA" });
     await digitar(`${M} input[aria-label='Data da ocorrência']`, "13/11/2026");
-    expect(await erro()).toBe("A data da ocorrência não pode ser futura.");
+    expect(await erro()).toBe("A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.");
     await digitar(`${M} input[aria-label='Data da ocorrência']`, "10/11/2026");
     await digitar(`${M} select[aria-label='Situação da ocorrência']`, "RESOLVIDA");
     await digitar(`${M} input[aria-label='Data da resolução']`, "09/11/2026");
-    expect(await erro()).toBe("A resolução não pode ser antes da data da ocorrência.");
+    expect(await erro()).toBe("A resolução não pode ser antes da data da ocorrência. Confira as datas.");
     await digitar(`${M} input[aria-label='Data da resolução']`, "13/11/2026");
-    expect(await erro()).toBe("A data da resolução não pode ser futura.");
+    expect(await erro()).toBe("A data da resolução não pode ser futura. Informe hoje ou um dia anterior.");
     expect(escritas()).toEqual([]);
   });
 
@@ -492,10 +492,10 @@ describe("PMOC › Ocorrências: resolver e reabrir", () => {
     expect(valor(`${R} input[aria-label='Data da resolução']`)).toBe("12/11/2026");
     await digitar(`${R} input[aria-label='Data da resolução']`, "06/11/2026");
     await clicar($("[data-confirmar-resolver]"));
-    expect(texto($(`${R} [data-erro-ocorrencia]`))).toBe("A resolução não pode ser antes da data da ocorrência.");
+    expect(texto($(`${R} [data-erro-ocorrencia]`))).toBe("A resolução não pode ser antes da data da ocorrência. Confira as datas.");
     await digitar(`${R} input[aria-label='Data da resolução']`, "13/11/2026");
     await clicar($("[data-confirmar-resolver]"));
-    expect(texto($(`${R} [data-erro-ocorrencia]`))).toBe("A data da resolução não pode ser futura.");
+    expect(texto($(`${R} [data-erro-ocorrencia]`))).toBe("A data da resolução não pode ser futura. Informe hoje ou um dia anterior.");
     expect(escritas()).toEqual([]);
     await digitar(`${R} input[aria-label='Data da resolução']`, "11/11/2026");
     await digitar(`${R} textarea[aria-label='O que foi feito']`, "Coxins trocados");

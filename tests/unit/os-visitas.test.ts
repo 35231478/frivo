@@ -223,7 +223,7 @@ describe("visitas da OS: incluir dia, tirar dia, mover", () => {
   });
 
   it("incluir dia: recusa dia que já tem visita pendente, dia passado, e quando não há equipamento para mais um dia", () => {
-    expect(erro(incluirDia(tres(), "2026-11-13", HOJE))).toBe("Já existe uma visita pendente nesse dia.");
+    expect(erro(incluirDia(tres(), "2026-11-13", HOJE))).toBe("Já existe uma visita pendente nesse dia. Escolha outro dia.");
     expect(erro(incluirDia(tres(), "2026-11-11", HOJE))).toBe("Esse dia já passou.");
     expect(erro(incluirDia(tres(), "13/11/2026", HOJE))).toBe("Informe o dia da nova visita.");
     expect(erro(incluirDia([visita("v1", HOJE, [eq(1)])], "2026-11-13", HOJE))).toBe("Não há equipamentos para mais um dia: cada visita ficaria sem equipamento.");

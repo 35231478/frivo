@@ -424,7 +424,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await aceite(aberta.id)).toBeNull();
     const confirmada = await concluida();
     await chamar(R_ACEITE, "POST", { id: confirmada.id }, { nome: "Marta Nunes", assinatura: ASSINATURA });
-    expect(await erro(chamar(R_ENVIAR, "POST", { id: confirmada.id }))).toBe("409 Este serviço já foi confirmado.");
+    expect(await erro(chamar(R_ENVIAR, "POST", { id: confirmada.id }))).toBe("409 Este serviço já foi confirmado. Atualize a página.");
     expect(resend.enviados).toHaveLength(0);
     // Legado: concluída direto no banco, sem registro de aceite
     const antiga = await os({ status: "CONCLUIDA", dataConclusao: new Date("2026-09-01T12:00:00Z") }, [{ status: "CONCLUIDA" }]);
@@ -486,7 +486,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(respostas.map((r) => r.status).sort()).toEqual([200, 409, 409]);
     const vencedor = respostas.find((r) => r.status === 200)!.json.nome;
     expect((await aceite(x.id)).nome).toBe(vencedor);
-    expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Quarta Pessoa" }))).toBe("409 Este serviço já foi confirmado.");
+    expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Quarta Pessoa" }))).toBe("409 Este serviço já foi confirmado. Atualize a página.");
     expect((await aceite(x.id)).nome).toBe(vencedor);
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toHaveLength(1);
   });
@@ -668,7 +668,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect((await chamar(R_PUBLICO, "POST", { token }, { nome: "Roberto Almeida", ressalva: "   " })).json).toMatchObject({ comRessalva: false });
     expect(await aceite(x.id)).toMatchObject({ situacao: "CONFIRMADO", ressalva: null });
     // Já confirmado: uma ressalva depois não entra (o registro é a prova do que foi dito na hora)
-    expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Outra Pessoa", ressalva: RESSALVA }))).toBe("409 Este serviço já foi confirmado.");
+    expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Outra Pessoa", ressalva: RESSALVA }))).toBe("409 Este serviço já foi confirmado. Atualize a página.");
     expect(await aceite(x.id)).toMatchObject({ nome: "Roberto Almeida", ressalva: null });
     // Página aberta antes da atualização: o campo ainda se chama "observacao" — vira a ressalva
     const y = await concluida();
@@ -835,7 +835,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await erro(PELO_LINK(x.id, { avaliacao: 4, avaliacaoComentario: "x".repeat(1001) }))).toBe("400 O comentário da avaliação vai até 1000 caracteres.");
     expect(await aceite(x.id)).toMatchObject({ situacao: "PENDENTE", avaliacao: null, nome: null });
     expect((await PELO_LINK(x.id, { avaliacao: 3 })).status).toBe(200);
-    expect(await erro(PELO_LINK(x.id, { avaliacao: 5, avaliacaoComentario: "Mudei de ideia" }))).toBe("409 Este serviço já foi confirmado.");
+    expect(await erro(PELO_LINK(x.id, { avaliacao: 5, avaliacaoComentario: "Mudei de ideia" }))).toBe("409 Este serviço já foi confirmado. Atualize a página.");
     expect(await aceite(x.id)).toMatchObject({ avaliacao: 3, avaliacaoComentario: null });
     // No banco a nota também é de 1 a 5 quando o SQL de produção roda (a regra é do arquivo SQL; aqui o Prisma só guarda o inteiro)
     expect(typeof (await aceite(x.id)).avaliacao).toBe("number");

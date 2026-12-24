@@ -75,7 +75,7 @@ export function despesasDoAparelho(fila: OperacaoFila[], servidor: DespesaTela[]
     return [{
       id: null, clientId: d.clientId, categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, meio: meioGravado(d.pagamento, d.meio), descricao: d.descricao ?? null,
       osNumero: null, situacao: "PENDENTE" as const, motivoRecusa: null, pendente: true, fotoLocal: d.foto, atividadeFila: o.atividadeId,
-      ...(o.estado === "erro" && { erroEnvio: o.erro ?? "Recusada pelo servidor." }),
+      ...(o.estado === "erro" && { erroEnvio: o.erro ?? "O escritório não recebeu. Tente de novo." }),
     }];
   });
 }

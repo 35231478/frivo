@@ -30,8 +30,8 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
     let vivo = true;
     setPrevia(null); setFalhou("");
     fetch(`/api/equipamentos/${e.id}/trocar`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) setPrevia(d); else setFalhou(d?.erro ?? "Não foi possível carregar."); })
-      .catch(() => { if (vivo) setFalhou("Sem conexão."); });
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) setPrevia(d); else setFalhou(d?.erro ?? "Não foi possível carregar. Tente de novo."); })
+      .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [aberto, e.id]);
   if (!pode("equipamentos", "criar") || !pode("equipamentos", "excluir")) return null;

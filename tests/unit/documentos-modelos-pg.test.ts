@@ -402,7 +402,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     const g = await chamar("gerados", "POST", { id: "t1", corpo: { modeloId, valores: { entregaEm: "16/11/2026" } } });
     await chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
     expect(await erro(chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Outra Pessoa", selfie: FOTO } })))
-      .toBe("409 Este documento já foi assinado.");
+      .toBe("409 Este documento já foi assinado. Atualize a página.");
     const linha = await prisma.documentoEmitido.findUnique({ where: { id: g.json.id } });
     expect(linha.assinaturaNome).toBe("Marina Alves Pereira");
     expect(await prisma.colaboradorDocumento.count()).toBe(1);

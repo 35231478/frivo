@@ -93,7 +93,7 @@ export async function resolverTecnicos(
   const jaVinculadas = new Set([atuais?.equipeId, ...(atuais?.equipeIds ?? [])].filter(Boolean));
   const achadas = pedidas.length ? await prisma.equipe.findMany({ where: { id: { in: pedidas }, empresaId }, select: { id: true, liderId: true, status: true } }) : [];
   const equipes = pedidas.map((id) => achadas.find((e) => e.id === id && (e.status === "ATIVA" || jaVinculadas.has(e.id))));
-  if (equipes.some((e) => !e)) throw new ErroTecnicos(pedidas.length > 1 ? "Uma das equipes é inválida ou está inativa." : "Equipe inválida ou inativa.");
+  if (equipes.some((e) => !e)) throw new ErroTecnicos(pedidas.length > 1 ? "Uma das equipes é inválida ou está inativa." : "Equipe inválida ou inativa. Escolha outra.");
   const equipe = equipes[0] ?? null;
   if (ids.length) {
     const jaVinculados = new Set(atuais?.tecnicoIds ?? []);

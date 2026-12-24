@@ -523,7 +523,7 @@ function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
         body: JSON.stringify({ categoria, nome: nome.trim(), arquivoUrl: arquivo.dataUrl, dataVencimento: validade || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível anexar o documento."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível anexar o documento. Tente de novo."); return; }
       toast("Documento anexado.");
       onPronto(d.documento as DocumentoLinha);
     } catch {
@@ -597,7 +597,7 @@ function ModalAlterar({ colaboradorId, doc, podeDisciplinar, onFechar, onPronto 
         body: JSON.stringify({ categoria, nome: nome.trim(), dataVencimento: validade || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível editar o documento."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível editar o documento. Tente de novo."); return; }
       toast("Documento salvo.");
       onPronto(d.documento as DocumentoLinha);
     } catch {

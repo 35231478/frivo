@@ -322,7 +322,7 @@ export default function NovaOrdemPage() {
           ...(marcadores.length ? { marcadorIds: marcadores.map((m) => m.id) } : {}),
         }),
       });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível criar a OS. Tente de novo."); return; }
       const os = await res.json();
       if (arquivos.length) {
         setCriada({ id: os.id, numero: os.numero });

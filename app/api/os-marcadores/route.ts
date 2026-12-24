@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
   const nome = nomeDoCadastro(pedido.nome);
   const existe = await prisma.osMarcador.findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" } }, select: { ...SELECT, ativo: true } });
-  if (existe?.ativo) return NextResponse.json({ erro: "Já existe um marcador com esse nome." }, { status: 409 });
+  if (existe?.ativo) return NextResponse.json({ erro: "Já existe um marcador com esse nome. Use outro nome." }, { status: 409 });
   // O desativado com o mesmo nome volta para a lista (o nome é único na empresa)
   const marcador = existe
     ? await prisma.osMarcador.update({ where: { id: existe.id }, data: { ativo: true, cor: pedido.cor }, select: SELECT })

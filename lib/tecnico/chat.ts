@@ -209,7 +209,7 @@ export function motivoDaRecusa(status: number | null, erro: string | null, comOs
   if (status === 403) return MSG_OS_NAO_E_SUA;
   if (status === 404) return `OS não encontrada.${saida}`;
   if (status === 409 && /cancelad/i.test(erro ?? "")) return `OS cancelada: não recebe mais mensagens.${saida}`;
-  return (erro ?? "").trim() || "Recusada pelo servidor.";
+  return (erro ?? "").trim() || "O escritório não recebeu. Tente de novo.";
 }
 
 /** As recusas que são da conversa, não da OS (o texto do servidor já diz o que houve) */

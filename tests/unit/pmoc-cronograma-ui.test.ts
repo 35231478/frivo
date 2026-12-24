@@ -133,7 +133,7 @@ describe("aba Cronograma: o que mostra", () => {
   it("por que não gera: rascunho, expirado e inativo têm a sua frase, e 'Reagendar atividades' fica desabilitado", async () => {
     for (const [motivo, frase] of [
       ["RASCUNHO", "Plano em rascunho: as OS são geradas quando ele for publicado."],
-      ["EXPIRADO", "Plano expirado: o cronograma não gera mais OS."],
+      ["EXPIRADO", "Plano expirado: o cronograma não gera mais OS. Renove o plano."],
       ["INATIVO", "Plano inativo: o cronograma não gera OS."],
     ] as const) {
       respostas[`GET ${URL_CRON}`].corpo = tela({ motivo, ordens: [], totais: { futuras: 0, passadas: 0 } });

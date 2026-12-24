@@ -31,7 +31,7 @@ type Linha = Prisma.PmocAmbienteGetPayload<{ select: typeof SELECT_AMBIENTE }>;
 
 export const serializarAmbiente = (a: Linha): AmbienteDados => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) });
 
-const MSG_REPETIDO = "Este ambiente já está no plano.";
+const MSG_REPETIDO = "Este ambiente já está no plano. Escolha outro.";
 const rotulo = (a: { setor: string; nome: string }) => (a.setor ? `${a.setor} · ${a.nome}` : a.nome);
 
 /** O plano desta empresa (404) que aceita mudança (inativo: 409) — a mesma regra dos equipamentos do plano */

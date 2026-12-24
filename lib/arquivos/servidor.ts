@@ -42,7 +42,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
   try {
     await a.gravar(chave, bytes, mime, op);
     const volta = await a.ler(chave);
-    if (!volta || volta.length !== bytes.length || sha256Hex(volta) !== sha) throw new Error("Conferência do arquivo falhou.");
+    if (!volta || volta.length !== bytes.length || sha256Hex(volta) !== sha) throw new Error("O arquivo não pôde ser conferido. Envie de novo.");
     return { ok: true, chave, sha256: sha, tamanho: bytes.length };
   } catch {
     // Nunca referenciado (a linha ainda não existe): pode apagar

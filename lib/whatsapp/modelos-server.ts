@@ -11,7 +11,7 @@ import { conferirValores, preencher, variaveisDoCorpo, type ModeloEntrada, type 
 export type { ModeloTela };
 import type { Conteudo } from "./enviar-server";
 
-export const MSG_MODELO_REPETIDO = "Já existe um modelo com esse nome e idioma neste número.";
+export const MSG_MODELO_REPETIDO = "Já existe um modelo com esse nome e idioma neste número. Use outro nome.";
 
 export const modeloParaTela = (m: WhatsappModelo): ModeloTela => ({
   id: m.id, nome: m.nome, idioma: m.idioma, categoria: m.categoria, corpo: m.corpo,

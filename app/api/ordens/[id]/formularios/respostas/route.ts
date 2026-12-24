@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const chave = lerChave(corpo.data.chave);
   if (!chave || !chave.equipamentoId) return NextResponse.json({ erro: "Este formulário não pode ser editado aqui." }, { status: 400 });
   // A atividade é desta OS e desta empresa, está aberta e o equipamento é dela (a chave vem do cliente)

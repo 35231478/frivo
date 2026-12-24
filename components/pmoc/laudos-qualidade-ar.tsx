@@ -168,7 +168,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
       if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo. Tente de novo."); return; }
       setExcluir(null);
       await carregar();
-    } catch { setErro("Sem conexão: o laudo não foi excluído."); } finally { setExcluindo(false); }
+    } catch { setErro("Sem conexão: o laudo não foi excluído. Tente de novo."); } finally { setExcluindo(false); }
   }
 
   return (

@@ -69,10 +69,10 @@ async function lerComIa(tipo: "etiqueta" | "placa", imagem: string): Promise<{ o
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo, imagem }), signal: ctrl.signal,
     });
     const dados = await res.json().catch(() => null);
-    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu." };
+    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu. Tente de novo ou preencha os campos." };
     return { ok: true, dados };
   } catch (e: any) {
-    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais (tempo esgotado)." : "Sem conexão com o servidor." };
+    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais. Tente de novo ou preencha os campos." : "Sem conexão. Tente de novo." };
   } finally {
     clearTimeout(timer);
   }
@@ -187,10 +187,10 @@ export function CadastroPorFoto() {
     setLendo(true); setAviso(null);
     const r = await lerComIa("etiqueta", foto);
     setLendo(false);
-    if (!r.ok) { irParaManual(`A leitura automática falhou: ${r.erro} Siga preenchendo os campos manualmente.`); return; }
+    if (!r.ok) { irParaManual(r.erro); return; }
     const d = r.dados;
     if (!d.legivel) {
-      setAviso({ tipo: "ruim", texto: `Não foi possível ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra foto mais de perto, sem reflexo — ou preencha manualmente.` });
+      setAviso({ tipo: "ruim", texto: `Não foi possível ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra mais de perto, sem reflexo, ou preencha os campos.` });
       return;
     }
     const novos: Valores = { ...VAZIO };
@@ -222,7 +222,7 @@ export function CadastroPorFoto() {
   function proximaPergunta(pular = false) {
     setErroEtapa("");
     if (!perguntaAtual) { setEtapa("local"); return; }
-    if (!pular && perguntaAtual.obrigatorio && !valores[perguntaAtual.campo].trim()) { setErroEtapa("Este campo é obrigatório."); return; }
+    if (!pular && perguntaAtual.obrigatorio && !valores[perguntaAtual.campo].trim()) { setErroEtapa("Campo obrigatório."); return; }
     if (idxPergunta + 1 >= faltantes.length) setEtapa("local"); else setIdxPergunta((i) => i + 1);
   }
   useEffect(() => { if (etapa === "faltantes" && faltantes.length === 0) setEtapa("local"); }, [etapa, faltantes]);

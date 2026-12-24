@@ -202,7 +202,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function salvarEdicao() {
     if (!editando) return;
-    if (!formEdicao.titulo.trim()) { setErroModal("O título é obrigatório."); return; }
+    if (!formEdicao.titulo.trim()) { setErroModal("Informe o título."); return; }
     if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(msgSemExecutor(tecnicosEdicao)); return; }
     if (horaRuimEdicao) { setErroModal(horaRuimEdicao); return; }
     setProcessando(true); setErroModal("");

@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
-    return NextResponse.json({ erro: "Sem permissão para editar fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para editar fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const atual = await prisma.fornecedor.findFirst({ where: { id, empresaId: u.empresaId, clienteId: null },
     include: { contatos: true, marcadores: { select: { marcadorId: true } } } });
@@ -41,7 +41,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!podePerfilFornecedor((m, a) => pode(u.permissoes, m, a, u.role)))
-    return NextResponse.json({ erro: "Sem permissão para excluir fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para excluir fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const r = await excluirFornecedorAvulso(u.empresaId, (await params).id);
   if (!r.ok) return NextResponse.json({ erro: r.erro, historico: r.historico ?? [] }, { status: r.status });
   return NextResponse.json({ ok: true, nome: r.nome });

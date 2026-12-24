@@ -129,7 +129,7 @@ export async function registrarReclamacao(
   const c = await conversaDe(ctx.empresaId, id);
   if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
-  if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Pendências técnicas ligadas).");
+  if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Pendências técnicas ligadas). Fale com o administrador.");
   const equipamentoId = pedido.equipamentoId && (await temModulo(ctx.empresaId, "equipamentos")) ? pedido.equipamentoId : null;
   try {
     await registrarOcorrencia({
@@ -252,7 +252,7 @@ export async function abrirOs(ctx: ContextoOs, id: string, pedido: PedidoAbrir, 
   if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
-  if (!acoes.abrir) return falha(403, "Sem permissão para abrir OS (precisa atender e criar OS).");
+  if (!acoes.abrir) return falha(403, "Sem permissão para abrir OS (precisa atender e criar OS). Fale com o administrador.");
   const empresaId = ctx.empresaId;
 
   // Endereço e equipamento: só do cliente da conversa (o equipamento, com o módulo ligado)
@@ -260,10 +260,10 @@ export async function abrirOs(ctx: ContextoOs, id: string, pedido: PedidoAbrir, 
   let equipamentoId = pedido.equipamentoId || null;
   if (equipamentoId && !(await temModulo(empresaId, "equipamentos"))) equipamentoId = null;
   if (unidadeId && !(await prisma.unidade.findFirst({ where: { id: unidadeId, empresaId, clienteId: c.clienteId, ativo: true }, select: { id: true } })))
-    return falha(400, "Endereço não encontrado neste cliente.");
+    return falha(400, "Endereço não encontrado neste cliente. Atualize a página.");
   if (equipamentoId) {
     const e = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId, unidade: { clienteId: c.clienteId } }, select: { unidadeId: true } });
-    if (!e) return falha(400, "Equipamento não encontrado neste cliente.");
+    if (!e) return falha(400, "Equipamento não encontrado neste cliente. Atualize a página.");
     if (unidadeId && e.unidadeId !== unidadeId) return falha(400, "O equipamento é de outro endereço do cliente.");
     unidadeId ??= e.unidadeId;
   }
@@ -312,15 +312,15 @@ export async function vincularOs(ctx: ContextoOs, id: string, pedido: { ordemSer
   if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
-  if (!acoes.vincular) return falha(403, "Sem permissão para vincular OS (precisa atender e ver OS).");
-  if (pedido.midias.length && !acoes.anexar) return falha(403, "Sem permissão para anexar arquivos na OS (precisa editar OS).");
+  if (!acoes.vincular) return falha(403, "Sem permissão para vincular OS (precisa atender e ver OS). Fale com o administrador.");
+  if (pedido.midias.length && !acoes.anexar) return falha(403, "Sem permissão para anexar arquivos na OS (precisa editar OS). Fale com o administrador.");
   const os = await prisma.ordemServico.findFirst({
     where: comEscopo({ id: pedido.ordemServicoId, empresaId: ctx.empresaId, clienteId: c.clienteId } as Prisma.OrdemServicoWhereInput, ctx.escopo.ordens),
     select: { id: true, numero: true },
   });
-  if (!os) return falha(400, "OS não encontrada neste cliente.");
+  if (!os) return falha(400, "OS não encontrada neste cliente. Atualize a página.");
   if (await prisma.whatsappVinculo.findFirst({ where: { conversaId: c.id, ordemServicoId: os.id }, select: { id: true } }))
-    return falha(409, "Esta OS já está vinculada à conversa.");
+    return falha(409, "Esta OS já está na conversa. Atualize a página.");
   const arquivos = await arquivosDaConversa(ctx.empresaId, c.id, pedido.midias);
   if (ehFalha(arquivos)) return arquivos;
   const anexos = await anexosPara(ctx.empresaId, arquivos, ctx.papel.usuarioId);
@@ -340,7 +340,7 @@ export async function anexarNaOs(ctx: ContextoOs, id: string, pedido: { vinculoI
   const c = await conversaDe(ctx.empresaId, id);
   if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
-  if (!acoes.anexar) return falha(403, "Sem permissão para anexar arquivos na OS (precisa editar OS).");
+  if (!acoes.anexar) return falha(403, "Sem permissão para anexar arquivos na OS (precisa editar OS). Fale com o administrador.");
   if (!pedido.midias.length) return falha(400, "Escolha ao menos um arquivo.");
   const v = await prisma.whatsappVinculo.findFirst({
     where: { id: pedido.vinculoId, conversaId: c.id, empresaId: ctx.empresaId, ordemServicoId: { not: null }, ordemServico: ctx.escopo.ordens },
@@ -371,7 +371,7 @@ export async function desvincular(ctx: ContextoOs, id: string, vinculoId: string
   if (!v) return falha(404, "Vínculo não encontrado. Atualize a página.");
   if (v.ordemServico ? !acoes.desvincularOs : !acoes.desvincularOrcamento) return falha(403, "Sem permissão para desvincular. Fale com o administrador.");
   const r = await prisma.whatsappVinculo.deleteMany({ where: { id: v.id } });
-  if (r.count === 0) return falha(409, "Já foi desvinculado.");
+  if (r.count === 0) return falha(409, "Já foi desvinculado. Atualize a página.");
   const texto = v.ordemServico ? textoEvento.desvinculouOs(ctx.nome, v.ordemServico.numero) : textoEvento.desvinculouOrcamento(ctx.nome, v.orcamento?.codigo ?? "");
   await evento(ctx.empresaId, c.id, ctx.papel.usuarioId, texto, agora);
   return { ok: true, painel: (await painelOs(ctx, id))! };

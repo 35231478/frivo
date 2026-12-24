@@ -108,7 +108,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala });
   // Veículo padrão (opcional): só muda quando enviado; precisa ser da mesma empresa
   if (veiculoId && !(await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true } })))
-    return erroNoCampo("veiculoId", "Veículo inválido.");
+    return erroNoCampo("veiculoId", "Veículo inválido. Escolha outro.");
   // Cargo, perfil de acesso e competências (tipos de OS) precisam ser da mesma empresa
   try {
     await Promise.all([
@@ -231,7 +231,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await inativarColaborador(id, ctx);
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrado" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Registro não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   const falhou = await inativarLoginLigado(login.usuarioId, ctx);
   if (falhou) return NextResponse.json({ ok: true, aviso: `Colaborador inativado, mas o usuário não: ${falhou}` });
   return NextResponse.json({ ok: true, usuarioInativado: !!login.usuarioId });
@@ -243,11 +243,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
  */
 const edicaoRapidaSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter pelo menos 2 caracteres").transform(caixaNome).optional(),
-  telefone: z.string().trim().min(8, "Telefone inválido").optional(),
+  telefone: z.string().trim().min(8, "Telefone inválido. Confira o DDD e o número.").optional(),
   crea: z.string().trim().max(60).optional(),
   formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
   // Responsáveis técnicos (anotação do Edione, 16/12): e-mail, RNP e UF do registro; vazio apaga
-  email: z.string().trim().email("E-mail inválido").or(z.literal("")).transform(caixaEmail).optional(),
+  email: z.string().trim().email("E-mail inválido: confira o endereço.").or(z.literal("")).transform(caixaEmail).optional(),
   rnp: rnpSchema,
   registroUf: registroUfSchema,
   rt: z.boolean().optional(),
@@ -322,6 +322,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 
   const r = await reativarColaborador(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrado" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Registro não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }

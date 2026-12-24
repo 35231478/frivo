@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const texto = textoSchema.safeParse(corpo);
   if (texto.success) return corrigirOuExcluir(guard.session.user, id, servicoId, texto.data.descricao);
   const parsed = schema.safeParse(corpo);
-  if (!parsed.success) return NextResponse.json({ erro: "Situação de cobrança inválida." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Situação de cobrança inválida. Escolha outra." }, { status: 400 });
   const s = await prisma.servicoAdicional.findFirst({ where: { id: servicoId, ordemServicoId: id, empresaId: guard.session.user.empresaId }, select: { id: true, descricao: true, statusCobranca: true, valor: true } });
   if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado. Atualize a página." }, { status: 404 });
   const { statusCobranca, valor } = parsed.data;

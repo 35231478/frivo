@@ -340,7 +340,7 @@ export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], ante
  * vez) ou o servidor respondeu com erro (o motivo dele) — e não "Sem sinal" quando há sinal.
  */
 export function textoSemDadosDoDia(erro: string | undefined, semSinal: boolean, oQue = "o seu dia"): { causa: "sem-sinal" | "erro"; titulo: string; texto: string } {
-  if (erro) return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: `${erro} Toque em Tentar de novo.` };
+  if (erro) return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: `${erro.replace(/ Tente de novo\.$/, "")} Toque em Tentar de novo.` };
   if (semSinal) return { causa: "sem-sinal", titulo: "Sem sinal e nada guardado ainda", texto: `Abra o app com internet uma vez para baixar ${oQue}.` };
   return { causa: "erro", titulo: `Não foi possível baixar ${oQue}`, texto: "Toque em Tentar de novo." };
 }

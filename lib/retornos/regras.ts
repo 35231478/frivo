@@ -66,7 +66,7 @@ export const mensagemRetornoDaEmpresa = (v: string | null | undefined) => (v && 
 /** O que a rota de Configurações aceita: os dias, o texto, ou os dois (texto vazio = volta ao de fábrica) */
 export const configRetornoSchema = z.object({
   avisoDias: z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
-    .min(0, "Os dias não podem ser negativos.").max(RETORNO_AVISO_DIAS_MAX, `No máximo ${RETORNO_AVISO_DIAS_MAX} dias.`).optional(),
+    .min(0, "Os dias não podem ser negativos. Informe zero ou mais.").max(RETORNO_AVISO_DIAS_MAX, `No máximo ${RETORNO_AVISO_DIAS_MAX} dias.`).optional(),
   mensagem: z.string().max(RETORNO_MENSAGEM_MAX, `No máximo ${RETORNO_MENSAGEM_MAX} caracteres.`).nullable().optional(),
 }).strict().refine((v) => v.avisoDias !== undefined || v.mensagem !== undefined, "Informe os dias ou o texto.");
 
@@ -213,7 +213,7 @@ export function agruparPorMes<T extends { dataPrevista: string; valorEstimado: n
 }
 
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
-export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
+export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje. Informe hoje ou um dia depois.";
 export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado. Atualize a página.";
 export const MSG_RETORNO_FECHADO = "Este retorno já foi confirmado, encerrado ou o cliente desistiu. Crie um novo retorno.";
 export const MSG_CLIENTE_COM_CONTRATO = "O cliente tem contrato ativo: a manutenção segue o contrato.";

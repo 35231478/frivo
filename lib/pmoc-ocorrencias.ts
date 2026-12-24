@@ -101,12 +101,12 @@ type Datas = { data: string; situacao: SituacaoOcorrencia; resolvidaEm?: string 
 
 /** O que impede gravar (null = pode). `hoje`: "AAAA-MM-DD" em Brasília. */
 export function erroDaOcorrencia(d: Datas, hoje: string): string | null {
-  if (d.data > hoje) return "A data da ocorrência não pode ser futura.";
+  if (d.data > hoje) return "A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.";
   if (d.situacao !== "RESOLVIDA") return null;
   const fim = d.resolvidaEm ?? hoje;
-  if (!dataValida(fim)) return "Data da resolução inválida.";
-  if (fim < d.data) return "A resolução não pode ser antes da data da ocorrência.";
-  if (fim > hoje) return "A data da resolução não pode ser futura.";
+  if (!dataValida(fim)) return "Data da resolução inválida. Confira o dia, o mês e o ano.";
+  if (fim < d.data) return "A resolução não pode ser antes da data da ocorrência. Confira as datas.";
+  if (fim > hoje) return "A data da resolução não pode ser futura. Informe hoje ou um dia anterior.";
   return null;
 }
 

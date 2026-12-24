@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     if (entram.includes(de)) return NextResponse.json({ erro: MSG_MESMO_TECNICO }, { status: 400 });
     // O técnico que entra é desta empresa e está ativo (o de outra empresa não existe)
     const achados = await prisma.tecnico.count({ where: { id: { in: entram as string[] }, empresaId } });
-    if (achados !== entram.length) return NextResponse.json({ erro: "Técnico não encontrado." }, { status: 404 });
+    if (achados !== entram.length) return NextResponse.json({ erro: "Técnico não encontrado. Atualize a página." }, { status: 404 });
   }
 
   // O rótulo de cada linha do resultado (a OS da visita, só desta empresa)

@@ -152,7 +152,7 @@ describe("Prazo de execução — o padrão do tipo de OS e o que se grava ao cr
   it("o campo do tipo de OS: dias inteiros de 0 a 365; vazio = sem padrão", () => {
     const ler = (v: unknown) => { const r = prazoDiasSchema.safeParse(v); return r.success ? r.data : r.error.issues[0].message; };
     expect([ler(""), ler(undefined), ler(null), ler(0), ler(5), ler(365)]).toEqual([null, null, null, 0, 5, 365]);
-    expect(ler(-1)).toBe("Prazo padrão: não pode ser negativo.");
+    expect(ler(-1)).toBe("Prazo padrão: não pode ser negativo. Informe zero ou mais.");
     expect(ler(1.5)).toBe("Prazo padrão: use dias inteiros.");
     expect(ler(366)).toBe("Prazo padrão: no máximo 365 dias.");
     expect(ler("3")).toBe("Prazo padrão: informe um número de dias.");

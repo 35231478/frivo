@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!a.c) return a.resposta!;
   const { id, atividadeId, ator, c: { dados, concluida } } = a;
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos." }, { status: 400 });
   if (!temProva(dados)) return NextResponse.json({ erro: "Esta visita não tem registro de chegada, serviço nem foto." }, { status: 422 });
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId: ator.empresaId },
