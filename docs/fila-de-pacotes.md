@@ -11,7 +11,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI rodando |
-| AS | 22 | `claude/soma-as` | `5f13ffbfa` | #2291, aberto sobre o #2286 na ponta `98b3c0e3f` |
+| AS | 22 | `claude/soma-as` | `dfcbc107c` | #2291, aberto sobre o #2286 na ponta `98b3c0e3f` |
 | AT | 29 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
 - **AR, AS e AT:** cada ramo já contém os anteriores.
@@ -28,6 +28,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Suíte inteira:** fica por conta da CI do #2286. Fora dela, um quarto (745 arquivos, com banco) passou em outra nuvem.
 - **Telas:** Mapa, viagens, hodômetro, custo da frota, contrato, fatura, conciliação, sino e Perguntar no app conferidos em 1440 e 390. Ctrl+Enter, setas da conciliação, DRE do ano e desconto do orçamento também conferidos. Rotinas só com teste automático.
 - **Ctrl+Enter com um grupo do menu lateral ou uma dica aberta:** não salva nem fecha a tela cheia; o clique em Salvar funciona. O conserto entra pelo AS.
+- **Também entram pelo AS:** a OS aberta pelo Mapa volta para o Mapa, a barra de baixo não cobre o sino abaixo de 1024 px e o custo por veículo segue o veículo informado na despesa.
 - **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
 
 ### AS
