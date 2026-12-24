@@ -28,7 +28,11 @@ export interface QuemRecebe {
   restrito: boolean;
   /** Ligado a um técnico do cadastro (mesmo e-mail): pode ter atividades "para você" mesmo fora do modo técnico */
   temTecnico?: boolean;
+  /** "Exibir dados do cliente no app" desligado, no modo técnico: o aviso sai sem o nome do cliente nem o local */
+  semCliente?: boolean;
 }
+/** O cliente (ou o local) no aviso desta pessoa: a mesma privacidade do app (lib/tecnico/cartao › aplicarPrivacidade) */
+export const clienteNoAviso = <T,>(q: Pick<QuemRecebe, "semCliente">, valor: T): T | null => (q.semCliente ? null : valor);
 
 export interface DefTipo {
   id: TipoPush;
