@@ -1,5 +1,6 @@
 "use client";
 
+import { Dica } from "@/components/ui/dica";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -258,7 +259,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                   <th className="px-3 py-2 text-left font-medium">Descrição</th>
                   <th className="px-3 py-2 text-left font-medium">Vencimento</th>
                   <th className="px-3 py-2 text-right font-medium">Valor</th>
-                  <th className="px-3 py-2 text-center font-medium">Histórico</th>
+                  <th className="px-3 py-2 text-center font-medium whitespace-nowrap">Histórico <Dica rotulo="Histórico" texto="As cobranças, os recebimentos, as renegociações e as perdas da conta." /></th>
                   <th className="px-4 py-2 text-right font-medium">Ações</th>
                 </tr>
               </thead>
