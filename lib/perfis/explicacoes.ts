@@ -80,6 +80,7 @@ export const EXPLICACAO_ACAO: Record<string, string> = {
   "financeiro.cancelarNfse": "Cancela ou substitui a NFS-e já autorizada.",
   "financeiro.fecharMes": "O mês fechado não aceita lançar, mudar nem excluir.",
   "equipes.gerenciar": "Cadastra e edita colaboradores, equipes e habilidades.",
+  "equipes.aprovarDespesas": "Vê, aprova e recusa as despesas de campo, sem o resto do Financeiro. Não vale para a própria despesa.",
   "equipes.ocultarDadosPessoais": "Limita: gerencia colaboradores sem ver CPF, RG e documentos.",
   "veiculos.checklist": "Preenche o checklist do veículo.",
   "veiculos.gerenciar": "Cadastra e edita veículos, manutenções e modelos de checklist.",
