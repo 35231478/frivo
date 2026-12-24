@@ -842,7 +842,7 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
       <LinhaComFiltros>
-      <div className="flex items-end gap-2 print:hidden" data-faixa-filtros>
+      <div className={cn("flex items-end gap-2 print:hidden", filtros.length === 1 && "max-sm:flex-wrap")} data-faixa-filtros>
         <div className="flex-1 sm:flex-none sm:w-80 min-w-0">
           <span className="block text-xs font-medium text-ink-muted mb-1" aria-hidden>Pesquisar</span>
           {busca}
