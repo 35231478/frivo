@@ -18,6 +18,8 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { SalvarENovo } from "@/components/ui/salvar-e-novo";
+import { voltarAoInicio } from "@/components/ui/padrao-janela";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -615,6 +617,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
       if (depois === "nova") { setF(vazio(contaInicialId ?? contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
+      voltarAoInicio("[data-form-lancamento]");
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
@@ -702,6 +705,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
             ) : (
             <div className="inline-flex" data-salvar-dividido>
+              <SalvarENovo onSalvar={() => void salvar("nova")} desabilitado={salvando} />
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
               <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false} desabilitado={salvando}
                 gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
