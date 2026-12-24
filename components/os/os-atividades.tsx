@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { EncaixarNaVaga, temVaga } from "@/components/os/ficha/encaixar-na-vaga";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
+import { ComprovanteDaVisita, temComprovante } from "@/components/os/ficha/comprovante-visita";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
@@ -508,6 +509,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         const obs = observacaoCurta(a.observacao);
         const estado = estadoVisivelDaAtividade(a);
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
+          comprovante={temComprovante(a) && <ComprovanteDaVisita osId={osId} atividadeId={a.id} />}
           onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
           onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>
@@ -727,11 +729,13 @@ function ErroModal({ texto }: { texto: string }) {
  * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
  * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
  */
-function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, children }: {
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, comprovante, children }: {
   a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
   onEditar?: () => void; onCompartilhar?: (a: any) => void; onArquivar?: () => void; noRodape?: ReactNode; children?: ReactNode;
   /** REABRIR OS: o "..." da atividade concluída (só com a permissão "Reabrir OS") */
   onReabrir?: () => void;
+  /** "Ninguém foi": o comprovante da visita */
+  comprovante?: ReactNode;
 }) {
   const agora = useAgoraNoNavegador();
   const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
@@ -821,6 +825,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             <ChipPrazo a={a} />
             {noRodape}
             {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
+            {comprovante}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">
