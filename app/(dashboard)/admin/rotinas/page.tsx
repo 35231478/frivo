@@ -33,7 +33,7 @@ export default async function RotinasAdminPage() {
     <div className="space-y-4">
       <PageHeader
         title="Rotinas"
-        description={`${comFalta ? `${comFalta} ${comFalta === 1 ? "rotina parada" : "rotinas paradas"}. ` : ""}${comFalha ? `${comFalha} ${comFalha === 1 ? "rotina com falha" : "rotinas com falha"} nos últimos 7 dias.` : "Nenhuma falha nos últimos 7 dias."}`}
+        description={`${comFalta ? `${comFalta} ${comFalta === 1 ? "rotina parada" : "rotinas paradas"}. ` : ""}${comFalha ? `${comFalha} ${comFalha === 1 ? "rotina com falha" : "rotinas com falha"} nos últimos 7 dias.` : comFalta ? "" : "Nenhuma falha nos últimos 7 dias."}`.trim()}
         backHref="/admin/empresas"
       />
       <div className="overflow-x-auto rounded-lg border border-surface-border bg-white">

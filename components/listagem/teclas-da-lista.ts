@@ -3,7 +3,8 @@
 /**
  * LISTAS só com o teclado: "/" vai à pesquisa; dela, ↓ entra na lista (Selecionar todos desta página) e ↑ ↓ andam pelas
  * linhas; Espaço marca, ↑ na primeira volta à pesquisa. Na conciliação, a parada de cada par é o Conciliar (ou a
- * categoria, quando ainda falta), e Ctrl+Enter concilia o par em que se está. Só no computador.
+ * categoria, quando ainda falta), e Ctrl+Enter concilia o par em que se está. Na categoria que falta, com a lista fechada,
+ * a seta segue para o par vizinho: quem abre a lista ali é a letra, o Enter ou o Espaço. Só no computador.
  */
 import { useEffect } from "react";
 
@@ -54,13 +55,28 @@ export function teclaDaLista(e: KeyboardEvent): boolean {
   return true;
 }
 
+/** O campo que falta no par, com a lista fechada: a seta é dos pares (antes, abria a lista e não passava dali) */
+const campoDaParada = (alvo: EventTarget | null): alvo is HTMLElement => alvo instanceof HTMLElement && alvo.tagName === "BUTTON"
+  && alvo.getAttribute("aria-expanded") !== "true" && !!alvo.closest("[data-falta-no-par]") && !!alvo.closest("[data-par]");
+/** Na captura: antes de o campo abrir a lista dele com a seta. Devolve true quando andou */
+export function setaNoCampoDaParada(e: KeyboardEvent): boolean {
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !campoDaParada(e.target) || !computador()) return false;
+  const alvo = e.target, lista = paradas(alvo), i = lista.findIndex((el) => focoDaParada(el) === alvo);
+  if (i < 0) return false;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === "ArrowUp" && i === 0) focar([...document.querySelectorAll<HTMLElement>("[data-busca]")].filter(visivel).at(-1));
+  else { const vai = lista[i + (e.key === "ArrowDown" ? 1 : -1)]; if (vai) focar(focoDaParada(vai)); }
+  return true;
+}
+
 let ligadas = 0;
 const ouvir = (e: KeyboardEvent) => { teclaDaLista(e); };
+const ouvirAntes = (e: KeyboardEvent) => { setaNoCampoDaParada(e); };
 /** Uma escuta só, enquanto houver uma lista com pesquisa na tela (CampoBusca) */
 export function useTeclasDaLista() {
   useEffect(() => {
-    if (ligadas++ === 0) document.addEventListener("keydown", ouvir);
-    return () => { if (--ligadas === 0) document.removeEventListener("keydown", ouvir); };
+    if (ligadas++ === 0) { document.addEventListener("keydown", ouvir); document.addEventListener("keydown", ouvirAntes, true); }
+    return () => { if (--ligadas === 0) { document.removeEventListener("keydown", ouvir); document.removeEventListener("keydown", ouvirAntes, true); } };
   }, []);
 }
 

@@ -64,7 +64,7 @@ export function PerdaEmLote({ contas: marcadas, onPronto, onMudou, onCancelar }:
       )}
       {ficam.length > 0 && (
         <div role="alert" className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink" data-ficam-de-fora>
-          <p className="font-medium">{contas(ficam.length)} {ficam.length === 1 ? "continua" : "continuam"} a receber:</p>
+          <p className="font-medium">{contas(ficam.length)} {ficam.length === 1 ? "não mudou" : "não mudaram"}:</p>
           <ul className="mt-1 space-y-0.5">{ficam.map((c) => <li key={c.id}><span className="text-ink-muted">{c.numero}</span> · {c.motivo}</li>)}</ul>
         </div>
       )}

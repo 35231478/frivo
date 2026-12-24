@@ -74,6 +74,7 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
             }))}
             cartoes={
               <div className="p-3 grid grid-cols-1 gap-2">
+                <span className="text-sm text-ink-muted">Uso por veículo</span>
                 {painel.veiculos.map((l) => (
                   <Link key={l.id} href={href("vei-usos", { veiculo: l.id })} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-veiculo={l.id}>
                     <span className="flex justify-between gap-2"><span className="font-display font-semibold tabular-nums text-acento">{l.placa}</span><span className="text-sm tabular-nums text-ink">{n(l.dias)} {l.dias === 1 ? "dia" : "dias"}</span></span>
@@ -102,12 +103,13 @@ function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }
     return <Link href={href(v, "combustivel")} prefetch={false} title={`${textoKm(km)} com ${textoLitros(litros)}`} aria-label={`Km por litro de ${v.placa}: ${texto}. Abrir os abastecimentos`} className="tabular-nums text-acento hover:underline">{texto}</Link>;
   };
   const fora = avisoForaDoCusto(custos);
+  const titulo = <span className="inline-flex items-center gap-1 text-sm text-ink-muted">Custo por veículo <Dica rotulo="Custo por veículo" texto="Soma das contas a pagar do período, pela competência. A despesa de campo entra no veículo informado nela." /></span>;
   return (
     <div className="card overflow-hidden" data-bloco="tabela-custos">
       {custos.veiculos.length === 0 ? <SemResultado periodo frase="Nenhum custo de veículo no período." data-lista-vazia /> : (
         <TabelaPro
           tela="relatorio-custo-veiculos"
-          barra={<span className="inline-flex items-center gap-1 text-sm text-ink-muted">Custo por veículo <Dica rotulo="Custo por veículo" texto="Soma das contas a pagar do período, pela competência. A despesa de campo entra no veículo informado nela." /></span>}
+          barra={titulo}
           colunas={[
             { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "modelo", titulo: "Modelo", classe: "truncate" },
             ...GRUPOS_CUSTO_VEICULO.map((g) => ({ id: g, titulo: g === "pedagio" ? "Pedágio e estac." : ROTULO_CUSTO_VEICULO[g], largura: g === "documentos" ? 180 : 150, alinhar: "direita" as const })),
@@ -131,6 +133,7 @@ function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }
           ]}
           cartoes={
             <div className="p-3 grid grid-cols-1 gap-2">
+              {titulo}
               {custos.veiculos.map((v) => (
                 <Link key={v.id ?? SEM_VEICULO} href={href(v)} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-custo-veiculo={v.id ?? SEM_VEICULO}>
                   <span className="flex justify-between gap-2"><span className={cn("font-semibold text-acento", v.id && "font-display tabular-nums")}>{v.placa}</span><span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(v.total)}</span></span>
