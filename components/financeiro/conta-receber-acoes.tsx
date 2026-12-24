@@ -40,6 +40,7 @@ import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { boletoAindaVale, cancelarBoletoAntes, MSG_BOLETO_AO_RECEBER } from "@/lib/financeiro/boleto-ao-receber";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { Bloco, PainelDetalhe, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
@@ -293,9 +294,22 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   }
 
   /** "Confirmar recebimento" / "Confirmar e emitir recibo" do painel: grava e volta um nível */
+  const boletoCancelado = useRef<string | null>(null);
   async function confirmarRecebimento(d: DadosInformar, { emitirRecibo }: { emitirRecibo: boolean }): Promise<string | null> {
     // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta)
     const janela = emitirRecibo ? window.open("", "_blank") : null;
+    if (d.cancelarBoleto && boletoCancelado.current !== conta.id) {
+      const b = await cancelarBoletoAntes(conta.id);
+      if (b.situacao === "erro") { janela?.close(); return `${MSG_BOLETO_AO_RECEBER.falhou} ${b.motivo}`; }
+      if (b.situacao === "pago") {
+        // O banco já recebeu por este boleto e a conta foi baixada por ele: lançar de novo dobraria o recebimento
+        janela?.close(); toast(b.motivo, "info", undefined, 9000); ctlPainel.fechar();
+        depoisDoVoltar(() => router.refresh()); onAlterada?.();
+        return null;
+      }
+      // Se o lançamento falhar daqui em diante, a nova tentativa não cancela de novo
+      boletoCancelado.current = conta.id;
+    }
     const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
       valor: d.valor, data: d.data, formaPagamento: d.formaPagamento, comentario: d.comentario,
       juros: d.juros, multa: d.multa, desconto: d.desconto, tarifa: d.tarifa,
@@ -384,6 +398,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       {!onPainel && conta.id && (
         <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
           inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          boletoValendo={boletoAindaVale(conta)}
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
           anexos={<AnexosDaConta contaId={conta.id} />}
