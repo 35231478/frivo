@@ -48,9 +48,11 @@ export const FILTRO_SEM_NOTA = "sem";
 /**
  * Medição ainda sem nota: sem NF registrada à mão, sem NF ligada e sem NFS-e viva. A mesma condição conta o card
  * "Em aberto" da central de notas e filtra a lista de medições do link dele (auditoria 05/12, F10).
+ * A linha que a pessoa excluiu ("Excluir nota" da pronta para envio) sai de todos esses lugares: não é mais pendência.
  */
 export const whereMedicaoSemNota = () => ({
   nfNumero: null, nfs: { none: {} }, notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
+  nfseRascunho: { isNot: { excluidaEm: { not: null } } },
 });
 /** Esperando a resposta da prefeitura: a tela consulta sozinha */
 export const aguardandoResposta = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";

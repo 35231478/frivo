@@ -121,9 +121,16 @@ function quemRetemInss(bases: readonly number[], aliquota: number, alvo: number,
   if (fecha(comBase)) return comBase;
   if (marcados.length && fecha(marcados)) return [...marcados];
   if (comBase.length > 12) return null;
-  const achados: number[][] = [];
-  for (let m = 1; m < 1 << comBase.length && achados.length < 2; m++) { const c = comBase.filter((_, k) => m & (1 << k)); if (fecha(c)) achados.push(c); }
-  return achados.length === 1 ? achados[0] : null;
+  // Dois serviços do mesmo valor (um numa cidade que retém, outro não) dão conjuntos iguais em reais: vale o primeiro
+  const valores = (c: readonly number[]) => c.map((i) => bases[i]).sort((x, y) => x - y).join();
+  let achado: number[] | null = null;
+  for (let m = 1; m < 1 << comBase.length; m++) {
+    const c = comBase.filter((_, k) => m & (1 << k));
+    if (!fecha(c)) continue;
+    if (achado && valores(achado) !== valores(c)) return null;
+    achado ??= c;
+  }
+  return achado;
 }
 
 /**

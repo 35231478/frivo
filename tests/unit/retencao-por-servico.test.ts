@@ -118,4 +118,12 @@ describe("cada serviço com a sua retenção", () => {
     const mudou = { ...m, itens: m.itens.map((i, k) => ({ ...i, servico: { retInss: k === 1 } })) };
     expect(detalharRetencoes(mudou).linhas[0].porItem!.map((p) => p.valor)).toEqual([110, 0]);
   });
+
+  it("dois serviços de mesmo valor e só um retém o INSS pela cidade dele: o total cobrado fica, sem reter nos dois", () => {
+    const l = [linha(800, { cod: "A", retInss: true, aliquotaINSS: 11 }), linha(800, { cod: "B" })];
+    const { m } = gravar(l);
+    // O cadastro geral do serviço não marca o INSS: quem mandou reter foi a cidade
+    const d = detalharRetencoes({ ...m, itens: m.itens.map((i) => ({ ...i, servico: { retInss: false } })) });
+    expect([d.total, d.linhas[0].porItem!.map((p) => p.valor)]).toEqual([88, [88, 0]]);
+  });
 });

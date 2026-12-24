@@ -131,6 +131,8 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
     ...doCadastro,
+    // Só pelo link das Pendências: aparece para dar para tirar
+    ...(sp.get("relatorio") ? [{ id: "relatorio", label: "Relatório", params: ["relatorio"], etiqueta: () => "Sem contato para receber relatório", render: () => <span className="text-sm text-ink-muted">Sem contato para receber relatório</span> } satisfies FiltroDef] : []),
   ];
 
   const importar: AcaoLista[] = [

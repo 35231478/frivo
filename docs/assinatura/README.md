@@ -46,7 +46,8 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
 
 - **Teste grátis:** só no plano com dias de teste (o Completo), sem pedir cartão. A faixa do topo avisa nos últimos
   7 dias. O e-mail aos administradores sai faltando 7, 3 e 1 dia, um de cada, pelo cron diário
-  (`/api/cron/assinaturas`).
+  (`/api/cron/assinaturas`). Se o cron não rodar no dia, o aviso sai na rodada seguinte, com os dias que faltam de verdade; dois
+  atrasados saem num e-mail só, e depois do fim do teste nada sai.
 - **Fim do teste sem assinar:** somente leitura e exportação no dia seguinte ao último dia. Nada é apagado.
 - **Atraso de fatura:** 7 dias de carência com aviso, depois somente leitura até pagar. Pagou, destrava em segundos.
 - **Somente leitura:**
@@ -54,6 +55,11 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
     exportações que saem por POST: a exportação de dados da empresa e o "exportar" das ações em massa.
   - Os botões de gravar somem onde a tela confere a permissão.
   - A cobrança em lote de boletos não é exportação e continua recusada.
+  - **App do colaborador:** o técnico nunca fica preso no meio da OS. A OS que já começou (saiu de Agendada, ou teve
+    "A caminho" ou "Cheguei") segue até a conclusão, e o que está na fila do aparelho sobe. A OS nova mostra o motivo no
+    lugar do "Cheguei". Criar OS pelo app, reabrir e enviar relatório continuam recusados. Regras em
+    `lib/permissoes.ts` (`comMarcaDoCampo`), `lib/assinatura/bloqueio.ts` (`ROTAS_DO_CAMPO`) e
+    `lib/tecnico/assinatura-pendente.ts`.
 - **Recursos:** a Frivo IA e as Licitações só existem para quem tem o recurso no plano. No plano que os inclui, nascem
   ligados, e a empresa ainda pode desligar em Módulos.
 - **Vagas:**
@@ -131,7 +137,12 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   por vez; "Cancelar reajuste" desfaz antes de o valor mudar.
   - O aviso sai por e-mail aos administradores 30 dias antes, uma vez. A faixa do topo e a tela do plano mostram o
     valor novo e a data.
-  - O valor muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não mudam.
+  - O valor da assinatura muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não
+    mudam.
+  - A fatura já gerada para essa data muda antes: na rotina do dia do aviso. O Asaas gera a fatura até 40 dias antes do
+    vencimento, e a empresa não vê nem paga o preço antigo numa fatura do preço novo. Vale também para o fim do
+    desconto do cupom, na rotina seguinte à geração (`lib/assinatura/faturas-futuras.ts`). "Cancelar reajuste" devolve a
+    fatura ao valor de antes. Fatura paga nunca muda.
   - Cancelado depois do aviso, os administradores recebem o cancelamento. Trocar de plano cancela o reajuste marcado.
   - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
 - **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e faturamento" e escolhe o plano; sem teste
@@ -342,3 +353,5 @@ Plano e faturamento em abas (`depois-plano-*`, dado fictício):
 - `teste`, `em-atraso`: o Resumo no teste grátis e com a fatura vencida.
 
 Os prints `depois-assinatura-*` e `depois-cupom-*` são da tela antes das abas.
+- `tecnico-em-campo/`: o app do técnico com a assinatura em atraso, antes e depois: Meu dia, OS que não começou, OS em
+  andamento e a conclusão.

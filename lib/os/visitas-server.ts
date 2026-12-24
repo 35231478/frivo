@@ -14,6 +14,7 @@ import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { ErroTecnicos, gravarTecnicos, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { agendarPush, comLoteDePush, notificarAtribuicao, notificarReagendamento } from "@/lib/push/eventos";
+import { notificarVisitaCancelada, retratoDasVisitas } from "@/lib/push/visita-cancelada";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
@@ -257,7 +258,13 @@ async function aplicarPlano(tx: Prisma.TransactionClient, c: Contexto, plano: Pl
   const padrao = modeloSemHora || c.visitas.some((a) => a.semHorario) ? horaHHMM(await horaPadraoDaEmpresa(o.empresaId, tx)) : null;
   const horaModelo = modeloSemHora ? padrao! : horaDe(fonteDaHora);
 
-  if (plano.remover.length) await tx.atividadeOs.deleteMany({ where: { id: { in: plano.remover }, ordemServicoId: c.os.id, status: "AGENDADA" } });
+  if (plano.remover.length) {
+    const saem = { id: { in: plano.remover }, ordemServicoId: c.os.id, status: "AGENDADA" as const };
+    // Quem ia às visitas que saem do plano é avisado, num aviso só
+    const retratos = await retratoDasVisitas(tx, o.empresaId, saem);
+    await tx.atividadeOs.deleteMany({ where: saem });
+    agendarPush(() => notificarVisitaCancelada(o.empresaId, retratos));
+  }
 
   let criadas = 0;
   for (const v of plano.visitas) {

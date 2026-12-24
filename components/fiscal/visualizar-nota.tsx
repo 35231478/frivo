@@ -86,6 +86,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
         <SeloAmbiente a={n.ambiente} />
         {rotuloDoPedido(n.status, n.cancelamentoStatus) && <span className="text-xs text-atencao-texto" data-gaveta-pedido-cancelamento>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</span>}
       </div>
+      {n.vendaMantida && <div role="alert" className="bg-atrasado-claro text-atrasado-texto rounded-lg px-3 py-2" data-gaveta-venda-mantida>{n.vendaMantida}</div>}
       {notaComFalha(n.status) && n.motivo && (
         <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
           titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
