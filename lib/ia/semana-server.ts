@@ -170,8 +170,8 @@ async function cartaoContratos(ctx: ContextoIA): Promise<Montado | null> {
       const fimNovo = fimMaisMeses(fim, 12);
       return selar(ctx, "renovar_contrato", { contratoId: primeiro.id, numero: primeiro.numero, fimEsperado: fim, fimNovo }, "Renovar contrato", [
         `Contrato: ${primeiro.numero}, ${nomeCli(primeiro.cliente)}`,
-        `Fim atual: ${fim.split("-").reverse().join("/")}`,
-        `Novo fim: ${fimNovo.split("-").reverse().join("/")} (12 meses)`,
+        `Fim da vigência: ${fimNovo.split("-").reverse().join("/")} (antes: ${fim.split("-").reverse().join("/")})`,
+        "Prazo: mais 12 meses",
       ], ["O reajuste não entra aqui: aplique em Contratos, se for o caso."]);
     } : undefined,
   };
