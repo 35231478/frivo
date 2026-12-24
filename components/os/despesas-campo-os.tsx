@@ -94,7 +94,7 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
   if (falhou && !lista.length) return <section className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" onTentar={() => setVersao((v) => v + 1)} /></section>;
   if (!lista.length) return (
     <section className="rounded-card bg-white border border-surface-border p-4" data-despesas-vazio>
-      <PrimeiraVez zero frase="Nenhuma despesa adicionada." acao={botao} />
+      <PrimeiraVez zero frase="Nenhuma despesa adicionada." texto="As despesas lançadas nesta OS aparecem aqui." acao={botao} />
       {janela}
     </section>
   );
