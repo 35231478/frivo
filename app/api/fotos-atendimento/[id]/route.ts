@@ -22,6 +22,6 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { id, empresaId, ...(escopo.restrito ? { atividade: filtroEscopo(escopo) } : soProprios(guard.session.user, "ordens") && { atividade: daOs(filtroOrdens(guard.session.user)) }) },
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
-  if (!foto) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+  if (!foto) return NextResponse.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   return respostaFotoAtendimento(empresaId, foto, { miniatura: req?.nextUrl?.searchParams.get("tam") === "mini" });
 }

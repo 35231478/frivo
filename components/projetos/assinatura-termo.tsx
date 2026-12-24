@@ -37,7 +37,7 @@ export function AssinaturaTermo({ token }: { token: string }) {
         body: JSON.stringify({ nome: nome.trim(), documento: documento.trim() || null, assinaturaUrl: exportarAssinatura(quadro.current!) }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível registrar a assinatura."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível registrar a assinatura. Tente de novo."); return; }
       router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }

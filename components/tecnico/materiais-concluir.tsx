@@ -30,6 +30,7 @@ import {
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 /** Uma linha do passo antes de confirmar: a prevista (ou acrescentada) com o texto da quantidade e o "Do cliente" */
@@ -314,8 +315,8 @@ function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCa
             className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
         </div>
         {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo</p>}
-        {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no celular</p>}
-        {termo.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado</p>}
+        {catalogo !== null && !catalogo.length && <PrimeiraVez compacto frase="Catálogo indisponível no celular." texto="Abra com sinal uma vez." data-catalogo-vazio />}
+        {termo.trim() && catalogo !== null && !achados.length && <SemResultado compacto busca={termo.trim()} rotulo="Limpar pesquisa" onLimpar={() => setTermo("")} />}
         {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
         <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
           {lista.map((p) => (

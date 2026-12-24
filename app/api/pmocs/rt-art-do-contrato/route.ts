@@ -11,6 +11,6 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const contratoId = req.nextUrl.searchParams.get("contratoId") ?? "";
   const r = contratoId ? await rtEArtDoContrato(guard.session.user!.empresaId, contratoId) : null;
-  if (!r) return NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);
 }

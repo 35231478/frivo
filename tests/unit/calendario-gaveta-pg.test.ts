@@ -108,7 +108,7 @@ describe.skipIf(!URL_PG)("Calendário — a gaveta no servidor: PATCH com hora e
     for (const hora of ["25:00", "12:60", "9:30", "14h30", "abc"]) {
       const r = await chamar("PATCH", osId, { data: "2026-11-19", hora, atividadeId });
       expect(r.status, hora).toBe(400);
-      expect(r.json?.erro).toBe("Hora inválida.");
+      expect(r.json?.erro).toBe("Hora inválida. Use o formato 00:00.");
     }
     expect((await visita()).toISOString(), "nada mudou").toBe("2026-11-17T12:00:00.000Z");
     expect(await historico(osId)).toEqual([]);

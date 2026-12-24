@@ -85,7 +85,7 @@ export async function criarAnotacao(quem: Quem, dados: NovaAnotacao): Promise<Re
       avisoPrint = "O print ficou grande demais e não foi guardado; a anotação foi salva.";
     } else {
       const v = validarFoto(dados.print.conteudo, { tamanhoMax: PRINT_MAX_BYTES });
-      if (!v.ok) avisoPrint = `O print não pôde ser guardado (${v.erro}); a anotação foi salva.`;
+      if (!v.ok) avisoPrint = `O print não pôde ser guardado (${v.erro.replace(/\.$/, "")}); a anotação foi salva.`;
       else print = {
         conteudo: v.arquivo.conteudo,
         largura: Math.max(1, Math.round(dados.print.largura || 1)),
@@ -131,7 +131,7 @@ export async function atualizarAnotacao(
 ): Promise<{ ok: boolean; erro?: string }> {
   const data: Record<string, unknown> = {};
   if (mudanca.status !== undefined) {
-    if (!ehStatusAnotacao(mudanca.status)) return { ok: false, erro: "Status inválido." };
+    if (!ehStatusAnotacao(mudanca.status)) return { ok: false, erro: "Status inválido. Atualize a página e tente de novo." };
     data.status = mudanca.status;
     data.resolvidoEm = resolveStatus(mudanca.status, agora);
   }
@@ -147,7 +147,7 @@ export async function atualizarAnotacao(
     where: { id, empresaId: quem.empresaId, usuarioId: quem.usuarioId },
     data,
   });
-  return r.count ? { ok: true } : { ok: false, erro: "Anotação não encontrada." };
+  return r.count ? { ok: true } : { ok: false, erro: "Anotação não encontrada. Atualize a página." };
 }
 
 /** Exclui de vez (o print e as imagens anexadas caem com ela, por cascade; o arquivo no armazenamento fica, regra da Fase 1 de lib/arquivos). Só a do próprio dono, na própria empresa. */
@@ -155,7 +155,7 @@ export async function excluirAnotacao(quem: Quem, id: string): Promise<{ ok: boo
   const r = await prisma.anotacaoInterna.deleteMany({
     where: { id, empresaId: quem.empresaId, usuarioId: quem.usuarioId },
   });
-  return r.count ? { ok: true } : { ok: false, erro: "Anotação não encontrada." };
+  return r.count ? { ok: true } : { ok: false, erro: "Anotação não encontrada. Atualize a página." };
 }
 
 /** O print de UMA anotação, para a rota que serve a imagem. Mesmas duas travas. */

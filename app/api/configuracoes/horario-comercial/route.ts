@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const parsed = horarioComercialSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Horário comercial inválido." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Horário comercial inválido. Confira o campo." }, { status: 400 });
   // Os dias ficam gravados em ordem (domingo → sábado), como a leitura devolve
   const horario = { dias: [...parsed.data.dias].sort((a, b) => a.dia - b.dia) };
   await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, horarioComercial: horario }, update: { horarioComercial: horario } });

@@ -79,7 +79,7 @@ export async function conversaOsEscritorio(empresaId: string, osId: string, usua
   const cfg = await configConversaOs(empresaId);
   if (!cfg.ativa) return { ok: false, status: 403, erro: MSG_CONVERSA_OS_DESLIGADA };
   const r = await abrir(empresaId, osId, usuarioId, agora, { ate: op.ate, miniatura: "endereco" });
-  return r ? { ok: true, dados: r } : { ok: false, status: 404, erro: "OS não encontrada" };
+  return r ? { ok: true, dados: r } : { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
 }
 
 /**
@@ -93,7 +93,7 @@ export async function conversaOsApp(empresaId: string, usuarioId: string, tecnic
   const atividadeId = await atividadeDoTecnicoNaOs(empresaId, osId, tecnicoId);
   if (!atividadeId) return { ok: false, status: 403, erro: MSG_FORA_DA_CONVERSA_OS };
   const r = await abrir(empresaId, osId, usuarioId, agora, { ate: op.ate, miniatura: "embutida" });
-  return r ? { ok: true, dados: { ...r, atividadeId } } : { ok: false, status: 404, erro: "OS não encontrada" };
+  return r ? { ok: true, dados: { ...r, atividadeId } } : { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
 }
 
 /**
@@ -104,7 +104,7 @@ export async function escreverNaConversaOs(a: { empresaId: string; usuarioId: st
   Promise<{ ok: true; status: number; dados: { comentario: ComentarioTela } } | Recusa> {
   if (a.d.paraUsuarioId || a.d.setorId) return { ok: false, status: 400, erro: "A conversa da OS é de todos: sem destinatário." };
   const e = await estadoConversaOs(a.empresaId, a.osId, a.agora);
-  if (!e) return { ok: false, status: 404, erro: "OS não encontrada" };
+  if (!e) return { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
   if (!e.ativa) return { ok: false, status: 403, erro: MSG_CONVERSA_OS_DESLIGADA };
   let atividadeId: string | null = null;
   if (a.origem === "APP") {
@@ -129,7 +129,7 @@ export async function escreverNaConversaOs(a: { empresaId: string; usuarioId: st
 export async function escreverNaConversaOsPelaAtividade(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, atividadeId: string | null, d: DadosComentario) {
   if (!atividadeId) return { ok: false as const, status: 400, erro: "A conversa da OS vai pela atividade." };
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ator.empresaId }, select: { ordemServicoId: true } });
-  if (!a) return { ok: false as const, status: 404, erro: "Atividade não encontrada" };
+  if (!a) return { ok: false as const, status: 404, erro: "Atividade não encontrada. Atualize a página." };
   return escreverNaConversaOs({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, origem: "APP", osId: a.ordemServicoId, tecnicoId: ator.escopo.tecnicoId, atividadeId, d });
 }
 

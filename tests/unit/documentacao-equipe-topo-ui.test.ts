@@ -62,7 +62,7 @@ describe("Documentação da equipe: o alto da lista", () => {
     expect(pagina).not.toContain("data-total-envios");
   });
 
-  it("a situação do link vira etiqueta e o X tira; o painel tem o select", async () => {
+  it("a situação do link vira etiqueta e o X tira; a gaveta tem o select", async () => {
     nav.qs = "situacao=REVOGADO&q=Hospital";
     await montar();
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Link desativado"]);

@@ -252,7 +252,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     const r = await emitir({ origem: { tipo: "RECEITA", id: "cr2" }, linhas: [{ produtoId: "pTubo", quantidade: 2, valorUnitario: 25.5 }] });
     expect(r.corpo.nota).toMatchObject({ status: "ENVIANDO", numero: 3, plugnotasId: null });
     const id = r.corpo.nota.id;
-    plug.respostas[`GET /nfe/12345678000190/${id}/resumo`] = { status: 404, corpo: { error: { message: "Nota não encontrada" } } };
+    plug.respostas[`GET /nfe/12345678000190/${id}/resumo`] = { status: 404, corpo: { error: { message: "Nota não encontrada. Atualize a página." } } };
     const c = await consultar(id);
     expect(c.corpo.nota).toMatchObject({ status: "REJEITADO", motivo: "O PlugNotas não recebeu a nota. Envie de novo." });
   });

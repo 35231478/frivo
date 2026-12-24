@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   // As opções do formulário (locais, equipamentos e serviços) só para quem pode combinar
   const gerencia = pode(guard.session.user!.permissoes, "retornos", "gerenciar", guard.session.user!.role);
   const [retornos, comContrato, opcoes] = await Promise.all([

@@ -13,6 +13,7 @@ import { formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { ROTULO_ETAPA, ROTULO_MOTIVO } from "@/lib/licitacoes/regras";
 import { numeroDe, valorFinalDosLances } from "@/lib/licitacoes/planilha";
 import { Bloco, Dado, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_RESULTADO = { GANHA: "ok", PERDIDA: "atrasado", DESISTIDA: "previsto" } as const;
 
@@ -81,7 +82,7 @@ export function AbaDisputa({ f, podeEditar, acao, recarregar }: PropsAba) {
           </form>
         )}
         {!f.lances.length
-          ? <p className="text-sm text-ink-muted" data-sem-lances>Nenhum lance registrado.</p>
+          ? <PrimeiraVez compacto frase="Nenhum lance registrado." data-sem-lances />
           : (
             <ul className="divide-y divide-surface-border" data-lista-lances>
               {f.lances.map((x) => (

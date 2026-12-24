@@ -20,7 +20,7 @@ async function enviar(corpo: unknown): Promise<{ ok: boolean; status: number; r:
     const res = await fetch("/api/cadastros-perfis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     return { ok: res.ok, status: res.status, r: await res.json().catch(() => ({})) };
   } catch {
-    return { ok: false, status: 0, r: { erro: "Erro de conexão. Tente de novo." } };
+    return { ok: false, status: 0, r: { erro: "Sem conexão. Tente de novo." } };
   }
 }
 
@@ -38,7 +38,7 @@ export async function trocarEtiqueta(itens: Alvo[], perfil: IdPerfil, marcar: bo
     if (!sim) return false;
     ({ ok, status, r } = await enviar({ itens, perfil, marcar, confirmar: true }));
   }
-  if (!ok) { toast(r.erro ?? "Não foi possível trocar a etiqueta.", "erro"); return false; }
+  if (!ok) { toast(r.erro ?? "Não foi possível trocar a etiqueta. Tente de novo.", "erro"); return false; }
   const feitos = r.feitos ?? 0;
   const recusados = r.recusados ?? [];
   if (feitos) {
@@ -48,7 +48,7 @@ export async function trocarEtiqueta(itens: Alvo[], perfil: IdPerfil, marcar: bo
       rotulo: "Desfazer",
       onClick: async () => {
         const d = await enviar({ desfazer });
-        if (d.ok) { toast("Troca desfeita.", "info"); aoMudar(); } else toast(d.r.erro ?? "Não foi possível desfazer.", "erro");
+        if (d.ok) { toast("Troca desfeita.", "info"); aoMudar(); } else toast(d.r.erro ?? "Não foi possível desfazer. Tente de novo.", "erro");
       },
     } : undefined);
   }
