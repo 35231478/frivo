@@ -48,6 +48,21 @@ export function diaNoHistorico(d: Date | string | null | undefined): string {
   return `${dia}/${m}/${a}`;
 }
 
+type QuemExecuta = {
+  tecnico: { id: string; nome: string } | null; tecnicosEquipe: { tecnico: { id: string; nome: string } }[];
+  equipe: { id: string; nome: string } | null; equipes: { equipe: { id: string; nome: string } }[];
+};
+/** Quem saiu e quem entrou na visita: o responsável, os outros colaboradores (em ordem alfabética) e as equipes */
+export function mudancasDeQuemExecuta(antes: QuemExecuta, depois: QuemExecuta): Mudanca[] {
+  const nomes = (l: { id: string; nome: string }[], fora?: string) =>
+    [...new Map(l.filter((x) => x.id !== fora).map((x) => [x.id, x.nome])).values()].sort((a, b) => a.localeCompare(b, "pt-BR")).join(", ");
+  const retrato = (a: QuemExecuta) => ({
+    responsavel: a.tecnico?.nome ?? "", outros: nomes(a.tecnicosEquipe.map((t) => t.tecnico), a.tecnico?.id),
+    equipe: nomes([...(a.equipe ? [a.equipe] : []), ...a.equipes.map((e) => e.equipe)]),
+  });
+  return mudancasEntre<Record<string, unknown>>(retrato(antes), retrato(depois), { responsavel: "Responsável", outros: "Outros colaboradores", equipe: "Equipe" });
+}
+
 export interface RegistroHistorico {
   id: string;
   acao: string;

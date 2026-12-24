@@ -145,6 +145,9 @@ describe.skipIf(!URL_PG)("Edição ao mesmo tempo (PostgreSQL real)", () => {
       const antes = { titulo: "Visita", observacao: "", dataAgendada: "2027-02-10T12:00:00.000Z", status: "AGENDADA", tecnicoIds: ["t1"], responsavelId: "t1", equipeId: null };
       const rota = "ordens/[id]/atividades/[atividadeId]";
       expect((await por("uB", rota, p, { tecnicoIds: ["t2"], responsavelId: "t2", equipeId: null, antes })).status).toBe(200);
+      // O histórico diz quem saiu e quem entrou (só dizia "técnicos/equipe")
+      const linha = await prisma.osHistorico.findFirst({ where: { ordemServicoId: os.id, acao: "Atividade editada" } });
+      expect(linha.alteracoes.mudancas).toEqual([{ campo: "Responsável", antes: "João", depois: "Pedro" }]);
       const r = await por("uA", rota, p, { tecnicoIds: ["t3"], responsavelId: "t3", equipeId: null, antes });
       expect(r.status, JSON.stringify(r.json)).toBe(409);
       expect(r.json.erro).toMatch(DO_BRUNO);
