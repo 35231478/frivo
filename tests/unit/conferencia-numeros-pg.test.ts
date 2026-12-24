@@ -171,7 +171,8 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
   /* ───────── rateio ───────── */
 
   it("rateio: cada categoria com a parte dela no fluxo mensal e na análise, somando o total no centavo", async () => {
-    const { fluxoMensalDaEmpresa, analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { fluxoMensalDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/analise-categorias-server");
     const dez = (await fluxoMensalDaEmpresa("e1", { ano: "2026" }, agora)).meses[11];
     const previsto = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, v.previsto]));
     expect(previsto(dez.pagamentosPorCategoria)).toEqual({ Material: 1785.4, Escritório: 390, Aluguel: 1200 });

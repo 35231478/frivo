@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { acessoMudou } from "@/lib/acesso/acesso-atual";
-import type { Permissoes } from "@/lib/permissoes";
+import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 import { useTecnico } from "@/components/tecnico/contexto";
 
 /** No máximo uma conferência a cada 30 s (a sincronização roda a cada gravação). */
@@ -16,7 +16,7 @@ type SessaoLida = { user?: { role?: unknown; permissoes?: unknown; acessoMudou?:
  * A página precisa ser montada de novo com o acesso de agora?
  *  - `acessoMudou`: o cookie estava velho (o servidor acabou de regravá-lo);
  *  - papel ou permissões da sessão diferentes dos que a página recebeu (a página veio da cópia guardada pelo
- *    service worker, com o acesso de quando foi guardada).
+ *    service worker, com o acesso de quando foi guardada). A assinatura em atraso (ou paga) também muda: a marca vai nelas.
  * Sessão encerrada (null) não recarrega: o indicador do topo já leva ao login, e a fila continua no aparelho.
  */
 export function precisaRecarregar(sessao: SessaoLida, pagina: { role?: string; permissoes?: Permissoes }): boolean {
@@ -24,7 +24,7 @@ export function precisaRecarregar(sessao: SessaoLida, pagina: { role?: string; p
   if (!u) return false;
   if (u.acessoMudou === true) return true;
   if (typeof u.role !== "string") return false;
-  return acessoMudou({ role: pagina.role, permissoes: pagina.permissoes ?? {} }, { role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes, perfilNome: null, somenteLeitura: false });
+  return acessoMudou({ role: pagina.role, permissoes: pagina.permissoes ?? {} }, { role: u.role, permissoes: comMarcaDoCampo((u.permissoes ?? {}) as Permissoes) ?? {}, perfilNome: null, somenteLeitura: false });
 }
 
 /** As versões da configuração que já pediram a página de novo (uma vez cada: nunca fica recarregando) */

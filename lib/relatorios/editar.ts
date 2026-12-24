@@ -1,7 +1,7 @@
 /**
  * O "Editar" dos relatórios que não são do montador (diferenças do Conta Azul, linha 181): abre os mesmos registros na
  * tela em que se escolhem as linhas, as colunas, os totais e o gráfico. Só entra aqui o relatório cujos números são os
- * da fonte do montador. A DRE e a Visão de caixa têm a configuração própria.
+ * da fonte do montador. Nos outros, o Editar abre a barra na própria tela (components/relatorios/edicao-no-lugar).
  */
 import { URL_MONTADO } from "@/lib/relatorios/modelos";
 
@@ -26,7 +26,7 @@ const DESTINOS: Readonly<Record<string, Destino>> = {
   "posicao-contas": { modelo: "livre-lancamentos", params: { linhas: "pessoa", colunas: "lancamentos,vencido,vencer,aberto,baixado,perda" }, periodo: "todos" },
 };
 
-/** O endereço da edição, com o período aberto na tela; null: o relatório não se edita campo a campo */
+/** O endereço da edição, com o período aberto na tela; null: a edição é na própria tela */
 export function hrefEditar(id: string, sp: { get(k: string): string | null }): string | null {
   const d = DESTINOS[id];
   if (!d) return null;

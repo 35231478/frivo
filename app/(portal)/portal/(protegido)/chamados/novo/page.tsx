@@ -5,6 +5,7 @@ import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
+import { descricaoDoAssunto } from "@/lib/portal/assunto-chamado";
 import { ChamadoForm } from "@/components/portal/chamado-form";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
@@ -17,11 +18,11 @@ import { temModulo } from "@/lib/modulos/servidor";
 export const metadata: Metadata = { title: "Portal · Abrir chamado" };
 export const dynamic = "force-dynamic";
 
-export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string; local?: string }> }) {
+export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string; local?: string; assunto?: string }> }) {
   const { user } = await requirePortalSession();
   // "Abrir chamado" do equipamento: chega com ele escolhido (só vale se for um equipamento ativo do cliente)
   // "Abrir chamado" do Início com o filtro de local: chega com o local escolhido (só um local ativo do cliente)
-  const { equipamento: equipamentoPedido, local: localPedido } = await searchParams;
+  const { equipamento: equipamentoPedido, local: localPedido, assunto } = await searchParams;
   if (!user.permissoes?.abrirChamados) redirect("/portal/chamados");
 
   // Acessos por local (#607): o Usuário de local só abre chamado nos locais dele (o servidor confere de novo)
@@ -58,6 +59,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         unidades={unidades}
         equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeNoPortal(e)], [e.setor, e.localizacao]).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeNoPortal(e)}${onde ? ` (${onde})` : ""}` }; })}
         inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : localInicial ? { unidadeId: localInicial } : undefined}
+        descricaoInicial={descricaoDoAssunto(assunto)}
         tiposProblema={tipos}
         motivos={motivos}
         prazos={prazos}

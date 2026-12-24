@@ -165,6 +165,18 @@ describe.skipIf(!URL_PG)("Lead do site (PostgreSQL real)", () => {
     expect(ok.status).toBe(200);
     expect((await ok.json()).success).toBe(true);
     expect(await prisma.orcamento.count({ where: { empresaId: "e1", nome: { startsWith: "Lead do site" } } })).toBe(antes + 1);
+    // Segurança antes de vender (24/12): o pedido desmedido é recusado com mensagem e não cria nada
+    const amb = lead().ambientes[0];
+    for (const ruim of [
+      { ambientes: Array.from({ length: 51 }, () => amb) }, { mensagemAdicional: "x".repeat(5001) }, { nome: "x".repeat(201) },
+      { ambientes: [{ ...amb, areaM2: 1e300 }] }, { preOrcamento: { totalMin: 1e300, totalMax: 1e300 } },
+    ]) {
+      const r = await POST(req(lead({ email: "grande@ex.com", ...ruim }), "tok-teste"));
+      expect(r.status).toBe(400);
+      expect((await r.json()).error).toBeTruthy();
+    }
+    expect((await POST(new Request("http://x/api/publico/leads", { method: "POST", headers: { "x-site-token": "tok-teste" }, body: "x".repeat(300_000) }))).status).toBe(413);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1", nome: { startsWith: "Lead do site" } } })).toBe(antes + 1);
     // corpo inválido → erro claro, nada criado
     const ruim = await POST(req(lead({ nome: "x" }), "tok-teste"));
     expect(ruim.status).toBe(400);

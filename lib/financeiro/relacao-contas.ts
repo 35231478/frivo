@@ -194,6 +194,8 @@ export interface ParcelaRelacao {
   origem?: string;
   /** As categorias da conta (a principal e as do rateio, por id); vazio = sem categoria */
   categorias?: string[];
+  /** A categoria da conta antiga, gravada só em texto e fora do cadastro */
+  categoriaTexto?: string;
   /** Os centros de custo da conta (o principal e os do rateio, por id); vazio = sem centro de custo */
   centros?: string[];
   /** A conta bancária: a da baixa, ou a da conta a receber ou a pagar */

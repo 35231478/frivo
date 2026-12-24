@@ -292,6 +292,15 @@ export const semMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permis
   const { [MARCA_SOMENTE_LEITURA]: _marca, ...resto } = p!;
   return resto;
 };
+/**
+ * Assinatura em atraso no APP DO COLABORADOR: o técnico nunca fica preso no meio da OS. Estas ações continuam valendo
+ * (para quem já as tem no perfil), só nas rotas do app (lib/assinatura/bloqueio › ROTAS_DO_CAMPO) e na tela dele. Todo
+ * o resto segue somente leitura: OS nova, reabrir, relatório ao cliente, contagem de estoque.
+ */
+export const MARCA_DO_CAMPO = "_campo";
+const CONTINUA_NO_CAMPO = new Set(["ordens.editar", "ordens.concluir", "ordens.concluirSemFotos", "equipamentos.criar", "equipamentos.editar", "veiculos.checklist"]);
+export const comMarcaDoCampo = (p: Permissoes | null | undefined): Permissoes | null | undefined =>
+  temMarcaSomenteLeitura(p) ? { ...p, [MARCA_DO_CAMPO]: { visualizar: true } } : p;
 
 export function pode(
   permissoes: Permissoes | null | undefined,
@@ -300,7 +309,8 @@ export function pode(
   role?: string,
 ): boolean {
   // Somente leitura vale antes do papel: nem o administrador grava (o middleware recusa as gravações do mesmo jeito)
-  if (acao !== "visualizar" && temMarcaSomenteLeitura(permissoes)) return false;
+  if (acao !== "visualizar" && temMarcaSomenteLeitura(permissoes)
+    && !(permissoes?.[MARCA_DO_CAMPO]?.visualizar === true && CONTINUA_NO_CAMPO.has(`${modulo}.${acao}`))) return false;
   if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
   if (modulo === "dashboard") return true;
   if (!permissoes) return false;

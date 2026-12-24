@@ -7,7 +7,7 @@
  *  - nasce vazia (sem rascunho, a emissão é a de sempre);
  *  - é idempotente (roda três vezes, com rascunho gravado, sem erro e sem mudar nada);
  *  - um rascunho por medição; apagar a medição ou a empresa leva o dela;
- *  - dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`).
+ *  - com o SQL da nota pronta excluída, dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`).
  *
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/frivo_teste" npx vitest run tests/unit/sql-nfse-rascunhos
  */
@@ -20,6 +20,8 @@ const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 60_000 });
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-07-01_nfse_rascunhos.sql");
+/** O que veio depois na mesma tabela (nota pronta excluída): entra só na comparação com o Prisma */
+const DEPOIS = path.join(RAIZ, "prisma/sql/2027-07-13_nfse_pronta_excluida.sql");
 const SCHEMA = `teste_sql_nfse_rasc_${process.pid}`;
 const PRISMA = `teste_sql_nfse_rasc_prisma_${process.pid}`;
 const T = "nfse_rascunhos";
@@ -121,6 +123,7 @@ describe.skipIf(!URL)("SQL de produção: rascunho da emissão da NFS-e (Postgre
   it("dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`)", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    psql(["-f", DEPOIS]);
     expect(colunas(SCHEMA, T)).toBe(colunas(PRISMA, T));
     const emailsEnvio = (schema: string) => colunas(schema, "notas_fiscais").split("\n").filter((l) => l.startsWith("emails_envio ")).join();
     expect(emailsEnvio(SCHEMA)).toBe(emailsEnvio(PRISMA));

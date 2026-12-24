@@ -47,6 +47,19 @@ export function situacaoDaExecucao(x: Pick<ExecucaoExistente, "equipamentoId" | 
   return venceu && !x.os!.comecou ? "ATRASADA" : "PREVISTA";
 }
 
+/** Onde a visita (OS) do plano está */
+export type SituacaoVisita = "POR_VIR" | "EM_ANDAMENTO" | "ATRASADA" | "CONCLUIDA" | "CANCELADA";
+export const ROTULO_VISITA: Record<SituacaoVisita, string> = { POR_VIR: "Por vir", EM_ANDAMENTO: "Em andamento", ATRASADA: "Atrasadas", CONCLUIDA: "Concluídas", CANCELADA: "Canceladas" };
+
+const NAO_COMECOU = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"];
+
+/** `dia` e `hoje`: "AAAA-MM-DD". A OS que já começou não está atrasada nem por vir */
+export function situacaoDaVisita(status: string, dia: string | null, hoje: string): SituacaoVisita {
+  if (status === "CONCLUIDA" || status === "CANCELADA") return status;
+  if (!NAO_COMECOU.includes(status)) return "EM_ANDAMENTO";
+  return dia && dia < hoje ? "ATRASADA" : "POR_VIR";
+}
+
 export interface ContagemCumprimento {
   /** As que já venceram (ou já foram feitas) */
   devidas: number; realizadas: number; atrasadas: number; naoRealizadas: number;

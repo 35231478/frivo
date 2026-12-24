@@ -5,6 +5,7 @@
  * O remetente é o do Frivo (FRIVO_EMAIL_API_KEY e FRIVO_EMAIL_REMETENTE, Resend, cadastrados pelo Edione na Vercel).
  * Sem eles, usa o e-mail que a própria empresa configurou; sem nenhum, o aviso fica só no sistema (e o cron conta).
  * Cada aviso é marcado ANTES de sair (avisos_teste), para dois crons ao mesmo tempo não mandarem dois e-mails.
+ * O dia em que o cron não rodou não come o aviso: ele sai na próxima rodada, com os dias que faltam de verdade.
  */
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ import { baseUrl, enviarEmailInterno } from "@/lib/email";
 import { escaparHtml } from "@/lib/email-templates";
 import { registrarUsoServico } from "@/lib/custos/registrar";
 import { DIAS_AVISO_FIM_DO_TESTE, dataBR } from "@/lib/assinatura/regras";
-import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { cobrancaLigada } from "@/lib/assinatura/ligada";
 
 export type EnviarEmail = (empresaId: string, para: string, assunto: string, html: string) => Promise<{ ok: boolean; erro?: string }>;
@@ -48,6 +49,18 @@ export function emailDoFimDoTeste(empresa: string, testeAte: string, dias: numbe
 }
 
 /**
+ * Os avisos que já deviam ter saído e não saíram, com `faltam` dias (hoje conta). Só os que cabem no teste da empresa: o
+ * teste curto (de 5 dias) nunca teve o aviso dos 7. Dois atrasados saem num e-mail só. Vazio = nada a mandar hoje.
+ */
+export function avisosDevidos(faltam: number, jaSairam: number[], diasDoTeste: number): number[] {
+  if (faltam < 1) return [];
+  const passaram = DIAS_AVISO_FIM_DO_TESTE.filter((d) => d >= faltam && (d === faltam || d <= diasDoTeste));
+  // O aviso mais novo já saiu: os de antes dele não voltam
+  const ultimo = Math.min(...passaram);
+  return passaram.length && !jaSairam.includes(ultimo) ? passaram.filter((d) => !jaSairam.includes(d)) : [];
+}
+
+/**
  * O cron diário: manda os avisos do dia. Só para a assinatura ainda em teste (não assinou); quem já assinou não recebe
  * "assine". Devolve quantos avisos saíram, quantos ficaram só no sistema (sem e-mail configurado ou com erro).
  */
@@ -56,17 +69,20 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
   if (!cobrancaLigada()) return { avisosEnviados: 0, avisosSoNoSistema: 0 };
   const emTeste = await prisma.assinaturaFrivo.findMany({
     where: { situacao: "TESTE", testeAte: { not: null }, empresa: { ativo: true } },
-    select: { id: true, empresaId: true, testeAte: true, avisosTeste: true, empresa: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, empresaId: true, criadoEm: true, testeDesde: true, testeAte: true, avisosTeste: true, empresa: { select: { nome: true, nomeFantasia: true } } },
   });
   let enviados = 0, semEmail = 0;
   const link = baseUrl() ? `${baseUrl()}/configuracoes/assinatura` : "";
   for (const a of emTeste) {
     const faltam = (diasAteDiaCivil(a.testeAte!, agora) ?? -1) + 1;
-    if (!(DIAS_AVISO_FIM_DO_TESTE as readonly number[]).includes(faltam) || a.avisosTeste.includes(faltam)) continue;
+    // Sem o início gravado (assinatura antiga), vale o dia em que ela foi criada
+    const diasDoTeste = Math.round((a.testeAte!.getTime() - (a.testeDesde ?? hojeDiaCivil(a.criadoEm)).getTime()) / 86_400_000) + 1;
+    const devidos = avisosDevidos(faltam, a.avisosTeste, diasDoTeste);
+    if (!devidos.length) continue;
     // Marca antes de mandar: só um cron leva este aviso
     const marcou = await prisma.assinaturaFrivo.updateMany({
-      where: { id: a.id, NOT: { avisosTeste: { has: faltam } } },
-      data: { avisosTeste: { push: faltam } },
+      where: { id: a.id, NOT: { avisosTeste: { hasSome: devidos } } },
+      data: { avisosTeste: { push: devidos } },
     });
     if (!marcou.count) continue;
     const admins = await prisma.usuario.findMany({ where: { empresaId: a.empresaId, ativo: true, role: "ADMIN" }, select: { email: true } });

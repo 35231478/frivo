@@ -764,7 +764,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
           {/* Como no Conta Azul: cliente, código e competência na mesma linha, com a categoria ao lado; a categoria, o
               centro de custo e a descrição como texto, com o lápis que abre o campo */}
           <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
-            <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-x-4 gap-y-3" data-linhas-editar>
+            <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-4 gap-y-3" data-linhas-editar>
               <FormField label="Cliente" dica={naoTrocarCliente ?? undefined} className="col-span-2 lg:col-span-1">
                 {naoTrocarCliente
                   ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
@@ -779,6 +779,8 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               <FormField label="Data de competência">
                 <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
               </FormField>
+              {/* A chave antes da categoria, como na Nova; com o rateio, ela ocupa o lugar das duas e a descrição desce */}
+              <div className={cn("col-span-2", !comRateio && "lg:col-span-1")}><ChaveRateio ligada={comRateio} onChange={ligarRateio} /></div>
               {!comRateio && (
                 <FormField label="Categoria" className="col-span-2 lg:col-span-1">
                   {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
@@ -812,7 +814,6 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
                 </p>
               </FormField>
               <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{recorrente ? "Sim" : "Não"}</p></FormField>
-              <ChaveRateio ligada={comRateio} onChange={ligarRateio} />
             </div>
             <div data-valor-total-editar><ValorGrande rotulo="Valor total" valor={valorDaConta} />
               {saldo > 0 && !naoRenegociar && (

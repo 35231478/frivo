@@ -23,7 +23,7 @@ Um terceiro robô fez o servidor recusar a gravação em 36 telas, em 1440 e 390
 | VE-8 | Veículo aberto no painel: salvar gravava e mesmo assim perguntava "Descartar edições?" | Mudar qualquer campo do veículo e salvar | Grava e fecha |
 | VE-9 | Pagamento de conta, contato, local, equipe e manutenção do veículo diziam só "Dados inválidos", sem o campo | Pagar uma conta com multa grande demais | A tela mostra a mensagem do campo |
 | VE-10 | No servidor, data que não existe (30/02) ou quilometragem gigante dava erro 500 em colaborador, veículo, equipamento, orçamento e contrato | Só fora da tela: o campo de data já recusava | O servidor recusa com a mensagem do campo |
-| VE-11 | A recusa aparecia fora da vista: no fim do formulário, Salvar parecia não fazer nada. Visto em ART, licitação, fatura, veículo, impressão da OS, portal, QR Code e retorno programado | Editar a fatura no celular, rolar até o fim, quantidade 999999999999, Salvar | A tela rola até a mensagem. A correção está em 45 arquivos com a mesma faixa de erro |
+| VE-11 | A recusa aparecia fora da vista: no fim do formulário, Salvar parecia não fazer nada. Visto em ART, licitação, fatura, veículo, impressão da OS, portal, QR Code e retorno programado | Editar a fatura no celular, rolar até o fim, quantidade 999999999999, Salvar | A tela rola até a mensagem. A correção está em 44 arquivos com a mesma faixa de erro |
 
 ## Conferido e certo
 

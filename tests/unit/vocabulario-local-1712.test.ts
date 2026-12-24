@@ -30,7 +30,7 @@ describe("17/12 — vocabulário: Local", () => {
   });
 
   it("os rótulos novos", () => {
-    expect(ler("components/forms/equipamento-form.tsx").match(/<FormField label="Local" required>/g)).toHaveLength(2);
+    expect(ler("components/forms/equipamento-form.tsx").match(/<FormField label="Local" name="unidadeId" required>/g)).toHaveLength(2);
     expect(ler("components/equipamentos/cadastro-por-foto.tsx")).toContain('<FormField label="Local" required>');
     expect(ler("components/pmoc/pmoc-editor.tsx")).toContain('<FormField label="Local" required');
     expect(ler("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx")).toContain('rotulo="Local" vazio="Todos os locais"');
