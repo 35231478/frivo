@@ -27,7 +27,8 @@ import {
   expandirLinhaContrato, GARANTIA_MAX_MESES, labelSituacaoPendencia, linhaVazia, MSG_DESCRICAO_PENDENCIA, MSG_EQUIPAMENTOS_STARTUP, MSG_GARANTIA,
   MSG_JUSTIFICATIVA, MSG_NOME_SIGNATARIO, MSG_TIPO_OS_STARTUP, repetirAbaixo, textoCadastroLote, textoGarantiaMeses, textoSituacaoTermo, type CanalTermo, type LinhaEquipamento,
 } from "@/lib/projetos/entrega";
-import type { EntregaTela } from "@/lib/projetos/entrega-server";
+import type { EntregaTela, FormulariosDoStartup } from "@/lib/projetos/entrega-server";
+import { FormulariosPorTipo, escolhasDosTipos } from "@/components/projetos/formularios-por-tipo";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
@@ -413,6 +414,21 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
   const [ids, setIds] = useState<Set<string>>(() => new Set(equipamentos.filter((e) => e.startup.estado !== "CONCLUIDO").map((e) => e.id)));
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
+  // D-63: o formulário de cada tipo escolhido; sem a lista, a OS não sai com o formulário errado
+  const [formularios, setFormularios] = useState<FormulariosDoStartup | null>(null);
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const [falhou, setFalhou] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    setFalhou("");
+    void fetch(`/api/projetos/${projetoId}/entrega/startup`, { cache: "no-store" }).then(async (r) => {
+      const d = await r.json().catch(() => null);
+      if (vivo) { if (r.ok && d) setFormularios(d); else setFalhou(d?.erro ?? "Não foi possível abrir os formulários. Tente de novo."); }
+    }).catch(() => vivo && setFalhou("Sem conexão. Tente de novo."));
+    return () => { vivo = false; };
+  }, [projetoId, tentativa]);
+  const tipos = new Set([...ids].map((id) => formularios?.tipoDe[id]).filter((x): x is string => !!x));
   async function gerar() {
     const e: Record<string, string> = {};
     if (!tipoOsId) e.tipoOsId = MSG_TIPO_OS_STARTUP;
@@ -420,7 +436,7 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
     if (!erros.validar(e)) return;
     setSalvando(true);
     try {
-      const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids] }) });
+      const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids], formularios: escolhasDosTipos(formularios, tipos, valores) }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(`${d.numero} gerada.`);
@@ -454,9 +470,11 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
               ))}
             </div>
           </FormField>
+          {falhou ? <ErroAoCarregar compacto oque="os formulários" motivo={falhou} onTentar={() => setTentativa((n) => n + 1)} />
+            : formularios && <FormulariosPorTipo dados={formularios} tipoIds={tipos} valores={valores} onMudar={(t, v) => setValores((f) => ({ ...f, [t]: v }))} />}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={gerar} loading={salvando} data-confirmar-startup><ClipboardList className="w-4 h-4" aria-hidden /> Gerar OS</Button>
+            <Button onClick={gerar} loading={salvando} disabled={!formularios} data-confirmar-startup><ClipboardList className="w-4 h-4" aria-hidden /> Gerar OS</Button>
           </div>
         </div>
       </ErrosDoFormulario>

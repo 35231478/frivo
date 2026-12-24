@@ -19,6 +19,7 @@ import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { FormularioInvalido, definirFormulariosDaAtividade, formulariosParaEscolher, semChecklistGeral } from "@/lib/formularios/da-atividade-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
@@ -276,16 +277,17 @@ export async function removerEquipamentoDaObra(empresaId: string, projetoId: str
 
 /**
  * Uma OS para o cliente e o local da obra, ligada à obra, com UMA atividade do tipo de OS escolhido e os equipamentos
- * escolhidos: o checklist de cada um sai da configuração de checklists (tipo de equipamento e tipo de OS). Pelo caminho
+ * escolhidos. D-63: cada tipo de equipamento responde o formulário escolhido (o de instalação com start-up), sem a rotina
+ * da preventiva; o tipo sem escolha segue a configuração de checklists e formulários do tipo de OS. Pelo caminho
  * de abertura de toda OS (número pelo contador, quem executa obrigatório, a 1ª atividade, o status pela Central).
  */
-export async function gerarOsStartup(empresaId: string, projetoId: string, d: { tipoOsId: string; tecnicoId: string | null; dataAgendada: string | null; equipamentoIds: string[] }, quem: QuemFez) {
+export async function gerarOsStartup(empresaId: string, projetoId: string, d: { tipoOsId: string; tecnicoId: string | null; dataAgendada: string | null; equipamentoIds: string[]; formularios?: Record<string, string> }, quem: QuemFez) {
   const p = await obra(prisma, empresaId, projetoId);
   const ids = [...new Set(d.equipamentoIds)];
   if (!ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTOS_STARTUP);
   const tipo = await prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { id: true, nome: true } });
   if (!tipo) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado. Atualize a página.", 404);
-  const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, projetoId, ativo: true }, select: { id: true } });
+  const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, projetoId, ativo: true }, select: { id: true, tipoEquipamentoId: true } });
   if (equipamentos.length !== ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
   const prep = await prepararExecucao(empresaId, {
     // o dia escolhido na hora padrão da agenda da empresa (antes, 12:00 fixo)
@@ -293,6 +295,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
     tecnicoIds: d.tecnicoId ? [d.tecnicoId] : [], responsavelId: d.tecnicoId,
   });
   if ("erro" in prep) throw new ErroProjeto("tecnicoId", prep.erro);
+  let atividadeStartup = "";
   const os = await prisma.$transaction(async (tx) => {
     const numero = await proximoNumeroOs(tx, empresaId);
     const criada = await tx.ordemServico.create({
@@ -304,14 +307,28 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
     });
     const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
     await tx.atividadeEquipamento.createMany({ data: ids.map((equipamentoId) => ({ atividadeId, equipamentoId })) });
+    atividadeStartup = atividadeId;
+    await definirFormulariosDaAtividade(tx, { empresaId, usuarioId: quem.usuarioId }, atividadeId, d.formularios ?? {}, equipamentos.flatMap((e) => (e.tipoEquipamentoId ? [e.tipoEquipamentoId] : [])), "STARTUP");
     await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId: quem.usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada pela obra ${p.numero} (start-up de ${ids.length} ${ids.length === 1 ? "equipamento" : "equipamentos"}).` } });
     await tx.projetoOs.create({ data: { empresaId, projetoId, ordemServicoId: criada.id, origem: "VINCULADA", criadoPorId: quem.usuarioId } });
     await registrar(tx, empresaId, projetoId, quem, "STARTUP", `${numero} (${tipo.nome}): ${ids.length} ${ids.length === 1 ? "equipamento" : "equipamentos"}.`);
     return criada;
-  });
+  }, { timeout: 20_000 }).catch((e: unknown) => { throw e instanceof FormularioInvalido ? new ErroProjeto("formularios", e.message, 409) : e; });
+  await semChecklistGeral(empresaId, atividadeStartup);
   await sincronizarStatusOs(os.id, empresaId, quem.usuarioId);
   return os;
 }
+
+/** D-63: o formulário de cada tipo de equipamento da obra, para a janela do start-up */
+export async function formulariosDoStartup(empresaId: string, projetoId: string) {
+  await obra(prisma, empresaId, projetoId);
+  const equipamentos = await prisma.equipamento.findMany({ where: { empresaId, projetoId, ativo: true }, select: { id: true, tipoEquipamentoId: true } });
+  return {
+    ...(await formulariosParaEscolher(empresaId, [...new Set(equipamentos.flatMap((e) => (e.tipoEquipamentoId ? [e.tipoEquipamentoId] : [])))], "STARTUP")),
+    /** O tipo de cada equipamento (sem tipo = sem formulário) */ tipoDe: Object.fromEntries(equipamentos.map((e) => [e.id, e.tipoEquipamentoId])) as Record<string, string | null>,
+  };
+}
+export type FormulariosDoStartup = Awaited<ReturnType<typeof formulariosDoStartup>>;
 
 /* ───────── as pendências (punch list) ───────── */
 
