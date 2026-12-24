@@ -68,7 +68,7 @@ const arquivoSchema = z.object({
 });
 
 export const MSG_MODELO_INVALIDO = "O arquivo não é um modelo de formulário do Frivo.";
-export const MSG_MODELO_GRANDE = "O arquivo passa de 1 MB.";
+export const MSG_MODELO_GRANDE = "O arquivo passa de 1 MB. Envie um arquivo menor.";
 
 export type ModeloLido =
   | { ok: true; formulario: Required<Omit<FormularioExportavel, "campos">> & { campos: (CampoOrigem & { id: string })[] } }

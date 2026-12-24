@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const produtoId = sp.get("produtoId");
   if (servicoId) {
     const materiais = await materiaisPadraoDoServico(empresaId, servicoId, clienteId);
-    if (!materiais) return NextResponse.json({ erro: "Serviço não encontrado" }, { status: 404 });
+    if (!materiais) return NextResponse.json({ erro: "Serviço não encontrado. Atualize a página." }, { status: 404 });
     // Parte 3: os metros de linha do kit (null = sem metros)
     const metros = await metrosPadraoDoServico(empresaId, servicoId);
     return NextResponse.json({ materiais: verCusto ? materiais : semCustoNosMateriais(materiais), ...(metros && { metros }) });
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     try { await conferirCatalogoDoCliente(empresaId, clienteId, { produtoIds: [produtoId] }); }
     catch (e) { const resp = respostaRefEmpresa(e); if (resp) return resp; throw e; }
     const r = await produtoComoMaterial(empresaId, produtoId, clienteId);
-    if (!r) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
+    if (!r) return NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
     const { produto: p } = r;
     // Anotações 01/12: o painel de materiais do serviço só recebe material; a peça entra como produto
     if (comportamentoDoProduto(p) === "VENDA_A_PARTE") return NextResponse.json({ erro: "Peça não entra nos materiais do serviço: adicione na lista de Produtos." }, { status: 400 });

@@ -103,7 +103,7 @@ describe.skipIf(!URL_PG)("F9: Contas financeiras (PostgreSQL real)", () => {
   it("cartão: a conta que paga é da empresa, ativa e não é um cartão", async () => {
     const cartao = { tipo: "CARTAO_CREDITO", nome: "Cartão Nu", cartaoFinal: "4321", cartaoBandeira: "MASTERCARD", codigoBanco: "260", diaFechamento: 3, diaVencimento: 10, ...SALDO };
     const daOutra = await criar({ ...cartao, contaPagamentoId: "outra" });
-    expect([daOutra.status, daOutra.json.campos?.contaPagamentoId]).toEqual([400, "Conta não encontrada."]);
+    expect([daOutra.status, daOutra.json.campos?.contaPagamentoId]).toEqual([400, "Conta não encontrada. Atualize a página."]);
     const ok = await criar({ ...cartao, contaPagamentoId: ids.inter });
     expect(ok.status).toBe(201);
     ids.cartao = ok.json.id;
@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("F9: Contas financeiras (PostgreSQL real)", () => {
 
   it("caçada FI2-2: sem o tipo no corpo, a conta que paga a fatura passa pela mesma conferência", async () => {
     // conta de outra empresa, o próprio cartão e outro cartão: recusados, nada gravado
-    expect((await editar(ids.cartao, { contaPagamentoId: "outra" })).json.campos?.contaPagamentoId).toBe("Conta não encontrada.");
+    expect((await editar(ids.cartao, { contaPagamentoId: "outra" })).json.campos?.contaPagamentoId).toBe("Conta não encontrada. Atualize a página.");
     expect((await editar(ids.cartao, { contaPagamentoId: ids.cartao })).json.campos?.contaPagamentoId).toBe("A fatura é paga por outra conta, não pelo próprio cartão.");
     expect((await prisma.contaBancaria.findUnique({ where: { id: ids.cartao } })).contaPagamentoId).toBe(ids.inter);
     // conta que não é cartão não tem conta de pagamento; criar sem o tipo também não passa

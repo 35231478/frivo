@@ -61,7 +61,7 @@ export async function encerrarConta(
       // Dois cliques: o segundo espera e encontra a conta já encerrada
       await tx.$queryRaw`SELECT id FROM contas_bancarias WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
       const conta = await buscar(empresaId, id, tx);
-      if (!conta) throw new Recusa(404, "Conta não encontrada.");
+      if (!conta) throw new Recusa(404, "Conta não encontrada. Atualize a página.");
       if (contaEncerrada(conta)) throw new Recusa(409, MSG_ENCERRAR.jaEncerrada);
       const s = await situacao(empresaId, conta, agora, tx);
       if (s.bloqueio) throw new Recusa(409, s.bloqueio);

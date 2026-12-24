@@ -12,9 +12,10 @@ import { ROTULO_PMOC, SITUACOES_PMOC, type SituacaoPmoc } from "@/lib/relatorios
 import type { LocalPmoc, PainelClimatizacao, PainelPmoc } from "@/lib/relatorios-operacional/climatizacao-server";
 import { textoDias, textoMeses } from "@/lib/relatorios-operacional/tabelas";
 import { BarrasDistribuicao, Bloco, CartaoNumero } from "./pecas";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const n = (v: number) => v.toLocaleString("pt-BR");
-const VAZIO = <p className="py-10 text-center text-sm text-ink-muted">Nenhum dado no período.</p>;
+const VAZIO = <SemResultado compacto periodo frase="Nenhum dado no período." />;
 
 const CARTAO: Record<SituacaoPmoc, { icone: typeof CheckCircle2; dica: string }> = {
   REALIZADA: { icone: CheckCircle2, dica: "O equipamento foi atendido na OS da manutenção." },

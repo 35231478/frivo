@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   // O corpo é opcional: sem ele, a compra nasce com o padrão do fornecedor
   const lido = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (Object.keys(lido.data).length && !pode(u.permissoes, "financeiro", "fluxoCaixa", u.role))
     return NextResponse.json({ erro: "Escolher a categoria da compra requer a permissão Financeiro › fluxo de caixa." }, { status: 403 });
   try {

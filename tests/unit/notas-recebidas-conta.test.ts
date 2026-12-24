@@ -219,7 +219,7 @@ describe("o Vincular", () => {
     await montar(linha());
     await act(async () => { ((await abrirMenu()).querySelector("[data-vincular-conta]") as HTMLElement).click(); });
     await esperar();
-    expect(document.querySelector("[data-sem-contas]")?.textContent).toBe("Nenhuma conta deste fornecedor. Pesquise pelo número ou pela descrição.");
+    expect(document.querySelector("[data-sem-contas]")?.textContent).toBe("Nenhuma conta deste fornecedor.Pesquise pelo número ou pela descrição.");
     expect((document.querySelector("[data-confirmar-vinculo]") as HTMLButtonElement).disabled).toBe(true);
   });
 });

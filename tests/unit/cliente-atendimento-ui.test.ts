@@ -108,7 +108,7 @@ describe("Histórico do cliente: as ordens de serviço", () => {
     await montar(CLIENTE);
     await abrirOrdensDoCliente();
     const corpo = caixa.textContent ?? "";
-    expect(corpo).toContain("Nenhuma ordem de serviço para este cliente ainda");
+    expect(corpo).toContain("Nenhuma ordem de serviço para este cliente.");
     const nova = $$("a").find((a) => (a.getAttribute("href") ?? "") === "/ordens/nova?clienteId=cl1");
     expect(nova).toBeTruthy();
   });

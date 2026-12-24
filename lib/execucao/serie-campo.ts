@@ -37,7 +37,7 @@ export async function gravarSerieEmCampo(ctx: ContextoExecucao, equipamentoId: s
     where: { id: equipamentoId, empresaId },
     select: { id: true, nome: true, marca: true, modelo: true, numeroSerie: true, externaNumeroSerie: true },
   });
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   // Reenvio (ou a mesma série já gravada pelo escritório): nada a fazer
   if (mesmaChave(eq.numeroSerie, serie)) return { ok: true, status: 200, dados: { equipamentoId: eq.id, numeroSerie: eq.numeroSerie!, gravada: false } };
   if (mesmaChave(eq.externaNumeroSerie, serie)) return { ok: false, status: 409, erro: MSG_SERIE_DA_EXTERNA };

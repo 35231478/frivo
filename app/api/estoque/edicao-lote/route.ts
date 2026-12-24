@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
   const p = edicaoLoteSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (p.data.itens.some((i) => i.custo !== undefined) && !usuarioVeCustoDeCompra(u))
     return NextResponse.json({ erro: "Ajustar o custo médio precisa da permissão de ver custo de compra." }, { status: 403 });
   try {

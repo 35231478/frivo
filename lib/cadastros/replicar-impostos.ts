@@ -15,7 +15,7 @@ export type ResultadoReplicar = { ok: true; alterados: number; falhas: { nome: s
 
 export async function replicarImpostos(ator: Ator, origemId: string, ids: string[]): Promise<ResultadoReplicar> {
   const origem = await prisma.servico.findFirst({ where: { id: origemId, empresaId: ator.empresaId } }) as Record<string, unknown> | null;
-  if (!origem) return { ok: false, status: 404, erro: "Serviço não encontrado." };
+  if (!origem) return { ok: false, status: 404, erro: "Serviço não encontrado. Atualize a página." };
   const destinos = await prisma.servico.findMany({ where: { id: { in: ids, not: origemId }, empresaId: ator.empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
   if (!destinos.length) return { ok: false, status: 400, erro: "Escolha ao menos um serviço." };
   // Decimal do banco → número, que é o que a edição valida

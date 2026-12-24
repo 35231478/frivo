@@ -74,7 +74,7 @@ export async function enviarManual(
   const modelo = limpar(envio.modelo, 120) || null;
   const nomeArquivo = nomeSeguro(envio.arquivo.nome);
   const bytes = envio.arquivo.bytes;
-  if (!bytes.length) throw new ErroManual("Arquivo vazio.", 400);
+  if (!bytes.length) throw new ErroManual("Arquivo vazio. Envie outro.", 400);
   const tipo = tipoDoEnvio(bytes, nomeArquivo);
   if (tipo === "PDF" && bytes.length > MAX_BYTES_PDF) throw new ErroManual(MSG.pdfGrande, 413);
   if (tipo === "TABELA" && bytes.length > MAX_BYTES_TABELA) throw new ErroManual(MSG.tabelaGrande, 413);
@@ -182,7 +182,7 @@ export async function enviarManual(
 const idDoEnvio = (empresaId: string, usuarioId: string, envio: string) => `manual:${empresaId}:${usuarioId}:${envio}`;
 
 function conferirEnvio(envio: string, partes: number) {
-  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(partes) || partes < 1) throw new ErroManual("Dados inválidos.", 400);
+  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(partes) || partes < 1) throw new ErroManual("Dados inválidos. Confira os campos e tente de novo.", 400);
   if (partes > MAX_PARTES) throw new ErroManual(MSG.pdfGrande, 413);
 }
 
@@ -192,8 +192,8 @@ function conferirEnvio(envio: string, partes: number) {
  */
 export async function receberParte(empresaId: string, usuarioId: string, p: { envio: string; parte: number; partes: number; bytes: Uint8Array }): Promise<void> {
   conferirEnvio(p.envio, p.partes);
-  if (!Number.isInteger(p.parte) || p.parte < 0 || p.parte >= p.partes) throw new ErroManual("Dados inválidos.", 400);
-  if (!p.bytes.length) throw new ErroManual("Arquivo vazio.", 400);
+  if (!Number.isInteger(p.parte) || p.parte < 0 || p.parte >= p.partes) throw new ErroManual("Dados inválidos. Confira os campos e tente de novo.", 400);
+  if (!p.bytes.length) throw new ErroManual("Arquivo vazio. Envie outro.", 400);
   if (p.bytes.length > BYTES_PARTE) throw new ErroManual(MSG.pdfGrande, 413);
   if (!(await armazenamentoLigado())) throw new ErroManual(MSG.semArmazenamento, 503);
   if (p.parte === 0) {

@@ -115,16 +115,16 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     if (resposta === "AJUSTE") {
       const quemPediu = ajuste?.quem;
       const corpoAjuste = `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> pediu ajuste no orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quemPediu ? `, por ${esc(quemPediu)}` : ""}.</p>${ajuste?.comentario ? `<p>Comentário: “${esc(ajuste.comentario)}”</p>` : ""}<p>O orçamento voltou para rascunho: ajuste e envie de novo.</p>`;
-      return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Ajuste pedido no orçamento Nº ${numero} — ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
+      return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Ajuste pedido no orçamento Nº ${numero} · ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
     }
     const quem = aprovou ? o.assinadoPor : o.recusadoPor;
     const corpo = aprovou
       ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(Number(o.totalGeral))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
       : `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> recusou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quem ? `, por ${esc(quem)}` : ""}.</p>${o.recusaMotivo ? `<p>Motivo: “${esc(o.recusaMotivo)}”</p>` : ""}`;
     const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
-    return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} — ${cliente}`, html);
+    return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} · ${cliente}`, html);
   } catch {
-    return { ok: false, erro: "Falha ao avisar o responsável." };
+    return { ok: false, erro: "Não foi possível avisar o responsável. Tente de novo." };
   }
 }
 

@@ -20,7 +20,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { itens: { where: { ativo: true }, orderBy: { ordem: "asc" } } },
   });
-  if (!template) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!template) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(template);
 }
 
@@ -35,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.checklistTemplate.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // Edição parcial: só muda o que veio no corpo
   const parsed = checklistTemplateEditarSchema.safeParse(await req.json().catch(() => null));
@@ -89,7 +89,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.checklistTemplate.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // O modelo do checklist diário obrigatório não sai: o app do técnico exige que ele esteja ativo
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { checklistDiarioAtivo: true, checklistDiarioTemplateId: true } });
   const motivo = motivoNaoInativarModeloChecklist(id, cfg);

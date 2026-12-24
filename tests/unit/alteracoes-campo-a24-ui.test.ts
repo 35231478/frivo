@@ -188,7 +188,7 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
 
   it("vazio: 'Nada a conferir'", async () => {
     await conferir({ alteracoes: [] });
-    expect(txt($("[data-sem-alteracoes]"))).toContain("Nada a conferir");
+    expect(txt($("[data-sem-alteracoes]"))).toContain("Nenhuma alteração de campo a conferir.");
   });
 });
 

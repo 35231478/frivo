@@ -17,6 +17,7 @@ import {
   errosDoLaudo, LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, laudoSchema, LABORATORIO_MAX, MSG_ARQUIVO_OBRIGATORIO, OBSERVACAO_MAX, RESULTADOS_LAUDO,
   LABEL_ACAO_LAUDO, TAMANHO_MAX_ARQUIVO_LAUDO, textoSituacaoLaudo, PARAMETROS_RE9, linhasDosParametros, type ParametrosLaudo, validadeSugerida, type AcaoLaudo, type ResultadoLaudo, type SituacaoLaudo,
 } from "@/lib/pmoc-laudos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O laudo como a rota devolve (lib/pmoc-laudos-server › LaudoTela) */
 export interface LaudoDaLista {
@@ -153,7 +154,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
     try {
       const r = await fetch(`/api/pmocs/laudos?unidade=${encodeURIComponent(unidadeId)}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível carregar os laudos."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível carregar os laudos. Tente de novo."); return; }
       setLaudos(j.laudos);
     } catch { setErro("Sem conexão: os laudos não foram carregados. Tente de novo."); }
   }, [unidadeId]);
@@ -164,7 +165,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
     try {
       const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(id)}`, { method: "DELETE" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo. Tente de novo."); return; }
       setExcluir(null);
       await carregar();
     } catch { setErro("Sem conexão: o laudo não foi excluído."); } finally { setExcluindo(false); }
@@ -185,12 +186,12 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
         )}
       </div>
       {erro && (
-        <p className="text-sm text-atrasado-texto" role="alert" data-erro-laudos>
-          {erro} <button type="button" onClick={() => void carregar()} className="font-semibold underline">Tentar de novo</button>
-        </p>
+        laudos
+          ? <p className="text-sm text-atrasado-texto" role="alert" data-erro-laudos>{erro}</p>
+          : <ErroAoCarregar compacto oque="os laudos" motivo={erro} onTentar={() => void carregar()} data-erro-laudos />
       )}
       {!laudos && !erro && <p className="text-sm text-ink-muted inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
-      {laudos && !laudos.length && <p className="text-sm text-ink-muted" data-sem-laudos>Nenhum laudo registrado para este local.</p>}
+      {laudos && !laudos.length && <PrimeiraVez compacto frase="Nenhum laudo registrado para este local." data-sem-laudos />}
       {laudos && laudos.length > 0 && (
         <ul className="divide-y divide-surface-border">
           {laudos.map((l) => (
@@ -266,7 +267,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
         // os dados (a trilha diz o que mudou) e, se escolhido, o arquivo novo (a trilha guarda o nome do antigo)
         const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(laudo!.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
         const j = await r.json().catch(() => null);
-        if (!r.ok) { f.erroDaApi(j, "Não foi possível alterar o laudo."); f.focar(); return; }
+        if (!r.ok) { f.erroDaApi(j, "Não foi possível alterar o laudo. Tente de novo."); f.focar(); return; }
         if (arquivo) {
           const form = new FormData();
           form.set("arquivo", arquivo);
@@ -282,7 +283,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
         form.set("arquivo", arquivo!);
         const r = await fetch("/api/pmocs/laudos", { method: "POST", body: form });
         const j = await r.json().catch(() => null);
-        if (!r.ok) { f.erroDaApi(j, "Não foi possível registrar o laudo."); f.focar(); return; }
+        if (!r.ok) { f.erroDaApi(j, "Não foi possível registrar o laudo. Tente de novo."); f.focar(); return; }
       }
       aoSalvar();
     } catch {
