@@ -15,6 +15,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { CAMPOS_BDI, ROTULO_BDI, bdiDe, calcularBdi, type Bdi } from "@/lib/licitacoes/planilha";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Dado, Origem, dinheiro, num, pct, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 interface ValoresItem { id?: string; lote: string; numero: string; descricao: string; unidade: string; quantidade: string; custoUnitario: string; precoReferencia: string }
@@ -103,7 +104,7 @@ export function AbaPlanilha({ f, podeEditar, acao }: PropsAba) {
       <Bloco titulo="Planilha de custos" dado="planilha"
         acoes={podeEditar ? <Button size="sm" onClick={() => setForm(itemVazio())} data-nova-linha><Plus className="w-4 h-4" aria-hidden /> Nova linha</Button> : null}>
         {!f.itens.length
-          ? <p className="text-sm text-ink-muted" data-sem-itens>Nenhuma linha. Inclua à mão ou aceite os itens lidos do edital.</p>
+          ? <PrimeiraVez compacto frase="Nenhum item cadastrado." texto="Inclua à mão ou aceite os itens lidos do edital." data-sem-itens />
           : (
             <>
             <ul className="divide-y divide-surface-border sm:hidden" data-cartoes-itens>

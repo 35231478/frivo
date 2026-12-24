@@ -22,11 +22,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   const chave = corpo.success ? lerChave(corpo.data.chave) : null;
-  if (!corpo.success || !chave) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success || !chave) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { empresaId, id: usuarioId } = guard.session.user;
   // A atividade da chave é desta OS e desta empresa (a chave vem do cliente)
   const atividade = await prisma.atividadeOs.findFirst({ where: { id: chave.atividadeId, ordemServicoId: id, empresaId }, select: { titulo: true } });
-  if (!atividade) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
+  if (!atividade) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
   const { privado, arquivar } = corpo.data;
   const antes = await prisma.osFormularioEstado.findUnique({ where: { ordemServicoId_chave: { ordemServicoId: id, chave: corpo.data.chave } } });
   const mudou: string[] = [];

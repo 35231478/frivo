@@ -132,8 +132,8 @@ describe.skipIf(!URL_PG)("Estoque por veículo e transferência manual (PostgreS
     expect((await transferir("v1", { produtoId: "pInativo", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Este produto está inativo." } });
     expect((await transferir("v1", { produtoId: "pSemEstoque", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Este produto não controla estoque." } });
     expect((await transferir("v1", { produtoId: "pGas", quantidade: 0, sentido: "PARA_VEICULO" })).status).toBe(400);
-    expect((await transferir("v1", { produtoId: "pE2", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Produto inválido." } });
-    expect((await transferir("vE2", { produtoId: "pGas", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Veículo inválido." } });
+    expect((await transferir("v1", { produtoId: "pE2", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Produto inválido. Escolha outro." } });
+    expect((await transferir("vE2", { produtoId: "pGas", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Veículo inválido. Escolha outro." } });
     expect((await transferir("vInativo", { produtoId: "pGas", quantidade: 1, sentido: "PARA_VEICULO" }))).toMatchObject({ status: 400, json: { erro: "Este veículo está inativo." } });
     expect((await transferir("v1", { produtoId: "pGas", quantidade: 1, sentido: "OUTRO" })).status).toBe(400);
     expect((await verVeiculo("vE2")).status).toBe(404);

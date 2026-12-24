@@ -395,7 +395,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         setSugestaoContato(contato.email || contato.telefone ? contato : null);
         setConsultaNonce((n) => n + 1);
       }
-    } catch { noCnpj("Falha na consulta do CNPJ. Tente novamente."); } finally { setBuscandoCnpj(false); }
+    } catch { noCnpj("Não foi possível consultar o CNPJ. Tente de novo ou preencha à mão."); } finally { setBuscandoCnpj(false); }
   }
 
   // Valida regras dinâmicas da empresa (o servidor confere de novo): os campos exigidos (CF-01) e o "exigir endereço"
@@ -477,7 +477,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (res.status === 409) {
         const r = await res.clone().json().catch(() => ({}));
         if (r?.precisaConfirmar) {
-          const sim = await confirmar({ titulo: "Tirar a etiqueta", mensagem: (r.avisos ?? [r.erro]).join("\n"), confirmarTexto: "Tirar mesmo assim", perigo: true });
+          const sim = await confirmar({ titulo: "Desmarcar etiqueta", mensagem: (r.avisos ?? [r.erro]).join("\n"), confirmarTexto: "Desmarcar mesmo assim", perigo: true });
           if (!sim) return;
           payload.confirmarPerfil = true;
           res = await enviar();
@@ -487,7 +487,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (!res.ok) {
         const r = await res.json().catch(() => ({}));
         if (r?.existente) setAchado(r.existente);
-        erros.erroDaApi(r, "Erro ao salvar o cadastro."); return;
+        erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return;
       }
       const saved = await res.json().catch(() => ({}));
       // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
@@ -500,7 +500,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       // Aberta por um link (fora do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo,
       // já no painel dela
       if (painel) { router.push(voltar.href); router.refresh(); } else window.location.assign(voltar.href);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
   }
 
   // Tela única: marca/desmarca a etiqueta no formulário (pelo menos uma); só o salvar grava
@@ -544,12 +544,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (!res.ok) {
         if (r?.existente) setAchado(r.existente);
         if (empresa && r?.campos?.nome) { r.campos.nomeFantasia = r.campos.nome; delete r.campos.nome; }
-        erros.erroDaApi(r, "Erro ao salvar o cadastro."); return;
+        erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return;
       }
       marcarFormularioSalvo();
       toast("Cadastro salvo.");
       if (telaCheia) telaCheia.voltar({ salvo: true }); else window.location.assign("/clientes?perfil=fornecedores");
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviandoFornecedor(false); }
   }
 

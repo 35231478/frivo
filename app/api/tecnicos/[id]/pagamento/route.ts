@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (!g.session) return g.resposta;
   const { id } = await params;
   const r = await dadosPagamentoParaFicha(g.session.user.empresaId, id);
-  return r ? NextResponse.json(r, SEM_CACHE) : NextResponse.json({ erro: "Colaborador não encontrado." }, { status: 404 });
+  return r ? NextResponse.json(r, SEM_CACHE) : NextResponse.json({ erro: "Colaborador não encontrado. Atualize a página." }, { status: 404 });
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = dadosPagamentoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const campos = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0] ?? "geral"), i.message]));
-    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos", campos }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campos }, { status: 400 });
   }
   const { id } = await params;
   const r = await salvarDadosPagamento(g.session.user.empresaId, id, g.session.user.id, parsed.data);

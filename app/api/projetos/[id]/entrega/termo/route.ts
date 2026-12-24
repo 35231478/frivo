@@ -10,7 +10,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
   if (semModulo) return semModulo;
   const corpo = await req.json().catch(() => ({}));
-  if (corpo?.novoLink !== true) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (corpo?.novoLink !== true) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   return tratar(async () => NextResponse.json(await novoLinkTermo(guard.session.user!.empresaId, id, quemDa(guard.session))));
 }

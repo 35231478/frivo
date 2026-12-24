@@ -384,7 +384,7 @@ export function avisoSalarioVazio(modelo: string | null | undefined, situacao: s
   return !temSalario && ANTES_DA_ASSINATURA.includes(situacao as SituacaoAdmissao) && camposUsados(modelo ?? "").includes("salario");
 }
 export const AVISO_SALARIO_VAZIO = "Sem salário na ficha: o contrato sai com o salário em branco.";
-export const DICA_SALARIO_VAZIO = "O modelo de contrato usa o campo {{salario}}. Preencher o salário na ficha antes da assinatura. O aviso não impede o envio do link nem a assinatura.";
+export const DICA_SALARIO_VAZIO = "O modelo de contrato usa o campo {{salario}}. Preencha o salário na ficha antes da assinatura. O aviso não impede o envio do link nem a assinatura.";
 export const AVISO_JORNADA_VAZIA = "Sem jornada na ficha: o contrato sai com a jornada em branco.";
 export const DICA_JORNADA_VAZIA = "Ficha sem jornada, e o modelo de contrato usa o campo {{jornada}}. Preencha a jornada na aba Profissionais antes da assinatura.";
 

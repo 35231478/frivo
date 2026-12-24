@@ -60,11 +60,11 @@ const reais = (d: DadoAlerta) => (d.total ? `, ${formatarMoeda(d.total)} no tota
 const TEXTOS: Record<IdAlerta, (d: DadoAlerta) => { titulo: string; texto: string; tom: AlertaIA["tom"] }> = {
   receberVencidas: (d) => ({
     titulo: "Recebimentos em atraso", tom: "atrasado",
-    texto: `${n(d.quantidade, "conta a receber vencida", "contas a receber vencidas")}${reais(d)}. Dar baixa no que já entrou e cobrar o restante.`,
+    texto: `${n(d.quantidade, "conta a receber vencida", "contas a receber vencidas")}${reais(d)}. Dê baixa no que já entrou e cobre o restante.`,
   }),
   pagarVencidas: (d) => ({
     titulo: "Pagamentos em atraso", tom: "atrasado",
-    texto: `${n(d.quantidade, "conta a pagar vencida", "contas a pagar vencidas")}${reais(d)}. Dar baixa no que já foi pago.`,
+    texto: `${n(d.quantidade, "conta a pagar vencida", "contas a pagar vencidas")}${reais(d)}. Dê baixa no que já foi pago.`,
   }),
   certificadoDigital: (d) => (d.dias! < 0
     ? { titulo: "Certificado digital vencido", tom: "atrasado", texto: `Venceu em ${d.validade}. Sem ele, a nota fiscal não é emitida.` }
@@ -74,7 +74,7 @@ const TEXTOS: Record<IdAlerta, (d: DadoAlerta) => { titulo: string; texto: strin
     : { titulo: "Certificado do banco vencendo", tom: "atencao", texto: `Vence em ${d.validade}. Depois disso, o boleto não é emitido.` }),
   notasComFalha: (d) => ({
     titulo: "NFS-e com problema", tom: "atrasado",
-    texto: `${n(d.quantidade, "nota não foi autorizada", "notas não foram autorizadas")}. Corrigir os dados e emitir de novo.`,
+    texto: `${n(d.quantidade, "nota não foi autorizada", "notas não foram autorizadas")}. Corrija os dados e emita de novo.`,
   }),
   receitasSemNota: (d) => ({
     titulo: "Receita sem nota fiscal", tom: "atencao",
@@ -90,11 +90,11 @@ const TEXTOS: Record<IdAlerta, (d: DadoAlerta) => { titulo: string; texto: strin
   }),
   despesasDuplicadas: (d) => ({
     titulo: "Despesas possivelmente em dobro", tom: "atencao",
-    texto: `${n(d.quantidade, "grupo de despesas tem", "grupos de despesas têm")} o mesmo fornecedor, valor e vencimento. Conferir antes de pagar.`,
+    texto: `${n(d.quantidade, "grupo de despesas tem", "grupos de despesas têm")} o mesmo fornecedor, valor e vencimento. Confira antes de pagar.`,
   }),
   contratosVencendo: (d) => ({
     titulo: "Contratos vencendo", tom: "atencao",
-    texto: `${n(d.quantidade, "contrato chega", "contratos chegam")} ao fim da vigência em breve. Renovar ou encerrar.`,
+    texto: `${n(d.quantidade, "contrato chega", "contratos chegam")} ao fim da vigência em breve. Renove ou encerre.`,
   }),
 };
 

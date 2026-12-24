@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const p = await portaIaOrcamento(id, "editar");
   if (p.erro) return p.erro;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     const item = await ajustarItem({ empresaId: p.empresaId, orcamentoId: id, itemId, ...parsed.data });
     return NextResponse.json({ item: p.veCusto ? (await comPreco(p.empresaId, [item])).itens[0] : item });

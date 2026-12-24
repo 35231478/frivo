@@ -90,12 +90,12 @@ async function acharFoto(empresaId: string, osId: string, p: PedidoLegenda): Pro
 /** Quem pode, a OS e a foto: as mesmas conferências para editar e para restaurar. */
 async function conferir(ator: Ator & { podeEditarOs: boolean }, osId: string, p: PedidoLegenda): Promise<{ ok: true; foto: FotoAchada } | Resultado> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: { status: true } });
-  if (!os) return falha(404, "OS não encontrada");
+  if (!os) return falha(404, "OS não encontrada. Atualize a página.");
   const motivo = motivoSemEditarLegenda({ restrito: ator.escopo.restrito, podeEditarOs: ator.podeEditarOs, osEncerrada: osEncerrada(os.status) });
   if (motivo) return falha(403, motivo);
 
   const foto = await acharFoto(ator.empresaId, osId, p);
-  if (!foto) return falha(404, "Foto não encontrada");
+  if (!foto) return falha(404, "Foto não encontrada. Atualize a página.");
   // Modo técnico: só a foto de uma atividade dele (a enviada pelo escritório não tem atividade)
   if (ator.escopo.restrito) {
     if (!foto.atividadeId) return falha(403, "Esta foto foi enviada pelo escritório.");

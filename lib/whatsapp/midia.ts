@@ -42,7 +42,7 @@ export function tipoDeEnvio(mime: string | null | undefined): TipoMidiaEnvio | n
 export function conferirEnvio(mime: string | null | undefined, tamanho: number): { ok: true; tipo: TipoMidiaEnvio } | { ok: false; erro: string } {
   const tipo = tipoDeEnvio(mime);
   if (!tipo) return { ok: false, erro: "Este tipo de arquivo não pode ser enviado pelo WhatsApp (use foto JPG/PNG, áudio, vídeo MP4 ou PDF/Office)." };
-  if (!(tamanho > 0)) return { ok: false, erro: "Arquivo vazio." };
+  if (!(tamanho > 0)) return { ok: false, erro: "Arquivo vazio. Envie outro." };
   const max = REGRAS_ENVIO[tipo].maxBytes;
   if (tamanho > max) return { ok: false, erro: `Arquivo grande demais para o WhatsApp: o limite é ${Math.round(max / MB)} MB.` };
   return { ok: true, tipo };

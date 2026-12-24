@@ -19,6 +19,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const guard = await exigirPermissao("atendimento", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if (!(await excluirModelo(guard.session.user.empresaId, id))) return NextResponse.json({ erro: "Modelo não encontrado." }, { status: 404 });
+  if (!(await excluirModelo(guard.session.user.empresaId, id))) return NextResponse.json({ erro: "Modelo não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
