@@ -33,7 +33,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Meu dia | direção A, OS do momento em destaque | ok | |
 | Meu dia | Continuar, Retomar, Como chegar | ok | |
 | Meu dia | "Próximo" do cartão × "Próximo equipamento" da OS | pendente | o cartão diz Sala A01 (começada, falta 3); a OS diz Sala A05 (a primeira a fazer) |
-| Meu dia | OS atrasada de dias anteriores, não iniciada | decisão | não aparece no Meu dia nem nos dias da Agenda; só em "Dias anteriores" (Atrasada 3 dias) |
+| Meu dia | OS do último dia de trabalho que ninguém iniciou | corrigido | volta ao Hoje em uma linha discreta no fim ("4 OS não iniciadas ontem"); um toque abre. As mais antigas seguem em "Dias anteriores" |
 | Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
 | Meu dia | OS reagendada pelo escritório: faixa "OS-1288 reagendada para 23/12 · Entendi" | corrigido | a OS sumia sem aviso: o pedido da lista do dia saía sem dizer o que o celular tinha (o Meu dia pegava carona no pedido do porteiro) |
 | Meu dia | OS já começada e reagendada pelo escritório | ok | continua no dia, em "Parado" ("Em andamento desde 10:28 · Abrir") |

@@ -8,7 +8,7 @@
  * Agenda que não cobre hoje (ou nenhuma): a lista fica como estava, e a tela diz que os serviços de hoje não desceram.
  */
 import type { MotorSync } from "@/lib/tecnico/offline/motor";
-import { somarDias } from "@/lib/tecnico/agenda";
+import { diaDeSemanaAntes, somarDias } from "@/lib/tecnico/agenda";
 
 export const URL_AGENDA = "/api/tecnico/agenda?dias=14";
 /** A Agenda guardada há menos disto não é baixada de novo a cada volta ao app */
@@ -19,13 +19,14 @@ export const PROXIMOS_DIAS = 3;
 export const MAX_PROXIMAS = 20;
 
 interface Cartao { atividadeId: string; status: string; dia?: string | null; avisos?: { CHEGOU?: unknown } | null }
-interface Dia { dia?: string | null; atividades: Cartao[]; anteriores: Cartao[] }
+interface Dia { dia?: string | null; atividades: Cartao[]; anteriores: Cartao[]; naoIniciadas?: Cartao[] }
 interface AgendaGuardada { dados?: { dias?: { dia: string; atividades: Cartao[] }[]; periodo?: { de: string; ate: string } } | null; baixadoEm: number }
 type Gravacao = { atividadeId: string; tipo?: string; estado: string };
 
 /**
  * O dia de hoje montado com o que está no aparelho; null = a lista guardada já é de hoje, ou a Agenda não cobre hoje.
- * De ontem ficam a que está em andamento (ou com chegada) e a que tem gravação sem enviar.
+ * De ontem ficam a que está em andamento (ou com chegada) e a que tem gravação sem enviar; a que ninguém iniciou vai para
+ * `naoIniciadas` (a linha discreta do Hoje), menos a que já tem outra data na Agenda.
  */
 export function diaDaAgendaGuardada<T>(guardada: T | null, agenda: AgendaGuardada | null, fila: readonly Gravacao[], hoje: string): { dados: T; baixadoEm: number } | null {
   const g = guardada as (T & Dia) | null;
@@ -40,8 +41,12 @@ export function diaDaAgendaGuardada<T>(guardada: T | null, agenda: AgendaGuardad
     if (c.status === "CONCLUIDA" || c.status === "CANCELADA" || dela.some((o) => o.tipo === "concluir" || o.tipo === "naoConcluida")) return false;
     return c.status === "EM_ANDAMENTO" || !!c.avisos?.CHEGOU || dela.length > 0;
   };
-  const anteriores = [...g.anteriores, ...g.atividades].filter((c) => !deHoje.has(c.atividadeId) && segue(c));
-  return { dados: { ...g, dia: hoje, atividades, anteriores, saidas: undefined, outroAparelho: undefined } as T, baixadoEm: agenda.baixadoEm };
+  const anteriores = [...g.anteriores, ...(g.naoIniciadas ?? []), ...g.atividades].filter((c) => !deHoje.has(c.atividadeId) && segue(c));
+  const comData = new Set(agenda.dados.dias.flatMap((d) => d.atividades.map((c) => c.atividadeId)));
+  const desde = diaDeSemanaAntes(hoje);
+  const naoIniciadas = [...(g.naoIniciadas ?? []), ...g.atividades].filter((c) => c.status === "AGENDADA" && !!c.dia && c.dia >= desde && c.dia < hoje
+    && !comData.has(c.atividadeId) && !segue(c) && !fila.some((o) => o.atividadeId === c.atividadeId));
+  return { dados: { ...g, dia: hoje, atividades, anteriores, naoIniciadas, saidas: undefined, outroAparelho: undefined } as T, baixadoEm: agenda.baixadoEm };
 }
 
 /** Com o dia fresco do servidor: a Agenda e as OS dos próximos dias descem para abrir sem sinal. Devolve quantas são. */
