@@ -193,7 +193,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
       {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
       {c.vencidos.q > 0 && status !== "VENCIDO" && (
-        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
+        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-left text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
           {c.vencidos.q === 1 ? "1 contrato ativo com a vigência vencida" : `${c.vencidos.q} contratos ativos com a vigência vencida`}
           {c.vencidos.v > 0 && <span className="font-normal" data-soma-vencidos>: {formatarMoeda(c.vencidos.v)} por mês, fora da soma</span>}
         </button>
