@@ -244,8 +244,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                 colunas={[
                   // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                   ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio." },
-                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado)." },
+                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio.", dicaVisivel: true },
+                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado).", dicaVisivel: true },
                   { id: "origem", titulo: "Venda", largura: 168 },
                   { id: "tomador", titulo: "Cliente", obrigatoria: true, minimo: 180 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" satisfies OrdemNotas },

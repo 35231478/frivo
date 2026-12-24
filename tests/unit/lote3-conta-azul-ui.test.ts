@@ -124,6 +124,27 @@ describe("a lista", () => {
   });
 });
 
+describe("cabeçalho da tabela (auditoria, linhas 683 e 685)", () => {
+  it("financeiro e comercial: título em letra normal, com a ⓘ onde o Conta Azul tem; a lista operacional segue em maiúsculas", async () => {
+    const ordenou = vi.fn();
+    const colunas = [{ id: "resumo", titulo: "Resumo do lançamento", ordenar: "resumo", dica: "A descrição.", dicaVisivel: true }, { id: "situacao", titulo: "Situação", dica: "Só no passar do mouse." }] as ColunaPro[];
+    const tabela = (financeiro: boolean) => createElement(TabelaPro as any, { tela: "teste-titulos", colunas, linhas: [], ordenacao: { ativa: null, dir: "asc", onOrdenar: ordenou }, colunasNoCabecalho: financeiro });
+    await desenhar(tabela(true));
+    const resumo = $("th[data-coluna=resumo]")!;
+    expect(resumo.className).toContain("normal-case");
+    expect(resumo.className).not.toContain("uppercase");
+    expect(resumo.querySelector("[data-ordenar]")!.className).not.toContain("uppercase");
+    const ajuda = resumo.querySelector('button[aria-label^="Ajuda"]')!;
+    expect(ajuda.closest("[data-ordenar]")).toBeNull(); // um botão nunca dentro do outro
+    await clicar(ajuda);
+    expect(ordenou).not.toHaveBeenCalled(); // a ⓘ não ordena
+    expect($("th[data-coluna=situacao]")!.querySelector('button[aria-label^="Ajuda"]')).toBeNull();
+    expect($("th[data-coluna=situacao]")!.getAttribute("title")).toBe("Só no passar do mouse.");
+    await desenhar(tabela(false));
+    expect($("th[data-coluna=resumo]")!.className).toContain("uppercase");
+  });
+});
+
 describe("o Editar e a transferência", () => {
   it("CampoLapis: mostra o texto; o lápis abre o campo; sem texto ou com erro, já abre", async () => {
     const campo = createElement("input", { "aria-label": "Categoria" });

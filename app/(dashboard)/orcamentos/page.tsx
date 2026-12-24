@@ -248,9 +248,9 @@ export default async function OrcamentosPage({
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
               { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
               { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", oculta: true },
