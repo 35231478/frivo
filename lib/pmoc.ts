@@ -116,7 +116,7 @@ export function filtroStatusPmoc(status: string, agora = new Date(), diasAviso =
 /** Os filtros da lista de PMOC lidos da URL (o resto é ignorado). */
 export function lerFiltrosPmoc(sp: Record<string, string | string[] | undefined>) {
   const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] ?? "" : v ?? "");
-  return { busca: um(sp.busca).trim(), status: um(sp.status), inativos: um(sp.inativos) === "1", atrasadas: um(sp.atrasadas) === "1" };
+  return { busca: um(sp.busca).trim(), status: um(sp.status), inativos: um(sp.inativos) === "1", atrasadas: um(sp.atrasadas) === "1", semRenovacao: um(sp.semRenovacao) === "1" };
 }
 
 /**

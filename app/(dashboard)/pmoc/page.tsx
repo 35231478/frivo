@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 import { contarCobertos, dataBR, lerFiltrosPmoc, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { LotePmoc } from "@/components/pmoc/pmoc-lote";
+import { CheckboxSelecao, CheckboxSelecaoPaginaComMenu, SelecaoLinhasProvider } from "@/components/listagem/selecao-linhas";
+import { planosRenovadosEPublicados, renovacoesDosPlanos } from "@/lib/pmoc-renovacao-server";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
 import { configPmoc } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
@@ -37,11 +40,14 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const { empresaId, permissoes, role } = session.user;
   const podeCriar = pode(permissoes, "pmoc", "criar", role);
   const podeEditar = pode(permissoes, "pmoc", "editar", role);
+  const comLote = podeCriar || podeEditar; // as caixas só para quem tem o que fazer com elas (Renovar, Publicar)
 
   const { diasAviso } = await configPmoc(empresaId);
   const where = await ignorarAcento("Pmoc", empresaId, wherePmoc(empresaId, f, diasAviso));
   // B5: "Só com OS atrasadas" (o link da linha do Painel de Pendências) — os planos que a mesma regra aponta
   if (f.atrasadas) where.id = { in: (await contarOsPmocAtrasadas(empresaId)).planos };
+  // 2º ano: os que ainda pedem renovação (a próxima vigência não existe ou está em rascunho)
+  if (f.semRenovacao) where.id = { ...(where.id as object | undefined), notIn: await planosRenovadosEPublicados(empresaId) };
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PMOC), ORDEM_PMOC, ORDEM_PADRAO_PMOC) as never;
 
@@ -61,6 +67,8 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   });
   // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
   const numeros = await numerosDosPlanos(pmocs);
+  const renovacoes = await renovacoesDosPlanos(empresaId, pmocs.map((p) => p.id));
+  const renovacao = (id: string) => { const r = renovacoes.get(id); return r ? <Link prefetch={false} href={`/pmoc/${r.id}`} title={r.nome} className="relative z-[1] underline text-ink-muted hover:text-primary-600" data-renovacao={r.status}>{r.status === "PUBLICADO" ? "Publicada" : "Em rascunho"}</Link> : null; };
   const cumprido = (p: (typeof pmocs)[number]) => textoPercentual(numeros.get(p.id)?.percentual ?? null);
   const atrasadas = (p: (typeof pmocs)[number]) => numeros.get(p.id)?.osAtrasadas ?? 0;
   // A coluna conta só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
@@ -77,6 +85,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
 
   return (
     <ListaUrl chave="pmoc" paramBusca="busca" qAtual={f.busca}>
+    <SelecaoLinhasProvider idsPagina={pmocs.map((p) => p.id)}>
     <div className="space-y-3">
       <TopoListaPmoc
         total={total} podeCriar={podeCriar} podeEditar={podeEditar}
@@ -101,6 +110,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
                 <span className="flex items-center gap-1.5 min-w-0">
+                  {comLote && <CheckboxSelecao id={p.id} rotulo={p.nome} className="shrink-0" />}
                   <Link prefetch={false} href={`/pmoc/${p.id}`} className="min-w-0 font-semibold text-ink">{p.nome}</Link>
                   {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
@@ -114,6 +124,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
                 </span>
                 {acoes(p)}
               </div>
+              {renovacoes.has(p.id) && <p className="text-xs text-ink-muted">Renovação: {renovacao(p.id)}</p>}
               {numeros.get(p.id)?.devidas ? (
                 <p className="text-xs text-ink-muted" data-cumprimento-card>
                   Cumprido {cumprido(p)}
@@ -127,6 +138,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
           tela="pmoc" padrao="validade" atributos={{ "data-tabela-pmoc": true }}
           barra={<span>{total === 1 ? "1 PMOC" : `${total} PMOC`}</span>}
           colunas={[
+            ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxSelecaoPaginaComMenu />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 160, classe: "truncate" },
             { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate", oculta: true }, // B-2: dá lugar ao Cumprido e às OS atrasadas (volta em "Colunas")
@@ -135,12 +147,14 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
             { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
             { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },
+            { id: "renovacao", titulo: "Renovação", largura: 104, saiSemEspaco: 1 },
             { id: "acoes", titulo: "Editar", fixa: true, semTitulo: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={pmocs.map((p) => ({
             id: p.id, atributos: { "data-pmoc-id": p.id }, classe: p.ativo ? undefined : "opacity-60", href: `/pmoc/${p.id}`,
             titulos: { cliente: p.cliente.nomeFantasia ? `${p.cliente.nomeFantasia} · ${p.cliente.nome}` : p.cliente.nome, local: local(p.unidade) },
             celulas: {
+              ...(comLote ? { sel: <CheckboxSelecao id={p.id} rotulo={p.nome} /> } : {}),
               nome: (
                 <span className="flex items-center gap-2 min-w-0">
                   <Link prefetch={false} href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
@@ -156,6 +170,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
                 ? <span className="tabular-nums font-semibold text-atrasado-texto" data-os-atrasadas>{atrasadas(p)}</span>
                 : <span className={cn(PLANILHA.apagado, "tabular-nums")} data-os-atrasadas>0</span>,
               validade: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}</span>,
+              renovacao: renovacao(p.id) ?? <span className={PLANILHA.apagado}>–</span>,
               acoes: acoes(p),
             },
           }))}
@@ -168,6 +183,8 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
     </div>
+    {comLote && <LotePmoc />}
+    </SelecaoLinhasProvider>
     </ListaUrl>
   );
 }

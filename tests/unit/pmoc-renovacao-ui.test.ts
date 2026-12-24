@@ -78,7 +78,7 @@ const PREVIA: PreviaRenovacao = {
     itemDaPrevia("iQuimica", { tipoOsId: "toQuimica", tipoEquipamentoId: "teSplit", dataInicio: "2027-04-01", intervaloMeses: 6, criadoEm: "2026-11-02T12:00:00.000Z", servico: "Limpeza Química", aplicaA: "Split" }),
     itemDaPrevia("iQ3", { equipamentoId: "q3", intervaloMeses: 3, diaExecucao: 5, criadoEm: "2026-11-03T12:00:00.000Z", aplicaA: "AC-003 · Split do almoxarifado" }),
   ] as PreviaRenovacao["itens"],
-  executores: [], ambientes: 0, renovacoes: [],
+  executores: [], ambientes: 0, renovacoes: [], novos: [], contrato: null,
 };
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
@@ -314,5 +314,51 @@ describe("PMOC › Renovar: depois de renovar", () => {
     expect([texto(link), link.getAttribute("href")]).toEqual(["Abrir PMOC 2028 — Hospital", "/pmoc/p2"]);
     expect(linhas[1].querySelector("[data-plano-ligado]")).toBeNull();
     expect(texto($("[data-historico-pmoc]"))).toContain("Envios ao cliente, avisos de vencimento, ART, publicação e renovação.");
+  });
+});
+
+describe("2º ano: o que entrou no local, o contrato, prorrogar e o lote", () => {
+  const NOVOS = [{ id: "n1", rotulo: "AC-010 · Cassete", local: "Matriz" }, { id: "n2", rotulo: "AC-011 · Cassete", local: "Matriz" }];
+  it("equipamento fora do plano: entra só o marcado; o contrato que acaba antes aparece com o reajuste e o link", async () => {
+    await abrirDialogo({ ...PREVIA, novos: NOVOS, contrato: { id: "ct1", numero: "CT-1", fim: "2027-11-11", reajusteMes: 11 } });
+    expect(texto($("[data-contrato-antes]"))).toBe("O contrato CT-1 termina em 11/11/2027 e tem reajuste em novembro. Renovar o contrato");
+    expect($("[data-renovar-contrato]")!.getAttribute("href")).toBe("/contratos/ct1?acao=renovar");
+    await clicar($("[data-incluir-novo='n2']"));
+    expect(texto($("[data-equipamentos-vao]"))).toBe("2 equipamentos ativos e 1 novo.");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(renovacoes()[0].corpo).toEqual({ ...PREVIA.proposta, equipamentosNovos: ["n2"] });
+  });
+  it("Prorrogar: propõe um mês, mostra as visitas e o que acaba antes, e manda só a data", async () => {
+    respostas["GET /api/pmocs/p1/prorrogacao?ate=2027-12-11"] = { status: 200, corpo: { visitas: [{ data: "2027-11-25", servico: "Mensal" }], avisos: ["A ART 123 termina em 11/11/2027, antes da nova expiração."] } };
+    respostas["POST /api/pmocs/p1/prorrogacao"] = { status: 200, corpo: { dataExpiracao: "2027-12-11", osGeradas: 1 } };
+    await abrirEditor(); await abrirMais(); await clicar($("[data-item='prorrogar']"));
+    expect(texto($("[data-visitas-prorrogacao]"))).toBe("1 visita entra na agenda25/11/2027 · Mensal");
+    expect(texto($("[data-aviso-prorrogacao]"))).toContain("A ART 123 termina");
+    await clicar($("[data-confirmar-prorrogacao]"));
+    expect(pedidos.find((x) => x.metodo === "POST" && x.url.endsWith("/prorrogacao"))!.corpo).toEqual({ dataExpiracao: "2027-12-11" });
+    expect($("[data-modal-prorrogar]")).toBeNull();
+  });
+  it("Lote: renova os que podem, um por um, e diz por que os outros ficam; a falha de um não para os outros", async () => {
+    const [{ LotePmoc }, { SelecaoLinhasProvider, CheckboxSelecaoPagina }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-lote"), import("@/components/listagem/selecao-linhas"), import("@/components/providers/permissoes-provider")]);
+    const linha = (id: string, extra = {}) => ({ id, nome: `Plano ${id}`, cliente: "C", ativo: true, status: "PUBLICADO", contratoEncerrado: false, vigencia: { dataInicio: "2026-01-01", dataExpiracao: "2026-12-31" },
+      proposta: { nome: `Novo ${id}`, dataInicio: "2027-01-01", dataExpiracao: "2027-12-31" }, equipamentos: 3, inativos: 0, novos: 0, renovacao: null, contratoAte: null, faltam: [], ...extra });
+    respostas["GET /api/pmocs/renovacao?ids=a%2Cb%2Cc"] = { status: 200, corpo: { planos: [linha("a"), linha("b"), linha("c", { renovacao: { id: "x", nome: "Plano 2027", status: "RASCUNHO" } })] } };
+    respostas["POST /api/pmocs/a/renovacao"] = { status: 404, corpo: { erro: "PMOC não encontrado." } };
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(SelecaoLinhasProvider, { idsPagina: ["a", "b", "c"], children: createElement("div", null, createElement(CheckboxSelecaoPagina), createElement(LotePmoc)) }) }));
+    expect($("[data-barra-lote-pmoc]")).toBeNull();
+    await clicar($("[data-selecao-pagina]")); await clicar($("[data-lote-renovar]"));
+    expect(texto($("[data-fora-do-lote]"))).toBe("1 plano fica como estáPlano c: Já renovado: Plano 2027.");
+    await clicar($("[data-confirmar-lote-pmoc]"));
+    expect(pedidos.filter((x) => x.metodo === "POST").map((x) => [x.url, x.corpo.nome])).toEqual([["/api/pmocs/a/renovacao", "Novo a"], ["/api/pmocs/b/renovacao", "Novo b"]]);
+    expect(texto($("[data-falhas-lote]"))).toBe("Plano a PMOC não encontrado.");
+  });
+  it("Lote: sem criar nem editar PMOC, a barra não existe", async () => {
+    const { foraDaPublicacao, foraDaRenovacao } = await import("@/lib/pmoc-renovacao");
+    expect(foraDaPublicacao({ ativo: true, status: "RASCUNHO", faltam: ["número da ART"] })).toBe("Falta: número da ART.");
+    expect(foraDaRenovacao({ ativo: true, status: "PUBLICADO", contratoEncerrado: true, renovacao: null })).toBe("Contrato encerrado.");
+    const [{ LotePmoc }, { SelecaoLinhasProvider, CheckboxSelecaoPagina }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-lote"), import("@/components/listagem/selecao-linhas"), import("@/components/providers/permissoes-provider")]);
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ pmoc: ["visualizar"] }), children: createElement(SelecaoLinhasProvider, { idsPagina: ["a"], children: createElement("div", null, createElement(CheckboxSelecaoPagina), createElement(LotePmoc)) }) }));
+    await clicar($("[data-selecao-pagina]"));
+    expect($("[data-barra-lote-pmoc]")).toBeNull();
   });
 });

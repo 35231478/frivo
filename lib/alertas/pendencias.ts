@@ -310,7 +310,7 @@ export const PENDENCIAS = {
   },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
-    valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO",
+    valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO&semRenovacao=1",
   },
   pmocOsAtrasadas: {
     // PMOC B-2 (B5): a mesma regra do documento e da lista; um plano: o cronograma dele; mais: a lista só com os atrasados

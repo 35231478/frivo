@@ -42,3 +42,18 @@ export async function rtEArtDoContrato(empresaId: string, contratoId: string): P
     artNumero: artDoCliente?.numero ?? (c.artNumero?.trim() || null),
   };
 }
+
+export interface ArtDoContrato { id: string; numero: string; /** "AAAA-MM-DD" */ termino: string | null }
+/** A ART aberta (do cadastro) de cada contrato, com o término que vale para ele: o do item, na múltipla */
+export async function artsDosContratos(empresaId: string, contratoIds: string[]): Promise<Map<string, ArtDoContrato>> {
+  const itens = contratoIds.length ? await prisma.artItem.findMany({
+    where: { empresaId, contratoId: { in: contratoIds }, encerradoEm: null, art: { empresaId, encerradaEm: null } }, orderBy: { criadoEm: "asc" },
+    select: { contratoId: true, termino: true, contrato: { select: { clienteId: true } }, art: { select: { id: true, numero: true, tipo: true, termino: true, clienteId: true } } },
+  }) : [];
+  return new Map(itens.filter((i) => i.contrato?.clienteId === i.art.clienteId).map((i) => {
+    const termino = i.art.tipo === "MULTIPLA" ? i.termino ?? i.art.termino : i.art.termino;
+    return [i.contratoId!, { id: i.art.id, numero: i.art.numero, termino: termino?.toISOString().slice(0, 10) ?? null }];
+  }));
+}
+/** A ART do contrato só serve à vigência que ela alcança: a do ano passado não vai para o plano novo */
+export const artQueCobre = (art: ArtDoContrato | undefined, inicioDoPlano: string): ArtDoContrato | null => (art?.termino && art.termino > inicioDoPlano ? art : null);
