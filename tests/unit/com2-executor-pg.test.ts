@@ -87,7 +87,7 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     }
     return id;
   }
-  const doOs = (osId: string) => prisma.comissao.findMany({ where: { ordemServicoId: osId }, orderBy: [{ beneficiarioNome: "asc" }, { equipamentoId: "asc" }], include: { lancamentos: true, revisoes: true } });
+  const doOs = (osId: string) => prisma.comissao.findMany({ where: { ordemServicoId: osId }, orderBy: [{ beneficiarioNome: "asc" }, { equipamentoId: "asc" }], include: { lancamentos: { orderBy: { criadoEm: "asc" } }, revisoes: true } });
   const liberado = async (osId: string, usuarioId?: string) => r2((await prisma.comissaoLancamento.aggregate({ where: { comissao: { ordemServicoId: osId }, ...(usuarioId ? { usuarioId } : {}) }, _sum: { valor: true } }))._sum.valor);
   const sincronizar = (osIds?: string[]) => exe.sincronizarExecutor("e1", osIds ? { osIds } : {}, agora);
 
