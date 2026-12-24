@@ -3,13 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
 import { limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
-import { conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
+import { conflitosNoHorario } from "@/lib/linha-do-tempo/regras";
+import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { chaveDiaBR, partesBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * NOVA OS e ACEITE DA SOLICITAÇÃO — quem executa já tem visita nesse horário? Só avisa (a OS abre do mesmo jeito): a mesma conta do arrastar da
- * Agenda e da Linha do tempo. `quando`: ISO; `tecnicos`: ids separados por vírgula; `duracao`: minutos (vazio = 60).
+ * Agenda e da Linha do tempo. A visita que a pessoa não vê aparece sem o número (lib/calendario/conflito-visivel-server). `quando`: ISO; `tecnicos`: ids separados por vírgula; `duracao`: minutos (vazio = 60).
  */
 export async function GET(req: NextRequest) {
   const guard = await exigirAlgumaPermissao([["ordens", "criar"], ["ordens", "editar"]]);
@@ -30,10 +31,12 @@ export async function GET(req: NextRequest) {
     const q = partesBR(v.dataAgendada!);
     return { id: v.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: v.duracaoMin, rotulo: rotuloDaOs(v.ordemServico.numero) };
   }), p.hora * 60 + p.minuto, duracao);
-  const conflitos = cruzam.slice(0, 5).map((c) => {
+  const mostrados = cruzam.slice(0, 5);
+  const textos = await textosDosConflitos(empresaId, mostrados);
+  const conflitos = semRepetir(mostrados.map((c, i) => {
     const v = visitas.find((x) => x.id === c.id)!;
     const nomes = tecnicos.filter((t) => t.id === v.tecnicoId || v.tecnicosEquipe.some((x) => x.tecnicoId === t.id)).map((t) => t.nome);
-    return `${textoDoConflito(c)} (${nomes.join(", ")})`;
-  });
+    return `${textos[i]} (${nomes.join(", ")})`;
+  }));
   return NextResponse.json({ conflitos });
 }
