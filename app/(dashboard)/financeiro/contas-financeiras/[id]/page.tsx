@@ -118,6 +118,14 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     : null;
   const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
+  const abas = (
+      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
+        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
+        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
+      ]} />
+  );
+
   return (
     <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias} saldoBanco={saldoBanco}>
     <div className="space-y-4">
@@ -127,11 +135,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         podeEditar={!leitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
         conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0, saldoBanco: saldoBanco?.ultimo ?? null } : null}
       />
-      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
-        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
-        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
-        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
-      ]} />
+      {aba !== "pendentes" && abas}
       {automaticas && aba !== "faturas" && <AvisoAutomaticas importacaoId={automaticas.importacaoId} quantidade={automaticas.quantidade} />}
       {aba === "faturas" ? (
         <FaturasCartaoCliente
@@ -155,6 +159,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           hoje={hoje}
           contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
           sugestoes={tela?.sugestoes ?? {}}
+          abas={abas}
         />
       ) : (
       <ExtratoView
