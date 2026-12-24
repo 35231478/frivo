@@ -164,7 +164,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
         acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
-          <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
             gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
             {(f) => (
               <>

@@ -28,7 +28,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, Layers, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
@@ -344,15 +344,10 @@ function ContasPagarCorpo({
   const barraSelecao = (celular = false): ReactNode => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
-      {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
+      {podeLote && (
+          <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
             onEditar={(id) => abrirComPainel(id, "editar")} />
-        : (
-          <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
-            <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-        ))}
+      )}
       {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
       {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
     </div>
@@ -375,7 +370,7 @@ function ContasPagarCorpo({
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
           <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
-            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+            <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // Os três do Conta Azul (print de 11/12), na ordem dele: o gráfico (a Análise por categorias nas
@@ -391,7 +386,7 @@ function ContasPagarCorpo({
             {/* Importar ▾: "Por planilha manualmente", como no Conta Azul (a permissão da Nova despesa), e a nota de
                 compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
             {(podeLote || podeImportarNf) && (
-              <MenuAcoes rotulo="Importar" largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+              <MenuAcoes rotulo="Importar" semIcones largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
                 {() => (
                   <>

@@ -180,7 +180,7 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
     <>
       <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       <div className="flex items-center justify-end gap-2 min-w-0" data-acoes-detalhes>
-        <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
+        <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
           gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
           {(f) => (
             <>
@@ -529,7 +529,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
   const sv = situacaoNaTela(statusVisualPagar(d.status, d.dataVencimento));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : "—";
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
-    <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
+    <MenuAcoes rotulo="Ações" semIcones largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
       {itens}
     </MenuAcoes>
   );

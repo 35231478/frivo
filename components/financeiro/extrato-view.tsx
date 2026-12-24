@@ -431,7 +431,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             </MenuAcoes>
           </div>
           <div className="hidden md:contents" data-botoes-topo>
-          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
             {() => (
@@ -447,7 +447,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               única de receitas e despesas (voltando para cá); o "Com ajuda da IA" ainda não existe. Entra quem lança um dos
               dois lados */}
           {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
-            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+            <MenuAcoes rotulo="Importar" semIcones largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>

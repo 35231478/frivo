@@ -183,7 +183,7 @@ export function PlanoCategorias({ abrirPadrao = false, noTopo }: {
             <Settings2 className="w-4 h-4" /> Configurar categorias padrão
           </Button>
           {podeCriar && (
-            <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
+            <MenuAcoes rotulo="Cadastrar" semIcones largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
               classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover"
               gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (

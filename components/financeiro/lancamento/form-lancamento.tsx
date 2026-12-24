@@ -671,7 +671,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <Button type="button" variant="secondary" onClick={() => (voltarNoPainel ? voltarNoPainel() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!voltarNoPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (
               <div className="flex items-center justify-end gap-2 min-w-0">
-                <MenuAcoes rotulo="Outras ações" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                <MenuAcoes rotulo="Outras ações" semIcones largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
                   gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}
                   classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
                   {(fechar) => (

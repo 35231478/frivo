@@ -245,7 +245,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
  */
 function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
   return (
-    <MenuAcoes rotulo="Nova NF-e" largura="min-w-64" dadosGatilho={{ "data-nova-nfe": "" }}
+    <MenuAcoes rotulo="Nova NF-e" semIcones largura="min-w-64" dadosGatilho={{ "data-nova-nfe": "" }}
       classeGatilho="btn-primary h-9 py-0 inline-flex items-center gap-1.5"
       gatilho={<><Plus className="w-4 h-4" aria-hidden />Nova<ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}>
       {(fechar) => (
@@ -276,7 +276,7 @@ function AcoesCentral() {
   const semPlanilha = emAberto ? "Em aberto lista orçamentos, não notas: escolha outra situação para exportar as notas." : null;
   return (
     <>
-    <MenuAcoes rotulo="Ações" largura="min-w-60" dadosGatilho={{ "data-acoes-nfe": "" }}
+    <MenuAcoes rotulo="Ações" semIcones largura="min-w-60" dadosGatilho={{ "data-acoes-nfe": "" }}
       classeGatilho="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"
       gatilho={<>Ações<ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}>
       {(fechar) => (
