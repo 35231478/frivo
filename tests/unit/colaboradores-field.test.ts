@@ -79,7 +79,7 @@ describe("Colaboradores como no Field: a ficha por cima da lista", () => {
     expect(c).toMatch(/pode\("equipes", "excluir"\)/);
     expect(c).toMatch(/onClick=\{painel\.fechar\}/);
     const f = fonte("components/forms/colaborador-form.tsx");
-    expect(f).toMatch(/if \(painel\) painel\.fechar\(\); else router\.push\("\/colaboradores"\)/);
+    expect(f).toMatch(/if \(painel\) painel\.fechar\(\); else router\.push\(preencher && !isEditing \? "\/dashboard" : "\/colaboradores"\)/);
     expect(f).toMatch(/label: "Habilidades"/);
   });
 });

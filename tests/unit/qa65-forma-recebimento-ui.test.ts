@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * QA-65 — "Informar recebimento" da fatura abre com a forma sugerida (a da conta, senão a do orçamento aprovado) e
- * confirma com ela; sem sugestão, Boleto, como antes. A página passa a sugestão; a ficha da fatura usa a mesma regra.
+ * confirma com ela; sem sugestão, Boleto com o banco ligado e Pix sem ele (#1862). A página passa a sugestão; a ficha da fatura usa a mesma regra.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -65,12 +65,15 @@ describe("QA-65: Informar recebimento da fatura", () => {
     await confirmar();
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/medicoes/m40/acao", corpo: { acao: "REGISTRAR_PAGAMENTO", formaPagamento: "PIX" } });
   });
-  it("sem sugestão (ou com valor que não é forma de recebimento): Boleto, como antes", async () => {
+  it("sem sugestão (ou com valor que não é forma de recebimento): Boleto com o banco ligado, Pix sem ele", async () => {
     await montar({ formaSugerida: null });
+    expect(((await abrirPagamento()) as HTMLSelectElement).value).toBe("PIX");
+    act(() => root.unmount()); caixa.remove();
+    await montar({ formaSugerida: null, bancoAtivo: true });
     expect(((await abrirPagamento()) as HTMLSelectElement).value).toBe("BOLETO");
     act(() => root.unmount()); caixa.remove();
     await montar({ formaSugerida: "À vista" });
-    expect(((await abrirPagamento()) as HTMLSelectElement).value).toBe("BOLETO");
+    expect(((await abrirPagamento()) as HTMLSelectElement).value).toBe("PIX");
   });
   it("a página da fatura passa a sugestão do servidor (a regra única de lib/faturamento/forma-recebimento-server)", () => {
     const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/faturas/[id]/page.tsx"), "utf8");
