@@ -177,6 +177,10 @@ export function MedicaoForm({
     if (servicos.length === 0 && produtos.length === 0) {
       return setErro("Adicione ao menos um serviço ou produto.");
     }
+    // A linha sem descrição não ia para o servidor, e o valor dela sumia do total sem aviso
+    if ([...servicos, ...produtos].some((l) => !l.descricao.trim() && Number(l.valorUnitario) > 0)) {
+      return setErro("Item com valor e sem descrição: informe a descrição ou exclua a linha.");
+    }
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       return setErro("Informe o motivo da alteração do preço de tabela.");
     }
@@ -260,7 +264,7 @@ export function MedicaoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          <FormGrid cols={2}>
+          <FormGrid cols={3}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
                 options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
@@ -286,8 +290,6 @@ export function MedicaoForm({
                 </p>
               )}
             </FormField>
-          </FormGrid>
-          <FormGrid cols={2}>
             <FormField label="Mês de referência">
               <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))}>
                 {MESES_PT.map((m, i) => (

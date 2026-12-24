@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -75,6 +76,7 @@ const numero = (v: string) => numeroDigitado(String(v)) ?? NaN;
  * Regra não se apaga: inativa. O servidor confere tudo; nada aqui mexe no motor das comissões.
  */
 export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
+  const router = useRouter();
   const [dados, setDados] = useState(inicial);
   const [config, setConfig] = useState(inicial.config);
   const [salvandoConfig, setSalvandoConfig] = useState(false);
@@ -102,6 +104,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   async function recarregar() {
     const r = await fetch("/api/comissoes").catch(() => null);
     if (r?.ok) setDados(await r.json());
+    router.refresh();
   }
 
   async function salvarConfig() {
@@ -122,6 +125,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       setConfig((c) => ({ ...c, vencimento }));
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
+      router.refresh();
     } catch { toast("Sem conexão: nada foi salvo.", "erro"); } finally { setSalvandoConfig(false); }
   }
 

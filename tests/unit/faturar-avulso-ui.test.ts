@@ -119,7 +119,7 @@ describe("Botão \"Faturar\"", () => {
 });
 
 describe("Fatura avulsa: documento e envio dizem \"Fatura\" (D1)", () => {
-  it("documento: cabeçalho \"Fatura\" + 2026-0012, \"A emitir\" e \"Faturamento avulso\"; a medição comum segue igual", async () => {
+  it("documento: cabeçalho \"Fatura\" + 2026-0012, sem a situação interna, e \"Faturamento avulso\"; a medição comum segue igual", async () => {
     const { MedicaoDocumento } = await import("@/components/medicao/medicao-documento");
     const med = { numero: "MED-2026-0012", tipo: "ADICIONAL", status: "PC_RECEBIDO", criadoEm: "2026-10-30", valorTotal: 100, descontoValor: 0, descontoPercent: 0, valorLiquido: 100, itens: [] };
     const empresa = { nome: "Clima Total", cnpj: "12345678000190" } as any;
@@ -130,7 +130,8 @@ describe("Fatura avulsa: documento e envio dizem \"Fatura\" (D1)", () => {
     const ident = (s: string) => txt(caixa.querySelector(`[data-identificacao-documento] ${s}`));
     expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Fatura Nº", "2026-0012"]);
     expect(ident("[data-emissao-documento]")).toMatch(/^Emitido em \d\d\/10\/2026 às \d\d:\d\d$/);
-    expect(txt(caixa.querySelector("[data-identificacao-documento]"))).toMatch(/A emitir$/);
+    // A emitir é a nota, assunto do escritório: no documento do cliente a avulsa sai sem a situação (#1862)
+    expect(txt(caixa.querySelector("[data-identificacao-documento]"))).not.toContain("A emitir");
     expect(txt(caixa)).toContain("Faturamento avulso");
     // FIN-47: sem logo, só o nome (nada de quadrado com as iniciais); número sem fonte mono
     expect(caixa.querySelector("[data-logo-empresa]")).toBeNull();

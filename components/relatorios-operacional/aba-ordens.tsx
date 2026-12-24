@@ -3,20 +3,21 @@
 import { AlertTriangle, CheckCircle2, FilePlus2 } from "lucide-react";
 import type { ParamsUrl } from "@/lib/listagem";
 import { hrefLista, type ListaOs } from "@/lib/relatorios-operacional/abas";
+import { status } from "@/lib/ui/tokens";
 import type { PainelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { BarrasDistribuicao, Bloco, CartaoNumero } from "./pecas";
 import { GraficoPontos } from "./grafico-pontos";
 
 const n = (v: number) => v.toLocaleString("pt-BR");
 
-export function AbaOrdens({ painel, sp }: { painel: PainelOrdens; sp: ParamsUrl }) {
+export function AbaOrdens({ painel, sp, periodo }: { painel: PainelOrdens; sp: ParamsUrl; /** O período da tela, por extenso */ periodo: string }) {
   const href = (lista: ListaOs, em?: string) => hrefLista("ordens", sp, { lista, em });
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3" data-cartoes-relatorio>
-        <CartaoNumero id="os-abertas" rotulo="Abertas" valor={n(painel.abertas)} icone={FilePlus2} href={href("os-abertas")} dica="Pela abertura do chamado; sem chamado, pela criação da OS. Inclui as canceladas depois." />
-        <CartaoNumero id="os-concluidas" rotulo="Concluídas" valor={n(painel.concluidas)} icone={CheckCircle2} href={href("os-concluidas")} dica="Pelo dia da conclusão, também as abertas antes do período." />
-        <CartaoNumero id="os-atrasadas" rotulo="Atrasadas" valor={n(painel.atrasadas)} sub="Todo o período" icone={AlertTriangle} href={href("os-atrasadas")} dica="Em aberto com o prazo já vencido hoje, em todo o período." />
+        <CartaoNumero id="os-abertas" rotulo="Abertas" valor={n(painel.abertas)} sub={periodo} icone={FilePlus2} href={href("os-abertas")} dica="Pela abertura do chamado; sem chamado, pela criação da OS. Inclui as canceladas depois." />
+        <CartaoNumero id="os-concluidas" rotulo="Concluídas" valor={n(painel.concluidas)} cor={status.ok.DEFAULT} sub={periodo} icone={CheckCircle2} href={href("os-concluidas")} dica="Pelo dia da conclusão, também as abertas antes do período." />
+        <CartaoNumero id="os-atrasadas" rotulo="Atrasadas" valor={n(painel.atrasadas)} cor={status.atrasado.DEFAULT} sub="Todo o período" icone={AlertTriangle} href={href("os-atrasadas")} dica="Em aberto com o prazo já vencido hoje, em todo o período." />
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
         <Bloco id="os-tipos" titulo="Distribuição por tipo" dica="As OS abertas no período. Sem tipo próprio, vale o tipo das atividades da OS." sub={`${n(painel.abertas)} ${painel.abertas === 1 ? "OS aberta" : "OS abertas"} no período`} href={href("os-abertas")}>

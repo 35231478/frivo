@@ -15,7 +15,7 @@ import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
 import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
-import { itensDaCobranca } from "@/lib/contratos/itens";
+import { itensDaCobranca, problemaDoContratoSemValor } from "@/lib/contratos/itens";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/lib/contratos/valor-contrato";
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
@@ -108,6 +108,12 @@ async function editar(req: NextRequest, { params }: Params) {
             .map((it) => ({ ...it, descricao: linhasGravadas[0]?.descricao ?? it.descricao })),
         }
       : { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: Number(existente.desconto) };
+  // O contrato que cobra não é salvo sem item nem valor. Só com os itens da tela: quem manda outra coisa (tela aberta
+  // antes, integração) não é barrado pelo que já estava gravado
+  const semValor = itensDaTela ? problemaDoContratoSemValor({
+    status: existente.status, faturamentoAutomatico: resto.faturamentoAutomatico, itens: itensDaTela, desconto: { tipo: descontoTipo ?? null, valor: desconto ?? null },
+  }) : null;
+  if (semValor) return erroNoCampo(semValor.campo, semValor.erro, 400);
   let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
   let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
   // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa (o serviço que o

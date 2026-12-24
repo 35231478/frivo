@@ -175,7 +175,7 @@ export type BaixaDaDespesa = { jurosMulta: number | null; desconto: number };
 /** A conta a pagar da Visão de competência e da DRE, com os encargos das baixas que valem */
 export interface DespesaLida {
   id: string; numero: string; descricao: string; valorTotal: number; status: string; dataCompetencia: Date | null; dataVencimento: Date | null; criadoEm: Date;
-  lancamentoId: string | null; parcelaTotal: number | null; recorrenciaId: string | null; refAno: number | null; refMes: number | null; notaCompraId: string | null; pedidoCompraId: string | null;
+  lancamentoId: string | null; parcelaNumero: number | null; parcelaTotal: number | null; recorrenciaId: string | null; refAno: number | null; refMes: number | null; notaCompraId: string | null; pedidoCompraId: string | null; recebimentoCompraId: string | null;
   categoriaId: string | null; centroCustoId: string | null;
   fornecedorId: string | null; fornecedor: string | null; fornecedorCnpj: string | null; fornecedorCadastro: PagarLida["fornecedorCadastro"];
   pagamentos: BaixaDaDespesa[];
@@ -184,8 +184,8 @@ export interface DespesaLida {
 const COLUNAS_DESPESA = colunas({
   id: "c.id", numero: "c.numero", descricao: "c.descricao", valorTotal: reais("c.valor_total"), status: "c.status::text",
   dataCompetencia: "c.data_competencia", dataVencimento: "c.data_vencimento", criadoEm: "c.criado_em", lancamentoId: "c.lancamento_id",
-  parcelaTotal: "c.parcela_total", recorrenciaId: "c.recorrencia_id", refAno: "c.ref_ano", refMes: "c.ref_mes", notaCompraId: "c.nota_compra_id",
-  pedidoCompraId: "c.pedido_compra_id", categoriaId: "c.categoria_id", centroCustoId: "c.centro_custo_id", fornecedorId: "c.fornecedor_id",
+  parcelaNumero: "c.parcela_numero", parcelaTotal: "c.parcela_total", recorrenciaId: "c.recorrencia_id", refAno: "c.ref_ano", refMes: "c.ref_mes", notaCompraId: "c.nota_compra_id",
+  pedidoCompraId: "c.pedido_compra_id", recebimentoCompraId: "c.recebimento_compra_id", categoriaId: "c.categoria_id", centroCustoId: "c.centro_custo_id", fornecedorId: "c.fornecedor_id",
   fornecedor: "c.fornecedor", fornecedorCnpj: "c.fornecedor_cnpj", cadastroNome: "f.nome", cadastroDocumento: "f.documento", cadastroAtivo: "f.ativo",
 });
 

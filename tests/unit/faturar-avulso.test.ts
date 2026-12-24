@@ -84,6 +84,11 @@ describe("faturaDoOrcamento (como o cliente aprovou)", () => {
     ],
     produtos: [{ descricao: "Gás", quantidade: dec(1.5), valorUnitario: dec(100), valorTotal: dec(150), ordem: 0, produtoId: "pG" }],
   };
+  it("o desconto devolve exatamente o ISS: a linha sai pelo que a fatura cobra (era 1.050,00 numa fatura de 1.000,00)", () => {
+    const f = faturaDoOrcamento({ id: "o1", servicos: [{ descricao: "Instalação", quantidade: 1, valorUnitario: 1000, valorTotal: 1000 }], produtos: [], descontoServicos: 47.62, tipoDescontoServicos: "VALOR", issAliquota: 5 });
+    expect([f.linhas[0].valorTotal, f.valorTotal, f.valorLiquido]).toEqual([1000, 1000, 1000]);
+  });
+
   it("serviços (na ordem) e depois produtos; ISS embutido nos serviços; total = total geral ao centavo", () => {
     const f = faturaDoOrcamento(base);
     expect(f.linhas.map((l) => [l.tipo, l.descricao, l.quantidade, l.servicoId ?? null, l.produtoId ?? null, l.orcamentoId])).toEqual([
