@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
+import { SomenteLeitura } from "@/components/config/permissao-config";
 import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -76,7 +77,7 @@ export function ChecklistTemplatesClient() {
   const podeGerenciar = pode("configuracoes", "gerenciar") || pode("veiculos", "gerenciar");
   const [modelos, setModelos] = useState<Modelo[] | null>(null);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
-  const [erro, setErro] = useState("");
+  const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<AbaAtivosInativos>("ativos");
@@ -97,7 +98,7 @@ export function ChecklistTemplatesClient() {
 
   function abrirNovo() {
     setNome(""); setDescricao(""); setFrequencia("DIARIO"); setItens([{ ...ITEM_VAZIO }]);
-    setEditando("novo"); setErro("");
+    setEditando("novo"); erros.limparTudo();
   }
   function abrir(t: Modelo) {
     setNome(t.nome); setDescricao(t.descricao ?? ""); setFrequencia(t.frequencia);
@@ -105,7 +106,7 @@ export function ChecklistTemplatesClient() {
       id: i.id, categoria: i.categoria, descricao: i.descricao, tipo: i.tipo,
       opcoesStr: (i.opcoes ?? []).join(", "), obrigatorio: i.obrigatorio,
     })));
-    setEditando(t.id); setErro("");
+    setEditando(t.id); erros.limparTudo();
   }
 
   /** Duplicar: um modelo novo com os mesmos itens (sem id: o original não muda) */
@@ -115,18 +116,27 @@ export function ChecklistTemplatesClient() {
 
   const addItem = () => setItens((p) => [...p, { ...ITEM_VAZIO, categoria: p[p.length - 1]?.categoria ?? "" }]);
   const updItem = (i: number, k: keyof ItemForm, v: any) => setItens((p) => p.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)));
-  const removeItem = (i: number) => setItens((p) => p.filter((_, idx) => idx !== i));
-  const subirItem = (i: number) => setItens((p) => {
-    if (i === 0) return p;
-    const n = [...p]; [n[i - 1], n[i]] = [n[i], n[i - 1]];
-    return n;
-  });
+  // Tirar ou subir um item muda a posição dos outros: os erros marcados deixam de valer
+  const removeItem = (i: number) => { erros.limparTudo(); setItens((p) => p.filter((_, idx) => idx !== i)); };
+  const subirItem = (i: number) => {
+    erros.limparTudo();
+    setItens((p) => {
+      if (i === 0) return p;
+      const n = [...p]; [n[i - 1], n[i]] = [n[i], n[i - 1]];
+      return n;
+    });
+  };
 
   async function salvar() {
-    setErro("");
-    if (!nome.trim()) { setErro("Informe o nome do modelo."); return; }
-    if (itens.length === 0) { setErro("Adicione ao menos um item."); return; }
-    if (itens.some((i) => !i.descricao.trim() || !i.categoria.trim())) { setErro("Preencha a categoria e a descrição de todos os itens."); return; }
+    // Tudo o que falta de uma vez, cada erro no seu campo
+    if (!erros.validar({
+      ...(!nome.trim() && { nome: "Informe o nome do modelo." }),
+      ...(!itens.length && { itens: "Adicione ao menos um item." }),
+      ...Object.fromEntries(itens.flatMap((i, n) => [
+        ...(!i.categoria.trim() ? [[`categoria-${n}`, "Informe a categoria."]] : []),
+        ...(!i.descricao.trim() ? [[`item-${n}`, "Informe o item."]] : []),
+      ])),
+    })) return;
     setSalvando(true);
     const payload = {
       nome, descricao, frequencia,
@@ -140,13 +150,13 @@ export function ChecklistTemplatesClient() {
     try {
       const novo = editando === "novo";
       const res = await fetch(novo ? "/api/checklist-templates" : `/api/checklist-templates/${editando}`, { method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar o modelo. Tente de novo.")); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => null), "Não foi possível salvar o modelo. Tente de novo."); return; }
       const salvo: Modelo = await res.json();
       setModelos((p) => mesclarModeloSalvo(p ?? [], salvo, novo));
       router.refresh(); // C6: o "Checklist obrigatório no app" (lista do servidor) vê o modelo novo/renomeado
       setEditando(null);
       toast(novo ? "Modelo de checklist criado." : "Modelo de checklist salvo.");
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const q = semAcento(busca);
@@ -163,7 +173,7 @@ export function ChecklistTemplatesClient() {
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
       {podeGerenciar && (
-        <button type="button" onClick={() => duplicar(t)} aria-label={`Duplicar ${t.nome}`} title="Duplicar" data-duplicar-modelo={t.id}
+        <button type="button" onClick={() => duplicar(t)} aria-label={`Clonar ${t.nome}`} title="Clonar" data-duplicar-modelo={t.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"><Copy className="w-4 h-4" aria-hidden /></button>
       )}
       {/* Inativar e reativar: o botão padrão dos cadastros (impacto: preenchimentos e o bloqueio do
@@ -252,12 +262,13 @@ export function ChecklistTemplatesClient() {
           <Button type="button" variant="secondary" onClick={() => setEditando(null)}>Fechar</Button>
         )}
       >
-        <div className="space-y-4" data-form-modelo>
-          {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-modelo>{erro}</div>}
+        <ErrosDoFormulario valor={erros}>
+        <div ref={erros.ref} className="space-y-4" data-form-modelo>
+          <ResumoDeErros />
           {somenteLeitura && <SomenteLeitura permissao={PERMISSAO} />}
           <fieldset disabled={somenteLeitura} className="space-y-4 min-w-0">
             <FormGrid cols={3}>
-              <FormField label="Nome" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Checklist diário" data-nome-modelo /></FormField>
+              <FormField label="Nome" name="nome" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Checklist diário" data-nome-modelo /></FormField>
               {/* FR 4: a frequência vale. "Sem checklist", o sino e o app do colaborador cobram um checklist por período */}
               <FormField label="Frequência" hint={EXPLICACAO_FREQUENCIA[frequenciaValida(frequencia)]}>
                 <Select value={frequencia} onChange={(e) => setFrequencia(e.target.value)} data-frequencia-modelo>
@@ -276,8 +287,12 @@ export function ChecklistTemplatesClient() {
                   <div className="flex items-start gap-2">
                     <span className="text-xs text-ink-muted w-4 shrink-0 tabular-nums pt-2.5">{i + 1}</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-w-0">
-                      <Input value={it.categoria} onChange={(e) => updItem(i, "categoria", e.target.value)} placeholder="Categoria (ex.: Motor)" aria-label={`Categoria do item ${i + 1}`} />
-                      <Input value={it.descricao} onChange={(e) => updItem(i, "descricao", e.target.value)} placeholder="Item (ex.: Nível do óleo)" aria-label={`Descrição do item ${i + 1}`} />
+                      <FormField label={`Categoria do item ${i + 1}`} name={`categoria-${i}`} rotuloOculto className="min-w-0">
+                        <Input value={it.categoria} onChange={(e) => updItem(i, "categoria", e.target.value)} placeholder="Categoria (ex.: Motor)" aria-label={`Categoria do item ${i + 1}`} />
+                      </FormField>
+                      <FormField label={`Descrição do item ${i + 1}`} name={`item-${i}`} rotuloOculto className="min-w-0">
+                        <Input value={it.descricao} onChange={(e) => updItem(i, "descricao", e.target.value)} placeholder="Item (ex.: Nível do óleo)" aria-label={`Descrição do item ${i + 1}`} />
+                      </FormField>
                     </div>
                     {podeGerenciar && (
                       <span className="inline-flex items-center shrink-0 pt-1.5">
@@ -299,11 +314,14 @@ export function ChecklistTemplatesClient() {
                 </div>
               ))}
               {podeGerenciar && (
-                <Button type="button" variant="ghost" onClick={addItem} className="text-xs h-7 px-2.5" data-adicionar-item><Plus className="w-3 h-3" aria-hidden /> Adicionar item</Button>
+                <FormField label="Itens do modelo" name="itens" valor={itens.length} rotuloOculto className="items-start">
+                  <Button type="button" variant="ghost" onClick={addItem} className="text-xs h-7 px-2.5" data-adicionar-item><Plus className="w-3 h-3" aria-hidden /> Adicionar item</Button>
+                </FormField>
               )}
             </div>
           </fieldset>
         </div>
+        </ErrosDoFormulario>
       </Drawer>
     </div>
   );

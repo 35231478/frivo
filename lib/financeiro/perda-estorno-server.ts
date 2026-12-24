@@ -5,17 +5,18 @@
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaBR } from "@/lib/fuso";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, registrarRecebimentoSemTrava } from "@/lib/financeiro/parcelas-server";
 import { reabrirOrigem, situacaoDaContaReaberta } from "@/lib/financeiro/reabertura-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
-  inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
+  RECUPERACAO_POSTERIOR, inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
 } from "@/lib/financeiro/perda-estorno";
 import { nomeDoCliente, SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
-import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { comMesAberto, mesesFechados } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -73,6 +74,8 @@ export interface ReversaoPerda {
  * Reverter perda: a cobrança volta a receber (o vencido volta a ser vencido); recuperar = + recebimento.
  * D-13 (aprovada pelo Edione): recuperar MENOS que o perdido registra o recebimento e o resto continua como perda (a
  * conta não volta a "em aberto"); a DRE passa a mostrar só o resto na linha de perdas.
+ * Perda de um mês fechado: o cliente pagou depois do fechamento. A perda continua no mês dela (perdaEm fica) e a
+ * recuperação entra no mês do recebimento (origem RECUPERACAO_POSTERIOR). Voltar a cobrar segue pedindo o mês aberto.
  */
 export function reverterPerda(tx: Tx, p: ReversaoPerda) {
   return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => reverterPerdaSemTrava(tx, p));
@@ -86,36 +89,45 @@ async function reverterPerdaSemTrava(tx: Tx, p: ReversaoPerda) {
   const valorPerda = Number(c.valorPerda ?? 0);
   const pago = p.modo === "RECUPERAR" && p.recebimento?.valor != null ? reais(p.recebimento.valor) : null;
   if (pago != null && !(pago > 0)) throw new ErroConta(400, "Informe o valor recebido.");
-  if (pago != null && pago < reais(valorPerda)) return recuperarParte(tx, c, p, valorPerda, pago);
+  const posterior = p.modo === "RECUPERAR" && !!c.perdaEm && (await mesesFechados(p.empresaId, tx)).has(chaveDiaBR(c.perdaEm).slice(0, 7));
+  if (posterior && p.recebimento!.data.toISOString().slice(0, 10) < chaveDiaBR(c.perdaEm!)) {
+    throw new ErroConta(400, `A perda foi marcada em ${formatarData(chaveDiaBR(c.perdaEm!))}: a data do recebimento não pode ser anterior.`);
+  }
+  if (pago != null && pago < reais(valorPerda)) return recuperarParte(tx, c, p, valorPerda, pago, posterior);
   const r = await tx.contaReceber.updateMany({
     where: { id: c.id, status: "PERDA" },
     // A_RECEBER: a regra única de vencidos (marcarContasReceberVencidas) faz voltar a ATRASADO se já venceu
-    data: { status: "A_RECEBER", perdaEm: null, motivoPerda: null, valorPerda: null, perdaPorId: null },
+    // Recuperada depois do fechamento: a perda aconteceu, e a data e o motivo dela ficam
+    data: posterior ? { status: "A_RECEBER", valorPerda: 0 } : { status: "A_RECEBER", perdaEm: null, motivoPerda: null, valorPerda: null, perdaPorId: null },
   });
   if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
+  // A perda deixou de existir: a parte recuperada antes, em outro mês, vira recebimento comum da conta
+  if (!posterior) await tx.contaReceberRecebimento.updateMany({ where: { contaReceberId: c.id, origem: RECUPERACAO_POSTERIOR }, data: { origem: "RECUPERACAO" } });
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "PERDA_REVERTIDA", usuarioId: p.usuarioId ?? null,
       detalhe: [
-        `Volta a receber ${formatarMoeda(valorPerda)}`,
-        p.modo === "RECUPERAR" ? "cliente pagou (recuperação)" : null,
+        posterior ? `Perda de ${formatarMoeda(valorPerda)} recuperada` : `Volta a receber ${formatarMoeda(valorPerda)}`,
+        posterior ? textoPosterior(c.perdaEm!) : p.modo === "RECUPERAR" ? "cliente pagou (recuperação)" : null,
         (p.motivo ?? "").trim() || null,
       ].filter(Boolean).join(" · "),
     },
   });
   if (p.modo === "RECUPERAR") {
-    const rec = await registrarRecebimento(tx, {
+    const rec = await registrarRecebimentoSemTrava(tx, {
       empresaId: p.empresaId, contaId: c.id, valor: p.recebimento!.valor, data: p.recebimento!.data,
       formaPagamento: p.recebimento!.formaPagamento ?? null, contaBancariaId: p.recebimento!.contaBancariaId ?? null,
-      origem: "RECUPERACAO", observacao: (p.motivo ?? "").trim() || null, usuarioId: p.usuarioId ?? null,
+      origem: posterior ? RECUPERACAO_POSTERIOR : "RECUPERACAO", observacao: (p.motivo ?? "").trim() || null, usuarioId: p.usuarioId ?? null,
     });
     return { valorPerda, recebimento: rec };
   }
   return { valorPerda, recebimento: null };
 }
 
+const textoPosterior = (perdaEm: Date) => `a perda continua em ${chaveDiaBR(perdaEm).slice(0, 7).split("-").reverse().join("/")} (mês fechado) e a recuperação entra no mês do recebimento`;
+
 /** D-13: o cliente pagou parte da perda. Registra o recebimento (origem RECUPERACAO) e a conta fica em perda pelo resto. */
-async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpresa>>, p: ReversaoPerda, valorPerda: number, pago: number) {
+async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpresa>>, p: ReversaoPerda, valorPerda: number, pago: number, posterior: boolean) {
   const resto = reais(valorPerda - pago);
   const r = await tx.contaReceber.updateMany({
     where: { id: c.id, status: "PERDA", valorPerda: c.valorPerda },
@@ -126,7 +138,7 @@ async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpres
   const recebimento = await tx.contaReceberRecebimento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, valor: pago, data: rec.data, formaPagamento: rec.formaPagamento ?? null,
-      contaBancariaId: rec.contaBancariaId ?? c.contaBancariaId ?? null, origem: "RECUPERACAO",
+      contaBancariaId: rec.contaBancariaId ?? c.contaBancariaId ?? null, origem: posterior ? RECUPERACAO_POSTERIOR : "RECUPERACAO",
       observacao: (p.motivo ?? "").trim() || null, usuarioId: p.usuarioId ?? null,
     },
     include: { contaBancaria: { select: { nome: true } } },
@@ -137,6 +149,7 @@ async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpres
       detalhe: [
         `Recuperação de perda: recebidos ${formatarMoeda(pago)} em ${formatarData(rec.data)}`,
         `${formatarMoeda(resto)} continuam como perda`,
+        posterior ? textoPosterior(c.perdaEm!) : null,
         (p.motivo ?? "").trim() || null,
       ].filter(Boolean).join(" · "),
     },
@@ -166,12 +179,16 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
   const agora = new Date();
   let valor: number;
   let dataRecebida: Date;
+  // A recuperação de uma perda de mês fechado: estornada, o valor volta a constar como perda, e não a receber
+  let voltaPerda = false;
 
   if (p.recebimentoId) {
     const r = await tx.contaReceberRecebimento.findFirst({ where: { id: p.recebimentoId, contaReceberId: c.id, empresaId: p.empresaId } });
     if (!r) throw new ErroConta(404, "Recebimento não encontrado. Atualize a página.");
     const m = motivoNaoEstornar(c, r);
     if (m) throw new ErroConta(409, m);
+    voltaPerda = r.origem === RECUPERACAO_POSTERIOR;
+    if (!voltaPerda && c.status === "RECEBIDO" && c.perdaEm) throw new ErroConta(409, "Perda recuperada: estorne antes o recebimento da recuperação.");
     await exigirSemConciliacao(tx, {
       empresaId: p.empresaId, usuarioId: p.usuarioId, alvo: { recebimentos: [r.id] }, acao: "estornar",
       desfazer: p.desfazerConciliacao, oferecerDesfazer: p.ofereceDesfazer,
@@ -202,11 +219,12 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
   const recebidoDepois = p.recebimentoId ? reais(Math.max(0, Number(c.valorRecebido) - valor)) : 0;
   // A fatura e a medição da obra pagas por esta cobrança (direto, pela parcela ou pela renegociação) voltam ao passo anterior
   const medicaoReaberta = await reabrirOrigem(tx, c, { usuarioId: p.usuarioId, motivo, valor, numero: c.numero });
-  // Depois da fatura: a situação da conta sai do passo dela
-  const status = c.status === "RECEBIDO" ? await situacaoDaContaReaberta(tx, c) : c.status;
+  const reabre = c.status === "RECEBIDO";
+  // Depois da fatura: a situação da conta sai do passo dela. A recuperação de perda de mês fechado volta a constar como perda
+  const status = voltaPerda ? "PERDA" as const : reabre ? await situacaoDaContaReaberta(tx, c) : c.status;
   await tx.contaReceber.update({
     where: { id: c.id },
-    data: { valorRecebido: recebidoDepois, ...(c.status === "RECEBIDO" && { status, dataRecebimento: null }) },
+    data: { valorRecebido: recebidoDepois, status, ...(reabre && { dataRecebimento: null }), ...(voltaPerda && { valorPerda: reais(Number(c.valorPerda ?? 0) + valor) }) },
   });
   const saldo = saldoDaConta({ valor: c.valor, valorRecebido: recebidoDepois, status });
 
@@ -215,7 +233,7 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "ESTORNADA", usuarioId: p.usuarioId ?? null,
       detalhe: [
         `Estorno de ${formatarMoeda(valor)} (recebido em ${formatarData(dataRecebida)})`,
-        `volta a faltar ${formatarMoeda(saldo)}`,
+        voltaPerda ? `${formatarMoeda(valor)} voltam a constar como perda` : `volta a faltar ${formatarMoeda(saldo)}`,
         medicaoReaberta ? "a fatura/medição deixou de estar paga" : null,
         motivo,
       ].filter(Boolean).join(" · ") + (p.lote ? " (ação em lote)" : ""),

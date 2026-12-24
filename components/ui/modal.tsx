@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
-import { CLASSE_JANELA, tamanhoDaJanela, type TamanhoJanela, type TamanhoModalAntigo } from "@/lib/ui/janela";
+import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, CLASSE_JANELA, tamanhoDaJanela, type TamanhoJanela, type TamanhoModalAntigo } from "@/lib/ui/janela";
 import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 interface ModalProps {
@@ -26,10 +26,9 @@ interface ModalProps {
    */
   folha?: boolean;
   /**
-   * Ocupa a tela inteira, com o conteúdo numa coluna no meio (as configurações que o Conta Azul abre em página própria).
-   * "larga": o conteúdo na largura das páginas (o cadastro em passos, que ocupa a largura toda)
+   * Ocupa a tela inteira, com o conteúdo na largura das páginas (as configurações que o Conta Azul abre em página própria)
    */
-  telaCheia?: boolean | "larga";
+  telaCheia?: boolean;
 }
 
 /**
@@ -133,13 +132,13 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
         !telaCheia && CLASSE_JANELA[tamanhoDaJanela(tamanho)], // largura-propria: diálogo: o tamanho da janela (lib/ui/janela.ts)
       )}>
         {/* O título e o X, com a linha embaixo: fora da rolagem */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-surface-border shrink-0 bg-white" data-cabecalho-janela>
+        <div className={cn("flex items-center justify-between gap-3 px-5 py-4 border-b border-surface-border shrink-0 bg-white", telaCheia && BORDAS_TELA_CHEIA)} data-cabecalho-janela>
           {/* Em tela cheia, o título do tamanho dos outros formulários (components/ui/tela-cheia) */}
           <h3 className={cn("font-display font-semibold text-ink", telaCheia ? "text-lg sm:text-[22px]" : "text-base")}>{titulo}</h3>
           <button type="button" onClick={fechar} aria-label="Fechar" className="p-1 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page relative before:absolute before:-inset-2 before:content-['']"><X className="w-5 h-5" /></button>
         </div>
         {/* Só o meio rola (sem levar a página junto). scroll-pb: o campo levado à vista fica acima do rodapé preso */}
-        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className={cn("mx-auto w-full", telaCheia !== "larga" && "max-w-5xl")} /* largura-propria: diálogo: o conteúdo da janela em tela cheia */>{children}</div> : children}</div>
+        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className={CLASSE_CORPO_TELA_CHEIA}>{children}</div> : children}</div>
       </div>
     </div>
   );
