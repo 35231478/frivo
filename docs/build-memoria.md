@@ -27,7 +27,8 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
-   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) segue com 6144 MB: o tsc sozinho cabe.
+   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) usa **12288 MB** desde 24/12: a master já pedia 10,5 GB, com o
+     teto em 10240 MB.
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
      ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
