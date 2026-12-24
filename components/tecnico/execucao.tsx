@@ -35,6 +35,10 @@ import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
+/** 23/12, primeiro dia: a câmera, a conferência e os leitores antes de o técnico precisar deles sem sinal (sob-demanda.tsx) */
+export const adiantarDaOs = () => Promise.all([
+  import("@/components/tecnico/camera-rapida"), import("@/components/tecnico/conferencia-rapida"), import("@/components/tecnico/leitor-etiqueta"), import("@/components/os/scanner-qr"),
+]).then(() => true);
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
