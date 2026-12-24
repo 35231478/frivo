@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
     const grupo = !v.dataAgendada ? 1 : v.dataAgendada < inicioHoje ? 0 : 2;
     return [{
       id: v.id, osId: os.id, os: rotuloDaOs(os.numero), cliente: os.cliente?.nomeFantasia || os.cliente?.nome || "Sem cliente", local: os.unidade?.nome ?? null, telefone: os.cliente?.telefone || null,
-      servico: v.tipoOs?.nome ?? v.titulo, urgente: os.prioridade === "URGENTE", quando: v.dataAgendada?.toISOString() ?? null, atrasada: grupo === 0, km: q.km, texto: q.texto.replace(/^Livre(, )?/, ""), grupo,
+      servico: v.tipoOs?.nome ?? v.titulo, urgente: os.prioridade === "URGENTE", quando: v.dataAgendada?.toISOString() ?? null, atrasada: grupo === 0, km: q.km, texto: q.texto.replace(/^Livre( depois da visita em andamento)?(, )?/, ""), grupo,
     }];
   }).sort((a, b) => Number(b.urgente) - Number(a.urgente) || a.grupo - b.grupo || (a.km ?? Infinity) - (b.km ?? Infinity));
   return NextResponse.json({ vaga: { dia: vaga.dia, hora: vaga.hora, tecnico: vaga.tecnico }, total: opcoes.length, opcoes: opcoes.slice(0, MOSTRAR) }, { headers: { "Cache-Control": "private, no-store" } });
