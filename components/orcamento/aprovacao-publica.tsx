@@ -3,9 +3,9 @@
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, Loader2, PenLine } from "lucide-react";
-import { useRespostaRegistrada } from "@/components/orcamento/use-resposta-registrada";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
@@ -27,7 +27,7 @@ function mascararCpf(v: string): string {
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  */
 export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: string; onRecusar?: () => void; onPedirAjuste?: () => void }) {
-  const { atualizando, mostrar } = useRespostaRegistrada();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   // Na internet lenta o documento aparece uns 5 s antes de a página responder: até lá os botões ficam desligados, com o
   // sinal de carregando (o toque se perdia calado)
   const pronta = useSyncExternalStore(semAviso, () => true, () => false);
@@ -62,11 +62,11 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (foiRespondido(err)) mostrar(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(err)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
-      mostrar();
+      mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {
@@ -77,7 +77,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
   if (!aberto) {
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card" data-resposta-publica>
-        <h3 className="font-display text-ink text-xl font-bold mb-2">Responder esta proposta</h3>
+        <h2 className="font-display text-ink text-xl font-bold mb-2">Responder esta proposta</h2>
         <p className="text-ink-muted text-sm mb-4">
           {onPedirAjuste ? TEXTO_TRES_CAMINHOS : "Para aprovar, assine abaixo. Para recusar, informe o motivo."}
         </p>
@@ -122,10 +122,10 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
   return (
     <div className="bg-white border border-acento/40 rounded-card p-6 space-y-4 shadow-card">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-success-600" />
           Confirmar aprovação
-        </h3>
+        </h2>
         <button
           type="button"
           onClick={() => setAberto(false)}
@@ -150,7 +150,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
             onChange={(e) => setNome(e.target.value)}
             placeholder="Como no documento de identidade"
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all"
-            disabled={enviando}
+            disabled={enviando || atualizando}
           />
         </div>
         <div>
@@ -161,12 +161,12 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
             placeholder="000.000.000-00"
             inputMode="numeric"
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all"
-            disabled={enviando}
+            disabled={enviando || atualizando}
           />
         </div>
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-sm font-semibold text-ink">Assinatura</label>
+            <span className="text-sm font-semibold text-ink">Assinatura</span>
             <button
               type="button"
               onClick={limparAssinatura}
@@ -182,6 +182,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
               penColor={neutro.texto}
               canvasProps={{
                 className: "w-full h-40 bg-white",
+                "aria-label": "Quadro da assinatura",
               }}
             />
           </div>

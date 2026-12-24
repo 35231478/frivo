@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
@@ -82,7 +83,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
       <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
           {jaAprovada && (
-            <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
+            <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <p className="font-bold" data-banner-aprovada>{doc} aprovada.</p>
@@ -90,7 +91,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
                   Aprovada por {medicao.assinadoPor} em {formatarData(medicao.dataAprovacao, "dd/MM/yyyy 'às' HH:mm")}.
                 </p>
               </div>
-            </div>
+            </ResultadoDaResposta>
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">

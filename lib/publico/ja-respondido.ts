@@ -4,6 +4,8 @@
  * vez de "não está disponível" com o formulário aberto. Só constantes e a leitura: usado no servidor e na tela.
  */
 export const MSG_SEM_CONEXAO = "Sem conexão. Confira a internet e toque de novo para enviar.";
+/** Os planos mudaram com a página aberta: a tela já traz a lista nova */
+export const MSG_PLANOS_ATUALIZADOS = "Os planos mudaram e a lista desta página foi atualizada. Confira e assine de novo.";
 
 /** O orçamento já respondido: o que aconteceu com ele, na frase para o cliente. null = ainda sem resposta */
 export function fraseDoOrcamentoRespondido(status: string): string | null {

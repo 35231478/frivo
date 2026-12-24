@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
@@ -86,7 +87,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
             </dl>
             {/* Jornada 20/12: "O que foi pedido" saiu daqui: o mesmo texto vem logo abaixo, em "Descrição do serviço" */}
             {confirmado ? (
-              <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
+              <ResultadoDaResposta className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />
                 {/* DOC-22: quem, quando, IP, ressalva e estrelas já estão em "Aceite do cliente", no documento abaixo */}
                 <div>
@@ -95,7 +96,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
                   </p>
                   {comRessalva && <p className="text-xs text-ink-muted" data-aceite-ressalva-registrada>{empresaNome} foi avisada.</p>}
                 </div>
-              </div>
+              </ResultadoDaResposta>
             ) : disponivel ? (
               <a href="#confirmar" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:underline" data-ir-confirmar>
                 Leia o relatório abaixo e confirme no fim da página <ChevronDown className="w-4 h-4" aria-hidden />

@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
@@ -23,7 +23,7 @@ function mascararCpf(v: string): string {
  */
 export function AprovacaoMedicao({ token, documento = "medicao" }: { token: string; documento?: "medicao" | "fatura" }) {
   const nomeDoc = documento === "fatura" ? "fatura" : "medição";
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
@@ -31,7 +31,8 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
   // PC2-03: no portal, a aprovação confirma na própria tela (antes o quadro sumia sem aviso). A página pública segue
   // com o refresh, que mostra a medição aprovada pelo servidor
   const [aprovada, setAprovada] = useState(false);
@@ -52,12 +53,12 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (foiRespondido(err)) { if (documento === "fatura") setAprovada(true); else router.refresh(); } // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(err)) { if (documento === "fatura") setAprovada(true); else mostrarResultado(); } // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação.");
         return;
       }
       if (documento === "fatura") setAprovada(true);
-      else router.refresh();
+      else mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { carregarDocumentoAditivo } from "@/lib/projetos/aditivo-server";
 import { textoTipos, tokenAditivoValido } from "@/lib/projetos/aditivo";
@@ -56,14 +57,14 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
           {a.aprovacao && (
-            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovado>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovado>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Aprovado por {a.aprovacao.nome} em {formatarData(a.aprovacao.em, "dd/MM/yyyy 'às' HH:mm")}.
-            </p>
+            </ResultadoDaResposta>
           )}
           {a.recusaMotivo && (
-            <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-recusado>
+            <ResultadoDaResposta className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-recusado>
               <AlertTriangle className="w-5 h-5 shrink-0 text-atencao" aria-hidden /> Recusado: {a.recusaMotivo}
-            </p>
+            </ResultadoDaResposta>
           )}
           {a.situacao === "RASCUNHO" && (
             <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>
