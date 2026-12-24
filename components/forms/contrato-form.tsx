@@ -62,7 +62,7 @@ import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, repeticaoDoP
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } from "@/lib/orcamentos/recorrencia";
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
 import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
@@ -179,8 +179,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const versaoAberta = useRef(versao);
   // Gravou: a tela só troca quando a página do contrato chega. Até lá o Salvar fica travado (o número é automático: outro
   // clique criava um segundo contrato)
-  const jaSalvou = useRef(false);
-  const [saindo, setSaindo] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
@@ -554,7 +553,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   }
 
   async function onSubmit(data: ContratoInput, escolhido?: AplicarValor) {
-    if (jaSalvou.current) return;
+    if (!comecar()) return;
+    try { await gravar(data, escolhido); } finally { terminar(); }
+  }
+  async function gravar(data: ContratoInput, escolhido?: AplicarValor) {
     erros.limparTudo(); setErroPrazos("");
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
@@ -624,11 +626,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         setPerguntaValor(null);
         return;
       }
-      jaSalvou.current = true; setSaindo(true);
+      // Trava o Salvar até a tela sair; e sem isto, "Sair sem salvar?" perguntava depois de salvar (FX-17)
+      vaiSair();
       const saved = await res.json().catch(() => ({}));
       if (saved?.versao) versaoAberta.current = saved.versao;
-      // FX-17: o botão Salvar não é o envio do formulário; sem isto, "Sair sem salvar?" perguntava depois de salvar
-      marcarFormularioSalvo();
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também)
       const id = isEditing ? initialData!.id : saved?.id;
       setPerguntaValor(null);
@@ -1342,7 +1343,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           <RodapeTelaCheia>
             <div className="flex items-center justify-between gap-3" data-botoes-contrato="rodape">
               <SairDaTela aoSairFora={() => router.push(isEditing ? `/contratos/${initialData!.id}` : "/contratos")} />
-              <Button type="submit" form={idForm} loading={isSubmitting || saindo} data-salvar-contrato>Salvar</Button>
+              <Button type="submit" form={idForm} loading={isSubmitting || salvando} data-salvar-contrato>Salvar</Button>
             </div>
           </RodapeTelaCheia>
         </form>
