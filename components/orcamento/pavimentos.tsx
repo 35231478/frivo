@@ -221,6 +221,19 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   );
 }
 
+/** Troca o grupo de uma linha (só com pavimento) */
+export function GrupoDaLinha({ id }: { id: string }) {
+  const p = useContext(Ctx);
+  if (!p?.ativo) return null;
+  const atual = p.grupoDe(id);
+  return (
+    <label className="inline-flex max-w-full items-center gap-1 rounded px-1 text-[11px] text-ink-subtle transition-opacity sm:opacity-0 sm:group-focus-within/linha:opacity-100 sm:group-hover/linha:opacity-100" data-grupo-da-linha>
+      <FolderInput className="h-3 w-3 shrink-0" aria-hidden />
+      <EscolhaDoGrupo p={p} valor={atual} onMudar={(d) => p.mover(id, d)} rotulo="Pavimento e ambiente do item" className="h-11 border-transparent bg-transparent text-[11px] sm:h-6" />
+    </label>
+  );
+}
+
 /** Embaixo do título do pavimento: o desconto dele e quanto fica. Só com desconto, ou depois de tocar em "Desconto" */
 function DescontoDoTitulo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   const desconto = f.nivel === "pavimento" && f.pavimento ? p.descontoDe?.(f.pavimento) : null;
@@ -235,19 +248,6 @@ function DescontoDoTitulo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   );
 }
 const TituloComDesconto = (props: { faixa: Faixa; p: Pavimentos }) => <><TituloDoGrupo {...props} /><DescontoDoTitulo {...props} /></>;
-
-/** Troca o grupo de uma linha (só com pavimento) */
-export function GrupoDaLinha({ id }: { id: string }) {
-  const p = useContext(Ctx);
-  if (!p?.ativo) return null;
-  const atual = p.grupoDe(id);
-  return (
-    <label className="inline-flex max-w-full items-center gap-1 rounded px-1 text-[11px] text-ink-subtle transition-opacity sm:opacity-0 sm:group-focus-within/linha:opacity-100 sm:group-hover/linha:opacity-100" data-grupo-da-linha>
-      <FolderInput className="h-3 w-3 shrink-0" aria-hidden />
-      <EscolhaDoGrupo p={p} valor={atual} onMudar={(d) => p.mover(id, d)} rotulo="Pavimento e ambiente do item" className="h-11 border-transparent bg-transparent text-[11px] sm:h-6" />
-    </label>
-  );
-}
 
 function EscolhaDoGrupo({ p, valor, onMudar, rotulo, className }: { p: Pavimentos; valor: Destino; onMudar: (d: Destino) => void; rotulo: string; className?: string }) {
   const atual = p.destinos.find((d) => mesmo(d, valor)) ?? SEM;
