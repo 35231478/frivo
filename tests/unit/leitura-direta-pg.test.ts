@@ -157,8 +157,18 @@ describe.skipIf(!URL_PG)("leitura direta: o mesmo do select do Prisma", () => {
     // Página por página, como a tela
     for (let i = 0; i < depois.visiveis.length; i += 10) await marcarLinhas("e1", depois.visiveis.slice(i, i + 10), depois.filtros, p);
     expect(depois.visiveis).toEqual(todas.visiveis);
-    // O filtro que depende da marca não espera a página
-    for (const sp of [{ categoria: "ld-cat-1" }, { centro: "ld-cc-1" }, { conciliacao: "CONCILIADO" }] as Record<string, string>[]) expect(await ler(sp, true)).toEqual(await ler(sp, false));
+    // A conciliação decide quais linhas aparecem: marca todas. Categoria e centro dependem só do rateio: o resto fica com a página
+    expect(await ler({ conciliacao: "CONCILIADO" }, true)).toEqual(await ler({ conciliacao: "CONCILIADO" }, false));
+    for (const sp of [{ categoria: "ld-cat-1" }, { centro: "ld-cc-1" }] as Record<string, string>[]) {
+      const [tudo, pagina] = [await ler(sp, false), await ler(sp, true)];
+      expect(tudo.visiveis.length).toBeGreaterThan(0);
+      expect([tudo.marcadas, pagina.marcadas]).toEqual([true, false]);
+      expect(pagina.totais).toEqual(tudo.totais);
+      expect(pagina.visiveis.map((l) => [l.id, l.parte ?? l.valor])).toEqual(tudo.visiveis.map((l) => [l.id, l.parte ?? l.valor]));
+      // Marcar a página por cima não soma nem reduz a parte filtrada outra vez
+      await marcarLinhas("e1", pagina.visiveis, pagina.filtros, p);
+      expect(pagina.visiveis).toEqual(tudo.visiveis);
+    }
   });
 
   it("o rateio com os centros, na ordem da tela", async () => {
