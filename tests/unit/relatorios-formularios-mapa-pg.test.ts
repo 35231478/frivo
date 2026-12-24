@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("Relatórios: Formulários, Pontuação e Mapa de calor
     expect((await f.painelFormularios(ctx(), "f.fS")).aberto!.perguntas[0].numeros).toEqual({ media: 1234.5, menor: 1234.5, maior: 1234.5 });
   });
 
-  const FILTROS: Record<string, string>[] = [{}, { periodo: "todos" }, { clienteId: "c1" }, { tecnicoId: "tC" }, { tecnicoId: "tJ" }, { tipoOsId: "prev" }, { tipoOsId: "corr", tecnicoId: "tJ" }, { de: "2026-12-17", ate: "2026-12-20" }, { mes: "2026-11" }];
+  const FILTROS: Record<string, string>[] = [{}, { periodo: "todos" }, { clienteId: "c1" }, { tecnicoId: "tC" }, { tecnicoId: "tJ" }, { tipoOsId: "prev" }, { tipoOsId: "corr", tecnicoId: "tJ" }, { tecnicoId: "tC,tJ", tipoOsId: "prev,corr", periodo: "todos" }, { de: "2026-12-17", ate: "2026-12-20" }, { mes: "2026-11" }];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);
     const p = await f.painelFormularios(c, null);

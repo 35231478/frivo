@@ -92,7 +92,7 @@ describe("Editar a OS: cliente e local", () => {
   });
 
   it("quando não dá: o motivo aparece antes de salvar; voltar ao cliente certo traz o local e o contrato de volta", async () => {
-    respostas["GET /api/ordens/a1/trocar-cliente"].corpo = { motivo: "Esta OS tem visita concluída. Para outro cliente, cancele esta OS e use Duplicar.", equipamentos: 0, linkEnviado: false };
+    respostas["GET /api/ordens/a1/trocar-cliente"].corpo = { motivo: "Esta OS tem visita concluída. Para outro cliente, cancele esta OS e use Clonar OS.", equipamentos: 0, linkEnviado: false };
     await montar();
     await escolherCliente("Clínica Certa");
     expect(txt($("[data-troca-recusada]"))).toContain("Esta OS tem visita concluída.");

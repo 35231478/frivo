@@ -185,6 +185,15 @@ export function repartir(total: number, pesos: readonly number[]): number[] {
   return base;
 }
 
+/**
+ * A quantidade de um item na fatura cobrada em mais de uma conta (vários contratos juntos): cada conta leva a parte
+ * dela, pelo valor, e a soma das contas é a quantidade da fatura, sem sobra de centésimo.
+ */
+export function quantidadeDaConta(quantidade: number, contas: readonly { id: string; valor: number }[], contaId: string): number {
+  const k = contas.findIndex((c) => c.id === contaId);
+  return k < 0 ? quantidade : repartir(cent(quantidade), contas.map((c) => cent(c.valor)))[k] / 100;
+}
+
 /** Os itens de uma venda com a parte do valor e da situação de cada um (a soma é a venda) */
 export function itensDaVenda(v: Venda, itens: readonly ItemBruto[]): ItemVendido[] {
   if (!itens.length) return [];

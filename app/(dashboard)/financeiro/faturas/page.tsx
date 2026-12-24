@@ -9,7 +9,6 @@ import {
 } from "@/lib/utils";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CalendarCheck, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
@@ -25,6 +24,7 @@ import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
+import { TopoFaturas } from "@/components/financeiro/topo-faturas";
 import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
@@ -100,16 +100,7 @@ export default async function MedicoesPage({
         <div className="flex items-center gap-3">
           <h1 className="page-title">Faturas</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 relative">
-          {/* Faturar o mês (PR3): o caminho do mês é a tela A faturar (o "Gerar medições do mês" saiu nos ajustes) */}
-          <Link href="/financeiro/faturar" className="btn-secondary" data-faturar-mes><CalendarCheck className="w-4 h-4" aria-hidden /> Faturar o mês</Link>
-          <Link
-            href="/financeiro/faturas/nova"
-            className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
-          >
-            <Plus className="w-4 h-4" /> Nova fatura
-          </Link>
-        </div>
+        <TopoFaturas />
       </div>
 
       <PainelDaLista>

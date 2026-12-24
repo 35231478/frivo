@@ -79,6 +79,8 @@ export default async function OrcamentosPage({
   const massa = temAcaoMassa(session.user.permissoes, session.user.role, "orcamentos");
   // "Novo orçamento" só para quem pode criar — a mesma regra do POST /api/orcamentos
   const podeCriar = pode(session.user.permissoes, "orcamentos", "criar", session.user.role);
+  // A venda já nasce aprovada: Nova venda pede também Orçamentos › Aprovar (a mesma regra do formulário e do menu Novo)
+  const podeVender = podeCriar && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
@@ -103,7 +105,7 @@ export default async function OrcamentosPage({
 
   // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session.user.permissoes, "ordens", "visualizar", session.user.role);
-  const topo = { podeCriar, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
+  const topo = { podeCriar, podeVender, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
   if (verVistorias && sp.vistorias === FILTRO_VISTORIAS) {
     const [quantas, v] = await Promise.all([
       contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)),
@@ -181,7 +183,7 @@ export default async function OrcamentosPage({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
   });
 
-  const novoNoVazio = sp.negociacao === "VENDA"
+  const novoNoVazio = sp.negociacao === "VENDA" && podeVender
     ? <AcaoVazio rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" />
     : <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />;
 

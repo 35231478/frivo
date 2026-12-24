@@ -198,6 +198,10 @@ describe("o contrato novo pela sugestão", () => {
     expect($("[data-local-pendente]")).toBeNull();
     expect($<HTMLTextAreaElement>("[data-descricao-servicos]")!.value).toBe("Manutenção dos equipamentos da obra OBR-7");
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
+    // O contrato ativo não se salva sem item com valor
+    await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Linha em branco")) ?? null);
+    await digitar(document.querySelector("[data-itens-contrato] [aria-label='Descrição do item']") as HTMLInputElement, "Visita mensal");
+    await digitar(document.querySelector("[data-itens-contrato] [data-campo='unitario']") as HTMLInputElement, "100");
     await clicar(botao("Salvar"));
     const post = pedidos.find((p) => p.metodo === "POST" && p.url === "/api/contratos")!;
     expect(post.corpo).toMatchObject({ clienteId: "c1", unidadeIds: ["u1"], descricaoServicos: "Manutenção dos equipamentos da obra OBR-7", tipo: "MANUTENCAO_PREVENTIVA" });

@@ -115,11 +115,46 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     expect(await carregar({ ...u, id: "outra-pessoa" })).not.toBeNull();
   });
 
+  it("entra no Início enquanto houver passo por fazer, mesmo depois da primeira OS; a OS concluída leva à cobrança dela", async () => {
+    const { rotaInicialDoUsuario } = await import("@/lib/inicio/servidor");
+    await corte(DEPOIS);
+    const cliente = await prisma.cliente.create({ data: { empresaId, nome: "Dona Marta" } });
+    const os = await prisma.ordemServico.create({ data: { empresaId, numero: "OS-1", clienteId: cliente.id, criadoPorId: u.id, descricao: "Split pingando" } });
+    expect(await rotaInicialDoUsuario(u)).toBe("/dashboard"); // antes: a Agenda, com o cartão pela metade
+    const passo = async (id: string) => (await carregar(u)).passos.find((p: any) => p.id === id);
+    expect((await passo("empresa")).falta).toBe("Falta: endereço, cidade");
+    expect((await passo("receber")).botao).toBe("Contas a receber");
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CONCLUIDA", dataConclusao: new Date() } });
+    expect(await passo("receber")).toMatchObject({ botao: "Cobrar a OS", href: `/ordens/${os.id}?aba=cobranca` });
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { emGarantia: true } });
+    expect((await passo("receber")).botao).toBe("Contas a receber");
+    await prisma.preferenciaUsuario.create({ data: { usuarioId: u.id, chave: "primeirosPassos", valor: { fechado: true } } });
+    expect(await rotaInicialDoUsuario(u)).toBe("/calendario");
+    await corte(ANTES);
+    expect(await rotaInicialDoUsuario(u)).toBe("/calendario");
+  });
+
   it("a ficha de quem está logado: pelo e-mail, ou pelo nome quando ela ainda está sem e-mail", async () => {
     expect(await fichaDoLogin(empresaId, u)).toBeNull();
     const t = await prisma.tecnico.create({ data: { empresaId, nome: "rafael lima", cpf: "52998224725", telefone: "62999990001", especialidades: [] } });
     expect(await fichaDoLogin(empresaId, u)).toEqual({ id: t.id });
     await prisma.tecnico.update({ where: { id: t.id }, data: { email: "outro@brisa.exemplo" } });
     expect(await fichaDoLogin(empresaId, u)).toBeNull();
+  });
+
+  it("técnico novo no cadastro curto nasce com todos os tipos de OS; na empresa que já existia, com nenhum", async () => {
+    const rota = await import("@/app/api/tecnicos/route");
+    const criar = async (cpf: string, extra = {}) => {
+      const r = await rota.POST(new NextRequest("http://localhost/api/tecnicos", { method: "POST", body: JSON.stringify({ nome: "Marcos Silva", cpf, telefone: "62988880001", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", ...extra }) }));
+      expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+      return (await prisma.tecnico.findUnique({ where: { id: (await r.json()).id }, include: { competencias: true } })).competencias.length;
+    };
+    const tipos = await prisma.tipoOs.count({ where: { empresaId, ativo: true } });
+    expect(tipos).toBeGreaterThan(0);
+    await corte(DEPOIS);
+    expect(await criar("52998224725")).toBe(tipos);
+    expect(await criar("11144477735", { competenciaIds: [] })).toBe(0); // desmarcou na ficha: vale a escolha
+    await corte(ANTES);
+    expect(await criar("39053344705")).toBe(0);
   });
 });
