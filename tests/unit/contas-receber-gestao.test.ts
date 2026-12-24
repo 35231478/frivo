@@ -100,6 +100,10 @@ describe("travas de valor e vencimento", () => {
     expect(travasDaConta({ ...aberta, notas: [{ status: "CONCLUIDO" }] })).toEqual({ valor: "Valor da nota fiscal emitida.", vencimento: null });
     expect(travasDaConta({ ...aberta, notas: [{ status: "REJEITADO" }] })).toEqual({ valor: null, vencimento: null });
   });
+  it("cobrança de fatura: o valor vem da fatura, o vencimento muda; a prevista do contrato ainda muda", () => {
+    expect(travasDaConta({ status: "PREVISTO", medicaoId: "m" })).toEqual({ valor: "O valor vem da fatura. Para mudar, cancele a fatura e gere outra.", vencimento: null });
+    expect(travasDaConta({ status: "PREVISTO", contratoId: "ct" })).toEqual({ valor: null, vencimento: null });
+  });
 });
 
 describe("evento 'Editada': só o que mudou", () => {
