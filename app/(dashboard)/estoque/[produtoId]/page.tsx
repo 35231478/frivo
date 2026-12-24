@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, FileText, Package, Tag } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { podeGravarProdutos, podeVerProdutos } from "@/lib/estoque/produtos-acesso";
 import { pode } from "@/lib/permissoes";
 import { cn, formatarData } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
@@ -111,10 +112,10 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               produtoId={p.id} unidade={p.unidade} custo={custos.get(p.id) ?? null}
               preco={extra?.valorPadrao == null ? null : Number(extra.valorPadrao)}
               margemVenda={extra?.margemVenda == null ? null : Number(extra.margemVenda)}
-              podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
+              podeEditar={podeGravarProdutos(u.permissoes, u.role)}
             />
             {/* A mesma permissão da ficha do produto; remonta quando o preço muda, para já trazer a mudança */}
-            {pode(u.permissoes, "configuracoes", "visualizar", u.role) && (
+            {podeVerProdutos(u.permissoes, u.role) && (
               <details className="mt-3 border-t border-surface-border pt-3">
                 <summary className="cursor-pointer text-sm font-medium text-primary-700">Histórico de preço</summary>
                 <HistoricoPreco key={String(extra?.valorPadrao)} entidade="produtos" id={p.id} semTitulo />

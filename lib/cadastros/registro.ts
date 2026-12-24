@@ -1,4 +1,5 @@
 import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
+import { PERMISSOES_GRAVAR_PRODUTOS } from "@/lib/estoque/produtos-acesso";
 import "@/lib/forms/zod-ptbr";
 import { MAX_CONVERSOES } from "@/lib/produtos/conversao-compra";
 import { CODIGOS_TIPO_ITEM, TIPOS_ITEM } from "@/lib/produtos/tipo-item";
@@ -521,6 +522,10 @@ const SO_MODELOS: Requisito = [["documentos", "gerenciar"]];
 const PERMISSOES_CONFIG: Record<AcaoCadastro, Requisito> = {
   listar: null, criar: SO_GESTOR, editar: SO_GESTOR, inativar: SO_GESTOR, reativar: SO_GESTOR,
 };
+/** Produtos e o que os organiza: ler, todo login (os seletores usam); gravar, lib/estoque/produtos-acesso */
+const PERMISSOES_PRODUTOS: Record<AcaoCadastro, Requisito> = {
+  listar: null, criar: PERMISSOES_GRAVAR_PRODUTOS, editar: PERMISSOES_GRAVAR_PRODUTOS, inativar: PERMISSOES_GRAVAR_PRODUTOS, reativar: PERMISSOES_GRAVAR_PRODUTOS,
+};
 /** NF-e de produto: naturezas e regras fiscais. Ler: qualquer usuário logado (a emissão escolhe); gravar: Financeiro › Fiscal */
 const SO_FISCAL: Requisito = [["financeiro", "fiscal"]];
 const PERMISSOES_FISCAL: Record<AcaoCadastro, Requisito> = {
@@ -638,7 +643,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
     clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "descricao", "variacaoAtributos", "fotos"], criarOutro: true, padraoContaAzul: true,
     editarNaLista: { nome: "nome", codigo: "sku", valorPadrao: "valorPadrao" }, agrupar: { campo: "produtoPaiId", pai: "produtoPai", contagem: "variacoes" },
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "sku", "gtin", "descricao", "codigoOrigem", "fabricante"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda", "custoMedio"],
@@ -1082,7 +1087,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1101,7 +1106,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "unidades-medida": {
     entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
     busca: ["nome", "sigla"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
@@ -1137,7 +1142,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],

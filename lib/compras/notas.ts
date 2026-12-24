@@ -400,7 +400,7 @@ export interface Poderes {
   podeFinanceiro?: boolean;
 }
 const SEM_PRECO = "Definir o preço de venda precisa de Configurações › gerenciar (o mesmo do cadastro de produtos).";
-const SEM_FINANCEIRO = "Categoria, centro de custo, forma de pagamento e parcelas geram a conta a pagar: precisa de Financeiro › fluxo de caixa.";
+const SEM_FINANCEIRO = "Categoria, centro de custo, forma de pagamento e parcelas geram a conta a pagar: precisa de Compras › Lançar notas de compra.";
 
 /** Preço da linha → o que fica no item (por margem, o preço sai do custo DESTA nota, já convertido). */
 function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decimal | number; descricaoFornecedor: string }, custoNaNota: number, fator: number) {

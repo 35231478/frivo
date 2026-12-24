@@ -125,6 +125,8 @@ export interface CadastroPadraoProps {
   chamar?: { singular: string; plural: string };
   /** Outros jeitos de criar, na setinha do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
   outrosNovos?: { id: string; rotulo: string; icone: AcaoLista["icone"]; valores: Record<string, string> }[];
+  /** Mais itens na setinha do Novo, com a própria janela (ex.: Adicionar perfil pronto) */
+  opcoesDoNovo?: (recarregar: () => void) => AcaoLista[];
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
   valoresDoNovo?: (origem: Item) => Record<string, string>;
   /** Seção ou campo que não vale para o que está sendo preenchido (ex.: Estoque, num kit) */
@@ -214,7 +216,7 @@ const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", tod
 /** Cadastros do financeiro e do comercial sem o desenho próprio do Conta Azul: a escolha das colunas também fica no cabeçalho */
 const DO_FINANCEIRO = new Set<string>(["fornecedores", "tabelas-preco", "categorias-produto", "naturezas-operacao", "regras-fiscais", "series-nfe"]);
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, opcoesDoNovo, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const base = CADASTROS[entidade];
   const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
@@ -600,7 +602,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               filtroFixo && outrosNovos?.length
                 ? outrosNovos.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)
                 : <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }}
-                    opcoes={outrosNovos?.map((o) => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } }))} />
+                    opcoes={[...(outrosNovos ?? []).map((o): AcaoLista => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } })), ...(opcoesDoNovo?.(() => void carregar()) ?? [])]} />
             )}
             // Nos centros de custo a situação fica nos três blocos colados na tabela
             abas={!padraoCa && abasDoAlto}

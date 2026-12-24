@@ -1,5 +1,5 @@
 /**
- * O que uma EMPRESA NOVA ganha ao nascer: os 6 perfis de acesso padrão e os 6 tipos de OS de
+ * O que uma EMPRESA NOVA ganha ao nascer: os 8 perfis de acesso padrão e os 6 tipos de OS de
  * climatização. Regra pura (sem banco): a gravação está em lib/empresa/criar-empresa.ts.
  *
  * Perfis (decisão de produto, leva "Pronto pra janeiro 2"): a partir dos presets do código
@@ -10,6 +10,8 @@
  *  - Técnico       = preset TECNICO (o "Acesso ao app" do colaborador procura o perfil deste tipo);
  *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa);
  *  - Administrativo = preset ADMINISTRATIVO (ficha da OS, parte 5b: quem confere e fatura a OS concluída; mais Conversas).
+ *  - Atendimento e Almoxarife = perfis PERSONALIZADO com os presets abaixo (decisão do Edione, 24/12). Quem já existe
+ *    adiciona em Perfis de acesso › Adicionar perfil pronto; nenhum perfil gravado muda.
  * O Auxiliar deixou de nascer com a empresa (continua existindo como tipo e preset).
  *
  * Tipos de OS: só PMOC e Manutenção Preventiva exigem equipamento para concluir; os demais concluem
@@ -32,6 +34,30 @@ export const PRESET_VENDAS: Permissoes = montarPermissoes({
   // COM-1.1: vê as OS (as dele, pelo escopo) — sem "Visualizar" o vendedor não abria nem as próprias
   ordens: ["visualizar", "verSoProprios"],
   contratos: ["visualizar"],
+});
+
+/**
+ * Atendimento: recebe o cliente, abre e agenda a OS, conversa (colaborador e WhatsApp) e consulta o mapa. Sem financeiro,
+ * sem orçamento (nem custo e margem), sem concluir nem excluir OS e sem gerenciar a equipe.
+ */
+export const PRESET_ATENDIMENTO: Permissoes = montarPermissoes({
+  dashboard: ["visualizar"],
+  clientes: ["visualizar", "criar", "editar"],
+  ordens: ["visualizar", "criar", "editar"],
+  calendario: ["visualizar"],
+  conversas: ["visualizar", "enviar"],
+  atendimento: ["atender"],
+  equipes: ["verMapa"],
+});
+
+/**
+ * Almoxarife: produtos, estoque, compras e pedidos com nota. Lança a nota (que gera a conta a pagar) sem abrir o resto do
+ * financeiro. Conta o estoque, mas não aprova a contagem: quem confere é outra pessoa.
+ */
+export const PRESET_ALMOXARIFE: Permissoes = montarPermissoes({
+  dashboard: ["visualizar"],
+  estoque: ["visualizar", "gerenciar", "separar", "contar", "cadastrarProdutos"],
+  compras: ["visualizar", "gerenciar", "lancarNotas"],
 });
 
 /** Ficha da OS, parte 5b: a descrição do perfil pronto (a mesma do SQL que o cria nas empresas que já existem) */
@@ -66,6 +92,8 @@ export function perfisPadrao(): PerfilPadrao[] {
     { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, agenda e veículos (app do colaborador)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
     { nome: "Vendas", tipo: "PERSONALIZADO", descricao: "Clientes, orçamentos e leads (sem aprovar e sem ver custo)", cor: CORES_PERFIL.PERSONALIZADO, permissoes: copia(PRESET_VENDAS) },
     { nome: "Administrativo", tipo: "ADMINISTRATIVO", descricao: DESCRICAO_ADMINISTRATIVO, cor: CORES_PERFIL.ADMINISTRATIVO, permissoes: comConversas(PRESETS.ADMINISTRATIVO) },
+    { nome: "Atendimento", tipo: "PERSONALIZADO", descricao: "Clientes, OS, agenda, conversas e mapa (sem financeiro e sem ver custo)", cor: corDado.azul, permissoes: copia(PRESET_ATENDIMENTO) },
+    { nome: "Almoxarife", tipo: "PERSONALIZADO", descricao: "Produtos, estoque, compras e notas de compra (sem o resto do financeiro)", cor: corDado.marinho, permissoes: copia(PRESET_ALMOXARIFE) },
   ];
 }
 

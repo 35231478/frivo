@@ -101,7 +101,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   pedidos: { id: string; numero: string }[];
   /** Pedidos que combinam com a NF e por quê; `automaticoId` = o idêntico, que vincula sozinho ao lançar */
   sugestoes?: SugestaoPedidoTela[]; automaticoId?: string | null;
-  /** Financeiro › fluxo de caixa: lança e mexe no financeiro */
+  /** Fluxo de caixa ou Compras › Lançar notas de compra: lança e mexe no financeiro */
   podeLancar: boolean; motivoSemLancar?: string | null; cancelada?: boolean;
   financeiro: FinanceiroNota;
   /** Configurações › gerenciar (cadastro de produtos): define o preço de venda na linha */

@@ -31,13 +31,15 @@ function psql(args: string[], schema = SCHEMA) {
 const sql = (q: string, schema = SCHEMA) => psql(["-c", q], schema);
 const valoresDoEnum = (schema = SCHEMA) => sql(`SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'TipoPerfilAcesso' AND n.nspname = '${schema}'`, schema);
 
-/** A garantia de cortesia, o fechar mês (23/12) e o aprovar despesas de campo (24/12) nascem desligados: no perfil gravado pelo SQL, de antes dela, a ausência vale desligada */
+/** A garantia de cortesia, o fechar mês (23/12) o aprovar despesas de campo, o ver o mapa, o cadastrar produtos e o lançar notas (24/12) nascem desligados: no perfil gravado pelo SQL, de antes dela, a ausência vale desligada */
 function semGarantia() {
   const { garantiaCortesia, ...ordens } = administrativo().permissoes.ordens as Record<string, boolean>;
   const { fecharMes, ...financeiro } = administrativo().permissoes.financeiro as Record<string, boolean>;
-  const { aprovarDespesas, ...equipes } = administrativo().permissoes.equipes as Record<string, boolean>;
-  expect([garantiaCortesia, fecharMes, aprovarDespesas]).toEqual([false, false, false]);
-  return { ...administrativo().permissoes, ordens, financeiro, equipes };
+  const { aprovarDespesas, verMapa, ...equipes } = administrativo().permissoes.equipes as Record<string, boolean>;
+  const { cadastrarProdutos, ...estoque } = administrativo().permissoes.estoque as Record<string, boolean>;
+  const { lancarNotas, ...compras } = administrativo().permissoes.compras as Record<string, boolean>;
+  expect([garantiaCortesia, fecharMes, aprovarDespesas, verMapa, cadastrarProdutos, lancarNotas]).toEqual(Array(6).fill(false));
+  return { ...administrativo().permissoes, ordens, financeiro, equipes, estoque, compras };
 }
 
 describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () => {

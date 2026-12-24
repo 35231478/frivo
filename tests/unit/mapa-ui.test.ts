@@ -325,8 +325,8 @@ describe("só a gestão acessa o Mapa", () => {
     }
   });
 
-  it("a rota /mapa é do módulo Equipes (o middleware barra quem não o tem) e a página exige 'gerenciar'", () => {
-    expect(moduloDaRota("/mapa")).toBe("equipes");
+  it("a rota /mapa se guarda sozinha: a página e a API pedem Gerenciar ou Ver o mapa", () => {
+    expect(moduloDaRota("/mapa")).toBeNull();
     expect(pode(PRESETS.TECNICO, "equipes", "gerenciar", "TECNICO")).toBe(false);
     expect(pode(PRESETS.SUPERVISOR, "equipes", "gerenciar", "OPERADOR")).toBe(true);
     expect(pode(montarPermissoes({ equipes: ["visualizar"] }), "equipes", "gerenciar", "OPERADOR")).toBe(false);

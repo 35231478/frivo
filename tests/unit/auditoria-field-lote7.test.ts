@@ -30,7 +30,8 @@ describe("lote 7: técnicos mais perto da OS", () => {
     expect(linkTecnicosMaisPerto("abc")).toBe("/mapa?perto=abc");
     const ficha = ler("components/os/ficha/geral-field.tsx");
     expect(ficha).toContain('titulo="Técnicos mais perto"');
-    expect(ficha).toContain('pode("equipes", "gerenciar")');
+    // 24/12: quem gerencia a equipe ou tem só a consulta (lib/operacao/mapa-acesso)
+    expect(ficha).toContain('PERMISSOES_MAPA.some(([m, a]) => pode(m, a))');
     const pagina = ler("app/(dashboard)/mapa/page.tsx");
     expect(pagina).toMatch(/where: \{ id: osId, empresaId \}/);
     expect(ler("components/mapa/mapa-client.tsx")).toContain("ordenarPorDistancia(com, ponto)");

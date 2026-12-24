@@ -70,6 +70,6 @@ describe("nova empresa: o texto conta os perfis que ela ganha", () => {
     const tela = readFileSync("components/admin/empresas-admin.tsx", "utf8");
     expect(tela).not.toMatch(/Nasce com os \d+ perfis/);
     expect(tela).toContain("perfisPadrao().length");
-    expect(perfisPadrao().length).toBe(6);
+    expect(perfisPadrao().length).toBe(8);
   });
 });

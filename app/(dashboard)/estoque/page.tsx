@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { temModulo } from "@/lib/modulos/servidor";
+import { podeVerProdutos } from "@/lib/estoque/produtos-acesso";
 import { pode } from "@/lib/permissoes";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { CADASTROS } from "@/lib/cadastros/registro";
@@ -37,7 +38,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)}
       podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)}
       podeCadastrar={temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role)}
-      hrefCadastro={pode(u.permissoes, "configuracoes", "visualizar", u.role) ? "/estoque/produtos" : null}
+      hrefCadastro={podeVerProdutos(u.permissoes, u.role) ? "/estoque/produtos" : null}
       situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
       usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
       categorias={[...categorias.map((c) => ({ value: c.id, label: c.nome })), ...(categorias.length ? [{ value: SEM_CATEGORIA, label: "Sem categoria" }] : [])]}
