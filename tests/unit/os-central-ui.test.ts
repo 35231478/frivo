@@ -532,6 +532,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect($("[data-atividade='antes'] [data-selo-atividade]")!.getAttribute("data-tom")).toBe("ok");
     expect($("[data-atividade='cancelada'] [data-selo-atividade]")!.getAttribute("data-tom")).toBe("atrasado");
     expect(texto("[data-atividade='depois'] [data-agendada-atividade]")).toBe("Data/hora do agendamento: 05/11/2026 14:00");
+    // "Ver a atividade" para abaixo do cabeçalho preso no alto: o título e o "..." da visita ficavam atrás dele
+    for (const alvo of ["[data-atividade='depois']", "[data-os-central]"]) expect($(alvo)!.className, alvo).toContain("md:scroll-mt-32");
     expect(linha.querySelector("[data-responsavel-atividade]")!.textContent).toContain("João Silva");
     expect(linha.querySelector("[data-observacao-curta]")!.textContent).toBe("Observação: Levar a escada grande."); // só a primeira linha
     // sem observação, como no Field: "Não atribuído"

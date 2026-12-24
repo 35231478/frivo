@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -379,7 +380,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   return (
     <PainelOs titulo={`Ordem de serviço ${os.chamadoNumero ?? os.numero}`}>
-    <div className="space-y-5" data-os-central>
+    <div className={cn("space-y-5", ABAIXO_DO_CABECALHO)} data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
         os={os} central={central} onIr={irAoDestino}
