@@ -80,7 +80,9 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     if (!(await hodometroLigado())) return null;
     const lido = feito ? await prisma.veiculoHodometro.findUnique({ where: { checklistId: feito.id }, select: { quilometragem: true, foto: true, lidoEm: true } }) : null;
     // Corrigindo o de hoje, a anterior é a de antes dele (a atual do cadastro já é a de hoje)
-    return { lido, anterior: lido ? await leituraAnterior(empresaId, v.id, lido.lidoEm) : v.quilometragemAtual };
+    const antes = await leituraAnterior(empresaId, v.id, lido?.lidoEm);
+    // Antes da primeira leitura, ou com o número trocado no cadastro, vale o do cadastro (sem o dia)
+    return { lido, anterior: lido || antes?.km === v.quilometragemAtual ? antes : v.quilometragemAtual != null ? { km: v.quilometragemAtual } : null };
   })().catch(() => null);
   // FR 4: semanal, quinzenal ou mensal — o checklist FEITO no período (antes de hoje) já libera o app até o fim dele
   const freq = config.frequencia;
@@ -108,7 +110,7 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     feitoHoje: feito ? { itens: feito.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor, temFoto: !!i.foto })), observacaoGeral: feito.observacaoGeral,
       ...(hodometro?.lido && { hodometro: { km: hodometro.lido.quilometragem, temFoto: !!hodometro.lido.foto } }),
     } : null,
-    ...(hodometro && { hodometro: { anterior: hodometro.anterior } }),
+    ...(hodometro && { hodometro: { anterior: hodometro.anterior?.km ?? null, anteriorDia: hodometro.anterior?.dia ?? null } }),
   };
 }
 

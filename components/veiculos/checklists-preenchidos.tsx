@@ -17,7 +17,7 @@ import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem
 import { useSearchParams } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
-import { avisoKmMenor, lerKm, textoKm } from "@/lib/veiculos/hodometro";
+import { avisoKm, lerKm, textoKm, type LeituraKm } from "@/lib/veiculos/hodometro";
 import { Input } from "@/components/ui/input";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
@@ -28,6 +28,8 @@ interface Linha {
   id: string; status: string; criadoEm: string; editadoEm: string | null; inativadoEm: string | null; veiculoId: string;
   veiculo: { placa: string; modelo: string }; colaborador: { nome: string } | null; template: { nome: string };
   inativadoPor: { nome: string } | null; totalItens: number; alertas: number;
+  /** A quilometragem está fora da sequência (menor que a anterior ou alta demais) */
+  conferirKm?: boolean;
 }
 interface Detalhe extends Omit<Linha, "totalItens" | "alertas"> {
   observacaoGeral: string | null;
@@ -37,7 +39,7 @@ interface Detalhe extends Omit<Linha, "totalItens" | "alertas"> {
   /** D13 — corrigido pelo colaborador no app (até o fim do dia): o que mudou */
   correcoes?: { feitoEm: string; detalhes: string }[];
   /** A quilometragem informada no app, com a leitura anterior do veículo */
-  hodometro?: { quilometragem: number; foto: string | null; anterior: number | null } | null;
+  hodometro?: { quilometragem: number; dia: string; foto: string | null; anterior: LeituraKm | null } | null;
 }
 type Aba = "ativos" | "inativos";
 const ABAS: readonly { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }];
@@ -184,6 +186,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       )}
     </span>
   );
+  const conferirKm = (c: Linha) => (c.conferirKm ? <span className="text-atencao-texto" data-conferir-km> · Conferir hodômetro</span> : null);
   const resumo = (c: Linha) => `${c.totalItens} ${c.totalItens === 1 ? "item" : "itens"}${c.alertas ? ` · ${c.alertas} ${c.alertas === 1 ? "alerta" : "alertas"}` : ""}`;
 
   // As larguras cabem na página (1440 com o menu aberto) e na ficha do veículo, que é mais estreita:
@@ -193,7 +196,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     ...(veiculoId ? [] : [{ id: "veiculo", titulo: "Veículo", largura: 180, obrigatoria: true, classe: "truncate" }]),
     { id: "modelo", titulo: "Modelo de checklist", minimo: 160, classe: "truncate", oculta: !!veiculoId },
     veiculoId ? { id: "colaborador", titulo: "Colaborador", minimo: 140, classe: "truncate" } : { id: "colaborador", titulo: "Colaborador", largura: 150, classe: "truncate" },
-    ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 150 }]),
+    ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 190 }]),
     { id: "status", titulo: "Situação", largura: 116 },
     ...(aba === "inativos" ? [{ id: "inativado", titulo: "Inativado em", largura: 190, classe: "truncate" }] : []),
     { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 104, alinhar: "direita" as const, classe: "py-0.5" },
@@ -227,7 +230,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-ink">{veiculoId ? formatarDataHora(c.criadoEm) : `${c.veiculo.placa} · ${c.veiculo.modelo}`}</p>
                     <p className="text-xs text-ink-muted truncate">{[veiculoId ? null : formatarDataHora(c.criadoEm), c.template.nome, c.colaborador?.nome].filter(Boolean).join(" · ")}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">{selo(c.status)}<span>{resumo(c)}</span></div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">{selo(c.status)}<span>{resumo(c)}{conferirKm(c)}</span></div>
                     {c.inativadoEm && <p className="mt-1 text-xs text-ink-subtle">Inativado em {formatarDataHora(c.inativadoEm)}{c.inativadoPor ? ` por ${c.inativadoPor.nome}` : ""}</p>}
                   </div>
                   <div className="shrink-0 -mr-1">{acoes(c)}</div>
@@ -245,7 +248,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
                   veiculo: <span><span className={PLANILHA.codigo}>{c.veiculo.placa}</span> <span className={PLANILHA.apagado}>{c.veiculo.modelo}</span></span>,
                   modelo: <span className="text-ink">{c.template.nome}</span>,
                   colaborador: c.colaborador ? <span className={PLANILHA.apagado}>{c.colaborador.nome}</span> : <span className="text-ink-subtle">—</span>,
-                  itens: <span className={cn(PLANILHA.apagado, "whitespace-nowrap")}>{resumo(c)}{c.editadoEm ? " · editado" : ""}</span>,
+                  itens: <span className={cn(PLANILHA.apagado, "whitespace-nowrap")}>{resumo(c)}{c.editadoEm ? " · editado" : ""}{conferirKm(c)}</span>,
                   status: selo(c.status),
                   inativado: <span className={PLANILHA.apagado}>{c.inativadoEm ? formatarDataHora(c.inativadoEm) : ""}{c.inativadoPor ? ` · ${c.inativadoPor.nome}` : ""}</span>,
                   acoes: acoes(c),
@@ -312,13 +315,15 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
 
   const itens = useMemo(() => (d ? d.itens.map((i) => i.itemTemplate) : []), [d]);
   const editando = modo === "editar" && podeEditar && !!d && !d.inativadoEm;
+  const kmNaTela = editando ? lerKm(quilometragem) : d?.hodometro?.quilometragem ?? null;
+  const avisoHodometro = d?.hodometro && kmNaTela !== null ? avisoKm({ km: kmNaTela, dia: d.hodometro.dia }, d.hodometro.anterior) : null;
 
   async function salvar() {
     if (!d) return;
     const falta = primeiroObrigatorioFaltando(itens, respostas);
     if (falta) { setErro(falta); return; }
-    const km = d.hodometro ? lerKm(quilometragem) : null;
-    if (d.hodometro && km === null) { setErro("Quilometragem inválida. Use só números."); return; }
+    const km = d.hodometro || quilometragem.trim() ? lerKm(quilometragem) : null;
+    if ((d.hodometro || quilometragem.trim()) && km === null) { setErro("Quilometragem inválida. Use só números."); return; }
     setErro(""); setSalvando(true);
     try {
       const antes = new Map(d.itens.map((i) => [i.itemTemplateId, i]));
@@ -383,18 +388,16 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               <div className="text-sm"><p className="text-xs text-ink-muted">Colaborador</p><p className="text-ink">{d.colaborador?.nome ?? "Sem colaborador"}</p></div>
             )}
 
-            {d.hodometro && (
+            {(d.hodometro || editando) && (
               <div className="space-y-2 text-sm" data-hodometro-checklist>
                 {editando ? (
                   <FormField label="Quilometragem"><Input value={quilometragem} onChange={(e) => setQuilometragem(e.target.value)} inputMode="numeric" maxLength={12} /></FormField>
                 ) : (
-                  <div><p className="text-xs text-ink-muted">Quilometragem</p><p className="text-ink tabular-nums">{textoKm(d.hodometro.quilometragem)}</p></div>
+                  <div><p className="text-xs text-ink-muted">Quilometragem</p><p className="text-ink tabular-nums">{d.hodometro && textoKm(d.hodometro.quilometragem)}</p></div>
                 )}
-                {avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior) && (
-                  <p className="text-xs text-atencao-texto" data-hodometro-aviso>{avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior)}</p>
-                )}
+                {avisoHodometro && <p className="text-xs text-atencao-texto" data-hodometro-aviso>{avisoHodometro}</p>}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {d.hodometro.foto && <img src={d.hodometro.foto} alt="Foto do painel" className="w-28 h-28 rounded-lg object-cover border border-surface-border" />}
+                {d.hodometro?.foto && <img src={d.hodometro.foto} alt="Foto do painel" className="w-28 h-28 rounded-lg object-cover border border-surface-border" />}
               </div>
             )}
 

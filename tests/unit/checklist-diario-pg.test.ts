@@ -500,14 +500,14 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
 
     it("grava a leitura e a foto, vira a quilometragem atual do veículo; o reenvio não duplica", async () => {
       TECNICO();
-      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000 });
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45000, anteriorDia: null });
       const envio = feito({ hodometro: { km: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" } });
       expect((await enviar(envio)).status).toBe(200);
       expect((await enviar(envio)).json.acao).toBe("repetido");
       expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45230, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL" }]);
       expect(await kmDoVeiculo()).toBe(45230);
       const r = (await resumoPorteiro("e1", "t1"))!;
-      expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null }]);
+      expect([r.feitoHoje!.hodometro, r.hodometro]).toEqual([{ km: 45230, temFoto: true }, { anterior: null, anteriorDia: null }]);
       expect(JSON.stringify(r)).not.toContain("base64");
     });
 
@@ -517,14 +517,55 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect([await leituras(), await kmDoVeiculo()]).toEqual([[], 45000]);
     });
 
-    it("a leitura menor entra; a de um dia anterior, enviada depois, não volta a quilometragem atual", async () => {
+    it("a leitura menor que a do cadastro entra, e o cadastro espera a seguinte confirmar; a de um dia anterior, enviada depois, não muda nada", async () => {
       TECNICO();
       await enviar(feito({ hodometro: { km: 44000 } }));
-      expect(await kmDoVeiculo()).toBe(44000);
+      expect(await kmDoVeiculo()).toBe(45000);
       await enviar(feito({ dia: ontem, feitoEm: new Date(Date.now() - 24 * 3_600_000).toISOString(), hodometro: { km: 43900 } }));
       expect((await leituras()).map((l: any) => l.quilometragem)).toEqual([43900, 44000]);
-      expect(await kmDoVeiculo()).toBe(44000);
-      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 43900 });
+      expect(await kmDoVeiculo()).toBe(45000);
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 43900, anteriorDia: ontem });
+    });
+
+    it("mês da frota: o número errado de um dia não vira a quilometragem do veículo, fica para conferir e não entra nos rodados", async () => {
+      TECNICO();
+      const dia = (n: number) => new Date(Date.now() - n * 24 * 3_600_000);
+      const chave = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(dia(n));
+      const ler = (n: number, km: number) => enviar(feito({ dia: chave(n), feitoEm: dia(n).toISOString(), hodometro: { km } }));
+      await ler(5, 45100);
+      await ler(4, 4520); // faltou um dígito
+      expect(await kmDoVeiculo()).toBe(45100);
+      await ler(3, 45300);
+      expect(await kmDoVeiculo()).toBe(45300);
+      await ler(2, 454000); // sobrou um dígito
+      expect(await kmDoVeiculo()).toBe(45300);
+      expect((await resumoPorteiro("e1", "t1"))!.hodometro).toEqual({ anterior: 45300, anteriorDia: chave(3) });
+      await ler(1, 45500);
+      expect(await kmDoVeiculo()).toBe(45500);
+      const h = await import("@/lib/veiculos/hodometro-server");
+      expect((await h.hodometrosDoPeriodo("e1", { de: chave(5), ate: chave(0) }))!.rodados.get("v1")).toBe(400);
+      expect((await h.hodometrosDoPeriodo("e1", { de: chave(3), ate: chave(0) }))!.rodados.get("v1")).toBe(400); // a última de antes do período é a errada
+      GESTOR();
+      const { GET } = await import("@/app/api/checklists/route");
+      const lista = async () => (await (await GET(new NextRequest("http://localhost/api/checklists"))).json()) as { id: string; criadoEm: string; conferirKm: boolean }[];
+      const linhas = await lista();
+      expect(linhas.map((c) => c.conferirKm)).toEqual([false, true, false, true, false]);
+      // O escritório corrige: sai da conferência; o detalhe compara com a última leitura que serve
+      expect((await detalhe("GET", linhas[1].id)).json.hodometro.anterior).toEqual({ km: 45300, dia: chave(3) });
+      expect((await detalhe("PUT", linhas[1].id, { itens: [], quilometragem: 45400 })).status).toBe(200);
+      expect((await lista()).map((c) => c.conferirKm)).toEqual([false, false, false, true, false]);
+      expect(await kmDoVeiculo()).toBe(45500);
+    });
+
+    it("mês da frota: o escritório informa a quilometragem que o colaborador não informou", async () => {
+      TECNICO();
+      await enviar(feito());
+      const id = (await registros())[0].checklistId;
+      GESTOR();
+      expect((await detalhe("GET", id)).json.hodometro).toBeNull();
+      const r = await detalhe("PUT", id, { itens: [], quilometragem: 45120 });
+      expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45120, 45120]);
+      expect(await leituras()).toEqual([{ veiculoId: "v1", tecnicoId: "t1", quilometragem: 45120, foto: null }]);
     });
 
     it("a correção do dia troca a mesma leitura, mantém a foto e fica na trilha; o escritório vê e corrige", async () => {
@@ -536,7 +577,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       const id = (await registros())[0].checklistId;
       GESTOR();
       const d = await detalhe("GET", id);
-      expect(d.json.hodometro).toEqual({ quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL", anterior: null });
+      expect(d.json.hodometro).toMatchObject({ quilometragem: 45320, foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBLS0tL", anterior: null });
       expect(d.json.correcoes[0].detalhes).toContain("Quilometragem: 45.230 km → 45.320 km");
       const r = await detalhe("PUT", id, { itens: [], quilometragem: 45300 });
       expect([r.status, r.json.hodometro.quilometragem, await kmDoVeiculo()]).toEqual([200, 45300, 45300]);
