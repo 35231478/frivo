@@ -25,6 +25,7 @@ import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-serv
 import { gridCalendario, lerVisao, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloCurtoDoPeriodo, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
 import { versaoDaAgenda } from "@/lib/calendario/versao-server";
 import { nomeDoFeriado } from "@/lib/dias-uteis";
+import { SELECT_AUSENCIA, motivoDaAusencia } from "@/lib/operacao/ausencia";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -152,7 +153,7 @@ export default async function CalendarioPage({
     ]),
     veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session.user)) }) : Promise.resolve(0),
     caixaWhatsapp(),
-    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, cor: true, liderId: true, membros: { select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } } }, orderBy: { nome: "asc" } }),
+    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, cor: true, liderId: true, membros: { select: { id: true, nome: true, ativo: true, ...SELECT_AUSENCIA }, orderBy: { nome: "asc" } } }, orderBy: { nome: "asc" } }),
   ]);
   const veWhatsapp = whatsappAbertas.ve;
 
@@ -333,7 +334,8 @@ export default async function CalendarioPage({
           totalMes={totalMes}
           view={view}
           hoje={chaveHoje}
-          equipes={equipes.map((e) => ({ id: e.id, nome: e.nome, cor: e.cor, membros: e.membros.filter((m) => m.ativo).map((m) => m.nome) }))}
+          equipes={equipes.map((e) => ({ id: e.id, nome: e.nome, cor: e.cor, membros: e.membros.filter((m) => m.ativo).map((m) => m.nome),
+            ausentes: view === "diaria" ? e.membros.flatMap((m) => { const motivo = m.ativo ? motivoDaAusencia(m, chave(dias[0])) : null; return motivo ? [`${m.nome}: ${motivo}`] : []; }) : [] }))}
           opcoes={{
             clientes: opcoesDeClientes(clientes),
             tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
