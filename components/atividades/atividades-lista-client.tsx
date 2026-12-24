@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock3, Eye, FileSpreadsheet, Pencil, Route } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ROTULO_PENDENCIA_ATIVIDADE, ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
@@ -114,19 +115,12 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[]; tiposOs?: OpcaoBusca[] };
 }) {
   const router = useRouter();
-  const sp = useSearchParams();
+  const { sp, pendente, mudar } = useEnderecoNaHora(ROTA_ATIVIDADES);
   const { pode } = usePermissoes();
   const get = (k: string) => sp.get(k) ?? "";
-  const [pendente, startTransition] = useTransition();
   const [otimizador, setOtimizador] = useState(false);
 
-  function setParams(updates: Record<string, string | null>, manterPagina = false) {
-    const novo = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
-    if (!manterPagina && !("pagina" in updates)) novo.delete("pagina");
-    const q = novo.toString();
-    startTransition(() => router.replace(q ? `${ROTA_ATIVIDADES}?${q}` : ROTA_ATIVIDADES, { scroll: false }));
-  }
+  const setParams = (updates: Record<string, string | null>, manterPagina = false) => mudar(updates, { manterPagina });
 
   const { sort: sortAtual, dir: dirAtual } = ordemAtividades(Object.fromEntries(sp));
   function ordenarPor(campo: string) {

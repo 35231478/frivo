@@ -122,7 +122,7 @@ describe("lista de OS igual ao Field", () => {
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Status: Aberta", "Sem agendamento"]);
     expect($$("[data-periodo]")).toHaveLength(0); // sem agendamento, o período não vale
     await clicar($("[data-limpar-filtros]"));
-    expect(ultimaUrl()).toBe("/ordens?");
+    expect(ultimaUrl()).toBe("/ordens");
   });
 
   it("a busca que chega pelo endereço depois de abrir (filtros lembrados, link) aparece no campo", async () => {
@@ -201,7 +201,7 @@ describe("lista de OS igual ao Field", () => {
     await clicar($("[data-tirar-filtro=uf]"));
     expect(ultimaUrl()).toBe("/ordens?cep=74000&busca=x");
     await clicar($("[data-limpar-gaveta]"));
-    expect(ultimaUrl()).toBe("/ordens?");
+    expect(ultimaUrl()).toBe("/ordens");
     // sem nada ligado, "Limpar filtros" fica apagado e diz por quê
     await montar();
     await clicar($("[data-abrir-filtros]"));

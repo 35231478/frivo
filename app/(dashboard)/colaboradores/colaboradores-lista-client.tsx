@@ -15,6 +15,7 @@ import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
+import { CaixasEscolhas } from "@/components/listagem/filtro-escolhas";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -269,17 +270,7 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
     {
       id: "funcoes", label: "Função", params: ["funcoes"],
       etiqueta: () => `Função: ${f.funcoes.map((x) => rotuloDe(opcoes.funcoes, x)).join(", ")}`,
-      render: () => (
-        <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto" data-multiselect="Função">
-          {opcoes.funcoes.map((o) => (
-            <label key={o.value} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-surface-alt cursor-pointer text-sm">
-              <input type="checkbox" className="accent-primary-600" checked={f.funcoes.includes(o.value)}
-                onChange={() => navegar({ funcoes: (f.funcoes.includes(o.value) ? f.funcoes.filter((x) => x !== o.value) : [...f.funcoes, o.value]).join(",") || null })} />
-              <span className="truncate">{o.label}</span>
-            </label>
-          ))}
-        </div>
-      ),
+      render: () => <CaixasEscolhas rotulo="Função" opcoes={opcoes.funcoes} valor={f.funcoes.join(",")} onChange={(v) => navegar({ funcoes: v })} />,
     },
     ...(opcoes.cargos.length || f.cargo ? [{
       id: "cargo", label: "Cargo", params: ["cargo"], etiqueta: () => `Cargo: ${rotuloDe(opcoes.cargos, f.cargo)}`,

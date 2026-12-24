@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Enviados } from "@/lib/ui/texto-na-hora";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 
 export type Visao = "lista" | "cards";
@@ -41,10 +42,8 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
   /** O endereço da própria lista (ex.: "/orcamentos"), quando o registro abre num painel por cima dela */
   rota?: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
-  const sp = useSearchParams();
-  const [pendente, startTransition] = useTransition();
+  const { sp, pendente, mudar, ir } = useEnderecoNaHora(pathname);
   const chaveVisao = `frivo:${chave}:visao`;
 
   const [visao, setVisao] = useState<Visao>("lista");
@@ -63,13 +62,7 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
 
   /** Aplica mudanças na URL; por padrão volta para a página 1. */
   function navegar(mudancas: Record<string, string | null>, manterPagina = false) {
-    const p = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(mudancas)) {
-      if (v === null || v === "") p.delete(k); else p.set(k, v);
-    }
-    if (!manterPagina) p.delete("pagina");
-    const qs = p.toString();
-    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: !manterPagina ? false : true }));
+    mudar(manterPagina ? mudancas : { ...mudancas, pagina: null }, { manterPagina, scroll: manterPagina });
   }
 
   // Busca com debounce (servidor)
@@ -90,8 +83,7 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
     // Limpa os filtros, mas mantém o tamanho de página escolhido e a volta da tela (`voltar`: de onde veio, não é filtro)
     const fica = new URLSearchParams();
     for (const k of ["por", "voltar"]) { const v = sp.get(k); if (v) fica.set(k, v); }
-    const qs = fica.toString();
-    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+    ir(fica);
   }
 
   return { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente };
