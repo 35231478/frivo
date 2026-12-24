@@ -19,6 +19,7 @@ import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { conjuntoCsv, dia, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
 
 /**
  * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
@@ -54,12 +55,12 @@ export async function GET(req: NextRequest) {
       .then((ids) => pagarDaPlanilha(empresaId, ids)),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
-  // O "5/12" da repetição e as contas de veículo (o documento do veículo guarda o id da conta, sem FK)
-  const [repeticao, docsVeiculo] = await Promise.all([
+  // O "5/12" da repetição e as contas de veículo (documentos e manutenções)
+  const [repeticao, idsVeiculo] = await Promise.all([
     numerosDaRepeticao(empresaId, contas),
-    contas.length ? prisma.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { not: null } }, select: { contaPagarId: true } }) : [],
+    contas.length ? idsDasContasDeVeiculo(empresaId) : [],
   ]);
-  const deVeiculo = new Set(docsVeiculo.map((d) => d.contaPagarId));
+  const deVeiculo = new Set(idsVeiculo);
 
   const linhas: string[][] = [[...COLUNAS_CSV_PAGAR]];
   const reais = (v: unknown) => dinheiro(v ?? 0);

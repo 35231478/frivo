@@ -28,15 +28,16 @@ import { COMBUSTIVEIS } from "@/lib/veiculo-campos";
 import { organizarFotosVeiculo, type RotuloFotoVeiculo } from "@/lib/veiculo-fotos";
 import {
   Truck, UserCog, FileText, Wrench, ClipboardCheck, AlertCircle, Plus, Trash2, Upload, X, ChevronLeft, CheckCircle2, Circle, ChevronDown, Lock,
-  ExternalLink, Pencil,
+  ExternalLink, Pencil, Wallet,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
-import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -60,8 +61,9 @@ const TIPOS_MANUT = [
 
 interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
-interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null }
-const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null };
+/** `pagoAte`: o vencimento que a conta paga cobriu (D-43); mudou a data, o aviso volta */
+interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; dataInicioValidade: string | null }
+const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
 export interface ContaDaDespesa { numero: string; status: string }
 
@@ -74,14 +76,16 @@ function formatarPlaca(v: string): string {
 
 const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {} }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false }: {
   initialData?: any;
   /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
   diasAviso?: number;
   /** A empresa tem o Financeiro: o documento de despesa mostra o Valor (com vencimento, vira conta a pagar) */
   geraConta?: boolean;
-  /** As contas a pagar dos documentos, por id (vazio para quem não vê o Financeiro) */
+  /** As contas a pagar dos documentos e das manutenções, por id (vazio para quem não vê o Financeiro) */
   contasDespesa?: Record<string, ContaDaDespesa>;
+  /** D-44: quem cria conta a pagar lança a manutenção no Financeiro */
+  lancaManutencao?: boolean;
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -132,7 +136,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     (initialData?.documentos ?? []).map((d: any) => ({
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl ?? null,
       dataVencimento: d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
+      dataInicioValidade: d.dataInicioValidade ? String(d.dataInicioValidade).slice(0, 10) : null,
       valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null,
+      pagoAte: d.pago && d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
     })),
   );
   const docRef = useRef<HTMLInputElement>(null);
@@ -291,20 +297,27 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <div className="space-y-3">
           {documentos.map((doc, i) => {
             // Vencido ou vencendo nos dias de aviso da empresa (a mesma regra do sino e de Pendências)
-            const aviso = avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
+            // D-43: o IPVA e o licenciamento pagos não avisam mais
+            const pago = !!doc.pagoAte && doc.pagoAte === doc.dataVencimento && tipoQuitavel(doc.tipo);
+            const aviso = pago ? null : avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
             const vencido = aviso === "vencido";
             const alerta = aviso === "vencendo";
             const despesa = geraConta && tipoTemDespesa(doc.tipo);
             const conta = doc.contaPagarId ? contasDespesa[doc.contaPagarId] : undefined;
             return (
               <div key={i} className="border border-surface-border rounded-lg p-3 space-y-3" data-documento-veiculo={doc.tipo}>
-                <div className={cn("grid grid-cols-1 gap-3", despesa ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
+                <div className={cn("grid grid-cols-1 gap-3", despesa ? "sm:grid-cols-2 lg:grid-cols-5" : "sm:grid-cols-3")}>
                   <FormField label="Tipo">
                     <Select value={doc.tipo} onChange={(e) => updDoc(i, "tipo", e.target.value)}>
                       {TIPOS_DOC_VEICULO.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
                     </Select>
                   </FormField>
                   <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder="Ex: CRLV 2026" /></FormField>
+                  {despesa && (
+                    <FormField label="Início da validade" dica="A despesa entra na DRE neste mês. Sem a data, entra no mês do vencimento.">
+                      <InputData value={doc.dataInicioValidade ?? ""} onChange={(v) => updDoc(i, "dataInicioValidade", v || null)} />
+                    </FormField>
+                  )}
                   <FormField label="Vencimento"><InputData value={doc.dataVencimento ?? ""} onChange={(v) => updDoc(i, "dataVencimento", v || null)} /></FormField>
                   {despesa && (
                     <FormField label="Valor" dica="Com valor e vencimento, vira conta a pagar ao salvar.">
@@ -322,6 +335,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                         Abrir arquivo <ExternalLink className="w-3 h-3" />
                       </button>
                     )}
+                    {pago && <span className="text-xs font-semibold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full" data-documento-pago>Pago</span>}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
                     {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasParaVencer(doc.dataVencimento!, chaveHojeBR()))}</span>}
                     {conta && (
@@ -585,7 +599,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <FormField label="Próxima revisão — Data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
               </FormGrid>
             </FormSection>
-            {isEditing && <ManutencoesPanel veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
+            {isEditing && <ManutencoesPanel contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
               onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))}
               onRevisao={(r) => setForm((f) => ({ ...f, ...r }))} />}
           </div>
@@ -640,13 +654,17 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   );
 }
 
+const MANUTENCAO_NOVA = { tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "", fornecedorId: "" };
+
 /** O erro que a rota devolveu ({ erro }) ou o texto de reserva */
 async function erroDa(res: Response, reserva: string): Promise<string> {
   const j = await res.json().catch(() => null);
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada, onRevisao }: {
+function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {
+  /** D-44: as contas a pagar das manutenções, por id, e se a pessoa pode lançar */
+  contas: Record<string, ContaDaDespesa>; lanca: boolean;
   veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
   /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
   onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
@@ -655,7 +673,9 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
 }) {
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [m, setM] = useState({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
+  const [m, setM] = useState(MANUTENCAO_NOVA);
+  /** A conta da manutenção que ainda vale: a cancelada libera o botão de novo */
+  const contaDa = (mn: any) => { const c = mn.contaPagarId ? contas[mn.contaPagarId] : undefined; return c && c.status !== "CANCELADO" ? c : null; };
 
   async function registrar() {
     if (!m.descricao.trim() || !m.dataRealizacao) { toast("Informe a data e a descrição da manutenção.", "erro"); return; }
@@ -666,7 +686,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
         body: JSON.stringify({
           ...m,
           quilometragem: m.quilometragem || null, custo: m.custo || null,
-          proximaData: m.proximaData || null, proximaKm: m.proximaKm || null,
+          proximaData: m.proximaData || null, proximaKm: m.proximaKm || null, fornecedorId: m.fornecedorId || null,
         }),
       });
       // Recusado: o formulário fica aberto com o que foi digitado e a tela diz por quê
@@ -675,7 +695,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       setManutencoes([nova, ...manutencoes]);
       if (revisaoDoVeiculo && onRevisao) onRevisao(revisaoDoVeiculo);
       else onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
-      setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
+      setM(MANUTENCAO_NOVA);
       setMostra(false);
       toast("Manutenção registrada.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
@@ -686,13 +706,13 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "");
   function editar(mn: any) {
     setM({ tipo: mn.tipo, descricao: mn.descricao ?? "", quilometragem: mn.quilometragem?.toString() ?? "", custo: mn.custo != null ? String(Number(mn.custo)) : "",
-      dataRealizacao: dia(mn.dataRealizacao), proximaData: dia(mn.proximaData), proximaKm: mn.proximaKm?.toString() ?? "" });
+      dataRealizacao: dia(mn.dataRealizacao), proximaData: dia(mn.proximaData), proximaKm: mn.proximaKm?.toString() ?? "", fornecedorId: mn.fornecedorId ?? "" });
     setEditando(mn.id);
     setMostra(true);
   }
   // Fechar o formulário sai da edição e não deixa os dados dela para o próximo registro
   useEffect(() => {
-    if (!mostra && editando) { setEditando(null); setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" }); }
+    if (!mostra && editando) { setEditando(null); setM(MANUTENCAO_NOVA); }
   }, [mostra, editando]);
   async function salvarEdicao() {
     if (!m.descricao.trim() || !m.dataRealizacao) { toast("Informe a data e a descrição da manutenção.", "erro"); return; }
@@ -700,7 +720,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${editando}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...m, quilometragem: m.quilometragem || null, custo: m.custo || null, proximaData: m.proximaData || null, proximaKm: m.proximaKm || null }),
+        body: JSON.stringify({ ...m, quilometragem: m.quilometragem || null, custo: m.custo || null, proximaData: m.proximaData || null, proximaKm: m.proximaKm || null, fornecedorId: m.fornecedorId || null }),
       });
       if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção."), "erro"); return; }
       const salva = await res.json();
@@ -711,7 +731,8 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
+    const conta = contaDa(manutencoes.find((x) => x.id === id) ?? {});
+    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: `O registro sai do histórico do veículo. ${conta ? `A conta a pagar ${conta.numero} continua no Financeiro. ` : ""}Esta ação não pode ser desfeita.`, perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${id}`, { method: "DELETE" });
       // Recusado (sem permissão…): a manutenção continua na lista
@@ -741,7 +762,17 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
                   {formatarData(mn.dataRealizacao)}
                   {mn.quilometragem != null && ` · ${mn.quilometragem} km`}
                   {mn.custo != null && ` · ${formatarMoeda(Number(mn.custo))}`}
+                  {mn.fornecedor && ` · ${mn.fornecedor.nome}`}
                 </p>
+                {contaDa(mn) ? (
+                  <Link href={`/financeiro/contas-pagar/${mn.contaPagarId}`} target="_blank" className="mt-1.5 text-xs text-acento hover:underline inline-flex items-center gap-1" data-conta-manutencao={mn.id}>
+                    Conta a pagar {contaDa(mn)!.numero} <ExternalLink className="w-3 h-3" aria-hidden />
+                  </Link>
+                ) : lanca && (
+                  <Link href={`/financeiro/contas-pagar/nova?manutencao=${mn.id}`} className="mt-1.5 text-xs font-medium text-acento hover:underline inline-flex items-center gap-1" data-lancar-manutencao={mn.id}>
+                    <Wallet className="w-3.5 h-3.5" aria-hidden /> Lançar no financeiro
+                  </Link>
+                )}
               </div>
               {!somenteLeitura && (
                 <button type="button" onClick={() => editar(mn)} aria-label={`Editar a manutenção ${mn.descricao}`} title="Editar" className="ml-auto text-ink-muted hover:text-ink p-1.5 shrink-0" data-editar-manutencao={mn.id}><Pencil className="w-4 h-4" aria-hidden /></button>
@@ -766,6 +797,9 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
             <FormField label="Quilometragem"><Input type="number" value={m.quilometragem} onChange={(e) => setM((s) => ({ ...s, quilometragem: e.target.value }))} /></FormField>
           </FormGrid>
           <FormField label="Descrição" required><Input value={m.descricao} onChange={(e) => setM((s) => ({ ...s, descricao: e.target.value }))} placeholder="Ex: Troca de óleo e filtros" /></FormField>
+          <FormField label="Fornecedor" name="fornecedorId" valor={m.fornecedorId}>
+            <CampoCadastro papel="fornecedor" soDoTipo value={m.fornecedorId} onChange={(v) => setM((s) => ({ ...s, fornecedorId: v }))} nome="fornecedorId" placeholder="Oficina ou loja" initialLabel={manutencoes.find((x) => x.id === editando)?.fornecedor?.nome} />
+          </FormField>
           <FormGrid cols={3}>
             <FormField label="Custo"><Input type="number" step="0.01" value={m.custo} onChange={(e) => setM((s) => ({ ...s, custo: e.target.value }))} placeholder="0,00" /></FormField>
             <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
 
   const contratos = await prisma.contrato.findMany({
     where: { empresaId, ...(clienteId && { clienteId }) },
-    select: { id: true, numero: true, tipo: true, status: true, clienteId: true },
+    select: { id: true, numero: true, nome: true, tipo: true, status: true, clienteId: true },
     orderBy: { criadoEm: "desc" },
   });
 
