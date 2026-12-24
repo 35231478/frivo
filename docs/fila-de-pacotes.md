@@ -59,7 +59,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Passou:** tipos do projeto inteiro (8.238 arquivos), os testes que os PRs mudaram, os 177 arquivos ligados aos conflitos (89 sem banco e 88 com banco) e as travas de linguagem e de empresa em toda consulta. O teste do envio do PMOC por local espera os destinatários em lista (#2242).
 - **Correções já juntas:** no orçamento, as linhas do Medir ambiente e das sugestões entram no pavimento escolhido em Adicionar em. Testes ligados verdes (25 arquivos).
 - **Contrato de 14 meses:** o teste conhece o aviso de cobrança já emitida do #2281; a suspensão não mudou.
-- **Falta:** abrir o PR, a suíte inteira e o build na CI dele, e as telas.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Sem ver: confirmar o encerramento do contrato até o fim, gerar a fatura depois do cancelamento, a notificação do boleto pago em dobro e a NF-e (a base de teste não tem emissor).
+- **Falta:** abrir o PR, a suíte inteira e o build na CI dele, e as telas do operacional.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
   - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
