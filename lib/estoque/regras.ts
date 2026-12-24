@@ -216,9 +216,9 @@ export const valorDoLancamento = (l: LancamentoManual) =>
 
 export function mensagemLancamento(e: z.ZodError) {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída, ajuste ou custo médio.";
-  if (i.path.length === 0) return "Dados inválidos.";
+  if (i.path.length === 0) return "Dados inválidos. Confira os campos e tente de novo.";
   return i.message;
 }

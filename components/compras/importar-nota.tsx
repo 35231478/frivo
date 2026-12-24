@@ -36,7 +36,7 @@ export function ImportarNota({ de }: { de?: string | null }) {
       fd.append(pdf ? "pdf" : "xml", arquivo);
       const r = await fetch("/api/compras/notas", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro({ texto: j.erro ?? "Não foi possível importar.", notaId: j.notaId, digitar: j.digitar }); return; }
+      if (!r.ok) { setErro({ texto: j.erro ?? "Não foi possível importar. Tente de novo.", notaId: j.notaId, digitar: j.digitar }); return; }
       // Sucesso é toast (padrão da casa) e já diz o que a conciliação vai encontrar
       const total = Number(j.totalItens ?? 0), prontos = Number(j.preVinculados ?? 0);
       const quantos = `${prontos} de ${total} ${total === 1 ? "item" : "itens"}`;

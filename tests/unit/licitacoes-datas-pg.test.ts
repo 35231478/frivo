@@ -143,7 +143,7 @@ describe.skipIf(!URL_PG)("Licitações: as datas críticas (PostgreSQL real)", (
     expect(Object.keys(vazio.json.campos).sort()).toEqual(["dia", "tipo"]);
     expect((await chamar("cartao", "POST", { id, json: { tipo: "OUTRA", dia: dia(2) } })).json.campos).toEqual({ descricao: "Diga que data é." });
     expect((await chamar("cartao", "POST", { id, json: { tipo: "VISITA", dia: "2027-02-30" } })).json.campos).toEqual({ dia: "Data inválida." });
-    expect((await chamar("cartao", "POST", { id, json: { tipo: "VISITA", dia: dia(2), hora: "25:00" } })).json.campos).toEqual({ hora: "Hora inválida." });
+    expect((await chamar("cartao", "POST", { id, json: { tipo: "VISITA", dia: dia(2), hora: "25:00" } })).json.campos).toEqual({ hora: "Hora inválida. Use o formato 00:00." });
     expect((await chamar("cartao", "POST", { id, json: { tipo: "VISITA", dia: dia(2), responsavelId: "uC" } })).status).toBe(404);
     expect((await chamar("cartao", "POST", { id, json: { tipo: "VISITA", dia: dia(2), responsavelId: "uB" } })).status).toBe(404);
 

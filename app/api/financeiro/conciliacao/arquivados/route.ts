@@ -14,9 +14,9 @@ export async function GET(req: NextRequest) {
   if (g.erro) return g.resposta;
   const sp = req.nextUrl.searchParams;
   const conta = sp.get("conta") ?? "", de = sp.get("de") ?? "", ate = sp.get("ate") ?? "";
-  if (!DIA.test(de) || !DIA.test(ate)) return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
+  if (!DIA.test(de) || !DIA.test(ate)) return NextResponse.json({ erro: "Período inválido. Confira o campo." }, { status: 400 });
   const empresaId = g.session.user!.empresaId;
   const existe = await prisma.contaBancaria.count({ where: { id: conta, empresaId } });
-  if (!existe) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+  if (!existe) return NextResponse.json({ erro: "Conta não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(await arquivadosDaConta(empresaId, conta, { de, ate }, sp.get("q") ?? ""));
 }

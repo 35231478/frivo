@@ -14,7 +14,7 @@ export type ResultadoCobrancaEmail =
  */
 export async function cobrarContaPorEmail(empresaId: string, contaId: string, usuarioId: string | null): Promise<ResultadoCobrancaEmail> {
   const conta = await prisma.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, select: { id: true, status: true, numero: true } });
-  if (!conta) return { ok: false, erro: "Conta não encontrada.", status: 404 };
+  if (!conta) return { ok: false, erro: "Conta não encontrada. Atualize a página.", status: 404 };
   const motivo = motivoNaoCobrarPorEmail(conta.status);
   if (motivo) return { ok: false, erro: motivo, status: 400 };
   if (!(await emailConfigAtiva(empresaId))) return { ok: false, erro: MSG_COBRANCA_EMAIL.semConfig, status: 409 };

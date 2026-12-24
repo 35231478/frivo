@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const corpo = await req.json().catch(() => null);
       return NextResponse.json(await gerarAgora(u.empresaId, u.id, id, corpo?.confirmarRepetida === true), { status: 201 });
     }
-    return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   } catch (e) {
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message, ...(e.repetida && REPETIDA) }, { status: e.status });
     throw e;

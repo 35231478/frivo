@@ -93,7 +93,7 @@ describe("os chips do CA", () => {
     await clicar(painel.querySelector("[data-chip-todos]"));
     expect(txt(painel.querySelector("[data-chip-contagem]"))).toBe("3 de 4 selecionados");
     await escrever(busca, "zzz");
-    expect(txt(painel)).toContain("Nada encontrado.");
+    expect(txt(painel)).toContain("Nenhum resultado para “zzz”.Limpar pesquisa");
     await escrever(busca, "");
     expect($$("[data-painel-chip=categorias] [data-opcao]")).toHaveLength(4);
     expect(marcada("[data-painel-chip=categorias] [data-opcao=c2]")).toBe(false);

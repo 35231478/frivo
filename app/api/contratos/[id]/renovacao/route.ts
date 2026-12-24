@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = renovacaoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   try {
     const r = await renovarContrato(guard.session.user!.empresaId, id, parsed.data, guard.session.user!.id);
     return NextResponse.json({ ok: true, ...r });
