@@ -83,17 +83,25 @@ export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { ativi
   });
 }
 
+/** O que mais o resumo lê do aparelho: o tipo e o título da atividade e as medidas da vistoria */
+interface ParaResumo {
+  atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> & Partial<Pick<ExecucaoTela["atividade"], "titulo">>;
+  orcamento?: ExecucaoTela["orcamento"];
+}
+
 /**
  * A entrada do resumo da conclusão com o que está NO APARELHO (sem sinal também): o serviço (o tipo de OS), os
  * atendidos e os não atendidos (com o motivo) na estrutura do resumo do relatório, os serviços extras e a dispensa.
  */
-export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): EntradaResumoCliente {
+export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & ParaResumo): EntradaResumoCliente {
   return {
     servico: x.atividade?.tipoOs?.nome ?? null,
     atendidos: x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos),
     naoAtendidos: x.equipamentos.filter((e) => !e.feito).map((e) => ({ ...identificacaoNoAparelho(e), motivo: e.observacao })).sort(ordemDosEquipamentos),
     extras: x.adicionais.map((a) => a.descricao),
     semEquipamento: !!x.conclusao.dispensa,
+    oQueFoiFeito: x.atividade?.titulo ?? null,
+    ambientes: (x.orcamento?.medidas ?? []).map((m) => m.ambiente),
   };
 }
 
@@ -105,7 +113,7 @@ export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "a
  * o que ele editou não é sobrescrito (a tela cuida disso). Os materiais saíram do resumo: estão na seção deles no
  * relatório.
  */
-export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { materiais?: ExecucaoTela["materiais"]; atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): string {
+export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { materiais?: ExecucaoTela["materiais"] } & ParaResumo): string {
   return textoResumoCliente(entradaDoResumoCliente(x)).slice(0, LIMITE_RESUMO);
 }
 

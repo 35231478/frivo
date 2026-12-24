@@ -18,6 +18,8 @@ export function textoDoTecnico(a: { observacao?: string | null; relatorioTexto?:
 const LINHAS_DO_APP: readonly RegExp[] = [
   /^\d+ (de \d+ )?equipamentos? atendidos?\.$/i,
   /^Serviço sem equipamento\.$/i,
+  /^Serviço realizado(: .+)?\.$/,
+  /^\d+ ambientes? medidos?: .+\.$/,
   /^Fora da faixa em .+: .+\.$/,
   /^Atenção em .+: .+\.$/,
   /^Serviços? extras?: .+\.$/,

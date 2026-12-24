@@ -36,6 +36,10 @@ export interface EntradaResumoCliente {
   extras?: readonly string[];
   /** Concluída sem equipamento (dispensa do tipo de OS, recorrente ou justificada) */
   semEquipamento?: boolean;
+  /** O que foi feito na atividade (o título dela): sem equipamento, é o que diz ao cliente qual foi o serviço */
+  oQueFoiFeito?: string | null;
+  /** Os ambientes medidos na vistoria, pelo nome */
+  ambientes?: readonly string[];
 }
 
 /** Até tantos locais pelo nome; mais que isso, "em N locais" */
@@ -195,15 +199,29 @@ function linhaDaRecomendacao(m: Montagem): string | null {
 }
 
 /**
+ * O serviço sem equipamento (duto, elétrica, obra, vistoria): "Serviço realizado: reparo do duto e troca do disjuntor."
+ * Antes o cliente lia só "Serviço sem equipamento." Na vistoria, também os ambientes medidos.
+ */
+function linhasSemEquipamento(e: EntradaResumoCliente): string[] {
+  const feito = cortar(minuscula(semPonto(e.oQueFoiFeito ?? "")), MAX_DETALHE) || cortar(minuscula(semPonto(e.servico ?? "")), MAX_DETALHE);
+  const ambientes = distintos(e.ambientes ?? []).map((a) => cortar(semPonto(a), MAX_DETALHE)).filter(Boolean);
+  const nomeados = ambientes.slice(0, MAX_LOCAIS), resto = ambientes.length - nomeados.length;
+  return [
+    feito ? `Serviço realizado: ${feito}.` : "Serviço realizado.",
+    ...(ambientes.length ? [`${plural(ambientes.length, "ambiente medido", "ambientes medidos")}: ${listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])])}.`] : []),
+  ];
+}
+
+/**
  * O TEXTO DE BASE do resumo da conclusão (ver o topo do arquivo): de 2 a 6 linhas, só com o que foi registrado.
- * Sem nenhum atendido: "Serviço sem equipamento." (dispensa) ou só os não atendidos; nada registrado: "".
+ * Sem nenhum atendido: o serviço da atividade (dispensa) ou só os não atendidos; nada registrado: "".
  */
 export function textoResumoCliente(e: EntradaResumoCliente): string {
   const extras = distintos(e.extras ?? []).map(semPonto).filter(Boolean);
   const linhaExtras = extras.length ? `${extras.length === 1 ? "Serviço extra" : "Serviços extras"}: ${extras.join("; ")}.` : null;
   const m = montar(e);
   if (!e.atendidos.length) {
-    return [e.semEquipamento ? "Serviço sem equipamento." : null, linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
+    return [...(e.semEquipamento ? linhasSemEquipamento(e) : []), linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
   }
   return [
     linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosResolvidos(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),

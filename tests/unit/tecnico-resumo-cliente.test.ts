@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_DETALHADOS_IA, dadosResumoClienteIA, listaNatural, locaisAtendidos, textoResumoCliente, type EntradaResumoCliente,
 } from "@/lib/relatorio-os/resumo-cliente";
+import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 import type { EquipamentoDoResumo, NaoAtendidoDoResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 
 type Item = EquipamentoDoResumo["checklistTipo"][number]["itens"][number];
@@ -86,8 +87,18 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: semSituacao }).split("\n")).toEqual([
       "Vistoria de 2 equipamentos nos locais Sala 1 e Sala 2.", "Nenhum problema registrado.",
     ]);
-    expect(textoResumoCliente({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("Serviço sem equipamento.");
+    expect(textoResumoCliente({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("Serviço realizado: vistoria.");
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: [] })).toBe("");
+  });
+
+  it("serviço sem equipamento (duto, elétrica, obra, vistoria): o cliente lê o que foi feito e os ambientes medidos", () => {
+    const sem = (x: object) => textoResumoCliente({ servico: "Elétrica e dutos", atendidos: [], semEquipamento: true, ...x });
+    expect(sem({ oQueFoiFeito: "Reparo do duto e troca do disjuntor" })).toBe("Serviço realizado: reparo do duto e troca do disjuntor.");
+    expect(sem({ oQueFoiFeito: "Vistoria para orçamento", ambientes: ["Sala de musculação"] })).toBe("Serviço realizado: vistoria para orçamento.\n1 ambiente medido: Sala de musculação.");
+    expect(sem({ oQueFoiFeito: "Vistoria", ambientes: ["A", "B", "C", "D", "E", "F", "G"] })).toContain("7 ambientes medidos: A, B, C, D, E e mais 2.");
+    expect(sem({ servico: null })).toBe("Serviço realizado.");
+    // no relatório, não se repete na observação geral
+    expect(observacaoGeral("Serviço realizado: reparo do duto.\n1 ambiente medido: Sala 1.\nPorta emperrada")).toBe("Porta emperrada");
   });
 
   it("sem sala nem setor: o nome cadastrado; sem nome (o título é a descrição do aparelho), não cita tipo nem BTU", () => {

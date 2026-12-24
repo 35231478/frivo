@@ -419,6 +419,17 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(invalidas).toEqual([]);
   });
 
+  it("serviço SEM equipamento (duto, elétrica, obra, vistoria): a foto vai direto para Geral da OS, sem perguntar o equipamento", async () => {
+    ajustar = (r) => ({ ...r, execucao: { ...r.execucao, equipamentos: [], dispensaEquipamento: { motivo: "TIPO", texto: "Tipo sem equipamento" } } });
+    await abrirCamera();
+    await disparar(2);
+    await pronto();
+    await esperarAte(async () => (await gravadas("fotoOs")).length === 2, "as duas fotos em Geral da OS");
+    await esperarAte(() => !conferencia(), "a folha fecha sozinha");
+    expect(invalidas).toEqual([]);
+    expect(await guardadas()).toEqual([]);
+  });
+
   it("'Descartar': pede confirmação; confirmado, as fotos saem do aparelho e nada vai para a OS", async () => {
     await fotografarSemQr(2);
     await clicar(pendentes()[0].querySelector("[data-descartar-grupo]"));
