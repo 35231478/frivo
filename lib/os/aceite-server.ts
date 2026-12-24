@@ -17,6 +17,7 @@
  *
  * Tudo por empresa. Cada passo deixa uma linha no histórico da OS.
  */
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -147,7 +148,7 @@ export async function registrarAceiteLocal(
 const SELECT_OS_PEDIDO = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
-  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
+  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
   empresa: { select: { nome: true, nomeFantasia: true } },
   // G5: o serviço e o local na mensagem do WhatsApp
   unidade: { select: { nome: true } },
@@ -182,7 +183,7 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
   // G6: cumprimenta quem recebe o WhatsApp (o contato do chamado, o de Ordens ou o principal), não só o do chamado
   const destino = await destinoDoWhatsapp(os);
   const mensagem = mensagemPedido({
-    contato: destino?.nome ?? (os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
+    contato: destino?.nome ?? (os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
     servico: servicoDaOs(os.atividades.map((a) => a.tipoOs?.nome), null), local: os.unidade?.nome,
     comEquipamentos: os.atividades.some((a) => a._count.equipamentos > 0),
   });

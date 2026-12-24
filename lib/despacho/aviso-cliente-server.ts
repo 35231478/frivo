@@ -4,6 +4,7 @@
  * (`enviarEmail`: modelo editável, registro em email_logs). O resultado fica no Histórico da OS: avisado, ou o motivo
  * de não avisar (cliente sem e-mail, e-mail da empresa desligado, falha no envio).
  */
+import { SELECT_ACESSO_DO_AVISO } from "@/lib/portal/avisos-local";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, enviarEmail } from "@/lib/email";
 import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
@@ -23,7 +24,7 @@ export async function avisarClienteRemarcacao(
     select: {
       id: true, numero: true, unidadeId: true, unidade: { select: { nome: true } },
       cliente: { select: { id: true, nome: true, nomeFantasia: true, emailReceberOs: true, emailsCopia: true } },
-      contatoOrigem: { select: { email: true, ativo: true } },
+      contatoOrigem: { select: { email: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
     },
   });
   if (!os) return { ok: false, motivo: "OS não encontrada. Atualize a página." };

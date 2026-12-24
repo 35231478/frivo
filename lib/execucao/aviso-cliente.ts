@@ -11,6 +11,7 @@
  *  - WhatsApp: o sistema não tem integração de envio — o app abre o WhatsApp do técnico com a mensagem
  *    pronta. O número só vai para o aparelho com "Exibir contatos do cliente" ligado.
  */
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { CanalComunicacao, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
@@ -43,22 +44,22 @@ const SELECT_OS = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
   unidade: { select: { nome: true } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
-  contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
+  contatoOrigem: { select: { email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
 } as const;
 
 /**
  * Quem recebe o e-mail: o contato que abriu o chamado (se a OS tem um, ativo e com e-mail) e os
  * contatos das comunicações de Ordens do cliente — a mesma resolução dos outros e-mails de OS. Avisos por local
- * (#607, item g): o Usuário de local só recebe se o local da OS é um dos dele (lib/portal/avisos-local).
+ * (#607, item g): o Usuário de local só recebe se o local da OS é um dos dele, e quem saiu não recebe (lib/portal/avisos-local).
  */
 export async function destinatariosDaOs(os: {
   /** O local da OS (obrigatório no tipo: sem ele, o aviso seria do cliente inteiro e o Usuário de local não receberia) */
   unidadeId: string | null;
   cliente: { id: string; emailReceberOs: boolean; emailsCopia: string[] };
-  contatoOrigem: { email: string | null; ativo: boolean } | null;
+  contatoOrigem: ({ email: string | null; ativo: boolean } & AcessoDoContato) | null;
 }): Promise<{ para: string; cc: string[] } | { motivo: string }> {
   if (!os.cliente.emailReceberOs) return { motivo: MOTIVO_CLIENTE_NAO_RECEBE };
-  const doChamado = os.contatoOrigem?.ativo && limpo(os.contatoOrigem.email) ? [limpo(os.contatoOrigem.email)] : [];
+  const doChamado = os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) && limpo(os.contatoOrigem.email) ? [limpo(os.contatoOrigem.email)] : [];
   const dest = montarDestinatarios([...doChamado, ...await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })], os.cliente);
   return dest ?? { motivo: MOTIVO_CLIENTE_SEM_EMAIL };
 }
@@ -71,9 +72,11 @@ export async function whatsappParaAviso(os: DadosDoDestino): Promise<string | nu
   return (await destinoDoWhatsapp(os))?.whatsapp ?? null;
 }
 
+/** Quem saiu (acesso por local inativado ou bloqueado) não recebe nem o aviso do chamado que abriu */
+type AcessoDoContato = { papelPortal?: string | null; senha?: string | null; acessoBloqueadoEm?: Date | null };
 type DadosDoDestino = {
   clienteId: string; unidadeId: string | null; cliente: { celular: string | null };
-  contatoOrigem: { nome?: string | null; whatsapp: string | null; ativo: boolean } | null;
+  contatoOrigem: ({ nome?: string | null; whatsapp: string | null; ativo: boolean } & AcessoDoContato) | null;
 };
 
 /**
@@ -81,7 +84,7 @@ type DadosDoDestino = {
  * cumprimentar a pessoa ("Olá, Maria."). O celular do cadastro do cliente não tem nome: nome null.
  */
 export async function destinoDoWhatsapp(os: DadosDoDestino): Promise<{ whatsapp: string; nome: string | null } | null> {
-  if (os.contatoOrigem?.ativo && limpo(os.contatoOrigem.whatsapp)) return { whatsapp: limpo(os.contatoOrigem.whatsapp), nome: limpo(os.contatoOrigem.nome) || null };
+  if (os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) && limpo(os.contatoOrigem.whatsapp)) return { whatsapp: limpo(os.contatoOrigem.whatsapp), nome: limpo(os.contatoOrigem.nome) || null };
   const deOrdens = (await getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId }))
     .find((c) => (c.canal === CanalComunicacao.WHATSAPP || c.canal === CanalComunicacao.AMBOS) && limpo(c.whatsapp));
   if (deOrdens) return { whatsapp: limpo(deOrdens.whatsapp), nome: limpo(deOrdens.nome) || null };
