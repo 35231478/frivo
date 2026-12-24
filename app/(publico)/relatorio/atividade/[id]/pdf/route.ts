@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // FOTOS FORA DO BANCO (b): primeiro SEM as fotos (por referência), só para a versão; as fotos só são lidas quando o
   // PDF desta versão precisa ser gerado (o guardado sai sem ler nenhuma foto)
   const dados = await carregarAtividade(id, q.get("t"), { fotos: "referencia" });
-  if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!dados) return NextResponse.json({ erro: "Relatório não encontrado. Peça um novo link a quem enviou." }, { status: 404 });
   // SEG-12: cancelado, nem o PDF sai
   if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return respostaPdfIndisponivel(req, "cancelado", () => empresaDoLink(dados.atividade.empresaId));
   if (await atividadeVencidaNoLink(dados.atividade)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoLink(dados.atividade.empresaId)); // SEG-12: 180 dias desde o último envio

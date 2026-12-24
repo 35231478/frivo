@@ -10,6 +10,6 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const painel = await painelDaTvComModulo((await params).token);
-  if (!painel) return NextResponse.json({ erro: "Painel não encontrado" }, { status: 404 });
+  if (!painel) return NextResponse.json({ erro: "Painel não encontrado. Confira o link com a empresa." }, { status: 404 });
   return NextResponse.json(painel, { headers: { "Cache-Control": "no-store" } });
 }

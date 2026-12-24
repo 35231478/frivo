@@ -140,7 +140,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
           ...(pedeMotivo(urgencia) && motivoId ? { motivoUrgenciaId: motivoId } : {}), fotos, ...(emergencia ? { emergencia: true } : {}),
         }),
       });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao abrir chamado."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível abrir o chamado. Tente de novo."); return; }
       const data = await res.json();
       foi = true;
       if (video) {

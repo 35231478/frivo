@@ -32,7 +32,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, podePedirConvite, convite, 
     try {
       const r = await fetch("/api/portal/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha. Tente de novo."); return; }
       if (email) try { sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email); } catch { /* sem armazenamento */ }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);

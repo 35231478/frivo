@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const tokenEsperado = process.env.SITE_API_TOKEN;
   if (!tokenEsperado) {
     console.error("[publico/leads] SITE_API_TOKEN não configurado.");
-    return NextResponse.json({ success: false, error: "Serviço indisponível." }, { status: 503 });
+    return NextResponse.json({ success: false, error: "Serviço indisponível. Tente de novo mais tarde." }, { status: 503 });
   }
   const tokenRecebido = req.headers.get("x-site-token");
   if (!segredoConfere(tokenRecebido, tokenEsperado)) {
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!corpo.ok) {
     return corpo.grande
       ? NextResponse.json({ success: false, error: "Pedido grande demais." }, { status: 413 })
-      : NextResponse.json({ success: false, error: "Requisição inválida." }, { status: 400 });
+      : NextResponse.json({ success: false, error: "Não foi possível enviar. Confira os campos e tente de novo." }, { status: 400 });
   }
   const raw = corpo.json;
 

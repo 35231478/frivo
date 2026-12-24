@@ -82,7 +82,7 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
     await chamar("publico/orcamentos/[token]/recusar", { token: r.tokenPublico }, { nome: "Paula", motivo: "Preço alto" });
     expect((await chamar("publico/orcamentos/[token]/aprovar", { token: r.tokenPublico }, assinatura)).json.erro).toBe("Este orçamento já foi recusado.");
     const c = await orcamento("CANCELADO");
-    expect(await chamar("publico/orcamentos/[token]/aprovar", { token: c.tokenPublico }, assinatura)).toMatchObject({ status: 400, json: { erro: "Este orçamento não está disponível para aprovação" } });
+    expect(await chamar("publico/orcamentos/[token]/aprovar", { token: c.tokenPublico }, assinatura)).toMatchObject({ status: 400, json: { erro: "Este orçamento não está aberto para aprovação. Fale com a empresa." } });
   });
 
   it("fatura: a empresa recebe o aviso com cliente, valor e quem aprovou; o segundo envio diz que já foi aprovada; o sino mostra", async () => {
@@ -97,7 +97,7 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
     expect(envios).toHaveLength(1);
     expect(envios[0]).toMatchObject({ tipo: "FATURA_APROVADA", alcance: "escritorio", chave: `fatura-aprovada:${m.id}`, mensagem: { url: `/financeiro/faturas/${m.id}` } });
     expect(envios[0].mensagem.corpo.replace(/\s/g, " ")).toBe("Escola Modelo · R$ 360,00 · por Paula Souza");
-    expect(await chamar("publico/medicoes/[token]/aprovar", { token: "tokmed" }, assinatura)).toEqual({ status: 409, json: { erro: "Esta fatura já foi aprovada.", jaRespondido: true } });
+    expect(await chamar("publico/medicoes/[token]/aprovar", { token: "tokmed" }, assinatura)).toEqual({ status: 409, json: { erro: "Esta fatura já foi aprovada. Atualize a página.", jaRespondido: true } });
     expect(envios).toHaveLength(1);
     expect(await prisma.contaReceber.count({ where: { medicaoId: m.id } })).toBe(1);
     expect(await sino()).toEqual([1, m.id]);

@@ -86,7 +86,7 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_MEDICAO", para: email, referenciaId: m.id, referenciaTipo: "ProjetoMedicao",
         variaveis: { cliente_nome: nomeExibido(m.projeto.cliente), medicao: tituloMedicao(m.numero), obra, periodo, valor: reais(Number(m.valorLiquido)), link_documento: publicUrl },
-      }).catch(() => ({ ok: false, erro: "Erro no envio." }));
+      }).catch(() => ({ ok: false, erro: "Não foi possível enviar. Tente de novo." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;

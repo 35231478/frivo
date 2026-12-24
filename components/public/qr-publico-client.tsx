@@ -312,7 +312,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-3">{erro}</div>}
       <form onSubmit={enviar} className="space-y-3">
         <label className={labelCls}>
-          Seu nome <span className="text-atrasado">*</span>
+          Nome <span className="text-atrasado">*</span>
           <input className={inputCls} autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} required />
         </label>
         <p className="text-xs text-ink-muted -mb-1" data-dica-contato>Informe ao menos um contato: e-mail ou telefone.</p>

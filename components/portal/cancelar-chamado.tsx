@@ -25,7 +25,7 @@ export function CancelarChamado({ osId }: { osId: string }) {
       setAberto(false);
       router.refresh();
     } catch {
-      setErro("Sem conexão. O chamado não foi cancelado.");
+      setErro("Sem conexão: o chamado não foi cancelado. Tente de novo.");
     } finally {
       setEnviando(false);
     }

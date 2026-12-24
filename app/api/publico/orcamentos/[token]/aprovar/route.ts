@@ -18,7 +18,7 @@ function naoResponde(status: string) {
   const frase = fraseDoOrcamentoRespondido(status);
   return frase
     ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
-    : NextResponse.json({ erro: "Este orçamento não está disponível para aprovação" }, { status: 400 });
+    : NextResponse.json({ erro: "Este orçamento não está aberto para aprovação. Fale com a empresa." }, { status: 400 });
 }
 
 /**
@@ -32,10 +32,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const body = await req.json().catch(() => null);
 
   const parsed = aprovacaoPublicaSchema.safeParse(body);
-  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
 
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
   if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) { // validade é dia civil: aprova até o fim do dia (Brasília)

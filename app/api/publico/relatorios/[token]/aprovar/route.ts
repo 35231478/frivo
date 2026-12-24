@@ -23,10 +23,10 @@ async function registrarAprovacaoDoRelatorio(empresaId: string, ordemServicoId: 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aprovacaoRelatorioSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
 
   const relatorio = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, include: { ordemServico: { select: { status: true } } } });
-  if (!relatorio) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  if (!relatorio) return NextResponse.json({ erro: "Relatório não encontrado. Confira o link com a empresa." }, { status: 404 });
   // SEG-12: OS cancelada, o relatório não é aprovado pelo link (nem gera medição)
   if (osCancelada(relatorio.ordemServico.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();

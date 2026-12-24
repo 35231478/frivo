@@ -107,7 +107,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
               <span className={cn("inline-flex mb-2", CLASSE_STATUS_MEDICAO[medicao.status])}>
                 {LABELS_STATUS_MEDICAO[medicao.status]}
               </span>
-              <p className="text-sm text-ink-muted">Esta medição ainda não foi formalmente enviada pela empresa.</p>
+              <p className="text-sm text-ink-muted">Esta fatura ainda não foi enviada. Fale com a empresa.</p>
             </div>
           )}
         </div>

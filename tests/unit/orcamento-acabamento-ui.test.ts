@@ -336,7 +336,7 @@ describe("ações na linha da lista de orçamentos", () => {
     await montar();
     await clicar($("[data-enviar-whatsapp-linha]"));
     expect(aba.close).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain("Cliente sem telefone/WhatsApp cadastrado");
+    expect(document.body.textContent).toContain("Cliente sem telefone nem WhatsApp");
     respostas[ENVIAR] = { status: 400, corpo: { erro: "Orçamento já encerrado, não é possível reenviar" } };
     await clicar($("[data-enviar-whatsapp-linha]"));
     expect(aba.close).toHaveBeenCalledTimes(2);

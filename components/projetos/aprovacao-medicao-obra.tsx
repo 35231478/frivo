@@ -51,7 +51,7 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo, documento:
     try {
       const res = await fetch(`${textos.api}/${modo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { if (res.status === 409) mostrarResultado(); erros.erroDaApi(d ?? {}, "Não foi possível registrar a resposta."); return; }
+      if (!res.ok) { if (res.status === 409) mostrarResultado(); erros.erroDaApi(d ?? {}, "Não foi possível registrar a resposta. Confira a internet e envie de novo."); return; }
       mostrarResultado();
     } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
