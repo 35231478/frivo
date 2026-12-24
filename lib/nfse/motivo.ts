@@ -85,7 +85,7 @@ function dosCampos(motivo: string): ExplicacaoMotivo[] {
 
 /** As recusas mais comuns das prefeituras, pelo texto (o código muda de cidade para cidade). A primeira que casar vale */
 const RECUSAS: { quando: RegExp; diz: ExplicacaoMotivo }[] = [
-  { quando: /(item|subitem|c[oó]digo).{0,40}(lista de servi[cç]o|servi[cç]o|tributa[cç][aã]o).{0,60}(inexist|inv[aá]lid|n[aã]o (existe|encontrad|cadastrad|permitid|habilitad))/i,
+  { quando: /(item|subitem|c[oó]digo).{0,40}(lista de servi[cç]o|servi[cç]o|tributa[cç][aã]o).{0,60}(inexist|inv[aá]lid|n[aã]o (?:[eé] |est[aá] |foi )?(existe|encontrad|cadastrad|permitid|habilitad))/i,
     diz: doServico(CAMPO_SERVICO.codigo, "A prefeitura não aceita o código deste serviço. Confira o código na lista de serviços da cidade.") },
   { quando: /al[ií]quota.{0,60}(inv[aá]lid|diferente|diverg|n[aã]o (confere|corresponde)|incorret|superior|inferior)/i,
     diz: doServico(CAMPO_SERVICO.aliquota, "A alíquota de ISS não é a que a prefeitura tem para este serviço.") },
@@ -111,6 +111,9 @@ export function explicarMotivo(motivo: string | null | undefined): ExplicacaoMot
   const r = RECUSAS.find((x) => x.quando.test(t));
   return r ? [r.diz] : [];
 }
+
+/** O motivo para uma linha da lista: a explicação; sem ela, o texto como veio */
+export const motivoCurto = (motivo: string): string => explicarMotivo(motivo).map((e) => e.texto).join(" ") || motivo;
 
 const areasPorPalavra = (t: string) => (Object.keys(PALAVRAS) as AreaMotivo[]).filter((a) => PALAVRAS[a].test(t));
 

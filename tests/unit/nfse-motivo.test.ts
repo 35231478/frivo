@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { areasDoMotivo, atalhosDoMotivo, explicarMotivo, servicoUnico, HREF_DADOS_FISCAIS, HREF_SERVICOS } from "@/lib/nfse/motivo";
+import { areasDoMotivo, atalhosDoMotivo, explicarMotivo, motivoCurto, servicoUnico, HREF_DADOS_FISCAIS, HREF_SERVICOS } from "@/lib/nfse/motivo";
 
 const tudo = { clienteId: "cli 1", podeConfigurar: true, podeEditarCliente: true };
 
@@ -55,6 +55,8 @@ describe("o motivo em português, com o campo errado (24/12)", () => {
   });
   it("não interpreta o que não conhece, o que já está em português nem a falha passageira", () => {
     for (const m of ["Erro 999", "O emissor de NFS-e recusou o certificado: ele está vencido.", "", null, "Sem conexão. Tente de novo."]) expect(explicarMotivo(m)).toEqual([]);
+    expect(motivoCurto("Erro 999")).toBe("Erro 999");
+    expect(motivoCurto("tomador.endereco.cep (CEP inválido)")).toBe("Cadastro do cliente: CEP fora do formato aceito.");
   });
   it("falha passageira não manda mexer no cadastro", () => {
     for (const m of ["A prefeitura está fora do ar.", "Sem conexão. Tente de novo.", "O PlugNotas está fora do ar ou com erro (503). Tente de novo mais tarde."]) expect(atalhosDoMotivo(m, tudo)).toEqual([]);
