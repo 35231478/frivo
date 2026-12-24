@@ -8,10 +8,11 @@ import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
-import type { LinhaLocalizacao } from "@/lib/localizacoes/lista-server";
+import type { LinhaLocalizacao, OpcoesLocalizacoes } from "@/lib/localizacoes/lista-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 
@@ -19,11 +20,16 @@ const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
 interface Permissoes { exportar: boolean; etiquetas: boolean; novo: boolean }
 
-function Topo({ total, pode }: { total: number; pode: Permissoes }) {
+function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizacoes; pode: Permissoes }) {
   const { selecionados, idsPagina } = useSelecaoLinhas();
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const filtros: FiltroDef[] = [{
+  const deEscolhas = (id: string, label: string, lista: OpcoesLocalizacoes["clientes"]): FiltroDef => ({
+    id, label, params: [id],
+    etiqueta: () => `${label}: ${(sp.get(id) ?? "").split(",").filter(Boolean).map((v) => lista.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+    render: () => <FiltroEscolhas opcoes={lista} valor={sp.get(id) ?? ""} onChange={(v) => navegar({ [id]: v })} rotulo={label} />,
+  });
+  const filtros: FiltroDef[] = [deEscolhas("cliente", "Cliente", opcoes.clientes), deEscolhas("cidade", "Cidade", opcoes.cidades), {
     id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Inativos",
     render: () => (
       <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
@@ -53,22 +59,23 @@ function Topo({ total, pode }: { total: number; pode: Permissoes }) {
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
 /** Clientes › Localizações: um local por linha, de todos os clientes, com o endereço, o contato e os equipamentos */
-export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEquipamentos, pode }: {
-  linhas: LinhaLocalizacao[]; total: number; pagina: number; porPagina: number; q: string;
+export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q, verEquipamentos, pode }: {
+  linhas: LinhaLocalizacao[]; opcoes: OpcoesLocalizacoes; total: number; pagina: number; porPagina: number; q: string;
   /** O número de equipamentos abre a lista deles: só para quem vê Equipamentos */
   verEquipamentos: boolean;
   pode: Permissoes;
 }) {
-  const inativos = useSearchParams().get("inativos") === "1";
+  const sp = useSearchParams();
+  const filtrada = ["inativos", "cliente", "cidade"].some((k) => sp.get(k));
   return (
     <ListaUrl chave="localizacoes" qAtual={q} rota="/localizacoes">
      <SelecaoLinhasProvider idsPagina={linhas.map((l) => l.id)}>
       <div className="space-y-3" data-pagina-localizacoes>
-        <Topo total={total} pode={pode} />
+        <Topo total={total} opcoes={opcoes} pode={pode} />
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {linhas.length === 0 ? (
-              q || inativos
+              q || filtrada
                 ? <SemResultado busca={q} data-lista-vazia />
                 : <PrimeiraVez frase="Nenhuma localização cadastrada." acao={pode.novo && <AcaoVazio rotulo="Nova localização" href="/localizacoes/nova" />} data-lista-vazia />
             ) : (
@@ -80,6 +87,7 @@ export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEqui
                         <span className="block font-semibold text-ink truncate">{l.nome}</span>
                         <span className="block text-sm text-ink-muted truncate">{l.cliente}</span>
                         <span className="block text-xs text-ink-muted">{[l.endereco, l.cidade].filter(Boolean).join(", ") || "Sem endereço"}</span>
+                        {verEquipamentos && l.equipamentos > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-equipamentos-cartao>{l.equipamentos === 1 ? "1 equipamento" : `${l.equipamentos} equipamentos`}</span>}
                       </Link>
                       {l.telefone && <a href={`tel:${l.telefone.replace(/\D/g, "")}`} className="inline-flex items-center min-h-11 text-sm text-acento tabular-nums">{formatarTelefone(l.telefone)}</a>}
                     </li>
