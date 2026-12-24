@@ -5,6 +5,7 @@ import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { LABELS_STATUS_OS, formatarDataHora, formatarInstante } from "@/lib/utils";
 import { RESUMO_MAX, marcaDoResumo, resumoPrecisaRefazer } from "@/lib/os/ficha/dados-novos-field";
+import { resumosDesatualizados } from "@/lib/os/resumo-desatualizado-server";
 import type { Permissoes } from "@/lib/permissoes";
 
 /**
@@ -132,6 +133,8 @@ export async function atualizarResumoDaOs(
   if (!dados) return "nada";
   const marca = marcaDoResumo(dados);
   if (!resumoPrecisaRefazer(os, marca)) return "em-dia";
+  // Resumo desatualizado: o que o cliente recebeu só muda com o toque do escritório
+  if (os.resumo?.trim() && (await resumosDesatualizados(osId, empresaId)).length) return "em-dia";
   if (!op.cliente && !process.env.ANTHROPIC_API_KEY) return "sem-ia";
 
   // O uso da IA fica no registro: de quem concluiu ou, sem pessoa (o link do cliente), de quem abriu a OS

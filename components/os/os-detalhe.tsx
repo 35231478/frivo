@@ -415,7 +415,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}
           {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
-          <ResumoDaOs os={os} />
+          <ResumoDaOs os={os} onAtualizado={() => { toast("Resumo atualizado."); router.refresh(); }} />
           <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           <DadosDaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}

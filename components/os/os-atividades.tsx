@@ -40,6 +40,7 @@ import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { ReabrirOs } from "@/components/os/reabrir-os";
+import { EVENTO_RESUMO_ATUALIZADO } from "@/lib/os/resumo-desatualizado";
 import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
@@ -232,14 +233,15 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     return () => window.removeEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
   }, [osId]);
 
-  // Reaberta (por aqui ou pelo "Mais opções" da OS): a lista acompanha sem recarregar
+  // Reaberta (por aqui ou pelo "Mais opções" da OS) ou com o resumo atualizado: a lista acompanha sem recarregar
   useEffect(() => {
     const ouvir = (e: Event) => {
-      const d = (e as CustomEvent<{ osId: string; atividade: { id: string; status: string; iniciadaEm: string | null; concluidaEm: string | null } }>).detail;
+      const d = (e as CustomEvent<{ osId: string; atividade: { id: string } }>).detail;
       if (d?.osId === osId && d.atividade) setAtividades((p) => p.map((x) => (x.id === d.atividade.id ? { ...x, ...d.atividade } : x)));
     };
-    window.addEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
-    return () => window.removeEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
+    const eventos = [EVENTO_ATIVIDADE_REABERTA, EVENTO_RESUMO_ATUALIZADO];
+    eventos.forEach((e) => window.addEventListener(e, ouvir));
+    return () => eventos.forEach((e) => window.removeEventListener(e, ouvir));
   }, [osId]);
 
   /** Parte 2: arquivar tira o cartão da lista (o filtro "Arquivadas" mostra e desarquiva); nada mais muda */

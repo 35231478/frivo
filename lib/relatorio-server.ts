@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { conformeEspecialidades } from "@/lib/atividade-equipe";
+import { comoNoResumo } from "@/lib/os/resumo-desatualizado-server";
 
 /** Campos do equipamento no relatório da OS (ambiente/setor separados do tipo + capacidade). */
 const SELECT_EQUIP_RELATORIO = {
@@ -137,6 +138,7 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
   if (!relatorio) return null;
   // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
   if (carga === "conteudo") await resolverFotosServico(relatorio.ordemServico.atividades);
+  relatorio.ordemServico.atividades = await comoNoResumo(relatorio.ordemServico.atividades); // resumo desatualizado: espera o escritório
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   const mostrar = await mostrarEspecialidades(relatorio.empresaId);
   relatorio.ordemServico.atividades = relatorio.ordemServico.atividades.map((a) => conformeEspecialidades(a, mostrar));
@@ -203,6 +205,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   if (!atividade || atividade.id !== atividadeId) return null;
   // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
   if (carga === "conteudo") await resolverFotosServico([atividade]);
+  Object.assign(atividade, (await comoNoResumo([atividade]))[0]); // resumo desatualizado: espera o escritório
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
   // Parte 6: o formulário marcado Privado na OS não sai no relatório da atividade (é do cliente)
