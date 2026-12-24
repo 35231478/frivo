@@ -15,6 +15,7 @@
  * se sobrepõem são unidos, e o pedaço sobreposto é dividido entre as OS daquele momento.
  */
 import { z } from "zod";
+import { unidadeGenerica } from "@/lib/tecnico/inicio-dia";
 
 export const MODOS_SIMULTANEAS = ["UMA", "MESMO_LOCAL", "LIVRE"] as const;
 export type ModoSimultaneas = (typeof MODOS_SIMULTANEAS)[number];
@@ -60,9 +61,9 @@ export function chaveDoLocal(p: { endereco?: string | null; unidadeId?: string |
   return `c:${p.clienteId ?? ""}`;
 }
 
-/** O nome do local na pergunta: a unidade, o endereço ou o cliente (o que houver) */
+/** O nome do local na pergunta: a unidade (o cliente, se ela se chama "Principal", "Matriz"…), o endereço ou o cliente */
 export function nomeDoLocal(p: { unidade?: string | null; endereco?: string | null; cliente?: string | null }): string | null {
-  return [p.unidade, p.endereco, p.cliente].map((x) => (x ?? "").trim()).find(Boolean) ?? null;
+  return [unidadeGenerica(p.unidade) ? (p.unidade && p.cliente) : p.unidade, p.endereco, p.cliente].map((x) => (x ?? "").trim()).find(Boolean) ?? null;
 }
 
 /* ───────── o conflito ───────── */
