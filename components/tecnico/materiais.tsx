@@ -133,7 +133,9 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   const [descricao, setDescricao] = useState("");
   const [unidade, setUnidade] = useState("un");
   const [qtd, setQtd] = useState(linha ? String(linha.quantidade).replace(".", ",") : "1");
-  const [equip, setEquip] = useState<string>(linha ? (linha.equipamentoId ?? "") : (equipamentoId ?? ""));
+  const [equip, setEquip] = useState<string>(linha ? (linha.equipamentoId ?? "") : (equipamentoId
+    // 23/12: com um equipamento só na OS, o material é dele (dá para trocar para "Geral da OS")
+    ?? (x.equipamentos.length === 1 ? x.equipamentos[0].equipamento.id : "")));
   // A17: o material era do cliente (não baixa estoque nem é cobrado)
   const [doCliente, setDoCliente] = useState(!!linha?.doCliente);
   const [gravando, setGravando] = useState(false);
