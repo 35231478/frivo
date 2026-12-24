@@ -18,13 +18,13 @@ import type { NovaOperacao, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 const MSG = "Atividade concluída por Maria às 14:32: a marcação do equipamento não entra mais. Fotos e respostas do checklist entram.";
 
 describe("N9 — regras puras", () => {
-  it("o que entra depois de concluída: só a foto do equipamento e a resposta do checklist", () => {
+  it("o que entra depois de concluída: as fotos e o registro do equipamento (24/12: também “Tudo normal”, situação e início)", () => {
     // A1: a correção do grupo da foto (Antes/Depois) entra como a própria foto
-    expect([...ENTRAM_DEPOIS_DE_CONCLUIDA].sort()).toEqual(["foto", "fotoMomento", "resposta"]);
+    expect([...ENTRAM_DEPOIS_DE_CONCLUIDA].sort()).toEqual(["audio", "formulario", "foto", "fotoMomento", "fotoOs", "iniciarLimpeza", "resposta", "situacaoEquipamento", "tudoOk"]);
     // a recusa por "já concluída" não segura a foto e a resposta; segura o resto
     expect(esperaRecusada("foto", STATUS_JA_CONCLUIDA)).toBe(false);
     expect(esperaRecusada("resposta", STATUS_JA_CONCLUIDA)).toBe(false);
-    for (const t of ["equipamento", "adicional", "fotoOs", "tudoOk", "audio", "concluir"]) expect(esperaRecusada(t, STATUS_JA_CONCLUIDA)).toBe(true);
+    for (const t of ["equipamento", "adicional", "material", "pausar", "concluir"]) expect(esperaRecusada(t, STATUS_JA_CONCLUIDA)).toBe(true);
     // outra recusa qualquer (ex.: 422) segura também a foto e a resposta, como antes; o chat nunca espera
     expect(esperaRecusada("foto", 422)).toBe(true);
     expect(esperaRecusada("resposta")).toBe(true);
