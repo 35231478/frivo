@@ -252,7 +252,7 @@ function Corpo(props: ListaComprasProps) {
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
-              { id: "data", titulo: "Data da compra", largura: 124, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
+              { id: "data", titulo: "Compra", largura: 100, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
               { id: "previsao", titulo: "Previsão", largura: 100 },
               { id: "nf", titulo: "Nº da NF", largura: 110, classe: "truncate" },
               { id: "fornecedor", titulo: "Fornecedor", minimo: 170, obrigatoria: true, classe: "truncate" },
