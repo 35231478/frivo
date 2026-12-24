@@ -1,3 +1,4 @@
+import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -120,6 +121,8 @@ export default async function OrcamentoDetalhePage({
 
   // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
   const podeEditar = orcamento.status === "RASCUNHO" && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
+  // Já enviado ou recusado: o Editar abre o formulário e o Salvar devolve a Rascunho (os itens da tela seguem travados)
+  const podeEditarReabrindo = statusReabreAoSalvar(orcamento.status) && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
   // A venda aprovada se edita sem nota nem recebimento (a tela de edição confere e diz o motivo quando não dá)
   const podeEditarVenda = orcamento.status === "APROVADO" && !!orcamento.dataVenda
     && pode(session.user.permissoes, "orcamentos", "editar", session.user.role) && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
@@ -202,7 +205,7 @@ export default async function OrcamentoDetalhePage({
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="card-title">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
             {/* Um jeito só de editar, como no Conta Azul: o formulário inteiro */}
-            {(podeEditar || podeEditarVenda) && (
+            {(podeEditar || podeEditarVenda || podeEditarReabrindo) && (
               <Link href={`/orcamentos/${orcamento.id}/editar`} className="btn-outline !px-3 !py-1.5" data-editar-dados><Pencil className="w-3.5 h-3.5" aria-hidden /> Editar</Link>
             )}
           </div>
@@ -440,7 +443,7 @@ export default async function OrcamentoDetalhePage({
         aba={aba}
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
-          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
           contatos,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}

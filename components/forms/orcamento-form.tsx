@@ -38,7 +38,8 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera } from "lucide-react";
+import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
+import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
@@ -200,6 +201,8 @@ interface OrcamentoFormProps {
   criarVenda?: boolean;
   /** Venda ou orçamento já aprovado: salvar atualiza a OS e a cobrança (lib/orcamentos/editar-venda-server) */
   aprovada?: { travaItens: string | null };
+  /** Já enviado ou recusado: o Salvar devolve a Rascunho */
+  reabre?: boolean;
   /**
    * Venda recorrente = o contrato (23/12, como no Conta Azul: um formulário só). Quem abre a tela entrega o formulário do
    * contrato (components/contratos/novo-contrato) e ele toma o lugar deste enquanto o tipo for Venda recorrente; os
@@ -318,6 +321,7 @@ export function OrcamentoForm({
   itemInicial,
   criarVenda = false,
   aprovada,
+  reabre = false,
   contrato,
   soContrato,
   padroes,
@@ -822,6 +826,7 @@ export function OrcamentoForm({
       // Clone: a trilha do orçamento novo e a do original registram a cópia
       ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
       ...(mode === "editar" && inicial?.versao ? { versao: inicial.versao } : {}),
+      ...(reabre ? { reabrir: true } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -1092,6 +1097,12 @@ export function OrcamentoForm({
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
           Orçamento de {ocorrencias.resumo}. Ao criar, as pendências ficam ligadas a ele.
+        </p>
+      )}
+
+      {reabre && (
+        <p className="flex items-start gap-1.5 text-sm text-atencao-texto" role="note" data-edita-reabrindo>
+          <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{AVISO_EDITA_REABRINDO}
         </p>
       )}
 
