@@ -1,3 +1,4 @@
+import { mesmoNome } from "@/lib/busca-sem-acento";
 import { garantirLocalPrincipal, saldosPorLocal } from "@/lib/estoque/locais-server";
 import { chaveSigla, UNIDADES_PADRAO } from "@/lib/estoque/unidades-medida";
 import { garantirUnidades, produtosComUnidade } from "@/lib/estoque/unidades-medida-server";
@@ -338,7 +339,7 @@ const usuarios: RegrasCadastro = {
 /** Nome único entre os tipos ATIVOS (um inativo com o mesmo nome não impede: reative-o ou use outro). */
 async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string) {
   return !!(await prisma.tipoEquipamentoCustom.findFirst({
-    where: { empresaId, ativo: true, nome: { equals: nome, mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { id: true },
+    where: { empresaId, ativo: true, ...(await mesmoNome("tipoEquipamentoCustom", empresaId, nome)), ...(exceto && { id: { not: exceto } }) }, select: { id: true },
   }));
 }
 
@@ -935,7 +936,7 @@ const kitsMaterial: RegrasCadastro = {
 /** Nome único na empresa, sem diferença de maiúsculas/minúsculas (ativa ou inativa). */
 async function contaBancariaComNome(empresaId: string, nome: string, exceto?: string) {
   return prisma.contaBancaria.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    where: { empresaId, ...(await mesmoNome("contaBancaria", empresaId, nome)), ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1077,7 +1078,7 @@ const contasBancarias: RegrasCadastro = {
 /** Nome único na empresa, sem diferença de maiúsculas/minúsculas (ativo ou inativo). */
 async function centroComNome(empresaId: string, nome: string, exceto?: string) {
   return prisma.centroCusto.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    where: { empresaId, ...(await mesmoNome("centroCusto", empresaId, nome)), ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1151,8 +1152,8 @@ const unidadesMedida: RegrasCadastro = {
   },
 };
 
-const localComNome = (empresaId: string, nome: string, exceto?: string) => prisma.localEstoque.findFirst({
-  where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, ativo: true },
+const localComNome = async (empresaId: string, nome: string, exceto?: string) => prisma.localEstoque.findFirst({
+  where: { empresaId, ...(await mesmoNome("localEstoque", empresaId, nome)), ...(exceto && { id: { not: exceto } }) }, select: { nome: true, ativo: true },
 });
 const msgLocal = (l: { nome: string; ativo: boolean }) => `Já existe o local de estoque “${l.nome}”${l.ativo ? "" : " (inativo: reative-o)"}.`;
 const locaisEstoque: RegrasCadastro = {
@@ -1287,7 +1288,7 @@ const msgNatureza = (n: { nome: string; ativo: boolean }) =>
 async function naturezaComNome(empresaId: string, nome: unknown, exceto?: string) {
   if (typeof nome !== "string") return null;
   return prisma.naturezaOperacao.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { NOT: { id: exceto } } : {}) },
+    where: { empresaId, ...(await mesmoNome("naturezaOperacao", empresaId, nome)), ...(exceto ? { NOT: { id: exceto } } : {}) },
     select: { nome: true, ativo: true },
   });
 }
@@ -1450,8 +1451,8 @@ const motivosUrgencia: RegrasCadastro = {
  */
 function nomeUnico(modelo: "osMarcador" | "classificacaoAtividade", rotulo: string): RegrasCadastro {
   const t = () => (modelo === "osMarcador" ? prisma.osMarcador : prisma.classificacaoAtividade) as any;
-  const igual = (empresaId: string, nome: string, fora?: string) =>
-    t().findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(fora ? { id: { not: fora } } : {}) } });
+  const igual = async (empresaId: string, nome: string, fora?: string) =>
+    t().findFirst({ where: { empresaId, ...(await mesmoNome(modelo, empresaId, nome)), ...(fora ? { id: { not: fora } } : {}) } });
   return {
     criar: async (dados, ator) => {
       const nome = String(dados.nome ?? "").trim();

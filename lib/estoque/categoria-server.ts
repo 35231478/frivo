@@ -1,3 +1,4 @@
+import { mesmoNome } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIAS_PADRAO } from "@/lib/estoque/categoria";
 
@@ -19,7 +20,7 @@ export async function garantirCategoriasProdutoPadrao(empresaId: string) {
 
 export async function categoriaProdutoComNome(empresaId: string, nome: string, exceto?: string) {
   return prisma.categoriaProduto.findFirst({
-    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    where: { empresaId, ...(await mesmoNome("categoriaProduto", empresaId, nome)), ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });
 }
