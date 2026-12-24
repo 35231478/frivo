@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { Button } from "@/components/ui/button";
+import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
 import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
@@ -18,7 +18,7 @@ function mascararCpf(v: string): string {
 }
 
 export function AprovacaoRelatorio({ token }: { token: string }) {
-  const router = useRouter();
+  const { atualizando, mostrarResultado } = useAtualizarPagina();
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
@@ -26,7 +26,8 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [gravando, setEnviando] = useState(false);
+  const enviando = gravando || atualizando; // travado até o resultado estar na tela
 
   async function confirmar() {
     setErro("");
@@ -44,11 +45,11 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (foiRespondido(err)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
+        if (foiRespondido(err)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação.");
         return;
       }
-      router.refresh();
+      mostrarResultado();
     } catch {
       setErro(MSG_SEM_CONEXAO);
     } finally {

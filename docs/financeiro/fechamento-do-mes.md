@@ -19,6 +19,8 @@ Meses com pacote já enviado ficam fechados quando o código for publicado. Reab
 | Mudar valor, categoria, centro de custo, rateio ou data de competência | Recusado, com o motivo |
 | Mudar só o vencimento | Aceito; a competência original fica gravada e a linha do tempo registra |
 | Mudar descrição, observação ou anexo | Aceito |
+| Recuperar uma perda do mês fechado (o cliente pagou depois) | Aceito: a perda continua no mês dela e a recuperação entra na DRE no mês do recebimento |
+| Voltar a cobrar uma perda do mês fechado | Recusado, com o motivo |
 | Receber ou pagar o principal | Aceito: o dinheiro entra na data da baixa |
 | Juros, multa, desconto ou tarifa com data dentro do mês fechado | Recusado; com data de mês aberto, aceito |
 | Boleto pago avisado pelo banco | Sempre entra |

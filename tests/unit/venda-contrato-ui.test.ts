@@ -99,6 +99,11 @@ async function adicionarServico() {
   await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
+/** O contrato ativo não se salva sem item: o seletor do contrato só pesquisa serviços */
+async function adicionarAoContrato() {
+  await digitar($("[data-itens-do-contrato] input[placeholder^='Pesquisar serviço']"), "Limpe");
+  await clicar($$("[data-itens-do-contrato] button").find((b) => b.textContent?.includes("Limpeza de split")));
+}
 const salvar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); await esperar(); };
 const postOrcamento = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/orcamentos")?.corpo;
 const postContrato = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")?.corpo;
@@ -130,6 +135,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     // Um Salvar e um Cancelar, no rodapé
     expect($$("button").filter((b) => b.textContent?.trim() === "Salvar")).toHaveLength(1);
     expect($$("button").filter((b) => b.textContent?.trim() === "Cancelar")).toHaveLength(1);
+    await adicionarAoContrato();
     await salvar();
     expect(postContrato()).toMatchObject({ clienteId: "c1", numero: "CT-2026-0040", numeroAutomatico: true, status: "ATIVO", periodicidade: "MENSAL", dataInicio: HOJE, dataFim: "2027-12-22", diaFaturamento: 23 });
     expect(postOrcamento()).toBeUndefined();
@@ -140,7 +146,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await adicionarServico();
     await tipo("RECORRENTE");
     expect(titulo()).toContain("Novo contrato");
-    expect($$<HTMLInputElement>("[data-itens-do-contrato] input").map((i) => i.value)).toContain("Limpeza de split");
+    expect($$<HTMLInputElement>("[data-itens-do-contrato] input, [data-itens-do-contrato] textarea").map((i) => i.value)).toContain("Limpeza de split");
     await tipo("AVULSA");
     expect(titulo()).toContain("Nova venda");
     expect(document.body.innerHTML).toContain("Limpeza de split");
@@ -154,6 +160,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await montar({ vendaInicial: "RECORRENTE" });
     await digitar($("input[name=numero]"), "CT-77");
     await escolher($<HTMLSelectElement>("[data-vendedor-venda]"), "u2");
+    await adicionarAoContrato();
     await salvar();
     expect(postContrato()).toMatchObject({ numero: "CT-77", vendedorId: "u2" });
     expect(postContrato()).not.toHaveProperty("numeroAutomatico");

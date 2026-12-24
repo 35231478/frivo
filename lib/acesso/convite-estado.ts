@@ -104,6 +104,6 @@ export function rotuloDaSituacao(e: { situacao: SituacaoAcesso; convite?: { emai
 export function mensagemDoConvite(d: { nome: string; empresa?: string | null; link: string; expiraEm: Date | string }): string {
   const primeiro = d.nome.trim().split(/\s+/)[0] || d.nome;
   const validade = new Date(d.expiraEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-  return `Olá, ${primeiro}. O acesso ao sistema${d.empresa ? ` de ${d.empresa}` : ""} foi criado.\n` +
+  return `${primeiro}, o acesso ao sistema${d.empresa ? ` de ${d.empresa}` : ""} foi criado.\n` +
     `Crie a senha por este link (pessoal, de uso único, vale até ${validade}):\n${d.link}`;
 }

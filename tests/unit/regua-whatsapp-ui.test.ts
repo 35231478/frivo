@@ -149,7 +149,7 @@ describe("tela Régua de cobrança: WhatsApp", () => {
     await montar();
     await escolher($<HTMLSelectElement>('[data-regua-modelo="modeloAntesId"]')!, "");
     await clicar($("[data-salvar-regua]")!);
-    expect($("[data-regua-erro]")!.textContent).toBe(MSG_REGUA_WHATSAPP.escolhaModelo);
+    expect($("[data-campo-nome=modeloAntesId] [data-erro-campo]")!.textContent).toBe(MSG_REGUA_WHATSAPP.escolhaModelo);
     expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
   });
 

@@ -352,19 +352,22 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-3" data-novo-item>
           {!edicao && modo === "servico" && (
             <FormField label="Serviço do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Serviço com composição entra com os materiais e peças.">
-              <SeletorCadastro entidade="servicos" filtrar={servicoDoCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="servicos" filtrar={servicoDoCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "produto" && (
             <FormField label="Produto do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Entra como item de produto, cobrado à parte.">
-              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ produtoId: v })} nome="produtoId" placeholder={salvando ? "Carregando…" : "Escolha o produto…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ produtoId: v })} nome="produtoId" placeholder={salvando ? "Carregando…" : "Escolha o produto…"} disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "livre" && (
             <Button type="button" variant="secondary" size="sm" onClick={() => setEdicao({ tipo: "SERVICO", servicoId: null, produtoId: null, descricao: "", quantidade: 1, valorUnitario: 0, valorManual: false })} data-acao="linha-livre">Linha livre</Button>
           )}
           {edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => { setEdicao(null); setModo(null); }} salvando={salvando} clienteId={clienteId} tabelaDoClienteId={tabelaDoClienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
-          {!edicao && <div className="flex justify-end"><Button type="button" variant="secondary" size="sm" onClick={() => setModo(null)}><X className="w-4 h-4" /> Fechar</Button></div>}
+          {!edicao && <div className="flex justify-end gap-2">
+            {/* Sem catálogo (a empresa que começa): o serviço digitado, sem fechar e procurar o outro botão */}
+            {modo === "servico" && <Button type="button" variant="ghost" size="sm" onClick={linhaLivre} data-acao="livre-no-catalogo"><Plus className="w-4 h-4" /> Linha livre</Button>}
+            <Button type="button" variant="secondary" size="sm" onClick={() => setModo(null)}><X className="w-4 h-4" /> Fechar</Button></div>}
         </div>
       )}
 

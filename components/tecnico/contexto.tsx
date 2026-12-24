@@ -45,6 +45,8 @@ export interface UsuarioApp {
    * lib/tecnico/permissao-equipamento › cadastroNoAparelho). Ausente = sim
    */
   podeCadastrarEquipamento?: boolean;
+  /** Quem também trabalha no escritório (o dono que atende em campo): a volta para o sistema e a cobrança da OS concluída */
+  escritorio?: { cobrar: boolean; ficha: string | null } | null;
   /** Quando este login entrou (ms): 7 dias sem contato com o servidor pedem um login mais novo (offline/contato) */
   entrouEm?: number | null;
 }
