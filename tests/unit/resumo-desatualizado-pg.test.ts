@@ -36,15 +36,15 @@ const sync = async (operacoes: unknown[]) => (await chamar(() => import("@/app/a
 
 const FOTO = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]).toString("base64")}`;
 const foto = (atividadeId: string, equipamentoId: string) => op("foto", atividadeId, { equipamentoId, dados: { dataUrl: FOTO, clientId: `foto-${atividadeId}-${equipamentoId}` } });
-const BASE = "1 equipamento atendido no local Central.\nNenhum problema registrado.\n1 equipamento não atendido: Central.";
+const BASE = "1 equipamento atendido no local Central 1.\nNenhum problema registrado.\n1 equipamento não atendido: Central 2.";
 const DELA = "Troca do rolamento e limpeza do condensador. O segundo chiller não foi atendido por falta de sinal.\nCliente ciente da próxima visita.";
 
 describe("o texto novo", () => {
-  const p = { baseAntiga: BASE, baseNova: "2 equipamentos atendidos no local Central.", chegaram: ["Chiller 2, Central"], aindaNao: null };
+  const p = { baseAntiga: BASE, baseNova: "2 equipamentos atendidos no local Central.", chegaram: ["Chiller 2, Central 2"], aindaNao: null };
   it("o que o app montou é montado de novo; o que a pessoa escreveu fica, sem a frase do não atendido", () => {
     expect(resumoAtualizado({ ...p, gravado: BASE })).toBe("2 equipamentos atendidos no local Central.");
-    expect(resumoAtualizado({ ...p, gravado: DELA })).toBe("Troca do rolamento e limpeza do condensador.\nCliente ciente da próxima visita.\nAtendido depois da conclusão: Chiller 2, Central.");
-    expect(resumoAtualizado({ ...p, gravado: DELA, aindaNao: "1 equipamento não atendido: Sala 3." })).toMatch(/Chiller 2, Central\.\n1 equipamento não atendido: Sala 3\.$/);
+    expect(resumoAtualizado({ ...p, gravado: DELA })).toBe("Troca do rolamento e limpeza do condensador.\nCliente ciente da próxima visita.\nAtendido depois da conclusão: Chiller 2, Central 2.");
+    expect(resumoAtualizado({ ...p, gravado: DELA, aindaNao: "1 equipamento não atendido: Sala 3." })).toMatch(/Chiller 2, Central 2\.\n1 equipamento não atendido: Sala 3\.$/);
   });
 });
 
@@ -71,7 +71,7 @@ describe.skipIf(!URL_PG)("resumo desatualizado na OS e no relatório (PostgreSQL
     await prisma.usuario.create({ data: { id: "uAna", empresaId: "e1", nome: "Ana", email: "uAna@x.test", senha: "x", role: "ADMIN" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital Fictício", cpfCnpj: "1" } });
     await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" } });
-    await prisma.equipamento.createMany({ data: [1, 2].map((n) => ({ id: `ch${n}`, empresaId: "e1", unidadeId: "un1", tipo: "CHILLER", marca: "Marca", modelo: "M", nome: `Chiller ${n}`, localizacao: "Central" })) });
+    await prisma.equipamento.createMany({ data: [1, 2].map((n) => ({ id: `ch${n}`, empresaId: "e1", unidadeId: "un1", tipo: "CHILLER", marca: "Marca", modelo: "M", nome: `Chiller ${n}`, localizacao: `Central ${n}` })) });
     for (const o of ["A", "B", "C"]) {
       await prisma.ordemServico.create({ data: { id: `os${o}`, empresaId: "e1", numero: `OS-${o}`, clienteId: "c1", unidadeId: "un1", criadoPorId: "uAna", descricao: "Preventiva dos chillers" } });
       await prisma.atividadeOs.create({ data: { id: `at${o}`, empresaId: "e1", ordemServicoId: `os${o}`, titulo: "Preventiva", tecnicoId: "tMaria", dataAgendada: new Date(), status: "EM_ANDAMENTO", iniciadaEm: new Date(Date.now() - 3_600_000), tecnicosEquipe: { create: [{ tecnicoId: "tJoao" }] } } });
@@ -99,7 +99,7 @@ describe.skipIf(!URL_PG)("resumo desatualizado na OS e no relatório (PostgreSQL
     tecnico("Joao");
     expect((await sync([foto("atA", "ch2")]))[0]).toMatchObject({ ok: true });
     escritorio();
-    expect((await resumo("osA")).json).toMatchObject({ resumo: "Resumo enviado: o segundo chiller não foi atendido.", desatualizados: [{ atividadeId: "atA", equipamentos: ["Chiller 2, Central"] }] });
+    expect((await resumo("osA")).json).toMatchObject({ resumo: "Resumo enviado: o segundo chiller não foi atendido.", desatualizados: [{ atividadeId: "atA", equipamentos: ["Chiller 2, Central 2"] }] });
     const depois = await doCliente("osA");
     expect(depois.resumoOs).toBe(antes.resumoOs);
     expect(depois.equipamentos.map((e: any) => e.titulo)).toEqual(["Chiller 1"]);
@@ -118,14 +118,14 @@ describe.skipIf(!URL_PG)("resumo desatualizado na OS e no relatório (PostgreSQL
     const r = await resumo("osA", { acao: "atualizar" });
     expect(r.status).toBe(200);
     const novo = await daAtividade("atA");
-    expect(novo).toMatch(/^2 equipamentos atendidos no local Central\./);
+    expect(novo).toMatch(/^2 equipamentos atendidos nos locais Central 1 e Central 2\./);
     expect(novo).not.toMatch(/não atendido/);
     expect(r.json.atividades).toEqual([{ id: "atA", resumo: novo }]);
     const d = await doCliente("osA");
     expect(d.equipamentos.map((e: any) => e.titulo).sort()).toEqual(["Chiller 1", "Chiller 2"]);
     expect(d.resumoOs ?? "").not.toMatch(/não (foi )?atendido/);
     const h = await prisma.osHistorico.findMany({ where: { ordemServicoId: "osA", acao: "Resumo da conclusão atualizado" } });
-    expect(h.map((x: any) => [x.usuarioId, x.detalhes])).toEqual([["uAna", `"Preventiva" · Entrou: Chiller 2, Central · Antes: ${BASE}`]]);
+    expect(h.map((x: any) => [x.usuarioId, x.detalhes])).toEqual([["uAna", `"Preventiva" · Entrou: Chiller 2, Central 2 · Antes: ${BASE}`]]);
     expect((await resumo("osA")).json.desatualizados).toEqual([]);
   });
 
@@ -135,8 +135,8 @@ describe.skipIf(!URL_PG)("resumo desatualizado na OS e no relatório (PostgreSQL
     await sync([foto("atB", "ch2")]);
     escritorio();
     await resumo("osB", { acao: "atualizar" });
-    expect(await daAtividade("atB")).toBe("Troca do rolamento e limpeza do condensador.\nCliente ciente da próxima visita.\nAtendido depois da conclusão: Chiller 2, Central.");
-    expect(await prisma.ordemServico.findUnique({ where: { id: "osB" }, select: { resumo: true, resumoEditado: true } })).toEqual({ resumo: "Orçamento segue amanhã.\nAtendido depois da conclusão: Chiller 2, Central.", resumoEditado: true });
+    expect(await daAtividade("atB")).toBe("Troca do rolamento e limpeza do condensador.\nCliente ciente da próxima visita.\nAtendido depois da conclusão: Chiller 2, Central 2.");
+    expect(await prisma.ordemServico.findUnique({ where: { id: "osB" }, select: { resumo: true, resumoEditado: true } })).toEqual({ resumo: "Orçamento segue amanhã.\nAtendido depois da conclusão: Chiller 2, Central 2.", resumoEditado: true });
   });
 
   it("o próprio celular sem sinal (o toque de concluir é de antes, o envio é junto): sem aviso", async () => {
