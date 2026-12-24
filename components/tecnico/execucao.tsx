@@ -31,7 +31,7 @@ import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
-import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
+import { resumoComTextoDoTecnico } from "@/lib/relatorio-os/resumo-cliente";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -1130,7 +1130,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   });
   // OS reaberta: o resumo escrito na conclusão anterior continua valendo até ser trocado (antes, concluir de novo gravava
   // o texto montado pelo app por cima do que o técnico tinha escrito). O que era só linha montada pelo app não conta
-  const anterior = observacaoGeral(x.atividade.resumoAnterior) ? x.atividade.resumoAnterior!.trim() : null;
+  const anterior = resumoComTextoDoTecnico(x.atividade.resumoAnterior);
   const [usarAnterior, setUsarAnterior] = useState(true);
   const doAnterior = usarAnterior && !!anterior && anterior !== textoBase;
   const automatico = doAnterior ? anterior : ia && ia.base === textoBase ? ia.texto : textoBase;
