@@ -363,19 +363,19 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {([["bancos", "Em bancos"], ["caixinha", "Em caixinha"], ["cartoes", "Cartões de crédito"]] as const).filter(([g]) => grupos[g].quantas > 0).map(([g, rotulo]) => (
               <div key={g} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-grupo={g}>
                 <dt className="text-ink-muted">{rotulo} <span className="text-xs text-ink-subtle">({grupos[g].quantas})</span></dt>
-                <dd className={cn("tabular-nums", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
               </div>
             ))}
             {/* Movimentos sem conta (o "(Em branco)" do Conta Azul): aparecem enquanto houver (pergunta 2) */}
             {emBranco !== 0 && (
               <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-em-branco>
                 <dt className="inline-flex items-center gap-1 text-ink-muted">{ROTULO_SEM_CONTA}<Dica texto={DICA_SEM_CONTA} rotulo={ROTULO_SEM_CONTA} /></dt>
-                <dd className={cn("tabular-nums", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
+                <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
               </div>
             )}
             <div className="flex items-center justify-between gap-3 px-4 py-3" data-saldo-total>
               <dt className="font-semibold text-ink">Saldo de todas as contas</dt>
-              <dd className={cn("tabular-nums font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
+              <dd className={cn("tabular-nums whitespace-nowrap font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
             </div>
           </dl>
         )}

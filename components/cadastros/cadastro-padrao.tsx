@@ -639,8 +639,9 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
                     {massa && <span className="pt-0.5"><CheckboxLinha id={item.id} rotulo={item.nome} /></span>}
-                    {/* pr-10: o menu do cartão fica no canto, só ao lado do título; os dados usam a largura toda */}
-                    <div className="min-w-0 flex-1 [&>:first-child]:pr-10">
+                    {/* O espaço dos botões do canto fica só ao lado do título (um, dois ou três botões); os dados usam a largura toda */}
+                    <div className={cn("min-w-0 flex-1", !situacaoForaDaLinha || contaAzul || padraoCa ? "[&>:first-child]:pr-10"
+                      : cn("[&>:first-child]:min-h-9", acoesLinha ? "[&>:first-child]:pr-32" : "[&>:first-child]:pr-20"))}>
                       {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão; com visualização, o
                           título abre a gaveta de leitura (o lápis, ao lado, edita) */}
                       {visualiza && abrirLinha ? (
