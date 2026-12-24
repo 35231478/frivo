@@ -17,6 +17,7 @@ import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiq
 import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { FUSO_OPERACAO } from "@/lib/fuso";
 
 /**
  * Frente F (item 4): as ações próprias da lista de produtos.
@@ -262,7 +263,7 @@ export function HistoricoReajustes({ aberto, onFechar, recarregar }: { aberto: b
     if (msg) { toast(msg); recarregar(); void carregar(); }
   }
 
-  const data = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const data = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: FUSO_OPERACAO, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Reajustes de preço" tamanho="lg">
         <div data-lista-reajustes>
