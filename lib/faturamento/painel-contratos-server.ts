@@ -47,6 +47,9 @@ export function nfDaMedicao(notas: { status: string; numero: string | null }[], 
   return nfManual && !notas.length ? { numero: nfManual, situacao: "MANUAL" } : null;
 }
 
+/** O contrato automático que não cobra na competência (trimestral, anual, fora da vigência) */
+const SEM_COBRANCA = "Sem cobrança neste mês";
+
 type Cartao = { q: number; v: number };
 export type ResumoFaturamentoContratos = { contratos: Cartao; concluidas: Cartao; andamento: Cartao; atencao: Cartao };
 
@@ -119,14 +122,15 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
 
   for (const c of contratos) {
     const cobra = contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c));
-    linhaDe(c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : "Sem cobrança neste mês");
+    linhaDe(c, cobra ? `Fatura no dia ${diaDeFaturar(c, ano, mes, c.cliente.diaFaturamento)}` : SEM_COBRANCA);
   }
   // Execuções de contratos que deixaram de ser automáticos (ou de estar ativos) continuam visíveis
   for (const e of execucoes) if (!vistos.has(e.contratoId)) linhaDe(e.contrato, null);
 
+  // O valor é o que a competência cobra: o anual fora do mês dele conta na quantidade, e não em reais
   const cartao = (f: (l: LinhaFaturamentoContrato) => boolean): Cartao => {
     const ls = linhas.filter(f);
-    return { q: ls.length, v: Math.round(ls.reduce((a, l) => a + l.valor, 0) * 100) / 100 };
+    return { q: ls.length, v: Math.round(ls.reduce((a, l) => a + (l.previsto === SEM_COBRANCA ? 0 : l.valor), 0) * 100) / 100 };
   };
   const resumo: ResumoFaturamentoContratos = {
     contratos: cartao(() => true),
