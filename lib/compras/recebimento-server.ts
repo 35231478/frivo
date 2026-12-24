@@ -24,7 +24,7 @@ import { abaterParcelas, descontoEmReais, parcelasDoRecebimento, ratearRecebimen
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { motivoParcelas } from "@/lib/compras/movimento";
 import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
-import { chaveDiaBR, diaCivilDeChave, instanteBR, meioDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, diaCivilDeChave, hojeDiaCivil, instanteBR, meioDiaBR } from "@/lib/fuso";
 import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
@@ -33,6 +33,8 @@ import { CANCELAVEL } from "@/lib/cadastros/regras-arquivar";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 import { totalDaConta } from "@/lib/arredondar";
+import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
+import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 
 type Tx = Prisma.TransactionClient;
 export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
@@ -290,21 +292,27 @@ export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuar
   await registrarEventoPedido({ empresaId, pedidoId, tipo: "RECEBIMENTO_DESFEITO", usuarioId, detalhe: motivo }, tx);
 }
 
-export interface ResultadoDevolucao { valorDevolvido: number; status: string; abatimentos: { numero: string; valor: number }[] }
+export interface ResultadoDevolucao { valorDevolvido: number; status: string; abatimentos: { numero: string; valor: number }[]; credito: { id: string; numero: string; valor: number } | null }
+export type AcertoDaDevolucao = Pick<ResultadoDevolucao, "abatimentos" | "credito">;
 
 /**
- * Abate o valor devolvido nas parcelas em aberto da compra, da última para a primeira. A compra lançada sem gerar conta a
- * pagar não tem o que abater, nem a que teve a conta cancelada (28ª volta: a devolução era recusada para sempre).
+ * Abate o valor devolvido nas parcelas em aberto da compra, da última para a primeira. O que passa do aberto já foi pago:
+ * vira crédito a receber do fornecedor. A compra lançada sem gerar conta a pagar não tem o que abater, nem a que teve a
+ * conta cancelada (28ª volta: a devolução era recusada para sempre).
  */
-export async function abaterDevolucaoNasContas(tx: Tx, p: { empresaId: string; usuarioId: string; contas: Prisma.ContaPagarWhereInput; valor: number; motivo: string }): Promise<ResultadoDevolucao["abatimentos"]> {
+export async function abaterDevolucaoNasContas(tx: Tx, p: { empresaId: string; usuarioId: string; contas: Prisma.ContaPagarWhereInput; valor: number; motivo: string; compra: string; fornecedor: string | null }): Promise<AcertoDaDevolucao> {
   const { empresaId, usuarioId, valor, motivo } = p;
-  if (!(valor > 0) || !(await tx.contaPagar.count({ where: { AND: [p.contas, { empresaId, status: { not: "CANCELADO" } }] } }))) return [];
-  const abertas = await tx.contaPagar.findMany({
-    where: { AND: [p.contas, { empresaId, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } }] },
-    orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, valorTotal: true, saldoRestante: true, valorPago: true },
+  if (!(valor > 0)) return { abatimentos: [], credito: null };
+  const contas = await tx.contaPagar.findMany({
+    where: { AND: [p.contas, { empresaId, status: { not: "CANCELADO" } }] },
+    orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, status: true, valorTotal: true, saldoRestante: true, valorPago: true, centroCustoId: true },
   });
+  if (!contas.length) return { abatimentos: [], credito: null };
+  const abertas = contas.filter((c) => (["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] as string[]).includes(c.status));
   const { abatimentos: plano, falta } = abaterParcelas(abertas.map((c) => ({ id: c.id, saldoRestante: Number(c.saldoRestante) })), valor);
-  if (falta > 0) throw new ErroRecebimento(409, `As parcelas em aberto desta compra somam menos que o devolvido (${formatarMoeda(valor)}). Lance o crédito com o fornecedor no Financeiro.`);
+  const pagas = contas.filter((c) => Number(c.valorPago) > 0);
+  const pago = Math.round(pagas.reduce((t, c) => t + Number(c.valorPago), 0) * 100) / 100;
+  if (falta > pago) throw new ErroRecebimento(409, `As parcelas desta compra somam menos que o devolvido (${formatarMoeda(valor)}). Confira as contas a pagar.`);
   const abatimentos: ResultadoDevolucao["abatimentos"] = [];
   for (const a of plano) {
     const c = abertas.find((x) => x.id === a.id)!;
@@ -322,7 +330,30 @@ export async function abaterDevolucaoNasContas(tx: Tx, p: { empresaId: string; u
     });
     abatimentos.push({ numero: c.numero, valor: a.valor });
   }
-  return abatimentos;
+  if (!(falta > 0)) return { abatimentos, credito: null };
+
+  // O que já foi pago não muda: a receita nasce em aberto hoje, sem cliente, com o fornecedor na descrição
+  const hoje = hojeDiaCivil();
+  await exigirMesAberto(tx, empresaId, [hoje]);
+  const categoria = await tx.categoriaFinanceira.findFirst({
+    where: { empresaId, nome: "Devoluções de Valores", tipo: "RECEITA", ativo: true, grupo: false }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, nome: true },
+  });
+  const conta = await tx.contaReceber.create({
+    data: {
+      empresaId, numero: await proximoNumeroContaReceber(empresaId, tx), valor: falta, status: "A_RECEBER", dataVencimento: hoje, dataCompetencia: hoje,
+      descricao: ["Crédito de devolução", p.compra, p.fornecedor].filter(Boolean).join(" · ").slice(0, 300),
+      categoriaId: categoria?.id ?? null, categoria: categoria?.nome ?? null, centroCustoId: pagas[0]?.centroCustoId ?? null,
+    },
+    select: { id: true, numero: true },
+  });
+  const pagasDoCredito = pagas.map((c) => c.numero).join(", ");
+  await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", usuarioId, detalhe: `Devolução ao fornecedor: ${p.compra}, paga em ${pagasDoCredito} (${motivo})`.slice(0, 1000) }, tx);
+  for (const c of pagas) {
+    await tx.contaPagarEvento.create({
+      data: { empresaId, contaPagarId: c.id, tipo: "EDITADA", usuarioId, detalhe: `Devolução ao fornecedor: crédito de ${formatarMoeda(falta)} em ${conta.numero} (${motivo})`.slice(0, 1000) },
+    });
+  }
+  return { abatimentos, credito: { ...conta, valor: falta } };
 }
 
 export function devolverAoFornecedor(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
@@ -369,12 +400,14 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
       }
       await tx.pedidoCompraRecebimentoItem.update({ where: { id: it.id }, data: { quantidadeDevolvida: { increment: d.quantidade } } });
     }
-    const abatimentos = temFinanceiro ? await abaterDevolucaoNasContas(tx, { empresaId, usuarioId, contas: { recebimentoCompraId: rec.id }, valor: valorDevolvido, motivo: corpo.motivo }) : [];
+    const acerto = temFinanceiro
+      ? await abaterDevolucaoNasContas(tx, { empresaId, usuarioId, contas: { recebimentoCompraId: rec.id }, valor: valorDevolvido, motivo: corpo.motivo, compra: `compra ${rec.pedido.numero}`, fornecedor: rec.pedido.fornecedor?.nome ?? null })
+      : { abatimentos: [], credito: null };
     const status = await recalcularStatus(tx, pedidoId);
     await registrarEventoPedido({
       empresaId, pedidoId, tipo: "DEVOLVIDO_FORNECEDOR", usuarioId,
       detalhe: `${pedidos.map((d) => `${doRec.get(d.itemId)!.pedidoItem.descricao}: ${qtd(d.quantidade)} ${doRec.get(d.itemId)!.pedidoItem.unidade}`).join("; ")} · ${formatarMoeda(valorDevolvido)} · ${corpo.motivo}`.slice(0, 1000),
     }, tx);
-    return { valorDevolvido, status, abatimentos };
+    return { valorDevolvido, status, ...acerto };
   }), { timeout: 30_000 });
 }

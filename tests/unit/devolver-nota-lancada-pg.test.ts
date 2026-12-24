@@ -125,15 +125,32 @@ describe.skipIf(!URL_PG)("devolver ao fornecedor a nota lançada (PostgreSQL rea
     expect(await saldo("pB")).toBe(2);
   });
 
-  it("a parcela paga trava o que passa do aberto; devolver o resto zera a nota no centavo", async () => {
-    const [primeira] = await prisma.contaPagar.findMany({ where: { notaCompraId: notaId }, orderBy: { dataVencimento: "asc" } });
+  it("a parte já paga vira crédito a receber do fornecedor, com histórico na despesa e na receita", async () => {
+    const [primeira, ...resto] = await prisma.contaPagar.findMany({ where: { notaCompraId: notaId }, orderBy: { dataVencimento: "asc" } });
     await prisma.contaPagar.update({ where: { id: primeira.id }, data: { status: "PAGO_TOTAL", valorPago: primeira.valorTotal, saldoRestante: 0 } });
-    const cheia = await devolver(notaId, [["pA", 2], ["pB", 2], ["pC", 15]]);
-    expect(cheia.status).toBe(409);
-    expect(cheia.json.erro).toContain("Lance o crédito com o fornecedor no Financeiro.");
-    expect(await saldo("pA")).toBe(2); // nada saiu
+    const volta = new Error("volta");
+    const { abaterDevolucaoNasContas } = await import("@/lib/compras/recebimento-server");
+    const aberto = cent(resto.reduce((t: number, c: any) => t + Number(c.saldoRestante), 0));
+    const pedir = (tx: any, valor: number) => abaterDevolucaoNasContas(tx, { empresaId: "e1", usuarioId: "u1", contas: { notaCompraId: notaId }, valor, motivo: "peça com defeito", compra: "NF 4521/1", fornecedor: "Peças Fictícias" });
+    await prisma.$transaction(async (tx: any) => {
+      const r = await pedir(tx, cent(aberto + 10.55));
+      expect(cent(r.abatimentos.reduce((t, a) => t + a.valor, 0))).toBe(aberto);
+      expect(r.credito).toMatchObject({ valor: 10.55 });
+      const cr = await tx.contaReceber.findUnique({ where: { id: r.credito!.id }, include: { eventos: true } });
+      expect([Number(cr.valor), cr.status, cr.descricao, cr.clienteId]).toEqual([10.55, "A_RECEBER", "Crédito de devolução · NF 4521/1 · Peças Fictícias", null]);
+      expect(cr.eventos[0].detalhe).toContain(primeira.numero);
+      const paga = await tx.contaPagar.findUnique({ where: { id: primeira.id } });
+      expect([Number(paga.valorTotal), paga.status]).toEqual([Number(primeira.valorTotal), "PAGO_TOTAL"]);
+      expect(await tx.contaPagarEvento.count({ where: { contaPagarId: primeira.id, detalhe: { contains: cr.numero } } })).toBe(1);
+      throw volta;
+    }).catch((e: unknown) => { if (e !== volta) throw e; });
+    // Mais do que as parcelas somam, pagas ou não: recusa
+    await expect(prisma.$transaction((tx: any) => pedir(tx, cent(aberto + Number(primeira.valorTotal) + 0.01)))).rejects.toThrow("somam menos que o devolvido");
+    expect(await prisma.contaReceber.count({ where: { empresaId: "e1" } })).toBe(0);
     await prisma.contaPagar.update({ where: { id: primeira.id }, data: { status: "PENDENTE", valorPago: 0, saldoRestante: primeira.valorTotal } });
+  });
 
+  it("devolver o resto zera a nota no centavo", async () => {
     expect((await devolver(notaId, [["pA", 2], ["pB", 2], ["pC", 15]])).status).toBe(200);
     expect([await saldo("pA"), await saldo("pB"), await saldo("pC")]).toEqual([0, 0, 0]);
     expect((await contas()).map((c: any) => [c[1], c[2]])).toEqual([[0, "CANCELADO"], [0, "CANCELADO"], [0, "CANCELADO"]]);

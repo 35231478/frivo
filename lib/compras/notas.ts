@@ -196,7 +196,7 @@ export async function carregarNota(empresaId: string, id: string) {
       },
       contasPagar: {
         orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-        select: { id: true, numero: true, valorTotal: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
+        select: { id: true, numero: true, valorTotal: true, saldoRestante: true, dataVencimento: true, status: true, descricao: true, linhaDigitavel: true },
       },
       pedidoCompra: { select: { id: true, numero: true } },
       usuario: { select: { nome: true } },
