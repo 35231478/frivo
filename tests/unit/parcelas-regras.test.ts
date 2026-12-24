@@ -94,7 +94,7 @@ describe("baixa parcial: recebido × em aberto", () => {
   it("valor do recebimento: > 0 e até o saldo; o saldo inteiro quita; com boleto emitido só a baixa total", () => {
     const c = { valor: 1000, valorRecebido: 400, status: "A_RECEBER" };
     expect(motivoValorRecebimento(c, 0)).toBe("Informe um valor maior que zero.");
-    expect(motivoValorRecebimento(c, 600.01)).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect(motivoValorRecebimento(c, 600.01)).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\. Lance a sobra em Juros ou em uma nova receita\.$/);
     expect(motivoValorRecebimento(c, 600)).toBeNull();
     expect(quitaConta(c, 600)).toBe(true);
     expect(quitaConta(c, 599.99)).toBe(false);

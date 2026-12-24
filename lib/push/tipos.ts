@@ -9,6 +9,7 @@
  *    o técnico).
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
+import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
@@ -346,11 +347,14 @@ export function msgPagamentoRecebido(a: { contaId: string; numero: string; clien
   };
 }
 
-/** O boleto pago de uma conta cancelada, renegociada ou em perda: ninguém deu baixa e o dinheiro está no banco */
-export function msgBoletoDeContaEncerrada(a: { contaId: string; numero: string; cliente?: string | null; valor: number }): MensagemPush {
+/** O boleto pago de uma conta encerrada (cancelada, renegociada, perda) ou já recebida à mão: o dinheiro está no banco, sem baixa */
+export function msgBoletoSemBaixa(a: { contaId: string; numero: string; status: string; cliente?: string | null; valor: number }): MensagemPush {
+  const [titulo, acao] = a.status === "RECEBIDO" ? ["Boleto pago de conta já recebida", "veja se o cliente pagou duas vezes"]
+    : contaEncerrada(a.status) ? ["Boleto pago de conta encerrada", "reabra a conta ou devolva o valor"]
+    : ["Boleto pago sem baixa na conta", "confira o boleto no banco"];
   return {
-    titulo: `Boleto pago de conta encerrada: ${reais(a.valor)}`,
-    corpo: juntar(curto(a.cliente, 60), a.numero, "reabra a conta ou devolva o valor"),
+    titulo: `${titulo}: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, acao),
     url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `boleto-encerrada-${a.contaId}`, acao: "Ver a conta",
   };
 }

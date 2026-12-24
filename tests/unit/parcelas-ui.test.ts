@@ -230,7 +230,7 @@ describe("Informar recebimento: total ou parcial", () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("receber"));
     await digitar($("[data-valor-informar]"), "600,01");
-    expect(txt($("[data-motivo-informar]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect(txt($("[data-motivo-informar]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\. Lance a sobra em Juros ou em uma nova receita\.$/);
     expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
     await menu({ boletoStatus: "EMITIDO" });
     await clicar(itemMenu("receber"));
