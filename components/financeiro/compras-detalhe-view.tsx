@@ -15,6 +15,8 @@ import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 /** As quatro visões das compras (categorias, produtos, notas e itens), num seletor só */
@@ -67,14 +69,18 @@ export function ComprasDetalheView(p: ComprasDetalheViewProps) {
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefComprasVisao(params, f)} /></div>
       </div>
 
-      {p.produtos && <Produtos {...p.produtos} />}
+      {p.produtos && <Produtos {...p.produtos} periodo={p.periodo} />}
       {p.notas && <Notas {...p.notas} navegar={navegar} />}
       {p.itens && <Itens {...p.itens} navegar={navegar} />}
     </div>
   );
 }
 
-function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDetalheViewProps["produtos"]>) {
+function Produtos({ linhas, total, comprado, semItens, periodo }: NonNullable<ComprasDetalheViewProps["produtos"]> & { periodo: PeriodoTela }) {
+  /** Cada compra de um produto (sem ele, as de todos) */
+  const compras = (chave: string | null, medida: string | undefined, v: number, texto: string) => (
+    <NumeroRegistros href={hrefDosRegistros({ fonte: "itens-compra", periodo, medida, valor: v, campos: chave ? { item: chave } : undefined })} valor={v} texto={texto} />
+  );
   const maiorPct = Math.max(1, ...linhas.map((l) => l.percentual));
   return (
     <>
@@ -106,10 +112,10 @@ function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDeta
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">
                       {l.chave.startsWith("d:") ? l.nome : <Link href={`/estoque/${l.chave}`} className="hover:text-acento hover:underline">{l.nome}</Link>}
                     </th>
-                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade, l.unidade)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{l.notas}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{compras(l.chave, "quantidade", l.quantidade, qtd(l.quantidade, l.unidade))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{compras(l.chave, undefined, l.notas, String(l.notas))}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.fornecedores}</td>
-                    <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{compras(l.chave, "liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 rounded bg-surface-alt overflow-hidden" aria-hidden>
@@ -124,9 +130,9 @@ function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDeta
                 <tr className="bg-surface-alt/40 font-semibold" data-produto-compra="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
                   <td className={celula} />
-                  <td className={celula}>{total.notas}</td>
+                  <td className={celula}>{compras(null, undefined, total.notas, String(total.notas))}</td>
                   <td className={celula}>{total.fornecedores}</td>
-                  <td className={celula}>{valor(total.valor)}</td>
+                  <td className={celula}>{compras(null, "liquido", total.valor, valor(total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />
                   <td className={celula} />
                 </tr>
