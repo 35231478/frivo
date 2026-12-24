@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Copy, FileCheck, FolderOutput, Printer, TrendingUp, XCircle } from "lucide-react";
+import { ChevronDown, CalendarX, Copy, FileCheck, FolderOutput, Printer, TrendingUp, XCircle } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -10,21 +10,25 @@ import { hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
 import { JanelaStatusContrato } from "@/components/contratos/status-contrato";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contratos";
+import { JanelaRecusaRenovacao } from "@/components/contratos/recusa-renovacao";
 
 /**
  * "Outras ações" do contrato aberto (pedido do Edione, 23/12, como no Conta Azul): Atualizar contrato (o reajuste anual),
  * Encerrar contrato, Cancelar contrato e Excluir (sem OS, fatura nem recebimento: CE-01). Duplicar, Enviar documentação
  * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
  */
-export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null }: {
+export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null, fimParaRenovar = null }: {
   contrato: { id: string; numero: string; status: string; cliente: string; clienteId: string };
   podeEditar: boolean; podeCancelar: boolean; duplicarHref: string | null;
   /** O "Encerrar" e o "Atualizar" da linha da lista abrem o contrato já na janela deles (`?acao=`) */
   abrir?: "encerrar" | "atualizar" | null;
+  /** O fim da vigência ("2027-08-31") de quem ainda se renova: só aí o cliente pode recusar a renovação */
+  fimParaRenovar?: string | null;
 }) {
   const { pode } = usePermissoes();
   const [status, setStatus] = useState<"ENCERRADO" | "CANCELADO" | null>(null);
   const [atualizando, setAtualizando] = useState(false);
+  const [recusando, setRecusando] = useState(false);
   const terminado = contrato.status === "ENCERRADO" || contrato.status === "CANCELADO";
   const motivo = contrato.status === "CANCELADO" ? "O contrato está cancelado." : contrato.status === "ENCERRADO" ? "O contrato está encerrado." : null;
   useEffect(() => {
@@ -44,6 +48,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
             {podeEditar && (
               <>
                 <ItemMenu id="atualizar" icone={TrendingUp} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setAtualizando(true); }}>Atualizar contrato</ItemMenu>
+                {fimParaRenovar && <ItemMenu id="recusa-renovacao" icone={CalendarX} onClick={() => { fechar(); setRecusando(true); }}>Cliente recusou a renovação</ItemMenu>}
                 <ItemMenu id="encerrar" icone={FileCheck} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setStatus("ENCERRADO"); }}>Encerrar contrato</ItemMenu>
                 {podeCancelar && (
                   <ItemMenu id="cancelar" icone={XCircle} perigo desabilitado={contrato.status === "CANCELADO"} motivo={contrato.status === "CANCELADO" ? motivo : null}
@@ -69,6 +74,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
           titulo={`${status === "ENCERRADO" ? "Encerrar" : "Cancelar"} o contrato ${contrato.numero}?`} confirmar={status === "ENCERRADO" ? "Encerrar contrato" : "Cancelar contrato"} />,
         document.body,
       )}
+      {recusando && fimParaRenovar && createPortal(<JanelaRecusaRenovacao contratoId={contrato.id} numero={contrato.numero} fimAtual={fimParaRenovar} onFechar={() => setRecusando(false)} />, document.body)}
       {atualizando && createPortal(<JanelaAtualizarContratos contratos={[{ id: contrato.id, numero: contrato.numero, cliente: contrato.cliente }]} onFechar={() => setAtualizando(false)} />, document.body)}
     </>
   );

@@ -125,6 +125,31 @@ describe("ficha: o ?acao= abre o diálogo", () => {
       children: createElement(OutrasAcoesContrato, { contrato: { id: "ct-1", numero: "CT-1", status, cliente: "Hotel Mirante", clienteId: "c1" }, podeEditar, podeCancelar: false, duplicarHref: null, abrir: "encerrar" }),
     });
   };
+  it("Outras ações › Cliente recusou a renovação: pede o motivo e manda para o Histórico; sem fim de vigência, o item não aparece", async () => {
+    const { OutrasAcoesContrato } = await import("@/components/contratos/outras-acoes-contrato");
+    const enviados: { url: string; corpo: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, o?: RequestInit) => { enviados.push({ url: String(url), corpo: JSON.parse(String(o?.body ?? "null")) }); return new Response(JSON.stringify({ ok: true }), { status: 200 }); }));
+    const menu = (fimParaRenovar: string | null) => createElement(OutrasAcoesContrato, { contrato: { id: "ct-1", numero: "CT-1", status: "ATIVO", cliente: "Hotel Mirante", clienteId: "c1" }, podeEditar: true, podeCancelar: false, duplicarHref: null, fimParaRenovar });
+    await montar(menu("2026-12-31"));
+    await act(async () => { $("[data-outras-acoes-contrato]")!.click(); });
+    const item = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent?.includes("Cliente recusou a renovação")) as HTMLElement;
+    await act(async () => { item.click(); });
+    const janela = $("[data-dialogo-recusa-renovacao]")!;
+    expect(janela.textContent).toContain("O contrato segue até 31/12/2026");
+    await act(async () => { $("[data-registrar-recusa]")!.click(); });
+    expect(enviados).toEqual([]);
+    expect(janela.textContent).toContain("Informe o motivo da recusa.");
+    const campo = $("[data-motivo-recusa]") as HTMLTextAreaElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "Achou caro"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { $("[data-registrar-recusa]")!.click(); });
+    await esperar();
+    expect(enviados).toEqual([{ url: "/api/contratos/ct-1/renovacao/recusa", corpo: { motivo: "Achou caro", fimEsperado: "2026-12-31" } }]);
+    expect($("[data-dialogo-recusa-renovacao]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    await montar(menu(null));
+    await act(async () => { $("[data-outras-acoes-contrato]")!.click(); });
+    expect(document.body.textContent).not.toContain("Cliente recusou a renovação");
+  });
   it("editar: pergunta antes, com todas as próximas marcada; a escolha vai no endereço; sem cobrança prevista, abre direto", async () => {
     const { EditarContrato } = await import("@/components/contratos/editar-contrato");
     const proxima = { id: "cr1", refAno: 2027, refMes: 1, vencimento: "2027-01-10", valor: 500, numero: 2, total: 12 };
