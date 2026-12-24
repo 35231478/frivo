@@ -1,5 +1,5 @@
 /**
- * O certificado dos bancos de cobrança da empresa para os avisos (sino e Frivo IA): o do Inter, o do Itaú ou, com os
+ * O certificado dos bancos de cobrança da empresa para os avisos (Pendências e Frivo IA): o do Inter, o do Itaú ou, com os
  * dois ligados, o que vence primeiro. Só o banco ligado conta. A validade sai do certificado guardado, sem consulta ao
  * banco e sem coluna nova.
  */
