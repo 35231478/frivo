@@ -31,6 +31,7 @@ import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
+import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -1127,7 +1128,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;
     return t ? { base: textoBase, texto: t } : null;
   });
-  const automatico = ia && ia.base === textoBase ? ia.texto : textoBase;
+  // OS reaberta: o resumo escrito na conclusão anterior continua valendo até ser trocado (antes, concluir de novo gravava
+  // o texto montado pelo app por cima do que o técnico tinha escrito). O que era só linha montada pelo app não conta
+  const anterior = observacaoGeral(x.atividade.resumoAnterior) ? x.atividade.resumoAnterior!.trim() : null;
+  const [usarAnterior, setUsarAnterior] = useState(true);
+  const doAnterior = usarAnterior && !!anterior && anterior !== textoBase;
+  const automatico = doAnterior ? anterior : ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
   const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
   // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
@@ -1139,7 +1145,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
   // (rascunho guardado no aparelho) conta como revisado. Tudo no aparelho, sem sinal também.
   // Fase 4: o texto escrito pela IA é rascunho: com ele na tela (sem edição do técnico), só conclui com "Revisei o resumo"
-  const textoDaIa = editado === null && !!ia && ia.base === textoBase && ia.texto !== textoBase;
+  const textoDaIa = editado === null && !doAnterior && !!ia && ia.base === textoBase && ia.texto !== textoBase;
   const exigeRevisao = config.conclusaoObrigatoria || textoDaIa;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
@@ -1360,10 +1366,16 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
           <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}
-            data-resumo-origem={editado !== null ? "tecnico" : automatico !== textoBase ? "ia" : "base"}>
+            data-resumo-origem={editado !== null ? "tecnico" : doAnterior ? "anterior" : automatico !== textoBase ? "ia" : "base"}>
             {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
             <ObservacaoVoz rotulo="Resumo" obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {doAnterior && editado === null && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-muted" data-resumo-anterior>
+                Resumo da conclusão anterior
+                {textoBase && <button type="button" onClick={() => setUsarAnterior(false)} data-trocar-resumo className="font-semibold text-primary-700 min-h-[44px] touch-target">Usar o automático</button>}
+              </p>
+            )}
             {pedindoIa && editado === null && (
               <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1.5" role="status" data-resumo-ia-pedindo>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}

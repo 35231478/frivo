@@ -153,6 +153,8 @@ export interface Execucao {
     id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas; /** Menos toques (22/12) */ avisarNaoAtendidos?: boolean } & PerfilTipoOs) | null;
     /** G12 (teste de campo de 19/12): a concluída diz no topo do app quando terminou e o resumo. Só na CONCLUIDA */
     concluidaEm?: Date | string | null; resumo?: string | null;
+    /** OS reaberta: o resumo que o técnico já tinha escrito ao concluir (o Concluir começa por ele). Só na não concluída */
+    resumoAnterior?: string | null;
   };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
@@ -323,7 +325,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   return {
     atividade: {
       id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs,
-      ...(atividade.status === "CONCLUIDA" && { concluidaEm: atividade.concluidaEm, resumo: atividade.resumo }),
+      ...(atividade.status === "CONCLUIDA" ? { concluidaEm: atividade.concluidaEm, resumo: atividade.resumo } : atividade.resumo?.trim() ? { resumoAnterior: atividade.resumo } : {}),
     },
     os,
     bloqueada: STATUS_BLOQUEADOS.includes(atividade.status),
