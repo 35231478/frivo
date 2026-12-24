@@ -24,9 +24,10 @@ const daqui = (n: number) => { const d = dia(chaveHojeBR()); d.setUTCDate(d.getU
 describe("D-43: a conta paga quita o vencimento dela (puro)", () => {
   const doc = { tipo: "IPVA", dataVencimento: dia("2027-01-20") };
   const paga = { status: "PAGO_TOTAL", vencimento: dia("2027-01-20") };
-  it("só IPVA e licenciamento, só paga por inteiro, só o vencimento da conta", () => {
+  it("IPVA, licenciamento e a multa ou outro, só paga por inteiro, só o vencimento da conta", () => {
     expect(documentoQuitado(doc, paga)).toBe(true);
     expect(documentoQuitado({ ...doc, tipo: "CRLV" }, paga)).toBe(true);
+    expect(documentoQuitado({ ...doc, tipo: "OUTRO" }, paga)).toBe(true);
     expect(documentoQuitado({ ...doc, tipo: "SEGURO" }, paga)).toBe(false);
     expect(documentoQuitado(doc, { ...paga, status: "PAGO_PARCIAL" })).toBe(false);
     expect(documentoQuitado(doc, { ...paga, parcelas: [{ status: "PAGO_TOTAL" }, { status: "PENDENTE" }] })).toBe(false);

@@ -24,7 +24,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 describe("a despesa do documento (puro)", () => {
   const veiculo = { placa: "ABC1D23", modelo: "Strada" };
-  it("só seguro, IPVA e licenciamento (CRLV), com valor e vencimento", () => {
+  it("seguro, IPVA, licenciamento (CRLV) e a multa ou outro, com valor e vencimento; a CNH, não", () => {
     expect(despesaDoDocumento({ tipo: "IPVA", nome: "IPVA 2027", valor: 1234.5, dataVencimento: "2027-01-20" }, veiculo)).toEqual({
       descricao: "IPVA 2027 · veículo ABC1D23 Strada", fornecedor: "IPVA", valor: 1234.5, vencimento: new Date("2027-01-20"), inicio: null,
     });
@@ -32,7 +32,9 @@ describe("a despesa do documento (puro)", () => {
     expect(despesaDoDocumento({ tipo: "SEGURO", nome: "Apólice", valor: null, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
     expect(despesaDoDocumento({ tipo: "SEGURO", nome: "Apólice", valor: 900, dataVencimento: null }, veiculo)).toBeNull();
     expect(despesaDoDocumento({ tipo: "CNH_MOTORISTA", nome: "CNH", valor: 300, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
-    expect(despesaDoDocumento({ tipo: "OUTRO", nome: "Outro", valor: 300, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
+    expect(despesaDoDocumento({ tipo: "OUTRO", nome: " Multa ", valor: 195.23, dataVencimento: "2027-03-31" }, veiculo)).toMatchObject({ descricao: "Multa · veículo ABC1D23 Strada", fornecedor: "Multa", valor: 195.23 });
+    expect(despesaDoDocumento({ tipo: "OUTRO", nome: "", valor: 80, dataVencimento: "2027-03-31" }, veiculo)).toMatchObject({ descricao: "Despesa de veículo · veículo ABC1D23 Strada", fornecedor: "Despesa de veículo" });
+    expect(despesaDoDocumento({ tipo: "OUTRO", nome: "Laudo", valor: null, dataVencimento: "2027-03-31" }, veiculo)).toBeNull(); // sem valor, só o documento
   });
 
   it("o valor digitado: vírgula, ponto e vazio", () => {
@@ -202,6 +204,22 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
     const [seguro] = await docs("v1");
     expect(seguro.contaPagarId).not.toBe(outra.id);
     expect(Number((await prisma.contaPagar.findUnique({ where: { id: outra.id } })).valorTotal)).toBe(10);
+  });
+
+  it("mês da frota: a multa e a tag de pedágio com valor viram conta a pagar; salvar de novo não duplica", async () => {
+    await prisma.veiculo.create({ data: { id: "v3", empresaId: "e1", placa: "FRT2B34", modelo: "Strada" } });
+    const novos = [
+      { tipo: "OUTRO", nome: "Multa por velocidade", dataVencimento: "2027-08-10", valor: "195,23" },
+      { tipo: "OUTRO", nome: "Tag de pedágio", dataVencimento: "2027-08-15", valor: "86,80" },
+      { tipo: "OUTRO", nome: "Laudo do baú", dataVencimento: "2027-09-15", valor: "" },
+    ];
+    expect((await salvar("e1", "v3", novos)).status).toBe(200);
+    const gravados = await prisma.veiculoDocumento.findMany({ where: { veiculoId: "v3" }, orderBy: { dataVencimento: "asc" } });
+    expect(gravados.map((d: any) => [d.nome, d.valor && Number(d.valor), !!d.contaPagarId])).toEqual([["Multa por velocidade", 195.23, true], ["Tag de pedágio", 86.8, true], ["Laudo do baú", null, false]]);
+    const contas = () => prisma.contaPagar.findMany({ where: { empresaId: "e1", dataVencimento: { gte: new Date("2027-08-10"), lte: new Date("2027-08-16") } }, orderBy: { dataVencimento: "asc" }, select: { fornecedor: true, valorTotal: true } });
+    expect((await contas()).map((c: any) => [c.fornecedor, Number(c.valorTotal)])).toEqual([["Multa por velocidade", 195.23], ["Tag de pedágio", 86.8]]);
+    await salvar("e1", "v3", gravados.map((d: any) => ({ tipo: d.tipo, nome: d.nome, dataVencimento: d.dataVencimento.toISOString().slice(0, 10), valor: d.valor && String(d.valor), contaPagarId: d.contaPagarId })));
+    expect(await contas()).toHaveLength(2);
   });
 
   it("empresa sem o Financeiro: o documento guarda o valor, nenhuma conta nasce", async () => {

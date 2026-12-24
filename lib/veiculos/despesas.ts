@@ -10,12 +10,14 @@
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 
-/** Os tipos de documento que são despesa (CRLV = o licenciamento anual) */
-export const TIPOS_DOC_COM_DESPESA = ["SEGURO", "IPVA", "CRLV"] as const;
+/** Os tipos de documento que são despesa (CRLV = o licenciamento anual; OUTRO = multa, rastreador, tag de pedágio) */
+export const TIPOS_DOC_COM_DESPESA = ["SEGURO", "IPVA", "CRLV", "OUTRO"] as const;
 export type TipoDocComDespesa = (typeof TIPOS_DOC_COM_DESPESA)[number];
 
 /** O nome da despesa na conta a pagar */
-export const ROTULO_DESPESA_VEICULO: Record<TipoDocComDespesa, string> = { SEGURO: "Seguro", IPVA: "IPVA", CRLV: "Licenciamento" };
+const ROTULO_DESPESA_VEICULO: Record<TipoDocComDespesa, string> = { SEGURO: "Seguro", IPVA: "IPVA", CRLV: "Licenciamento", OUTRO: "Despesa de veículo" };
+/** No tipo Outro, a despesa é o nome digitado no documento ("Multa", "Rastreador") */
+const nomeDaDespesa = (tipo: TipoDocComDespesa, nome: string) => (tipo === "OUTRO" && nome.trim()) || ROTULO_DESPESA_VEICULO[tipo];
 
 /** Padrão de fábrica dos dias de aviso (Configurações › veiculoAvisoDias) */
 export const VEICULO_AVISO_DIAS_PADRAO = 30;
@@ -75,7 +77,7 @@ export const descricaoComVeiculo = (texto: string, v: { placa: string; modelo?: 
 export interface DespesaDoDocumento { descricao: string; fornecedor: string; valor: number; vencimento: Date; inicio: Date | null }
 
 /**
- * A conta a pagar que o documento pede: só seguro, IPVA e licenciamento, com valor e vencimento. Sem um deles = nenhuma.
+ * A conta a pagar que o documento pede: todos os tipos menos a CNH, com valor e vencimento. Sem um deles = nenhuma.
  * `inicio`: o início da validade, que é a competência da conta (D-36); vazio, vale o vencimento.
  * O favorecido nasce com o nome da despesa ("IPVA"); o Financeiro troca pelo fornecedor na conta, se quiser.
  */
@@ -88,7 +90,7 @@ export function despesaDoDocumento(
   if (valor == null || !doc.dataVencimento) return null;
   const vencimento = doc.dataVencimento instanceof Date ? doc.dataVencimento : new Date(doc.dataVencimento);
   if (Number.isNaN(vencimento.getTime())) return null;
-  return { descricao: descricaoComVeiculo(doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo], veiculo), fornecedor: ROTULO_DESPESA_VEICULO[doc.tipo], valor, vencimento, inicio: diaOuNada(doc.dataInicioValidade) };
+  return { descricao: descricaoComVeiculo(doc.nome.trim() || ROTULO_DESPESA_VEICULO[doc.tipo], veiculo), fornecedor: nomeDaDespesa(doc.tipo, doc.nome), valor, vencimento, inicio: diaOuNada(doc.dataInicioValidade) };
 }
 
 /**
@@ -110,12 +112,12 @@ export function documentoRenovado(conta: { status: string; valorPago: unknown; d
   return !!era && (agora.vencimento.getTime() - era.getTime()) / 86_400_000 >= DIAS_DA_DESPESA_SEGUINTE;
 }
 
-/** Os documentos que são só o pagamento do ano. O seguro não entra: a data dele é o fim da apólice */
-export const TIPOS_DOC_QUITAVEIS = ["IPVA", "CRLV"] as const;
+/** Os documentos que são só o pagamento (do ano, da multa, da mensalidade). O seguro não entra: a data dele é o fim da apólice */
+export const TIPOS_DOC_QUITAVEIS = ["IPVA", "CRLV", "OUTRO"] as const;
 export const tipoQuitavel = (tipo: string) => (TIPOS_DOC_QUITAVEIS as readonly string[]).includes(tipo);
 
 /**
- * D-43 (aprovado em 23/12): IPVA e licenciamento com a conta paga param de avisar que vão vencer. A conta quita só o
+ * D-43 (aprovado em 23/12): IPVA, licenciamento e o tipo Outro com a conta paga param de avisar que vão vencer. A conta quita só o
  * vencimento dela: quando a data do documento anda para a do ano seguinte, o aviso volta.
  */
 export function documentoQuitado(

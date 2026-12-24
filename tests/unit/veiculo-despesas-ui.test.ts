@@ -85,6 +85,14 @@ describe("despesas do veículo na ficha", () => {
     expect(txt(ipva)).toContain("Vence em 40 dias");
   });
 
+  it("mês da frota: a multa (Multa ou outro) também tem o Valor", async () => {
+    await abrir({ geraConta: true, initialData: { ...INICIAL, documentos: [{ tipo: "OUTRO", nome: "Multa", arquivoUrl: null, dataVencimento: `${daqui(10)}T00:00:00.000Z`, valor: 195.23, contaPagarId: null }] } });
+    const [multa] = $$("[data-documento-veiculo]");
+    expect($<HTMLInputElement>("[data-valor-despesa]", multa)?.value).toBe("195,23");
+    const tipo = ($$("select", multa) as HTMLSelectElement[]).find((s) => s.value === "OUTRO")!;
+    expect([...tipo.options].find((o) => o.value === "OUTRO")!.textContent).toBe("Multa ou outro");
+  });
+
   it("D-43: o IPVA pago mostra Pago no lugar do aviso, vencendo ou vencido; o seguro continua avisando", async () => {
     const { VeiculoForm } = await import("@/components/forms/veiculo-form");
     const doc = (tipo: string, dias: number) => ({ ...INICIAL.documentos[0], tipo, nome: tipo, dataVencimento: `${daqui(dias)}T00:00:00.000Z`, pago: true });
