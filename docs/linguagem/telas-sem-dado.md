@@ -91,7 +91,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Portal · Pedido compra | `components/portal/pedido-compra-portal.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
 | Portal · Pedidos de compra | `app/(portal)/portal/(protegido)/pedidos-compra/page.tsx` | sim: “Nenhum serviço aguardando pedido de compra.” | sem pesquisa | página | página |
 | Portal · Pessoas | `components/portal/pessoas-portal.tsx` | sim: “Nenhum usuário de local.” | sim | página | não se aplica: a lista vem com a página; a leitura é só depois de gravar |
-| Portal · PMOC | `components/portal/pmoc-portal.tsx` | sim: “Nenhum plano de manutenção (PMOC) publicado para os seus locais.” | sem pesquisa | página | página |
+| Portal · PMOC | `components/portal/pmoc-portal.tsx` | sim: “Nenhum plano de manutenção (PMOC) publicado para os locais deste acesso.” | sem pesquisa | página | página |
 | Portal · Relatórios e documentos | `app/(portal)/portal/(protegido)/documentos/page.tsx` | sim: “Nenhum relatório de ….” | sem pesquisa | página | página |
 | Portal · Sem acesso | `components/portal/sem-acesso.tsx` | não se aplica: não é lista | sem pesquisa | sim | página |
 
@@ -219,6 +219,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Agenda · Solicitações | `components/calendario/solicitacoes-gaveta.tsx` | sim: “Nenhuma solicitação pendente.” | sem pesquisa | sim | sim |
 | Configurações · Comissões | `components/config/comissoes-client.tsx` | sim: “Nenhuma regra cadastrada.” | sem pesquisa | página | página |
 | Contrato · Acompanhamento | `components/contratos/acompanhamento-contrato.tsx` | sim: “Nenhum plano de manutenção ligado a este contrato.” | sem pesquisa | página | página |
+| Contrato · Termos aditivos e apostilas | `components/contratos/aditivos-contrato.tsx` | sim: “Nenhum termo registrado.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Contrato · Agendamentos e Ocorrências | `components/contratos/os-do-contrato.tsx` | sim: “Nenhuma visita agendada.” | sim | página | página |
 | Contrato · Empenhos | `components/contratos/empenhos-contrato.tsx` | sim: “Nenhum empenho cadastrado.” | sem pesquisa | página | página |
 | Contrato · Visualização | `components/contratos/contrato-visualizacao.tsx` | sim: “Nenhum local neste contrato.” | sem pesquisa | página | página |

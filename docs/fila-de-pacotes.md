@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AT já está tudo na master (#2234, #2235, #2286, #2291 e #2319, commit `403003425`). Na fila, nesta ordem: AU, AV e AW.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AT já está tudo na master (#2234, #2235, #2286, #2291 e #2319, commit `403003425`). Na fila, nesta ordem: AU e AW. O AV vai dentro do AW, e o AX recebe o que chegar depois.
 
 ## Situação
 
@@ -14,10 +14,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
 | AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `35e17e68c` | #2319, já na master |
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, com a CI rodando |
-| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | PR próprio, depois do AU |
-| AW | 2 e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, depois do AV |
+| AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | dentro do PR do AW |
+| AW | 11, com os 8 do AV, e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, quando o AU entrar na master |
 
-- **AU e AV:** fechados para PR novo. O que chegar agora entra no AW.
+- **AU, AV e AW:** fechados para PR novo, salvo o ajuste de texto do #2329. O que chegar agora vai para o AX, a começar pelos PRs de Listas e de Paridade com o Conta Azul.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -127,7 +127,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AW
 
-- **PRs, na ordem:** #2328 (empenhos do contrato público) e #2329 (limite de desconto por perfil). O #2329 espera um ajuste de texto.
+- **PRs, na ordem:** #2328 (empenhos do contrato público), #2329 (limite de desconto por perfil), os oito do AV e #2331 (termos aditivos e apostilas). O #2329 espera um ajuste de texto.
 - **Consertos da operação já juntos:**
   - o km por litro conta só o abastecimento aprovado;
   - a visita assumida sem sinal tira o Nada mais agendado hoje;
@@ -141,7 +141,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - editor de orçamento: desconto acima do limite, junto de Enviar por e-mail ao salvar e das fotos das medidas;
   - lista e ficha do orçamento: Aprovar e Recusar o desconto, e Imprimir travado enquanto espera;
   - link do cliente: aprovar, recusar e pedir ajuste com o desconto à espera;
-  - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho.
+  - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho; termos aditivos e apostilas, com o arquivo assinado.
 
 ## Arquivos de SQL
 
@@ -162,6 +162,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AU | `2027-07-17_contrato_publico_1_dados.sql` |
 | AU | `2027-07-17_email_devolvido.sql` |
 | AW | `2027-07-17_contrato_publico_2_empenhos.sql` |
+| AW | `2027-07-17_contrato_publico_3_aditivos.sql` |
 | AW | `2027-07-18_limite_desconto.sql` |
 
 ## Decisões de 24/12
@@ -173,7 +174,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 ## Como retomar
 
 1. **AU:** com a CI do PR verde, merge.
-2. **AV:** depois do AU na master, abrir o PR de `claude/soma-av`. Depois dele, o do AW.
-3. **Conserto de tela do AT ou do AU:** entra no AW, para não reiniciar a CI do AU nem a do AV.
+2. **AW, com o AV dentro:** depois do AU na master, juntar a master e abrir o PR, com base na master. A lista do PR inclui os oito PRs de texto.
+3. **Conserto de tela do AT ou do AU:** entra no AW enquanto o PR dele não abrir, para não reiniciar a CI do AU. Depois, no AX.
 4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
