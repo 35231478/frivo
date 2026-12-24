@@ -249,9 +249,10 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
     const [prefs, cfg] = await Promise.all([
       prisma.preferenciaUsuario.findMany({ where: { usuarioId: { in: [...quem.keys()] }, chave: CHAVE_PREFERENCIA_PUSH }, select: { usuarioId: true, valor: true } }),
       // A regra da empresa para os avisos do app (obrigatório envia mesmo com preferência antiga desligada; desligado nunca)
-      prisma.configuracao.findUnique({ where: { empresaId: pedido.empresaId }, select: { appPushRegras: true } }),
+      prisma.configuracao.findUnique({ where: { empresaId: pedido.empresaId }, select: { appPushRegras: true, appExibirDadosCliente: true } }),
     ]);
     const regras = lerRegrasApp(cfg?.appPushRegras);
+    const semCliente = cfg?.appExibirDadosCliente === false;
     // Loja de Módulos: com o App do colaborador desligado, quem está no modo técnico não recebe (o aviso abriria o app,
     // que mostra só "desligado"). Não fica registrado: religando, não chega nada atrasado. O escritório recebe igual.
     const semApp = [...quem.values()].some((q) => q.restrito) && !(await temModulo(pedido.empresaId, "app-tecnico"));
@@ -264,7 +265,7 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
       if (semApp && q.restrito) { r.pulados++; continue; }
       if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo, regras)) { r.pulados++; continue; }
       if (pedido.alcance === "escritorio" && !(await registroNoEscopo(usuarioId, q, pedido))) { r.pulados++; continue; }
-      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q, usuarioId) : pedido.mensagem;
+      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(semCliente && q.restrito ? { ...q, semCliente } : q, usuarioId) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
       let envioId: string;
       try {
