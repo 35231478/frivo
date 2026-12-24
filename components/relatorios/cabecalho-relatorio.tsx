@@ -53,7 +53,7 @@ export function MaisDoRelatorio({ aberto, alternar }: { aberto: boolean; alterna
  * tela cheia, quem enche a tela é esse quadro (app/globals.css › data-cabecalho-relatorio), que também prende o
  * cabeçalho das colunas de cada tabela.
  */
-export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
+export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar, cartaoUnico = !icone }: {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
   id: string;
   /** Só nos relatórios do operacional; no financeiro o título vem sozinho, como no Conta Azul */
@@ -68,6 +68,11 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   semVolta?: boolean;
   /** O endereço da tela não é o do catálogo (Cumprimento de prazos): sem o Salvar filtros, que não teria o que guardar */
   semSalvar?: boolean;
+  /**
+   * O quadro do relatório vira um cartão só: título, filtros, quadros e tabelas (app/globals.css › data-cartao-unico).
+   * Desligado nos relatórios do operacional e nas telas que são item do menu, com o título fora do cartão
+   */
+  cartaoUnico?: boolean;
 }) {
   const volta = useVoltaDosRelatorios();
   const topo = useRef<HTMLDivElement>(null);
@@ -82,7 +87,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
     return () => { for (const k of Object.keys(atributos)) quadro.removeAttribute(k); };
   }, [cheia, titulo]);
   return (
-    <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap max-md:gap-2" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
+    <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap max-md:gap-2" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"} data-cartao-unico={cartaoUnico ? "" : undefined}>
       <div className={cn("flex items-start gap-3 max-md:gap-2 max-md:items-center min-w-0 max-md:w-full", !mais && TITULO_RECOLHIDO)}>
         {!semVolta && <VoltaDoRelatorio />}
         {icone && <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>}

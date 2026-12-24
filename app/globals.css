@@ -687,6 +687,30 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   }
   :has(> [data-cabecalho-relatorio="tela-cheia"]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 88dvh; }
 }
+/*
+ * O relatório em cartão único, como a DRE e o Conta Azul (docs/financeiro/regua-das-telas.md): título, filtros, pílulas,
+ * quadros e tabelas numa moldura só. Os cartões de dentro perdem a moldura e ficam separados por um fio; os quadros viram
+ * uma faixa. `data-cartao-unico` vem do CabecalhoRelatorio.
+ */
+@media screen {
+  :has(> [data-cabecalho-relatorio="pagina"][data-cartao-unico]) { @apply bg-white rounded-card border border-surface-border shadow-card; }
+  :has(> [data-cartao-unico]) > :not([hidden]):not([hidden]):not([hidden]) { margin-top: 0; }
+  :has(> [data-cartao-unico]) > [data-cabecalho-relatorio] { @apply px-4 pt-3 pb-2; }
+  :has(> [data-cartao-unico]) > [data-cabecalho-relatorio] .page-title { @apply text-lg font-semibold tracking-normal; }
+  :has(> [data-cartao-unico]) > .card,
+  :has(> [data-cartao-unico]) > :is(section, div):not(.grid) > .card { @apply border-0 border-t rounded-none shadow-none; }
+  :has(> [data-cartao-unico]) > :last-child,
+  :has(> [data-cartao-unico]) > :last-child > .card:last-child { @apply rounded-b-card; }
+  :has(> [data-cartao-unico]) > [data-pilulas-relatorio] { @apply px-4 py-2 bg-surface-alt border-t border-surface-border; }
+  /* A faixa de quadros: o fio entre eles é o fundo da faixa, na grade de 2 do celular e na de 3 a 5 do computador */
+  :has(> [data-cartao-unico]) > .grid:has(> .card) { @apply mx-4 mb-4 rounded-lg border border-surface-border bg-surface-border overflow-hidden; gap: 1px; }
+  :has(> [data-cartao-unico]) > :is(.card, [data-pilulas-relatorio]) + .grid:has(> .card) { @apply mt-4; }
+  :has(> [data-cartao-unico]) > .grid > .card { @apply border-0 rounded-none shadow-none py-2 text-center; }
+  :has(> [data-cartao-unico]) > .grid > .card > p { @apply justify-center; }
+}
+@media screen and (max-width: 767.98px) {
+  :has(> [data-cartao-unico]) > .grid > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* No celular, a tabela de vários meses já traz a Tela cheia dela (quadro-relatorio.tsx): um botão só */
 @media (max-width: 1023px) {
   :has(> [data-cabecalho-relatorio]):has([data-barra-quadro]) > [data-cabecalho-relatorio] [data-tela-cheia] { display: none; }
