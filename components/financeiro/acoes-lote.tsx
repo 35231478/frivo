@@ -49,7 +49,7 @@ const DICA_VALOR_LOTE: Record<TipoLista, string> = {
   pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
 };
 
-export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, onEditar, onEmitirNfe }: {
+export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, motivoRenegociar, onEditar, onEmitirNfe, motivoNfe }: {
   lista: Lista; onConcluido: () => void;
   /**
    * O "Editar" do Conta Azul, o penúltimo item (antes do Excluir). Com uma conta marcada, abre o Editar dela (isto);
@@ -61,8 +61,12 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
    * renegociação do botão ao lado (não é uma ação do lote no servidor). Sem ele (sem a permissão), o item não aparece
    */
   onRenegociar?: () => void;
+  /** Por que as marcadas não se renegociam: o item fica apagado, com o motivo ao passar o mouse (null = serve) */
+  motivoRenegociar?: string | null;
   /** Contas a receber: a NF-e de produto das marcadas, que só o Frivo tem: no fim do menu, com o Emitir boletos */
   onEmitirNfe?: () => void;
+  /** Por que nenhuma das marcadas leva NF-e (null = ao menos uma leva) */
+  motivoNfe?: string | null;
   /** Na faixa de cima da tabela (contas a receber, PR 6): "Ações em lote ▾", o menu abre para baixo */
   emCima?: boolean;
   /** A conta bancária padrão da empresa: vem marcada no "Definir como recebido" (como no Informar recebimento da linha) */
@@ -124,16 +128,14 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
                   </button>
                 )}
                 {a === "cobranca" && onRenegociar && (
-                  <button type="button" role="menuitem" onClick={() => { setAberto(false); onRenegociar(); }} data-acao-lote="renegociar"
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap text-ink hover:bg-surface-alt">
-                    <Handshake className="w-3.5 h-3.5 shrink-0" /> Renegociar
-                  </button>
+                  <ItemMenu id="renegociar" dados={{ "data-acao-lote": "renegociar" }} icone={Handshake} desabilitado={!!motivoRenegociar} motivo={motivoRenegociar}
+                    onClick={() => { setAberto(false); onRenegociar(); }}>Renegociar</ItemMenu>
                 )}
               </Fragment>
             );
           })}
           {onEmitirNfe && (
-            <ItemMenu id="nfe" dados={{ "data-abrir-nfe-lote": "" }} icone={FileText} onClick={() => { setAberto(false); onEmitirNfe(); }}>Emitir NF-e</ItemMenu>
+            <ItemMenu id="nfe" dados={{ "data-abrir-nfe-lote": "" }} icone={FileText} desabilitado={!!motivoNfe} motivo={motivoNfe} onClick={() => { setAberto(false); onEmitirNfe(); }}>Emitir NF-e</ItemMenu>
           )}
         </div>
       )}
