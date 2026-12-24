@@ -73,6 +73,8 @@ describe("robô: travas de segurança", () => {
     // rodar de novo não duplica o --require
     const de_novo = ambienteDoServidor(env, { base: "http://localhost:3399", databaseUrl: env.DATABASE_URL, logRede: "/tmp/r" });
     expect(de_novo.NODE_OPTIONS.match(/bloquear-rede/g)).toHaveLength(1);
+    // as telas da IA, quando pedidas, aparecem com uma chave falsa: a de verdade nunca passa
+    expect(ambienteDoServidor({ ANTHROPIC_API_KEY: "sk-real" }, { base: "http://localhost:3399", databaseUrl: env.DATABASE_URL, logRede: "/tmp/r", iaDeMentira: true }).ANTHROPIC_API_KEY).toBe("chave-de-mentira");
   });
 
   it("o bloqueio de rede recusa conexão para fora e deixa localhost", () => {

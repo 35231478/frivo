@@ -6,6 +6,7 @@
 //   E2E_BANCO=postgresql://frivo:frivo@localhost:5432/frivo_field_qa node docs/os-field/regressao-base.mjs
 import { execFileSync } from "node:child_process";
 import { motivoBanco } from "../../tests/robo/seguranca.mjs";
+import { ORDENS, sqlDoDespacho } from "./despacho-base.mjs";
 
 const banco = process.env.E2E_BANCO ?? "";
 const recusa = motivoBanco(banco);
@@ -32,7 +33,7 @@ sql(`begin;
   delete from ordens_servico where id like 'regfield-%';
   delete from push_envios where id like 'regfield-%';
   ${SOLICITACOES.map(([id, numero, origem, status, descricao, horas]) => `
-  create temp table n on commit drop as select * from ordens_servico where empresa_id = ${t(empresa)} and unidade_id is not null order by criado_em limit 1;
+  create temp table n on commit drop as select * from ordens_servico where empresa_id = ${t(empresa)} and unidade_id is not null and cliente_id <> 'regdesp-cli' order by criado_em limit 1;
   update n set id = ${t(id)}, numero = ${t(numero)}, chamado_numero = null, origem = ${t(origem)}, status = ${t(status)}, status_manual = false,
     descricao = ${t(descricao)}, orcamento_origem_id = null, contrato_id = null, equipamento_id = null, data_inicio = null, data_conclusao = null,
     criado_em = now() - interval '${horas} hours', atualizado_em = now() - interval '${horas} hours';
@@ -50,8 +51,13 @@ sql(`begin;
     values ('regfield-plano', 99, 'Plano da conferência', 14, true, 30, true, false, now(), now());
   insert into assinaturas_frivo (id, empresa_id, plano_id, situacao, primeiro_pagamento_em, criado_em, atualizado_em)
     select 'regfield-ass', ${t(empresa)}, 'regfield-plano', 'ATIVA', now(), now(), now() where not exists (select 1 from assinaturas_frivo where empresa_id = ${t(empresa)});
+  -- "Acessados recentemente" do Início
+  insert into preferencias_usuario (id, usuario_id, chave, valor, atualizado_em)
+    select 'regfield-recentes', ${t(admin)}, 'recentes', jsonb_build_object('itens', jsonb_agg(jsonb_build_object('tipo', 'cliente', 'id', c.id, 'em', '2026-01-01T12:00:00.000Z'))), now()
+    from (select id from clientes where empresa_id = ${t(empresa)} and id not like 'regdesp-%' order by nome limit 3) c on conflict (usuario_id, chave) do nothing;
   update usuarios set ultimo_contato_em = now(), ultimo_acesso = coalesce(ultimo_acesso, now()) where email = 'rafael@polarclima.exemplo';
   -- O relatório do cliente como numa empresa nova: horários e duração à vista
   update configuracoes set relatorio_os_config = coalesce(relatorio_os_config, '{}'::jsonb) || '{"tempos":{"ativo":true,"cliente":true}}'::jsonb where empresa_id = ${t(empresa)};
+  ${sqlDoDespacho(empresa)}
 commit;`);
-console.log(`Base pronta: ${SOLICITACOES.length} solicitações, ${AVISOS.length} avisos e 1 colaborador no app.`);
+console.log(`Base pronta: ${SOLICITACOES.length} solicitações, ${AVISOS.length} avisos, 1 colaborador no app e ${ORDENS.length} OS do despacho por largura.`);
