@@ -57,10 +57,9 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const empresaId = session.user.empresaId;
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
-  await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
-
-  // A versão antes da OS: o que mudar no meio da leitura aparece na próxima pergunta da tela (components/os/ficha/usar-os-viva)
-  const versao = (await versaoDaOs(empresaId, id)) ?? "";
+  // A versão vem junto, sempre antes da OS: o que mudar no meio (até o acerto do status) aparece na próxima pergunta da tela
+  // (components/os/ficha/usar-os-viva)
+  const [versao] = await Promise.all([versaoDaOs(empresaId, id).then((v) => v ?? ""), sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null)]);
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
   const [os, comEspecialidades] = await Promise.all([prisma.ordemServico.findFirst({
