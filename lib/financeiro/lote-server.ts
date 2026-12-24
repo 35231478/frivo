@@ -271,7 +271,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
           },
         });
         // Os juros entram no total da conta, como no pagamento da linha (D11): o estorno tira
-        if (juros > 0) await tx.contaPagar.update({ where: { id: c.id }, data: { valorTotal: Math.round((Number(c.valorTotal) + juros) * 100) / 100 } });
+        if (juros > 0) await tx.contaPagar.update({ where: { id: c.id, empresaId: p.empresaId }, data: { valorTotal: Math.round((Number(c.valorTotal) + juros) * 100) / 100 } });
         await recalcularContaPagar(c.id, tx);
         total = Math.round((total + pago) * 100) / 100;
         feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(pago)} em ${formatarData(data)}${juros > 0 ? `, com ${formatarMoeda(juros)} de juros ou multa` : ""}` });
