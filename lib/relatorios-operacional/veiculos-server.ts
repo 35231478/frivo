@@ -13,7 +13,7 @@ import { filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import { somaKm } from "@/lib/veiculos/hodometro";
 import { hodometrosDoPeriodo } from "@/lib/veiculos/hodometro-server";
 import type { ListaVeiculo, RecorteLista } from "./abas";
-import { whereColaborador } from "./atividades";
+import { whereColaboradores } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 
@@ -48,14 +48,14 @@ export function horasDosTrajetos(trajetos: readonly [number, number][]): number 
  * e uma por checklist diário. Colunas: a = atividade, t = colaborador do checklist, v = veículo.
  */
 async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
-  const { empresaId, filtros: { periodo, veiculoId, tecnicoId } } = ctx;
+  const { empresaId, filtros: { periodo, veiculoId, tecnicoIds } } = ctx;
   const { gte = null, lt = null } = faixaDoPeriodo(periodo) ?? {}, de = periodo.dias?.de, ate = periodo.dias?.ate;
   const nosDias = (dia: Prisma.Sql) => Prisma.sql`${de ? Prisma.sql`AND ${dia} >= ${de}::date` : Prisma.empty} ${ate ? Prisma.sql`AND ${dia} <= ${ate}::date` : Prisma.empty}`;
   // Quem vê só o que é dele, e o filtro Colaborador: as atividades passam pelo mesmo filtro das outras abas
   let so = Prisma.empty;
-  if (tecnicoId || soProprios(ctx.quem, "ordens")) {
+  if (tecnicoIds.length || soProprios(ctx.quem, "ordens")) {
     const delas = await lerListaInteira((j) => prisma.atividadeOs.findMany({
-      where: { AND: [{ empresaId, veiculoId: veiculoId ?? { not: null }, ordemServico: filtroOrdens(ctx.quem) }, tecnicoId ? whereColaborador(tecnicoId) : {}] }, orderBy: { id: "asc" }, select: { id: true }, ...j,
+      where: { AND: [{ empresaId, veiculoId: veiculoId ?? { not: null }, ordemServico: filtroOrdens(ctx.quem) }, whereColaboradores(tecnicoIds)] }, orderBy: { id: "asc" }, select: { id: true }, ...j,
     }), 5000);
     so = Prisma.sql`AND a.id = ANY(${delas.map((a) => a.id)}::text[])`;
   }
@@ -73,7 +73,7 @@ async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
     SELECT NULL, c.tecnico_id, c.veiculo_id, c.dia, NULL, NULL
     FROM checklist_diario c
     WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' AND ${veiculoId ? Prisma.sql`c.veiculo_id = ${veiculoId}` : Prisma.sql`c.veiculo_id IS NOT NULL`}
-      ${tecnicoId ? Prisma.sql`AND c.tecnico_id = ${tecnicoId}` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
+      ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
   ) AS s`;
 }
 
@@ -88,12 +88,12 @@ async function lerUsos(ctx: ContextoRelatorio): Promise<Uso[]> {
 
 /** Os veículos da empresa ou, com um colaborador, os que ele usou, o padrão dele e os da equipe. O inativo só entra se foi usado. */
 async function lerFrota(ctx: ContextoRelatorio, usos: readonly Uso[]): Promise<LinhaVeiculoRelatorio[]> {
-  const { empresaId, filtros: { veiculoId, tecnicoId } } = ctx;
+  const { empresaId, filtros: { veiculoId, tecnicoIds } } = ctx;
   const usados = new Map<string, Uso[]>();
   for (const u of usos) { const l = usados.get(u.veiculoId); if (l) l.push(u); else usados.set(u.veiculoId, [u]); }
   const ids = [...usados.keys()];
-  const doColaborador: Prisma.VeiculoWhereInput = tecnicoId ? { OR: [
-    { id: { in: ids } }, { colaboradoresPadrao: { some: { id: tecnicoId } } }, { responsavelId: tecnicoId }, { equipe: { OR: [{ liderId: tecnicoId }, { membros: { some: { id: tecnicoId } } }] } },
+  const doColaborador: Prisma.VeiculoWhereInput = tecnicoIds.length ? { OR: [
+    { id: { in: ids } }, { colaboradoresPadrao: { some: { id: { in: tecnicoIds } } } }, { responsavelId: { in: tecnicoIds } }, { equipe: { OR: [{ liderId: { in: tecnicoIds } }, { membros: { some: { id: { in: tecnicoIds } } } }] } },
   ] } : {};
   const [hodometros, veiculos] = await Promise.all([hodometrosDoPeriodo(empresaId, ctx.filtros.periodo.dias, veiculoId), prisma.veiculo.findMany({
     where: { empresaId, ...(veiculoId && { id: veiculoId }), AND: [{ OR: [{ status: { not: "INATIVO" } }, { id: { in: ids } }] }, doColaborador] },

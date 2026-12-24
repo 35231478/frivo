@@ -17,7 +17,7 @@ import { textoDaResposta } from "@/lib/formularios/exportacao";
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import type { RecorteLista } from "./abas";
-import { faixaDoPeriodo, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereOs, whereTipos, type ContextoRelatorio } from "./contexto";
 import {
   chaveForm, formatoDaPergunta, lerChaveForm, marcadas, numeroDaResposta, opcoesContadas, percentualDosPontos, pontosDoPreenchimento,
   type CampoRelatorio, type FormatoPergunta, type RespostaLida,
@@ -76,7 +76,7 @@ export async function respondidos(ctx: ContextoRelatorio, soForm: string | null 
   const lotes = Array.from({ length: Math.ceil(ids.length / LOTE) }, (_, i) => ids.slice(i * LOTE, (i + 1) * LOTE));
   const [atividades, tecnicoDe] = await Promise.all([
     Promise.all(lotes.map((lote) => prisma.atividadeOs.findMany({
-      where: { AND: [{ empresaId, id: { in: lote }, status: { not: "CANCELADA" }, ordemServico: whereOs(ctx) }, whereTipo(filtros.tipoOsId)] }, select: { id: true, tecnicoId: true },
+      where: { AND: [{ empresaId, id: { in: lote }, status: { not: "CANCELADA" }, ordemServico: whereOs(ctx) }, whereTipos(filtros.tipoOsIds)] }, select: { id: true, tecnicoId: true },
     }))),
     colaboradorDosUsuarios(empresaId, usuarios),
   ]);
@@ -85,7 +85,7 @@ export async function respondidos(ctx: ContextoRelatorio, soForm: string | null 
     if (!responsavel.has(l.atividadeId)) return [];
     // O checklist respondido no escritório, por quem não é colaborador, fica com o responsável da atividade
     const quem = (usuario ? (l.quem ? tecnicoDe.get(l.quem) : null) : l.quem) ?? responsavel.get(l.atividadeId) ?? null;
-    return filtros.tecnicoId && quem !== filtros.tecnicoId ? [] : [{ ...l, quem }];
+    return filtros.tecnicoIds.length && (!quem || !filtros.tecnicoIds.includes(quem)) ? [] : [{ ...l, quem }];
   }).sort((a, b) => b.em.getTime() - a.em.getTime() || chaveDe(a).localeCompare(chaveDe(b)));
 }
 

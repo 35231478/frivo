@@ -14,7 +14,7 @@ import { prazosDaTela } from "@/lib/relatorios-operacional/prazos-server";
 /**
  * O RELATÓRIO DE CUMPRIMENTO DE PRAZOS em PDF — o documento que a empresa manda ao cliente.
  *
- * Mesmos parâmetros da aba Prazos dos Relatórios (período, cliente, contrato, colaborador, tipo de OS): o papel é o retrato do que está na tela,
+ * Mesmos parâmetros da aba Prazos dos Relatórios (período, cliente, localização, contrato, colaboradores, tipos de OS): o papel é o retrato do que está na tela,
  * nunca um segundo relatório com outra conta. `?ver=1` abre no navegador; sem isso, baixa.
  *
  * Permissão: Relatórios › Exportar. Ver a tela (Relatórios › Visualizar) não basta — mandar um
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     empresa: empresa ?? { nome: "", cnpj: "" },
     cliente: cliente ? { nome: cliente.nomeFantasia || cliente.nome, documento: formatarCpfCnpj(cliente.cpfCnpj ?? "") } : null,
     contratoNumero: contrato?.numero ?? null,
-    periodo: periodo.rotulo, colaborador: nomes.colaborador, tipoOs: nomes.tipo,
+    periodo: periodo.rotulo, localizacao: nomes.localizacao, colaborador: nomes.colaborador, tipoOs: nomes.tipo,
     geradoEm: formatarDataHora(agora),
     resumo, linhas,
     aberturaDe: (l) => formatarData(l.abertura),

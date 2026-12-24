@@ -217,7 +217,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
 
   const FILTROS: Record<string, string>[] = [
     {}, { periodo: "todos" }, { mes: "2026-12" }, { mes: "2026-11" }, { de: "2026-12-18", ate: "2026-12-19" }, { de: "2026-11-01", ate: "2026-12-31" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC" },
-    { tecnicoId: "tJ", periodo: "todos" }, { veiculoId: "v1" }, { categoria: "COMBUSTIVEL" }, { categoria: "COMBUSTIVEL", tecnicoId: "tJ", clienteId: "c2" },
+    { tecnicoId: "tJ", periodo: "todos" }, { veiculoId: "v1" }, { categoria: "COMBUSTIVEL" }, { categoria: "COMBUSTIVEL", tecnicoId: "tJ", clienteId: "c2" }, { tecnicoId: "tC,tJ", periodo: "todos" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);

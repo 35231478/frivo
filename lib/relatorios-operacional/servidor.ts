@@ -20,9 +20,9 @@ import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import type { LinhaCumprimento, PrazoRelatado, ResumoCumprimento } from "@/lib/prazos/cumprimento";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
-import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
+import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, whereColaboradores, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
 import { listaDeRetornos, listaDoPmoc, type LinhaPmocRelatorio, type LinhaRetornoRelatorio } from "./climatizacao-server";
-import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, whereTipos, type ContextoRelatorio } from "./contexto";
 import { listaDeDespesas, type LinhaDespesaRelatorio } from "./despesas-server";
 import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
@@ -39,8 +39,8 @@ export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<Recorte
   return {
     AND: [
       { empresaId: ctx.empresaId, ordemServico: whereOs(ctx) },
-      whereTipo(ctx.filtros.tipoOsId), whereTipo(r.tipo),
-      ctx.filtros.tecnicoId ? whereColaborador(ctx.filtros.tecnicoId) : {},
+      whereTipos(ctx.filtros.tipoOsIds), whereTipo(r.tipo),
+      whereColaboradores(ctx.filtros.tecnicoIds),
       r.colab ? whereColaborador(r.colab) : {},
       whereLocal(r.local ?? null),
       r.lista === "periodo" ? wherePeriodo(faixa, ctx.agora) : whereCartao(r.lista as CartaoAtividades, faixa, ctx.agora),
@@ -50,10 +50,10 @@ export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<Recorte
 
 /** As OS avaliadas da tela. O tipo e o colaborador são os de uma atividade concluída da OS (é ela que leva a nota). */
 export async function avaliadasDaTela(ctx: ContextoRelatorio): Promise<OsAvaliada[]> {
-  const { periodo, tecnicoId, tipoOsId } = ctx.filtros;
+  const { periodo, tecnicoIds, tipoOsIds } = ctx.filtros;
   const atividade: Prisma.AtividadeOsWhereInput[] = [
-    ...(tipoOsId ? [whereTipo(tipoOsId)] : []),
-    ...(tecnicoId ? [whereColaborador(tecnicoId)] : []),
+    ...(tipoOsIds.length ? [whereTipos(tipoOsIds)] : []),
+    ...(tecnicoIds.length ? [whereColaboradores(tecnicoIds)] : []),
   ];
   return osAvaliadas(ctx.empresaId, { de: periodo.gte ?? undefined, ate: periodo.lt ?? undefined }, {
     AND: [whereOs(ctx), ...(atividade.length ? [{ atividades: { some: { AND: [{ status: "CONCLUIDA" as const }, ...atividade] } } }] : [])],
@@ -184,7 +184,7 @@ async function concluidasComHoras(ctx: ContextoRelatorio, colab: string | null) 
 
 export async function painelColaboradores(ctx: ContextoRelatorio): Promise<PainelColaboradores> {
   const [{ atividades, horas }, avaliadas] = await Promise.all([concluidasComHoras(ctx, null), avaliadasDaTela(ctx)]);
-  const so = ctx.filtros.tecnicoId;
+  const so = ctx.filtros.tecnicoIds;
   const linhas = new Map<string, LinhaColaborador>();
   const linha = (id: string) => {
     let l = linhas.get(id);
@@ -192,12 +192,12 @@ export async function painelColaboradores(ctx: ContextoRelatorio): Promise<Paine
     return l;
   };
   for (const a of atividades) for (const t of quemConta(a)) {
-    if (so && t !== so) continue;
+    if (so.length && !so.includes(t)) continue;
     const l = linha(t);
     l.atividades++;
     l.horas += horas.get(`${a.id}|${t}`) ?? 0;
   }
-  for (const t of agruparPorTecnico(avaliadas)) if (!so || t.tecnicoId === so) Object.assign(linha(t.tecnicoId), { media: t.media, avaliacoes: t.avaliacoes });
+  for (const t of agruparPorTecnico(avaliadas)) if (!so.length || so.includes(t.tecnicoId)) Object.assign(linha(t.tecnicoId), { media: t.media, avaliacoes: t.avaliacoes });
   const ids = [...linhas.keys()];
   const [tecnicos, fotos] = await Promise.all([
     prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, id: { in: ids } }, select: { id: true, nome: true } }),
