@@ -9,6 +9,9 @@ import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da Análise de pagamentos e recebimentos (lib/financeiro/baixas.ts): o total de cada conta e as baixas, em
  * PDF (abre no navegador), planilha ou CSV, com o período, o lado e a conta da tela. A permissão é a da tela; só a

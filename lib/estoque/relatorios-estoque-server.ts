@@ -3,7 +3,7 @@
  * produtos que controlam estoque, só da empresa. O estoque vale pelo custo médio de hoje (lib/estoque/custo › custosMedios); o que
  * saiu, pelo custo médio da hora da saída (lib/estoque/custo-na-data), igual ao custo na OS, à Margem e ao CMV.
  *  - Giro e curva ABC: sem período na URL, o ano de hoje; "Todo o período" vai do primeiro movimento até hoje.
- *  - Movimentações: sem período na URL, o mês de hoje; a tela pagina, o Exportar leva tudo (até LIMITE_EXPORTAR).
+ *  - Movimentações: sem período na URL, o mês de hoje; a tela pagina, o Exportar leva tudo.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -11,6 +11,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
+import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { custosMedios } from "@/lib/estoque/custo";
 import { custearRazao } from "@/lib/estoque/custo-na-data";
 import { lerRazao } from "@/lib/estoque/custo-na-data-server";
@@ -23,8 +24,6 @@ import {
 } from "@/lib/estoque/relatorios-estoque";
 
 type Sp = Record<string, string | undefined>;
-/** O Exportar das movimentações leva até tantas linhas (as mais recentes) */
-export const LIMITE_EXPORTAR = 20_000;
 
 const semPeriodo = (sp: Sp) => !sp.mes && !sp.de && !sp.ate && !sp.periodo;
 const condData = (p: Periodo): Prisma.MovimentacaoEstoqueWhereInput =>
@@ -74,13 +73,19 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
   const valores = o.comCusto && todas.length ? custearRazao(await lerRazao(empresaId, { produtoIds: [...new Set(todas.map((m) => m.produtoId))], antesDe: periodo.lt })) : null;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, total);
-  const daPagina = await paginaComTransferencias({ totalMovs, transferencias, ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)), lerMovs: (skip, take) => prisma.movimentacaoEstoque.findMany({
-    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip, take,
+  const ler = (j: { skip: number; take: number }) => prisma.movimentacaoEstoque.findMany({
+    where, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
+    ...j,
     select: {
       id: true, data: true, criadoEm: true, tipo: true, origem: true, quantidade: true, saldoApos: true, observacao: true, refId: true,
       produto: { select: { id: true, nome: true, codigo: true, sku: true, unidade: true } }, usuario: { select: { nome: true } },
     },
-  }) });
+  });
+  // No arquivo, os movimentos vêm inteiros em lotes, e as transferências entram na ordem deles
+  const movs = o.exportar && totalMovs ? await lerListaInteira(ler) : null;
+  const daPagina = await paginaComTransferencias({
+    totalMovs, transferencias, ...(o.exportar ? { skip: 0, take: total } : janela(pagina, porPagina)), lerMovs: async (skip, take) => movs ?? ler({ skip, take }),
+  });
   const movidas = daPagina.filter(ehTransferencia);
   const [{ saldo, pessoa }, produtos] = await Promise.all([
     dadosDasTransferencias(empresaId, movidas),
@@ -107,5 +112,5 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     ...todas.map((m) => ({ tipo: m.tipo, quantidade: Number(m.quantidade), valor: valores?.get(m.id)?.valor ?? null })),
     ...(o.exportar ? transferencias : doPeriodo).map((t) => ({ tipo: "TRANSFERENCIA" as const, quantidade: t.quantidade, valor: null })),
   ]);
-  return { periodo: periodoTela(periodo), tipo, origem, linhas, total, pagina, porPagina, resumo, truncado: !!o.exportar && total > LIMITE_EXPORTAR };
+  return { periodo: periodoTela(periodo), tipo, origem, linhas, total, pagina, porPagina, resumo };
 }

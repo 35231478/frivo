@@ -111,7 +111,7 @@ describe("As abas das duas páginas", () => {
   it("as duas páginas passam as abas para a tela, que mostra a barra logo abaixo do cabeçalho", () => {
     const fonte = (f: string) => readFileSync(f, "utf8");
     for (const p of ["app/(dashboard)/financeiro/contas-pagar/page.tsx", "app/(dashboard)/financeiro/despesas-campo/page.tsx"]) {
-      expect(fonte(p), p).toContain("abas={abasContasPagar(u.permissoes, u.role)}");
+      expect(fonte(p), p).toMatch(/abas=\{abasContasPagar\(u\.permissoes, u\.role(, exige \? .+? : null)?\)\}/);
     }
     for (const v of ["components/financeiro/contas-pagar-view.tsx", "components/financeiro/despesas-campo-view.tsx"]) {
       expect(fonte(v), v).toContain("<AbasDaTela abas={abas} />");

@@ -2,7 +2,7 @@
  * QA-57: responsável do veículo × veículo padrão do colaborador (lib/veiculos/responsavel-padrao.ts).
  */
 import { describe, expect, it } from "vitest";
-import { listaDaSugestao, sugestaoResponsavelComoPadrao } from "@/lib/veiculos/responsavel-padrao";
+import { listaDaSugestao, sugestaoResponsavelComoPadrao, usoComoPadrao } from "@/lib/veiculos/responsavel-padrao";
 
 const V = (id: string, placa: string, responsavelId: string | null, status = "ATIVO") => ({ id, placa, status, responsavelId });
 const C = (id: string, nome: string, veiculoId: string | null = null, ativo = true) => ({ id, nome, veiculoId, ativo });
@@ -26,5 +26,18 @@ describe("Usar o responsável como veículo padrão", () => {
 
   it("sem responsáveis, nada a sugerir", () => {
     expect(sugestaoResponsavelComoPadrao([V("v1", "AAA1A11", null)], [C("a", "Ana")])).toEqual({ aplicar: [], variosVeiculos: [] });
+  });
+});
+
+describe("rodízio: na ficha do veículo, quem o usa como padrão", () => {
+  const bruno = { id: "b", nome: "Bruno" }, jonas = { id: "j", nome: "Jonas" };
+  it("avisa quando o responsável escolhido não usa este veículo como padrão", () => {
+    expect(usoComoPadrao([bruno], jonas)).toEqual({ aviso: true, texto: "Veículo padrão de Bruno. Para o checklist e as OS novas, altere o veículo padrão no cadastro de Jonas." });
+    expect(usoComoPadrao([], jonas)).toMatchObject({ aviso: true, texto: expect.stringContaining("Ninguém usa este veículo como padrão") });
+  });
+  it("com o responsável entre eles, ou sem responsável, só informa; sem ninguém, nada", () => {
+    expect(usoComoPadrao([bruno, jonas], jonas)).toEqual({ aviso: false, texto: "Veículo padrão de Bruno e Jonas." });
+    expect(usoComoPadrao([bruno], null)).toEqual({ aviso: false, texto: "Veículo padrão de Bruno." });
+    expect(usoComoPadrao([], null)).toBeNull();
   });
 });

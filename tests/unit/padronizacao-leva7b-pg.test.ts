@@ -138,14 +138,14 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     expect((await prisma.notaCompra.findUnique({ where: { id: notaId } })).status).toBe("IMPORTADA");
   });
 
-  it("lançar sem Financeiro › fluxo de caixa é 403 e DIZ por quê (lançar gera conta a pagar)", async () => {
+  it("lançar sem a permissão é 403 e DIZ por quê (lançar gera conta a pagar)", async () => {
     const { json } = await importar(XML);
     const antes = await contagens();
 
     como(montarPermissoes({ estoque: ["visualizar", "gerenciar"], financeiro: ["visualizar"] }));
     const r = await lancar(json.nota.id);
     expect(r.status).toBe(403);
-    expect(r.json.erro).toContain("Financeiro › fluxo de caixa");
+    expect(r.json.erro).toContain("Compras › Lançar notas de compra");
     expect(await contagens()).toEqual(antes);
   });
 

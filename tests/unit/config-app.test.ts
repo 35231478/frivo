@@ -36,6 +36,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       alertaAndamentoHoras: 4, // atividade esquecida em andamento: avisa depois de 4 h
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
       perguntarPresentes: true, // A9: "Quem está com você hoje?" na atividade com duas pessoas ou mais: nasce LIGADO
+      assumirVisita: false, // 24/12: assumir a visita de um colega da equipe: nasce DESLIGADO
       osSimultaneas: "MESMO_LOCAL", // OS simultâneas (leva campo, item 18): mais de uma só no mesmo local
       corrigirEquipamento: "CONFERENCIA", // A24/A30: o técnico corrige dados do equipamento e o escritório confere
       // Notificações do colaborador definidas pela gestão: o chat, a OS nova/reagendada/cancelada e a esquecida obrigatórias
@@ -60,9 +61,9 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 25 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 26 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
-      "appAlertaAndamentoHoras", "appAnteriorOutrasOs", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
+      "appAlertaAndamentoHoras", "appAnteriorOutrasOs", "appAssumirVisita", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appLocaisExterna", "appMarcaDagua", "appMarcaDaguaCoordenadas",
       "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appMedirUso", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
     ]);

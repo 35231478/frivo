@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { gerarQrDataUrl } from "@/lib/portal-server";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
+import { avariasEmAberto } from "@/lib/veiculos/avarias-server";
 import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { veiculosPertoDaRevisao } from "@/lib/veiculos/revisao-aviso-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -25,10 +26,10 @@ export default async function QrCodeVeiculosPage({ searchParams }: { searchParam
   const ids = (typeof sp.ids === "string" ? sp.ids : "").split(",").map((s) => s.trim()).filter(Boolean);
 
   const f = lerFiltrosVeiculos(sp);
-  const [dias, quitados, perto] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId), veiculosPertoDaRevisao(empresaId)]);
+  const [dias, quitados, perto, avarias] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId), veiculosPertoDaRevisao(empresaId), avariasEmAberto(empresaId)]);
   const doFiltro = ids.length
     ? { empresaId, id: { in: ids } }
-    : montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [], quitados, perto);
+    : montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : [], quitados, perto, avarias.map((a) => a.veiculoId));
 
   const [empresa, veiculos] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true } }),

@@ -24,7 +24,7 @@ import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { enquantoDerTempo } from "@/lib/rotinas/tempo";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, enquantoDerTempo, juntos, separarPorEmpresa } from "@/lib/rotinas/tempo";
 import { enviarEmail } from "@/lib/email";
 import { autorDoSistema, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import {
@@ -133,7 +133,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
   const emUso = new Set(await soEmUso(todos.map((c) => c.empresaId), agora));
   const clientes = todos.filter((c) => emUso.has(c.empresaId));
   const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0 };
-  for (const c of enquantoDerTempo(clientes)) {
+  const lembrar = async (c: (typeof clientes)[number]) => {
     const cfg = c.empresa.configuracao;
     try {
       const r = await lembrarCliente(
@@ -148,7 +148,8 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
       console.error("[lembrete do pedido do cliente] cliente", c.id, (e as Error)?.message);
       await falhaNaRotina(c.empresaId, e);
     }
-  }
+  };
+  await juntos(separarPorEmpresa(clientes), EMPRESAS_JUNTAS, (dela) => juntos(enquantoDerTempo(dela), ENVIOS_JUNTOS, lembrar));
   resumo.itens = op.empresaId
     ? await prisma.pedidoClienteLembrete.count({ where: { empresaId: op.empresaId, enviadoEm: agora } })
     : await prisma.pedidoClienteLembrete.count({ where: { enviadoEm: agora } });

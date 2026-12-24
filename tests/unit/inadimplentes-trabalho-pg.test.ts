@@ -123,6 +123,26 @@ describe.skipIf(!URL_PG)("Inadimplentes, tela de trabalho (PostgreSQL real)", ()
     expect((await GET(req("/api/financeiro/inadimplentes/historico?clienteId=c1"))).status).toBe(403);
   });
 
+  it("Histórico: o lembrete que não saiu aparece com o motivo, no do cliente e no da conta; o que saiu não repete", async () => {
+    const { GET } = await import("@/app/api/financeiro/inadimplentes/historico/route");
+    const { detalhesDaConta } = await import("@/lib/financeiro/conta-receber-server");
+    const l = (contaReceberId: string, empresaId: string, canal: string, etapa: number, status: string, erro: string | null) => ({ empresaId, contaReceberId, canal, etapa, chave: `t:${contaReceberId}:${canal}:${etapa}`, status, erro });
+    await prisma.cobrancaLembrete.createMany({ data: [
+      l("cr1", "e1", "EMAIL", 3, "SEM_DESTINATARIO", "O cliente não tem e-mail de cobrança."), l("cr1", "e1", "WHATSAPP", 0, "ENVIADO", null),
+      l("cr10", "e2", "EMAIL", 3, "ERRO", "Da outra empresa."),
+    ] });
+    logar();
+    const lista = await (await GET(req("/api/financeiro/inadimplentes/historico?clienteId=c1"))).json();
+    const nao = lista.filter((e: any) => e.tipo === "LEMBRETE_NAO_ENVIADO");
+    expect(nao.map((e: any) => [e.numero, e.rotulo, e.detalhe, e.quem])).toEqual([
+      ["CR-1", "Lembrete não enviado", "Lembrete automático D+3 (3 dias depois do vencimento) por e-mail. O cliente não tem e-mail de cobrança.", "Frivo"],
+    ]);
+    expect(lista[0].tipo).toBe("LEMBRETE_NAO_ENVIADO");
+    const conta: any = await detalhesDaConta("e1", "cr1");
+    expect(conta.eventos.filter((e: any) => e.tipo === "LEMBRETE_NAO_ENVIADO").map((e: any) => e.detalhe)).toEqual([nao[0].detalhe]);
+    await prisma.cobrancaLembrete.deleteMany({ where: { chave: { startsWith: "t:" } } });
+  });
+
   it("Enviar lembrete pelo Frivo: o e-mail que não sai volta com o motivo e nada fica no histórico", async () => {
     const { POST } = await import("@/app/api/financeiro/inadimplentes/lembrete/route");
     logar();

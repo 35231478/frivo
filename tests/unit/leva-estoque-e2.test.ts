@@ -485,7 +485,7 @@ describe("empresa e permissão", () => {
     expect((await lancarApi(id)).status).toBe(403); // Financeiro sozinho não lança estoque
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const r = await lancarApi(id);
-    expect([r.status, r.json.erro]).toEqual([403, "Lançar a nota gera conta a pagar: precisa também de Financeiro › fluxo de caixa."]);
+    expect([r.status, r.json.erro]).toEqual([403, "Lançar a nota gera conta a pagar: precisa também de Compras › Lançar notas de compra."]);
     expect(T("movimentacaoEstoque")).toEqual([]);
     logar(so({ estoque: { visualizar: true, gerenciar: true }, financeiro: { fluxoCaixa: true } }));
     expect((await lancarApi(id)).status).toBe(201);

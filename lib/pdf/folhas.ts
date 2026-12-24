@@ -11,6 +11,12 @@ export const APERTOS = [0.8, 0.7, 0.6, 0.5, 0.45, 0.4] as const;
 /** A folha que cede um bloco não pode ficar vazia no lugar da última */
 export const MINIMO_QUE_CEDE = 0.45;
 
+/**
+ * Até quantas folhas uma parte passa pelo ajuste. Cada tentativa desenha o arquivo inteiro de novo: o relatório do ano,
+ * com 900 folhas, era desenhado até 8 vezes (46 s), e a última folha quase vazia não pesa num arquivo desse tamanho.
+ */
+export const MAX_FOLHAS_AJUSTE = 20;
+
 /** O ajuste de uma parte do arquivo: a escala dos espaços, ou o ponto (de `Desenho.pontos`) que passa para a folha seguinte */
 export interface AjusteFolha { aperto?: number; quebraEm?: number }
 /** Por parte (as cartas de um lote têm uma numeração cada); o documento comum é a parte 0 */
@@ -34,7 +40,7 @@ export function pontoQueCede(m: MedidaDaParte): number | undefined {
  */
 export async function comUltimaFolhaCheia<T>(gerar: (ajustes: AjustesFolhas) => Promise<{ d: Desenho; salvar: () => Promise<T> }>): Promise<T> {
   const normal = await gerar(new Map());
-  const medidas = normal.d.medidas(), curtas = medidas.flatMap((m, i) => (m.folhas > 1 && m.ultima < MINIMO_ULTIMA ? [i] : []));
+  const medidas = normal.d.medidas(), curtas = medidas.flatMap((m, i) => (m.folhas > 1 && m.folhas <= MAX_FOLHAS_AJUSTE && m.ultima < MINIMO_ULTIMA ? [i] : []));
   if (!curtas.length) return normal.salvar();
 
   const ajustes = new Map<number, AjusteFolha>();

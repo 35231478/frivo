@@ -51,7 +51,7 @@ export function EsqueciSenhaForm() {
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={enviar} className="space-y-5" noValidate>
+    <form ref={erros.ref} method="post" onSubmit={enviar} className="space-y-5" noValidate>
       <div>
         <h2 className="text-xl font-bold text-ink">Esqueci minha senha</h2>
         <p className="text-sm text-ink-muted mt-1">Informe o e-mail de acesso. O link para criar uma nova senha é enviado por e-mail.</p>

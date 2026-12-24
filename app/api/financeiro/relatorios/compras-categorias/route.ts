@@ -11,6 +11,9 @@ import {
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar das Compras por categoria e por mês (lib/financeiro/compras-relatorio.ts) em PDF, planilha ou CSV, com o
  * período da tela. A permissão é a da tela (Financeiro › visualizar); só a empresa de quem chama.

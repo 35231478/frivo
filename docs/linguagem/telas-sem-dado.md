@@ -479,6 +479,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar colaborador e Novo colaborador · Formulário | `components/forms/colaborador-form.tsx` | sim: “Nenhum tipo de OS cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | página | página |
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
+| Editar veículo e Novo veículo · histórico | `components/veiculos/historico-veiculo.tsx` | sim: “Nenhum uso registrado em … dias.” | sem pesquisa | página | sim |
 | Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “equipe” | sim | página | página |
 | Histórico de viagens · viagens lista | `components/veiculos/viagens-lista.tsx` | a mesma do período | sim | página | página |
 | Lançar a folha no financeiro · Lançar a folha | `components/folha/lancar-folha-view.tsx` | não se aplica: sem mês fechado, oferece Abrir Custo de pessoal | sem pesquisa | página | página |
@@ -519,17 +520,18 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Impressão da OS | `components/config/impressao-os-client.tsx` | sim: “Nenhum tipo de OS ativo.” | sem pesquisa | página | página |
 | Integrações bancárias | `components/config/integracoes-bancarias.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Itaú | `components/config/bancos/gaveta-itau.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
-| Tipos de equipamento · Aplicar listas prontas | `components/cadastros/editores/listas-prontas-em-todos.tsx` | não se aplica: sem tipo cadastrado, a prévia diz que não há modelo a criar | sem pesquisa | página | não se aplica: o erro aparece no alto da janela, e abrir de novo lê outra vez |
 | Mensagens · Variáveis | `components/config/variaveis-mensagem.tsx` | não se aplica: todo modelo tem variável | sem pesquisa | página | página |
 | Meu perfil · Avisos por e-mail | `components/perfil/notificacoes-email.tsx` | sim | sem pesquisa | página | sim |
 | Modelos de e-mail | `components/config/email-templates-client.tsx` | sim: “Nenhum modelo próprio.” | sem pesquisa | sim | sim |
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
+| Perfis de acesso · Adicionar perfil pronto | `components/cadastros/perfis-prontos.tsx` | não se aplica: sem perfil a adicionar, a janela diz isso | sem pesquisa | página | não se aplica: o erro aparece na janela, e abrir de novo lê outra vez |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
 | Plano e faturamento · Resumo do plano | `components/assinatura/plano-e-assinatura.tsx` | não se aplica: a lista é dos recursos de cada plano | sem pesquisa | página | não se aplica: a situação vem com a página; a leitura é só da volta do pagamento |
 | Preferências do WhatsApp | `components/config/whatsapp-preferencias.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Rotinas | `app/(dashboard)/admin/rotinas/page.tsx` | não se aplica: as rotinas aparecem sempre | sem pesquisa | página | página |
 | Tabelas de preços · itens tabela preco | `components/cadastros/editores/itens-tabela-preco.tsx` | sim: “Nenhum item com preço próprio.” | sim | página | sim |
+| Tipos de equipamento · Aplicar listas prontas | `components/cadastros/editores/listas-prontas-em-todos.tsx` | não se aplica: sem tipo cadastrado, a prévia diz que não há modelo a criar | sem pesquisa | página | não se aplica: o erro aparece no alto da janela, e abrir de novo lê outra vez |
 | Tipos de equipamento · Checklist | `components/cadastros/editores/checklist-tipo.tsx` | sim: “Nenhum tipo de OS cadastrado.” | sem pesquisa | sim | sim |
 | Usuários · Acesso | `components/cadastros/editores/editor-usuario.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Várias telas · Anexos | `components/cadastros/anexos-fornecedor.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |

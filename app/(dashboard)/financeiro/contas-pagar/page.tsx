@@ -19,6 +19,8 @@ import { aPagarPorConta, comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPag
 import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { rateioNoValor } from "@/lib/financeiro/rateio";
 import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
+import { situacaoDaUrl } from "@/lib/financeiro/aprovacao-pagamento";
+import { exigeAprovacao, situacaoAprovacao, voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { podeVerDadosPagamento, type DestinoPagamento } from "@/lib/reembolso/pagamento";
@@ -49,6 +51,10 @@ export default async function ContasPagarPage({
   // O filtro roda no BANCO e a lista é paginada (UX-4).
   // P8: o filtro e a ordem num lugar só (a mesma do Exportar e da Relação). A origem "Despesa de veículo" busca antes os
   // ids das contas (o documento do veículo não tem FK na conta)
+  // Aprovar pagamento: antes de ler, a aprovada que mudou por outro caminho volta a aguardar (sem a exigência, nada roda)
+  const exige = await exigeAprovacao(empresaId);
+  if (exige) await voltarParaAprovacao(empresaId);
+  const aprovacao = exige ? situacaoDaUrl(sp.aprovacao) : null;
   const filtro = await filtroListaPagar(empresaId, sp, agora, semFolhaPara(u));
   const { periodo, where, ordem, parte } = filtro;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
@@ -85,10 +91,11 @@ export default async function ContasPagarPage({
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
-  const [folha, compras, porConta, desligados] = await Promise.all([
+  const [folha, compras, porConta, desligados, aguardando] = await Promise.all([
     resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp),
     CARDS_EM_ABERTO.includes(sp.card ?? "") ? aPagarPorConta(empresaId, sp, agora, semFolhaPara(u)) : [],
     modulosDesligados(empresaId),
+    exige ? filtroListaPagar(empresaId, { periodo: "todos", aprovacao: "AGUARDANDO" }, agora, semFolhaPara(u)).then((f) => prisma.contaPagar.count({ where: { AND: [{ empresaId }, f.where] } })) : 0,
   ]);
   const vePagamento = podeVerDadosPagamento(u.permissoes, u.role, desligados);
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -129,6 +136,9 @@ export default async function ContasPagarPage({
 
   return (
     <ContasPagarView
+      // A aba Aguardando aprovação guarda os filtros dela à parte
+      key={aprovacao ? "aprovacao" : "contas"}
+      exigeAprovacao={exige}
       empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
@@ -156,6 +166,7 @@ export default async function ContasPagarPage({
         projetoId: c.projetoId ?? null, projetoNumero: c.projeto?.numero ?? null,
         // P7: o agendado (o selo "Agendado" na situação e as ações do lote)
         agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
+        ...(exige && { situacaoAprovacao: situacaoAprovacao(true, c), lancadaPorMim: c.criadoPorId === u.id }),
         // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
         ehParcela: !!c.lancamentoId && !!c.parcelaNumero,
@@ -172,7 +183,7 @@ export default async function ContasPagarPage({
         categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem === "RECORRENTE" ? "REPETICAO" : sp.origem ?? "", cancelados: sp.cancelados ?? "",
         // P6: a Conta da barra, os Mais filtros do Conta Azul e a ordem das colunas
         contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "", previsto: sp.previsto === "1" ? "1" : "",
-        pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
+        pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", aprovacao: aprovacao ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
         ordem: ordem.chave, dir: ordem.dir,
         // PR C: a conta aberta no painel (?conta=; um link direto ou a página antiga da conta abrem por aqui)
@@ -186,7 +197,7 @@ export default async function ContasPagarPage({
       totalAberto={(Math.round(somaFiltrada.aberto * 100) + Math.round((folha?.aberto ?? 0) * 100) + Math.round((compras?.total ?? 0) * 100)) / 100}
       podeImportarNf={podeImportarNf}
       contaPadraoId={contaPadraoId}
-      abas={abasContasPagar(u.permissoes, u.role)}
+      abas={abasContasPagar(u.permissoes, u.role, exige ? { aguardando, aberta: aprovacao === "AGUARDANDO" } : null)}
     />
   );
 }

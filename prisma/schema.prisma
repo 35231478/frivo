@@ -955,6 +955,9 @@ model Configuracao {
   /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
   /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
   appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
+  /// Assumir visita (24/12): pelo app, o técnico assume a visita de hoje, ainda não iniciada, de um colega da mesma equipe.
+  /// Nasce DESLIGADO (lib/tecnico/assumir-visita)
+  appAssumirVisita         Boolean @default(false) @map("app_assumir_visita")
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
   appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
@@ -1145,6 +1148,8 @@ model Configuracao {
   /// Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo na separação para a OS e na saída
   /// manual (o técnico em campo não trava). Desligado (padrão): o negativo passa com aviso, como sempre.
   bloquearEstoqueNegativo Boolean @default(false) @map("bloquear_estoque_negativo")
+  /// Aprovar pagamento: a conta a pagar só recebe baixa depois de aprovada (lib/financeiro/aprovacao-pagamento). Nasce desligada
+  pagarExigeAprovacao Boolean @default(false) @map("pagar_exige_aprovacao")
 
   /// Inventário (padrão Conta Azul): desligado (padrão), concluir já ajusta o saldo. Ligado, o inventário concluído espera
   /// a aprovação de quem tem Estoque › Aprovar contagem
@@ -1426,9 +1431,14 @@ model EmailLog {
   status         StatusEmailLog @default(ENVIADO)
   erro           String?        @db.Text
   enviadoEm      DateTime       @default(now()) @map("enviado_em")
+  /// O código do envio no Resend: a rotina pergunta por ele se o e-mail voltou (lib/email-devolvido)
+  provedorId     String?        @map("provedor_id") @db.VarChar(100)
+  /// Quando o Frivo soube que o e-mail voltou. Vazio = não voltou (ou é de antes desta coluna)
+  devolvidoEm    DateTime?      @map("devolvido_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
+  @@index([provedorId])
   @@map("email_logs")
 }
 
@@ -1514,6 +1524,7 @@ model Usuario {
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
+  contasPagarAprovadas   ContaPagar[]                @relation("ContaPagarAprovacaoPor")
   contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
   pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
   contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
@@ -1829,6 +1840,7 @@ model Tecnico {
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
   hodometros VeiculoHodometro[]
+  multas     VeiculoDocumento[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
   perfilAcesso          PerfilAcesso?                   @relation(fields: [perfilAcessoId], references: [id])
   clientesResponsavel   Cliente[]
@@ -2117,6 +2129,8 @@ model ContatoCliente {
   clienteId String      @map("cliente_id")
   nome      String
   cargo     String?
+  /// A matrícula do servidor no órgão (o fiscal e o gestor do contrato público)
+  matricula String?
   tipo      TipoContato @default(OUTRO)
   telefone  String?
   whatsapp  String?
@@ -2164,6 +2178,9 @@ model ContatoCliente {
   relatoriosRecebidos     RelatorioEnvio[]
   /// Locais (07/12): os locais em que este contato é o responsável
   locaisResponsavel       Unidade[]                @relation("UnidadeContatoResponsavel")
+  /// Contrato com órgão público: os contratos em que este contato é o fiscal ou o gestor
+  contratosFiscal         Contrato[]               @relation("ContratoFiscal")
+  contratosGestor         Contrato[]               @relation("ContratoGestor")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -2713,6 +2730,26 @@ model Contrato {
   emailDetalhesDia      Int?           @map("email_detalhes_dia")
   /// D5: a nota descreve o período corrente (padrão) ou o anterior (cobrança vencida)
   nfseReferencia        ReferenciaNfse @default(CORRENTE) @map("nfse_referencia")
+
+  // Contrato com órgão público ou Sistema S (lib/contratos/publico). SQL: prisma/sql/2027-07-17_contrato_publico_dados.sql
+  /// Vazio = segue o cliente (órgão público) e a origem (licitação); true = a pessoa ligou; false = desligou
+  contratoPublico  Boolean?  @map("contrato_publico")
+  /// O número do contrato e o do processo no órgão: saem na fatura e na nota
+  numeroOrgao      String?   @map("numero_orgao")
+  processoOrgao    String?   @map("processo_orgao")
+  /// O valor global assinado. Vazio = a soma das cobranças da vigência
+  valorGlobal      Decimal?  @map("valor_global") @db.Decimal(14, 2)
+  /// O limite de acréscimo deste contrato, em %. Vazio = 25. Só avisa, nunca trava
+  limiteAcrescimo  Decimal?  @map("limite_acrescimo") @db.Decimal(5, 2)
+  /// O fiscal e o gestor do contrato são contatos do cliente
+  fiscalContatoId  String?   @map("fiscal_contato_id")
+  gestorContatoId  String?   @map("gestor_contato_id")
+  /// A data da proposta ou do orçamento: os 12 meses do reajuste contam dela. Vazio = o mês do início
+  reajusteDataBase DateTime? @map("reajuste_data_base") @db.Date
+  /// O prazo de pagamento conta da aprovação da fatura (o ateste)
+  vencimentoDoAteste Boolean @default(false) @map("vencimento_do_ateste")
+  fiscal           ContatoCliente? @relation("ContratoFiscal", fields: [fiscalContatoId], references: [id], onDelete: SetNull)
+  gestor           ContatoCliente? @relation("ContratoGestor", fields: [gestorContatoId], references: [id], onDelete: SetNull)
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -7510,6 +7547,13 @@ model ContaPagar {
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")
   agendadoPorId      String?          @map("agendado_por_id")
+  /// Aprovar pagamento (lib/financeiro/aprovacao-pagamento): APROVADA | RECUSADA; nulo = ainda sem decisão. A base é o
+  /// que foi decidido (valor, quem recebe e dados de pagamento): mudou, a decisão deixa de valer
+  aprovacao          String?
+  aprovacaoEm        DateTime?        @map("aprovacao_em")
+  aprovacaoPorId     String?          @map("aprovacao_por_id")
+  aprovacaoMotivo    String?          @map("aprovacao_motivo")
+  aprovacaoBase      String?          @map("aprovacao_base")
   /// Histórico do financeiro (docs/financeiro/paridade-demais-telas.md, Parte 5): quem criou a despesa. Nulo = o Frivo
   /// criou sozinho (nota de compra, reembolso, repetição, comissão) ou a conta é de antes desta coluna
   criadoPorId        String?          @map("criado_por_id")
@@ -7542,6 +7586,7 @@ model ContaPagar {
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
+  aprovacaoPor        Usuario?                    @relation("ContaPagarAprovacaoPor", fields: [aprovacaoPorId], references: [id], onDelete: SetNull)
   criadoPor           Usuario?                    @relation("ContaPagarCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   /// A linha do tempo da despesa (editada, excluída), como a da receita
   eventos             ContaPagarEvento[]
@@ -8796,11 +8841,16 @@ model VeiculoDocumento {
   contaPagarId   String?              @map("conta_pagar_id")
   /// D-36: o início da validade (seguro, IPVA, licenciamento) é a competência da conta gerada. Vazio = vale o vencimento
   dataInicioValidade DateTime?        @map("data_inicio_validade") @db.Date
+  /// A multa (tipo OUTRO): a data e a hora da infração e quem estava com o veículo (prisma/sql/2027-07-16_multa_condutor.sql)
+  infracaoEm     DateTime?            @map("infracao_em")
+  condutorId     String?              @map("condutor_id")
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
-  veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  veiculo  Veiculo  @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  condutor Tecnico? @relation(fields: [condutorId], references: [id], onDelete: SetNull)
 
   @@index([contaPagarId])
+  @@index([condutorId])
   @@map("veiculo_documentos")
 }
 

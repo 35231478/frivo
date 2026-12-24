@@ -8,6 +8,9 @@ import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
 import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoDosCards, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
@@ -152,6 +155,7 @@ export default async function ContasReceberPage({
     },
   ])) as ResumoReceber;
 
+  const feriados = await feriadosDaEmpresa(prisma, empresaId), hojeBR = chaveHojeBR();
   const view: ContaView[] = contas.map((c) => {
     // Parcela: origem/notas do lançamento
     const o = c.lancamento ?? c;
@@ -180,6 +184,7 @@ export default async function ContasReceberPage({
     descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),
     boletoEmitidoEm: c.boletoEmitidoEm ? c.boletoEmitidoEm.toISOString() : null,
     boletoVencimento: c.boletoVencimento ? c.boletoVencimento.toISOString() : null,
+    semJuros: c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), hojeBR, cobradaPorBoleto(c), feriados) : null,
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras,
     boletoPixCopiaECola: c.boletoPixCopiaECola,

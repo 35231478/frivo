@@ -22,8 +22,8 @@ const ORDENS: OrdemVeiculos[] = ["placa", "modelo", "ano", "revisao", "marca", "
  * nos próximos 30 dias: o que o sino conta em "Documentos de veículo vencendo" (o link do sino abre com ele).
  */
 /** `revisao` = vencida OU próxima, o que o sino conta em "Revisão de veículo" */
-export type AvisoVeiculo = "" | "doc_vencido" | "doc_vencendo" | "documentos" | "revisao_vencida" | "revisao_proxima" | "revisao" | "sem_checklist";
-const AVISOS: AvisoVeiculo[] = ["doc_vencido", "doc_vencendo", "documentos", "revisao_vencida", "revisao_proxima", "revisao", "sem_checklist"];
+export type AvisoVeiculo = "" | "doc_vencido" | "doc_vencendo" | "documentos" | "revisao_vencida" | "revisao_proxima" | "revisao" | "avaria" | "sem_checklist";
+const AVISOS: AvisoVeiculo[] = ["doc_vencido", "doc_vencendo", "documentos", "revisao_vencida", "revisao_proxima", "revisao", "avaria", "sem_checklist"];
 
 export interface FiltrosVeiculos {
   q: string;
@@ -70,7 +70,7 @@ export function datasAviso(agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO)
  * licenciamento com a conta paga (documentosQuitados), que não avisam mais. `perto`: os veículos a poucos quilômetros da
  * revisão (veiculosPertoDaRevisao). A mesma regra da linha: lib/veiculos/revisao-aviso.
  */
-export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO, quitados: string[] = [], perto: string[] = []): Prisma.VeiculoWhereInput | null {
+export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO, quitados: string[] = [], perto: string[] = [], comAvaria: string[] = []): Prisma.VeiculoWhereInput | null {
   const { inicioHoje, limite } = datasAviso(agora, dias);
   const revisaoVencida: Prisma.VeiculoWhereInput[] = [{ proximaRevisaoData: { lt: inicioHoje } }, { quilometragemAtual: { gte: prisma.veiculo.fields.proximaRevisaoKm } }];
   const doc = (dataVencimento: Prisma.DateTimeFilter) => ({ documentos: { some: { dataVencimento, ...(quitados.length && { id: { notIn: quitados } }) } } });
@@ -93,6 +93,9 @@ export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICU
       ] };
     case "revisao":
       return { OR: [...revisaoVencida, { proximaRevisaoData: { lt: limite } }, { id: { in: perto } }] };
+    case "avaria":
+      // O item do checklist com alerta que nenhum checklist mais novo desfez (lib/veiculos/avarias-server)
+      return { id: { in: comAvaria } };
     case "sem_checklist":
       // Mesma regra do alerta "Checklists pendentes": veículo em uso sem checklist que valha no período (FR 4: a
       // frequência do modelo; o diário vale hoje, o semanal a semana…). Checklist inativado não conta.
@@ -129,13 +132,13 @@ function whereBusca(q: string, semAcento: Prisma.VeiculoWhereInput[] = []): Pris
 /** Monta o `where`. `ignorar` reaproveita o escopo sem um filtro (contadores dos chips). */
 export function montarWhereVeiculos(
   empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = VEICULO_AVISO_DIAS_PADRAO,
-  semAcento: Prisma.VeiculoWhereInput[] = [], quitados: string[] = [], perto: string[] = [],
+  semAcento: Prisma.VeiculoWhereInput[] = [], quitados: string[] = [], perto: string[] = [], comAvaria: string[] = [],
 ): Prisma.VeiculoWhereInput {
   const and: Prisma.VeiculoWhereInput[] = [{ empresaId }];
   const st = ignorar.status ? null : whereStatus(f.status);
   if (st) and.push(st);
   if (f.tipos.length) and.push({ tipo: { in: f.tipos as any } });
-  const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias, quitados, perto);
+  const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias, quitados, perto, comAvaria);
   if (av) and.push(av);
   const b = whereBusca(f.q, semAcento);
   if (b) and.push(b);

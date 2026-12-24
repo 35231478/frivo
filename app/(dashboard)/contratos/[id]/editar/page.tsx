@@ -1,4 +1,5 @@
 import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
+import { publicoPeloCadastro } from "@/lib/contratos/publico-server";
 import type { Metadata } from "next";
 import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
@@ -27,9 +28,9 @@ export const metadata: Metadata = { title: "Editar contrato" };
  * botão = editar): quem só visualiza vai para a visualização (/contratos/[id]) — o antigo formulário em
  * "somente leitura" saiu (um jeito só de ver o contrato); quem não vê contratos, para /sem-permissao.
  */
-export default async function EditarContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aplicar?: string }> }) {
+export default async function EditarContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aplicar?: string; publico?: string }> }) {
   const { id } = await params;
-  const aplicarPedido = (await searchParams)?.aplicar;
+  const { aplicar: aplicarPedido, publico: ligarPublico } = (await searchParams) ?? {};
   // A escolha feita ao clicar em Editar (components/contratos/editar-contrato); sem ela, a pergunta aparece ao salvar
   const aplicar = APLICAR_VALOR.find((v) => v === aplicarPedido) ?? null;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
@@ -41,7 +42,7 @@ export default async function EditarContratoPage({ params, searchParams }: { par
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { ...INCLUIR_CONTRATO, cliente: { select: { nome: true, nomeFantasia: true, orgaoPublico: true } } } });
   if (!contrato) notFound();
-  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao, acrescimos, cobrancasDoTotal] = await Promise.all([
+  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao, acrescimos, cobrancasDoTotal, peloCadastro] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     catalogoServicosDoContrato(empresaId),
     categoriaPadraoDoContrato(empresaId),
@@ -50,6 +51,7 @@ export default async function EditarContratoPage({ params, searchParams }: { par
     versaoDoContrato(prisma, contrato.id),
     acrescimosParaVer(empresaId, contrato),
     parcelasDoTotal(prisma, contrato),
+    publicoPeloCadastro(empresaId, contrato.id, contrato.cliente),
   ]);
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor" (a mesma permissão da venda)
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -64,5 +66,5 @@ export default async function EditarContratoPage({ params, searchParams }: { par
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} aplicar={aplicar} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} publicoPeloCadastro={peloCadastro} ligarPublico={ligarPublico === "1"} aplicar={aplicar} /></ProtegerSaida>;
 }

@@ -6,6 +6,9 @@ import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { exportarTabela, quemAbreRelatorio } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Exportar da DRE Gerencial e da Visão de caixa, com o ano, a periodicidade e os filtros da tela.
  * GET /api/financeiro/relatorios/dre?base=competencia|caixa&formato=pdf|xlsx|csv&ano=2026&periodicidade=…&filtro=…&grupo=…&centro=…&pessoa=…

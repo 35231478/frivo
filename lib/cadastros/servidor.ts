@@ -12,7 +12,7 @@ import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
 import { registrarPrecos, registrarTrilha } from "@/lib/auditoria/trilha-server";
-import { grupoDoCadastro, mudancasDoCadastro, oCadastro, separarPreco } from "@/lib/auditoria/cadastro";
+import { acaoDeExcluir, grupoDoCadastro, mudancasDoCadastro, oCadastro, separarPreco } from "@/lib/auditoria/cadastro";
 import { precosDaTabela } from "@/lib/auditoria/trilha";
 
 /**
@@ -386,7 +386,7 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
   const excluir = REGRAS[entidade]?.excluir;
   if (excluir) await excluir(r as Registro); else await tabela(def).delete({ where: { id } });
-  await registrarTrilha({ empresaId, usuarioId: ator?.id, grupo: grupoDoCadastro(entidade), acao: `Excluiu ${oCadastro(def)}`, nome: String(r.nome ?? "") });
+  await registrarTrilha({ empresaId, usuarioId: ator?.id, grupo: grupoDoCadastro(entidade), acao: acaoDeExcluir(def), nome: String(r.nome ?? "") });
   return { ok: true };
 }
 

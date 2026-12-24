@@ -45,8 +45,8 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
   return (
     <div className="space-y-3" data-aba-os>
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Select value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Filtrar por etapa" className="w-auto min-w-[180px]" data-filtro-etapa>
+        <div className="min-w-0 flex items-center gap-2 flex-wrap">
+          <Select value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Filtrar por etapa" className="w-auto min-w-[180px] max-w-full sm:max-w-sm" data-filtro-etapa>
             <option value="">Todas as etapas</option>
             {projeto.etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
           </Select>

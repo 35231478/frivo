@@ -6,6 +6,9 @@ import { tabelaDoValor } from "@/lib/relatorios/lancamentos-valor";
 import { exportarTabela, quemAbreRelatorio } from "@/lib/relatorios/rota";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Os lançamentos que formam um valor do Fluxo de caixa mensal. Com `formato`, exporta a lista.
  * GET /api/financeiro/fluxo-caixa/lancamentos?ano=2026&mes=2026-03&lado=realizado&tipo=pagamentos&categoria=…&grupo=…&contas=…&centro=…

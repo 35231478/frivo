@@ -9,6 +9,8 @@ export interface EnderecoCliente {
   cidade?: string | null; estado?: string | null; cep?: string | null;
   /** O dia de faturamento do cliente (vale na geração do contrato que não tem o seu) */
   diaFaturamento?: number | null;
+  /** Órgão público: o contrato ganha o bloco Contrato público */
+  orgaoPublico?: boolean | null;
 }
 export interface UnidadeEndereco {
   id: string; logradouro?: string | null; numero?: string | null; cep?: string | null; ativo?: boolean;

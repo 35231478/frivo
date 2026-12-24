@@ -39,6 +39,7 @@ import {
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
+import { boletoComAtraso, MSG_VENCIMENTO_SEM_AVISO, MSG_VENCIMENTO_TIRA_ENCARGOS } from "@/lib/financeiro/boleto-vencido";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { boletoAindaVale, cancelarBoletoAntes, MSG_BOLETO_AO_RECEBER } from "@/lib/financeiro/boleto-ao-receber";
@@ -74,6 +75,7 @@ import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
 import { MSG_COBRANCA_EMAIL } from "@/lib/financeiro/cobranca-email";
 import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
+import type { FeriadosJson } from "@/lib/financeiro/dia-util-cobranca";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { CampoLapis } from "@/components/financeiro/lancamento/campo-lapis";
 import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
@@ -92,6 +94,8 @@ export interface ContaAcoes {
   /** "AAAA-MM": o mês fechado em que a conta conta na competência (o Editar avisa antes) */
   mesFechado?: string | null;
   dataVencimento: string | null; status: string; banco: string | null;
+  /** O boleto que venceu em dia sem banco e ainda não tem juros: o e-mail ainda é o lembrete do vencimento */
+  semJuros?: string | null;
   clienteId: string; clienteNome: string; whatsapp: string | null; email: string | null;
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
@@ -211,7 +215,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   const [erroEmail, setErroEmail] = useState<string | null>(null);
   const fechar = () => { setModal(null); setErroEmail(null); };
   // Cobrança C1: a multa e os juros padrão de cada meio (Multa e juros), lidos quando o Informar recebimento abre
-  const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
+  const [encargosPadrao, setEncargosPadrao] = useState<(EncargosPorMeio & { feriados?: FeriadosJson }) | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
@@ -219,8 +223,8 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   useEffect(() => {
     if (!informando || encargosPadrao) return;
     let vivo = true;
-    fetch("/api/configuracoes/cobrancas").then((r) => (r.ok ? r.json() : null))
-      .then((d: EncargosPorMeio | null) => { if (vivo && d?.BOLETO && d.PIX) setEncargosPadrao(d); }).catch(() => {});
+    fetch("/api/configuracoes/cobrancas?feriados").then((r) => (r.ok ? r.json() : null))
+      .then((d: (EncargosPorMeio & { feriados?: FeriadosJson }) | null) => { if (vivo && d?.BOLETO && d.PIX) setEncargosPadrao(d); }).catch(() => {});
     return () => { vivo = false; };
   }, [informando, encargosPadrao]);
   // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
@@ -365,7 +369,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         {conta.remetente?.emailAtivo ? (
           <div className="space-y-2" data-cobranca-email-sistema>
             <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
-            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
+            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR() && !conta.semJuros)}</p>
             {erroEmail && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
           </div>
         ) : (
@@ -1497,6 +1501,8 @@ export function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes
           <FormField label="Novo vencimento" hint="O banco muda o mesmo boleto. A linha digitável pode mudar.">
             <InputData value={novoVenc} onChange={(v) => setNovoVenc(v)} />
           </FormField>
+          {boletoComAtraso(conta.boletoVencimento) && <p className="text-sm text-ink" data-aviso-encargos>{MSG_VENCIMENTO_TIRA_ENCARGOS}</p>}
+          <p className="text-sm text-ink-muted" data-aviso-cliente>{MSG_VENCIMENTO_SEM_AVISO}</p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setNovoVenc(null); setErroVenc(""); }} disabled={alterando}>Voltar</Button>
             <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Salvar no banco</Button>

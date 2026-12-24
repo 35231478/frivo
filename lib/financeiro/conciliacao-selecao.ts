@@ -24,12 +24,13 @@ export const ROTULO_SELECAO: Record<SelecaoPendentes, string> = {
 };
 
 /** A linha para o menu: o grau do par que vale na tela (null = sem par) e se o Novo lançamento veio com sugestão */
-export interface ItemSelecao { id: string; grau: GrauSugestao | null; sugestao: boolean }
+export interface ItemSelecao { id: string; grau: GrauSugestao | null; sugestao: boolean; /** Devolvido ou devolução: nunca vem marcado como sugestão (lib/financeiro/conciliacao-devolucao) */ devolvida?: boolean }
 
 export function idsDaSelecao(itens: ItemSelecao[], s: SelecaoPendentes): string[] {
   const serve = (i: ItemSelecao) => (s === "TODOS" ? true
-    : s === "COM_SUGESTAO" ? !!i.grau || i.sugestao
     : s === "SEM_LANCAMENTO" ? !i.grau
+    : i.devolvida ? false
+    : s === "COM_SUGESTAO" ? !!i.grau || i.sugestao
     : i.grau === s);
   return itens.filter(serve).map((i) => i.id);
 }

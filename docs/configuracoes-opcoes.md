@@ -139,6 +139,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Cargos | CBO | `cargo.cbo` | vazio | 6 números | Ficha de Admissão e documentos com o campo CBO | não | documentos-modelos-pg |
 | App | Mostrar o atendimento anterior de outra OS | `appAnteriorOutrasOs` | ligado | sim/não | Atendimento anterior no app | sim | app-p08-anterior-outras-os-pg, config-app-chaves-ui |
 | App | Opções do local da unidade externa | `appLocaisExterna` | lista padrão | lista de textos | Toque rápido no campo Local | sim | app-unidade-externa-pg, config-app-chaves-ui |
+| App | Assumir visita de colega | `appAssumirVisita` | desligado | sim/não | Visitas da equipe, no Hoje, e o servidor (lib/tecnico/assumir-visita-server.ts) | sim | assumir-visita-pg, assumir-visita-ui, config-app |
 | App | Situação do equipamento; Exigir a foto do problema | `appSituacaoEquipamento` | padrão do sistema | 3 opções; sim/não | Equipamento pronto no app | sim | app-situacao-equipamento-pg, config-app-chaves-ui |
 | App | Guiar o primeiro acesso, item a item | `appPrimeiroAcesso` | ligado | 3 opções por item | Passos do primeiro acesso | sim | app-primeiro-acesso-pg, config-app-chaves-ui |
 | App | Regras da sugestão do tipo de equipamento (sem tela) | `appTipoEquipamentoRegras` | padrão do sistema | — | Sugestão do tipo de equipamento no app | sim | app-tipo-equipamento-pg |
@@ -299,6 +300,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Contas financeiras | Ativa | ativo | sim | — | seletores, importação de extrato, boleto | não | fluxo-extrato-f9-contas-financeiras-pg |
 | Contas financeiras | Cartão: fechamento, vencimento, conta de pagamento | dia* / `contaPagamentoId` | — | 1 a 31 | lib/financeiro/fatura-cartao.ts | não | fatura-cartao |
 | Contas financeiras | Saldo inicial e data | `saldoInicial`(Em) | — | data até hoje | extrato e saldo | não | fluxo-extrato-f9-contas-financeiras-pg |
+| Aprovar pagamento | Exigir aprovação antes de pagar | `pagarExigeAprovacao` | desligado | sim/não | Pagar, pagar em lote e conciliar (lib/financeiro/aprovacao-pagamento-server.ts) | não | aprovar-pagamento, aprovar-pagamento-pg, aprovar-pagamento-ui |
 | DRE / Visão de caixa | Linhas, grupos e lugar das categorias | DreConfiguracao | estrutura do sistema | — | lib/financeiro/dre-config-server.ts; tem "Restaurar padrão" | não | dre-config-pg |
 | Conciliação | Sugerir o par (exata, aproximada) | exata / aproximada | ligadas | sim/não | lib/financeiro/conciliacao.ts | não | conciliacao-lote2-pg |
 | Conciliação | Ativar conciliação (exata, aproximada) | `conciliarExata` / `conciliarAproximada` | desligadas | sim/não | conciliacao-automatica.ts paresAutomaticos, só no que entra na importação | não | conciliacao-lote2-pg |

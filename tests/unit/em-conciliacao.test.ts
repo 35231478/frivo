@@ -1,6 +1,6 @@
 /** Pagamento que já caiu na conta e espera a conciliação: qual parcela fica sem cobrança (lib/financeiro/em-conciliacao) */
 import { describe, expect, it } from "vitest";
-import { descricaoDizQuem, parcelasEmConciliacao, type ParcelaCobrada } from "@/lib/financeiro/em-conciliacao";
+import { descricaoDizQuem, parcelasEmConciliacao, semDevolvidas, type ParcelaCobrada } from "@/lib/financeiro/em-conciliacao";
 
 const p = (id: string, x: Partial<ParcelaCobrada> = {}): ParcelaCobrada =>
   ({ id, saldo: 500, vencimento: "2026-11-10", clienteId: id, nomes: [`Cliente ${id}`], documento: null, ...x });
@@ -24,5 +24,15 @@ describe("parcela com pagamento em conciliação", () => {
   it("palavra comum não diz quem pagou", () => {
     expect(descricaoDizQuem("PAGAMENTO CONDOMINIO RESIDENCIAL", { nomes: ["Condomínio Residencial Aurora"], documento: null })).toBe(false);
     expect(descricaoDizQuem("PIX AURORA", { nomes: ["Condomínio Residencial Aurora"], documento: null })).toBe(true);
+  });
+  it("o PIX devolvido não segura a parcela; com dúvida de qual voltou, ou devolução em outra conta, segura", () => {
+    const l = (id: string, valor: number, descricao: string, conta = "c1", dia = "2026-12-24") => ({ id, conta, dia, valor, descricao });
+    const veio = l("a", 5940, "PIX RECEBIDO ATRIUM OFFICE"), voltou = l("b", -5940, "DEVOLUCAO PIX ATRIUM OFFICE");
+    const ids = (...x: ReturnType<typeof l>[]) => semDevolvidas(x).map((e) => e.id);
+    expect(ids(veio)).toEqual(["a"]);
+    expect(ids(veio, voltou)).toEqual([]);
+    expect(ids(veio, { ...voltou, conta: "c2" })).toEqual(["a"]);
+    expect(ids(veio, l("c", 5940, "PIX RECEBIDO ATRIUM OFFICE"), voltou)).toEqual(["a", "c"]);
+    expect(ids(veio, l("d", -5940, "PAGAMENTO FORNECEDOR"))).toEqual(["a"]);
   });
 });

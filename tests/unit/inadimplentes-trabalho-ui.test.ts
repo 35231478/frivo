@@ -98,6 +98,12 @@ describe("Inadimplentes: as abas", () => {
     expect($("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/inadimplentes?aba=resolvidas&formato=xlsx");
   });
 
+  it("o e-mail que voltou aparece na parcela, e só nela", async () => {
+    await montar({ analise: analisarInadimplentes([conta("cr-1", { emailDevolvido: true }), conta("cr-2", {})], AGORA) });
+    if (!$("[data-parcela-vencida]")) await clicar($("[data-abrir-cliente]"));
+    expect($$("[data-email-devolvido]").map((e) => [e.closest("[data-parcela-vencida]")!.getAttribute("data-parcela-vencida"), txt(e)])).toEqual([["cr-1", "E-mail devolvido"]]);
+  });
+
   it("sem nada em andamento nem resolvido: os avisos de cada aba", async () => {
     await montar({ analise: analisarInadimplentes([conta("cr-1", {})], AGORA), resolvidas: [] });
     await clicar($("[data-aba=andamento]"));

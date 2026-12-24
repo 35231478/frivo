@@ -20,6 +20,8 @@ export interface Execucao {
   contratado: number | null; faturado: number; glosa: number; retido: number; recebido: number; aReceber: number;
   saldo: number | null; percentual: number | null; parcelas: { faturadas: number; total: number | null };
   encerrado: boolean;
+  /** Contrato com valor global: a soma das cobranças da vigência, quando é diferente dele. Passou = falta atualizar o global */
+  soma?: { valor: number; passou: boolean } | null;
 }
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -59,5 +61,21 @@ export function execucaoDoContrato(c: Repeticao & {
     saldo: c.dataFim ? r2(Math.max(0, contratado - faturado)) : null,
     percentual: c.dataFim && contratado > 0 ? Math.round((faturado / contratado) * 1000) / 10 : null,
     parcelas: { faturadas, total: c.dataFim ? total : null }, encerrado,
+  };
+}
+
+/**
+ * O valor global assinado manda no contratado e no saldo; a soma das cobranças aparece ao lado quando é outra. A soma
+ * acima do global quer dizer que o contrato foi renovado, reajustado ou aditado e o valor global ficou o de antes.
+ */
+export function comValorGlobal(e: Execucao, valorGlobal: number | null | undefined): Execucao {
+  if (!valorGlobal || !(valorGlobal > 0)) return e;
+  // Um centavo por parcela é arredondamento, não diferença
+  const folga = Math.max(0.01, (e.parcelas.total ?? 0) * 0.01) + 0.001;
+  const dif = e.contratado == null ? 0 : e.contratado - valorGlobal;
+  return {
+    ...e, contratado: r2(valorGlobal), saldo: r2(Math.max(0, valorGlobal - e.faturado)),
+    percentual: Math.round((e.faturado / valorGlobal) * 1000) / 10,
+    soma: e.contratado != null && Math.abs(dif) > folga ? { valor: e.contratado, passou: dif > 0 } : null,
   };
 }

@@ -4,6 +4,7 @@ import { adaptadorItau } from "@/lib/bancos/itau";
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
+import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { situacaoEmissaoDaEmpresa } from "@/lib/nfse/situacao-emissao-server";
@@ -102,6 +103,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
 
   // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
+  const orgao = await orgaoDaFatura(empresaId, medicao.contratoId);
   const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
@@ -259,7 +261,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       </div>}
 
       <div className="card-padded">
-        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />
+        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} orgao={orgao} />
       </div>
 
       {contas && (

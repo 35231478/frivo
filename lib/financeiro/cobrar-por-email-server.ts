@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarCobrancaManual } from "@/lib/email";
+import { conferirAntesDeCobrar, MSG_JA_PAGA } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { MSG_COBRANCA_EMAIL, motivoNaoCobrarPorEmail } from "@/lib/financeiro/cobranca-email";
 
 export type ResultadoCobrancaEmail =
@@ -18,6 +19,7 @@ export async function cobrarContaPorEmail(empresaId: string, contaId: string, us
   const motivo = motivoNaoCobrarPorEmail(conta.status);
   if (motivo) return { ok: false, erro: motivo, status: 400 };
   if (!(await emailConfigAtiva(empresaId))) return { ok: false, erro: MSG_COBRANCA_EMAIL.semConfig, status: 409 };
+  if ((await conferirAntesDeCobrar(empresaId, conta.id)) === "PAGA") return { ok: false, erro: MSG_JA_PAGA, status: 409 };
 
   const r = await enviarCobrancaManual(conta.id);
   if (!r.ok) return { ok: false, erro: r.erro ?? MSG_COBRANCA_EMAIL.falhou, status: r.semDestinatario ? 400 : 502 };

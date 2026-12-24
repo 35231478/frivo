@@ -624,6 +624,21 @@ describe("Configurações: Quando reembolsar e a política", () => {
     expect(posts("/api/despesas-campo/politica")).toHaveLength(0);
   });
 
+  it("com a Folha no financeiro configurada, mostra o dia do salário dela no lugar dos campos; o link só para quem abre a folha", async () => {
+    const { DespesasReembolsoClient } = await import("@/components/config/despesas-reembolso-client");
+    const folha = { mes: "SEGUINTE", tipo: "DIA", dia: 20 } as const;
+    const abrir = (podeVerFolha: boolean) => montar(createElement(DespesasReembolsoClient, { inicial: REEMBOLSO_PADRAO, centros: [], hoje: HOJE, podeEditar: true, folha, podeVerFolha }));
+    await abrir(true);
+    expect($("[data-campos-salario]")).toBeNull();
+    expect(texto($("[data-salario-da-folha]"))).toBe("Dia do salário: Dia 20 do mês seguinte, como na Folha no financeiro.");
+    expect($("[data-salario-da-folha] a")!.getAttribute("href")).toBe("/financeiro/custo-pessoal/configurar-lancamento");
+    expect(texto($("[data-previa-quando]"))).toBe(`Junto com o salário: Dia 20 do mês seguinte. Aprovado hoje: reembolso em ${dmA(diaDoReembolso(REEMBOLSO_PADRAO, HOJE, folha))}.`);
+    await act(async () => { root!.unmount(); }); caixa!.remove();
+    await abrir(false);
+    expect(texto($("[data-salario-da-folha]"))).toContain("Dia 20 do mês seguinte");
+    expect($("[data-salario-da-folha] a")).toBeNull();
+  });
+
   it("as quatro opções; o padrão é com o salário; a prévia diz o dia de quem for aprovado hoje e muda com a opção", async () => {
     await abrirConfig();
     expect($$("[data-quando]").map((l) => l.getAttribute("data-quando"))).toEqual(["SALARIO", "DIA_SEMANA", "A_CADA_N_DIAS", "NA_APROVACAO"]);

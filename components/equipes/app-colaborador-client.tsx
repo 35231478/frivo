@@ -248,6 +248,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             </label>
             {erroLocais && <p className="text-xs text-atrasado-texto mt-1" data-locais-externa-invalido>{erroLocais}</p>}
           </div>
+          <ToggleSwitch
+            label="Assumir visita de colega"
+            dica="Ligado: o técnico assume a visita de hoje de um colega da mesma equipe, se ainda não começou e se faz aquele tipo de OS. O colega e o escritório são avisados."
+            checked={cfg.assumirVisita} onChange={set("assumirVisita")}
+          />
         </ToggleGroup>
       </section>
 

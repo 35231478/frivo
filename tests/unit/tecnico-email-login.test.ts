@@ -112,7 +112,7 @@ describe("servidor: o técnico do app não troca o próprio e-mail de login", ()
   it("quem troca o e-mail de login do técnico é o escritório: a ficha do colaborador leva o login junto (código que já existia)", () => {
     const rota = fs.readFileSync(path.resolve(__dirname, "../../app/api/tecnicos/[id]/route.ts"), "utf8");
     // Só o login do APP ligado ao colaborador (lib/colaborador/login-vinculado; o comportamento: colaborador-login-vinculado-pg)
-    expect(rota).toMatch(/trocaDeEmailDoColaborador\([\s\S]{0,4000}prisma\.usuario\.update\(\{ where: \{ id: login\.id, role: PAPEL_LOGIN_DO_APP \}, data: \{ email: emailNovo \} \}\)/);
+    expect(rota).toMatch(/trocaDeEmailDoColaborador\([\s\S]{0,5000}prisma\.usuario\.update\(\{ where: \{ id: login\.id, role: PAPEL_LOGIN_DO_APP \}, data: \{ email: emailNovo \} \}\)/);
   });
 });
 

@@ -240,6 +240,19 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
     expect(await boletoDoLink("token-inventado")).toBeNull();
   });
 
+  it("link que não se paga mais: diz se foi pago, renegociado ou cancelado; o link inventado não diz de quem é", async () => {
+    const id = await emitir(), c = await conta(id), token = tokenDoBoleto(id, c.boletoId)!;
+    const { linkEncerrado } = await import("@/lib/financeiro/boleto-publico-server");
+    const por = async (data: object, agora?: Date) => { await prisma.contaReceber.update({ where: { id }, data }); return linkEncerrado(token, agora); };
+    const pagaEm = new Date("2026-12-10T00:00:00.000Z");
+    expect(await por({ status: "RECEBIDO", dataRecebimento: pagaEm }, new Date("2026-12-20T12:00:00Z"))).toEqual({ motivo: "PAGA", empresa: "Termofrio de teste", numero: c.numero, pagaEm });
+    expect((await linkEncerrado(token, new Date("2027-03-01T12:00:00Z"))).motivo).toBe("INDISPONIVEL");
+    expect(await por({ status: "A_RECEBER", dataRecebimento: null, boletoStatus: "PAGO" })).toMatchObject({ motivo: "PAGA", pagaEm: null });
+    expect((await por({ status: "RENEGOCIADO", boletoStatus: "CANCELADO" })).motivo).toBe("RENEGOCIADA");
+    expect((await por({ status: "CANCELADO" })).motivo).toBe("INDISPONIVEL");
+    for (const t of ["token-inventado", `${id}.assinaturaerrada`]) expect(await linkEncerrado(t)).toEqual({ motivo: "INDISPONIVEL", empresa: null, numero: null, pagaEm: null });
+  });
+
   it("segunda via: depois de cancelado, emite outro com a data nova; o link velho morre e o novo abre", async () => {
     const id = await emitir();
     const antigo = (await conta(id)).boletoId;

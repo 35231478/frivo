@@ -262,12 +262,12 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     const id = await nota1();
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const r = await rascunhoApi(id, { itens: escolhas(id), financeiro: { categoriaId: "catMat" } });
-    expect(r).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/precisa de Financeiro › fluxo de caixa/) } });
+    expect(r).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/precisa de Compras › Lançar notas de compra/) } });
     expect(nota(id).categoriaId).toBeNull();
     expect((await rascunhoApi(id, { itens: escolhas(id) })).status).toBe(200);
     // a tela: financeiro só leitura, com o motivo
     const h = await detalheNota(id);
-    expect(h).toContain("Somente leitura: requer a permissão Financeiro › fluxo de caixa.");
+    expect(h).toContain("Somente leitura: requer a permissão Compras › Lançar notas de compra.");
     expect(h).toMatch(/<select[^>]*name="formaPagamento"[^>]*disabled=""|<select[^>]*disabled=""[^>]*name="formaPagamento"/);
   });
 });

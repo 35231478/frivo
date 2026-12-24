@@ -1,3 +1,4 @@
+import { trilhaDoVeiculo } from "@/lib/veiculos/trilha-server";
 import { erroEquipeRepetida } from "@/lib/equipes/nome-repetido";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { NextRequest, NextResponse } from "next/server";
@@ -81,7 +82,9 @@ export async function POST(req: NextRequest) {
     omit: { foto: true },
   });
 
+  const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: guard.session.user!.id }, [...plano.vincular, ...plano.desvincular.map((v) => v.id)]);
   await aplicarVeiculosEquipe(empresaId, equipe.id, plano);
+  await trilha.gravar();
 
   return NextResponse.json(equipe, { status: 201 });
 }

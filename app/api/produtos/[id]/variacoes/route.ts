@@ -1,5 +1,6 @@
+import { PERMISSOES_GRAVAR_PRODUTOS, PERMISSOES_VER_PRODUTOS } from "@/lib/estoque/produtos-acesso";
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { variacoesSchema } from "@/lib/produtos/variacao";
@@ -14,7 +15,7 @@ import { ErroVariacao, salvarVariacoes, variacoesDoProduto } from "@/lib/produto
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
-  const { erro, resposta, session } = await exigirPermissao("configuracoes", "visualizar");
+  const { erro, resposta, session } = await exigirAlgumaPermissao(PERMISSOES_VER_PRODUTOS);
   if (erro) return resposta;
   const { id } = await params;
   try {
@@ -26,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
 }
 
 export async function PUT(req: NextRequest, { params }: Ctx) {
-  const { erro, resposta, session } = await exigirPermissao("configuracoes", "gerenciar");
+  const { erro, resposta, session } = await exigirAlgumaPermissao(PERMISSOES_GRAVAR_PRODUTOS);
   if (erro) return resposta;
   const { id } = await params;
   const p = variacoesSchema.safeParse(await req.json().catch(() => null));

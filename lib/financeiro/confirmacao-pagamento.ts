@@ -4,13 +4,16 @@
  * devolveu com `quitou`, e só depois da transação: a baixa que não valeu ou a parcial não avisa. Daqui em diante:
  *  - só avisa o recebimento de até DIAS_PARA_CONFIRMAR dias atrás (conciliar extrato antigo não avisa ninguém);
  *  - conta importada por planilha (a mudança de sistema) nunca avisa, nem as parcelas dela;
- *  - as contas do mesmo cliente saem juntas, num e-mail só.
+ *  - as contas do mesmo cliente saem juntas, num e-mail só;
+ *  - uma vez por conta: a baixa estornada e refeita não manda outra. O envio fica no histórico da conta.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { diasAteDiaCivil } from "@/lib/fuso";
+import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 
 export const DIAS_PARA_CONFIRMAR = 5;
+export const EVENTO_CONFIRMADA = "CONFIRMACAO_ENVIADA";
 
 /** O recebimento é de até 5 dias atrás? */
 export const recebimentoRecente = (data: Date | string | null | undefined, agora = new Date()): boolean => {
@@ -36,13 +39,18 @@ export async function confirmarQuitadas(ids: string[]): Promise<void> {
   try {
     // sem-empresa: as contas vêm da baixa, que já conferiu a empresa
     const contas = await prisma.contaReceber.findMany({
-      where: { id: { in: await semImportadas([...new Set(ids)]) }, status: "RECEBIDO", clienteId: { not: null } },
-      orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, clienteId: true, dataRecebimento: true },
+      where: { id: { in: await semImportadas([...new Set(ids)]) }, status: "RECEBIDO", clienteId: { not: null }, eventos: { none: { tipo: EVENTO_CONFIRMADA } } },
+      orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, empresaId: true, clienteId: true, dataRecebimento: true },
     });
     const porCliente = new Map<string, string[]>();
     for (const c of contas) if (recebimentoRecente(c.dataRecebimento)) porCliente.set(c.clienteId!, [...(porCliente.get(c.clienteId!) ?? []), c.id]);
     if (!porCliente.size) return;
     const { enviarConfirmacaoPagamento } = await import("@/lib/email");
-    for (const doCliente of porCliente.values()) await enviarConfirmacaoPagamento(doCliente).catch(() => {});
+    const empresaDe = new Map(contas.map((c) => [c.id, c.empresaId]));
+    for (const doCliente of porCliente.values()) {
+      const r = await enviarConfirmacaoPagamento(doCliente).catch(() => null);
+      // Só o que saiu conta: com falha ou aviso desligado, a próxima baixa ainda confirma
+      if (r?.ok) for (const id of doCliente) await registrarEventoCR({ empresaId: empresaDe.get(id)!, contaReceberId: id, tipo: EVENTO_CONFIRMADA });
+    }
   } catch (e) { console.error("[financeiro] confirmação de pagamento", (e as Error)?.message); }
 }

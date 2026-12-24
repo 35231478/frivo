@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  MOTIVOS_PADRAO, duracaoCurta, pausaAberta, pausaDoCartao, podeEncerrarNaoConcluida, problemaDaPausa, resumoTempo,
+  MOTIVOS_PADRAO, ordemDoMotivoOficina, duracaoCurta, pausaAberta, pausaDoCartao, podeEncerrarNaoConcluida, problemaDaPausa, resumoTempo,
   tempoDeExecucaoMs, tempoPausadoMs, textoNaoConcluida, textoPausada,
 } from "@/lib/pausas/regras";
 import { aplicar } from "@/lib/tecnico/offline/estado";
@@ -14,11 +14,19 @@ const T0 = Date.parse("2027-01-10T12:00:00.000Z");
 const t = (min: number) => new Date(T0 + min * 60_000);
 
 describe("motivos padrão", () => {
-  it("7 motivos, na ordem; almoço é intervalo; 'Outro' pede texto; o resto é impedimento", () => {
-    expect(MOTIVOS_PADRAO.map((m) => m.nome)).toEqual(["Falta de peça/material", "Cliente ausente", "Acesso negado", "Aguardando aprovação do cliente", "Chuva/condição do local", "Almoço/intervalo", "Outro"]);
+  it("8 motivos, na ordem; almoço é intervalo; 'Outro' pede texto; o resto é impedimento", () => {
+    expect(MOTIVOS_PADRAO.map((m) => m.nome)).toEqual(["Falta de peça/material", "Cliente ausente", "Acesso negado", "Aguardando aprovação do cliente", "Chuva/condição do local", "Almoço/intervalo", "Retirado para a oficina", "Outro"]);
     expect(MOTIVOS_PADRAO.filter((m) => m.tipo === "INTERVALO").map((m) => m.nome)).toEqual(["Almoço/intervalo"]);
     expect(MOTIVOS_PADRAO.filter((m) => m.pedeTexto).map((m) => m.nome)).toEqual(["Outro"]);
-    expect(MOTIVOS_PADRAO.map((m) => m.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(MOTIVOS_PADRAO.map((m) => m.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("24/12: o motivo da oficina entra antes do 'Outro' na lista que a empresa já tem; com um de oficina dela, não entra", () => {
+    const m = (nome: string, ordem: number, pedeTexto = false) => ({ nome, ordem, pedeTexto });
+    expect(ordemDoMotivoOficina([m("Chuva", 1), m("Outro", 7, true)])).toBe(6);
+    expect(ordemDoMotivoOficina([m("Chuva", 3)])).toBe(4);
+    expect(ordemDoMotivoOficina([m("Outro", 0, true)])).toBe(0);
+    expect(ordemDoMotivoOficina([m("Aparelho na Oficina", 1)])).toBeNull();
   });
 
   it("o que falta para pausar: o motivo; no 'Outro', o texto (3 letras)", () => {

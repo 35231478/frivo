@@ -12,7 +12,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { decode, encode } from "next-auth/jwt";
+import { encode } from "next-auth/jwt";
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { PRESETS, montarPermissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -64,8 +65,7 @@ describe.skipIf(!URL_PG)("perfil Contador (PostgreSQL real + Auth.js real)", () 
 
   async function lerSessao(cookie: string) {
     const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-    const valor = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1).split(";")[0];
-    return { sessao: await res.json(), token: valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null };
+    return { sessao: await res.json(), token: (await tokenDoCookie(cookieGravado(res).cookie, SEGREDO)) as any };
   }
 
   it("quem entra como contador tem a marca e só as permissões do perfil pronto (as marcas a mais não valem)", async () => {
@@ -76,7 +76,8 @@ describe.skipIf(!URL_PG)("perfil Contador (PostgreSQL real + Auth.js real)", () 
     expect(sessao.user.permissoes.clientes?.visualizar ?? false).toBe(false);
     expect(sessao.user.permissoes.financeiro.fiscal).toBe(true);
     // o cookie regravado (o que o middleware lê) também
-    expect(token?.permissoes?.ordens?.visualizar ?? false).toBe(false);
+    expect(token, "o cookie foi regravado").toBeTruthy();
+    expect(token.permissoes?.ordens?.visualizar ?? false).toBe(false);
   });
 
   it("o perfil de quem está logado vira Contador: o cookie sem a marca não vale mais (a sessão acaba)", async () => {

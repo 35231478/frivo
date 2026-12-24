@@ -154,6 +154,31 @@ describe.skipIf(!URL_PG)("E-mail e comunicação (PostgreSQL real)", () => {
       expect(textoDe(confirmacoes()[0]).match(/R\$ 100,00/g)).toHaveLength(3);
     });
 
+    it("baixa estornada e refeita: a mesma conta não confirma de novo; a nova do mesmo dia, sim; o envio fica no histórico", async () => {
+      const receber = (id: string) => chamar("contas-receber/[id]/recebimentos", "POST", { id }, { data: iso(ha(0)), contaBancariaId: "cb1", formaPagamento: "PIX" });
+      const estornar = async (id: string) => {
+        const recebimentoId = (await prisma.contaReceberRecebimento.findFirst({ where: { contaReceberId: id, estornadoEm: null } })).id;
+        expect(await chamar("contas-receber/[id]/recebimentos/estornar", "POST", { id }, { recebimentoId, motivo: "Valor errado" })).toMatchObject({ status: 200 });
+      };
+      const enviadas = (id: string) => prisma.contaReceberEvento.count({ where: { contaReceberId: id, tipo: "CONFIRMACAO_ENVIADA" } });
+      const [a, b] = [await conta(), await conta()];
+      // o e-mail que falhou não conta como enviado
+      h.falhar = true;
+      await receber(a.id); await assentar();
+      expect(await enviadas(a.id)).toBe(0);
+      h.falhar = false; h.emails.length = 0;
+      await estornar(a.id); await receber(a.id); await assentar();
+      expect([confirmacoes().length, await enviadas(a.id)]).toEqual([1, 1]);
+      await estornar(a.id); await receber(a.id); await assentar();
+      expect([confirmacoes().length, await enviadas(a.id)]).toEqual([1, 1]);
+      // no lote, só a que ainda não foi confirmada entra no e-mail
+      await estornar(a.id);
+      await chamar("contas-receber/lote", "POST", {}, { acao: "baixar", ids: [a.id, b.id], data: iso(ha(0)), contaBancariaId: "cb1" }); await assentar();
+      expect(confirmacoes()).toHaveLength(2);
+      expect(confirmacoes()[1].subject).not.toContain("2 cobranças");
+      expect(await enviadas(b.id)).toBe(1);
+    });
+
     describe("recebimento antigo, conta importada e o mesmo cliente", () => {
       const status = async (id: string) => (await prisma.contaReceber.findUnique({ where: { id } })).status;
       /** Cada caminho que quita a conta `id` com a data `d` */

@@ -98,6 +98,8 @@ export interface ConfigApp {
    * as horas valem para os presentes. Desligado: a pergunta some e contam todos os da atividade, como antes
    */
   perguntarPresentes: boolean;
+  /** Assumir visita (24/12): o técnico assume, pelo app, a visita de hoje ainda não iniciada de um colega da mesma equipe */
+  assumirVisita: boolean;
   /** OS simultâneas (lib/tecnico/simultaneas): uma por vez, mais de uma só no mesmo local (padrão) ou sem restrição */
   osSimultaneas: ModoSimultaneas;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
@@ -153,6 +155,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
   perguntarPresentes: true,
+  assumirVisita: false,
   osSimultaneas: SIMULTANEAS_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
@@ -187,6 +190,7 @@ export interface ConfiguracaoApp {
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
   appPerguntarPresentes: boolean;
+  appAssumirVisita: boolean;
   appOsSimultaneas: string;
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
@@ -226,6 +230,7 @@ export const SELECT_CONFIG_APP = {
   appAlertaAndamentoHoras: true,
   appLancarDespesas: true,
   appPerguntarPresentes: true,
+  appAssumirVisita: true,
   appOsSimultaneas: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
@@ -260,6 +265,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appAlertaAndamentoHoras: limiteHoras(c.alertaAndamentoHoras),
     appLancarDespesas: c.lancarDespesas,
     appPerguntarPresentes: c.perguntarPresentes,
+    appAssumirVisita: c.assumirVisita,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
@@ -304,6 +310,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     perguntarPresentes: ou(row.appPerguntarPresentes, CONFIG_APP_PADRAO.perguntarPresentes),
+    assumirVisita: ou(row.appAssumirVisita, CONFIG_APP_PADRAO.assumirVisita),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),

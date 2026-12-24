@@ -26,6 +26,10 @@ const T1 = "EAAtokenficticio1111111111111111", P1 = "100000000000001", W1 = "200
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 // O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/financeiro/dia-util-cobranca", async (real) => ({
+  ...(await real<typeof import("@/lib/financeiro/dia-util-cobranca")>()), ehDiaUtilDaCobranca: () => true, diaUtilAnterior: (d: string) => d, diaUtilSeguinte: (d: string) => d,
+  ultimoDiaSemJuros: (v: string) => v, passouDoPrazo: (v: string, hoje: string) => hoje > v, textoSemJuros: () => null,
+}));
 vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async () => ({ data: { id: "x" } }) }; } }));
@@ -306,5 +310,31 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     expect(volta.status).toBe(200);
     expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { reguaWhatsappAtivo: true, reguaWhatsappModeloAntesId: true, reguaWhatsappModeloAtrasoId: true } }))
       .toEqual({ reguaWhatsappAtivo: true, reguaWhatsappModeloAntesId: modelo.antes, reguaWhatsappModeloAtrasoId: null });
+  });
+
+  it("quem parou de receber em todos os e-mails de cobrança: nem WhatsApp antes do vencimento, nem 'em atraso' no dia seguinte; a cobrança em atraso segue", async () => {
+    await prisma.cliente.createMany({ data: [
+      { id: "kParou", empresaId: "e1", nome: "Parou", cpfCnpj: "55555555000155", emailsFaturamento: ["Fin@Parou.com"], emailsCopia: ["dono@parou.com"], whatsappFaturamento: "62999990011" },
+      { id: "kMetade", empresaId: "e1", nome: "Metade", cpfCnpj: "66666666000166", emailsFaturamento: ["fin@metade.com", "outro@metade.com"], whatsappFaturamento: "62999990012" },
+    ] });
+    await prisma.avisoParado.createMany({ data: ["fin@parou.com", "dono@parou.com", "fin@metade.com"].map((email) => ({ empresaId: "e1", email, grupo: "VENCIMENTO" })) });
+    const cr = (id: string, clienteId: string, atraso: number) => ({ id, empresaId: "e1", clienteId, numero: `R-${id}`, descricao: id, valor: 90, status: atraso > 0 ? "ATRASADO" : "A_RECEBER", dataVencimento: venc(atraso) });
+    await prisma.contaReceber.createMany({ data: [cr("pAntes", "kParou", -3), cr("pOntem", "kParou", 1), cr("pAtraso", "kParou", 3), cr("mAntes", "kMetade", -3)] });
+
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaWhatsappAtivo: true, reguaWhatsappModeloAntesId: modelo.antes, reguaWhatsappModeloAtrasoId: modelo.atraso } });
+    const previa = async () => Object.fromEntries((await srv.previaDoDia("e1")).filter((i) => i.canal === "WHATSAPP").map((i) => [i.contaId, i.motivo]));
+    const parou = "O cliente parou de receber os lembretes de vencimento.";
+    expect(await previa()).toMatchObject({ pAntes: parou, pOntem: parou, pAtraso: null, mAntes: null });
+    await srv.processarReguaCobranca({ empresaId: "e1" });
+    expect(meta.envios.filter((e) => e.para === "5562999990011").map((e) => e.nome)).toEqual(["cobranca_atraso"]);
+    expect(meta.envios.filter((e) => e.para === "5562999990012").map((e) => e.nome)).toEqual(["lembrete_vencimento"]);
+    expect([await lembretes("pAntes"), await lembretes("pOntem"), await lembretes("pAtraso")]).toEqual([["-3 SEM_DESTINATARIO"], ["0 SEM_DESTINATARIO"], ["3 ENVIADO"]]);
+    expect(await prisma.cobrancaLembrete.findFirst({ where: { contaReceberId: "pAntes" }, select: { erro: true, para: true } })).toEqual({ erro: parou, para: null });
+
+    // Voltar a receber num dos e-mails: o lembrete volta
+    await prisma.avisoParado.delete({ where: { empresaId_email_grupo: { empresaId: "e1", email: "dono@parou.com", grupo: "VENCIMENTO" } } });
+    meta.envios.length = 0;
+    await srv.processarReguaCobranca({ empresaId: "e1" });
+    expect(meta.envios.filter((e) => e.para === "5562999990011").map((e) => e.nome)).toContain("lembrete_vencimento");
   });
 });

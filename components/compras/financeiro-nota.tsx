@@ -230,7 +230,7 @@ export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar, cancel
         </div>
       </div>
       </>)}
-      {!podeEditar && !cancelada && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Financeiro › fluxo de caixa.</p>}
+      {!podeEditar && !cancelada && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Compras › Lançar notas de compra.</p>}
     </div>
   );
 }

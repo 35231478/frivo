@@ -133,8 +133,9 @@ que ele tocou "Cheguei" hoje ("No local"). Senão, "Sem OS em andamento".
 
 ## Quem acessa
 
-- **Só a gestão:** quem tem **Equipes › Gerenciar** (Administrador e Supervisor, nos perfis padrão).
-  Vale para o item do menu, a página e a rota de dados.
+- **Quem gerencia a equipe** (Equipes › Gerenciar: Administrador e Supervisor, nos perfis padrão) ou quem tem só a
+  consulta, **Equipes › Ver o mapa** (o perfil pronto Atendimento, 24/12). Vale para o item do menu, a página, a rota de
+  dados e o atalho no endereço da OS.
 - **O técnico não vê:** fica confinado ao `/tecnico`; se tentar abrir `/mapa`, volta para o app, e a
   rota de dados responde 403.
 - **Quem aparece:** colaboradores ativos da equipe de **campo**. Administrativo e inativo, não.

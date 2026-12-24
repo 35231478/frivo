@@ -47,7 +47,7 @@ export function PortalTrocarSenhaForm({ nome, email }: { nome: string; email: st
   const cls = "min-h-[44px]";
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="space-y-5" data-portal-trocar-senha noValidate>
+    <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-5" data-portal-trocar-senha noValidate>
       <div>
         <h1 className="text-lg font-semibold text-ink">Crie a sua senha, {nome.split(" ")[0]}</h1>
         <p className="text-sm text-ink-muted mt-1">A senha de <strong>{email}</strong> foi gerada pela empresa. Troque-a para continuar.</p>

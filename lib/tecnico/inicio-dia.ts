@@ -114,6 +114,8 @@ export function textoPausada(motivo: string | null | undefined, escrito?: string
   }
   const minuscula = comecoMinusculo(m);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;
+  // "Retirado para a oficina": o que aconteceu com o aparelho, não a causa
+  if (/^(retirad|levad)[oa]s?\b/i.test(m)) return `Pausada: ${minuscula}`;
   return `Pausada por ${minuscula}`;
 }
 

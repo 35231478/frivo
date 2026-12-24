@@ -18,10 +18,10 @@ const SEGREDO_LOCAL = "robo-varredura-segredo-local-nao-e-de-producao";
 /**
  * O ambiente do servidor do robô, a partir do ambiente atual (função pura: testada em tests/unit/robo-varredura.test.ts).
  * @param {Record<string, string | undefined>} env
- * @param {{ base: string, databaseUrl: string | undefined, logRede: string, relogio?: string, cronSecret?: string, resendLocal?: string }} op
+ * @param {{ base: string, databaseUrl: string | undefined, logRede: string, relogio?: string, cronSecret?: string, resendLocal?: string, iaDeMentira?: boolean }} op
  * @returns {Record<string, any>}
  */
-export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal }) {
+export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal, iaDeMentira }) {
   const novo = { ...env };
   for (const k of PROXIES) delete novo[k];
   for (const k of VARIAVEIS_EXTERNAS) novo[k] = "";
@@ -39,6 +39,8 @@ export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, c
     ROBO_REDE_LOG: logRede,
     NODE_OPTIONS: `${(env.NODE_OPTIONS ?? "").replace(/--require\s+\S*(bloquear-rede|relogio)\.cjs/g, "").trim()} ${preload}`.trim(),
   });
+  // só para as telas da IA aparecerem (a regressão contra o Field): a chave é falsa, e a rede já é bloqueada
+  if (iaDeMentira) novo.ANTHROPIC_API_KEY = "chave-de-mentira";
   if (relogio) novo.ROBO_RELOGIO = relogio;
   else delete novo.ROBO_RELOGIO;
   // as rotas de cron só abrem com o segredo: a suíte de rotinas passa um segredo local, que não é o de produção
@@ -70,9 +72,9 @@ async function esperarNoAr(base, ms) {
 
 /**
  * Sobe o servidor; devolve { base, parar, logServidor, logRede }.
- * @param {{ porta?: number, dev?: boolean, pastaSaida: string, relogio?: string, cronSecret?: string, resendLocal?: string }} op
+ * @param {{ porta?: number, dev?: boolean, pastaSaida: string, relogio?: string, cronSecret?: string, resendLocal?: string, iaDeMentira?: boolean }} op
  */
-export async function subirServidor({ porta = 3399, dev = false, pastaSaida, relogio, cronSecret, resendLocal }) {
+export async function subirServidor({ porta = 3399, dev = false, pastaSaida, relogio, cronSecret, resendLocal, iaDeMentira }) {
   const base = `http://localhost:${porta}`;
   exigirEnderecoDeTeste(base);
   const databaseUrl = process.env.DATABASE_URL;
@@ -90,7 +92,7 @@ export async function subirServidor({ porta = 3399, dev = false, pastaSaida, rel
   const next = createRequire(import.meta.url).resolve("next/dist/bin/next", { paths: [RAIZ] });
   const filho = spawn(process.execPath, [next, dev ? "dev" : "start", "-p", String(porta)], {
     cwd: RAIZ,
-    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal }),
+    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal, iaDeMentira }),
     stdio: ["ignore", saida, saida],
     detached: true,
   });

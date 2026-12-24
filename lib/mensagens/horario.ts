@@ -5,6 +5,7 @@
  * Vale para o que não é urgente: lembrete de orçamento, régua de cobrança, pedido de compra, detalhes do contrato, fatura
  * para aprovar e relatório automático. Não segura o que a pessoa acabou de pedir ou acompanha na hora: o envio à mão, o
  * técnico a caminho ou no local, a senha do portal, a confirmação do pagamento e o boleto que o banco acabou de devolver.
+ * A régua de cobrança é mais estreita: só em dia útil (lib/financeiro/dia-util-cobranca).
  * As rotinas diárias já não rodam no domingo (vercel.json, "* * 1-6"); aqui ficam os passos que rodam todo dia.
  */
 import { partesBR } from "@/lib/fuso";

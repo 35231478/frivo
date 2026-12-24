@@ -7,6 +7,7 @@ import { temRequisito } from "@/lib/importacao/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { corpoDoArquivo, corpoDoTexto } from "@/lib/pdf/fluxo";
 
 /** Planilha de um módulo que a empresa desligou: 403 com o motivo (permissão é do usuário, módulo é da empresa). */
 async function moduloDesligado(entidade: EntidadeImportacao, empresaId: string) {
@@ -73,7 +74,7 @@ export async function exigirExportacao(ctx: Ctx): Promise<
 
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const anexo = (corpo: Uint8Array | string, tipo: string, nome: string) =>
-  new NextResponse(corpo as BodyInit, { headers: { "Content-Type": tipo, "Content-Disposition": `attachment; filename="${nome}"`, "Cache-Control": "no-store" } });
+  new NextResponse(typeof corpo === "string" ? corpoDoTexto(corpo) : corpoDoArquivo(corpo), { headers: { "Content-Type": tipo, "Content-Disposition": `attachment; filename="${nome}"`, "Cache-Control": "no-store" } });
 
 /**
  * "Fotos dos equipamentos": quem pode importar é quem EDITA equipamentos (prender uma foto é editar o equipamento),

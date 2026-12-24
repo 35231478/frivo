@@ -109,7 +109,7 @@ export async function lancarContaPagaDaDespesa(tx: Prisma.TransactionClient, p: 
     pagamento: {
       valor, dataPagamento: new Date(dia), contaBancariaId: conta.id, banco: conta.nome,
       formaPagamento: forma,
-      observacao: "Pago em campo (despesa de campo aprovada).", usuarioId: p.usuarioId,
+      observacao: "Pago em campo (despesa de campo aprovada).", usuarioId: p.usuarioId, aprovadaNoCampo: true,
     },
   });
   await tx.despesaCampo.update({ where: { id: p.despesaId }, data: { contaPagarId: criada.id, contaBancariaId: conta.id } });

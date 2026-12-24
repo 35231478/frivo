@@ -324,7 +324,7 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       const [docs, veiculos] = await Promise.all([
         prisma.veiculoDocumento.findMany({
           where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela, id: { notIn: quitados } }, orderBy: { dataVencimento: "asc" },
-          select: { nome: true, dataVencimento: true, veiculo: { select: { id: true, placa: true } } },
+          select: { tipo: true, nome: true, dataVencimento: true, veiculo: { select: { id: true, placa: true } } },
         }),
         prisma.veiculo.findMany({
           where: { empresaId, status: { not: "INATIVO" }, OR: [{ seguroVencimento: janela }, { proximaRevisaoData: janela }] },
@@ -332,10 +332,12 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
         }),
       ]);
       const dentro = (d: Date | null) => !!d && d >= hoje && d <= ate(dias);
+      // O campo do seguro acompanha a apólice: a mesma data não entra duas vezes
+      const naApolice = (v: { id: string; seguroVencimento: Date | null }) => docs.some((d) => d.tipo === "SEGURO" && d.veiculo.id === v.id && d.dataVencimento!.getTime() === v.seguroVencimento?.getTime());
       return [
         ...docs.map((d): ItemVencimento => ({ fonte: "veiculos", data: chaveDiaCivil(d.dataVencimento!), titulo: `${d.nome} · ${d.veiculo.placa}`, detalhe: "Frota", href: `/veiculos/${d.veiculo.id}/editar?aba=documentos` })),
         ...veiculos.flatMap((v) => [
-          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=documentos` }] : []),
+          ...(dentro(v.seguroVencimento) && !naApolice(v) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=documentos` }] : []),
           ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=manutencoes` }] : []),
         ]),
       ];

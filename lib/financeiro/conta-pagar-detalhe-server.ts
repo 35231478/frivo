@@ -7,6 +7,8 @@
  * o agendamento, cada pagamento e cada estorno. Nada novo é gravado para isto.
  */
 import { prisma } from "@/lib/prisma";
+import type { SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
+import { exigeAprovacao, situacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { anexosDoDetalhePagar } from "@/lib/financeiro/anexos-pagar-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
@@ -32,6 +34,8 @@ export interface DetalhePagar {
   codigoReferencia: string | null; formaPagamento: string | null; observacao: string | null; motivoCancelamento: string | null;
   criadoEm: string;
   agendadoEm: string | null; agendadoPor: string | null;
+  /** Aprovar pagamento (null = a empresa não exige, ou não há mais o que aprovar); quem decidiu, quando e o motivo da recusa */
+  aprovacao: { situacao: SituacaoAprovacao; por: string | null; em: string | null; motivo: string | null; lancadaPorMim: boolean } | null;
   fornecedor: { id: string | null; nome: string; documento: string | null; ativo: boolean; semCadastro: boolean };
   /** Reembolso de colaborador: o favorecido e para onde pagar (o texto já vem mascarado para quem não pode ver) */
   reembolso: { tecnico: { id: string; nome: string }; tipo: string | null; pendentes: boolean; destino: string | null } | null;
@@ -66,7 +70,7 @@ export interface DetalhePagar {
 }
 
 /** A despesa para o painel (null = não é da empresa ou não existe) */
-export async function detalheContaPagar(empresaId: string, id: string, quem: { permissoes?: Permissoes | null; role?: string }): Promise<DetalhePagar | null> {
+export async function detalheContaPagar(empresaId: string, id: string, quem: { id?: string; permissoes?: Permissoes | null; role?: string }): Promise<DetalhePagar | null> {
   const c = await prisma.contaPagar.findFirst({
     where: { id, empresaId },
     include: {
@@ -80,6 +84,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
         },
       },
       agendadoPor: { select: { nome: true } },
+      aprovacaoPor: { select: { nome: true } },
       criadoPor: { select: { nome: true } },
       pedidoCompra: { select: { id: true, numero: true } },
       notaCompra: { select: { id: true, numero: true, serie: true } },
@@ -144,6 +149,8 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
 
   const mostrarInteiro = podeVerDadosPagamento(quem.permissoes, quem.role);
   const destino = (c.pagamentoDestino ?? null) as DestinoPagamento | null;
+  const situacao = situacaoAprovacao(await exigeAprovacao(empresaId), { ...c, pagamentos: c.pagamentos.filter((p) => !p.estornadoEm) });
+  const decidida = situacao === "APROVADA" || situacao === "RECUSADA";
 
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, status: c.status, origem,
@@ -152,6 +159,10 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     codigoReferencia: c.codigoReferencia, formaPagamento: c.formaPagamento, observacao: c.observacao, motivoCancelamento: c.motivoCancelamento,
     criadoEm: c.criadoEm.toISOString(),
     agendadoEm: iso(c.agendadoEm), agendadoPor: c.agendadoPor?.nome ?? null,
+    aprovacao: situacao && {
+      situacao, por: decidida ? c.aprovacaoPor?.nome ?? null : null, em: decidida ? iso(c.aprovacaoEm) : null,
+      motivo: situacao === "RECUSADA" ? c.aprovacaoMotivo : null, lancadaPorMim: !!quem.id && c.criadoPorId === quem.id,
+    },
     fornecedor: fornecedorDaConta(c),
     reembolso: c.tecnico ? {
       tecnico: c.tecnico, tipo: c.reembolsoTipo, pendentes: c.dadosPagamentoPendentes,

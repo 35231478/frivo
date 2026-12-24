@@ -82,7 +82,8 @@ describe("a recusa: o porquê e o que fazer", () => {
     // P-23: o reenvio da despesa recusada, recusado (ex.: o escritório aprovou antes), também não
     // OS igual ao Field (parte 14): a 1ª abertura da atividade ("visualizada") recusada também não segura nada
     // Etiqueta ilegível: o aviso ao escritório recusado não segura o serviço
-    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "etiquetaIlegivel", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "presentes", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
+    // Assumir ou devolver a visita de um colega, recusado (outro já assumiu, o atendimento começou), também não
+    expect([...NAO_TRAVAM].sort()).toEqual(["assumirVisita", "audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "devolverVisita", "etiquetaIlegivel", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "presentes", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
     expect(travaAtividade({ estado: "erro", tipo: "minhaAssinatura" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);

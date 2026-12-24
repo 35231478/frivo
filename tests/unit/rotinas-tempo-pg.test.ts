@@ -13,11 +13,19 @@ import { bancoDeTeste, URL_PG } from "../util/modulos-pg";
 
 vi.setConfig({ testTimeout: 90_000 });
 const LIMITE_MS = 300_000, POR_EMAIL_MS = 2_500;
-const correio = vi.hoisted(() => ({ para: [] as string[], falhar: "" }));
+const correio = vi.hoisted(() => ({ para: [] as string[], falhar: "", pausa: 0, noAr: [] as string[], picoDaEmpresa: 0, picoDeEmpresas: 0 }));
 const depois = vi.hoisted(() => ({ fila: [] as (() => unknown)[] }));
 let passou = 0;
 vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: any) => {
   passou += POR_EMAIL_MS;
+  if (correio.pausa) {
+    const e = String(m.to).split("@")[1];
+    correio.noAr.push(e);
+    correio.picoDaEmpresa = Math.max(correio.picoDaEmpresa, correio.noAr.filter((x) => x === e).length);
+    correio.picoDeEmpresas = Math.max(correio.picoDeEmpresas, new Set(correio.noAr).size);
+    await new Promise((r) => setTimeout(r, correio.pausa));
+    correio.noAr.splice(correio.noAr.indexOf(e), 1);
+  }
   if (correio.falhar && String(m.to).includes(correio.falhar)) return { error: { name: "validation_error", message: "Domínio não verificado" } };
   correio.para.push(String(m.to)); return { data: { id: "x" } };
 } }; } }));
@@ -70,7 +78,7 @@ describe.skipIf(!URL_PG)("200 empresas no limite de tempo (PostgreSQL real)", ()
   }, 240_000);
   afterAll(async () => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); await banco.descer(); });
   beforeEach(async () => {
-    correio.para.length = 0; correio.falhar = "";
+    correio.para.length = 0; correio.falhar = ""; correio.pausa = 0; correio.picoDaEmpresa = 0; correio.picoDeEmpresas = 0;
     for (const t of ["cobrancaLembrete", "contaReceberEvento", "emailLog", "contaReceber", "rotinaEstado", "rotinaExecucao", "rotinaTrava", "rotinaMarca"]) await prisma[t].deleteMany({});
   });
 
@@ -91,6 +99,38 @@ describe.skipIf(!URL_PG)("200 empresas no limite de tempo (PostgreSQL real)", ()
     expect(Math.max(...levou)).toBeLessThan(LIMITE_MS);
     expect(correio.para).toHaveLength(200);
     expect(await prisma.cobrancaLembrete.count({ where: { status: "ENVIADO" } })).toBe(200);
+  });
+
+  it("duas mensagens por empresa e quatro empresas ao mesmo tempo, nunca mais que isso", async () => {
+    // Bem mais que as consultas entre um envio e outro: senão, em máquina cheia, as quatro não se encontram
+    correio.pausa = 200;
+    await prisma.contaReceber.createMany({ data: EMPRESAS.slice(0, 6).flatMap((e) => Array.from({ length: 5 }, (_, i) => ({ empresaId: e, clienteId: `c-${e}`, numero: `J-${e}-${i}`, descricao: "Serviço", valor: 10, status: "A_RECEBER", dataVencimento: hojeDiaCivil() }))) });
+    await dia("/api/cron/regua-cobranca");
+    expect([correio.picoDaEmpresa, correio.picoDeEmpresas]).toEqual([2, 4]);
+    expect(correio.para).toHaveLength(30);
+    expect(await prisma.cobrancaLembrete.count({ where: { status: "ENVIADO" } })).toBe(30);
+  });
+
+  it("lembretes de orçamento: a empresa grande para no meio e continua dela, cada orçamento uma vez", async () => {
+    await prisma.usuario.upsert({ where: { id: "u-e001" }, update: {}, create: { id: "u-e001", empresaId: "e001", nome: "Ana", email: "ana@e001.com", senha: "x" } });
+    await prisma.emailConfig.update({ where: { empresaId: "e001" }, data: { lembreteOrcVencido: true, lembreteOrcVencendo: true, lembreteOrcNaoRespondido: true, pararSeVisualizado: false } });
+    await prisma.cliente.update({ where: { id: "c-e001" }, data: { email: "cliente@e001.com" } });
+    const ha = (dias: number) => new Date(Date.now() - dias * 86_400_000);
+    await prisma.orcamento.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ id: `o${i}`, empresaId: "e001", clienteId: "c-e001", criadoPorId: "u-e001", codigo: `O-${i}`, nome: "Troca", status: "ENVIADO", enviadoEm: ha(20), validadeEm: ha(3), tokenPublico: `t${i}` })) });
+    const levou = await dia("/api/email/processar-lembretes");
+    expect(levou.length).toBeGreaterThan(1);
+    expect(Math.max(...levou)).toBeLessThan(LIMITE_MS);
+    expect(correio.para).toHaveLength(150);
+    expect(await prisma.orcamento.count({ where: { totalLembretes: 1 } })).toBe(150);
+    await prisma.orcamento.deleteMany({});
+    await prisma.usuario.deleteMany({ where: { id: "u-e001" } });
+  });
+
+  it("um erro no meio da fila: os que já estavam em andamento terminam antes de a empresa tentar de novo", async () => {
+    const { juntos } = await import("@/lib/rotinas/tempo");
+    const fez: number[] = [];
+    await expect(juntos([1, 2, 3, 4], 2, async (n) => { if (n === 1) throw new Error("caiu"); await new Promise((r) => setTimeout(r, 20)); fez.push(n); })).rejects.toThrow("caiu");
+    expect(fez).toEqual([2]);
   });
 
   it("a parte seguinte se perdeu: amanhã começa por quem ficou sem vez", async () => {

@@ -146,6 +146,7 @@ describe("app: pausar", () => {
     const { motivosDoRetrato } = await import("@/components/tecnico/pausa");
     const ms = motivosDoRetrato({} as any);
     expect(ms).toHaveLength(7);
+    expect(ms.some((m) => /oficina/.test(m.nome))).toBe(false); // só na empresa que o tem
     expect(ms[0]).toEqual({ id: "padrao:Falta de peça/material", nome: "Falta de peça/material", tipo: "IMPEDIMENTO", pedeTexto: false });
     expect(motivosDoRetrato({ motivosPausa: MOTIVOS } as any)).toBe(MOTIVOS);
     const { BotaoPausar } = await import("@/components/tecnico/pausa");

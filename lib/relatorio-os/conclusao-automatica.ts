@@ -9,7 +9,7 @@
  * branco, sai o automático. A seção "Conclusão e próximo passo" (Configurações › Impressão da OS) desliga os dois.
  */
 import type { Participio, SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
-import type { LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
+import { ficouFuncionando, type LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 
 export interface ConclusaoAutomatica { texto: string; proximoPasso: string | null }
 
@@ -46,8 +46,10 @@ export function conclusaoAutomatica(linhas: readonly LinhaResumo[], nomes: Recor
 
   const de = (s: SituacaoEquipamento) => linhas.filter((l) => l.situacao === s);
   const normais = de("FUNCIONANDO").length, parados = de("PARADO"), atencao = de("COM_RESTRICAO");
+  // Medição fora do esperado num equipamento marcado Normal: sai o total, sem o "e funcionando" (o relatório mostra a medição)
+  const algumFora = linhas.some((l) => l.situacao === "FUNCIONANDO" && !ficouFuncionando(l));
   const frases = [
-    normais ? `${plural(normais, participio[0], participio[1])} e funcionando.` : `${total}.`,
+    normais && !algumFora ? `${plural(normais, participio[0], participio[1])} e funcionando.` : `${total}.`,
     parados.length ? `${plural(parados.length, "parado", "parados")}: ${lista(parados, nomes)}.` : null,
     atencao.length ? `${atencao.length} em atenção: ${lista(atencao, nomes)}.` : null,
   ];

@@ -21,7 +21,8 @@ import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecni
 import { lerLocaisExterna, locaisExternaSchema, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
 import { limiteDeVideosSchema } from "@/lib/portal/limite-video";
-import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { ACAO_TOLERANCIA, TOLERANCIA_MAXIMA_DIAS, mudancaDaTolerancia } from "@/lib/portal/conformidade";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
 import { validarDataUrl } from "@/lib/anexos-server";
@@ -89,6 +90,7 @@ const configuracaoSchema = z.object({
   appLancarDespesas: z.boolean().optional(),
   // A9: o app pergunta "Quem está com você hoje?" na atividade com duas pessoas ou mais
   appPerguntarPresentes: z.boolean().optional(),
+  appAssumirVisita: z.boolean().optional(),
   // Item 9 (2ª rodada): o app mede o próprio uso para o painel Métricas do app
   appMedirUso: z.boolean().optional(),
   // Leva campo 05/12 (item 18): OS simultâneas do técnico — só as 3 opções (texto no banco, sem enum)
@@ -329,6 +331,8 @@ export async function PUT(req: NextRequest) {
     // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
     faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
+    // Aprovar pagamento: rota própria (/api/configuracoes/aprovar-pagamento); a tela geral não sobrescreve
+    pagarExigeAprovacao: _exigeAprovacao,
     // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
     folhaFinanceiro: _folhaFin,
     // Frivo IA, Fase 3 — o limite de gasto mensal da IA é do dono do Frivo (Admin › Assinaturas › Custos); a tela geral não sobrescreve
@@ -370,10 +374,15 @@ export async function PUT(req: NextRequest) {
     if (ligou || passouParaTodas) dados.conferenciaDesde = new Date();
   }
 
-  const config = await prisma.configuracao.upsert({
-    where: { empresaId },
-    create: { empresaId, ...dados },
-    update: dados,
+  const config = await prisma.$transaction(async (tx) => {
+    // A troca da tolerância fica no histórico, junto com a gravação: o relatório de mês encerrado mantém a da época
+    if (dados.preventivaToleranciaDias !== undefined) {
+      const era = (await tx.configuracao.findUnique({ where: { empresaId }, select: { preventivaToleranciaDias: true } }))?.preventivaToleranciaDias ?? 0;
+      if (era !== dados.preventivaToleranciaDias) {
+        await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "PMOC", acao: ACAO_TOLERANCIA, mudancas: [mudancaDaTolerancia(era, dados.preventivaToleranciaDias)] }, tx);
+      }
+    }
+    return tx.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
   });
 
   return NextResponse.json(semCampoMorto(config));

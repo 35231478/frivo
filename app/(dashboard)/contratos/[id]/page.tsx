@@ -31,6 +31,8 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
+import { diasDoAteste } from "@/lib/contratos/publico";
+import { contratoPublico, nomeComMatricula } from "@/lib/contratos/publico-server";
 import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
 import { contratoDaRegra, hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
@@ -140,12 +142,19 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
   const execucao = cobrancas ? await execucaoParaVer(empresaId, contrato, cobrancas.porAno) : null;
 
+  // Contrato público: o número e o processo no órgão, o fiscal e o gestor
+  const orgao = await contratoPublico(empresaId, contrato.id, contrato.cliente) ? {
+    numero: contrato.numeroOrgao, processo: contrato.processoOrgao, valorGlobal: contrato.valorGlobal == null ? null : Number(contrato.valorGlobal), limite: contrato.limiteAcrescimo == null ? null : Number(contrato.limiteAcrescimo),
+    fiscal: nomeComMatricula(contrato.fiscal), gestor: nomeComMatricula(contrato.gestor),
+    dataBase: contrato.reajusteDataBase?.toISOString() ?? null, diasDoAteste: contrato.vencimentoDoAteste ? diasDoAteste(contrato.diasAposVencimento) : null,
+  } : null;
+
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const valorTotal = await valorTotalDoContrato(prisma, contrato);
   const num = (v: unknown) => (v == null ? null : Number(v));
   // O preparo do reajuste (Decimal) só serve à conta da renovação, no servidor
-  const { reajustesPreparo: _preparo, ...paraVer } = contrato;
+  const { reajustesPreparo: _preparo, valorGlobal: _global, limiteAcrescimo: _limite, ...paraVer } = contrato;
   return (
     <ContratoVisualizacao
       contrato={{
@@ -167,7 +176,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={await acrescimosParaVer(empresaId, contrato)}
-      os={os}
+      os={os} orgao={orgao}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}

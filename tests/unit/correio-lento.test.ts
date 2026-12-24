@@ -8,14 +8,14 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { mandarPeloProvedor as Mandar } from "@/lib/email-provedor";
 
-type Resposta = "nada" | { status: number; corpo: unknown };
+type Resposta = "nada" | { status: number; corpo: unknown; espera?: string };
 let respostas: Resposta[] = [];
 const chaves: string[] = [];
 const servidor = http.createServer((req, res) => {
   chaves.push(String(req.headers["idempotency-key"]));
   const r = respostas.shift() ?? { status: 200, corpo: { id: "ok" } };
   if (r === "nada") return; // aceitou a conexão e não respondeu
-  res.writeHead(r.status, { "Content-Type": "application/json" }).end(typeof r.corpo === "string" ? r.corpo : JSON.stringify(r.corpo));
+  res.writeHead(r.status, { "Content-Type": "application/json", ...(r.espera ? { "retry-after": r.espera } : {}) }).end(typeof r.corpo === "string" ? r.corpo : JSON.stringify(r.corpo));
 });
 let mandar: typeof Mandar;
 const MSG = { from: "Empresa <a@exemplo.test>", to: "b@exemplo.test", subject: "Teste", html: "<p>x</p>" };
@@ -36,7 +36,7 @@ beforeEach(() => { respostas = []; chaves.length = 0; prazos.length = 0; });
 describe("correio lento ou fora do ar", () => {
   it("sem resposta: encerra no prazo, tenta mais uma vez com a mesma chave e o e-mail sai uma vez", async () => {
     respostas = ["nada"];
-    expect(await mandar("re_ficticia", MSG)).toEqual({ ok: true });
+    expect(await mandar("re_ficticia", MSG)).toEqual({ ok: true, id: "ok" });
     expect(chaves).toHaveLength(2);
     expect(chaves[0]).toBe(chaves[1]);
     expect(chaves[0]).not.toBe("undefined");
@@ -51,8 +51,24 @@ describe("correio lento ou fora do ar", () => {
 
   it("limite por segundo: espera e manda, com a mesma chave", async () => {
     respostas = [erro(429, "rate_limit_exceeded")];
-    expect(await mandar("re_ficticia", MSG, "cr:1")).toEqual({ ok: true });
+    expect(await mandar("re_ficticia", MSG, "cr:1")).toEqual({ ok: true, id: "ok" });
     expect(chaves).toEqual(["cr:1", "cr:1"]);
+  });
+
+  it("limite por segundo recusado várias vezes: respeita a espera pedida e manda uma vez só", async () => {
+    const pedido = { ...erro(429, "rate_limit_exceeded"), espera: "0.05" };
+    respostas = [pedido, pedido, pedido, pedido, pedido];
+    const inicio = Date.now();
+    expect(await mandar("re_ficticia", MSG, "cr:2")).toEqual({ ok: true, id: "ok" });
+    expect(chaves).toEqual(Array(6).fill("cr:2"));
+    expect(Date.now() - inicio).toBeLessThan(5_000); // com a espera fixa de 1,2 s seriam 6 s
+  });
+
+  it("espera pedida longa demais: desiste e diz o que houve, sem segurar a rotina", async () => {
+    respostas = [{ ...erro(429, "rate_limit_exceeded"), espera: "60" }];
+    const inicio = Date.now();
+    expect(await mandar("re_ficticia", MSG)).toEqual({ ok: false, erro: "Muitos e-mails ao mesmo tempo. Tente de novo em alguns minutos." });
+    expect(Date.now() - inicio).toBeLessThan(2_000);
   });
 
   it("credencial recusada: não insiste e diz onde conferir", async () => {

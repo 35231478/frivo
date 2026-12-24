@@ -8,6 +8,7 @@
  * Os campos têm o desenho de campo do Field. A edição é a de hoje: o lápis do cliente e do local corrige o CADASTRO
  * (vale com a OS fechada), e o lápis do topo abre "Editar a OS" (descrição, prazo, identificador).
  */
+import { PERMISSOES_MAPA } from "@/lib/operacao/mapa-acesso";
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin, Pencil, Users } from "lucide-react";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -92,7 +93,7 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
   const mapa = un ? linkDoMapa(un) : null;
   // Lote 7 (auditoria Field): do endereço da OS ao Mapa com os técnicos do mais perto ao mais longe (quem vê o Mapa)
   const { pode } = usePermissoes();
-  const verMapa = useModulos().tem("mapa") && pode("equipes", "gerenciar");
+  const verMapa = useModulos().tem("mapa") && PERMISSOES_MAPA.some(([m, a]) => pode(m, a));
   const [detalhes, setDetalhes] = useState(false);
   return (
     <CartaoField titulo="Dados do cliente" dados={{ "data-ficha-cliente": "" }}>

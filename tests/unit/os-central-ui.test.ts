@@ -1057,6 +1057,12 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");
   });
 
+  it("Clonar leva o tipo da OS quando a visita não tem um só dela (OS que veio de um chamado)", async () => {
+    await montar(concluida({ tipoOsId: "tipo-9" }));
+    await abrirMais();
+    expect(new URL(doMenu("[data-mais-duplicar]")!.getAttribute("href")!, "http://x").searchParams.get("tipoOsId")).toBe("tipo-9");
+  });
+
   it("quem só visualiza não tem as ações; confirmado, a prova fecha o atendimento", async () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar"] }));

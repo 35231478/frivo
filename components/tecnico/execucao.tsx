@@ -36,7 +36,7 @@ import { useRapida } from "@/components/tecnico/use-rapida";
 import { cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
-import { resumoComTextoDoTecnico } from "@/lib/relatorio-os/resumo-cliente";
+import { resumoComTextoDoTecnico, semLinhaVencida } from "@/lib/relatorio-os/resumo-cliente";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -1148,12 +1148,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   });
   // OS reaberta: o resumo escrito na conclusão anterior continua valendo até ser trocado (antes, concluir de novo gravava
   // o texto montado pelo app por cima do que o técnico tinha escrito). O que era só linha montada pelo app não conta
-  const anterior = resumoComTextoDoTecnico(x.atividade.resumoAnterior);
+  const anterior = semLinhaVencida(resumoComTextoDoTecnico(x.atividade.resumoAnterior), textoBase);
   const [usarAnterior, setUsarAnterior] = useState(true);
   const doAnterior = usarAnterior && !!anterior && anterior !== textoBase;
   const automatico = doAnterior ? anterior : ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
-  const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  const [editado, setEditado] = useState<string | null>(() => semLinhaVencida(lerRascunhoResumo(chaveRascunho), textoBase));
   // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
   const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;

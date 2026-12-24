@@ -81,3 +81,5 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
 
 /** "a tabela de preços" / "o produto" */
 export const oCadastro = (def: Pick<DefCadastro, "feminino" | "singular">) => `${def.feminino ? "a" : "o"} ${def.singular}`;
+/** A ação gravada ao excluir ("Excluiu o tipo de problema"): a lista vazia de propósito é reconhecida por ela */
+export const acaoDeExcluir = (def: Pick<DefCadastro, "feminino" | "singular">) => `Excluiu ${oCadastro(def)}`;

@@ -50,7 +50,7 @@ export function PerfilSenhaForm() {
   const tipo = mostrar ? "text" : "password";
   return (
     <ErrosDoFormulario valor={erros}>
-      <form ref={erros.ref} onSubmit={salvar} className="space-y-4 max-w-md" data-perfil-senha noValidate>
+      <form ref={erros.ref} method="post" onSubmit={salvar} className="space-y-4 max-w-md" data-perfil-senha noValidate>
         {erros.temErros && <ResumoDeErros className="py-2.5 px-3" />}
         <FormField label="Senha atual" name="senhaAtual">
           <Input type={tipo} value={atual} onChange={(e) => { setAtual(e.target.value); setTrocada(false); }} autoComplete="current-password" className={cls} data-senha-atual />

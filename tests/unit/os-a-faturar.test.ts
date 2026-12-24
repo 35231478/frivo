@@ -71,11 +71,11 @@ describe("o perfil pronto Administrativo: confere e fatura, sem agenda", () => {
     for (const [m, a] of [["calendario", "visualizar"], ["ordens", "concluir"], ["ordens", "criar"], ["ordens", "excluir"], ["financeiro", "fluxoCaixa"], ["financeiro", "folha"], ["financeiro", "fiscal"], ["configuracoes", "visualizar"], ["equipes", "gerenciar"]])
       expect(pd(m, a), `${m}.${a}`).toBe(false);
   });
-  it("tem nome e cor próprios; a empresa nova nasce com ele (mais Conversas), por último, sem mudar os outros", () => {
+  it("tem nome e cor próprios; a empresa nova nasce com ele (mais Conversas), sem mudar os outros", () => {
     expect(TIPOS_PERFIL_LABEL.ADMINISTRATIVO).toBe("Administrativo");
     expect(CORES_PERFIL.ADMINISTRATIVO).toBeTruthy();
     const perfis = perfisPadrao();
-    expect(perfis.map((x) => x.tipo)).toEqual(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "PERSONALIZADO", "ADMINISTRATIVO"]);
+    expect(perfis.map((x) => x.tipo)).toEqual(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "PERSONALIZADO", "ADMINISTRATIVO", "PERSONALIZADO", "PERSONALIZADO"]);
     const adm = perfis[5];
     expect(adm).toMatchObject({ nome: "Administrativo", cor: CORES_PERFIL.ADMINISTRATIVO });
     expect(adm.permissoes).toEqual({ ...PRESETS.ADMINISTRATIVO, conversas: { ...PRESETS.ADMINISTRATIVO.conversas, visualizar: true, enviar: true } });

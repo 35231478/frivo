@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { AlertCircle, Download } from "lucide-react";
-import { boletoDoLink } from "@/lib/financeiro/boleto-publico-server";
+import { AlertCircle, CheckCircle2, Download } from "lucide-react";
+import { boletoDoLink, linkEncerrado, type LinkEncerrado } from "@/lib/financeiro/boleto-publico-server";
 import { BotaoCopiar } from "@/components/financeiro/botao-copiar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { metadataDoBoleto } from "@/lib/publico/previa-server";
+import { MSG_BOLETO_VENCIDO } from "@/lib/financeiro/boleto-vencido";
 
 export const dynamic = "force-dynamic";
 
@@ -12,20 +13,29 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   return metadataDoBoleto((await params).token);
 }
 
+function textoDoLinkEncerrado(l: LinkEncerrado): string {
+  const cobranca = l.numero ? `A cobrança ${l.numero}${l.empresa ? ` de ${l.empresa}` : ""}` : "";
+  if (l.motivo === "PAGA") return `${cobranca} já foi paga${l.pagaEm ? ` em ${formatarData(l.pagaEm)}` : ""}. Não há nada a pagar.`;
+  if (l.motivo === "RENEGOCIADA") return `${cobranca} foi renegociada. Este boleto não deve ser pago: valem as cobranças novas.`;
+  return `Este link não está mais disponível. Se necessário, solicite novamente ${l.empresa ? `a ${l.empresa}` : "a quem enviou a cobrança"}.`;
+}
+
 /**
  * O boleto que o cliente abre pelo link do e-mail ou do WhatsApp, sem login e no celular: valor, vencimento, Pix (QR e
- * copia e cola), linha digitável e o PDF do banco. Link que não vale mais diz isso e nada mais.
+ * copia e cola), linha digitável e o PDF do banco. O link que não se paga mais diz por quê: paga, renegociada ou
+ * indisponível (como no Conta Azul).
  */
 export default async function BoletoPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const b = await boletoDoLink(token);
+  const encerrado = b ? null : await linkEncerrado(token);
 
   return (
     <main className="mx-auto max-w-md space-y-4 px-4 py-6 sm:py-10" data-boleto-publico>
       {!b ? (
-        <div className="bg-white rounded-card border border-surface-border flex items-start gap-3 p-5 text-sm text-ink" data-boleto-invalido>
-          <AlertCircle className="h-5 w-5 shrink-0 text-atencao" aria-hidden />
-          <p>Este boleto não vale mais. Peça um novo a quem cobrou.</p>
+        <div className="bg-white rounded-card border border-surface-border flex items-start gap-3 p-5 text-sm text-ink" data-boleto-invalido={encerrado!.motivo}>
+          {encerrado!.motivo === "PAGA" ? <CheckCircle2 className="h-5 w-5 shrink-0 text-ok-texto" aria-hidden /> : <AlertCircle className="h-5 w-5 shrink-0 text-atencao" aria-hidden />}
+          <p>{textoDoLinkEncerrado(encerrado!)}</p>
         </div>
       ) : (
         <>
@@ -45,8 +55,10 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
               <div className="text-right">
                 <p className="text-xs text-ink-muted">Vencimento</p>
                 <p className="text-base font-semibold text-ink" data-vencimento>{b.vencimento ? formatarData(b.vencimento) : "—"}</p>
+                {b.semJuros && <p className="text-xs text-ink-muted" data-sem-juros>{b.semJuros}</p>}
               </div>
             </div>
+            {b.vencido && <p className="text-sm text-ink" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
             <p className="text-xs text-ink-muted">Cobrança {b.numero}</p>
           </header>
 

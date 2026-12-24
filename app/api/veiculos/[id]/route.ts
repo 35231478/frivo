@@ -1,17 +1,19 @@
+import { trilhaDoVeiculo } from "@/lib/veiculos/trilha-server";
 import { veiculoComPlaca } from "@/lib/veiculos/placa-repetida";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { validarDocumentoDataUrl, validarFotos } from "@/lib/anexos-server";
 import { veiculoSchema } from "@/lib/validations";
-import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
+import { multaDoDocumento } from "@/lib/veiculos/despesas";
+import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { impactoVeiculo, lerMotivo } from "@/lib/inativacao-server";
 import { inativarVeiculo, reativarVeiculo, statusHttp } from "@/lib/acoes-massa/regras";
-import { extrasDocumentoSchema, extrasDoDocumento } from "@/lib/veiculos/despesas";
+import { extrasDocumentoSchema, extrasDoDocumento, vencimentoDoSeguro } from "@/lib/veiculos/despesas";
 import { contasDosDocumentos, sincronizarDespesasDoVeiculo } from "@/lib/veiculos/despesas-server";
 import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
@@ -97,7 +99,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   // Despesa do documento (PR 6): o valor e a conta a pagar já gerada (só uma conta que já era deste veículo)
   const extras = extrasDocumentoSchema.parse(comAContaJaGerada((Array.isArray(body?.documentos) ? body.documentos : []) as DocumentoDoVeiculo[], existente.documentos));
+  try {
+    await validarRefsEmpresa("tecnico", extras.map((e) => e.condutorId), empresaId, "Condutor");
+  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const contasDoVeiculo = await contasDosDocumentos(id);
+  const dataDoSeguro = vencimentoDoSeguro(seguroVencimento, ficam.documentos ? existente.documentos : docsValidados);
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
   // Status "Inativo" no formulário = inativar pela MESMA função do botão e da ação em massa: exige
@@ -110,6 +116,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
 
+  const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: session.user!.id }, [id]);
   const veiculo = await prisma.veiculo.update({
     where: { id },
     data: {
@@ -123,7 +130,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       // cadastro da equipe); sem o campo no pedido, a equipe gravada fica como está
       ...(equipeId !== undefined && { equipeId: equipeId || null }),
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
-      seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
+      seguroVencimento: dataDoSeguro ? new Date(dataDoSeguro) : null,
       ...(!ficam.documentos && { documentos: {
         deleteMany: {},
         create: docsValidados.map((d, i) => ({
@@ -132,10 +139,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
           ...extrasDoDocumento(d.tipo, extras[i], new Set(contasDoVeiculo.keys())),
+          ...multaDoDocumento(d.tipo, extras[i]),
         })),
       } }),
     },
   });
+  await trilha.gravar();
   const despesas = await sincronizarDespesasDoVeiculo(id, empresaId, contasDoVeiculo).catch((e) => { console.error("[veiculos] despesas", e); return null; });
 
   if (virandoInativo) {

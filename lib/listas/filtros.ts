@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import { STATUS_A_APROVAR, situacaoDaUrl } from "@/lib/financeiro/aprovacao-pagamento";
 import type { Prisma } from "@prisma/client";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
@@ -424,7 +425,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (Number.isInteger(mes) && mes >= 1 && mes <= 12) {
     const ano = anoBR(agora), [antes, depois] = ANOS_DE_CONTRATO;
     const inicios = Array.from({ length: antes + depois + 1 }, (_, i) => periodoDiaCivil(...diasDoMes(`${ano - antes + i}-${String(mes).padStart(2, "0")}`)!)!);
-    e.push({ OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] });
+    e.push({ OR: [
+      { reajusteDataBase: null, OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] },
+      { OR: inicios.map((reajusteDataBase) => ({ reajusteDataBase })) }, // contrato público: o mês da data-base
+    ] });
   }
   if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
@@ -892,6 +896,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   const porRateio: any[] = condClassificacao(sp);
   if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
+  // Aprovar pagamento: só o que ainda falta pagar tem o que aprovar; sem decisão gravada = aguardando
+  const aprovacao = situacaoDaUrl(sp.aprovacao);
+  if (aprovacao) porRateio.push({ status: { in: [...STATUS_A_APROVAR] }, aprovacao: aprovacao === "AGUARDANDO" ? null : aprovacao });
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);

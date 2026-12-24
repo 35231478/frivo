@@ -78,7 +78,8 @@ describe("regras puras da régua de cobrança", () => {
     expect(lembreteDoVencimento("cr:cr1:EMAIL:-3", "2027-01-10")).toBe(true);
     expect([modeloDaEtapa(-3), modeloDaEtapa(0), modeloDaEtapa(3)]).toEqual(["LEMBRETE_VENCIMENTO", "LEMBRETE_VENCIMENTO", "COBRANCA_ATRASO"]);
     expect(detalheDoLembrete(0, "EMAIL", "a@x.com")).toBe("Lembrete automático D0 (no dia do vencimento) por e-mail para a@x.com");
-    expect(faixaDeVencimentos([-3, 0, 3, 7])).toEqual({ de: -10, ate: 3 });
+    // A folga de 7 dias dos dois lados é o feriado emendado (a etapa espera o dia útil)
+    expect(faixaDeVencimentos([-3, 0, 3, 7])).toEqual({ de: -17, ate: 7 });
   });
 });
 

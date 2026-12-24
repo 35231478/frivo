@@ -30,6 +30,7 @@ export const PADRAO_ENCARGOS = { boletoMultaPercentual: 2, boletoJurosMesPercent
 export const PADRAO_REGUA = { reguaCobrancaAtiva: false, reguaCobrancaMaxEnvios: 4 } as const;
 export const PADRAO_CONTRATO = { contratoAvisoDias: 60 } as const;
 export const PADRAO_FATURAR_MES = { faturarMesCorte: 10, faturarMesAuto: false, faturarMesDia: 5 } as const;
+export const PADRAO_APROVAR_PAGAMENTO = { pagarExigeAprovacao: false } as const;
 
 export const PADRAO_AGENDA = { agendaHoraPadrao: "08:00", agendaFolgaMin: 30, agendaAlmocoInicio: "12:00", agendaAlmocoFim: "13:00" } as const;
 

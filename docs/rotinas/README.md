@@ -47,12 +47,15 @@ o que cada um faz, o que pode dar errado e o que acontece quando dá.
 
 - A Vercel corta a função aos 300 s, sem avisar. Aos 230 s a rodada para de começar trabalho.
 - O que faltou continua numa parte seguinte, que a própria rota chama com o segredo do cron (até 20 por dia).
+- Saem até 2 mensagens ao mesmo tempo por empresa e até 4 empresas juntas (`juntos`). Exceções: o faturamento de contratos trata um contrato de cada vez em cada empresa, e o e-mail de detalhes sai em 2 ao todo, porque segura uma conexão do banco.
+- A empresa grande para no meio e continua dela na parte seguinte: vale para régua, lembretes de orçamento e do pedido, relatórios em espera, faturamento e OS do PMOC. O contrato que a rodada já tratou não volta na mesma rodada.
+- Limite por segundo do provedor de e-mail: a mensagem recusada espera o tempo pedido e sai de novo, até 15 s no total (`lib/email-provedor.ts`).
 - A fila começa pela empresa há mais tempo sem vez. Se uma parte se perder, o dia seguinte começa por quem faltou.
 - Vários itens da mesma empresa com erro contam uma falha por rodada. A rodada completa sem erro limpa a falha anterior.
 - Fora do agendador (botão da tela), a função roda até o fim.
 - A conferência diária dos boletos segue numa rodada só e começa por outra empresa a cada dia.
 - Ficam sem partes: Reconciliar NFS-e (50 notas por rodada, e o sino também consulta), municípios, encerramentos e assinaturas.
-- Laço novo por empresa: `for (const id of await filaDoDia(ids))`. Lista de itens: `enquantoDerTempo(itens)`. Rota: `responderRotina("<id>", fn, req)`.
+- Laço novo por empresa: `for (const id of await filaDoDia(ids))`. Lista de itens: `enquantoDerTempo(itens)`. Mais de um por vez: `juntos(fila, quantos, fn)`. Rota: `responderRotina("<id>", fn, req)`.
 
 ## Inventário
 
@@ -76,6 +79,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com `BOLETO_INTER_CONFIRMAR=1` e a chave do Inter ligada; sem a geral, nenhuma consulta | ok |
 | Conferir boletos (09:13) | ok | ok | ok trava e registro | ok por empresa; prazo de 270 s | ok | só com o banco ligado | ok |
 | Régua de cobrança (09:31, segunda a sábado) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
+| E-mails de cobrança devolvidos (10:41, 14:41 e 18:41, segunda a sábado) | ok | ok (`devolvido_em` marca uma vez) | trava; só consulta, não envia | por empresa; aviso | ok; a chave só de envio fica sem o aviso | inativa | ok |
 | Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
 
 | Aviso de fora | Autenticação | Aviso repetido | Fora de ordem | Fora do ar | Metade gravada | Empresa inativa / módulo |
@@ -84,7 +88,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | WhatsApp (Meta) | ok assinatura HMAC | ok wamid único | ok relógio só avança | ok 500 (reenvio); novo estado e aviso | novo mensagem e conversa juntas | novo inativa; ok módulo |
 | Itaú | ok token por integração (cifrado) | ok conferência | ok conferência | novo estado e aviso; novo 500 em erro inesperado | ok | processa mesmo inativa (pagamento real não se perde) |
 | Inter | só nota (ver abaixo) | ok | ok | só nota | ok | só nota |
-| E-mail (Resend) | Não há aviso de volta: o Frivo só envia | | | | | |
+| E-mail (Resend) | Não há aviso de volta: a rotina de devolvidos pergunta ao Resend | | | | | |
 | Assinatura / plano | Não há webhook de cobrança; `Empresa.plano` não é usado | | | | | |
 
 ## O que muda para quem já usa

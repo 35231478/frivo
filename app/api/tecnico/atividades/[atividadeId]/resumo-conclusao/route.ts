@@ -49,7 +49,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   try {
     const r = await gerarResumoConclusao({ dados });
     await registrarUso({ ctx: uso, pergunta, resultado: r, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ texto: r.resposta }, { headers: SEM_CACHE });
+    return NextResponse.json({ texto: r.resposta || null }, { headers: SEM_CACHE });
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[resumo-conclusao-ia] erro inesperado:", e);

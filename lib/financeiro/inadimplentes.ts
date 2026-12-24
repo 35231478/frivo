@@ -34,6 +34,8 @@ export function ehFaixaAtraso(v: unknown): v is FaixaAtraso {
 
 /** A conta como o servidor lê (só da empresa) */
 export interface ContaInadimplencia {
+  /** O link do boleto em aberto, para a mensagem ao cliente */
+  linkBoleto?: string | null;
   id: string;
   numero: string;
   descricao: string;
@@ -48,6 +50,8 @@ export interface ContaInadimplencia {
   clienteEmail?: string | null;
   /** C4: a última cobrança registrada (lembrete, WhatsApp, e-mail) e a data em que o cliente disse que paga */
   ultimaCobrancaEm?: Date | string | null;
+  /** O último e-mail desta conta voltou (lib/email-devolvido) */
+  emailDevolvido?: boolean;
   previsaoRecebimento?: Date | string | null;
   /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
   boletoStatus?: string | null;
@@ -55,12 +59,15 @@ export interface ContaInadimplencia {
   faturada?: boolean;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
+  semJuros?: string | null;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
 export interface Andamento { tipo: "COBRADA" | "PROMESSA"; /** AAAA-MM-DD */ em: string; texto: string }
 
 export interface ParcelaVencida {
+  /** O link do boleto em aberto, para a mensagem ao cliente */
+  linkBoleto?: string | null;
   id: string;
   numero: string;
   descricao: string;
@@ -71,12 +78,16 @@ export interface ParcelaVencida {
   saldo: number;
   /** O saldo inteiro da conta, quando `saldo` é só a parte da pílula (a cobrança ao cliente é sempre pelo inteiro) */
   saldoConta?: number;
+  /** O último e-mail desta conta voltou: o cliente não recebeu a cobrança */
+  emailDevolvido?: boolean;
   /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
   valor?: number;
   valorRecebido?: number;
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
+  /** "sem juros até hoje": o boleto venceu em fim de semana ou feriado e ainda pode ser pago sem multa (./dia-util-cobranca) */
+  semJuros?: string | null;
   /** A fatura venceu e a NFS-e dela ainda não saiu */
   semNota?: boolean;
 }
@@ -125,9 +136,11 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
+      ...(c.linkBoleto && { linkBoleto: c.linkBoleto }),
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
+      ...(c.emailDevolvido && { emailDevolvido: true }),
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && { semNota: true }),
+      boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && { semNota: true }), ...(c.semJuros && { semJuros: c.semJuros }),
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);
@@ -359,11 +372,11 @@ export function filtrarResolvidas(lista: ContaResolvida[], busca: string): Conta
 
 /**
  * O lembrete do cliente (Enviar lembrete): uma mensagem só com as vencidas escolhidas, formal como a cobrança da
- * conta (lib/financeiro/mensagem-cobranca.ts): o que está em aberto, o total, como pagar sem boleto (a chave PIX da
- * empresa) e quem cobra.
+ * conta (lib/financeiro/mensagem-cobranca.ts): o que está em aberto, o total, como pagar (o link do boleto de cada
+ * conta; sem boleto, a chave PIX da empresa) e quem cobra.
  */
 export function mensagemLembreteCliente(d: {
-  parcelas: Pick<ParcelaVencida, "numero" | "descricao" | "vencimento" | "saldo">[];
+  parcelas: Pick<ParcelaVencida, "numero" | "descricao" | "vencimento" | "saldo" | "linkBoleto">[];
   formatar: (v: number) => string; pix?: string | null; empresa?: string | null;
 }): string {
   const total = d.parcelas.reduce((s, p) => s + cent(p.saldo), 0) / 100;
@@ -373,11 +386,12 @@ export function mensagemLembreteCliente(d: {
     "",
     um ? "Consta em aberto a cobrança abaixo, já vencida:" : `Constam em aberto as ${d.parcelas.length} cobranças abaixo, já vencidas:`,
     "",
-    ...d.parcelas.map((p) => `- ${p.descricao.trim()} (${p.numero}): ${d.formatar(p.saldo)}, venceu em ${diaBR(p.vencimento)}`),
+    ...d.parcelas.map((p) => `- ${p.descricao.trim()} (${p.numero}): ${d.formatar(p.saldo)}, venceu em ${diaBR(p.vencimento)}${p.linkBoleto ? `\n  Boleto: ${p.linkBoleto}` : ""}`),
   ];
   if (!um) linhas.push("", `Total em aberto: ${d.formatar(total)}`);
   const pix = d.pix?.trim();
-  if (pix) linhas.push("", `Chave PIX: ${pix}`);
+  // Com boleto em aberto, um Pix na chave da empresa não daria baixa nele: a chave só quando alguma conta não tem boleto
+  if (pix && d.parcelas.some((p) => !p.linkBoleto)) linhas.push("", `Chave PIX${d.parcelas.some((p) => p.linkBoleto) ? " (contas sem boleto)" : ""}: ${pix}`);
   linhas.push("", "Se o pagamento já foi feito, desconsidere esta mensagem.");
   const empresa = d.empresa?.trim();
   if (empresa) linhas.push("", empresa);
@@ -386,7 +400,7 @@ export function mensagemLembreteCliente(d: {
 
 /** O histórico de cobranças do cliente: o que entra (o resto do histórico da conta fica no detalhe dela) */
 export const TIPOS_HISTORICO_COBRANCA = [
-  "COBRANCA_ENVIADA", "BOLETO_EMITIDO", "RECEBIDA", "RECEBIMENTO_PARCIAL", "RENEGOCIADA", "PERDA", "PERDA_REVERTIDA", "ESTORNADA",
+  "COBRANCA_ENVIADA", "COBRANCA_DEVOLVIDA", "BOLETO_EMITIDO", "RECEBIDA", "RECEBIMENTO_PARCIAL", "RENEGOCIADA", "PERDA", "PERDA_REVERTIDA", "ESTORNADA",
 ] as const;
 
 export interface EventoCobranca { id: string; em: string; tipo: string; rotulo: string; contaId: string; numero: string; detalhe: string | null; quem: string }

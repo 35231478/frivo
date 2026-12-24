@@ -1,14 +1,18 @@
 import { prisma } from "@/lib/prisma";
-import { enviarLembreteContasVencidas } from "@/lib/email";
+import { enviarLembreteContasVencidas, linkDoBoletoEmAberto } from "@/lib/email";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
+import { MSG_JA_PAGA, semAsPagasNoBanco } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ROTULO_EVENTO_CR } from "@/lib/financeiro/conta-receber-gestao";
-import { inicioHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, inicioHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
 import type { Prisma } from "@prisma/client";
 import { lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
+import { lembretesNaoEnviados, TIPO_NAO_ENVIADO } from "@/lib/financeiro/lembrete-nao-enviado-server";
 import type { ParamsUrl } from "@/lib/listagem";
 import { baseDaAnalise, marcadosDaAnalise, pilulasDasContas } from "@/lib/financeiro/analise-base-server";
 import type { Base } from "@/lib/relatorios/fontes";
@@ -20,7 +24,7 @@ import {
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { contaDeFatura } from "@/lib/financeiro-status";
 
-type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento">;
+type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento" | "cobrancaLembrete">;
 
 /** O WhatsApp e o e-mail de cobrança do cliente: a mesma regra das mensagens do Contas a receber */
 const SELECT_CONTATO = { nome: true, nomeFantasia: true, email: true, telefone: true, celular: true, whatsappFaturamento: true, emailsFaturamento: true } as const;
@@ -37,17 +41,29 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
   return analisarInadimplentes(await lerVencidas(empresaId, agora, db), agora);
 }
 
+/** As contas cujo último e-mail voltou (o envio seguinte, que não voltou, tira o aviso) */
+async function contasComEmailDevolvido(empresaId: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const ultimos = await prisma.emailLog.findMany({
+    where: { empresaId, referenciaTipo: "ContaReceber", referenciaId: { in: ids } }, orderBy: { enviadoEm: "desc" }, distinct: ["referenciaId"],
+    select: { referenciaId: true, devolvidoEm: true },
+  });
+  return new Set(ultimos.flatMap((e) => (e.devolvidoEm ? [e.referenciaId!] : [])));
+}
+
 async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.ContaReceberWhereInput = {}): Promise<ContaInadimplencia[]> {
   const contas = await db.contaReceber.findMany({
     where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
-      previsaoRecebimento: true, boletoStatus: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
+      previsaoRecebimento: true, boletoStatus: true, formaPagamento: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
       cliente: { select: SELECT_CONTATO },
       // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
       ...SELECT_SERIE_RECEBER,
+      boletoId: true, boletoPdfUrl: true, boletoUrl: true,
     },
   });
+  const devolvidas = await contasComEmailDevolvido(empresaId, contas.map((c) => c.id));
   const ultimas = contas.length
     ? await db.contaReceberEvento.groupBy({
       // Caçada da cobrança K-7: só a cobrança feita por alguém (usuarioId) põe a parcela "Em andamento". O lembrete
@@ -56,12 +72,16 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
       _max: { criadoEm: true },
     })
     : [];
+  const feriados = await feriadosDaEmpresa(prisma, empresaId), hoje = chaveDiaBR(agora);
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
   return contas.map((c) => ({
+    linkBoleto: linkDoBoletoEmAberto(c) || null,
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
+    ...(devolvidas.has(c.id) && { emailDevolvido: true }),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, faturada: contaDeFatura(c),
+    semJuros: c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), hoje, cobradaPorBoleto(c), feriados) : null,
   }));
 }
 
@@ -132,20 +152,24 @@ export async function relatorioInadimplentes(empresaId: string, sp: ParamsUrl, a
   return { analise: analisarInadimplentes(comParte(vencidas), agora), resolvidas: analisarResolvidas(comParte(daAba), agora), periodo: periodoTela(periodo), base, filtros };
 }
 
-/** O histórico de cobranças do cliente (só da empresa): os eventos de cobrança das contas dele, o mais novo primeiro */
+/** O histórico de cobranças do cliente (só da empresa): os eventos de cobrança das contas dele e os lembretes que não saíram, o mais novo primeiro */
 export async function historicoCobrancaCliente(empresaId: string, clienteId: string, limite = 100, db: Db = prisma): Promise<EventoCobranca[]> {
-  const eventos = await db.contaReceberEvento.findMany({
+  const [eventos, naoEnviados] = await Promise.all([db.contaReceberEvento.findMany({
     where: { empresaId, tipo: { in: [...TIPOS_HISTORICO_COBRANCA] }, contaReceber: { empresaId, clienteId } },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
     select: {
       id: true, tipo: true, detalhe: true, criadoEm: true, contaReceberId: true,
       contaReceber: { select: { numero: true } }, usuario: { select: { nome: true } },
     },
-  });
-  return eventos.map((e) => ({
+  }), lembretesNaoEnviados(empresaId, { clienteId }, limite, db)]);
+  const lista: EventoCobranca[] = eventos.map((e) => ({
     id: e.id, em: e.criadoEm.toISOString(), tipo: e.tipo, rotulo: ROTULO_EVENTO_CR[e.tipo] ?? e.tipo,
     contaId: e.contaReceberId, numero: e.contaReceber.numero, detalhe: e.detalhe, quem: e.usuario?.nome ?? "Frivo",
   }));
+  for (const l of naoEnviados) lista.push({
+    id: l.id, em: l.em.toISOString(), tipo: TIPO_NAO_ENVIADO, rotulo: ROTULO_EVENTO_CR[TIPO_NAO_ENVIADO], contaId: l.contaId, numero: l.numero, detalhe: l.detalhe, quem: "Frivo",
+  });
+  return lista.sort((a, b) => b.em.localeCompare(a.em)).slice(0, limite);
 }
 
 export type CanalLembrete = "whatsapp" | "email";
@@ -159,13 +183,16 @@ export type CanalLembrete = "whatsapp" | "email";
 export async function registrarLembreteCliente(p: {
   empresaId: string; clienteId: string; contas: string[]; canal: CanalLembrete; usuarioId: string; enviar?: boolean;
 }, db: typeof prisma = prisma): Promise<{ registradas: number; para?: string; erro?: string }> {
-  const abertas = await db.contaReceber.findMany({
+  let abertas = await db.contaReceber.findMany({
     where: { id: { in: p.contas }, empresaId: p.empresaId, clienteId: p.clienteId, excluidaEm: null, OR: [{ status: { in: ["A_RECEBER", "ATRASADO"] } }, condStatusVisualReceber("VENCIDO") as object] },
     select: { id: true },
   });
   if (!abertas.length) return { registradas: 0 };
   let para: string | undefined;
   if (p.enviar && p.canal === "email") {
+    const emAberto = new Set(await semAsPagasNoBanco(p.empresaId, abertas.map((c) => c.id)));
+    abertas = abertas.filter((c) => emAberto.has(c.id));
+    if (!abertas.length) return { registradas: 0, erro: MSG_JA_PAGA };
     const r = await enviarLembreteContasVencidas(p.empresaId, p.clienteId, abertas.map((c) => c.id));
     if (!r.ok) return { registradas: 0, erro: r.erro ?? "O e-mail não saiu. Tente de novo." };
     para = [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ");

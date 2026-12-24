@@ -7,6 +7,9 @@ import { anexo, exigirExportacao, XLSX, type Ctx } from "@/lib/importacao/rotas"
 import { chaveDiaBR } from "@/lib/fuso";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
+/** O arquivo do ano inteiro de uma empresa grande passa dos segundos do padrão da hospedagem */
+export const maxDuration = 60;
+
 /**
  * Baixar a planilha do cadastro (.xlsx): TODOS os registros da empresa da sessão, nas MESMAS colunas
  * do modelo de importação — com o id_sistema (e o código, em produtos/serviços) para o reupload

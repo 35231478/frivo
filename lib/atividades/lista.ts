@@ -101,7 +101,12 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     ands.push({ OR: [{ tipoOsId }, { tipoOsId: null, ordemServico: { tipoOsId } }] });
   }
   const situacao = um(sp.situacao);
-  if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
+  // Cancelar a OS não mexe na situação gravada da visita (o Reabrir devolve): aqui ela conta como cancelada
+  if (situacao === "CANCELADA") ands.push({ OR: [{ status: "CANCELADA" }, { ordemServico: { status: "CANCELADA" } }] });
+  else if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) {
+    w.status = situacao as SituacaoAtividadeLista;
+    ands.push({ ordemServico: { status: { not: "CANCELADA" } } });
+  }
 
   if (um(sp.atrasadas) === "1") {
     ands.push(condAtividadeAtrasada(agora));
@@ -183,7 +188,7 @@ export interface AtividadeDoBanco {
   tecnico: { nome: string; avatar?: string | null } | null;
   tipoOs: { nome: string } | null;
   ordemServico: {
-    id: string; numero: string; chamadoNumero: string | null; descricao?: string | null;
+    id: string; numero: string; status: string; chamadoNumero: string | null; descricao?: string | null;
     cliente: { nome: string; nomeFantasia: string | null };
     unidade: { nome: string; logradouro?: string | null; numero?: string | null; cidade?: string | null; estado?: string | null } | null;
     projetoVinculo?: { projeto: { id: string; numero: string; titulo: string }; etapa: { nome: string } | null } | null;
@@ -224,7 +229,8 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     cliente: a.ordemServico.cliente.nomeFantasia || a.ordemServico.cliente.nome,
     localizacao: u?.nome ?? null, endereco: endereco || null,
     titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
-    situacao: a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
+    // Como nas Atividades do dia: a visita da OS cancelada aparece como Cancelada
+    situacao: a.ordemServico.status === "CANCELADA" ? "CANCELADA" : a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
     arquivada: !!a.arquivadaEm,
     ...(a.ordemServico.projetoVinculo && { obra: obraDaVisita(a.ordemServico.projetoVinculo) }),
     ...(a.tecnicoId !== undefined && { colaboradorId: a.tecnicoId }),

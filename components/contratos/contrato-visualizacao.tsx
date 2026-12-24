@@ -3,7 +3,7 @@ import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { vencimentoParaEditar } from "@/lib/contratos/vencimentos-tela";
 import type { ReactNode } from "react";
-import {
+import { Landmark,
   BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ClipboardList, FileSignature, FileText, HardHat,
   MapPin, Paperclip, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp,
 } from "lucide-react";
@@ -79,7 +79,7 @@ export interface ContratoParaVer {
   formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
-  reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
+  reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null; reajusteDataBase?: Date | string | null;
   reajusteAdiadoAte: Data | null; reajusteExigeAceite?: boolean; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
   /** D5: a multa de rescisão (opcionais: dados antigos não têm) */
   multaRescisaoTipo?: string | null; multaRescisao?: number | null;
@@ -150,6 +150,8 @@ export interface ContratoVisualizacaoProps {
   duplicarHref: string | null;
   /** Contrato com órgão público ou Sistema S: quanto o valor subiu por aditivo. null/ausente = particular */
   acrescimos?: Acrescimos | null;
+  /** Contrato com órgão público ou Sistema S: o número e o processo no órgão, o fiscal e o gestor. null/ausente = particular */
+  orgao?: { numero: string | null; processo: string | null; valorGlobal: number | null; limite: number | null; fiscal: string | null; gestor: string | null; dataBase: string | null; diasDoAteste: number | null } | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
   reajusteDesfazivel?: { id: string; ano: number | null } | null;
 }
@@ -201,6 +203,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />
           <Recorrencia {...p} />
+          {p.orgao && <DadosNoOrgao contratoId={c.id} orgao={p.orgao} podeEditar={p.podeEditar} />}
           {p.execucao && <ExecucaoDoContrato e={p.execucao} />}
           {/* Como no Conta Azul: o que se vende vem logo depois da recorrência; reajuste e multa, embaixo */}
           <ItensDaVisualizacao c={c} />
@@ -260,7 +263,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           <span className="hidden sm:block"><SairDaTela rotulo="Voltar" /></span>
           <div className="ml-auto flex items-center justify-end gap-2">
             <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
-              podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} fimParaRenovar={p.renovacao?.fimAtual ?? null}
+              podeEditar={p.podeEditar} ligarPublicoHref={p.orgao ? null : hrefLigarPublico(c.id)} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} fimParaRenovar={p.renovacao?.fimAtual ?? null}
               relatorio={{ meses: mesesDoContrato({ inicio: chaveDiaCivil(c.dataInicio), fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null }, chaveDiaCivil(hojeDiaCivil())), locais: p.locais.map(({ id, nome }) => ({ id, nome })) }} />
             {p.podeEditar && (
               <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} repeticao={c} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
@@ -308,6 +311,32 @@ function InformacoesDaVenda({ contrato: c, licitacao, veClientes, diasAviso, pod
   );
 }
 
+/** O Editar do contrato (não de uma cobrança só), com o bloco Contrato público aberto e ligado */
+const hrefLigarPublico = (id: string) => `/contratos/${id}/editar?aplicar=TODAS&publico=1`;
+
+/** O que o contrato é no órgão. Só no contrato público; o que não foi preenchido não aparece */
+function DadosNoOrgao({ contratoId, orgao: o, podeEditar }: { contratoId: string; orgao: NonNullable<ContratoVisualizacaoProps["orgao"]>; podeEditar: boolean }) {
+  const href = hrefLigarPublico(contratoId);
+  if (!o.numero && !o.processo && !o.fiscal && !o.gestor && o.valorGlobal == null && o.limite == null && !o.dataBase && o.diasDoAteste == null) {
+    return (
+      <FormSection title="Contrato público" icon={<Landmark className="w-3.5 h-3.5" />}>
+        <p className="text-sm text-ink-muted" data-orgao-vazio>
+          Sem número, processo, fiscal e gestor do órgão.{" "}
+          {podeEditar && <Link href={href} className="font-medium text-acento hover:underline" data-preencher-publico>Preencher</Link>}
+        </p>
+      </FormSection>
+    );
+  }
+  return (
+    <Secao id="orgao" titulo="Contrato público" icone={<Landmark className="w-3.5 h-3.5" />} colunas={4} linhas={[
+      ["Nº do contrato no órgão", o.numero], ["Processo", o.processo],
+      ["Limite de acréscimo", o.limite != null ? `${o.limite.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : null],
+      ["Fiscal do contrato", o.fiscal], ["Gestor do contrato", o.gestor],
+      ["Data-base do reajuste", o.dataBase ? formatarData(o.dataBase) : null], ["Prazo de pagamento", o.diasDoAteste != null ? `${o.diasDoAteste} dias depois do ateste` : null],
+    ]} />
+  );
+}
+
 /** "1 mês", "3 meses", "1 ano": de quanto em quanto tempo a venda se repete */
 function textoRepetir(repeticao: Repeticao): string {
   const passo = passoCobranca(repeticao);
@@ -341,7 +370,7 @@ function ReajusteEMulta({ contrato: c, podeEditar }: ContratoVisualizacaoProps) 
             <Linhas colunas={4} linhas={[
               ["Índice", c.reajusteIndice ? LABELS_INDICE_REAJUSTE[c.reajusteIndice] ?? c.reajusteIndice : null],
               ["Percentual ao ano", c.reajusteIndice === "PERCENTUAL_FIXO" && c.reajustePercentual != null ? `${c.reajustePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%` : null],
-              ["Mês de aniversário", c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
+              ["Mês de aniversário", c.reajusteDataBase ? "O mês da data-base" : c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
               ...(c.reajusteExigeAceite ? [["Pede o aceite do cliente", "Sim"] as [string, string]] : []),
               ["Avisar antes do aniversário", c.reajusteNotificar ? `Sim${c.reajusteNotificarDias != null ? `, ${c.reajusteNotificarDias} dias antes` : ""}` : "Não"],
               ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
