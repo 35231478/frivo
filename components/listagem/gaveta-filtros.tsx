@@ -105,7 +105,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
   const [nome, setNome] = useState<string | null>(null);
   const { favoritos, salvos, abrirCom, alternar, salvar, removerSalvo, alternarAbrirCom } = useFiltrosFavoritos(tela);
 
-  const ativo = (f: FiltroDef) => f.params.some((k) => valor(k) !== "");
+  const ativo = (f: FiltroDef) => f.params.some((k) => valor(k) !== "") && f.etiqueta?.() !== null;
   const ativos = filtros.filter(ativo).length;
   const params = [...new Set([...filtros.flatMap((f) => f.params), ...paramsExtras])];
   const ligados = Object.fromEntries(params.map((k) => [k, valor(k)]).filter(([, v]) => v !== ""));

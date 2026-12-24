@@ -28,7 +28,7 @@ export async function carregarAtividadesDoDia(empresaId: string, sp: ParamsUrl, 
         select: { id: true },
       }).then((l) => new Set(l.map((a) => a.id)))
       : null,
-    opcoesDosFiltros(empresaId),
+    opcoesDosFiltros(empresaId, sp),
   ]);
   const filtradas = achadas ? roteiro.filter((a) => achadas.has(a.id)) : roteiro;
 

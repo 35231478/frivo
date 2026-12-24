@@ -14,6 +14,7 @@ import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { temModulo } from "@/lib/modulos/servidor";
 import { SELECT_OBRA_DA_OS } from "@/lib/projetos/obra-da-visita";
+import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const SELECT_ATIVIDADE_LISTA = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, arquivadaEm: true, tecnicoId: true,
@@ -41,19 +42,19 @@ async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem:
 export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[]; tiposOs: { value: string; label: string }[]; /** As obras ativas; vazio com o módulo Obras desligado */ projetos: { value: string; label: string }[] }
 
 /** O que os filtros da gaveta oferecem (Atividades e Atividades do dia) */
-export async function opcoesDosFiltros(empresaId: string): Promise<OpcoesAtividades> {
+export async function opcoesDosFiltros(empresaId: string, sp: ParamsUrl): Promise<OpcoesAtividades> {
   const [clientes, colaboradores, tiposOs, projetos] = await Promise.all([
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    prisma.cliente.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.clienteId) }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // Lote 9: o filtro "Colaborador" é por quem executa (o técnico); antes listava os usuários do sistema e não achava nada
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    temModulo(empresaId, "projetos").then((tem) => (tem ? prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } }) : [])),
+    prisma.tecnico.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.tecnicoId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.tipoOsId) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    temModulo(empresaId, "projetos").then((tem) => (tem ? prisma.projeto.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.projetoId) }, select: { id: true, numero: true, titulo: true, ativo: true }, orderBy: { criadoEm: "desc" } }) : [])),
   ]);
   return {
     clientes: opcoesDeClientes(clientes),
-    colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
-    tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
-    projetos: projetos.map((p) => ({ value: p.id, label: `${p.numero} ${p.titulo}` })),
+    colaboradores: colaboradores.map((u) => opcaoDoFiltro(u.id, u.nome, u.ativo)),
+    tiposOs: tiposOs.map((t) => opcaoDoFiltro(t.id, t.nome, t.ativo)),
+    projetos: projetos.map((p) => opcaoDoFiltro(p.id, `${p.numero} ${p.titulo}`, p.ativo)),
   };
 }
 
@@ -68,7 +69,7 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
   const [total, paginaPedida, opcoes] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     daPagina(pedida),
-    opcoesDosFiltros(empresaId),
+    opcoesDosFiltros(empresaId, sp),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   const atividades = pagina === pedida ? paginaPedida : await daPagina(pagina);
