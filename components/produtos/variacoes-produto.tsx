@@ -12,7 +12,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
-import { SKU_MAX } from "@/lib/produtos/codigo";
+import { codigoDoProduto, SKU_MAX } from "@/lib/produtos/codigo";
 import { cn, formatarMoeda } from "@/lib/utils";
 import {
   chaveDaCombinacao, combinacoes, conferirAtributos, MAX_ATRIBUTOS, nomeDaVariacao,
@@ -205,7 +205,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
               <div key={chave} className="px-3 py-2 grid grid-cols-2 md:flex gap-2 md:items-center" data-combinacao={chave}>
                 <div className="col-span-2 min-w-0 md:flex-1">
                   <p className="text-sm text-ink break-words">{nome}</p>
-                  <p className="text-xs text-ink-muted">{v ? `SKU ${v.codigo ?? "—"} · saldo ${v.saldo.toLocaleString("pt-BR")}${v.ativo ? "" : " · volta a ficar ativa"}` : "Nova"}</p>
+                  <p className="text-xs text-ink-muted">{v ? [`SKU ${codigoDoProduto(v) ?? "—"}`, `saldo ${v.saldo.toLocaleString("pt-BR")}`, !v.ativo && "volta a ficar ativa"].filter(Boolean).join(" · ") : "Nova"}</p>
                 </div>
                 {campo("Código (SKU)", "md:w-32", <Input value={l.sku} maxLength={SKU_MAX} placeholder="Gerado" disabled={somenteLeitura}
                   aria-label={`Código de ${nome}`} onChange={(e) => mudarLinha(chave, { sku: e.target.value })} data-sku-variacao={chave} />)}

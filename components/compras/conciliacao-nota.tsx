@@ -24,7 +24,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 export interface FiscalProduto { ncm: string | null; cest: string | null; gtin: string | null; origemMercadoria: string | null; unidadeTributavel: string | null }
 export interface ProdutoConciliacao {
   /** Código do produto (a busca também acha por ele) */
-  codigo?: number | null;
+  codigo?: string | number | null;
   id: string; nome: string; unidade: string; saldo?: number;
   /** preço de venda atual, margem alvo e custo médio (por unidade do produto) */
   preco: number | null; margemVenda: number | null; custo: number | null;

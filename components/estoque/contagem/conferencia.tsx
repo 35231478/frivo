@@ -1,5 +1,6 @@
 "use client";
 
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Linha {
-  id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
+  id: string; nome: string; codigo: CodigoVisto; unidade: string; quantidade: number | null; saldoSistema: number | null;
   diferenca: number | null; valor: number | null; situacao: "PENDENTE" | "RECONTAR" | "APROVADO"; incluido: boolean; recontagens: number;
   aprovadoEm: string | null; aprovadoPor?: string | null;
   /** Almoxarifado com o estoque do veículo ligado: empresa − veículos = o que se espera achar */

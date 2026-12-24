@@ -45,7 +45,7 @@ export async function produtosDoInventario(ator: AtorContagem, e: EscopoInventar
   const esc = await conferirEscopo(ator.empresaId, e);
   const produtos = await prisma.produto.findMany({
     where: { empresaId: ator.empresaId, ativo: true, controlaEstoque: true, ...(esc.categoriaProdutoId && { categoriaProdutoId: esc.categoriaProdutoId }) },
-    orderBy: { nome: "asc" }, select: { id: true, codigo: true, nome: true, unidade: true },
+    orderBy: { nome: "asc" }, select: { id: true, codigo: true, sku: true, nome: true, unidade: true },
   });
   return { produtos, placa: esc.placa, nome: esc.nome };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 /**
  * NOVA MOVIMENTAÇÃO em tela cheia, no padrão do Conta Azul: primeiro os Dados (tipo, data e hora, local e motivo), depois
  * os Produtos, um ou mais. Salvar volta para a tela de onde a pessoa veio, com o aviso. EDITAR usa os mesmos campos numa
@@ -41,7 +42,7 @@ interface Saldos { unidade: string; controlaEstoque: boolean; locais: SaldoNoLoc
 
 export interface EdicaoTela {
   id: string; tipo: TipoManual; dia: string; hora: string; localId: string; paraLocalId: string | null; observacao: string; quantidade: number; custo: number | null;
-  produto: { id: string; nome: string; codigo: number | null; unidade: string };
+  produto: { id: string; nome: string; codigo: CodigoVisto; unidade: string };
 }
 
 const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";

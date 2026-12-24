@@ -45,6 +45,10 @@ describe("a fila do celular", () => {
     expect(itemDoCodigo(ITENS, " 7891234567895 ")?.produtoId).toBe("p3");
     expect(itemDoCodigo(ITENS, "12")?.produtoId).toBe("p1");
     expect(itemDoCodigo(ITENS, "999")).toBeNull();
+    // O SKU do cadastro: inteiro no leitor, um pedaço na busca, sem diferença de maiúsculas
+    const comSku = [{ ...ITENS[0], produtoId: "sku", codigo: "CAP-35" }, ...ITENS];
+    expect(itemDoCodigo(comSku, "cap-35")?.produtoId).toBe("sku");
+    expect(filtrarItens(comSku, "ap-3").map((i) => i.produtoId)).toEqual(["sku"]);
   });
 
   it("a quantidade digitada: vírgula, milhar, até 3 casas, nunca negativa", () => {

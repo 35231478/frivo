@@ -1,3 +1,4 @@
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -26,6 +27,6 @@ export async function GET(req: NextRequest) {
     ] } satisfies Prisma.ProdutoWhereInput),
     select: SELECT_PRODUTO_DA_NOTA, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
-  const ranqueados = ranquearSugestoes(achados.map((p) => ({ ...p, rotulo: p.nome, detalhe: p.codigo == null ? null : String(p.codigo) })), q, 8);
+  const ranqueados = ranquearSugestoes(achados.map((p) => ({ ...p, rotulo: p.nome, detalhe: codigoDoProduto(p) == null ? null : String(codigoDoProduto(p)) })), q, 8);
   return NextResponse.json({ produtos: await paraConciliacao(empresaId, ranqueados) });
 }
