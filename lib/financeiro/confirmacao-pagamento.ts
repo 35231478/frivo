@@ -24,6 +24,7 @@ const NASCEU_NA_PLANILHA: Prisma.ContaReceberWhereInput = { eventos: { some: { t
 /** Tira as que vieram da planilha; a parcela segue a conta que foi parcelada */
 export async function semImportadas(ids: string[]): Promise<string[]> {
   if (!ids.length) return [];
+  // sem-empresa: as contas vêm da baixa, que já conferiu a empresa
   const importadas = await prisma.contaReceber.findMany({ where: { id: { in: ids }, OR: [NASCEU_NA_PLANILHA, { lancamento: NASCEU_NA_PLANILHA }] }, select: { id: true } });
   const fora = new Set(importadas.map((c) => c.id));
   return ids.filter((id) => !fora.has(id));
@@ -33,6 +34,7 @@ export async function semImportadas(ids: string[]): Promise<string[]> {
 export async function confirmarQuitadas(ids: string[]): Promise<void> {
   if (!ids.length) return;
   try {
+    // sem-empresa: as contas vêm da baixa, que já conferiu a empresa
     const contas = await prisma.contaReceber.findMany({
       where: { id: { in: await semImportadas([...new Set(ids)]) }, status: "RECEBIDO", clienteId: { not: null } },
       orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, clienteId: true, dataRecebimento: true },

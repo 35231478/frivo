@@ -118,6 +118,7 @@ export async function destinoDoLocal(unidadeId: string, clienteId: string, empre
 
 /** De que local é o plano, para escolher quem recebe: o do plano; com equipamento de outro local, é do cliente inteiro */
 export async function alvoDoPlano(pmoc: { id: string; unidadeId: string }): Promise<AlvoDoAviso> {
+  // sem-empresa: o plano vem de quem chama, lido com a empresa
   const deOutro = await prisma.pmocEquipamento.count({ where: { pmocId: pmoc.id, equipamento: { unidadeId: { not: pmoc.unidadeId } } } });
   return deOutro ? "CLIENTE" : { unidadeId: pmoc.unidadeId };
 }

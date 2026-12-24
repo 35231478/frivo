@@ -65,11 +65,11 @@ async function emParalelo<T, R>(lista: readonly T[], ler: (item: T) => Promise<R
  * Contratos em que a rotina do faturamento automático já encerrou a competência (a fatura dela foi cancelada ou apagada,
  * ou o mês saiu da fila): ela não refaz o mês, então a mensalidade que ficou sem cobrança é faturada à mão.
  */
-async function encerradosPelaRotina(contratoIds: string[], ano: number, mes: number): Promise<Set<string>> {
+async function encerradosPelaRotina(empresaId: string, contratoIds: string[], ano: number, mes: number): Promise<Set<string>> {
   if (!contratoIds.length) return new Set();
   const feitas = await prisma.faturamentoContratoExecucao.findMany({
     where: {
-      contratoId: { in: contratoIds }, refAno: ano, refMes: mes,
+      empresaId, contratoId: { in: contratoIds }, refAno: ano, refMes: mes,
       OR: [{ situacao: { in: ["CONCLUIDA", "CANCELADA"] } }, { medicao: { is: { status: "CANCELADA" } } }],
     },
     select: { contratoId: true },
@@ -126,7 +126,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, rotinaEncerrou, osCobradas] = await Promise.all([
     valoresPrevistos(idsDevidos, ano, mes), valoresVigentes(prisma, devidos), contratosJaCobrados(prisma, idsDevidos, ano, mes), itensDosContratos(idsDevidos),
     orcamentosComFatura(orcamentos.map((o) => o.id)),
-    encerradosPelaRotina(devidos.filter((c) => c.faturamentoAutomatico).map((c) => c.id), ano, mes),
+    encerradosPelaRotina(empresaId, devidos.filter((c) => c.faturamentoAutomatico).map((c) => c.id), ano, mes),
     ids.length ? Promise.all([
       prisma.medicaoItem.findMany({ where: { ordemServicoId: { in: ids }, medicao: VIVA }, select: { ordemServicoId: true } }),
       prisma.relatorioOs.findMany({ where: { ordemServicoId: { in: ids }, escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } }, select: { ordemServicoId: true } }),

@@ -24,10 +24,12 @@ export interface ContatosDoAssunto {
 
 export async function contatosDoAssunto(clienteId: string, tipo: TipoComunicacao, alvo: AlvoDoAviso): Promise<ContatosDoAssunto> {
   const [prefs, principais] = await Promise.all([
+    // sem-empresa: o cliente vem de quem chama, lido com a empresa
     prisma.comunicacaoPreferencia.findMany({
       where: { clienteId, tipo, contato: { ativo: true } }, orderBy: [{ contato: { principal: "desc" } }, { criadoEm: "asc" }],
       select: { canal: true, contato: { select: SELECT } },
     }),
+    // sem-empresa: o cliente vem de quem chama, lido com a empresa
     prisma.contatoCliente.findMany({ where: { clienteId, ativo: true, principal: true }, orderBy: { criadoEm: "asc" }, select: SELECT }),
   ]);
   const marcados = prefs.filter((p) => recebe(p.contato, tipo, alvo));
