@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
+  Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
   ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -46,6 +46,7 @@ import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
+import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-acompanhamento";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
@@ -53,6 +54,7 @@ import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosP
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -77,13 +79,14 @@ export interface PmocDados {
   contrato?: { id: string; numero: string; status?: string } | null;
 }
 
-type Aba = "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
+type Aba = "acompanhamento" | "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
 const ABAS = [
+  ["acompanhamento", "Acompanhamento", Activity],
   ["identificacao", "Identificação", ClipboardList], ["equipamentos", "Equipamentos AVAC", Thermometer], ["ambientes", "Ambientes", DoorOpen],
   ["cronograma", "Cronograma", CalendarRange], ["ocorrencias", "Ocorrências", AlertOctagon], ["historico", "Histórico", History],
 ] as const;
 // As abas que só existem com o plano salvo
-const SO_SALVO: Aba[] = ["equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"];
+const SO_SALVO: Aba[] = ["acompanhamento", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"];
 /** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
 const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao", "executorPadrao", "contratoId"]);
 const RT_MANUAL = "Digitar manualmente";
@@ -140,7 +143,15 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const textoPadrao = config?.textoPadrao || DESCRICAO_PADRAO_PMOC;
   const [pmoc, setPmoc] = useState<PmocDados | undefined>(inicial);
   const somenteLeitura = novo ? !pode("pmoc", "criar") : !pode("pmoc", "editar") || !pmoc!.ativo;
-  const [aba, setAba] = useState<Aba>(!novo && SO_SALVO.includes(abaInicial as Aba) ? (abaInicial as Aba) : "identificacao");
+  const [aba, setAba] = useState<Aba>(() => {
+    if (novo) return "identificacao";
+    const pedida = ABAS.find(([id]) => id === abaInicial)?.[0];
+    // Sem aba no endereço: o plano valendo abre no Acompanhamento, como no Field; o rascunho, no que falta preencher
+    return pedida ?? (inicial!.status === "PUBLICADO" && inicial!.ativo ? "acompanhamento" : "identificacao");
+  });
+  /** Vindo de um número do Acompanhamento: a lista da aba já abre filtrada */
+  const [destinoNumero, setDestinoNumero] = useState<DestinoNumero | null>(null);
+  const trocarAba = (id: Aba) => { setDestinoNumero(null); setAba(id); };
 
   // No celular a faixa de abas rola para os lados: a aba ativa fica sempre à vista
   const abasRef = useRef<HTMLDivElement>(null);
@@ -177,6 +188,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const equipamentosDaObra = novo && daObra && form.clienteId === daObra.clienteId ? daObra.equipamentoIds : [];
   const [removerArt, setRemoverArt] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
+  const { comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Erro fica NA TELA (perto do formulário); o que deu certo vira toast, como no resto do painel
   // Erro no campo (docs/erro-no-campo.md): os campos da Identificação são marcados, a faixa do topo é o resumo e
   // o foco vai ao primeiro (abrindo a aba Identificação, se a pessoa está em outra). O erro que não é de campo
@@ -330,7 +342,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       Object.assign(campos, { ...p.campos, ...campos });
       geral = p.geral;
     }
-    if (!validar(campos, geral)) return;
+    if (!validar(campos, geral) || !comecar()) return;
     setSalvando(statusDesejado ?? "salvar");
     try {
       const res = await fetch(novo ? "/api/pmocs" : `/api/pmocs/${pmoc!.id}`, {
@@ -344,6 +356,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           const r = await fetch(`/api/pmocs/${d.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: equipamentosDaObra }) }).catch(() => null);
           if (!r?.ok) toast((r ? (await r.json().catch(() => null))?.erro : null) ?? "Os equipamentos da obra não entraram no plano. Adicione na aba Equipamentos.", "erro");
         }
+        vaiSair();
         router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return;
       }
       const antes = pmoc!;
@@ -359,7 +372,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
       router.refresh();
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { if (terminar()) setSalvando(null); }
   }
 
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
@@ -506,8 +519,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* Abas */}
       <div ref={abasRef} className="flex gap-1 overflow-x-auto border-b border-surface-border -mx-1 px-1" role="tablist">
-        {ABAS.map(([id, rotulo, Icone]) => (
-          <button key={id} type="button" role="tab" data-aba={id} aria-selected={aba === id} disabled={novo && SO_SALVO.includes(id)} onClick={() => setAba(id)}
+        {ABAS.filter(([id]) => !novo || id !== "acompanhamento").map(([id, rotulo, Icone]) => (
+          <button key={id} type="button" role="tab" data-aba={id} aria-selected={aba === id} disabled={novo && SO_SALVO.includes(id)} onClick={() => trocarAba(id)}
             title={novo && SO_SALVO.includes(id) ? "Salve a identificação primeiro" : undefined}
             className={cn("flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors disabled:opacity-40",
               aba === id ? "border-primary-500 text-primary-600" : "border-transparent text-ink-muted hover:text-ink")}>
@@ -520,6 +533,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         ))}
         {/* PMOC B-1: as abas das próximas etapas ("em breve") ficam escondidas até existirem */}
       </div>
+
+      {/* ── Acompanhamento: os números do plano ── */}
+      {aba === "acompanhamento" && pmoc && (
+        <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+      )}
 
       {/* ── Identificação ── */}
       {aba === "identificacao" && (
@@ -697,12 +715,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* ── Cronograma (Etapa 2): relê ao mudar o status, a validade ou os equipamentos do plano ── */}
       {aba === "cronograma" && pmoc && (
-        <PmocCronograma key={`${pmoc.status}-${pmoc.dataExpiracao}-${pmoc.equipamentos.length}`} pmocId={pmoc.id} dataExpiracao={pmoc.dataExpiracao} somenteLeitura={somenteLeitura} />
+        <PmocCronograma key={`${pmoc.status}-${pmoc.dataExpiracao}-${pmoc.equipamentos.length}`} pmocId={pmoc.id} dataExpiracao={pmoc.dataExpiracao} somenteLeitura={somenteLeitura}
+          filtroInicial={destinoNumero?.aba === "cronograma" ? destinoNumero.filtro : ""} irParaAtividades={destinoNumero?.aba === "cronograma"} />
       )}
 
       {/* ── Ocorrências: as não conformidades achadas na manutenção (entram no documento) ── */}
       {aba === "ocorrencias" && pmoc && (
-        <PmocOcorrencias pmocId={pmoc.id} equipamentos={equipamentosDoPlano} somenteLeitura={!pode("pmoc", "editar") || !pmoc.ativo}
+        <PmocOcorrencias pmocId={pmoc.id} equipamentos={equipamentosDoPlano} somenteLeitura={!pode("pmoc", "editar") || !pmoc.ativo} situacaoInicial={destinoNumero?.aba === "ocorrencias" ? destinoNumero.filtro : ""}
           aoMudar={(n) => { setPendentes(n); setHistoricoVersao((v) => v + 1); }} />
       )}
 

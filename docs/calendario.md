@@ -44,7 +44,10 @@ Um cartão só, colado no topo, para a grade ficar com a altura da tela:
   desce para uma linha própria.
 - **Atualizar** (`components/calendario/atualizar-calendario.tsx`): busca de novo as OS do período
   (`router.refresh()`), mantendo mês, visão e filtros. Enquanto busca, o ícone gira, o botão fica
-  ocupado (`aria-busy`) e não aceita outro clique.
+  ocupado (`aria-busy`) e não aceita outro clique. A mudança de outra pessoa entra sozinha (ver "Dois despachantes").
+- **Cada visita tem o seu cartão.** A OS com duas visitas no dia (manhã e tarde, duas equipes) aparece duas vezes e conta
+  uma vez no total. Antes só a primeira aparecia.
+- **Feriado nacional** com o nome no dia (`nomeDoFeriado`, `lib/dias-uteis.ts`): no quadro e na lista.
 - A semana do fim que só tem dias do mês seguinte não ocupa uma linha.
 
 ## O status no cartão da OS
@@ -115,6 +118,15 @@ tema escuro, quando existir, troca os tokens e precisa repetir a conferência de
 
 O círculo do dia atual pulsa de leve (`.anim-hoje-pulso`, um anel que se abre e some). Em
 `prefers-reduced-motion: reduce` o pulso é desligado e o círculo continua.
+
+## Dois despachantes
+
+- O arrastar manda o que o cartão mostrava (`naTela`). Se a visita já mudou, a resposta é 409 `MUDOU`: a tela avisa, busca
+  de novo e nada se perde.
+- Conferir o choque de horário e gravar acontecem na mesma transação, com a visita e o dia de cada executor travados
+  (`travarVisitaNoDia`, `lib/despacho/mover-server.ts`). Vale para a Semana, o Mês, a Linha do tempo e a lista.
+- A cada 20 s, com a tela à vista, a Agenda pergunta a versão do período (`/api/calendario/versao`) e só busca as OS quando
+  ela mudou. Com um cartão na mão ou uma pergunta aberta, espera.
 
 ## Navegação: as setas andam no período da visão
 

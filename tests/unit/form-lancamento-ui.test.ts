@@ -234,12 +234,26 @@ describe("o padrão das telas novas: um jeito só de campo, e as buscas acham", 
     respostas["GET /api/cadastros/centros-custo"] = { status: 200, corpo: [{ id: "cc1", nome: "Serviços de campo", ativo: true }, { id: "cc2", nome: "Administrativo", ativo: true }] };
     try {
       await form("receita");
-      const centro = $("[data-campo-nome=\"centroCustoId\"] [data-busca-select]") ?? $$("[data-busca-select]").find((b) => /Opcional/.test(txt(b)))!;
+      const centro = $('[data-seletor-cadastro="centros-custo"] [data-busca-select]')!;
       await clicar(centro);
       await digitar($("[data-campo-busca]"), "servico");
       expect($$("[data-lista-busca] [role=option]").map(txt)).toEqual(["Serviços de campo"]);
     } finally {
       respostas["GET /api/cadastros/centros-custo"] = { status: 200, corpo: [] };
+    }
+  });
+
+  it("como no Conta Azul (auditoria, linhas 706 a 710): linha embaixo dos títulos, campos vazios em branco, R$ na caixa e ⓘ em Categoria e Centro de custo", async () => {
+    for (const tipo of ["receita", "despesa"] as const) {
+      await form(tipo);
+      for (const id of ["titulo-info-lancamento", "titulo-condicao"]) expect($(`#${id}`)!.className).toContain("border-b");
+      expect($("[data-caixa-moeda]")!.textContent).toBe("R$");
+      expect($("[data-input-dinheiro]")!.className).not.toContain("text-right");
+      const tela = txt($("[data-form-lancamento]"));
+      for (const t of ["Opcional", "Selecione", "Não definida"]) expect(tela).not.toContain(t);
+      const ajudas = $$('button[aria-label^="Ajuda"]').map((b) => b.getAttribute("aria-label"));
+      expect(ajudas).toEqual(expect.arrayContaining(["Ajuda: Categoria", "Ajuda: Centro de custo"]));
+      expect(ajudas).not.toContain("Ajuda: Data de competência");
     }
   });
 });

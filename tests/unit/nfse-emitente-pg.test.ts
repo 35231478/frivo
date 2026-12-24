@@ -215,6 +215,47 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     expect(plug.estado.chamadas[1].json).toMatchObject({ certificado: "cert-1", simplesNacional: false, regimeTributario: 3, incentivoFiscal: true });
   });
 
+  it("303: o regime mudado em Dados da empresa é o mesmo dos Dados fiscais, vai ao emissor e não mexe no resto", async () => {
+    const EMPRESA = montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] });
+    const TUDO = montarPermissoes({ configuracoes: ["visualizar", "gerenciar"], financeiro: ["visualizar", "fiscal"] });
+    const [{ PUT }, { esquecerModulos }] = await Promise.all([import("@/app/api/empresa/route"), import("@/lib/modulos/servidor")]);
+    const gravar = async (corpo: object) => { const r = await PUT(new NextRequest("http://localhost/api/empresa", { method: "PUT", body: JSON.stringify(corpo) })); return { status: r.status, json: await r.json() }; };
+    const { atualizadoEm: _a, emitenteSincronizadoEm: _s, ...antes } = await fiscal();
+    // Sem Financeiro › Fiscal: recusa inteira, nada gravado; sem mandar o regime, o cadastro salva
+    logar(EMPRESA);
+    expect((await gravar({ nomeFantasia: "Outro nome", regimeTributario: "MEI" })).status).toBe(403);
+    expect((await prisma.empresa.findUnique({ where: { id: "e1" } })).nomeFantasia).toBe("Clima Total");
+    expect((await gravar({ nomeFantasia: "Clima Total" })).status).toBe(200);
+    // Módulo NFS-e desligado: recusa como nos Dados fiscais
+    logar(TUDO);
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "fiscal", ativo: false } });
+    esquecerModulos();
+    expect((await gravar({ regimeTributario: "MEI" })).status).toBe(403);
+    await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1" } });
+    esquecerModulos();
+    expect((await gravar({ regimeTributario: "OUTRO" })).status).toBe(400);
+    expect(await fiscal()).toMatchObject({ regimeTributario: "LUCRO_PRESUMIDO" });
+    expect(plug.estado.chamadas).toEqual([]);
+    // Com permissão: um dado só, o emissor recebe, e o que mais há nos Dados fiscais fica igual
+    const ok = await gravar({ regimeTributario: "MEI" });
+    expect([ok.status, ok.json.avisoRegime]).toEqual([200, undefined]);
+    expect(await fiscal()).toMatchObject({ ...antes, regimeTributario: "MEI", regimeEspecial: null, atualizadoPorId: "uFin" });
+    expect((await chamar("fiscal/emitente", "GET")).json.dados).toMatchObject({ regimeTributario: "MEI", inscricaoMunicipal: "1234567-8", incentivoFiscal: true });
+    expect(plug.rotas()).toEqual(["GET /empresa/12345678000190", "PATCH /empresa/12345678000190"]);
+    expect(await prisma.empresaFiscal.count({ where: { empresaId: "e2" } })).toBe(0);
+    // Igual ao gravado: não chama o emissor de novo
+    await gravar({ regimeTributario: "MEI" });
+    expect(plug.rotas()).toHaveLength(2);
+    // Emissor fora do ar: o cadastro e o regime ficam gravados e o aviso volta
+    plug.estado.falhas["GET /empresa*"] = { status: 503, corpo: null };
+    const falha = await gravar({ regimeTributario: "LUCRO_PRESUMIDO" });
+    expect([falha.status, falha.json.avisoRegime]).toEqual([200, expect.stringContaining("Dados salvos. O emissor de NFS-e não recebeu o regime:")]);
+    expect(await fiscal()).toMatchObject({ regimeTributario: "LUCRO_PRESUMIDO", status: "ERRO" });
+    // Volta ao estado do teste anterior
+    plug.estado.falhas = {}; logar();
+    await salvar({ regimeTributario: "LUCRO_PRESUMIDO", incentivoFiscal: "true" });
+  });
+
   it("autenticação da prefeitura: nfse.config.prefeitura, só cifrada no banco, reenviada nas edições, nunca volta; só senha; chave trocada; remover", async () => {
     const chaveOriginal = process.env.ENCRYPTION_KEY;
     process.env.ENCRYPTION_KEY = "chave-de-teste-da-prefeitura-0123456789";

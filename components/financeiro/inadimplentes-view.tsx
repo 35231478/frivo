@@ -3,16 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, UserX, X,
-} from "lucide-react";
+import { BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, ehFaixaAtraso, hrefExportarInadimplentes, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, BASE_INADIMPLENTES, contarAbas, ehFaixaAtraso, hrefExportarInadimplentes, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -29,7 +27,13 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import { AJUDA_BASE } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -42,6 +46,9 @@ export interface InadimplentesViewProps {
   abaInicial?: AbaInadimplentes;
   /** Hoje (AAAA-MM-DD, Brasília): a data da posição e o nome da planilha */
   hoje: string;
+  periodo?: PeriodoTela;
+  base?: Base;
+  filtros?: FiltroMontado[];
   faixaInicial: FaixaAtraso | null;
   buscaInicial: string;
 }
@@ -56,7 +63,7 @@ const COR_DA_ABA: Record<AbaInadimplentes, string> = {
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
- * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
+ * Inadimplentes (docs/financeiro/relatorios.md): o resumo (total vencido, clientes, contas e o atraso médio),
  * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
  * Exportar leva o que está na tela em PDF, planilha ou CSV.
  *
@@ -68,8 +75,10 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros). A tela é item do menu
  * Financeiro; no alto, a chamada e o total em aberto; a pesquisa fica na linha das abas e a faixa de atraso é um filtro.
  */
-export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
+export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, periodo, base = BASE_INADIMPLENTES, filtros = [], faixaInicial, buscaInicial }: InadimplentesViewProps) {
   const router = useRouter();
+  const navegar = useNavegarRelatorio(URL_INADIMPLENTES);
+  const doEndereco: Record<string, string | null> = periodo ? { ...paramsDoPeriodo(periodo), ...(periodo.tipo === "todos" && { periodo: null }), base: base === BASE_INADIMPLENTES ? null : base, ...filtrosParaUrl(filtros) } : {};
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [aba, setAba] = useState<AbaInadimplentes>(abaInicial);
@@ -97,7 +106,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   // O filtro fica no endereço (voltar de uma conta reabre a análise filtrada)
   const guardar = (f: FaixaAtraso | null, b: string, ab: AbaInadimplentes = aba) => {
-    const q = new URLSearchParams();
+    // O período, a data e as pílulas continuam no endereço
+    const q = new URLSearchParams(window.location.search);
+    for (const k of ["aba", "faixa", "busca"]) q.delete(k);
     if (ab !== "atrasadas") q.set("aba", ab);
     if (f) q.set("faixa", f);
     if (b.trim()) q.set("busca", b.trim());
@@ -149,7 +160,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="inadimplentes" semVolta icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
+      <CabecalhoRelatorio id="inadimplentes" semVolta titulo={NOME_TELA}
         sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
         acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
@@ -162,10 +173,20 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               </>
             )}
           </MenuAcoes>
-          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
+          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca, filtros: doEndereco }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
           <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
           </div></>} />
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
+
+      {periodo && (
+        <>
+          <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-inadimplentes>
+            <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} dica={AJUDA_BASE[base]} />
+            <FiltrarPeriodoPor base={base} padrao={BASE_INADIMPLENTES} navegar={navegar} />
+          </div>
+          <FaixaPilulas filtros={filtros} navegar={navegar} />
+        </>
+      )}
 
       {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}
       <div className="card px-4 py-3 flex items-center justify-between gap-x-6 gap-y-2 flex-wrap" data-resumo-inadimplentes>
@@ -428,7 +449,9 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
   // quando o registro volta); a trava é síncrona e só o erro destrava
   const enviando = useRef(false);
   const [ocupado, setOcupado] = useState(false);
-  const escolhidas = cliente.parcelas.filter((p) => marcadas.has(p.id));
+  // A cobrança é da conta inteira, mesmo com a lista mostrando só a parte de uma categoria
+  const parcelas = cliente.parcelas.map((p) => ({ ...p, saldo: p.saldoConta ?? p.saldo }));
+  const escolhidas = parcelas.filter((p) => marcadas.has(p.id));
   const pelaEmpresa = !!remetente?.emailAtivo;
   const msg = mensagemLembreteCliente({ parcelas: escolhidas, formatar: formatarMoeda, pix: remetente?.pix, empresa: remetente?.empresa });
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -458,7 +481,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
       {erro && <p className="text-sm text-atrasado-texto" role="alert" data-erro-lembrete>{erro}</p>}
       <fieldset className="space-y-1.5 min-w-0">
         <legend className="text-sm font-medium text-ink mb-1">Contas no lembrete</legend>
-        {cliente.parcelas.map((p) => (
+        {parcelas.map((p) => (
           <label key={p.id} className="flex items-center gap-2 text-sm min-w-0">
             <input type="checkbox" checked={marcadas.has(p.id)} onChange={() => alternar(p.id)} className="accent-primary-600" data-lembrete-conta={p.id} />
             <span className="text-ink-muted shrink-0">{p.numero}</span>

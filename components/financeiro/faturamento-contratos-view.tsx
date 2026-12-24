@@ -5,7 +5,7 @@ import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio"
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarClock, CheckCircle2, FileSignature, Hourglass, RotateCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileSignature, Hourglass, RotateCw } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -162,7 +162,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
   return (
     <div className="space-y-5" data-tela-faturamento-contratos>
       {/* É item do menu, como Inadimplentes: sem a volta para Relatórios */}
-      <CabecalhoRelatorio id="faturamento-contratos" semVolta icone={<CalendarClock className="w-5 h-5 text-ink-muted" />} titulo="Faturamento de contratos"
+      <CabecalhoRelatorio id="faturamento-contratos" semVolta titulo="Faturamento de contratos"
         ajuda="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”."
         acoes={<>
           <ExportarDaTela id="faturamento-contratos" />
@@ -193,7 +193,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>
           <TabelaPro
-            tela="faturamento-contratos" colunas={COLUNAS}
+            tela="faturamento-contratos" colunasNoCabecalho colunas={COLUNAS}
             barra={<span data-contagem-faturamento>{visiveis.length === 1 ? "1 contrato" : `${visiveis.length} contratos`}</span>}
             cartoes={(
               <ul className="divide-y divide-surface-border">

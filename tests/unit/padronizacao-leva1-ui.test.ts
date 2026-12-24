@@ -182,6 +182,10 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     expect(campo("Descrição")!.value).toBe("Visita mensal");
     // edição complexa: link para o cadastro completo, em outra aba (não perde este formulário)
     const link = [...painel()!.querySelectorAll("a")].find((a) => txt(a) === "Abrir cadastro completo")!;
+    // o link vem antes dos botões: o rodapé da janela é o último e encosta na borda de baixo
+    const rodape = [...painel()!.querySelectorAll("button")].find((b) => txt(b) === "Cancelar")!.parentElement!;
+    expect(rodape.nextElementSibling).toBeNull();
+    expect(link.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(link.getAttribute("href")).toBe("/configuracoes?secao=tipos-os");
     expect(link.getAttribute("target")).toBe("_blank");
     // o botão diz só "Salvar" (não "Salvar e selecionar": nada é selecionado aqui)
@@ -767,7 +771,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(tela, "usa o cabeçalho de lista").not.toBeNull();
     expect(txt(tela.querySelector("h1"))).toBe(titulo);
     expect(tela.querySelector(`[data-cadastro='${entidade}']`)).not.toBeNull();
-    expect(tela.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
+    expect(tela.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
     expect($("[data-acao='novo-cadastro']")).not.toBeNull();
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
     // largura: nenhuma tela mais estreita que as outras
@@ -805,7 +809,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     // A barra das outras listas: situação (Ativas / Inativas / Todas), busca e os botões à direita; embaixo, as abas de tipo
     expect($$("[data-barra-categorias] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
     expect($$("[data-abas-em-bloco] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
-    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
+    expect(cartao.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
     expect(txt(cartao)).toContain("3.01 Receitas de serviços");
     expect($("[data-cadastrar]")).not.toBeNull();
     for (const n of tela.querySelectorAll("p")) if (!n.closest("[role='tooltip']")) expect(txt(n).length, txt(n)).toBeLessThan(110);
