@@ -159,8 +159,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
 
     const [h] = (await historico("osA")).filter((x: any) => x.criadoEm.getTime() === reg.registradoEm.getTime());
     expect(h).toMatchObject({ acao: "Técnico a caminho", usuarioId: "uT", detalhes: `"Preventiva mensal": cliente avisado por e-mail (manutencao@hospital.com) (app do colaborador)` });
-    // O e-mail fica no log de e-mails da empresa, ligado à OS
-    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho · Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com", referenciaTipo: "OrdemServico" });
+    // O e-mail fica no log de e-mails da empresa, ligado à OS e com quem recebeu em cópia
+    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho · Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com, copia@hospital.com", referenciaTipo: "OrdemServico" });
     // Avisar não é começar o atendimento
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("AGENDADA");
   });
