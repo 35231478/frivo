@@ -278,6 +278,19 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect((await chamar("orcamentos/[id]", "DELETE", { id }, {})).status).toBe(200);
   });
 
+  it("cancelar com contrato ou obra: o contrato mostra o motivo, sem lista que não libera; a obra entra na lista", async () => {
+    const id = await vendaAprovada();
+    const impacto = async () => (await chamar("orcamentos/[id]/impacto", "GET", { id })).json;
+    const cli = (await prisma.orcamento.findUniqueOrThrow({ where: { id } })).clienteId!;
+    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-77", nome: "Obra", clienteId: cli, orcamentoId: id } as any });
+    await prisma.contaReceber.create({ data: { empresaId: "e1", numero: "CR-OBR-77", clienteId: cli, projetoId: obra.id, descricao: "Parcela da obra", valor: 100, vencimento: new Date("2026-12-30T12:00:00Z") } as any });
+    expect((await impacto()).obstaculos).toContainEqual({ texto: "Obra OBR-77 cobra este orçamento", acao: "Abrir a obra", href: `/projetos/${obra.id}?aba=financeiro`, modulo: "projetos" });
+    await prisma.contrato.create({ data: { empresaId: "e1", numero: "CT-77", clienteId: cli, origemOrcamentoId: id, dataInicio: new Date("2026-12-01T12:00:00Z") } as any });
+    const com = await impacto();
+    expect(com.bloqueio).toContain("CT-77");
+    expect(com.obstaculos).toEqual([]);
+  });
+
   it("Gerar notas fiscais de serviço em lote: cada linha que não emite diz o motivo", async () => {
     const { emitirNfseDoOrcamento } = await import("@/lib/nfse/emitir-orcamento-server");
     const ctx = { empresaId: "e1", usuarioId: "uA", permissoes: permissoesTotais(), role: "OPERADOR" } as any;

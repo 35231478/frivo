@@ -1,26 +1,28 @@
 /**
  * O que falta desfazer para cancelar a venda, tudo de uma vez e na ordem em que se desfaz: o dinheiro, a nota, a fatura,
  * a conta solta e a OS. Quem decide se cancela continua sendo impactoOrcamento (lib/inativacao-server); isto é só a lista
- * que a janela mostra, para a pessoa não descobrir um impedimento por tentativa.
+ * que a janela mostra, para a pessoa não descobrir um impedimento por tentativa. Com contrato gerado a lista vem vazia:
+ * nada ali libera o cancelamento, e a janela mostra o motivo no lugar.
  */
 import { prisma } from "@/lib/prisma";
 import { medicoesDaOrigem } from "@/lib/faturamento-os";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
-import { hrefContaReceber, hrefFatura, hrefOs } from "@/lib/financeiro/conta-receber-gestao";
+import { hrefContaReceber, hrefFatura, hrefObra, hrefOs } from "@/lib/financeiro/conta-receber-gestao";
 import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { hrefNota } from "@/lib/nfse/central";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 
-export interface Obstaculo { texto: string; acao: string; href: string; modulo: "financeiro" | "ordens" }
+export interface Obstaculo { texto: string; acao: string; href: string; modulo: "financeiro" | "ordens" | "projetos" }
 
 const VALEM = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] as const;
 
 export async function obstaculosDoCancelamento(empresaId: string, id: string): Promise<Obstaculo[]> {
   const orc = await prisma.orcamento.findFirst({
     where: { id, empresaId },
-    select: { status: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, emGarantia: true } } } } },
+    select: { status: true, contratoGerado: { select: { id: true } }, ordensServico: { select: { ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, emGarantia: true } } } } },
   });
-  if (!orc) return [];
+  if (!orc || orc.contratoGerado || orc.status === "CONVERTIDA") return [];
   const faturas = await medicoesDaOrigem(prisma, { orcamentoId: id });
   const ids = faturas.map((f) => f.id);
   const daVenda = [{ orcamentoId: id }, { medicaoId: { in: ids } }];
@@ -57,6 +59,8 @@ export async function obstaculosDoCancelamento(empresaId: string, id: string): P
   for (const c of contas) {
     if (!c.medicaoId && !c.lancamentoId && c.status !== "PREVISTO" && c.status !== "RECEBIDO") daConta(c, "Conta a receber");
   }
+  const obra = (await obrasQueCobram(empresaId, [id])).get(id);
+  if (obra) lista.push({ texto: `Obra ${obra.numero} cobra este orçamento`, acao: "Abrir a obra", href: hrefObra(obra.id), modulo: "projetos" });
   if (orc.status === "APROVADO") for (const { ordemServico: os } of orc.ordensServico) {
     if (os.status !== "CANCELADA" && !os.emGarantia) lista.push({ texto: `${rotuloDaOs(os.chamadoNumero ?? os.numero)} vinculada`, acao: "Abrir a OS", href: hrefOs(os.id), modulo: "ordens" });
   }
