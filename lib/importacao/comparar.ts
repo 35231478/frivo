@@ -75,6 +75,7 @@ export function avisoMexidoNoFrivo(atualizadoEm: Date, importadoEm: Date): strin
 export interface ContratoNoFrivo {
   clienteId: string; tipo: string; status: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; dataInicio: string; dataFim: string | null; diaVencimento: number | null;
+  formaPagamento?: string | null; servicoId?: string | null; unidadeIds?: string[];
 }
 
 export interface ContratoDaPlanilha {
