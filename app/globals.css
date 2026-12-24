@@ -778,6 +778,15 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   :root:has([data-escritorio]) div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
 }
 
+/*
+ * Tocar fora fecha o filtro, o menu e a lista também no iPad: o Safari só avisa a página do toque onde há algo clicável, e o
+ * toque no vazio passava em branco. O dedo não tem cursor, então nada muda à vista; o realce do toque fica só no que se toca.
+ */
+@media (hover: none) and (pointer: coarse) {
+  :root:has([data-escritorio]) body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :root:has([data-escritorio]) :is(a, button, label, [role="button"]) { -webkit-tap-highlight-color: rgb(0 0 0 / 0.08); }
+}
+
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
 @layer components {
   [data-opcao-achada] { @apply -mx-3 rounded-lg px-3 bg-acento-claro ring-2 ring-acento/40 transition-colors; }
