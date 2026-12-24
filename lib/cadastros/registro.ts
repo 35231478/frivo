@@ -1578,7 +1578,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
 /**
  * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
  * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). O usuário, só o que nunca entrou no sistema
- * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio), naturezas e séries da NF-e e categorias
+ * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio) e categorias
  * financeiras (o plano delas decide). Fornecedores, centros de custo e modelos de encargos também se excluem, pelo
  * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
