@@ -80,4 +80,21 @@ describe.skipIf(!URL_PG)("Feriados (PostgreSQL real)", () => {
     expect(expedienteDoDia(j, "2028-06-14")).toBeNull();
     expect(JSON.parse(JSON.stringify(j))).toEqual(JSON.parse(JSON.stringify(JORNADA_PADRAO)));
   });
+
+  it("o feriado da empresa aparece na Agenda e na Linha do tempo, só para ela e enquanto ativo", async () => {
+    const { nomesDeFeriadoDaEmpresa } = await import("@/lib/calendario/feriados-server");
+    await prisma.feriado.createMany({ data: [
+      { empresaId: "e1", nome: "Carnaval", data: new Date("2027-02-09") }, { empresaId: "e1", nome: "Recesso", data: new Date("2027-12-30"), ativo: false },
+      { empresaId: "e2", nome: "Dia da outra cidade", data: new Date("2027-03-10") },
+    ] });
+    const nome = await nomesDeFeriadoDaEmpresa("e1");
+    expect(["2027-06-14", "2028-06-14", "2027-02-09", "2028-02-09", "2027-03-10", "2027-12-30", "2027-03-26", "2028-04-14", "2027-06-15"].map(nome))
+      .toEqual(["Aniversário da cidade", "Aniversário da cidade", "Carnaval", null, null, null, "Sexta-feira Santa", "Sexta-feira Santa", null]);
+
+    // A tela de verdade: a Linha do tempo do dia e a célula do mês
+    const linha: any = await (await import("@/app/(dashboard)/linha-do-tempo/page")).default({ searchParams: Promise.resolve({ dia: "2027-02-09" }) });
+    expect(linha.props.feriado).toBe("Carnaval");
+    const agenda = JSON.stringify(await (await import("@/app/(dashboard)/calendario/page")).default({ searchParams: Promise.resolve({ mes: "2", ano: "2027" }) } as any), (k, v) => (k === "_owner" ? undefined : v));
+    expect(agenda).toMatch(/"dateKey":"2027-02-09"[^}]*"feriado":"Carnaval"/);
+  });
 });
