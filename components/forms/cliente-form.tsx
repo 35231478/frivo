@@ -22,7 +22,7 @@ import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
-import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { etiquetasDoTopo, itensDoNovo, sinaisDoCliente, type LadoAPagar, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/clientes/conversas-whatsapp";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -111,6 +111,8 @@ interface ClienteFormProps {
   totalProximos30Dias?: number;
   /** Quanto está em atraso (parcelas vencidas em aberto): "Inadimplente" só aparece com valor */
   valorEmAtraso?: number;
+  /** O lado a pagar (o cadastro também é fornecedor), só para quem vê o Contas a pagar */
+  aPagar?: LadoAPagar | null;
   /** Há atraso? (quem não vê o financeiro recebe só isto, sem os valores: "Inadimplente" sem o valor) */
   emAtraso?: boolean;
   /** Perdas (inadimplência) nos últimos 12 meses: alerta informativo, não bloqueia */
@@ -165,7 +167,7 @@ const validarCadastro: Resolver<ClienteInput> = async (valores, contexto, opcoes
   return { values: {}, errors: { ...outros, nomeFantasia: valores.nomeFantasia?.trim() ? { type: "custom", message: nome?.message } : { type: "required", message: "Informe o nome fantasia." } } };
 };
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -600,7 +602,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const veFinanceiro = veFinanceiroDoCliente(pode);
   const sinais = isEditing ? sinaisDoCliente({
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
-    emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
+    emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0, aPagar,
+    etiquetas: etiquetasDoTopo({ cliente: initialData!.perfilCliente !== false, fornecedor: !!initialData!.fornecedor && initialData!.fornecedor.perfilFornecedor !== false }),
     contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
     podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
