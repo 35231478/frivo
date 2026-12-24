@@ -10,6 +10,7 @@ import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
+import { useFiltroQueContinua } from "@/components/listagem/usar-filtros-do-dia";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { PontoPresenca } from "@/components/chat/situacao-tecnico";
@@ -89,6 +90,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const trilhaRef = useRef<HTMLDivElement>(null);
+  useFiltroQueContinua("linha-do-tempo", filtros, setFiltros);
 
   // As preferências da tela (arrastar, atualizar sozinho, zoom) ficam neste navegador
   useEffect(() => {

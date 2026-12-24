@@ -11,6 +11,7 @@ import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from
 import { MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import { useFiltroQueContinua } from "@/components/listagem/usar-filtros-do-dia";
 import { InputData } from "@/components/ui/input-data";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
@@ -100,6 +101,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const [telaCheia, setTelaCheia] = useState(false);
   const [tamanho, setTamanho] = useState(0);
   const areaMapa = useRef<HTMLDivElement>(null);
+  useFiltroQueContinua("mapa", filtros, setFiltros);
   const diaAtual = dia ?? hoje ?? inicial.geradoEm.slice(0, 10);
   /** Escolher na lista leva o mapa ao técnico — e, no celular (lista abaixo do mapa), traz o mapa para a tela */
   const escolher = useCallback((id: string) => {
