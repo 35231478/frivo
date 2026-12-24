@@ -244,7 +244,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "competencia", titulo: "Competência", largura: 124, obrigatoria: true, ordenar: "competencia" },
               // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
-              { id: "origem", titulo: "Origem do lançamento", largura: 184, ordenar: "origem", saiSemEspaco: 1, dica: "De onde o lançamento veio: venda, compra ou lançamento financeiro.", dicaVisivel: true },
+              { id: "origem", titulo: "Origem do lançamento", largura: 200, ordenar: "origem", saiSemEspaco: 1, dica: "De onde o lançamento veio: venda, compra ou lançamento financeiro.", dicaVisivel: true },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
               { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },

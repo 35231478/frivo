@@ -673,7 +673,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                       ) : (<span className={c.dica && c.dicaVisivel ? cn("flex items-center gap-1", c.alinhar === "direita" && "justify-end") : "contents"}>{ordenavel ? (
                         // a célula inteira ordena (não só o título): clicar no meio do cabeçalho não pode ficar sem efeito
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
-                          className={cn("flex items-center gap-1 hover:text-ink transition-colors", c.dicaVisivel ? "min-w-0" : "w-full", !colunasNoCabecalho && "uppercase", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
+                          className={cn("flex items-center gap-1 hover:text-ink transition-colors", al, c.dicaVisivel ? "min-w-0" : "w-full", !colunasNoCabecalho && "uppercase", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
                           <span className="line-clamp-2 break-words text-balance">{c.titulo}</span>
                           {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
