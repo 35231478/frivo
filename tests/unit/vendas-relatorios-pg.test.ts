@@ -251,7 +251,7 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     const s = await itensVendidosDaEmpresa("e1", ano, AGORA);
     expect(s.linhas.map((l) => [l.nome, l.quantidade, l.valor])).toEqual([["Instalação de split", 1, 1500]]);
     const lista = await relatorioMontado("e1", modeloPorId("livre-itens-venda")!, ano, admin, AGORA);
-    expect(lista.quadro.total[lista.quadro.colunas.findIndex((c) => c.id === "quantidade")]).toBe(1);
+    expect(lista.quadro.total![lista.quadro.colunas.findIndex((c) => c.id === "quantidade")]).toBe(1);
     await prisma.contaReceber.deleteMany({ where: { id: { in: ids } } });
     await prisma.orcamento.delete({ where: { id: "o3x" } });
   });
