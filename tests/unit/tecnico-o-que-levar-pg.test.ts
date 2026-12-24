@@ -222,6 +222,36 @@ describe.skipIf(!URL_PG)("App do técnico: O que levar e Como chegar (PostgreSQL
     expect((await materiaisPorOs("e1", [])).size).toBe(0);
   });
 
+  it("KIT de produtos na OS: o previsto traz as peças e o uso delas em campo consome a separação (o kit não fica preso no estoque)", async () => {
+    await prisma.produto.createMany({ data: [
+      { id: "pKitP", empresaId: "e1", nome: "Kit instalação", unidade: "un", controlaEstoque: false },
+      { id: "pSup", empresaId: "e1", nome: "Suporte", unidade: "un", controlaEstoque: true, saldo: 10 },
+    ] });
+    await prisma.kitMaterial.create({ data: { id: "kP", empresaId: "e1", nome: "Kit instalação", produtoId: "pKitP", itens: { create: [{ produtoId: "pSup", quantidade: 2 }] } } });
+    await prisma.ordemServico.create({ data: { id: "osKit", empresaId: "e1", numero: "OS-0110", clienteId: "c1", criadoPorId: "uA", descricao: "Instalação" } });
+    await prisma.osItemOrcamento.create({ data: { id: "iKit", ordemServicoId: "osKit", tipo: "PRODUTO", produtoId: "pKitP", descricao: "Kit instalação", quantidade: 2, valorUnitario: 390, valorTotal: 780 } });
+    await prisma.osMaterial.create({ data: { id: "mKit", ordemServicoId: "osKit", osItemId: "iKit", produtoId: "pSup", descricao: "Suporte", unidade: "un", comportamento: "INCLUSO_NO_SERVICO",
+      quantidade: 4, quantidadePadrao: 4, valorVendaUnit: 0, origem: "KIT", kitNome: "Kit instalação" } });
+    const { materiaisPorOs } = await import("@/lib/tecnico/o-que-levar-server");
+    expect(lista((await materiaisPorOs("e1", ["osKit"])).get("osKit"))).toEqual(["Suporte:4:un"]);
+
+    const { separarMateriais } = await import("@/lib/estoque/separacao-server");
+    await separarMateriais("e1", "osKit", "uA", [{ id: "mKit", quantidade: 4 }]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: true } });
+    await prisma.atividadeOs.create({ data: { id: "atKit", empresaId: "e1", ordemServicoId: "osKit", titulo: "Instalação", status: "EM_ANDAMENTO" } });
+    const { previstosALancar, produtoDoPrevisto } = await import("@/lib/tecnico/abas-os");
+    const { gravarMaterial } = await import("@/lib/execucao/materiais-campo");
+    const [m] = previstosALancar((await materiaisPorOs("e1", ["osKit"])).get("osKit"), []);
+    const ctx = { empresaId: "e1", usuarioId: "uT", escopo: { tecnicoId: null }, atividade: { id: "atKit", ordemServico: { id: "osKit" } } } as any;
+    expect((await gravarMaterial(ctx, { clientId: "cli-kit-1", quantidade: m.quantidade, produtoId: produtoDoPrevisto(m), descricao: m.descricao, unidade: m.unidade } as any)).ok).toBe(true);
+    const mat = await prisma.osMaterial.findUnique({ where: { id: "mKit" } });
+    expect([mat.estadoSeparacao, Number(mat.quantidadeConsumida), Number((await prisma.produto.findUnique({ where: { id: "pSup" } })).saldo)]).toEqual(["CONSUMIDO", 4, 6]);
+    expect((await materiaisPorOs("e1", ["osKit"])).get("osKit")).toBeUndefined(); // já usado: nada mais a levar
+    await prisma.movimentacaoEstoque.deleteMany({ where: { produtoId: "pSup" } });
+    await prisma.ordemServico.delete({ where: { id: "osKit" } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
+  });
+
   it("A OS ABERTA no app (retrato) e a AGENDA também trazem o que levar", async () => {
     const r = await retrato("atB");
     expect(r.status).toBe(200);

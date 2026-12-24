@@ -21,6 +21,6 @@ export function empresaDoEmail(e: EmpresaLida): DadosEmpresaEmail {
   const t = e.telefone?.trim() || e.celular?.trim();
   return {
     nome: nomeExibido(e), telefone: t ? formatarTelefone(t) : null, email: e.email, site: e.site,
-    endereco: enderecoEmLinha(e), logo: e.logo,
+    endereco: enderecoEmLinha(e)?.replaceAll(" — ", " · "), logo: e.logo,
   };
 }

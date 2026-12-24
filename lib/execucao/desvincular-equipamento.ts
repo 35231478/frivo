@@ -275,6 +275,7 @@ export const MSG_REMOVIDO_NAO_ACHADO = "Registro removido não encontrado. Atual
 export const MSG_JA_RECUPERADO = "Este registro já foi recuperado.";
 export const MSG_RECUPERAR_CONCLUIDA = "OS concluída: o que foi apagado não volta mais.";
 export const MSG_RECUPERAR_CONFLITO = "O equipamento voltou à OS com respostas nos mesmos itens: as respostas antigas não podem ser recuperadas por cima.";
+export const MSG_REMOVIDO_INCOMPLETO = "O registro removido está incompleto e não pode ser recuperado.";
 
 interface DadosRemovidos {
   vinculo: { feito: boolean; feitoEm: string | null; feitoPorId: string | null; observacao: string | null; criadoEm: string; vinculadoEmCampoPorId: string | null };
@@ -283,6 +284,12 @@ interface DadosRemovidos {
   formulario: Prisma.RespostaFormularioEquipamentoCreateManyInput[];
   materiais: string[];
 }
+/** O guardado na remoção tem todas as partes? Um registro incompleto (gravado à mão, importado) não se recupera */
+const removidoCompleto = (d: unknown): d is DadosRemovidos => {
+  const x = d as Partial<DadosRemovidos> | null;
+  return !!x && typeof x === "object" && !!x.vinculo && typeof x.vinculo === "object"
+    && [x.respostas, x.fotos, x.formulario, x.materiais].every(Array.isArray);
+};
 
 /**
  * O escritório recupera o que foi apagado (até a OS ser concluída): o vínculo volta (ou junta com o que voltou a ser
@@ -296,7 +303,8 @@ export async function recuperarRemovido(ator: { empresaId: string; usuarioId: st
   if (!r) return erro(404, MSG_REMOVIDO_NAO_ACHADO);
   if (r.recuperadoEm) return erro(409, MSG_JA_RECUPERADO);
   if (osEncerrada(r.ordemServico.status) || STATUS_BLOQUEADOS.includes(r.atividade.status)) return erro(409, MSG_RECUPERAR_CONCLUIDA);
-  const d = r.dados as unknown as DadosRemovidos;
+  const d: unknown = r.dados;
+  if (!removidoCompleto(d)) return erro(400, MSG_REMOVIDO_INCOMPLETO);
   const onde = { atividadeId: r.atividadeId, equipamentoId: r.equipamentoId };
   const atual = await prisma.atividadeEquipamento.findFirst({ where: onde, select: { id: true, feito: true, feitoEm: true, observacao: true } });
   if (atual) {

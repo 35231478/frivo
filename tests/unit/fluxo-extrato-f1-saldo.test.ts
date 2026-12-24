@@ -135,7 +135,7 @@ describe("F1: onde a regra é usada", () => {
     const contas = ler("lib/financeiro/contas-bancarias-server.ts");
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
-    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true \}\)/);
+    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true, marcasDepois: true \}\)/);
     // Parte 6: a lista virou Contas financeiras, com a mesma função de saldo
     expect(ler("lib/financeiro/contas-financeiras-server.ts")).toMatch(/saldosDaEmpresa\(empresaId, agora\)/);
   });
@@ -143,7 +143,9 @@ describe("F1: onde a regra é usada", () => {
   it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
     const srv = ler("lib/financeiro/movimentos-server.ts");
     expect(srv).not.toMatch(/contaDoPagamento/);
-    expect(srv).toMatch(/id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,/);
+    // As colunas do pagamento vêm da leitura direta (velocidade, 24/12; a igualdade com o Prisma: leitura-direta-pg)
+    expect(srv).toMatch(/then\(\(ids\) => lerPagamentos\(empresaId, ids, db\)\)/);
+    expect(ler("lib/financeiro/leitura-direta.ts")).toMatch(/pagEstorno: "p\.estornado_em", pagConta: "p\.conta_bancaria_id"/);
     expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 
@@ -155,7 +157,7 @@ describe("F1: onde a regra é usada", () => {
     expect(tela).toMatch(/export const ROTULO_SEM_CONTA = "Lançamentos sem conta";/);
     expect(tela).toMatch(/<dt className="inline-flex items-center gap-1 text-ink-muted">\{ROTULO_SEM_CONTA\}<Dica texto=\{DICA_SEM_CONTA\}/);
     expect(tela).toMatch(/formatarMoeda\(emBranco\)/);
-    expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
+    expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums whitespace-nowrap font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
     expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).not.toMatch(/mais o que entrou/);
   });
 });

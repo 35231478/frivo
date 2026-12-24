@@ -1,7 +1,7 @@
 import "@/lib/forms/zod-ptbr";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { comMarcaDoCampo, ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { MSG_MODULO_DESLIGADO, moduloCatalogo, moduloDaPermissao } from "@/lib/modulos/catalogo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { prisma } from "@/lib/prisma";
@@ -81,11 +81,23 @@ export async function exigirDadosPessoais(acao: "gerenciar" | "excluir" = "geren
 }
 
 /**
+ * A sessão nas rotas do app do colaborador: com a assinatura do Frivo em atraso, registrar e concluir a OS continua
+ * valendo (lib/permissoes › comMarcaDoCampo). Sem atraso, a sessão volta igual.
+ */
+function sessaoDoCampo<S extends { user?: { permissoes?: unknown } } | null>(session: S): S {
+  if (!session?.user) return session;
+  const permissoes = comMarcaDoCampo(session.user.permissoes as Permissoes);
+  return permissoes === session.user.permissoes ? session : { ...session, user: { ...session.user, permissoes } };
+}
+
+/**
  * Como `exigirPermissao`, mas libera se o usuário tiver QUALQUER uma das permissões.
  * Ex.: execução de atividade em campo aceita "editar" ou "concluir" OS.
+ * `noCampo`: rota do app do colaborador (sessaoDoCampo).
  */
-export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][]) {
-  const session = await auth();
+export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][], op: { noCampo?: boolean } = {}) {
+  const lida = await auth();
+  const session = op.noCampo ? sessaoDoCampo(lida) : lida;
   if (!session?.user) {
     return { erro: true as const, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   }

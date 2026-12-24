@@ -201,7 +201,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
         )}
       </div>
       {abas && <div className={cn(aberta && "hidden lg:block")}>{abas}</div>}
-      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[28rem]"
+      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[28rem]" data-cartao-conversa=""
         style={{ "--largura-lista": `${larguraLista.largura}px` } as React.CSSProperties} data-largura-lista={larguraLista.largura}>
         {/* Lista */}
         <aside className={cn("relative flex flex-col min-h-0 border-r border-surface-border", aberta && "hidden lg:flex")} data-lista-conversas>
@@ -231,7 +231,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
             <div className="flex items-center gap-2">
               {([[false, "Todas"], [true, "Não lidas"]] as const).map(([v, r]) => (
                 <button key={r} type="button" onClick={() => setSoNaoLidas(v)} aria-pressed={soNaoLidas === v} data-filtro-conversas={v ? "nao-lidas" : "todas"}
-                  className={cn("rounded-full px-3 py-1 text-xs font-semibold border", soNaoLidas === v ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink-muted border-surface-border")}>
+                  className={cn("rounded-full px-3 py-1 max-lg:min-h-11 text-xs font-semibold border", soNaoLidas === v ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink-muted border-surface-border")}>
                   {r}
                 </button>
               ))}

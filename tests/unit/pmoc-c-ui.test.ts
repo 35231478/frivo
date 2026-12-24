@@ -266,6 +266,11 @@ describe("C1 — o plano no portal", () => {
     expect($$("[data-mes-pmoc] option").map((o) => o.getAttribute("value"))).toEqual(meses);
     expect(f.querySelector("[data-abrir-relatorio-mensal]")).not.toBeNull();
     expect(txt($("[data-laudo-vencido-aviso]"))).toBe("O laudo atual venceu. Peça nova coleta à empresa responsável.");
+    expect($("[data-pedir-coleta]")).toBeNull(); // quem não abre chamado não vê o botão
+    // Quem abre chamado pede a coleta ali mesmo, com o local já escolhido
+    document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { podePedir: true, planos: [{ ...PLANO, laudos: [{ ...LAUDOS[0], atual: true, situacao: "VENCIDO" }] }] } as any));
+    expect(txt($("[data-laudo-vencido-aviso]"))).toBe("O laudo atual venceu.");
+    expect($("[data-pedir-coleta]")!.getAttribute("href")).toBe(`/portal/chamados/novo?local=${PLANO.unidadeId}&assunto=coleta-laudo`);
     // Sem mês (plano a iniciar) e sem contato: nada aparece
     document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [{ ...PLANO, meses: [] }] }));
     expect($("[data-relatorio-mensal-plano]")).toBeNull();

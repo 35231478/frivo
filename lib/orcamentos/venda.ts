@@ -55,6 +55,19 @@ export function planoNoTotal(plano: ParcelaPlano[], total: number): ParcelaPlano
   return plano.map((p, i) => ({ ...p, valor: valores[i] }));
 }
 
+/**
+ * O valor digitado numa parcela (a entrada, por exemplo): as anteriores ficam, e o que falta se divide igual entre as
+ * seguintes. Na última, ou quando passa do total, nada se redistribui: a soma errada aparece para quem digitou.
+ */
+export function planoComValor(plano: ParcelaPlano[], i: number, valor: number, total: number): ParcelaPlano[] {
+  const novo = plano.map((p, k) => (k === i ? { ...p, valor } : p));
+  const seguintes = plano.length - i - 1;
+  const resto = Math.round(total * 100) - novo.slice(0, i + 1).reduce((s, p) => s + Math.round(p.valor * 100), 0);
+  if (!seguintes || !Number.isFinite(resto) || resto < seguintes) return novo;
+  const base = Math.floor(resto / seguintes), sobra = resto - base * seguintes;
+  return novo.map((p, k) => (k <= i ? p : { ...p, valor: (base + (k === i + 1 ? sobra : 0)) / 100 }));
+}
+
 /** O motivo de o plano não valer (o mesmo da Nova receita); à vista só pede o vencimento */
 export function motivoPlanoDaVenda(total: number, plano: ParcelaPlano[]): string | null {
   if (!plano.length || !DIA.test(plano[0].vencimento)) return "Informe o vencimento.";

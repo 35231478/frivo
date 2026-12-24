@@ -61,9 +61,9 @@ const abrirGerar = async () => { await clicar(linha("r1").querySelector("[data-c
 const URL_COMPRA = "/api/fiscal/recebidas/r1/compra";
 
 describe("Notas de compra: uma lista só", () => {
-  it("as duas origens na mesma tabela: Série-NF, situação, PDF e XML na linha e o botão Ações", async () => {
+  it("as duas origens na mesma tabela: Série - NF, situação, PDF e XML na linha e o botão Ações", async () => {
     await montar();
-    expect([...document.querySelectorAll("thead th")].map((t) => t.getAttribute("data-coluna"))).toEqual(["emissao", "fornecedor", "nf", "valor", "arquivo", "situacao", "acoes"]);
+    expect([...document.querySelectorAll("thead th")].map((t) => t.getAttribute("data-coluna"))).toEqual(["emissao", "fornecedor", "nf", "valor", "situacao", "arquivo", "acoes"]);
     expect(txt(linha("r1").querySelector("[data-situacao]"))).toBe("A informar");
     expect(txt(linha("n1").querySelector("[data-situacao]"))).toBe("Importada");
     expect(linha("r1").querySelector("[data-pdf-linha]")!.getAttribute("href")).toBe("/api/fiscal/recebidas/r1/arquivo?tipo=pdf");

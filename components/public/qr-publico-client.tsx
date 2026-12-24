@@ -5,6 +5,7 @@ import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, M
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { MSG_VIDEO_DESLIGADO, pareceVideo } from "@/lib/portal/video";
 import { mensagemDaFoto, reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
+import { loginComDestino } from "@/lib/portal/senha-provisoria";
 
 type Botao = "login" | "form" | null;
 type Dados = {
@@ -163,7 +164,7 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
               (o Enviar do próprio formulário); o outro botão só troca o tipo, sem perder o texto. */}
           {dados.botoes.chamado && form !== "CHAMADO" && (
             dados.botoes.chamado === "login" ? (
-              <a href="/portal/login" className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary-500 text-white px-4 py-3 text-sm font-semibold shadow-sm">
+              <a href={loginComDestino("/portal/chamados/novo")} className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary-500 text-white px-4 py-3 text-sm font-semibold shadow-sm">
                 <ClipboardList className="w-4 h-4" /> Abrir chamado (entrar)
               </a>
             ) : (

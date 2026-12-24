@@ -70,7 +70,7 @@ export async function renovarContrato(empresaId: string, contratoId: string, e: 
     if (erro) throw new ErroRenovacao(erro, 400);
 
     const valor = antes.valorMensal == null ? null : Number(antes.valorMensal);
-    const valorTotal = valorTotalDaVigencia(valor, chaveDiaCivil(antes.dataInicio), e.fimNovo, antes.periodicidade);
+    const valorTotal = valorTotalDaVigencia(valor, chaveDiaCivil(antes.dataInicio), e.fimNovo, antes);
     await tx.contrato.update({
       where: { id: contratoId },
       data: { dataFim: diaCivilDeChave(e.fimNovo)!, status: "ATIVO", ...(valorTotal != null ? { valorTotal } : {}) },

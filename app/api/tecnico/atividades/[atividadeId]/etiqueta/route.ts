@@ -21,7 +21,7 @@ type Params = { params: Promise<{ atividadeId: string }> };
  * Erros voltam como { erro, fallback: true }: o app segue com digitação.
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;

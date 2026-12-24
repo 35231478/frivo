@@ -221,6 +221,12 @@ export function nomeDoDocumento(l: LeituraDocumento): string {
   return l.numeroDocumento ? `${ROTULO_TIPO[l.tipo]} ${l.numeroDocumento}` : ROTULO_TIPO[l.tipo];
 }
 
+/** O documento no meio da frase, com o artigo: "a NF-e 4521" ou "o recibo 118" (com `prep`: "pela NF-e", "do recibo") */
+export function documentoNaFrase(l: LeituraDocumento, prep = ""): string {
+  const nome = nomeDoDocumento(l), nota = l.tipo === "NFE" || l.tipo === "NFSE";
+  return `${prep}${nota ? "a" : "o"} ${nota ? nome : nome.charAt(0).toLowerCase() + nome.slice(1)}`;
+}
+
 /**
  * A descrição que a Nova despesa já traz; a pessoa pode trocar. Com o fornecedor achado no cadastro, o nome dele
  * ("NF-e 4521 · Frigelar"); sem cadastro, a razão social do documento com as maiúsculas arrumadas.

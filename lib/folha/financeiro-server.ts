@@ -76,7 +76,7 @@ export async function fotosDaFolha(empresaId: string, competencia: string, db: D
   const fs = await db.folhaSnapshot.findMany({ where: { empresaId, competencia }, orderBy: { nome: "asc" } });
   type Detalhe = {
     encargos?: { nome: string; valor: number }[]; lancamentos?: { horasExtras?: number; bonus?: number };
-    adicional?: number; horasExtras?: number; beneficios?: FotoDoColaborador["beneficios"]; demitidoNoMes?: boolean;
+    adicional?: number; horasExtras?: number; beneficios?: FotoDoColaborador["beneficios"]; demitidoNoMes?: boolean; admitidoEm?: string;
   };
   const antigas = fs.filter((f) => !(f.detalhe as Detalhe | null)?.beneficios && num(f.beneficios) > 0).map((f) => f.colaboradorId);
   const cadastro = new Map((antigas.length
@@ -93,7 +93,7 @@ export async function fotosDaFolha(empresaId: string, competencia: string, db: D
       adicional: (cent(f.adicionais) - cent(horasExtras) - cent(bonus)) / 100, horasExtras, bonus, descontos: num(f.descontos),
       encargos: (d.encargos ?? []).map((e) => ({ nome: e.nome, valor: num(e.valor) })),
       beneficios: d.beneficios ?? (mesma ? hoje : { vt: 0, va: 0, plano: 0, outros: num(f.beneficios) }),
-      custoTotal: num(f.custoTotal), ...(d.demitidoNoMes && { demitido: true }),
+      custoTotal: num(f.custoTotal), ...(d.demitidoNoMes && { demitido: true }), ...(d.admitidoEm && { admitidoEm: d.admitidoEm }),
     };
   });
 }

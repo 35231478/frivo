@@ -1,4 +1,3 @@
-import { PageHeader } from "@/components/ui/page-header";
 import { UsuariosTela } from "@/components/cadastros/telas/usuarios";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -13,11 +12,8 @@ export async function TelaUsuarios() {
     : [];
   const emailsTecnicos = tecnicos.map((t) => t.email!.trim().toLowerCase()).filter(Boolean);
   return (
-    <div >
-      <PageHeader title="Usuários" description="Pessoas com acesso ao sistema e seus perfis" backHref="/configuracoes" />
-      <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <UsuariosTela usuarioAtualId={session?.user?.id ?? ""} emailsTecnicos={emailsTecnicos} />
-      </div>
+    <div data-tela-cadastro-lista>
+      <UsuariosTela titulo="Usuários" usuarioAtualId={session?.user?.id ?? ""} emailsTecnicos={emailsTecnicos} />
     </div>
   );
 }

@@ -18,7 +18,7 @@ import { STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 
 type Tx = Prisma.TransactionClient;
-type Db = Pick<typeof prisma, "fornecedor">;
+type Db = Pick<typeof prisma, "fornecedor" | "fornecedorContato" | "contatoCliente" | "fornecedorMarcadorVinculo" | "clienteMarcadorVinculo">;
 interface ClienteDoPerfil { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj: string | null; tipoPessoa?: string | null; telefone?: string | null; celular?: string | null; email?: string | null }
 
 /** Fornecedor da empresa com os mesmos dígitos de documento (gravado com ou sem pontuação) */
@@ -41,6 +41,24 @@ async function clienteComMesmoDocumentoTx(db: Tx, empresaId: string, doc: string
     select: { id: true, cpfCnpj: true, perfilCliente: true, fornecedor: { select: { id: true } } },
   });
   return candidatos.find((c) => digitos(c.cpfCnpj) === d) ?? null;
+}
+
+/**
+ * Quem era só fornecedor ganhou (ou foi ligado a) um cliente: os contatos e os marcadores dele aparecem no cadastro do
+ * cliente. Só acrescenta (o contato de mesmo nome e o marcador que o cliente já tem ficam como estão); os do fornecedor
+ * não são apagados. No formulário, os contatos já vêm no corpo do cliente: lá não passa por aqui.
+ */
+async function levarContatosEMarcadores(db: Db, empresaId: string, fornecedorId: string, clienteId: string) {
+  const [contatos, jaTem, marcadores] = await Promise.all([
+    db.fornecedorContato.findMany({ where: { fornecedorId, empresaId }, orderBy: { criadoEm: "asc" } }),
+    db.contatoCliente.findMany({ where: { clienteId, empresaId }, select: { nome: true, principal: true, ativo: true } }),
+    db.fornecedorMarcadorVinculo.findMany({ where: { fornecedorId, empresaId }, select: { marcadorId: true } }),
+  ]);
+  const nomes = new Set(jaTem.map((c) => c.nome.trim().toLowerCase()));
+  const temPrincipal = jaTem.some((c) => c.principal && c.ativo);
+  const novos = contatos.filter((c) => !nomes.has(c.nome.trim().toLowerCase()));
+  if (novos.length) await db.contatoCliente.createMany({ data: novos.map(({ nome, cargo, tipo, telefone, whatsapp, email, principal }) => ({ empresaId, clienteId, nome, cargo, tipo, telefone, whatsapp, email, principal: principal && !temPrincipal })) });
+  if (marcadores.length) await db.clienteMarcadorVinculo.createMany({ data: marcadores.map(({ marcadorId }) => ({ clienteId, marcadorId, empresaId })), skipDuplicates: true });
 }
 
 /**
@@ -72,6 +90,7 @@ export async function aplicarPerfilFornecedor(empresaId: string, cliente: Client
   if (existente) {
     if (existente.clienteId) return { acao: "recusado", motivo: `O fornecedor ${existente.nome}, de mesmo CPF/CNPJ, já está ligado a outro cliente.` };
     await db.fornecedor.update({ where: { id: existente.id }, data: { clienteId: cliente.id, ativo: true, perfilFornecedor: true } });
+    await levarContatosEMarcadores(db, empresaId, existente.id, cliente.id);
     return { acao: "ligado-existente", fornecedorId: existente.id, nome: existente.nome };
   }
   const d = digitos(doc);
@@ -186,6 +205,7 @@ export async function trocarPerfil(
     ? mesmo.id
     : (await tx.cliente.create({ data: dadosDoClienteDoFornecedor(empresaId, f), select: { id: true } })).id;
   await tx.fornecedor.update({ where: { id: f.id }, data: { clienteId } });
+  await levarContatosEMarcadores(tx, empresaId, f.id, clienteId);
   const antes = { perfilCliente: mesmo ? mesmo.perfilCliente : false, perfilFornecedor: f.perfilFornecedor };
   if (mesmo && !mesmo.perfilCliente) await tx.cliente.update({ where: { id: clienteId }, data: { perfilCliente: true } });
   await registrarAlteracaoCliente(tx, clienteId, mesmo ? "ATUALIZADO" : "CRIADO", quem, antes, { ...antes, perfilCliente: true });

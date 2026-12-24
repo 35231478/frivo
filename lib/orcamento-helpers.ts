@@ -5,6 +5,7 @@ import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo
 import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcamentos/materiais";
 import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
+import { repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
 
 /**
  * Os valores do orçamento a gravar, pelo cálculo único (lib/orcamentos/calculo.ts):
@@ -108,7 +109,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
   if (data.tipo !== "PROPOSTA_CONTRATO") {
     return {
       tipo: "COMUM" as const,
-      valorMensal: null, frequenciaContrato: null, diaExecucao: null,
+      valorMensal: null, frequenciaContrato: null, intervaloContrato: null, diaExecucao: null,
       dataInicioContrato: null, vigenciaMeses: null, dataFimContrato: null,
       condicaoPagamento: null, diaFaturamento: null, diaVencimentoContrato: null, perfilFaturamento: null,
       exigePcAntesNf: false,
@@ -120,10 +121,14 @@ export function montarCamposProposta(data: OrcamentoInput) {
   }
   const inicio = data.dataInicioContrato ? new Date(data.dataInicioContrato) : null;
   const dataFim = calcularDataFimContrato(inicio, data.vigenciaMeses ?? null);
+  // Repetir a cada N meses ou anos: o intervalo de nome próprio fica só na frequência
+  const r = data.intervaloContrato ? repeticaoDoPasso(data.intervaloContrato) : null;
+  const repeticao = r ? { frequencia: r.periodicidade, intervalo: r.intervaloMeses } : { frequencia: data.frequenciaContrato ?? null, intervalo: null };
   return {
     tipo: "PROPOSTA_CONTRATO" as const,
     valorMensal: data.valorMensal ?? null,
-    frequenciaContrato: data.frequenciaContrato ?? null,
+    frequenciaContrato: repeticao.frequencia,
+    intervaloContrato: repeticao.intervalo,
     diaExecucao: data.diaExecucao ?? null,
     dataInicioContrato: inicio,
     vigenciaMeses: data.vigenciaMeses ?? null,

@@ -182,3 +182,30 @@ describe("DRE: a tela", () => {
     expect($("[data-quadro-relatorio]")!.getAttribute("data-quadro-relatorio")).toBe("pagina");
   });
 });
+
+describe("DRE no celular", () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  /** Cada coluna com 100 px, na ordem da tabela */
+  async function rolagemAoAbrir(celular: boolean) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-04-20T15:00:00Z") });
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: celular && q.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+      return 100 * [...(this.parentElement?.children ?? [])].indexOf(this);
+    });
+    await montar();
+    return $("[data-rolagem-relatorio]")!.scrollLeft;
+  }
+
+  it("a tabela abre no mês de hoje", async () => { expect(await rolagemAoAbrir(true)).toBe(200); });
+  it("no computador, abre no começo", async () => { expect(await rolagemAoAbrir(false)).toBe(0); });
+
+  it("só o ano à vista; Mais filtros mostra a data, a periodicidade e as análises", async () => {
+    await montar();
+    const barra = $("[data-barra-dre]")!;
+    expect($$("[data-filtro-extra] select, [data-filtro-extra] input").length).toBe(4);
+    expect(barra.className).toContain("[data-filtro-extra]");
+    await clicar($("[data-mais-filtros-dre]"));
+    expect(barra.className).not.toContain("[data-filtro-extra]");
+  });
+});

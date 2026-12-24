@@ -79,6 +79,19 @@ describe("a situação de cada execução", () => {
       motivoNaoRealizada({ osId: null, osStatus: null }), motivoNaoRealizada({ osId: "1", osStatus: "CANCELADA" }), motivoNaoRealizada({ osId: "1", osStatus: "CONCLUIDA" }),
     ]).toEqual(["OS excluída", "OS cancelada", "OS concluída sem este equipamento"]);
   });
+
+  it("OS concluída com o equipamento marcado como NÃO ATENDIDO (parado): não realizada, com o motivo; feito em outra visita, vale o feito", () => {
+    const parado = os("1", { status: "CONCLUIDA", feitos: ["q2"], naoAtendidos: { q1: "Equipamento parado." } });
+    expect(situacaoDaExecucao(ex("q1", "2027-01", parado), HOJE)).toBe("NAO_REALIZADA");
+    expect(situacaoDaExecucao(ex("q2", "2027-01", parado), HOJE)).toBe("REALIZADA");
+    const c = cumprimentoDoPlano([ex("q1", "2027-01", parado), ex("q2", "2027-01", parado)], VIGENCIA, HOJE);
+    expect(c.total).toMatchObject({ devidas: 2, realizadas: 1, naoRealizadas: 1, percentual: 50 });
+    expect(c.pendencias.map((p) => [p.equipamentoId, p.naoAtendido, motivoNaoRealizada(p)])).toEqual([["q1", "Equipamento parado.", "equipamento não atendido"]]);
+    // Voltou noutra visita da mesma OS e atendeu
+    expect(situacaoDaExecucao(ex("q1", "2027-01", os("1", { status: "CONCLUIDA", feitos: ["q1"], naoAtendidos: { q1: "Sala fechada." } })), HOJE)).toBe("REALIZADA");
+    // OS ainda aberta: segue a data (o técnico pode voltar)
+    expect(situacaoDaExecucao(ex("q1", "2027-06", os("1", { naoAtendidos: { q1: "Sala fechada." } })), HOJE)).toBe("PREVISTA");
+  });
 });
 
 describe("o cumprimento do plano", () => {

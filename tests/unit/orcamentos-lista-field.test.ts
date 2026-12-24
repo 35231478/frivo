@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { condicoesChips, escreverLista, lerLista, OPCOES_SITUACOES, pedeCancelados } from "@/lib/orcamentos/filtros-chips";
+import { chaveCatalogo, condicoesChips, escreverLista, lerLista, OPCOES_SITUACOES, pedeCancelados } from "@/lib/orcamentos/filtros-chips";
 import { whereOrcamentos } from "@/lib/listas/filtros";
 
 const raiz = path.resolve(__dirname, "../..");
@@ -24,6 +24,13 @@ describe("chips da lista de orçamentos", () => {
     const c = condicoesChips({ situacoes: "APROVADO,RECUSADO,INVENTADA" }, hoje);
     expect(c).toEqual([{ OR: [{ status: "APROVADO" }, { status: "REPROVADO" }] }]);
     expect(OPCOES_SITUACOES.map((o) => o.label)).toContain("Vencido");
+  });
+
+  it("Produto/Serviço: com qualquer um dos itens escolhidos, dos dois cadastros", () => {
+    expect(condicoesChips({ catalogo: `${chaveCatalogo("SERVICO", "s1")},${chaveCatalogo("PRODUTO", "p1")}` }, hoje)).toEqual([
+      { OR: [{ servicos: { some: { servicoId: { in: ["s1"] } } } }, { produtos: { some: { produtoId: { in: ["p1"] } } } }] },
+    ]);
+    expect(condicoesChips({ catalogo: "invalido" }, hoje)).toEqual([]);
   });
 
   it("Moeda: real não filtra nada; outra moeda não acha nada", () => {
@@ -78,12 +85,13 @@ describe("alto da lista", () => {
     expect(f).toContain("/api/orcamentos/exportar");
   });
 
-  it("período e contadores na faixa de cima, a barra da seleção na tabela; os sete filtros do Field no painel, na mesma ordem", () => {
+  it("período, Pesquisar, tipo e atalhos na linha dos filtros, a barra da seleção na tabela; os sete filtros do Field no painel, na mesma ordem", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
-    expect(p).toContain("<BarraDaLista esquerda={faixa} />");
+    expect(p).toContain("periodo={periodoTela(periodo)}");
+    expect(p).toContain("atalhos={<AtalhosOrcamentos");
     expect(p).toContain("barra={barraSelecao}");
     expect(p).not.toContain("slotColunas");
-    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
+    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId", "catalogo"].map((param) => p.indexOf(`param: "${param}"`));
     expect(ordem.every((i) => i > 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });

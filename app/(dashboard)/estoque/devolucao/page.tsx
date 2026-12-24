@@ -42,7 +42,7 @@ export default async function FilaDevolucaoPage() {
           <PrimeiraVez frase="Nada a devolver." texto="A OS com sobra de material aparece aqui." />
         ) : (
           <TabelaPro
-            tela="estoque-devolucao"
+            tela="estoque-devolucao" colunasNoCabecalho
             atributos={{ "data-tabela-fila": true }}
             quebra="md"
             cartoes={

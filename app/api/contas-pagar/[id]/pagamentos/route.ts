@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { prisma } from "@/lib/prisma";
+import { validarDataUrl } from "@/lib/anexos-server";
+import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { pagamentoContaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
@@ -9,6 +11,9 @@ import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+
+/** O mesmo teto da tela (Informar pagamento › Comprovante) */
+const TAMANHO_MAX_COMPROVANTE = 3 * 1024 * 1024;
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -51,6 +56,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = pagamentoContaPagarSchema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const { confirmarRepetida, ...d } = parsed.data;
+  const comprovante = d.comprovante ? validarDataUrl(d.comprovante, "comprovante", { tipos: ["application/pdf", ...TIPOS_IMAGEM], tamanhoMax: TAMANHO_MAX_COMPROVANTE, mensagemTipo: "Envie um PDF ou uma imagem." }) : null;
+  if (comprovante && !comprovante.ok) return erroNoCampo("comprovante", comprovante.erro);
   // D-14: a baixa não tem data futura (como na importação e no Conta Azul)
   if (baixaFutura(d.dataPagamento)) return erroNoCampo("dataPagamento", msgBaixaFutura("Data do pagamento"));
 
@@ -65,7 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const r = await prisma.$transaction((tx) => registrarPagamentoPagar(tx, {
       empresaId, contaId: id,
-      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null, conferirRepetida: !confirmarRepetida },
+      pagamento: { ...d, comprovante: comprovante?.arquivo.conteudo ?? null, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null, conferirRepetida: !confirmarRepetida },
     }), { timeout: 20_000 });
     return NextResponse.json(r.conta, { status: 201 });
   } catch (e) {

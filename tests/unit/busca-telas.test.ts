@@ -37,4 +37,12 @@ describe("busca das telas", () => {
     expect(hrefs("contas a pagar", finVer)).toContain("/financeiro/contas-pagar");
     expect(hrefs("contas a receber", finVer)).not.toContain("/financeiro/contas-receber");
   });
+
+  it("Notas de compras: um nome só; quem não vê o Estoque a abre pelo Financeiro", () => {
+    const notas = (permissoes: any, desligados: any = null) => telasDaBusca("notas de compras", { permissoes: montarPermissoes(permissoes), role: "OPERADOR" }, desligados).map((t) => [t.rotulo, t.href]);
+    expect(notas({ estoque: ["visualizar"], financeiro: ["visualizar"] })).toEqual([["Notas de compras", "/estoque/notas"]]);
+    expect(notas({ financeiro: ["visualizar"] })).toEqual([["Notas de compras", "/financeiro/notas-recebidas"]]);
+    expect(notas({ clientes: ["visualizar"] })).toEqual([]);
+    expect(hrefs("notas recebidas")).toEqual(["/estoque/notas"]);
+  });
 });

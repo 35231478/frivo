@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { descricaoDaParcela, numeroDaParcela, type AplicarValor, type ProximaParcela } from "@/lib/contratos/valor-contrato";
+import { type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 const AVISO_JA_GERADAS = "Parcelas já recebidas, faturadas ou com boleto emitido não mudam. A mudança fica no Histórico do contrato.";
 
@@ -13,19 +14,19 @@ const AVISO_JA_GERADAS = "Parcelas já recebidas, faturadas ou com boleto emitid
  * é a do CA: vale "apenas para a parcela prevista para dd/mm/aaaa" ou "para todas as próximas parcelas do contrato".
  * Nenhuma vem marcada: quem salva escolhe.
  */
-export function DialogoAplicarValor({ aberto, proxima, valorAntes, valorDepois, periodicidade, referencia, salvando = false, onEscolher, onFechar }: {
+export function DialogoAplicarValor({ aberto, proxima, valorAntes, valorDepois, repeticao, referencia, salvando = false, onEscolher, onFechar }: {
   aberto: boolean;
   proxima: ProximaParcela;
   valorAntes: number;
   valorDepois: number;
-  periodicidade?: string | null;
+  repeticao?: Repeticao | null;
   referencia?: string | null;
   salvando?: boolean;
   onEscolher: (aplicar: AplicarValor) => void;
   onFechar: () => void;
 }) {
   const [escolha, setEscolha] = useState<AplicarValor | null>(null);
-  const parcela = descricaoDaParcela(proxima, periodicidade, referencia);
+  const parcela = descricaoDaParcela(proxima, repeticao, referencia);
   const numero = numeroDaParcela(proxima);
   const opcoes: { valor: AplicarValor; titulo: string; dica: string }[] = [
     {

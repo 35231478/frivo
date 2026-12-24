@@ -23,16 +23,16 @@ import type { LinhaNota } from "@/lib/compras/notas-lista-server";
 import { urlDoAtalho, type PeriodoTela } from "@/lib/periodo";
 
 /**
- * As colunas da lista de notas, na ordem do Conta Azul: Emissão, Fornecedor, Série-NF, Valor, Nota fiscal (PDF e XML) e
- * Situação. As outras o usuário liga e reordena no menu "Colunas" (a preferência é dele, em todas as telas iguais).
+ * As colunas da lista de notas, com os nomes e a ordem do Conta Azul: Emissão, Fornecedor, Série - NF, Valor (R$),
+ * Situação e, sem título, o PDF e o XML. As outras o usuário liga e reordena no menu "Colunas" (a preferência é dele, em todas as telas iguais).
  */
 export const COLUNAS_NOTAS: ColunaPro[] = [
   { id: "emissao", titulo: "Emissão", largura: 104 },
   { id: "fornecedor", titulo: "Fornecedor", minimo: 200, obrigatoria: true, classe: "truncate" },
-  { id: "nf", titulo: "Série-NF", largura: 130, obrigatoria: true },
+  { id: "nf", titulo: "Série - NF", largura: 130, obrigatoria: true },
   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-  { id: "arquivo", titulo: "Nota fiscal", largura: 110 },
   { id: "situacao", titulo: "Situação", largura: 190, obrigatoria: true },
+  { id: "arquivo", titulo: "PDF e XML", largura: 96, semTitulo: true },
   { id: "chave", titulo: "Chave de acesso", largura: 230, oculta: true },
   { id: "cnpj", titulo: "CNPJ do fornecedor", largura: 156, oculta: true },
   { id: "entrada", titulo: "Entrada", largura: 104, oculta: true },
@@ -162,7 +162,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
           {/* No celular a faixa da tabela não aparece: o período fica numa faixa própria acima dos cartões */}
           <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-compra" barra={periodoUi}
+            tela="notas-compra" colunasNoCabecalho barra={periodoUi}
             atributos={{ "data-tabela-notas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>

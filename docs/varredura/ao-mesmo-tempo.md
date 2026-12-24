@@ -76,7 +76,7 @@ Só com leitura do código, sem prova com pedidos juntos: gerar as OS da obra (a
 - **Contrato e orçamento:** a conferência é do documento inteiro, porque os itens são regravados juntos. "Salvar mesmo assim" troca o documento todo.
 - **Histórico:** o contrato e o orçamento passam a registrar a edição que não tinha linha própria, uma por pessoa a cada hora.
 - **Prova:** `edicao-ao-mesmo-tempo-pg.test.ts` e `edicao-ao-mesmo-tempo.test.ts`. No código anterior, 18 dos 20 casos com PostgreSQL falhavam.
-- **Limites:** arrastar a visita na Agenda não pergunta, vale o último movimento. Pedido de compra e equipamento seguem com a recusa que já tinham, sem o nome de quem mudou. Os demais cadastros não foram conferidos.
+- **Limites:** arrastar a visita na Agenda não pergunta, vale o último movimento. Pedido de compra e equipamento seguem com a recusa que já tinham, sem o nome de quem mudou. Cliente, fornecedor, colaborador, veículo, obra e rascunho da fatura: [35ª volta](cacada-mesmo-cadastro.md).
 
 ### AM-07. NFS-e: muitas emissões juntas deixavam a própria emissão sem conexão
 - **Reproduzir:** 20 emissões da mesma fatura ao mesmo tempo. Com 2 e 5, certo.

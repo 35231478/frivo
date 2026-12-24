@@ -15,6 +15,7 @@
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
  *   passouHorario=1  só as de hoje com a hora marcada já passada e sem início (lib/despacho/regras)
+ *   pendencia    esquecidas | impedimento | nao_concluida: as visitas de um item das Pendências (lib/atividades/pendencias)
  *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
  *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
  *                no Field)
@@ -86,8 +87,12 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   // O responsável ou um dos outros técnicos da visita (o técnico que faltou aparece em todas as dele)
   const tecnicoId = um(sp.tecnicoId);
   if (tecnicoId) ands.push({ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] });
-  const tipoOsId = um(sp.tipoOsId);
-  if (tipoOsId) ands.push({ OR: [{ tipoOsId }, { tipoOsId: null, ordemServico: { tipoOsId } }] });
+  // Um tipo de OS ou vários separados por vírgula: vale qualquer um deles, como no Field
+  const tipos = um(sp.tipoOsId).split(",").filter(Boolean);
+  if (tipos.length) {
+    const tipoOsId = tipos.length === 1 ? tipos[0] : { in: tipos };
+    ands.push({ OR: [{ tipoOsId }, { tipoOsId: null, ordemServico: { tipoOsId } }] });
+  }
   const situacao = um(sp.situacao);
   if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
 

@@ -1,16 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import type { PeriodoTela } from "@/lib/periodo";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
+import { cn } from "@/lib/utils";
 import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
+
+/**
+ * O topo do relatório no celular: a volta, o título e os três pontos. Salvar filtros, Acessar outro relatório, Exportar e
+ * os outros botões ficam recolhidos até tocar nos três pontos: abertos, eram quatro linhas antes do primeiro número.
+ */
+export const RECOLHIDO = "max-md:hidden";
+/** Esconde também o Editar e o Salvar filtros, que moram ao lado do título */
+export const TITULO_RECOLHIDO = "max-md:[&_[data-acoes-titulo]]:hidden";
+export function VoltaDoRelatorio() {
+  return (
+    <Link prefetch={false} href={URL_RELATORIOS} aria-label="Voltar aos relatórios" className="md:hidden alvo-44 shrink-0 p-1 -ml-1 text-ink-muted print:hidden" data-voltar-celular>
+      <ArrowLeft className="w-5 h-5" aria-hidden />
+    </Link>
+  );
+}
+export function MaisDoRelatorio({ aberto, alternar }: { aberto: boolean; alternar: () => void }) {
+  return (
+    <button type="button" onClick={alternar} aria-expanded={aberto} aria-label="Mais ações" title="Mais ações" data-mais-do-relatorio
+      className="md:hidden shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-surface-border bg-white text-ink print:hidden">
+      <MoreHorizontal className="w-4 h-4" aria-hidden />
+    </button>
+  );
+}
 
 /**
  * O topo de todo relatório aberto (diferenças do Conta Azul, linhas 116 a 123): o título com a estrela e o Salvar
@@ -21,7 +45,8 @@ import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
   id: string;
-  icone: ReactNode; titulo: string;
+  /** Só nos relatórios do operacional; no financeiro o título vem sozinho, como no Conta Azul */
+  icone?: ReactNode; titulo: string;
   /** Uma linha curta embaixo do título (menos de 110 caracteres) */
   sub?: ReactNode;
   /** O texto da ⓘ do título */
@@ -35,6 +60,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
 }) {
   const topo = useRef<HTMLDivElement>(null);
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
+  const [mais, setMais] = useState(false);
   useEffect(() => {
     const quadro = topo.current?.parentElement;
     if (!cheia || !quadro) return;
@@ -43,25 +69,27 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
     return () => { for (const k of Object.keys(atributos)) quadro.removeAttribute(k); };
   }, [cheia, titulo]);
   return (
-    <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
-      <div className="flex items-start gap-3 min-w-0">
-        <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>
-        <div className="min-w-0">
+    <div ref={topo} className="flex items-start justify-between gap-3 flex-wrap max-md:gap-2" data-cabecalho-relatorio={cheia ? "tela-cheia" : "pagina"}>
+      <div className={cn("flex items-start gap-3 max-md:gap-2 max-md:items-center min-w-0 max-md:w-full", !mais && TITULO_RECOLHIDO)}>
+        {!semVolta && <VoltaDoRelatorio />}
+        {icone && <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>}
+        <div className="min-w-0 max-md:flex-1">
           <TituloComEstrela id={id} nome={titulo} salvar={!semSalvar}>
             <h1 className="page-title flex items-center gap-2">{titulo}{ajuda && <Dica texto={ajuda} />}</h1>
           </TituloComEstrela>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}
-          <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden">
+          <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", !mais && RECOLHIDO)}>
             {!semVolta && (
-              <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+              <Link prefetch={false} href={URL_RELATORIOS} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
                 <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
               </Link>
             )}
             <AcessarOutroRelatorio atual={id} />
           </div>
         </div>
+        <MaisDoRelatorio aberto={mais} alternar={() => setMais((v) => !v)} />
       </div>
-      <div className="flex items-center gap-2 flex-wrap print:hidden">
+      <div className={cn("flex items-center gap-2 flex-wrap print:hidden", !mais && RECOLHIDO)} data-acoes-relatorio>
         {acoes}
         <button type="button" onClick={alternar} aria-pressed={cheia} aria-label={cheia ? "Sair da tela cheia" : "Tela cheia"} title={cheia ? "Sair da tela cheia" : "Tela cheia"}
           className="p-2 rounded-lg text-primary-700 hover:bg-surface-alt" data-tela-cheia>
@@ -91,12 +119,12 @@ export const paramsDoPeriodo = (p: PeriodoTela) => ({
 });
 
 /** Um cartão do resumo */
-export function CartaoResumo({ rotulo, valor, sub, forte, ativo, onClick, ...dados }: {
-  rotulo: string; valor: string; sub?: string; forte?: boolean; ativo?: boolean; onClick?: () => void; [k: `data-${string}`]: string;
+export function CartaoResumo({ rotulo, valor, sub, dica, forte, ativo, onClick, ...dados }: {
+  rotulo: string; valor: string; sub?: string; /** A conta do número, na ⓘ (só no cartão que não é botão) */ dica?: string; forte?: boolean; ativo?: boolean; onClick?: () => void; [k: `data-${string}`]: string;
 }) {
   const corpo = (
     <>
-      <p className="text-xs text-ink-muted">{rotulo}</p>
+      <p className="flex items-center gap-1 text-xs text-ink-muted">{rotulo}{dica && !onClick && <Dica rotulo={rotulo} texto={dica} />}</p>
       <p className={`text-lg font-semibold tabular-nums ${forte ? "text-acento" : "text-ink"}`}><ValorQueCabe texto={valor} /></p>
       {sub && <p className="text-xs text-ink-muted">{sub}</p>}
     </>

@@ -35,6 +35,8 @@ export function proximoPasso(f: {
   emiteBoleto: boolean;
   /** Alguma nota desta fatura está ENVIANDO/PROCESSANDO */
   notaEmAndamento?: boolean;
+  /** Todas as cobranças em aberto já têm boleto no banco (emitido por Contas a receber): cobrancasComBoleto */
+  comBoleto?: boolean;
 }): ProximoPasso | null {
   switch (f.status) {
     case "RASCUNHO": return { chave: "ENVIAR", rotulo: "Enviar para aprovação" };
@@ -44,11 +46,25 @@ export function proximoPasso(f: {
       if (f.notaEmAndamento) return null;
       if (f.emiteNota && f.semEmissao) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
       return { chave: "NOTA", rotulo: f.emiteNota ? "Emitir nota" : "Registrar nota emitida" };
-    case "NF_EMITIDA": return { chave: "BOLETO", rotulo: f.emiteBoleto ? "Gerar boleto" : "Registrar boleto gerado" };
+    case "NF_EMITIDA":
+      if (f.comBoleto) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
+      return { chave: "BOLETO", rotulo: f.emiteBoleto ? "Gerar boleto" : "Registrar boleto gerado" };
     case "APROVADA":
     case "BOLETO_GERADO": return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
     default: return null;
   }
+}
+
+/** As situações da conta que não esperam mais boleto (a parcelada cobra pelas parcelas) */
+const SEM_COBRAR = ["RECEBIDO", "CANCELADO", "PARCELADO", "RENEGOCIADO", "PERDA"];
+/**
+ * O boleto da fatura já saiu? Emitido por Contas a receber, a fatura continua "NF emitida" (quem muda a situação é a
+ * emissão pela fatura) e oferecia emitir e registrar outro. Vale só quando nenhuma cobrança em aberto está sem boleto:
+ * com uma parcela faltando, o "Emitir boleto" continua, para ela.
+ */
+export function cobrancasComBoleto(contas: readonly { status: string; boletoStatus?: string | null }[]): boolean {
+  const abertas = contas.filter((c) => !SEM_COBRAR.includes(c.status));
+  return abertas.length > 0 && abertas.every((c) => c.boletoStatus === "EMITIDO");
 }
 
 /** Folga entre o envio e a aprovação que o Faturar o mês grava no mesmo instante (marcarEnviada + aprovarMedicao) */

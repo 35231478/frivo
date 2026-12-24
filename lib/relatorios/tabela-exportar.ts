@@ -16,11 +16,13 @@ import {
   linhasDaPlanilha, linhasDoCsv, linhasDosFiltros, nomeDaAba, textoDaCelula,
   type ColunaTabela, type FormatoTabela, type RelatorioTabela, type SecaoTabela,
 } from "@/lib/relatorios/tabela";
+import { codigoDaPlanilha, corDoDestaque } from "@/lib/relatorios/formato";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /** "21/12/2026 às 14:30", no relógio de Brasília */
 export const geradoEmTabela = (agora: Date) => formatarData(agora, "dd/MM/yyyy 'às' HH:mm");
 
+const COR_DESTAQUE = { vermelho: C.atrasado, verde: C.ok, amarelo: C.atencao } as const;
 const RECUO_NIVEL = 10;
 const LARG_NUM = 74;
 const LARG_TEXTO_MIN = 170;
@@ -83,7 +85,7 @@ async function folhasDaTabela(m: ModeloTabelaPdf, ajustes: AjustesFolhas) {
       const largTexto = d.util - bloco.reduce((t, c) => t + larguras[c - 1], 0), indices = [0, ...bloco];
       d.tabela(
         indices.map((c) => ({ titulo: s.colunas[c]?.titulo ?? "", largura: c ? larguras[c - 1] : largTexto, direita: c > 0 && !ehTexto(c) })),
-        s.linhas.map((l) => indices.map((c) => (c ? textoDaCelula(l.celulas[c], s.colunas[c].tipo) : textoDaCelula(l.celulas[0])))),
+        s.linhas.map((l) => indices.map((c) => (c ? textoDaCelula(l.celulas[c], s.colunas[c].tipo, s.colunas[c].formato) : textoDaCelula(l.celulas[0])))),
         {
           folga: 5,
           ...(seguinte && b === blocos.length - 1 ? { fecho: { altura: 60, desenhar: () => { d.espaco(10); semLinhas(seguinte); } } } : {}),
@@ -94,6 +96,8 @@ async function folhasDaTabela(m: ModeloTabelaPdf, ajustes: AjustesFolhas) {
               fundo: l.estilo === "secao" ? C.acentoClaro : l.estilo === "total" ? C.fundo : undefined,
               tinta: (i2) => {
                 const c = indices[i2], v = l.celulas[c], tipo = s.colunas[c]?.tipo;
+                const cor = l.estilo === "total" ? null : corDoDestaque(v, s.colunas[c]?.formato);
+                if (cor) return COR_DESTAQUE[cor];
                 return c && typeof v === "number" && v < 0 && (tipo === "valor" || tipo === "percentual") ? C.atrasado : undefined;
               },
             };
@@ -130,7 +134,10 @@ export function planilhaDaTabela(r: RelatorioTabela, geradoEm: string): Buffer {
       linhas: linhasDaPlanilha(s),
       larguras: s.colunas.map((c, i) => c.largura ?? (i === 0 ? 44 : 16)),
       // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF
-      formatos: s.colunas.map((c) => (c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined)),
+      formatos: s.colunas.map((c) => {
+        const codigo = c.tipo && c.tipo !== "texto" ? codigoDaPlanilha(c.tipo, c.formato) : null;
+        return codigo ? { codigo } : c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined;
+      }),
     })),
     { nome: "Filtros", linhas: linhasDosFiltros(r, geradoEm), larguras: [80] },
   ]);

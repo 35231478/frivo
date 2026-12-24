@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Building2, ChevronLeft, ChevronRight, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw, Route } from "lucide-react";
 import { cn, iniciais } from "@/lib/utils";
 import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
+import { MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
@@ -160,6 +161,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const semPosicao = useMemo(() => lista.filter((t) => !t.posicao), [lista]);
   const fotos = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.foto])), [tecnicos]);
   const nomes = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.nome])), [tecnicos]);
+  const temPino = noMapa.length > 0 || pinos.length > 0;
+  const enquadrarTodos = () => { setSelecionado(null); setEnquadrar((n) => n + 1); };
   const novaAtividade = () => {
     const [a, m, d] = diaAtual.split("-").map(Number);
     return `/ordens/nova?${new URLSearchParams({ agendarPara: instanteBR(a, m - 1, d, 8, 0).toISOString() })}`;
@@ -167,20 +170,26 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
 
   return (
     <div className="space-y-4" data-mapa-tecnicos data-rastreio={dados.rastreio ? "ligado" : "desligado"} data-dia={diaAtual}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold text-ink tracking-tight">Mapa</h1>
-          <p className="text-sm text-ink-muted mt-1">Última posição conhecida de cada colaborador. Não é tempo real.</p>
+      {/* No celular (docs/padrao-celular.md, 1 e 2): título, Filtros, três pontos e Nova numa linha; os textos vêm embaixo */}
+      <header className="flex flex-wrap items-start justify-between gap-3 max-md:items-center max-md:gap-2">
+        <div className="min-w-0 max-md:contents">
+          <h1 className="font-display text-2xl font-bold text-ink tracking-tight max-md:mr-auto">Mapa</h1>
+          <p className="text-sm text-ink-muted mt-1 max-md:order-1 max-md:basis-full max-md:mt-0">Última posição conhecida de cada colaborador. Não é tempo real.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
-          <span className="text-xs text-ink-muted w-full sm:w-auto" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
-          {dia && <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} title="Otimizador de rotas" data-otimizador><Route className="w-4 h-4" aria-hidden /> Otimizador</Button>}
+        <div className="flex flex-wrap items-center gap-2 whitespace-nowrap max-md:contents">
+          <span className="text-xs text-ink-muted max-md:order-2 max-md:basis-full" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
+          {dia && <Button variant="outline" size="sm" className="max-md:hidden" onClick={() => setOtimizador(true)} title="Otimizador de rotas" data-otimizador><Route className="w-4 h-4" aria-hidden /> Otimizador</Button>}
           <FiltrarAtividades tela="mapa" filtros={filtros} onMudar={setFiltros} tecnicos={tecnicos} equipes={equipes} tiposOs={tiposOs} />
-          {(noMapa.length > 0 || pinos.length > 0) && <Button variant="outline" size="sm" onClick={() => { setSelecionado(null); setEnquadrar((n) => n + 1); }} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
-          <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
+          {temPino && <Button variant="outline" size="sm" className="max-md:hidden" onClick={enquadrarTodos} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
+          <Button variant="outline" size="sm" className="max-md:hidden" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
+          <MaisAcoes acoes={[]} soCelular={[
+            ...(dia ? [{ id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true) }] : []),
+            ...(temPino ? [{ id: "enquadrar", rotulo: "Enquadrar todos", icone: Maximize2, onClick: enquadrarTodos }] : []),
+            { id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: () => void atualizar(), desabilitado: atualizando ? "Atualizando as posições" : null },
+          ]} />
           {podeCriar && (
-            <Link href={novaAtividade()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600" data-nova-atividade>
-              <Plus className="w-4 h-4" aria-hidden /> Nova atividade
+            <Link href={novaAtividade()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600 max-md:h-9 max-md:py-0" title="Nova atividade" data-nova-atividade>
+              <Plus className="w-4 h-4" aria-hidden /> <span>Nova<span className="max-md:sr-only"> atividade</span></span>
             </Link>
           )}
         </div>
@@ -213,8 +222,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               <InputData value={dia} aria-label="Dia das atividades" className="w-36" onChange={(iso) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) router.push(`?dia=${iso}`); }} />
               <span className="text-sm font-semibold text-ink hidden sm:inline" data-dia-extenso>{diaPorExtenso(dia)}</span>
               <span className="ml-auto flex items-center gap-1.5">
-                <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
-                <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+                <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+                <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="alvo-44 max-lg:p-2.5 p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
                 <Link href={`?dia=${hoje ?? dia}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-surface-border text-sm font-semibold text-ink hover:bg-surface-alt" data-hoje>Hoje</Link>
               </span>
             </div>

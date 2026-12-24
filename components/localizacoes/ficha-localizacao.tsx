@@ -1,5 +1,6 @@
 "use client";
 
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
   const router = useRouter();
   const painel = usePainelSobreLista();
   const [aba, setAba] = useState<Aba>(abaDoLocal(abaInicial));
+  const faixaDeAbas = useFaixaDeAbas<HTMLDivElement>(aba);
   // Cada aba busca quando é aberta e continua montada: trocar de aba não perde o que foi digitado na Geral
   const [abertas, setAbertas] = useState<ReadonlySet<Aba>>(() => new Set<Aba>(["geral", abaDoLocal(abaInicial)]));
   const abrir = (a: Aba) => { setAba(a); setAbertas((s) => new Set(s).add(a)); };
@@ -44,7 +46,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
           {!painel && <Link href="/localizacoes" aria-label="Voltar às localizações" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white"><ChevronLeft className="w-5 h-5" aria-hidden /></Link>}
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight break-words flex items-baseline gap-x-3 flex-wrap" data-nome-local>
-              {local.nome}
+              <span className="min-w-0">{local.nome}</span>
               <span className="text-xs font-normal italic text-ink-muted">Atualizado em {formatarData(local.atualizadoEm, "dd/MM/yyyy HH:mm")}</span>
             </h1>
             <Link href={`/clientes/${cliente.id}`} className="text-sm text-ink-muted hover:text-primary-600 hover:underline break-words" data-cliente-do-local>{nomeCliente}</Link>
@@ -72,7 +74,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
         </div>
       </header>
 
-      <div role="tablist" aria-label="Localização" className="flex gap-1 border-b border-surface-border overflow-x-auto">
+      <div ref={faixaDeAbas} role="tablist" aria-label="Localização" className="flex gap-1 border-b border-surface-border overflow-x-auto">
         {ABAS.map(([id, rotulo, Icone]) => (
           <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => abrir(id)} data-aba={id}
             className={cn("inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap",

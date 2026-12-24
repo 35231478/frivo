@@ -92,19 +92,22 @@ async function abrirAba(permissoes: Permissoes = permissoesTotais(), somenteLeit
 }
 
 describe("aba Cronograma: o que mostra", () => {
-  it("os itens: a quem se aplica, tipo de OS, início, frequência por extenso, dia e próxima execução", async () => {
+  it("os itens, na ordem do Field: nome (o serviço e a quem se aplica), início, término, frequência, a cada, dia e próxima execução", async () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ itens: [
       itemTela("i1"),
       itemTela("i2", { tipoEquipamentoId: null, tipoEquipamento: null, equipamentoId: "qC", equipamento: { id: "qC", nome: "Chiller central", marca: "Carrier", modelo: "30XA", patrimonio: "CH-001", ativo: true }, intervaloMeses: 3, diaExecucao: 10, equipamentos: 1, proxima: "2026-12-10", tipoOs: { id: "to2", nome: "Higienização", ativo: true } }),
       itemTela("i3", { tipoEquipamentoId: null, tipoEquipamento: null, intervaloMeses: 4, equipamentos: 4, proxima: null }),
     ] });
-    await abrirAba();
-    const linhas = $$("[data-item]").map((tr) => [...tr.querySelectorAll("td")].slice(0, 6).map((td) => texto(td)));
+    await abrirAba(permissoesTotais(), true); // quem só visualiza lê o texto; quem edita tem os campos na linha
+    expect($$("[data-tabela-itens] th").map((th) => texto(th))).toEqual(["Nome", "Inicia em", "Termina em", "Frequência", "A cada", "Dia de execução", "Próxima execução", ""]);
+    const linhas = $$("[data-item]").map((tr) => [...tr.querySelectorAll("td")].slice(0, 7).map((td) => texto(td)));
     expect(linhas).toEqual([
-      ["Split3 equipamentos", "Manutenção preventiva", "12/11/2026", "Mensal", "25", "25/11/2026"],
-      ["CH-001 · Chiller central1 equipamento", "Higienização", "12/11/2026", "Trimestral", "10", "10/12/2026"],
-      ["Todos os equipamentos4 equipamentos", "Manutenção preventiva", "12/11/2026", "A cada 4 meses", "25", "—"],
+      ["Manutenção preventivaSplit · 3 equipamentos", "12/11/2026", "11/11/2027", "Mensal", "1 mês", "25", "25/11/2026"],
+      ["HigienizaçãoCH-001 · Chiller central · 1 equipamento", "12/11/2026", "11/11/2027", "Trimestral", "3 meses", "10", "10/12/2026"],
+      ["Manutenção preventivaTodos os equipamentos · 4 equipamentos", "12/11/2026", "11/11/2027", "A cada 4 meses", "4 meses", "25", "—"],
     ]);
+    expect($$("[data-item] input, [data-item] select")).toHaveLength(0);
+    await abrirAba();
     expect($$("[data-item-card]")).toHaveLength(3); // a versão de celular (cards) do mesmo conteúdo
   });
 
@@ -118,6 +121,13 @@ describe("aba Cronograma: o que mostra", () => {
     expect($$("[data-os] a").map((a) => a.getAttribute("href"))).toEqual(["/ordens/101", "/ordens/102"]);
     expect($("[data-pendencias]")).toBeNull();
     expect($("[data-sem-gerar]")).toBeNull();
+  });
+
+  it("a visita que passou sem começar é Atrasada, na tabela e no cartão; a concluída e a que ainda vem, não", async () => {
+    respostas[`GET ${URL_CRON}`].corpo = tela({ ordens: [osTela("103", "2026-11-25"), osTela("102", "2026-10-25"), osTela("101", "2026-09-25", { status: "CONCLUIDA" })], totais: { futuras: 1, passadas: 2 } });
+    await abrirAba();
+    expect($$("[data-os] td:last-child").map((td) => texto(td))).toEqual(["Agendada", "Atrasada", "Concluída"]);
+    expect($$("[data-os-card]").map((li) => /Atrasada/.test(texto(li)))).toEqual([false, true, false]);
   });
 
   it("por que não gera: rascunho, expirado e inativo têm a sua frase, e 'Reagendar atividades' fica desabilitado", async () => {
@@ -327,20 +337,20 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     ] });
     await abrirAba();
     const linhas = $$("[data-item]").map((tr) => [...tr.querySelectorAll("td")].map((td) => texto(td)));
-    expect(linhas.map((l) => [l[0], l[4], l[5]])).toEqual([
-      ["Split3 equipamentos4 execuções substituídas", "25", "25/11/2026"], // "substituídas" fica numa linha própria, abaixo
-      ["Split3 equipamentos", "25", "26/04/2027fim de semana: segunda"],
-      ["Split3 equipamentos1 execução substituída", "25", "25/11/2026fim de semana: sexta"],
+    expect(linhas.map((l) => [l[0], l[6]])).toEqual([
+      ["Manutenção preventivaSplit · 3 equipamentos4 execuções substituídas", "25/11/2026"], // "substituídas" fica numa linha própria, abaixo
+      ["HigienizaçãoSplit · 3 equipamentos", "26/04/2027fim de semana: segunda"],
+      ["Manutenção preventivaSplit · 3 equipamentos1 execução substituída", "25/11/2026fim de semana: sexta"],
     ]);
     expect($$("[data-item] [data-substituidas]").map((e) => texto(e))).toEqual(["4 execuções substituídas", "1 execução substituída"]);
     expect($$("[data-fim-semana]").map((e) => e.getAttribute("data-fim-semana"))).toEqual(["POSTERGAR", "ADIANTAR"]);
     // no celular (cards), o mesmo conteúdo
     const cards = $$("[data-item-card]").map((c) => texto(c));
-    expect(cards[0]).toContain("Split · 3 equipamentos");
+    expect(cards[0]).toContain("Split · 3 equipamentos"); // o serviço vem antes, como na tabela
     expect($$("[data-item-card] [data-substituidas]").map((e) => texto(e))).toEqual(["4 execuções substituídas", "1 execução substituída"]); // numa linha própria
-    expect(cards[0]).toContain("Manutenção preventiva · Mensal, dia 25");
+    expect(cards[0]).toContain("Mensal, dia 25");
     expect(cards[0]).not.toContain("fim de semana");
-    expect(cards[1]).toContain("Higienização · Semestral, dia 25 (fim de semana: segunda)");
+    expect(cards[1]).toContain("Semestral, dia 25 (fim de semana: segunda)");
     expect(cards[1]).not.toContain("substituída");
     expect(cards[2]).toContain("1 execução substituída");
   });
@@ -457,6 +467,64 @@ describe("aba Cronograma: Reagendar atividades", () => {
   });
 });
 
+describe("aba Cronograma: o filtro das atividades geradas", () => {
+  it("por vir, atrasada (o dia passou e a visita não aconteceu), concluída e cancelada; sem nada no filtro, a saída é limpar", async () => {
+    respostas[`GET ${URL_CRON}`].corpo = tela({ ordens: [osTela("1", "2026-11-25"), osTela("2", "2026-11-05"), osTela("3", "2026-10-05", { status: "CONCLUIDA" })], totais: { futuras: 1, passadas: 2 } });
+    await abrirAba();
+    const ver = async (v: string) => { await digitar("[aria-label='Situação das atividades']", v); return $$("[data-os]").map((e) => e.getAttribute("data-os")); };
+    expect(await ver("POR_VIR")).toEqual(["1"]);
+    expect(await ver("ATRASADA")).toEqual(["2"]);
+    expect(await ver("CONCLUIDA")).toEqual(["3"]);
+    expect(await ver("CANCELADA")).toEqual([]);
+    await clicar($("[data-limpar-sem-resultado]"));
+    expect($$("[data-os]")).toHaveLength(3);
+  });
+});
+
+describe("aba Cronograma: a edição na própria linha, como no Field", () => {
+  const campo = (nome: string) => `[data-item='i1'] [aria-label='${nome} de Manutenção preventiva']`;
+  const put = () => pedidos.filter((p) => p.metodo === "PUT");
+
+  it("mudar um campo só grava em Salvar, com o resto do item como estava; a agenda feita não muda, e o aviso diz", async () => {
+    respostas[`PUT ${URL_CRON}/i1`] = { status: 200, corpo: { cronograma: tela({ itens: [itemTela("i1", { diaExecucao: 10, proxima: "2026-12-10" })] }) } };
+    await abrirAba();
+    expect(texto($("[data-aviso-cronograma]"))).toContain("não alteram as OS já agendadas");
+    expect($("[data-salvar-linha]")).toBeNull();
+    await digitar(campo("Dia de execução"), "10");
+    expect(put()).toHaveLength(0);
+    await clicar($("[data-salvar-linha]"));
+    expect(put()).toEqual([{ url: `${URL_CRON}/i1`, metodo: "PUT", corpo: { tipoEquipamentoId: "teSplit", equipamentoId: null, tipoOsId: "to1", fimSemana: "MANTER", dataInicio: "2026-11-12", intervaloMeses: 1, diaExecucao: 10 } }]);
+    expect($("[data-salvar-linha]")).toBeNull();
+    expect(texto($("[data-item='i1']"))).toContain("10/12/2026");
+  });
+
+  it("a frequência e o 'a cada' andam juntos; Descartar, ou voltar ao que era, desfaz sem gravar", async () => {
+    await abrirAba();
+    await digitar(campo("Frequência"), "6");
+    expect(($(campo("Intervalo em meses")) as HTMLInputElement).value).toBe("6");
+    await digitar(campo("Intervalo em meses"), "5");
+    expect(($(campo("Frequência")) as HTMLSelectElement).value).toBe("outro");
+    await clicar($("[aria-label='Descartar a mudança']"));
+    expect(($(campo("Intervalo em meses")) as HTMLInputElement).value).toBe("1");
+    await digitar(campo("Dia de execução"), "9");
+    await digitar(campo("Dia de execução"), "25");
+    expect($("[data-salvar-linha]")).toBeNull();
+    expect(put()).toHaveLength(0);
+  });
+
+  it("o servidor recusou: o motivo sai abaixo da linha, com o que foi digitado; reagendar pede para salvar ou descartar antes", async () => {
+    respostas[`PUT ${URL_CRON}/i1`] = { status: 400, corpo: { erro: "O dia de execução vai de 1 a 28." } };
+    await abrirAba();
+    await digitar(campo("Dia de execução"), "31");
+    await clicar($("[data-reagendar]"));
+    expect($("[data-modal-reagendar]")).toBeNull();
+    expect(toast).toHaveBeenCalledWith("Salve ou descarte a mudança do item antes de reagendar.", "info");
+    await clicar($("[data-salvar-linha]"));
+    expect(texto($("[data-erro-linha]"))).toBe("O dia de execução vai de 1 a 28.");
+    expect(($(campo("Dia de execução")) as HTMLInputElement).value).toBe("31");
+  });
+});
+
 describe("aba Cronograma: permissões na tela", () => {
   it("quem só visualiza: vê itens e OS; sem Novo item, Editar, Excluir nem Reagendar — e a pendência vira só informação", async () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ previa: { ...SEM_PREVIA, mover: 1 } });
@@ -496,7 +564,7 @@ describe("editor do PMOC e OS", () => {
     const abas = () => $$("[role=tab]").map((b) => [texto(b).replace(/\s*\d+$/, ""), (b as HTMLButtonElement).disabled]);
     expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", true], ["Ambientes", true], ["Cronograma", true], ["Ocorrências", true], ["Histórico", true]]); // plano novo: salvar primeiro
     await abrirEditor({ inicial: plano() });
-    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", false], ["Ambientes", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
+    expect(abas()).toEqual([["Acompanhamento", false], ["Identificação", false], ["Equipamentos AVAC", false], ["Ambientes", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
     expect($$("[data-aba-futura]")).toEqual([]);
     await clicar($("[role=tab][data-aba='cronograma']"));
     expect($("[data-cronograma]")).toBeTruthy();

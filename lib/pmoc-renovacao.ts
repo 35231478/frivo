@@ -2,11 +2,12 @@
  * PMOC — RENOVAÇÃO anual: regras puras (tela e servidor; sem banco).
  *
  * Renovar cria um plano NOVO, em rascunho, para a próxima vigência, já com o que dá trabalho remontar:
- * cliente, unidade, responsável técnico, texto técnico, os equipamentos ATIVOS e o CRONOGRAMA inteiro,
- * com o início de cada item deslocado para a nova vigência.
+ * cliente, unidade, responsável técnico, texto técnico, quem executa (o do plano e o de cada item), os ambientes
+ * climatizados, os equipamentos ATIVOS e o CRONOGRAMA inteiro, com o início de cada item deslocado para a nova vigência.
  *
  * Não vai: a ART (número e arquivo — cada ano tem a sua), o link público, o histórico, os avisos e as
- * OS já geradas. Item que apontava para um equipamento inativado também fica de fora.
+ * OS já geradas. Item que apontava para um equipamento inativado também fica de fora, assim como o técnico ou a equipe
+ * que foi inativada (a OS nasceria sem técnico).
  *
  * O deslocamento dos itens: o item que começava junto com o plano (ou antes) começa junto com o plano
  * novo; os demais andam o mesmo número de meses que o início do plano andou — numa renovação de um
@@ -176,12 +177,23 @@ export function lerReferencia(detalhes: string | null): { texto: string | null; 
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** "a", "a e b", "a, b e c" */
+const enumerar = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l.at(-1)}`);
+
+/** Quem executa, como o diálogo mostra: o técnico ou a equipe do plano, ou a de um item (`servico`) */
+export interface ExecutorDaOrigem { rotulo: string; ativo: boolean; servico?: string }
+/** Os executores que ficam: os inativos, cada um com onde estava ("Carlos Lima (plano)") */
+export const executoresFora = (l: ExecutorDaOrigem[]): string[] => [...new Set(l.filter((e) => !e.ativo).map((e) => `${e.rotulo} (${e.servico ?? "plano"})`))];
+
 /** O resumo do que foi levado, para o histórico do plano novo */
-export function resumoDoQueFoi(p: PlanoRenovacao): string {
+export function resumoDoQueFoi(p: PlanoRenovacao, extra: { ambientes?: number; executores?: ExecutorDaOrigem[] } = {}): string {
   const partesDoResumo = [plural(p.equipamentoIds.length, "equipamento", "equipamentos"), plural(p.itens.length, "item do cronograma", "itens do cronograma")];
+  if (extra.ambientes) partesDoResumo.push(plural(extra.ambientes, "ambiente", "ambientes"));
+  const semExecutor = executoresFora(extra.executores ?? []);
   const fora = [
     p.equipamentosFora.length ? plural(p.equipamentosFora.length, "equipamento inativo", "equipamentos inativos") : "",
     p.itensFora.length ? plural(p.itensFora.length, "item do cronograma", "itens do cronograma") : "",
+    ...semExecutor.map((e) => `${e}, inativo`),
   ].filter(Boolean);
-  return `Levou ${partesDoResumo.join(" e ")}.${fora.length ? ` Ficaram de fora: ${fora.join(" e ")}.` : ""} A ART não é levada.`;
+  return `Levou ${enumerar(partesDoResumo)}.${fora.length ? ` Ficaram de fora: ${enumerar(fora)}.` : ""} A ART não é levada.`;
 }

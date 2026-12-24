@@ -219,3 +219,21 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     expect($("[data-novo-colaborador]")).toBeNull();
   });
 });
+
+describe("Montar equipes sem ninguém na lista", () => {
+  const abrir = async (colaboradores: typeof DADOS.colaboradores, gerencia = true) => {
+    const { MontadorEquipes } = await import("@/components/equipes/montador-equipes");
+    await montar(createElement(MontadorEquipes, { equipesIniciais: [], colaboradores, podeGerenciar: gerencia } as any), montarPermissoes({ equipes: gerencia ? ["visualizar", "gerenciar"] : ["visualizar"] }));
+  };
+
+  it("empresa nova: diz que não há colaborador e leva ao cadastro, sem Limpar filtros", async () => {
+    await abrir([]);
+    expect(txt($("[data-pool]"))).toBe("Nenhum colaborador cadastrado. Novo colaborador");
+    expect($("[data-pool] a")!.getAttribute("href")).toBe("/colaboradores/novo");
+  });
+
+  it("quem só visualiza não recebe o botão", async () => {
+    await abrir([], false);
+    expect(txt($("[data-pool]"))).toBe("Nenhum colaborador cadastrado.");
+  });
+});

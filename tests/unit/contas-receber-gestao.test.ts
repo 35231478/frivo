@@ -96,9 +96,17 @@ describe("travas de valor e vencimento", () => {
     expect(travasDaConta({ ...aberta, boletoStatus: "EMITIDO" })).toEqual({
       valor: "Boleto emitido: cancele o boleto para mudar.", vencimento: "Boleto emitido: mude o vencimento na janela do boleto.",
     });
+    // Com a nota emitida (ou parcela), cancelar o boleto não soltaria o valor: o motivo é o que continua valendo
+    const presoNoBoleto = { vencimento: "Boleto emitido: mude o vencimento na janela do boleto." };
+    expect(travasDaConta({ ...aberta, boletoStatus: "EMITIDO", notas: [{ status: "CONCLUIDO" }] })).toEqual({ valor: "Valor da nota fiscal emitida.", ...presoNoBoleto });
+    expect(travasDaConta({ ...aberta, boletoStatus: "EMITIDO", lancamentoId: "l1" })).toEqual({ valor: "Parcela: o valor vem do parcelamento.", ...presoNoBoleto });
     expect(travasDaConta({ ...aberta, boletoStatus: "CANCELADO" })).toEqual({ valor: null, vencimento: null });
     expect(travasDaConta({ ...aberta, notas: [{ status: "CONCLUIDO" }] })).toEqual({ valor: "Valor da nota fiscal emitida.", vencimento: null });
     expect(travasDaConta({ ...aberta, notas: [{ status: "REJEITADO" }] })).toEqual({ valor: null, vencimento: null });
+  });
+  it("cobrança de fatura: o valor vem da fatura, o vencimento muda; a prevista do contrato ainda muda", () => {
+    expect(travasDaConta({ status: "PREVISTO", medicaoId: "m" })).toEqual({ valor: "O valor vem da fatura. Para mudar, cancele a fatura e gere outra.", vencimento: null });
+    expect(travasDaConta({ status: "PREVISTO", contratoId: "ct" })).toEqual({ valor: null, vencimento: null });
   });
 });
 

@@ -20,9 +20,10 @@ import {
   type LocalDoContrato, type ResultadoRascunhos,
 } from "@/lib/pmoc-do-contrato";
 import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 
 const SELECT_CONTRATO = {
-  id: true, numero: true, clienteId: true, periodicidade: true, dataInicio: true, dataFim: true,
+  id: true, numero: true, clienteId: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true,
   unidades: { select: { unidade: { select: { id: true, nome: true, clienteId: true } } } },
   recorrenciasLocais: { select: { unidadeId: true, frequencia: true, tipoOsId: true, dataPrimeiraOs: true, fimSemana: true } },
   origemOrcamento: { select: { diaExecucao: true, equipamentosCobertos: true, unidade: { select: { id: true, nome: true, clienteId: true } } } },
@@ -110,7 +111,7 @@ export async function criarRascunhosDoContrato(
   const ocupados = await emOutroPlanoVigente(empresaId, equipamentos.map((e) => e.id), vigencia);
   const escolhidos = new Set(c.origemOrcamento?.equipamentosCobertos ?? []);
   const descricao = config.textoPadrao?.trim() ? config.textoPadrao : DESCRICAO_PADRAO_PMOC;
-  const intervaloContrato = intervaloDaPeriodicidade(c.periodicidade);
+  const intervaloContrato = passoCobranca(c);
 
   return prisma.$transaction(async (tx) => {
     // Uma criação por contrato de cada vez: o segundo clique espera e encontra os planos do primeiro

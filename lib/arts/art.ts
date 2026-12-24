@@ -111,7 +111,9 @@ export function valorDe(v: unknown): number | null | "invalido" {
   if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : "invalido";
   const s = String(v).trim().replace(/^R\$\s*/, "");
   if (!s) return null;
-  const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
+  // "1.500" é mil e quinhentos (gravava R$ 1,50)
+  const milhar = s.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s);
+  const n = Number(milhar ? s.replace(/\./g, "").replace(",", ".") : s);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : "invalido";
 }
 

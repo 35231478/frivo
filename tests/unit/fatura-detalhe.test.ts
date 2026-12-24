@@ -3,7 +3,7 @@
  * está dentro — e o filtro "Faturas" de Contas a receber (docs/faturar-o-mes.md, parte 3).
  */
 import { describe, expect, it } from "vitest";
-import { conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { cobrancasComBoleto, conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { condFaturaReceber } from "@/lib/financeiro/lista-receber";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 
@@ -33,6 +33,18 @@ describe("próximo passo da fatura", () => {
     expect(passo("PC_RECEBIDO", { emiteNota: false })).toEqual({ chave: "NOTA", rotulo: "Registrar nota emitida" });
     expect(passo("NF_EMITIDA", { emiteBoleto: false })).toEqual({ chave: "BOLETO", rotulo: "Registrar boleto gerado" });
     expect(passo("PC_RECEBIDO", { notaEmAndamento: true })).toBeNull();
+  });
+
+  it("boleto já emitido por Contas a receber: o passo é o recebimento; com uma cobrança sem boleto, continua o boleto", () => {
+    const b = (status: string, boletoStatus: string | null) => ({ status, boletoStatus });
+    expect(cobrancasComBoleto([b("A_RECEBER", "EMITIDO")])).toBe(true);
+    expect(cobrancasComBoleto([b("PARCELADO", null), b("RECEBIDO", "PAGO"), b("ATRASADO", "EMITIDO")])).toBe(true);
+    expect(cobrancasComBoleto([b("A_RECEBER", "EMITIDO"), b("A_RECEBER", null)])).toBe(false);
+    expect(cobrancasComBoleto([b("A_RECEBER", "VENCIDO")])).toBe(false);
+    expect(cobrancasComBoleto([b("RECEBIDO", "PAGO")])).toBe(false);
+    expect(cobrancasComBoleto([])).toBe(false);
+    expect(passo("NF_EMITIDA", { comBoleto: true })).toEqual({ chave: "RECEBIMENTO", rotulo: "Informar recebimento" });
+    expect(passo("PC_RECEBIDO", { comBoleto: true })?.chave).toBe("NOTA");
   });
 });
 

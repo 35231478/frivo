@@ -18,7 +18,7 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
-import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type AberturaEmBranco, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
+import { compararDia, ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type AberturaEmBranco, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -75,6 +75,8 @@ export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   /** Todas as categorias e centros do rateio da conta */
   rateio?: ClassificacaoRateio;
+  /** A categoria que a tela mostra, no valor do filtro (a receita antiga só tem o texto); o servidor marca quando há filtro */
+  chaveCategoria?: string;
   /** Com filtro de categoria ou centro: a parte do valor que é do filtro (a lista mostra e soma só ela; o saldo é o da conta) */
   parte?: number;
   origem: OrigemLinha;
@@ -268,7 +270,7 @@ export interface Extrato {
 
 const ORDEM_ORIGEM: Record<string, number> = { SALDO_INICIAL: 0 };
 const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
-  a.dia.localeCompare(b.dia)
+  compararDia(a.dia, b.dia)
   || (ORDEM_ORIGEM[a.origem] ?? 1) - (ORDEM_ORIGEM[b.origem] ?? 1)
   || Number(b.realizada) - Number(a.realizada)
   || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1)

@@ -1,8 +1,8 @@
 "use client";
 
-import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useState, useEffect, useMemo, type ReactNode } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +12,8 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Drawer } from "@/components/ui/drawer";
-import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { BOTAO_SECUNDARIO, BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { CampoBusca, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
@@ -20,7 +21,7 @@ import { semAcento, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { formatarData } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { ConstrutorPerguntas, MAX_DESCRICAO, comChave, copiarPerguntas, type PerguntaTela } from "@/components/config/formularios/construtor";
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
 import { duplicarPergunta, ehEscolha, erroSemPerguntas, opcoesDaEscolha, problemaDaCondicao, problemaDaPergunta } from "@/lib/formularios/perguntas";
@@ -30,7 +31,7 @@ import { FormularioHistorico, FormularioVinculos } from "@/components/config/for
 import { MAX_BYTES_MODELO, MSG_MODELO_GRANDE, lerArquivoDeModelo, modeloParaArquivo, nomeDoArquivo } from "@/lib/formularios/exportacao";
 import { PERIODOS_DATA, dentroDoPeriodo, type PeriodoData } from "@/lib/formularios/filtros";
 import {
-  Archive, ArchiveRestore, Plus, Pencil, Check, Copy, FilePlus2,
+  Archive, ArchiveRestore, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet, BookOpen,
 } from "lucide-react";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -45,7 +46,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "campos", titulo: "Perguntas", largura: 96, alinhar: "direita" },
   { id: "criadoEm", titulo: "Criado em", largura: 140 },
   { id: "atualizadoEm", titulo: "Última atualização", largura: 150 },
-  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
+  { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 124, alinhar: "direita" },
 ];
 
 const ABAS: readonly { id: AbaAtivosInativos; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Arquivados" }];
@@ -137,6 +138,11 @@ export function TelaFormularios() {
 
   // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum formulário cadastrado"
   const [erroLista, setErroLista] = useState("");
+  /** O formulário do Arquivar ou Desarquivar escolhido no menu da linha */
+  const [arquivando, setArquivando] = useState<Formulario | null>(null);
+  /** Celular: os filtros abrem pelo Filtrar do topo */
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const arquivoRef = useRef<HTMLInputElement>(null);
   async function carregarLista() {
     setErroLista(""); setFormularios(null); setInativos(null);
     const reserva = "Não foi possível carregar os formulários. Tente de novo.";
@@ -259,6 +265,7 @@ export function TelaFormularios() {
     && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)
     && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao]);
   const comFiltro = !!q || !!filtroVisibilidade || !!filtroCriacao || !!filtroAtualizacao;
+  const nFiltros = [filtroVisibilidade, filtroCriacao, filtroAtualizacao].filter(Boolean).length;
   // 25 por página, como no Field; outro filtro ou outra aba volta à primeira
   useEffect(() => { setPagina(1); }, [aba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao, porPagina]);
   const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(filtrados.length / porPagina)));
@@ -287,34 +294,47 @@ export function TelaFormularios() {
   }
 
 
-  const acoes = (f: Formulario) => (
-    <span className="inline-flex items-center justify-end gap-0.5" data-acoes-formulario>
-      <button type="button" onClick={() => abrir(f)} aria-label={`${podeGerenciar ? "Editar" : "Ver"} ${f.nome}`} title={podeGerenciar ? "Editar" : "Ver"} data-abrir-formulario={f.id}
-        className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
-        {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
-      </button>
-      {podeGerenciar && (
-        <button type="button" onClick={() => duplicarFormulario(f)} aria-label={`Duplicar ${f.nome}`} title="Duplicar" data-duplicar-formulario={f.id}
+  /** Tira o formulário excluído das duas abas (e da gaveta, se era ele) */
+  const aoExcluir = (f: Formulario) => () => {
+    setFormularios((p) => (p ?? []).filter((x) => x.id !== f.id));
+    setInativos((p) => (p ? p.filter((x) => x.id !== f.id) : p));
+    setEditando((e) => (e === f.id ? null : e));
+  };
+
+  /** Como nos outros cadastros: Editar à vista e o resto no botão Ações (no cartão do celular, ⋮) */
+  const acoes = (f: Formulario, cartao = false) => {
+    const ativo = aba !== "inativos";
+    const menu = podeGerenciar && (
+      <MenuAcoes rotulo={`Ações de ${f.nome}`} dadosGatilho={{ "data-menu-formulario": f.id }}>
+        {(fechar) => (
+          <>
+            <ItemMenu id="duplicar" icone={Copy} onClick={() => { fechar(); duplicarFormulario(f); }} dados={{ "data-duplicar-formulario": f.id }}>Duplicar</ItemMenu>
+            <ItemMenu id="arquivar" icone={ativo ? Archive : ArchiveRestore} onClick={() => { fechar(); setArquivando(f); }}
+              dados={ativo ? { "data-inativar-formulario": f.id } : { "data-reativar-formulario": f.id }}>{ativo ? "Arquivar" : "Desarquivar"}</ItemMenu>
+            <ItemExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} fechar={fechar} aoExcluir={aoExcluir(f)} />
+          </>
+        )}
+      </MenuAcoes>
+    );
+    return (
+      <span className="inline-flex items-center justify-end gap-1" data-acoes-formulario>
+        <button type="button" onClick={() => abrir(f)} aria-label={`${podeGerenciar ? "Editar" : "Ver"} ${f.nome}`} title={podeGerenciar ? "Editar" : "Ver"} data-abrir-formulario={f.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
-          <Copy className="w-4 h-4" aria-hidden />
+          {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
         </button>
-      )}
-      {botaoArquivar(f)}
-      <ExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} aoExcluir={() => {
-        setFormularios((p) => (p ?? []).filter((x) => x.id !== f.id));
-        setInativos((p) => (p ? p.filter((x) => x.id !== f.id) : p));
-        setEditando((e) => (e === f.id ? null : e));
-      }} />
-    </span>
-  );
+        {menu && (cartao ? menu : <AcoesComBotao>{menu}</AcoesComBotao>)}
+      </span>
+    );
+  };
 
   /** Arquivar e desarquivar (o Inativar dos cadastros, com o nome do Field): some das próximas OS, as respostas ficam */
   // Função que devolve o JSX (e não um componente declarado aqui dentro): o modal aberto não remonta a cada render
-  function botaoArquivar(f: Formulario, variante: "icone" | "botao" = "icone") {
+  function botaoArquivar(f: Formulario, variante: "icone" | "botao" | "oculto" = "botao") {
     const ativo = aba !== "inativos";
     return (
       <InativarRegistro url={`/api/formularios/${f.id}`} modulo="configuracoes" acaoReativar="gerenciar" permitido={podeGerenciar}
         ativo={ativo} nome={f.nome} entidade="formulário" comMotivo={false} variante={variante}
+        {...(variante === "oculto" && { abrirAoMontar: true, onFechar: () => setArquivando(null) })}
         rotuloInativar="Arquivar" rotuloReativar="Desarquivar"
         textoInativar="O formulário sai das próximas OS. As respostas já dadas continuam no histórico, e ele pode ser desarquivado."
         textoReativar="O formulário volta a valer nas próximas OS."
@@ -339,50 +359,51 @@ export function TelaFormularios() {
   const aberto = editando && editando !== "novo" ? [...(formularios ?? []), ...(inativos ?? [])].find((f) => f.id === editando) ?? null : null;
 
   return (
-    <TelaCadastroApoio titulo="Formulários" descricao="Modelos de formulário das atividades da OS">
-      <div className="space-y-4" data-formularios>
-        <div className="flex items-center gap-2 flex-wrap">
-          <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação dos formulários" className="basis-full"
-            contagem={formularios && inativos ? { ativos: formularios.length, inativos: inativos.length } : null} />
-          <div className="flex-1 min-w-[12rem] max-w-sm">
-            <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar formulário" rotulo="Pesquisar formulário" atalho={false} />
-          </div>
-          <div className="w-36">
-            <Select value={filtroVisibilidade} onChange={(e) => setFiltroVisibilidade(e.target.value as "" | Visibilidade)} aria-label="Filtrar por visibilidade" data-filtro-visibilidade>
-              <option value="">Visibilidade</option>
-              <option value="PUBLICO">Público</option>
-              <option value="INTERNO">Interno</option>
-            </Select>
-          </div>
-          <div className="w-44">
-            <Select value={filtroCriacao} onChange={(e) => setFiltroCriacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de criação" data-filtro-criacao>
-              <option value="">Data de criação</option>
-              {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
-            </Select>
-          </div>
-          <div className="w-48">
-            <Select value={filtroAtualizacao} onChange={(e) => setFiltroAtualizacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de atualização" data-filtro-atualizacao>
-              <option value="">Data de atualização</option>
-              {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
-            </Select>
-          </div>
-          <Dica texto={AJUDA} rotulo="Formulários" />
-          {podeGerenciar && (
-            <div className="sm:ml-auto flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setBiblioteca(true)} data-abrir-biblioteca
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40">
-                <BookOpen className="w-4 h-4" aria-hidden /> Biblioteca
-              </button>
-              {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
-              <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt cursor-pointer focus-within:ring-2 focus-within:ring-acento/40" data-importar-formulario>
-                <Upload className="w-4 h-4" aria-hidden /> Importar
-                <input type="file" accept=".json,application/json" className="sr-only" onChange={importar} data-arquivo-modelo />
-              </label>
-              <Button type="button" onClick={abrirNovo} className="shrink-0" data-novo-formulario>
-                <Plus className="w-4 h-4" aria-hidden /> Novo formulário
-              </Button>
-            </div>
+    <>
+      <div className="space-y-3" data-formularios>
+        <CabecalhoLista titulo="Formulários" ajuda={<Dica texto={AJUDA} rotulo="Formulários" />} atualizarSozinha={false} larguraBusca="sm:w-64"
+          total={daAba ? filtrados.length : undefined}
+          busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar formulário" rotulo="Pesquisar formulário" atalho={false} />}
+          filtros={
+            <button type="button" onClick={() => setFiltrosAbertos((v) => !v)} aria-expanded={filtrosAbertos} data-abrir-filtros
+              className={cn(BOTAO_SECUNDARIO, "sm:hidden", nFiltros > 0 && "border-primary-300 text-primary-700")}>
+              Filtrar{nFiltros > 0 && ` (${nFiltros})`}
+            </button>
+          }
+          maisAcoes={podeGerenciar && (
+            <MaisAcoes rotulo="Mais opções" acoes={[
+              { id: "biblioteca", rotulo: "Biblioteca", icone: BookOpen, onClick: () => setBiblioteca(true), dados: { "data-abrir-biblioteca": "" } },
+              { id: "importar", rotulo: "Importar modelo", icone: Upload, onClick: () => arquivoRef.current?.click(), dados: { "data-importar-formulario": "" } },
+            ]} />
           )}
+          novo={podeGerenciar && <BotaoNovo rotulo="Novo formulário" onClick={abrirNovo} dados={{ "data-novo-formulario": "" }} />} />
+        {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
+        {podeGerenciar && <input ref={arquivoRef} type="file" accept=".json,application/json" className="hidden" aria-label="Arquivo do modelo" onChange={importar} data-arquivo-modelo />}
+        <div className="flex items-center gap-2 flex-wrap">
+          <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação dos formulários" className="max-sm:basis-full"
+            contagem={formularios && inativos ? { ativos: formularios.length, inativos: inativos.length } : null} />
+          {/* No celular os filtros abrem pelo Filtrar do topo */}
+          <div className={cn("sm:ml-auto flex-wrap items-center gap-2 max-sm:w-full", filtrosAbertos ? "flex" : "hidden sm:flex")} data-filtros-formularios>
+            <div className="w-full sm:w-36">
+              <Select value={filtroVisibilidade} onChange={(e) => setFiltroVisibilidade(e.target.value as "" | Visibilidade)} aria-label="Filtrar por visibilidade" data-filtro-visibilidade>
+                <option value="">Visibilidade</option>
+                <option value="PUBLICO">Público</option>
+                <option value="INTERNO">Interno</option>
+              </Select>
+            </div>
+            <div className="w-full sm:w-44">
+              <Select value={filtroCriacao} onChange={(e) => setFiltroCriacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de criação" data-filtro-criacao>
+                <option value="">Data de criação</option>
+                {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+              </Select>
+            </div>
+            <div className="w-full sm:w-48">
+              <Select value={filtroAtualizacao} onChange={(e) => setFiltroAtualizacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de atualização" data-filtro-atualizacao>
+                <option value="">Data de atualização</option>
+                {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+              </Select>
+            </div>
+          </div>
         </div>
 
         {erroLista ? (
@@ -392,9 +413,9 @@ export function TelaFormularios() {
         ) : filtrados.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
             {comFiltro
-              ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} 
-              acao={podeGerenciar && !comFiltro && aba === "ativos" ? <Button type="button" onClick={() => setBiblioteca(true)} data-biblioteca-vazio><BookOpen className="w-4 h-4" aria-hidden /> Abrir a biblioteca</Button> : undefined} />
-              : <PrimeiraVez frase={aba === "inativos" ? "Nenhum formulário arquivado." : "Nenhum formulário cadastrado."} />}
+              ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); setFiltroCriacao(""); setFiltroAtualizacao(""); }} />
+              : <PrimeiraVez frase={aba === "inativos" ? "Nenhum formulário arquivado." : "Nenhum formulário cadastrado."}
+                  acao={podeGerenciar && aba === "ativos" ? <Button type="button" onClick={() => setBiblioteca(true)} data-biblioteca-vazio><BookOpen className="w-4 h-4" aria-hidden /> Abrir a biblioteca</Button> : undefined} />}
           </div>
         ) : (
           <SelecaoLinhasProvider idsPagina={idsDaPagina}>
@@ -413,7 +434,7 @@ export function TelaFormularios() {
                         {f.atualizadoEm && <><dt className="text-ink-subtle">Atualizado</dt><dd className="text-ink tabular-nums">{dataHora(f.atualizadoEm)}</dd></>}
                       </dl>
                     </div>
-                    <div className="shrink-0">{acoes(f)}</div>
+                    <div className="shrink-0">{acoes(f, true)}</div>
                   </li>
                 ))}
               </ul>
@@ -438,6 +459,7 @@ export function TelaFormularios() {
         )}
 
         {somenteLeitura && <SomenteLeitura />}
+        {arquivando && <Fragment key={arquivando.id}>{botaoArquivar(arquivando, "oculto")}</Fragment>}
       </div>
 
       {podeGerenciar && (
@@ -531,7 +553,7 @@ export function TelaFormularios() {
           </div>
         )}
       </Drawer>
-    </TelaCadastroApoio>
+    </>
   );
 }
 

@@ -82,7 +82,7 @@ const plano = (extra: Partial<PmocDados> = {}): PmocDados => ({
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
   const [{ PmocEditor }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-editor"), import("@/components/providers/permissoes-provider")]);
-  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), ...props }), createElement(Avisos)) }));
+  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), abaInicial: "identificacao", ...props }), createElement(Avisos)) }));
 }
 
 const valor = (s: string) => $<HTMLInputElement | HTMLSelectElement>(s)!.value;

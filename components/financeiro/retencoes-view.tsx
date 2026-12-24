@@ -2,22 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Filter, Percent, Receipt, Tag, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  COLUNAS_IMPOSTO, MESES_RETENCOES, SITUACOES_RETENCAO, brutoDoItem, descontoDoItem, hrefExportarRetencoes, hrefRetencoes, liquidoDoItem,
+  BASE_RETENCOES, COLUNAS_IMPOSTO, MESES_RETENCOES, SITUACOES_RETENCAO, URL_RETENCOES, brutoDoItem, descontoDoItem, hrefExportarRetencoes, liquidoDoItem,
   rotuloLancamento, rotuloNotaDoItem, situacaoDoItem, valorDoImposto, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
 import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { CabecalhoRelatorio, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import type { Base } from "@/lib/relatorios/fontes";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { SemResultado } from "@/components/ui/sem-dado";
 
-const AJUDA = "O que os clientes retiveram (ISS, IRRF, PIS, COFINS, CSLL e INSS), pela competência, como na DRE. Use para conferir as guias com o contador.";
+const AJUDA = "O que os clientes retiveram (ISS, IRRF, PIS, COFINS, CSLL e INSS), pela competência, como na DRE; pelo vencimento ou pela baixa, a nota entra no primeiro dia. Use para conferir as guias com o contador.";
 const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const v = valorSemMoeda;
@@ -28,8 +30,9 @@ const v = valorSemMoeda;
  * (valor bruto, desconto, cada imposto, total de impostos e valor líquido). O Excel leva a mesma lista e as abas por
  * mês e por cliente. A fatura abre a fatura; a receita avulsa abre a conta a receber.
  */
-export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRetencoes; anos: number[] }) {
-  const router = useRouter();
+export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRetencoes & { base?: Base; filtros?: FiltroMontado[] }; anos: number[] }) {
+  const navegar = useNavegarRelatorio(URL_RETENCOES);
+  const base = r.base ?? BASE_RETENCOES, filtros = r.filtros ?? [], escolhas = { base, filtros: filtrosParaUrl(filtros) };
   const inicial = { ano: r.ano, mes: r.mes ?? 0, situacao: r.filtro.situacao ?? "", cliente: r.filtro.cliente ?? "" };
   const [rascunho, setRascunho] = useState(inicial);
   const mudouFiltro = (Object.keys(inicial) as (keyof typeof inicial)[]).some((k) => rascunho[k] !== inicial[k]);
@@ -38,13 +41,13 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
   const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
   const thE = "px-3 py-2 text-left font-medium whitespace-nowrap";
   const td = "px-3 py-1.5 text-right tabular-nums whitespace-nowrap";
-  const filtrar = () => router.push(hrefRetencoes({ ano: rascunho.ano, mes: rascunho.mes || null, situacao: rascunho.situacao || null, cliente: rascunho.cliente || null }));
+  const filtrar = () => navegar({ ano: String(rascunho.ano), mes: rascunho.mes ? String(rascunho.mes) : null, situacao: rascunho.situacao || null, cliente: rascunho.cliente || null });
   const notas = r.totais.faturas;
 
   return (
     <div className="space-y-3" data-relatorio-retencoes>
-      <CabecalhoRelatorio id="retencoes" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo="Retenções na fonte" ajuda={AJUDA}
-        sub="Uma linha por nota, com cada imposto retido, pela competência da conta a receber." />
+      <CabecalhoRelatorio id="retencoes" titulo="Retenções na fonte" ajuda={AJUDA}
+        sub="Uma linha por nota, com cada imposto que o cliente reteve." />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-retencoes>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
@@ -74,12 +77,15 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
             {r.clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </label>
+        <FiltrarPeriodoPor base={base} padrao={BASE_RETENCOES} navegar={navegar} />
         <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio>
           <Filter className="w-4 h-4" /> Filtrar relatório
         </Button>
         <AtualizarRelatorio />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(formato) => hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente }, formato)} /></div>
+        <div className="sm:ml-auto"><ExportarRelatorio href={(formato) => hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente, ...escolhas }, formato)} /></div>
       </div>
+
+      <FaixaPilulas filtros={filtros} navegar={navegar} />
 
       {/* Cartões compactos: o que a lista abaixo soma */}
       <GradeCards colunas={4}>

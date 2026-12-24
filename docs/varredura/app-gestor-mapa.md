@@ -427,3 +427,28 @@ Onze tarefas de um dia, com internet lenta, em toques e segundos: `docs/app-gest
 | Nota de uma OS em seis toques | sino › OS a conferir | pendente: tirar a confirmação da fatura é decisão do dono | pendente |
 
 Prints em 390: `docs/prints/app-gestor-celular/51-` a `59-`.
+
+## Corrigido na oitava rodada (o dono e o supervisor, 390 e 360)
+
+Toques de cada tarefa e comparação com o Conta Azul: `docs/app-gestor/um-dia-do-dono.md`, segunda medição.
+
+| Problema | Onde aparecia | Correção | Resultado |
+|---|---|---|---|
+| Campo da resposta e Enviar atrás da barra de baixo | Atendimento e Conversas | a conversa ocupa o espaço livre | corrigido |
+| Assumir só com ícone | Atendimento | botão com o nome | corrigido |
+| Painel do contato sob o relógio e a barra de início | Atendimento | respeita as duas barras | corrigido |
+| Trocar o técnico só dentro da OS | Agenda | Trocar técnico na gaveta da visita | corrigido |
+| Equipe hoje em tabela | Painel | um cartão por técnico | corrigido |
+| Três linhas de botões antes do mapa | Mapa | Filtrar, três pontos e Nova na linha do título | corrigido |
+| Solicitações por cima do painel do sino | Agenda | fica abaixo do painel | corrigido |
+| Pendências a mais um toque | sino | abre em Pendências sem notificação nova | corrigido |
+| Conta por foto só no menu Mais | ⊕ do topo | mesma ação no ⊕ | corrigido |
+| Toque menor que 44 px | peças comuns do escritório | regra única abaixo de 1024 px | corrigido |
+| Botões do topo em três linhas | Contas a receber, Contas a pagar | título, três pontos e Nova numa linha | corrigido |
+| Até oito botões empilhados | Pedido de compra | um botão principal e três pontos | corrigido |
+| Menos separado do valor e dois botões empilhados | Contas financeiras | o saldo não quebra; Nova e três pontos | corrigido |
+| Topo da conta com uma tela de altura | Conta financeira, Conciliação | Conta e Ações na mesma linha, saldos em duas colunas, lote só com algo marcado | corrigido |
+| Quatro linhas antes do primeiro número | todos os relatórios | título e três pontos | corrigido |
+| Tabela aberta em janeiro | DRE | abre no mês de hoje | corrigido |
+
+Prints em 390: `docs/prints/app-gestor-celular/60-` a `66-`.

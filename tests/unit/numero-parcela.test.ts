@@ -70,7 +70,7 @@ describe("onde o número aparece", () => {
     expect(ler("components/financeiro/detalhe/detalhe-conta-receber.tsx")).toContain('rotulo="Parcela do contrato"');
     expect(ler("app/(portal)/portal/(protegido)/financeiro/page.tsx")).toContain("resumo(b)");
     expect(ler("lib/financeiro/boleto-server.ts")).toContain("mensagemBoletoDaConta(serieDaConta(conta), o.mensagem)");
-    expect(ler("lib/financeiro/extrato-server.ts")).toContain("await numerarDespesas(empresaId, extrato.linhas, db)");
+    expect(ler("lib/financeiro/extrato-server.ts")).toContain("    numerarDespesas(empresaId, linhas, db),");
     expect(ler("lib/nfse/emissao-server.ts")).toContain("referencia: referenciaDaNota(c)");
     expect(ler("lib/financeiro/relacao-contas-server.ts")).toContain("numerosDaRepeticao(empresaId, pagar)");
     expect(ler("app/api/contas-receber/exportar/route.ts")).toContain("numeroNoConjunto(serieDaConta(c))");

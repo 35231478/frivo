@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { History, Tag, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
@@ -14,7 +13,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { arred2, margemSobreVenda, precoPorMargem } from "@/lib/estoque/preco";
-import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO, ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
+import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
 import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -241,9 +240,7 @@ async function desfazerReajuste(id: string): Promise<string | null> {
 interface ReajusteTela { id: string; criadoEm: string; texto: string; motivo: string | null; produtos: number; usuario: string | null; desfeitoEm: string | null; desfeitoPor: string | null }
 
 /** Acima da lista: "Reajustes de preço" (o histórico, com Desfazer) */
-export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
-  const { pode } = usePermissoes();
-  const [aberto, setAberto] = useState(false);
+export function HistoricoReajustes({ aberto, onFechar, recarregar }: { aberto: boolean; onFechar: () => void; recarregar: () => void }) {
   const [lista, setLista] = useState<ReajusteTela[] | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -255,7 +252,6 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
     setLista(d);
   }
   useEffect(() => { if (aberto) void carregar(); }, [aberto]);
-  if (!pode("configuracoes", "gerenciar")) return null;
 
   async function desfazer(r: ReajusteTela) {
     const ok = await confirmar({ titulo: "Desfazer reajuste", mensagem: `Os produtos voltam ao preço de antes (${r.texto}). Quem mudou de preço depois fica como está.`, confirmarTexto: "Desfazer" });
@@ -268,12 +264,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
 
   const data = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
-    <div className="flex justify-end gap-4 -mt-1 mb-2">
-      <Link href={ROTA_ETIQUETAS} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-etiquetas><Tag className="w-4 h-4" aria-hidden /> Etiquetas guardadas</Link>
-      <button type="button" onClick={() => setAberto(true)} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-reajustes>
-        <History className="w-4 h-4" aria-hidden /> Reajustes de preço
-      </button>
-      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Reajustes de preço" tamanho="lg">
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Reajustes de preço" tamanho="lg">
         <div data-lista-reajustes>
           {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p> : <ErroAoCarregar compacto oque="os reajustes" motivo={erro} onTentar={() => void carregar()} />)}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
@@ -297,8 +288,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
             </ul>
           )}
         </div>
-      </Modal>
-    </div>
+    </Modal>
   );
 }
 

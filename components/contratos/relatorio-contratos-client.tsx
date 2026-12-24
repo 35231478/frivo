@@ -10,18 +10,19 @@ import { hrefManutencoes } from "@/lib/financeiro/relatorios";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT, LABELS_PERIODICIDADE } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT } from "@/lib/utils";
 import {
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, ExternalLink,
   CheckCircle2, Clock, AlertTriangle,
 } from "lucide-react";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
 
 interface OsMes { id: string; numero: string; status: string; previsaoConclusao: string | null; tecnicoId: string | null; tecnicoNome: string | null }
 interface Item {
-  contratoId: string; numero: string; cliente: string; clienteId: string; periodicidade: string;
+  contratoId: string; numero: string; cliente: string; clienteId: string; periodicidade: string; intervaloMeses?: number | null;
   valorMensal: number | null; statusMes: StatusMes; progresso: number; dataAgendada: string;
   os: OsMes | null; ultimaManutencao: string | null;
 }
@@ -177,7 +178,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-mono font-semibold text-primary-600">{i.numero}</span>
                       <span className="text-sm font-medium text-ink truncate">{i.cliente}</span>
-                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", COR_FREQ[i.periodicidade])}>{LABELS_PERIODICIDADE[i.periodicidade] ?? i.periodicidade}</span>
+                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", COR_FREQ[i.periodicidade])}>{rotuloPeriodicidade(i)}</span>
                     </div>
                     <div className="flex items-center gap-3">
                       {i.valorMensal != null && <span className="text-sm font-semibold text-ink">{formatarMoeda(i.valorMensal)}</span>}

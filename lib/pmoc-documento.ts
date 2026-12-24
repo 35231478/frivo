@@ -24,7 +24,7 @@ import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj,
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import { registroCompletoRt } from "@/lib/rt/registro";
-import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
+import { equipamentosDoAmbiente, linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
 /* ───────── o que entra ───────── */
 
@@ -99,7 +99,11 @@ export interface DadosDocumento {
   };
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   unidade: { nome: string; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
+  locais?: DadosDocumento["unidade"][];
   equipamentos: EquipamentoDoDocumento[];
+  /** O que saiu do plano e tem manutenção registrada nele: continua no registro com a TAG e o nome */
+  retirados?: EquipamentoDoDocumento[];
   /** O mesmo estado que o cronograma usa para gerar as OS (itens, equipamentos, tipos) */
   estado: EstadoCronograma;
   itens: ItemDoDocumento[];
@@ -130,8 +134,10 @@ export interface CampoDoc { rotulo: string; valor: string }
 export interface ServicoDoc { tipoOsId: string; codigo: string; nome: string }
 export interface LinhaServicoDoc { codigo: string; servico: string; aplicaSe: string; equipamentos: number; frequencia: string; dia: number; fimSemana: string; inicio: string }
 export interface CelulaDoc { codigo: string; /** "dd/mm" */ data: string; /** "AAAA-MM-DD" */ iso: string }
-export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; celulas: (CelulaDoc | null)[] }
-export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string }
+/** Plano de mais de um local: o local da linha (a faixa da tabela) e, sem ele, o setor e o ambiente. Um local só: ausente */
+export interface GrupoDoLocal { local: string; ambiente: string }
+export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; grupo?: GrupoDoLocal; celulas: (CelulaDoc | null)[] }
+export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string; grupo?: GrupoDoLocal }
 export interface LinhaOcorrenciaDoc {
   data: string; equipamento: string; descricao: string; resolucao: string; gravidade: string; situacao: string;
   /** A OS de origem e o link do relatório dela (concluída). Ausentes = registrada à mão (a linha fica como antes) */
@@ -143,7 +149,7 @@ export interface CelulaCumprimentoDoc {
   /** O relatório da OS daquela manutenção (só a concluída) */
   href?: string | null;
 }
-export interface LinhaCumprimentoDoc { tag: string; descricao: string; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
+export interface LinhaCumprimentoDoc { tag: string; descricao: string; grupo?: GrupoDoLocal; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
 export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string; osHref: string | null }
 export interface CumprimentoDoc {
   /** "dd/mm/aaaa": até quando foi medido (a data de emissão) */
@@ -168,6 +174,8 @@ export interface LinhaAmbienteDoc {
   ambiente: string; equipamentos: string; capacidade: string;
   /** Com "*" quando estimada */
   area: string; fixos: string; flutuantes: string; carga: string;
+  /** Plano de mais de um local: o local dos equipamentos do ambiente */
+  local?: string;
 }
 export interface AmbientesDoc {
   linhas: LinhaAmbienteDoc[];
@@ -252,6 +260,12 @@ export function localNaTabela(ativos: Pick<EquipamentoDoDocumento, "unidadeNome"
   return (e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">) => (unico && setorESala(e)) || localDoc(e);
 }
 
+/** O local de cada linha quando o plano tem mais de um (null = um só: a capa já diz) */
+export function grupoDoLocal(equipamentos: Pick<EquipamentoDoDocumento, "unidadeNome">[]) {
+  if (new Set(equipamentos.map((e) => txt(e.unidadeNome))).size < 2) return null;
+  return (e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">): GrupoDoLocal => ({ local: txt(e.unidadeNome) || "Sem local", ambiente: setorESala(e) || "—" });
+}
+
 /**
  * As pendências que só diferem no equipamento (mesma data, serviço, OS e situação) numa linha só, com as TAGs: num
  * plano de 200 equipamentos a lista repetia a mesma frase por dezenas de folhas. Nenhum equipamento fica de fora.
@@ -277,6 +291,23 @@ export const descricaoEquipamento = (e: Pick<EquipamentoDoDocumento, "nome" | "m
 /** T3 (17): a descrição na lista "Equipamentos cobertos" — o equipamento e, quando há, a unidade externa dele */
 export const descricaoComExterna = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo" | "unidadeExterna">) =>
   [descricaoEquipamento(e), txt(e.unidadeExterna) && `unidade externa: ${txt(e.unidadeExterna)}`].filter(Boolean).join(" · ");
+
+/** Os equipamentos com registro no plano: os cobertos e os que já saíram dele */
+export const equipamentosDoRegistro = (d: Pick<DadosDocumento, "equipamentos" | "retirados">) => [...d.equipamentos, ...(d.retirados ?? [])];
+
+/**
+ * O local e o endereço na identificação. O plano de vários locais diz todos eles, e o endereço de cada um quando não é
+ * o mesmo.
+ */
+export function camposDoLocal(d: Pick<DadosDocumento, "unidade" | "locais">): CampoDoc[] {
+  const locais = d.locais && d.locais.length > 1 ? d.locais : [d.unidade];
+  const enderecos = locais.map((l) => ({ nome: txt(l.nome), endereco: enderecoDoc(l) })).filter((l) => l.endereco);
+  const distintos = new Set(enderecos.map((l) => l.endereco));
+  return [
+    { rotulo: locais.length > 1 ? "Locais" : "Local", valor: locais.map((l) => txt(l.nome)).filter(Boolean).join(", ") || "—" },
+    { rotulo: distintos.size > 1 ? "Endereços" : "Endereço", valor: (distintos.size > 1 ? enderecos.map((l) => `${l.nome}: ${l.endereco}`).join("\n") : [...distintos][0]) || "—" },
+  ];
+}
 
 /** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — CEP 01000-000" */
 export function enderecoDoc(u: DadosDocumento["unidade"]): string {
@@ -347,17 +378,19 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   if (!c.execucoes.length) return null;
   const mesAtual = hoje.slice(0, 7);
   const meses = [...new Set(c.execucoes.map((x) => x.periodo))].filter((m) => m <= mesAtual).sort();
-  const equipamento = new Map(d.equipamentos.map((e) => [e.id, e]));
+  const equipamento = new Map(equipamentosDoRegistro(d).map((e) => [e.id, e]));
   const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
 
   const ids = [...new Set(c.execucoes.filter((x) => meses.includes(x.periodo)).map((x) => x.equipamentoId))];
   // Como na lista de equipamentos: unidade, TAG, descrição; o que saiu do plano vai para o fim
   const ordem = (id: string) => { const e = equipamento.get(id); return e ? `${txt(e.unidadeNome)}|${txt(e.patrimonio) || "~"}|${descricaoEquipamento(e)}` : null; };
   ids.sort((a, b) => { const oa = ordem(a), ob = ordem(b); return oa === null ? (ob === null ? 0 : 1) : ob === null ? -1 : ordenar(oa, ob); });
+  const grupo = grupoDoLocal(d.equipamentos.filter((e) => e.ativo));
   const linhas: LinhaCumprimentoDoc[] = ids.map((id) => {
     const e = equipamento.get(id);
     return {
       tag: e ? txt(e.patrimonio) || "—" : "—", descricao: e ? descricaoEquipamento(e) : "Equipamento retirado do plano",
+      ...(grupo ? { grupo: e ? grupo(e) : { local: "Sem local", ambiente: "—" } } : {}),
       celulas: meses.map((m) => {
         const doMes = c.execucoes.filter((x) => x.equipamentoId === id && x.periodo === m);
         if (!doMes.length) return null;
@@ -433,7 +466,11 @@ const quantos = (n: number | null) => (n === null ? "—" : String(n));
 /** A tabela dos ambientes: os equipamentos do plano (os cobertos) que estão em cada um e os totais */
 export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipamentos: EquipamentoDoDocumento[]): AmbientesDoc | null {
   if (!ambientes?.length) return null;
-  const linhas = linhasDosAmbientes(ambientes, equipamentos);
+  const grupo = grupoDoLocal(equipamentos);
+  // O ambiente não guarda o local dele: vale o dos equipamentos que estão nele
+  const localDe = (a: AmbienteDados) => [...new Set(equipamentosDoAmbiente(a, equipamentos).map((e) => txt(e.unidadeNome) || "Sem local"))].sort(ordenar).join(" e ") || "Sem equipamento no plano";
+  const linhas = linhasDosAmbientes(ambientes, equipamentos).map((a) => ({ ...a, local: grupo ? localDe(a) : undefined }));
+  if (grupo) linhas.sort((a, b) => ordenar(a.local!, b.local!)); // dentro do local, segue a ordem de setor e nome
   const t = totaisDosAmbientes(ambientes);
   return {
     linhas: linhas.map((a) => {
@@ -446,6 +483,7 @@ export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipame
         capacidade: fora ? `${textoBtuh(a.capacidade.btuh)}\n${fora} não somado${fora === 1 ? "" : "s"}` : textoBtuh(a.capacidade.btuh),
         area: comAsterisco(textoArea(a.areaM2), a.areaEstimada),
         fixos: quantos(a.ocupantesFixos), flutuantes: quantos(a.ocupantesFlutuantes), carga: textoBtuh(a.cargaTermicaBtuh),
+        ...(a.local ? { local: a.local } : {}),
       };
     }),
     total: { area: comAsterisco(textoArea(t.areaM2), t.areaEstimada), fixos: String(t.ocupantesFixos), flutuantes: String(t.ocupantesFlutuantes) },
@@ -490,9 +528,9 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   const comExecucao = mesesDaVigencia.map((_, i) => [...porEquipamento.values()].some((linha) => linha[i]));
   const primeiro = comExecucao.indexOf(true), ultimo = comExecucao.lastIndexOf(true);
   const meses = primeiro < 0 ? [] : mesesDaVigencia.slice(primeiro, ultimo + 1);
-  const local = localNaTabela(ativos, d.unidade.nome);
+  const local = localNaTabela(ativos, d.unidade.nome), grupo = grupoDoLocal(ativos);
   const cronograma: LinhaCronogramaDoc[] = emOrdem.map((e) => ({
-    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: local(e),
+    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: local(e), ...(grupo ? { grupo: grupo(e) } : {}),
     celulas: meses.map((_, i) => { const c = porEquipamento.get(e.id)?.[primeiro + i]; return c ? { codigo: c.codigo, data: c.data, iso: c.iso } : null; }),
   }));
 
@@ -532,7 +570,6 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   // sábado…", "As datas são as previstas…"); ficam só as legendas das siglas. O campo segue no modelo, vazio
   const observacoes: string[] = [];
 
-  const endereco = enderecoDoc(d.unidade);
   const cliente = txt(d.cliente.nomeFantasia) && txt(d.cliente.nomeFantasia) !== txt(d.cliente.nome) ? `${txt(d.cliente.nomeFantasia)} (${txt(d.cliente.nome)})` : txt(d.cliente.nome);
   const vigencia = `${dataBR(d.pmoc.dataInicio)} a ${dataBR(d.pmoc.dataExpiracao)}`;
   const statusRotulo = status === "INATIVO" ? "Inativo" : LABELS_STATUS_PMOC[status];
@@ -544,8 +581,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       { grupo: "Estabelecimento", campos: [
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
-        { rotulo: "Local", valor: txt(d.unidade.nome) || "—" },
-        { rotulo: "Endereço", valor: endereco || "—" },
+        ...camposDoLocal(d),
       ] },
       { grupo: "Plano", campos: [
         // DOC-81: a vigência uma vez só (a linha "Situação" repetia a data de fim)
@@ -565,7 +601,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
     recomendacoes: recomendacoesDeEmergencia([txt(d.empresa.telefone), txt(d.empresa.email)].filter(Boolean).join(" · ")),
-    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e) })),
+    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e), ...(grupo ? { grupo: grupo(e) } : {}) })),
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),

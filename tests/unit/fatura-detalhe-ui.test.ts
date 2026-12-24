@@ -60,6 +60,17 @@ async function acoes(props: Record<string, unknown>) {
 }
 
 describe("próximo passo: um botão só; o resto no Mais ações", () => {
+  it("boleto já emitido por Contas a receber: não oferece emitir nem registrar outro; o botão é o recebimento", async () => {
+    await montar(await acoes({ status: "NF_EMITIDA", bancoAtivo: true, proximo: "RECEBIMENTO", comBoleto: true, boletosEmAberto: 1 }));
+    expect(txt(principal())).toBe("Informar recebimento");
+    const itens = await itensDoMenu();
+    expect(itens).toContain("Cancelar fatura");
+    expect(itens.filter((t) => t.includes("oleto"))).toEqual([]);
+    act(() => root.unmount()); caixa.remove();
+    await montar(await acoes({ status: "NF_EMITIDA", bancoAtivo: true, proximo: "BOLETO" }));
+    expect(txt(principal())).toBe("Emitir boleto");
+  });
+
   it("nota a emitir: 'Emitir nota' é o botão e abre a emissão da NFS-e; o resto fica no Mais ações", async () => {
     const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
     await montar(createElement(Fragment, null,

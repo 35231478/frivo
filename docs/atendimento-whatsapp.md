@@ -241,7 +241,7 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 36. **Padrões: 30 minutos sem resposta e 120 minutos sem OS**, de 5 a 3.000 minutos. Deixar o campo vazio desliga
     aquele alarme. Uma gravação torta nunca desliga um alarme sem querer: volta ao padrão.
 37. **O horário comercial é o da empresa** (o mesmo dos prazos de atendimento); sem configuração, segunda a sexta das
-    8h às 18h. Feriados não entram na conta, como nos prazos.
+    8h às 18h. O feriado (docs/feriados.md) não conta, como nos prazos.
 38. **"Sem resposta" conta da última mensagem do cliente**, e só uma pessoa da empresa tira o alarme. A resposta
     automática não conta como resposta.
 39. **"Sem OS" se resolve com OS ou orçamento ligado neste atendimento** (abrir, vincular ou criar orçamento, do PR 4),

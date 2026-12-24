@@ -141,7 +141,7 @@ async function repartirPorContrato(
   const contratos = await tx.contrato.findMany({
     where: { empresaId: m.empresaId, clienteId: m.clienteId },
     select: {
-      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
+      id: true, numero: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
       itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
       categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacoesPagamento: true,
     },
@@ -681,7 +681,7 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
   // dado antigo fiel ao contrato, nunca criar conta nova.)
   if (!(await temModulo(contrato.empresaId, "financeiro"))) return 0;
   const valor = valorMensalDe(contrato);
-  const passo = passoCobranca(contrato.periodicidade);
+  const passo = passoCobranca(contrato);
   if (valor <= 0) return 0;
   if (!contratoGeraFinanceiro(contrato.status)) return 0;
 
@@ -890,7 +890,7 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
   });
   const hojeBR = partesBR();
-  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
+  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato, contrato.cliente?.diaFaturamento), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
     reajuste && { desde: reajuste.desde, valorAnterior: valorMensalDe(antes) });
 
   let canceladas = 0;
@@ -933,7 +933,7 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
     }
   }
   // D1/D5: mudou a periodicidade ou a referência da nota → o "Ref." das previsões que ficam acompanha
-  const mudouPeriodo = passoCobranca(antes.periodicidade) !== passoCobranca(contrato.periodicidade)
+  const mudouPeriodo = passoCobranca(antes) !== passoCobranca(contrato)
     || (antes.nfseReferencia ?? "CORRENTE") !== contrato.nfseReferencia;
   const canceladasIds = new Set(plano.cancelar.map((c) => c.id));
   for (const p of mudouPeriodo ? abertas : []) {

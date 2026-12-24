@@ -7,7 +7,7 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
-import { SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
+import { MSG_SOLICITACAO_TRATADA, SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { instanteBR } from "@/lib/fuso";
 import { reclassificacao } from "@/lib/portal/chamado-urgencia";
@@ -28,6 +28,7 @@ const schema = z.object({
   equipeId: z.string().optional().nullable(),
   veiculoId: z.string().optional().nullable(),
   observacoes: z.string().optional().nullable(),
+  duracaoMin: z.number().int().min(1).max(100_000).optional().nullable(),
   // Portal rodada 2 (D): o tipo de OS do atendimento (o aceite na gaveta já vem com o sugerido pelo tipo do problema)
   tipoOsId: z.string().max(40).optional().nullable(),
 });
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   });
   if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada. Atualize a página." }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
+    return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
 
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (r.count === 0) return false;
     const atividade = await tx.atividadeOs.create({
       data: {
-        empresaId, ordemServicoId: id, tecnicoId: tecnicos.responsavel, veiculoId, dataAgendada: quando, status: "AGENDADA", tipoOsId,
+        empresaId, ordemServicoId: id, tecnicoId: tecnicos.responsavel, veiculoId, dataAgendada: quando, duracaoMin: d.duracaoMin ?? null, status: "AGENDADA", tipoOsId,
         titulo: `Atendimento do chamado ${os.chamadoNumero ?? os.numero}`,
       },
     });
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (mudou) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Urgência reclassificada", detalhes: mudou } });
     return true;
   });
-  if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
+  if (!atualizado) return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
 
   return NextResponse.json({ ok: true, id, numero: os.chamadoNumero ?? os.numero, data: `${y}-${String(mo).padStart(2, "0")}-${String(di).padStart(2, "0")}` });
 }

@@ -9,7 +9,7 @@ import { Dica } from "@/components/ui/dica";
 import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/notas-recebidas";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Notas recebidas" };
+export const metadata: Metadata = { title: "Notas de compras" };
 
 const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas todo dia. A NF-e pede a manifestação.";
 
@@ -22,7 +22,7 @@ function naListaUnica(sp: Record<string, string | undefined>) {
 }
 
 /**
- * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
+ * Financeiro › Notas de compras, sem o Estoque (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
  * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
  * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar e atualizar a busca = Financeiro › Fiscal.
  */
@@ -47,7 +47,7 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   return (
     <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
       <div className="space-y-3" data-notas-recebidas>
-        <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
+        <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas de compras" lado="direita" />}
           podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} podeChave={podeAtivar} podeXml={podeGerarCompra}
           podeContador={grava && pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />

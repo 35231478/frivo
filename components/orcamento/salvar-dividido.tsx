@@ -37,7 +37,7 @@ export function SalvarDividido({ idForm, salvando, depois, emitir, opcoes, outra
       )}
       <div className="inline-flex" data-salvar-dividido>
         {salvar}
-        <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={salvando}
+        <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} desabilitado={salvando}
           gatilho={<ChevronDown className="h-4 w-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
           classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
           {(fechar) => (

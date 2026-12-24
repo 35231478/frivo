@@ -55,10 +55,11 @@ describe("Notas recebidas: importar pelo XML ou pela chave", () => {
 });
 
 describe("no menu", () => {
-  it("Notas recebidas continua no Financeiro e é aba de Notas de compra no Estoque", async () => {
+  it("Notas de compras: o mesmo nome e a mesma lista nos dois menus; as recebidas são aba dela", async () => {
     const { VISTAS } = await import("@/components/layout/sidebar");
     const itens = (v: "operacional" | "financeiro") => VISTAS[v].flatMap((s) => s.entries).flatMap((e) => ("tipo" in e ? e.itens : [e]));
-    expect(itens("financeiro").some((i) => i.href === "/financeiro/notas-recebidas")).toBe(true);
-    expect(itens("operacional").find((i) => i.href === "/estoque/notas")?.abas?.map((a) => a.href)).toEqual(["/financeiro/notas-recebidas"]);
+    const item = (v: "operacional" | "financeiro") => itens(v).filter((i) => /^Notas (de compra|recebidas)/.test(i.label)).map((i) => [i.label, i.href, i.abas?.at(-1)?.href]);
+    expect(item("financeiro")).toEqual([["Notas de compras", "/estoque/notas", "/financeiro/notas-recebidas"]]);
+    expect(item("operacional")).toEqual(item("financeiro"));
   });
 });

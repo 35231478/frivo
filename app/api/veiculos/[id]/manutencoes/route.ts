@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { validarDocumentoDataUrl } from "@/lib/anexos-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { veiculoManutencaoSchema } from "@/lib/validations";
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { dataRealizacao, proximaData, anexoUrl, fornecedorId, ...rest } = parsed.data;
+  const anexo = validarDocumentoDataUrl(anexoUrl, "Anexo");
+  if (!anexo.ok) return erroNoCampo("anexoUrl", anexo.erro);
   try { await validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true }); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
@@ -40,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       veiculoId: id,
       dataRealizacao: new Date(dataRealizacao),
       proximaData: proximaData ? new Date(proximaData) : null,
-      anexoUrl: anexoUrl || null,
+      anexoUrl: anexo.conteudo,
     },
   });
 
@@ -113,6 +116,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { dataRealizacao, proximaData, anexoUrl, fornecedorId, ...rest } = parsed.data;
+  const anexo = validarDocumentoDataUrl(anexoUrl, "Anexo");
+  if (!anexo.ok) return erroNoCampo("anexoUrl", anexo.erro);
   try { await validarRefEmpresa("fornecedor", fornecedorId, empresaId, "Fornecedor", { novoAtivo: true, manter: [atual.fornecedorId] }); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const manutencao = await prisma.veiculoManutencao.update({
@@ -124,7 +129,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       dataRealizacao: new Date(dataRealizacao),
       proximaData: proximaData ? new Date(proximaData) : null,
       // O formulário não mexe no anexo: só troca quando o campo vem no corpo
-      ...(anexoUrl !== undefined && { anexoUrl: anexoUrl || null }),
+      ...(anexoUrl !== undefined && { anexoUrl: anexo.conteudo }),
     },
   });
   return NextResponse.json(manutencao);

@@ -40,7 +40,9 @@ import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { boletoAindaVale, cancelarBoletoAntes, MSG_BOLETO_AO_RECEBER } from "@/lib/financeiro/boleto-ao-receber";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { AJUDA_CATEGORIA, AJUDA_CENTRO } from "@/lib/financeiro/lancamento";
 import { Bloco, PainelDetalhe, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 
@@ -293,9 +295,22 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   }
 
   /** "Confirmar recebimento" / "Confirmar e emitir recibo" do painel: grava e volta um nível */
+  const boletoCancelado = useRef<string | null>(null);
   async function confirmarRecebimento(d: DadosInformar, { emitirRecibo }: { emitirRecibo: boolean }): Promise<string | null> {
     // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta)
     const janela = emitirRecibo ? window.open("", "_blank") : null;
+    if (d.cancelarBoleto && boletoCancelado.current !== conta.id) {
+      const b = await cancelarBoletoAntes(conta.id);
+      if (b.situacao === "erro") { janela?.close(); return `${MSG_BOLETO_AO_RECEBER.falhou} ${b.motivo}`; }
+      if (b.situacao === "pago") {
+        // O banco já recebeu por este boleto e a conta foi baixada por ele: lançar de novo dobraria o recebimento
+        janela?.close(); toast(b.motivo, "info", undefined, 9000); ctlPainel.fechar();
+        depoisDoVoltar(() => router.refresh()); onAlterada?.();
+        return null;
+      }
+      // Se o lançamento falhar daqui em diante, a nova tentativa não cancela de novo
+      boletoCancelado.current = conta.id;
+    }
     const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
       valor: d.valor, data: d.data, formaPagamento: d.formaPagamento, comentario: d.comentario,
       juros: d.juros, multa: d.multa, desconto: d.desconto, tarifa: d.tarifa,
@@ -384,6 +399,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       {!onPainel && conta.id && (
         <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
           inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          boletoValendo={boletoAindaVale(conta)}
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
           anexos={<AnexosDaConta contaId={conta.id} />}
@@ -472,7 +488,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
           {(f) => somenteLeitura ? (
             <>
               {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
-              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes do lançamento"}</ItemMenu>
               {ehParcela && onAbrirConta && (
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
               )}
@@ -490,20 +506,20 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
               {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
-              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
+              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
               )}
               {conta.status === "PERDA" && (
                 <ItemMenu icone={RotateCcw} onClick={() => { f(); abrir("reverterPerda"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="reverter-perda">Reverter perda</ItemMenu>
               )}
-              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes do lançamento"}</ItemMenu>
               {ehParcela && onAbrirConta && (
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
               )}
               {/* A cópia abre a Nova receita preenchida (a mesma do Extrato); a parcela copia o lançamento dela */}
               <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>
-              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
+              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir lançamento"}</ItemMenu>
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
               )}
@@ -759,11 +775,13 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
       <div className="space-y-4" data-editar-conta ref={formRef}>
         <AvisoMesFechado mes={conta.mesFechado} />
         <Erro texto={erro} />
+        {/* O alcance vem antes dos campos, como na despesa: diz em quantas contas a alteração entra */}
+        {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
         <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
           {/* Como no Conta Azul: cliente, código e competência na mesma linha, com a categoria ao lado; a categoria, o
               centro de custo e a descrição como texto, com o lápis que abre o campo */}
           <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
-            <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-x-4 gap-y-3" data-linhas-editar>
+            <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-4 gap-y-3" data-linhas-editar>
               <FormField label="Cliente" dica={naoTrocarCliente ?? undefined} className="col-span-2 lg:col-span-1">
                 {naoTrocarCliente
                   ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
@@ -778,11 +796,13 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               <FormField label="Data de competência">
                 <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
               </FormField>
+              {/* A chave antes da categoria, como na Nova; com o rateio, ela ocupa o lugar das duas e a descrição desce */}
+              <div className={cn("col-span-2", !comRateio && "lg:col-span-1")}><ChaveRateio ligada={comRateio} onChange={ligarRateio} /></div>
               {!comRateio && (
-                <FormField label="Categoria" className="col-span-2 lg:col-span-1">
+                <FormField label="Categoria" dica={AJUDA_CATEGORIA} className="col-span-2 lg:col-span-1">
                   {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
                   <CampoLapis rotulo="Categoria" texto={conta.categoriaId ? categorias.find((c) => c.id === conta.categoriaId)?.nome ?? conta.categoria : null}>
-                    <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
+                    <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : ""} onChange={setCategoriaId} />
                   </CampoLapis>
                   {textoAntigo && !categoriaId && (
                     <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
@@ -795,14 +815,14 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
                 </CampoLapis>
               </FormField>
               {!comRateio && (
-                <FormField label="Centro de custo">
+                <FormField label="Centro de custo" dica={AJUDA_CENTRO}>
                   <CampoLapis rotulo="Centro de custo" texto={conta.centroCustoNome}>
-                    <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
+                    <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="" onChange={setCentroCustoId} nome="centroCustoId" />
                   </CampoLapis>
                 </FormField>
               )}
               <FormField label="Valor" required>
-                <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
+                <InputDinheiro comCaixa valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
                 {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
               </FormField>
               <FormField label="Origem">
@@ -811,7 +831,6 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
                 </p>
               </FormField>
               <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{recorrente ? "Sim" : "Não"}</p></FormField>
-              <ChaveRateio ligada={comRateio} onChange={ligarRateio} />
             </div>
             <div data-valor-total-editar><ValorGrande rotulo="Valor total" valor={valorDaConta} />
               {saldo > 0 && !naoRenegociar && (
@@ -838,12 +857,12 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
             </FormField>
             <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-                <option value="">Não definida</option>
+                <option value=""></option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
             <FormField label="Conta de recebimento" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
-              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : "Não definida"} onChange={setContaBancariaId} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : ""} onChange={setContaBancariaId} nome="contaBancariaId" />
               {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
             </FormField>
             {comNsu && (
@@ -852,16 +871,14 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
               </FormField>
             )}
           </div>
+          {/* Observações e Anexo no pé do mesmo cartão, como na Nova, na despesa e no Conta Azul. Os anexos são gravados
+              na hora (adicionar e [x]); Salvar e Voltar valem para os campos */}
+          <div data-bloco="observacoes">
+            <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
+              observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={3} maxLength={2000} /></FormField>}
+              anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
+          </div>
         </Bloco>
-        {/* Observações e Anexo (PR 5): as mesmas abas da Nova receita. Os anexos são gravados na hora (adicionar e [x]),
-            como os da OS; Salvar e Voltar valem para os campos */}
-        <section className="bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4">
-          <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
-            observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>}
-            anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
-        </section>
-
-        {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
       </div>
     </PainelDetalhe>
   );

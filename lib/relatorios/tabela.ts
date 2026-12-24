@@ -6,6 +6,8 @@
  * Os valores em dinheiro vão em reais, com o sinal (despesa negativa); o percentual vai como número (12,3 = 12,3 %).
  */
 
+import { numeroFormatado, type FormatoColuna } from "@/lib/relatorios/formato";
+
 export const FORMATOS_TABELA = ["pdf", "xlsx", "csv"] as const;
 export type FormatoTabela = (typeof FORMATOS_TABELA)[number];
 
@@ -21,6 +23,8 @@ export interface ColunaTabela {
   tipo?: TipoColunaTabela;
   /** Largura na planilha (em caracteres) */
   largura?: number;
+  /** O "Formatar" do relatório personalizado: no PDF e na planilha; o CSV leva o valor inteiro */
+  formato?: FormatoColuna;
 }
 
 export type EstiloLinhaTabela = "normal" | "secao" | "total";
@@ -58,9 +62,10 @@ export const valorTabela = (v: number) => v.toLocaleString("pt-BR", { minimumFra
 export const percentualTabela = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** A célula como texto (o PDF): dinheiro com duas casas, percentual com uma; vazio "–". O dinheiro zerado sai "0,00", como na tela */
-export function textoDaCelula(v: string | number | null | undefined, tipo: TipoColunaTabela = "texto"): string {
+export function textoDaCelula(v: string | number | null | undefined, tipo: TipoColunaTabela = "texto", formato?: FormatoColuna): string {
   if (v === null || v === undefined || v === "") return "–";
   if (typeof v === "string") return v;
+  if (formato && tipo !== "texto") return numeroFormatado(v, tipo, formato);
   if (tipo === "valor") return valorTabela(v);
   if (tipo === "percentual") return percentualTabela(v);
   return v.toLocaleString("pt-BR");

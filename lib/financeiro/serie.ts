@@ -14,7 +14,7 @@ import { camposDoConjunto, type NoConjunto } from "@/lib/financeiro/parcelas";
 /** Os campos que a série da conta a receber precisa (para o `select` do Prisma) */
 export const SELECT_SERIE_RECEBER = {
   parcelaNumero: true, parcelaTotal: true, recorrenciaNumero: true, recorrencia: { select: { ocorrencias: true } },
-  contratoId: true, refAno: true, refMes: true, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } },
+  contratoId: true, refAno: true, refMes: true, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
 } as const;
 
 export type ContaDaSerie = NoConjunto & {

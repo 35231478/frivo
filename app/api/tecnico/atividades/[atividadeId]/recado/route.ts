@@ -14,7 +14,7 @@ const corpoSchema = z.object({ texto: z.string().max(RECADO_MAX, `Recado com no 
  * também depois de concluída. No concluir, o recado vai junto (`recadoProxima`). Interno: não sai no relatório.
  */
 export async function PUT(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;

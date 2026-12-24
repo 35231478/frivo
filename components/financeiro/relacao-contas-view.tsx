@@ -18,6 +18,7 @@ import {
 } from "@/lib/financeiro/relacao-contas";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
+import { rolagemMoveAncora } from "@/lib/ui/flutuante";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface RelacaoContasViewProps {
@@ -396,7 +397,7 @@ export function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, textoOr
   useFecharFora(!!pos, caixaRef, fechar);
   useEffect(() => {
     if (!pos) return;
-    const rolar = (e: Event) => { if (!caixaRef.current?.contains(e.target as Node)) fechar(); };
+    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
     window.addEventListener("scroll", rolar, true);
     window.addEventListener("resize", fechar);
     return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };

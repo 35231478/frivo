@@ -1,6 +1,9 @@
 /** O Exportar do Fluxo de caixa (lib/relatorios/tabela): o mensal, o diário e a Análise por categorias, com as linhas e os filtros da tela. Regras PURAS. */
 import type { Periodo } from "@/lib/periodo";
-import { ROTULO_LADO, type AnaliseCategorias, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
+import { situacaoTotal, type AnaliseCategorias } from "@/lib/financeiro/analise-categorias";
+import { FILTRO_BASE, type ValoresSituacao } from "@/lib/financeiro/analise-base";
+import type { Base } from "@/lib/relatorios/fontes";
+import { filtrosEmTexto, type FiltroMontado } from "@/lib/relatorios/montador";
 import { nomesDasContas, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import {
   ROTULO_LADO_MENSAL, ROTULO_VER, ladosDoVer, linhasDoMensal, parDaLinha, parDoGrupo, rotuloMesCurto, valorDoLado,
@@ -51,6 +54,7 @@ export function tabelaFluxoDiario(f: FluxoDiario & Contas & { mes: string; perio
       colunas: [{ titulo: "Data", largura: 24 }, valor("Recebimentos"), valor("Pagamentos"), valor("Transferências (entrada)"), valor("Transferências (saída)"), valor("Saldo final")],
       linhas: [
         { celulas: ["Saldo do mês anterior", ...vazias, f.saldoAnterior], estilo: "secao" },
+        ...(f.saldoInicial ? [{ celulas: ["Saldo inicial", ...vazias, f.saldoInicial], estilo: "secao" as const }] : []),
         ...f.dias.map((d) => ({ celulas: [dataBr(d.dia), d.recebimentos, -d.pagamentos || 0, d.transferenciasEntrada, -d.transferenciasSaida || 0, d.saldoFinal] })),
         { celulas: ["Total", f.totais.recebimentos, -f.totais.pagamentos || 0, f.totais.transferenciasEntrada, -f.totais.transferenciasSaida || 0, f.saldoFinal], estilo: "total" },
       ],
@@ -58,18 +62,26 @@ export function tabelaFluxoDiario(f: FluxoDiario & Contas & { mes: string; perio
   };
 }
 
-export function tabelaAnaliseCategorias(a: AnaliseCategorias & Contas & { periodo: Pick<Periodo, "rotulo">; dias: { de: string; ate: string }; lado: LadoAnalise }): RelatorioTabela {
-  const secao = (titulo: string, itens: AnaliseCategorias["receitas"], total: number, sinal: 1 | -1) => ({
-    titulo, vazio: "Nenhum lançamento no período.",
-    colunas: [{ titulo: "Categoria", largura: 44 }, valor("Valor"), { titulo: "% do total", tipo: "percentual" as const }, { titulo: "Lançamentos", tipo: "numero" as const }],
-    linhas: itens.length ? [
-      ...itens.map((i): LinhaTabela => ({ celulas: [i.nome, sinal * i.valor, i.percentual, i.quantidade] })),
-      { celulas: ["Total", sinal * total, 100, itens.reduce((s, i) => s + i.quantidade, 0)], estilo: "total" as const },
-    ] : [],
-  });
+export function tabelaAnaliseCategorias(a: AnaliseCategorias & { periodo: Pick<Periodo, "rotulo">; dias: { de: string; ate: string }; base: Base; filtros: FiltroMontado[] }): RelatorioTabela {
+  const secao = (titulo: string, itens: AnaliseCategorias["receitas"], total: number, sinal: 1 | -1) => {
+    const t = situacaoTotal(itens), perda = t.perda !== 0, v = (x: number) => (x ? sinal * x : 0);
+    const celulas = (nome: string, x: { valor: number; percentual: number; quantidade: number; situacao: ValoresSituacao }) =>
+      [nome, v(x.situacao.aberto), v(x.situacao.vencido), v(x.situacao.baixado), ...(perda ? [v(x.situacao.perda)] : []), v(x.valor), x.percentual, x.quantidade];
+    return {
+      titulo, vazio: "Nenhum lançamento no período.",
+      colunas: [
+        { titulo: "Categoria e centro de custo", largura: 40 }, valor("Em aberto"), valor("Vencido"), valor("Baixado"), ...(perda ? [valor("Perda")] : []), valor("Total"),
+        { titulo: "% do total", tipo: "percentual" as const }, { titulo: "Lançamentos", tipo: "numero" as const },
+      ],
+      linhas: itens.length ? [
+        ...itens.flatMap((i): LinhaTabela[] => [{ celulas: celulas(i.nome, i) }, ...i.centros.map((c): LinhaTabela => ({ celulas: celulas(c.nome, c), nivel: 1 }))]),
+        { celulas: celulas("Total", { valor: total, percentual: 100, quantidade: itens.reduce((s, i) => s + i.quantidade, 0), situacao: t }), estilo: "total" as const },
+      ] : [],
+    };
+  };
   return {
     titulo: "Análise por categorias", arquivo: `analise-por-categorias-${a.dias.de}-a-${a.dias.ate}`,
-    filtros: [`Período: ${a.periodo.rotulo}`, conta(a), `Mostrar: ${ROTULO_LADO[a.lado]}`],
+    filtros: [`Período: ${a.periodo.rotulo}`, FILTRO_BASE[a.base], ...filtrosEmTexto(a.filtros)],
     secoes: [
       secao("Receitas por categoria", a.receitas, a.totalReceitas, 1), secao("Despesas por categoria", a.despesas, a.totalDespesas, -1),
       { titulo: "Resultado", colunas: [{ titulo: "Resultado", largura: 44 }, valor("Valor")], linhas: [{ celulas: ["Receitas menos despesas", a.resultado], estilo: "total" }] },

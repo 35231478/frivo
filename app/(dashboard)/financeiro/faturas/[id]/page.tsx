@@ -30,7 +30,7 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
-import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
+import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -131,8 +131,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   // Boleto: o Inter (como sempre) ou o Itaú ligado
   const bancoBoletoLigado = !!integracaoInter?.ativo || await adaptadorItau.ativo(empresaId);
   const emiteBoleto = bancoBoletoLigado && pode(u.permissoes, "financeiro", "contasReceber", u.role);
+  const comBoleto = cobrancasComBoleto(cobrancas);
   const proximo = proximoPasso({
-    status: medicao.status, emiteNota, emiteBoleto, semEmissao: !!pendenciaEmissao,
+    status: medicao.status, emiteNota, emiteBoleto, comBoleto, semEmissao: !!pendenciaEmissao,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
   });
   // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
@@ -195,6 +196,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
           bancoAtivo={bancoBoletoLigado}
+          comBoleto={comBoleto}
           boletosEmAberto={cobrancas.filter((c) => c.boletoStatus === "EMITIDO").length}
           formaSugerida={formaSugerida}
           contaSugerida={contaSugerida}

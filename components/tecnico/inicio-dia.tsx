@@ -14,6 +14,7 @@
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
+import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -247,8 +248,8 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
-  const { estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c);
+  const { status, avisos, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
+  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c, undefined, osJaComecou(status, avisos));
   const verDados = config.exibirDadosCliente;
   const id = identidadeDaOs(c, { verDados });
   const onde = localDoInicio(c, verDados);

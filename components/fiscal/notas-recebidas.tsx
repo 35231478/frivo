@@ -60,7 +60,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
   return (
     <>
       <CabecalhoLista
-        titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
+        titulo="Notas de compras" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeXml || podeChave || acoes.length ? (
@@ -265,7 +265,7 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar, p
         {notas.length === 0 ? <><BarraDaLista esquerda={periodoUi} />{vazio}</> : (<>
           <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-recebidas" barra={periodoUi}
+            tela="notas-recebidas" colunasNoCabecalho barra={periodoUi}
             atributos={{ "data-tabela-recebidas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>

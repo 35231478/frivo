@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario, temCentavo } from "@/lib/validations";
+import { MSG_VALOR_ALTO, VALOR_MAX } from "@/lib/valor-minimo";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, corpoErroConta, parcelarConta, planoSchema, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
@@ -26,7 +27,7 @@ const schema = z.object({
   descricao: z.string().min(1, "Informe a descrição."),
   // Categoria financeira pelo ID (o nome não é mais aceito: renomear a categoria desligava as contas)
   categoriaId: z.string().optional().nullable(),
-  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Informe um valor maior que zero.").refine(temCentavo, "Informe um valor maior que zero.")),
+  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Informe um valor maior que zero.").max(VALOR_MAX, MSG_VALOR_ALTO).refine(temCentavo, "Informe um valor maior que zero.")),
   dataVencimento: z.string().refine(diaDoCalendario, "Data de vencimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   /** Nova receita: a data de competência (o mês a que a receita pertence), o código de referência e o NSU */
   dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),

@@ -25,6 +25,8 @@ const venc = (atraso: number) => hojeDiaCivil(new Date(), -atraso);
 const T1 = "EAAtokenficticio1111111111111111", P1 = "100000000000001", W1 = "200000000000001";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async () => ({ data: { id: "x" } }) }; } }));
 const logar = (o: { empresaId?: string; perfil?: "tudo" | "receber" } = {}) => {

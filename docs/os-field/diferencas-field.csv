@@ -5,7 +5,7 @@
 4,Menu lateral,Relatórios,Página própria com os relatórios do operacional,"Só ""Cumprimento de prazos""; a página geral de relatórios é a do Financeiro",muda o trabalho,"no master desde 23/12: #1540, pelo Pacote S (#1568). Os outros três grupos: #1558, #1566 e #1579"
 5,Menu lateral,Busca,"""Pesquisar..."" no alto do menu, abre com Ctrl + K",Busca no topo da tela; não abre com Ctrl + K,incomoda,"no master desde 23/12: #1583, da sessão Fluxos"
 6,Menu lateral,Rodapé,"Conversa com a IA, ajuda, sino com contagem e recolher",Configurações e instalar o app; sino e conversas ficam no topo da tela,detalhe,fica por decisão do Edione: menu de 16/12
-7,Início,Nome da tela,"""Início""","""Painel"" no menu, ""Painel operacional"" no título e ""Início"" na barra do celular: três nomes",incomoda,"corrigir: o menu, o título e o celular já dizem Início (#1583), mas as telas de erro ainda trazem o botão Ir para o painel"
+7,Início,Nome da tela,"""Início""","""Painel"" no menu, ""Painel operacional"" no título e ""Início"" na barra do celular: três nomes",incomoda,"no master desde 24/12: #1642, pelo Pacote X (#1714)"
 8,Início,Alto da página,"Data por extenso e ""N atividades para hoje"", com saudação",Não tem; abre com a faixa de implantação (a saudação não entra: guia de linguagem),incomoda,"no master desde 23/12: #1583, da sessão Fluxos"
 9,Início,Alto da página,"Campo grande para perguntar à IA sobre o dia, com clipe de anexo",Não tem no Painel; a IA fica em tela separada,incomoda,"no master desde 23/12: #1583, da sessão Fluxos"
 10,Início,Fim da página,"""Acessados recentemente"" com ""Ver todas"": cartões dos últimos registros abertos",Não tem,muda o trabalho,"no master desde 23/12: #1583, da sessão Fluxos"
@@ -106,12 +106,12 @@
 105,"Colaboradores, lista",Nome da coluna,"""Situação""","""Status""",detalhe,"no master desde 23/12: #1454, pelo Pacote L (#1511)"
 106,Colaborador aberto,Botões de salvar,Um Salvar,"Salvar alterações no meio da página, com Assinatura e Dados de pagamento depois dele, cada um com o próprio botão",incomoda,"no master desde 23/12: #1584, da sessão Fluxos"
 107,Equipes,Onde fica,Item próprio no menu,"Gaveta aberta por Mais ações em Colaboradores; é um quadro de arrastar, sem lista",incomoda,"no master desde 23/12: #1584, da sessão Fluxos"
-108,"Clientes, lista",Itens por página,"25, com ""Exibindo 1-25 de N""","50, com o rodapé antigo; as outras listas do operacional já abrem com 25",incomoda,corrigir
+108,"Clientes, lista",Itens por página,"25, com ""Exibindo 1-25 de N""","50, com o rodapé antigo; as outras listas do operacional já abrem com 25",incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
 109,"Clientes, lista",Ícones da linha,Só o lápis,"Quatro: ficha, novo, editar e inativar; no celular cortam o nome do cliente",incomoda,"no master desde 23/12: #1510, pelo Pacote R (#1562): um botão Ações na linha e, no celular, os três pontos"
-110,"Clientes, lista",Nome,Logo ou ícone ao lado,Nome cortado pelos selos de contrato e de inadimplente,incomoda,"corrigir: o contrato já virou ícone (#1510), mas o selo Inadimplente ainda corta o nome e não há logo nem iniciais"
-111,"Clientes, lista",Média de avaliação,Ordena,Não ordena,detalhe,corrigir
-112,Cliente aberto,Edição,Campos editáveis na aba Geral,"Campos com cara de editáveis, mas travados; é preciso clicar em Editar",incomoda,corrigir
-113,Cliente aberto,Dados repetidos,Cada dado uma vez,"Nome, documento e endereço aparecem em Dados do cliente e de novo em Identificação e Endereço principal",incomoda,corrigir
+110,"Clientes, lista",Nome,Logo ou ícone ao lado,Nome cortado pelos selos de contrato e de inadimplente,incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
+111,"Clientes, lista",Média de avaliação,Ordena,Não ordena,detalhe,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
+112,Cliente aberto,Edição,Campos editáveis na aba Geral,"Campos com cara de editáveis, mas travados; é preciso clicar em Editar",incomoda,"no master desde 24/12: #1644, pelo Pacote X (#1714)"
+113,Cliente aberto,Dados repetidos,Cada dado uma vez,"Nome, documento e endereço aparecem em Dados do cliente e de novo em Identificação e Endereço principal",incomoda,"no master desde 24/12: #1644, pelo Pacote X (#1714)"
 114,Cliente aberto,Atendimento,Aba própria,Dentro do Histórico,detalhe,"fica por decisão do Edione: IN-20, de 17/12"
 115,Cliente aberto,Modelos e Campos customizados,Duas abas,Não tem,incomoda,"fica por decisão do Edione: depois da virada, de 23/12"
 116,Ocorrências,Topo,Uma linha só,Duas fileiras de abas,detalhe,fica por decisão do Edione: 16/12
@@ -152,3 +152,76 @@
 151,"Atividades, um dia",Local da visita,O endereço completo ao lado do local,Só o nome do local; o endereço fica numa coluna escondida,incomoda,"no master desde 23/12: #1553, pelo Pacote S (#1568)"
 152,Linha do tempo,Nome do colaborador,"Nome ao lado da foto, com a coluna que alarga",Nome cortado com reticências; em 390 quase some,incomoda,"no master desde 23/12: #1553, pelo Pacote S (#1568)"
 153,"OS aberta, Histórico",Dados técnicos do registro (<>),Botão em cada registro,O botão aparecia para todos os perfis,detalhe,"no master desde 23/12: #1553, pelo Pacote S (#1568): só o Administrador vê, por decisão do Edione de 23/12"
+154,Nova OS,Fechar a OS recém-criada,Volta para a lista de ordens de serviço,Voltava para um formulário de Nova OS em branco,incomoda,"no master desde 24/12: #1649, pelo Pacote X (#1714)"
+155,Nova OS,Nova atividade,Botão no alto da coluna Atividades,Botão embaixo de todas as atividades,detalhe,"no master desde 24/12: #1649, pelo Pacote X (#1714)"
+156,Nova OS,Janela,"Painel lateral, com o menu e a lista à vista","Tela cheia, como o Novo orçamento e a Nova venda",detalhe,"fica: tela cheia é o padrão dos formulários do Frivo, como no Conta Azul"
+157,Nova OS,Responsável da atividade,Pode ficar para depois,Equipe ou colaborador é obrigatório ao criar,incomoda,fica: regra atual do Frivo; decisão de negócio anotada para o Edione
+158,Nova OS,Acordo de atendimento,Escolhe ao criar,Só na OS aberta,incomoda,"no master desde 24/12: #1704, pelo Pacote Y (#1821)"
+159,Nova OS,Escolha da equipe,Uma frase curta e o botão,Duas frases sobre competência e um campo a mais embaixo de quem foi escolhido,detalhe,"no master desde 24/12: #1704, pelo Pacote Y (#1821)"
+160,Nova OS,Alto da coluna Atividades,As atividades começam no alto,O aviso de serviço anterior em garantia vem antes das atividades,detalhe,"fica: a garantia precisa ser vista antes de escolher quem executa (lote da garantia, aprovado)"
+161,"OS aberta, Geral",Alto da coluna Atividades,As atividades começam no alto,"Planejar visitas e Linha do tempo das atividades vêm antes, na OS com vários equipamentos ou visitas",incomoda,"no master desde 24/12: #1701, pelo Pacote Y (#1821)"
+162,Editar atividade,Descrição da conclusão,Traz o que o técnico escreveu ao concluir,Vinha vazia; o texto do técnico só aparecia em Ver o atendimento,muda o trabalho,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
+163,"OS aberta, Geral",Cartão da atividade,Sem etiqueta de formulário no cartão,"""Formulário respondido"" aparecia mesmo com 0 formulários; era o texto do técnico",incomoda,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
+164,"Mapa, 390",Botões do alto,Falta print do celular,Cinco botões soltos em três linhas empurram o mapa para baixo,incomoda,"no master desde 24/12: #1702, pelo Pacote Y (#1821)"
+165,OS aberta,Aviso de garantia,Não tem,"A faixa continuava em todas as abas depois de faturar, com o botão travado",incomoda,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
+166,"OS aberta, Cobrança",Fatura,Não tem a aba,"A mesma fatura aparecia duas vezes, com duas situações: Pedido recebido e A emitir",incomoda,"no master desde 24/12: #1647, pelo Pacote X (#1714)"
+167,"Relatório do cliente, 390",Botões do alto,Falta print do celular,"Idioma, Imprimir, E-mail e WhatsApp ocupam três linhas antes do relatório",detalhe,"no master desde 24/12: #1703, pelo Pacote Y (#1821)"
+168,Nova OS,Identificador,Campo travado com a palavra Automático,Não mostra; o número aparece ao criar,detalhe,"fica: o campo não aceita nada, só ocuparia espaço"
+169,Veículo aberto,Salvar,"Fica à vista, no pé da janela",Ficava no fim da página,incomoda,em PR: #1772
+170,"Veículo aberto, 390",X de fechar,No alto,Caía na linha de Inativar e Excluir,incomoda,em PR: #1772
+171,"Veículo, Documentos e Manutenções",Valores e quilometragem,Valor em reais e número com ponto,"Valor sem formato, espaço vazio no alto e rótulo em duas linhas",detalhe,em PR: #1772
+172,"Veículos, lista",Responsável e equipe,Nome inteiro,Cortados com espaço sobrando ao lado,incomoda,em PR: #1772
+173,Colaborador aberto,Salvar e X de fechar,Salvar à vista e X no alto,"Salvar no fim da página; no celular, o X na linha das ações",incomoda,em PR: #1772
+174,"Colaboradores, lista",Altura da linha,Uma linha por pessoa,O selo Líder dobrava a altura e o nome da equipe saía cortado,detalhe,em PR: #1772
+175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,em PR: #1772
+176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,em PR: #1772
+177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,em PR: #1772
+178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,em PR: #1827
+179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,em PR: #1827
+180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,em PR: #1827
+181,Atividades do dia,Botões do alto,"Otimizador, Filtrar e criar",Só o link para a Agenda,incomoda,em PR: #1827
+182,Atividades do dia,Seleção em lote,Caixa em cada linha,Não tinha,incomoda,em PR: #1827
+183,Atividades do dia,Ao clicar na linha,"Falta print; em Atividades, a OS abre por cima da lista",Saía da lista para a página da OS,incomoda,em PR: #1827
+184,Atividades do dia,Linha do agora e separação por hora,Não tem,Separava as visitas por hora,detalhe,em PR: #1827: a tela segue a lista do Field; no Início a separação por hora continua
+185,"Atividades, lista",Filtro Tipo de OS,Vários de uma vez,Um só,detalhe,em PR: #1827
+186,Solicitações,Tela própria,"Item no menu, com lista à esquerda e a solicitação aberta à direita","Só a lista de OS já filtrada, sem item no menu",muda o trabalho,em PR: #1828
+187,Solicitações,Aceitar e recusar,Falta print da solicitação aberta,Só na gaveta da Agenda ou dentro da OS,muda o trabalho,em PR: #1828
+188,Solicitações,Aceitas e recusadas,Situação de cada uma,"A recusada sumia entre as OS canceladas, sem mostrar quem recusou nem o motivo",incomoda,em PR: #1828
+189,Solicitações,Filtros,"Situação, identificador, tipo de OS, abertura e responsável",Os da lista de OS,incomoda,"em PR: #1828: situação nas abas e os outros na gaveta, com cliente a mais"
+190,Solicitações,Estado vazio,"Nenhuma solicitação selecionada, no quadro da direita",Lista de OS vazia,detalhe,em PR: #1828
+191,Solicitações,Exportar,"Exportar em Excel, no alto",Só na lista de OS,detalhe,"em PR: #1828: em Mais ações, com o que está filtrado"
+192,Solicitações,Visão em quadro,Alterna entre lista e quadro por situação,Só a lista,detalhe,"fica: são três situações, já separadas nas abas; rever se houver uso"
+193,Solicitações,Nova solicitação,O escritório abre uma solicitação,"A solicitação vem só do cliente (portal, QR Code e WhatsApp); o escritório abre a OS direto",incomoda,fica: evita dois passos para o mesmo serviço; decisão de negócio anotada para o Edione
+194,Solicitações,Selecionar tudo,Caixa em cada solicitação,Não tem,detalhe,"fica: cada solicitação pede data, hora e responsável; recusar várias de uma vez espera o print das ações do lote"
+195,Solicitações,Gerenciar e painel de números,Dois botões no alto,Não tem,detalhe,falta print do que abrem
+196,Recorrências,Tela de recorrências,"Item no menu com lista: Situação, Cliente, Colaborador, Tipo de OS, Recorrência e Editar","Não tem. A repetição sai do PMOC, do contrato e da próxima manutenção do equipamento",muda o trabalho,"decisão de negócio: a recomendação é fazer depois da virada, para a visita que se repete sem contrato nem PMOC; precisa de tabela nova"
+197,Mapa,Botões de zoom,"Embaixo, à direita","No alto, à esquerda, sobre os pinos",detalhe,em PR: #1829
+198,Mapa,Barra do dia,"Data, setas, Hoje e Opções","Data, setas e Hoje",detalhe,falta print do que abre em Opções
+199,Mapa,Frase embaixo do título,Não tem,Última posição conhecida de cada colaborador. Não é tempo real.,detalhe,fica: avisa que a posição pode ser antiga
+200,Mapa,Lista ao lado,Só o mapa,Lista de quem está no mapa e de quem está sem localização,detalhe,"fica: útil, o despachante acha a pessoa pelo nome"
+201,Reembolsos,A pagar e Histórico de pagamentos,Duas abas,"Aprovadas numa lista só, sem separar o que falta pagar do que foi pago",incomoda,"em PR: #1830: filtro Reembolso, com A pagar e Pago, dentro de Despesas de campo"
+202,Reembolsos,Lugar no menu,Item próprio no operacional,"Aba de Contas a pagar, no financeiro",detalhe,"fica: o financeiro segue o Conta Azul, e a despesa aprovada já vira conta a pagar"
+203,Reembolsos,Barra de filtros e faixa de totais,"Período e Colaborador, com pesquisa","Período, pesquisa e Mais filtros, com quatro quadros de valor",detalhe,"fica: peças comuns do financeiro, com outra sessão"
+204,"Clientes, lista",Colunas,"Nome, CPF/CNPJ, Primeira visita, Última visita, Total de visitas e Média","Nome, Tipo, CPF/CNPJ, E-mail, Telefone, Situação, Última visita, Total de visitas e Média",detalhe,"fica: decisão de 23/12, a lista segue o Conta Azul e Primeira visita está em Colunas"
+205,"Clientes, lista",Botões do alto,"Exportar, Customizados, Mapa, Colunas, Filtrar, Atualizar e Novo cliente","Importar, Imprimir, Exportar, Mais ações e Novo cadastro; Mapa em Mais ações",detalhe,"fica: decisão de 23/12, a lista segue o Conta Azul"
+206,"Clientes, lista, 390",Texto da pesquisa,Curto,Cortado no celular (Pesquisar cadastrc),detalhe,"em PR: #1791, da sessão da barra de filtros"
+207,"Cliente aberto, 390",X de fechar,"No alto, à direita",Caía na linha das ações,incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
+208,Cliente aberto,Exportar e Arquivar,Botões no alto,Dentro de Mais ações,detalhe,"fica: uso raro, e o alto da tela fica igual ao das outras fichas"
+209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,em PR: #1863
+210,"Relatórios, todas as abas",Colaborador e Tipo de OS,Vários de uma vez,Um só,muda o trabalho,em PR: #1863
+211,"Relatórios, Prazos",Filtro Localização,Tem,Não tinha,incomoda,em PR: #1863
+212,"Relatórios, Atividades",Cor dos números,Cada situação na sua cor,Todos na mesma cor,detalhe,em PR: #1864
+213,"Relatórios, Atividades e Ordens de serviço",Período de cada número,Escrito embaixo do número,Só na explicação,incomoda,em PR: #1864
+214,"Relatórios, Colaboradores",OS atendidas,Coluna na tabela,Só atividades concluídas e horas,muda o trabalho,em PR: #1865: coluna com a lista das OS de cada um
+215,"Relatórios, Prazos",Situação do prazo,Gráfico ao lado dos quadros,Só os quadros,incomoda,em PR: #1866
+216,"Relatórios, Prazos",OS sem prazo definido,Não mostra,Número sem lista,incomoda,em PR: #1866
+217,"Relatórios, Prazos",Período vazio,Uma linha,Um quadro alto e vazio para cada prazo,incomoda,em PR: #1866
+218,"Relatórios, Veículos",Km rodados,Falta print,Número sem lista na tabela,detalhe,em PR: #1867
+219,Histórico de viagens,Exportar,"À vista, no alto",Dentro de Mais ações,incomoda,em PR: #1867
+220,Histórico de viagens,Filtros,Falta print dos filtros,Só Veículo,incomoda,em PR: #1867: Colaboradores e Cliente a mais
+221,Histórico de viagens,Atualizar,Botão no alto,A lista se atualiza sozinha a cada minuto,detalhe,fica: regra de todas as listas do Frivo
+222,"Relatórios, Despesas",Despesas a aprovar,Falta print,Número sem lista própria,detalhe,em PR: #1868
+223,"Relatórios, Formulários",Total de respostas da pergunta,Falta print,Número sem lista direta,detalhe,em PR: #1868
+224,"Relatórios, Avaliações, Orçamentos, Pontuação e Mapa de calor",Números e gráficos,Falta print,Todo número abre a lista dele,detalhe,fica: nenhuma diferença até chegar o print
+225,Relatórios,Climatização,Não tem,"Aba a mais, com PMOC, retornos e garantias",detalhe,fica: o Frivo tem a mais
+226,Listas com filtro de várias escolhas,Marcar duas opções seguidas,Falta print,"Só a segunda fica, se a lista ainda não carregou",incomoda,"corrigir: peça comum dos filtros, com outra sessão. Nos Relatórios já sai certo no #1863"

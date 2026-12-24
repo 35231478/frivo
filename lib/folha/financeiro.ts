@@ -14,6 +14,7 @@ import { ehDiaUtil, feriadosNacionais } from "@/lib/dias-uteis";
 import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
 import { diasDoMes, rotuloMes } from "@/lib/financeiro/relacao-contas";
 import type { Regime } from "@/lib/folha/calculo";
+import { proporcionalDaAdmissao } from "@/lib/folha/quem-entra";
 import { normalizarRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -160,6 +161,8 @@ export interface FotoDoColaborador {
   custoTotal: number;
   /** Demitido no mês da folha: o acerto é pago na rescisão (D-42) */
   demitido?: boolean;
+  /** Admitido no meio do mês da folha: o dia ("AAAA-MM-DD") */
+  admitidoEm?: string;
 }
 
 /* ───────── A prévia ───────── */
@@ -188,6 +191,8 @@ export interface LinhaDaFolha {
   pessoas: number;
   /** Quantos deles foram demitidos no mês */
   demitidos: number;
+  /** Salário de quem foi admitido no meio do mês: o proporcional, para conferir (a folha traz o mês inteiro) */
+  admissao?: { em: string; dias: number; valor: number };
   /** A conta que esta linha já gerou */
   lancada: ContaDaFolha | null;
   /** Valor da folha quando foi lançada, se hoje é outro */
@@ -232,6 +237,7 @@ export function montarPrevia(p: {
     // O item desligado depois de lançado continua à vista com a conta dele
     if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
     if (!cent(x.valor) && !ja) return;
+    const admissao = item === "SALARIO" && x.colaborador?.admitidoEm ? proporcionalDaAdmissao(x.colaborador.base, x.colaborador.admitidoEm) : null;
     const jaPorFora = ja ? 0 : x.manuais.reduce((s, m) => s + cent(m.valor), 0);
     linhas.push({
       chave: x.chave, item, grupo: d.grupo, colaboradorId: x.colaborador?.colaboradorId ?? null,
@@ -241,7 +247,7 @@ export function montarPrevia(p: {
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId,
       competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento),
       valorFolha: x.valor, valor: reais(Math.max(0, cent(x.valor) - jaPorFora)),
-      horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, pessoas: x.pessoas, demitidos: x.demitidos,
+      horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, pessoas: x.pessoas, demitidos: x.demitidos, ...(admissao && x.colaborador && { admissao: { em: x.colaborador.admitidoEm!, ...admissao } }),
       lancada: ja?.conta ?? null, valorAntes: ja && cent(ja.valorFolha) !== cent(x.valor) ? ja.valorFolha : null,
       manuais: ja ? [] : x.manuais.map(({ tecnicoId: _t, categoriaId: _c, ...m }) => m),
     });
@@ -301,9 +307,10 @@ export function montarPrevia(p: {
 export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
 /**
  * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de
- * quem foi demitido no mês vem desmarcado: o acerto é pago na rescisão (D-42).
+ * quem foi demitido no mês vem desmarcado: o acerto é pago na rescisão (D-42). O de quem foi admitido no meio do mês
+ * também: a folha traz o mês inteiro, e o proporcional é conferido antes.
  */
-export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length && !(l.colaboradorId && l.demitidos);
+export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length && !(l.colaboradorId && l.demitidos) && !l.admissao;
 
 /**
  * O rateio da conta do colaborador: horas extras e bônus nas categorias deles e o resto na categoria da conta. Sem

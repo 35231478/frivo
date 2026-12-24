@@ -9,7 +9,7 @@ import { formatarData, formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
-import { estoqueDoVeiculo, veiculosComEstoque } from "@/lib/estoque/veiculos-server";
+import { estoqueDoVeiculo, veiculosComEstoque, type ItemDoVeiculo } from "@/lib/estoque/veiculos-server";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -24,13 +24,25 @@ export const dynamic = "force-dynamic";
 
 const ABAS = [{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }];
 const AJUDA = "O que cada veículo leva: o saldo vem da última contagem aprovada do veículo, mais o que entrou e menos o que foi usado em campo ou voltou ao almoxarifado. Transferir não muda o saldo da empresa.";
-const DICA_SEM_CONTAGEM = "Sem contagem aprovada deste veículo: o saldo não é conhecido. Entrou e Saiu contam desde o primeiro movimento.";
+const DICA_SEM_CONTAGEM = "Sem contagem aprovada deste veículo: aparece só o que foi registrado nele, entrou menos saiu.";
 const vazio = <span className="text-ink-subtle">—</span>;
+const qtd = (n: number, un: string) => `${formatarQtd(n)} ${un}`;
+
+/** O saldo no veículo; sem contagem, só o registrado, com o aviso ao lado */
+function SaldoDoItem({ i }: { i: ItemDoVeiculo }) {
+  if (i.saldo != null) return <>{qtd(i.saldo, i.unidade)}</>;
+  return (
+    <span className="inline-flex items-center gap-2" title={DICA_SEM_CONTAGEM}>
+      {!!i.registrado && qtd(i.registrado, i.unidade)}
+      <StatusPill tom="atencao" tamanho="sm">Sem contagem</StatusPill>
+    </span>
+  );
+}
 
 /**
  * Estoque › Veículos (Frente F, item 2): o estoque de cada veículo da empresa e a transferência manual entre o
  * almoxarifado e o veículo. Ver pede Estoque › Visualizar (o middleware já barra a rota); transferir, Estoque ›
- * Gerenciar. Só com "Controlar estoque do veículo" ligado (Configurações › Preferências).
+ * Gerenciar. Só com "Controlar estoque do veículo" ligado (Configurações › Conferência e estoque).
  */
 export default async function EstoqueVeiculosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -47,8 +59,8 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
         <AbasDaTela abas={ABAS} />
         <div className="card p-6 text-sm text-ink-muted space-y-2">
           <p className="font-medium text-ink">O estoque do veículo está desligado.</p>
-          <p>Para ver o que cada veículo leva, ligue “Controlar estoque do veículo” nas Preferências.</p>
-          {podeConfigurar && <Link href={hrefSecaoConfig("preferencias")} className="text-primary-700 hover:underline" data-ir-preferencias>Abrir as preferências</Link>}
+          <p>Ligar “Controlar estoque do veículo” mostra o que cada um leva.</p>
+          {podeConfigurar && <Link href={hrefSecaoConfig("materiais-campo")} className="text-primary-700 hover:underline" data-ir-preferencias>Abrir Conferência e estoque</Link>}
         </div>
       </div>
     );
@@ -66,7 +78,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
             <PrimeiraVez frase="Nenhum veículo cadastrado." acao={pode(u.permissoes, "veiculos", "gerenciar", u.role) && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />
           ) : (
             <TabelaPro
-              tela="estoque-veiculos"
+              tela="estoque-veiculos" colunasNoCabecalho
               atributos={{ "data-tabela-veiculos": true }}
               quebra="md"
               cartoes={
@@ -124,16 +136,16 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
   const estoque = await estoqueDoVeiculo(u.empresaId, veiculoId);
   if (!estoque) redirect("/estoque/veiculos");
   const { veiculo, itens, transferencias } = estoque;
+  const noVeiculo = (i?: { saldo: number | null; registrado?: number }) => ({ saldoVeiculo: i?.saldo ?? null, registrado: i?.registrado });
   const produtosIda: ProdutoTransferencia[] = podeTransferir
     ? (await prisma.produto.findMany({
       where: { empresaId: u.empresaId, ativo: true, controlaEstoque: true }, orderBy: { nome: "asc" },
       select: { id: true, codigo: true, nome: true, unidade: true, saldo: true },
-    })).map((p) => ({ id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), saldoVeiculo: itens.find((i) => i.produtoId === p.id)?.saldo ?? null }))
+    })).map((p) => ({ id: p.id, codigo: p.codigo, nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), ...noVeiculo(itens.find((i) => i.produtoId === p.id)) }))
     : [];
   const produtosVolta: ProdutoTransferencia[] = itens
     .filter((i) => i.saldo == null || i.saldo > 0)
-    .map((i) => ({ id: i.produtoId, codigo: i.codigo, nome: i.nome, unidade: i.unidade, saldoEmpresa: i.saldoEmpresa, saldoVeiculo: i.saldo }));
-  const qtd = (n: number, un: string) => `${formatarQtd(n)} ${un}`;
+    .map((i) => ({ id: i.produtoId, codigo: i.codigo, nome: i.nome, unidade: i.unidade, saldoEmpresa: i.saldoEmpresa, ...noVeiculo(i) }));
 
   return (
     <div className="space-y-3" data-estoque-veiculos="veiculo" data-veiculo={veiculo.id}>
@@ -149,7 +161,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
           <PrimeiraVez frase="Nenhum material neste veículo." acao={podeTransferir && <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} />} />
         ) : (
           <TabelaPro
-            tela="estoque-veiculo-itens"
+            tela="estoque-veiculo-itens" colunasNoCabecalho
             atributos={{ "data-tabela-itens-veiculo": true }}
             quebra="md"
             cartoes={
@@ -158,7 +170,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                   <li key={i.produtoId} className="px-4 py-3" data-item-veiculo={i.produtoId}>
                     <div className="flex items-start justify-between gap-3">
                       <Link href={`/estoque/${i.produtoId}`} className="min-w-0 font-medium text-ink hover:underline">{i.nome}</Link>
-                      <span className="shrink-0 font-semibold tabular-nums" data-saldo-veiculo>{i.saldo == null ? <StatusPill tom="atencao" tamanho="sm">Sem contagem</StatusPill> : qtd(i.saldo, i.unidade)}</span>
+                      <span className="shrink-0 font-semibold tabular-nums" data-saldo-veiculo><SaldoDoItem i={i} /></span>
                     </div>
                     <p className="text-xs text-ink-muted mt-1">Entrou {qtd(i.entrou, i.unidade)} · Saiu {qtd(i.saiu, i.unidade)}{i.contadoEm ? ` · Contado em ${formatarData(i.contadoEm)}` : ""}</p>
                   </li>
@@ -167,7 +179,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
             }
             colunas={[
               { id: "produto", titulo: "Produto", minimo: 220, obrigatoria: true, classe: "truncate" },
-              { id: "saldo", titulo: "No veículo", alinhar: "direita", largura: 140, obrigatoria: true },
+              { id: "saldo", titulo: "No veículo", alinhar: "direita", largura: 190, obrigatoria: true },
               { id: "entrou", titulo: "Entrou", alinhar: "direita", largura: 110, dica: "Depois da última contagem: transferido do almoxarifado e carregado pelo app" },
               { id: "saiu", titulo: "Saiu", alinhar: "direita", largura: 110, dica: "Depois da última contagem: usado em campo e devolvido ao almoxarifado" },
               { id: "contado", titulo: "Contado em", largura: 120 },
@@ -184,9 +196,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                     {!i.ativo && <span className="ml-2"><StatusPill tom="previsto" tamanho="sm">Inativo</StatusPill></span>}
                   </span>
                 ),
-                saldo: i.saldo == null
-                  ? <span data-saldo-veiculo title={DICA_SEM_CONTAGEM}><StatusPill tom="atencao" tamanho="sm">Sem contagem</StatusPill></span>
-                  : <span className="font-semibold tabular-nums" data-saldo-veiculo>{qtd(i.saldo, i.unidade)}</span>,
+                saldo: <span className="font-semibold tabular-nums" data-saldo-veiculo><SaldoDoItem i={i} /></span>,
                 entrou: <span className="tabular-nums text-ink-muted">{qtd(i.entrou, i.unidade)}</span>,
                 saiu: <span className="tabular-nums text-ink-muted">{qtd(i.saiu, i.unidade)}</span>,
                 contado: i.contadoEm ? formatarData(i.contadoEm) : vazio,

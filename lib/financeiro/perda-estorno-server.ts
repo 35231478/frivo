@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { faturaTemBoletoVivo } from "@/lib/financeiro/fatura-boleto-server";
+import { reabrirOrigem, situacaoDaContaReaberta } from "@/lib/financeiro/reabertura-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
@@ -144,14 +144,6 @@ async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpres
   return { valorPerda, recebimento, continuaPerda: resto };
 }
 
-/** A medição de onde a cobrança veio (direto ou pelo lançamento da parcela) */
-async function medicaoDaCobranca(tx: Tx, c: { medicaoId: string | null; lancamentoId: string | null }) {
-  if (c.medicaoId) return c.medicaoId;
-  if (!c.lancamentoId) return null;
-  const l = await tx.contaReceber.findUnique({ where: { id: c.lancamentoId }, select: { medicaoId: true } });
-  return l?.medicaoId ?? null;
-}
-
 /**
  * Estorna um recebimento (baixa errada): ele fica no histórico, riscado, com motivo e autor, e sai de todas
  * as somas; o saldo volta a ficar em aberto (a conta recebida volta a "a receber"/"vencida"). Sem
@@ -208,38 +200,15 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
   }
 
   const recebidoDepois = p.recebimentoId ? reais(Math.max(0, Number(c.valorRecebido) - valor)) : 0;
-  const reabre = c.status === "RECEBIDO";
+  // A fatura e a medição da obra pagas por esta cobrança (direto, pela parcela ou pela renegociação) voltam ao passo anterior
+  const medicaoReaberta = await reabrirOrigem(tx, c, { usuarioId: p.usuarioId, motivo, valor, numero: c.numero });
+  // Depois da fatura: a situação da conta sai do passo dela
+  const status = c.status === "RECEBIDO" ? await situacaoDaContaReaberta(tx, c) : c.status;
   await tx.contaReceber.update({
     where: { id: c.id },
-    data: { valorRecebido: recebidoDepois, ...(reabre && { status: "A_RECEBER", dataRecebimento: null }) },
+    data: { valorRecebido: recebidoDepois, ...(c.status === "RECEBIDO" && { status, dataRecebimento: null }) },
   });
-  const saldo = saldoDaConta({ valor: c.valor, valorRecebido: recebidoDepois, status: reabre ? "A_RECEBER" : c.status });
-
-  // Medição paga por esta cobrança: volta ao passo anterior (a cobrança tem saldo de novo)
-  let medicaoReaberta = false;
-  const medicaoId = await medicaoDaCobranca(tx, c);
-  if (medicaoId) {
-    const med = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { status: true, nfNumero: true, boletoUrl: true, avulsa: true } });
-    if (med?.status === "PAGO") {
-      const anterior = (await faturaTemBoletoVivo(tx, { id: medicaoId, boletoUrl: med.boletoUrl })) ? "BOLETO_GERADO" : med.nfNumero ? "NF_EMITIDA" : med.avulsa ? "PC_RECEBIDO" : "APROVADA";
-      await tx.medicao.update({ where: { id: medicaoId }, data: { status: anterior, dataPagamento: null } });
-      medicaoReaberta = true;
-    }
-  }
-
-  // O-4 (PR C): a medição da obra recebida por esta cobrança volta a FATURADA
-  const projetoMedicaoId = c.projetoMedicaoId ?? (c.lancamentoId ? (await tx.contaReceber.findUnique({ where: { id: c.lancamentoId }, select: { projetoMedicaoId: true } }))?.projetoMedicaoId ?? null : null);
-  if (projetoMedicaoId) {
-    const n = await tx.projetoMedicao.updateMany({ where: { id: projetoMedicaoId, situacao: "RECEBIDA" }, data: { situacao: "FATURADA" } });
-    if (n.count) {
-      const m = await tx.projetoMedicao.findUnique({ where: { id: projetoMedicaoId }, select: { empresaId: true, projetoId: true, numero: true } });
-      const quem = p.usuarioId ? (await tx.usuario.findUnique({ where: { id: p.usuarioId }, select: { nome: true } }))?.nome ?? "Financeiro" : "Financeiro";
-      const detalhes = `Estorno de ${formatarMoeda(valor)} na conta ${c.numero}: volta a faturada. Motivo: ${motivo}`;
-      await tx.projetoMedicaoEvento.create({ data: { empresaId: m!.empresaId, medicaoId: projetoMedicaoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "Estorno", detalhes } });
-      await tx.projetoHistorico.create({ data: { empresaId: m!.empresaId, projetoId: m!.projetoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "MEDICAO", detalhes: `Medição ${m!.numero}: ${detalhes}` } });
-      medicaoReaberta = true;
-    }
-  }
+  const saldo = saldoDaConta({ valor: c.valor, valorRecebido: recebidoDepois, status });
 
   await tx.contaReceberEvento.create({
     data: {

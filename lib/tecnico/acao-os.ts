@@ -31,6 +31,8 @@ export type AcaoOs =
   | { tipo: "proximo"; equipamentoId: string }
   | { tipo: "concluir"; pronto: boolean }
   | { tipo: "nenhuma" }
+  /** Assinatura do Frivo em atraso: a OS que ainda não começou espera (lib/tecnico/assinatura-pendente) */
+  | { tipo: "assinatura-pendente" }
   /** Só consulta: o acesso não registra a execução (sem OS › Editar nem OS › Concluir) */
   | { tipo: "consulta" };
 
@@ -66,12 +68,15 @@ export interface EntradaAcaoOs {
   diaFuturo?: string | null;
   /** O acesso não grava (sem OS › Editar nem OS › Concluir): `usuario.podeGravar` falso */
   somenteConsulta?: boolean;
+  /** Assinatura do Frivo em atraso e a OS ainda não começou */
+  inicioBloqueado?: boolean;
 }
 
 export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   if (e.encerrada || e.naoConcluida) return { tipo: "nenhuma" };
   if (e.somenteConsulta) return { tipo: "consulta" };
   if (e.previa) {
+    if (e.inicioBloqueado) return { tipo: "assinatura-pendente" };
     // N4 (decisão do Edione): dia futuro não tem "Cheguei" nem "A caminho" — só a data, discreta
     if (e.diaFuturo) return { tipo: "agendada", dia: e.diaFuturo };
     if (e.aguardandoPedido) return { tipo: "aguardando-pedido" };

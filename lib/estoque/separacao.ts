@@ -20,6 +20,12 @@ import { arred, formatarQtd, numeroBr, temAteTresCasas } from "@/lib/estoque/reg
 export type EstadoSeparacao = "SEPARADO" | "CONSUMIDO" | "DEVOLVIDO";
 export const LABEL_ESTADO_SEPARACAO: Record<EstadoSeparacao, string> = { SEPARADO: "Separado", CONSUMIDO: "Consumido", DEVOLVIDO: "Devolvido" };
 
+/** De onde veio o material: a linha da OS e, quando for outro, o kit (a linha do próprio kit não repete o nome) */
+export function origemDoMaterial(item: string, kitNome: string | null | undefined): string {
+  if (!kitNome || kitNome === item) return item;
+  return `${item} · ${/^kit\b/i.test(kitNome) ? kitNome : `Kit ${kitNome}`}`;
+}
+
 export interface MaterialSeparavel {
   id: string;
   /** null = o produto saiu do cadastro: não dá para separar (aparece como "sem produto") */

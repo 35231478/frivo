@@ -41,7 +41,8 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 |---|---|---|---|---|---|---|---|
 | Notas recebidas (07:07) | ok CRON_SECRET | ok (chave da nota) | novo trava | ok erro na empresa; novo aviso | aberto conta a pagar | novo inativa; ok busca ligada | ok |
 | Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
-| Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
+| Lembretes de orçamento (08:12, segunda a sábado) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
+| Relatórios de serviço em espera (08:05, segunda a sábado) | ok | ok (chave por atividade, contato e canal) | ok trava | ok por empresa | ok | ok inativa | ok |
 | Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | novo em partes; envio parado sai de novo | novo inativa | ok |
 | Assinatura do Frivo (07:43) | ok CRON_SECRET | ok (avisos marcados; conferência relê o Asaas) | novo trava | ok uma falha do Asaas não para as outras | ok | ok só empresa com assinatura | ok dia civil |
 | Pedidos de compra recorrentes (06:17) | ok | ok (idempotente no dia) | novo trava | ok | ok | não filtra inativa | ok |
@@ -53,7 +54,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | ARTs (08:53) | ok | ok (chave depois do envio) | novo trava (fecha o e-mail em dobro) | ok por empresa; novo aviso | ok | novo inativa | ok |
 | Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com `BOLETO_INTER_CONFIRMAR=1` e a chave do Inter ligada; sem a geral, nenhuma consulta | ok |
 | Conferir boletos (09:13) | ok | ok | Inter: só nota | Inter: só nota | ok | Inter: só nota | Inter: só nota |
-| Régua de cobrança (09:31) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
+| Régua de cobrança (09:31, segunda a sábado) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
 | Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
 
 | Aviso de fora | Autenticação | Aviso repetido | Fora de ordem | Fora do ar | Metade gravada | Empresa inativa / módulo |

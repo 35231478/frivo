@@ -27,6 +27,8 @@ import {
   diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
   type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
+import { temRateio } from "@/lib/financeiro/rateio";
+import { posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
 import { linhasDoRateio, SELECT_RATEIO_PARTE, type RateioDoBanco } from "@/lib/financeiro/rateio-parte";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import {
@@ -82,9 +84,10 @@ interface Contexto {
 }
 
 /** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
-function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio"> {
-  const principal = categoriaDaConta(c, cx.categorias)?.id;
+function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio" | "categoriaTexto"> {
+  const da = categoriaDaConta(c, cx.categorias), principal = da?.id;
   return {
+    ...(da && !principal && { categoriaTexto: da.nome }),
     categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
     centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
     ...(c.rateios.length && { rateio: linhasDoRateio(c.rateios) }),
@@ -110,6 +113,7 @@ function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data
   return {
     ...valorReceber(c), id: c.id, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), href: hrefContaReceber(c.id),
     origem: origemDaContaReceber(c), conta: c.contaBancariaId, ...classificacao(c, cx),
+    ...(c.rateios.length && { antes: { baixado: 0, aberto: cent(c.valorRecebido), perda: Math.max(0, cent(c.valor) - cent(c.valorPerda)) } }),
   };
 }
 function valorPagar(c: ValorPagar) {
@@ -130,6 +134,7 @@ function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
       recorrenciaNumero: cx.repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: cx.repeticao.get(c.id)?.total ?? null,
     }),
     origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), conta: c.contaBancariaId, ...classificacao(c, cx),
+    ...(c.rateios.length && { antes: { baixado: 0, aberto: cent(c.valorPago), perda: 0 } }),
   };
 }
 
@@ -237,6 +242,7 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
     const k = `${b.lado}|${b.contaId}`;
     if (!ultima.has(k) || b.dia > ultima.get(k)!) ultima.set(k, b.dia);
   }
+  const posicoes = await posicoesNoRateio(empresaId, [...contas].flatMap(([k, c]) => (temRateio(c.rateio) ? [{ lista: k.split("|")[0] as Lado, id: c.id }] : [])), prisma);
   const out: ParcelaRelacao[] = [];
   for (const b of porContaDia.values()) {
     const conta = contas.get(`${b.lado}|${b.contaId}`);
@@ -245,6 +251,7 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
     out.push({
       ...conta, id: `${conta.id}|${b.dia}`, data: b.dia, baixado: b.valor, conta: b.conta, tarifa: b.lado === "receber" ? tarifas.get(`${b.contaId}|${b.dia}`) ?? 0 : 0,
       aberto: ehUltima ? conta.aberto : 0, perda: ehUltima ? conta.perda : 0,
+      ...(conta.antes && { antes: { ...conta.antes, baixado: cent(posicoes.doDia({ lista: b.lado, id: b.contaId }, b.dia)) } }),
     });
   }
   return juntarFolhaDaRelacao(out, await folhaOculta(empresaId, semFolha));

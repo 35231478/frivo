@@ -110,7 +110,7 @@ export async function carregarOs(db: Db, ids: string[], agora: Date = new Date()
     where: { id: { in: ids } },
     select: {
       id: true, numero: true, status: true, planoVisitas: { select: { id: true } },
-      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_COMECOU, equipamentos: { select: { equipamentoId: true, feito: true } } } },
+      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_COMECOU, equipamentos: { select: { equipamentoId: true, feito: true, observacao: true } } } },
     },
   });
   return new Map(ordens.map((o) => {
@@ -120,10 +120,13 @@ export async function carregarOs(db: Db, ids: string[], agora: Date = new Date()
     const a = o.atividades[0];
     const consideradas = emVisitas ? o.atividades.filter((x) => x.status !== "CANCELADA") : a ? [a] : [];
     const vinculos = consideradas.flatMap((x) => x.equipamentos);
+    // Não atendido numa visita e feito em outra = feito (quem decide é a regra: lib/pmoc-cumprimento)
+    const naoAtendidos = Object.fromEntries(vinculos.flatMap((e) => (!e.feito && e.observacao?.trim() ? [[e.equipamentoId, e.observacao.trim()]] : [])));
     return [o.id, {
       id: o.id, numero: o.numero, status: o.status, atividadeId: a?.id ?? null, atividadeStatus: a?.status ?? null,
       dataAgendada: a?.dataAgendada?.toISOString() ?? null,
       equipamentoIds: [...new Set(vinculos.map((e) => e.equipamentoId))], feitos: [...new Set(vinculos.filter((e) => e.feito).map((e) => e.equipamentoId))],
+      ...(Object.keys(naoAtendidos).length ? { naoAtendidos } : {}),
       ...(emVisitas ? { emVisitas } : {}),
       ...(consideradas.some((x) => visitaComecou(x, agora)) ? { comecou: true } : {}),
     }];

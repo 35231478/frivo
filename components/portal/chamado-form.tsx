@@ -26,7 +26,7 @@ const FOTOS_POR_CHAMADO = 6;
 const avisoDeFotosQueSobraram = (n: number) =>
   `Até ${FOTOS_POR_CHAMADO} fotos por chamado. ${n === 1 ? "1 foto não entrou" : `${n} fotos não entraram`}.`;
 
-export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial, aceitaVideo = false }: {
+export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial, descricaoInicial, aceitaVideo = false }: {
   unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: TipoProblemaPortal[];
   /** Rodada 2 (C): os motivos de Urgente e Crítico (um toque) */
   motivos?: MotivoUrgenciaPortal[];
@@ -36,6 +36,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   inicial?: { unidadeId: string; equipamentoId?: string };
   /** A empresa pede a confirmação dos serviços antes de um novo chamado e há N pendentes (0 = livre) */
   confirmacoesPendentes?: number;
+  /** Aberto a partir de um aviso (o laudo vencido): a descrição do pedido, que a pessoa pode mudar */
+  descricaoInicial?: string;
   /** A empresa recebe vídeo (armazenamento de arquivos ligado) */
   aceitaVideo?: boolean;
 }) {
@@ -46,7 +48,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? (unidades.length === 1 ? unidades[0].id : ""));
   const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
   const [tipoProblemaId, setTipoProblemaId] = useState("");
-  const [descricao, setDescricao] = useState("");
+  const [descricao, setDescricao] = useState(descricaoInicial ?? "");
   const [urgencia, setUrgencia] = useState<UrgenciaCliente>("NORMAL");
   // A urgência escolhida pelo cliente vence a sugerida pelo tipo (trocar o tipo depois não desfaz a escolha)
   const [urgenciaEscolhida, setUrgenciaEscolhida] = useState(false);

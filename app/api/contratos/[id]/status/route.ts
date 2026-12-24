@@ -5,6 +5,7 @@ import { acaoDoStatusContrato } from "@/lib/cadastros/regras-arquivar";
 import { StatusContrato } from "@prisma/client";
 import { mudarStatusContrato, statusHttp } from "@/lib/acoes-massa/regras";
 import { prisma } from "@/lib/prisma";
+import { formatarMoeda } from "@/lib/utils";
 import { valorConfirmado } from "@/lib/contratos/encerramento";
 import { ErroEncerramento, aplicarProporcional, lancarMultaDeRescisao } from "@/lib/contratos/encerramento-server";
 
@@ -67,6 +68,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (multa) {
     const m = await lancarMultaDeRescisao({ empresaId, contratoId: id, valor: multa.valor!, vencimento: multa.vencimento, usuarioId });
     multaLancada = { id: m.id, numero: m.numero };
+    // A multa é uma conta avulsa do cliente: o histórico do contrato diz qual é
+    const texto = `Multa de rescisão de ${formatarMoeda(multa.valor!)} lançada: ${m.numero}.`;
+    historico.motivo = historico.motivo ? `${historico.motivo} · ${texto}` : texto;
+    await prisma.contratoHistoricoStatus.update({ where: { id: historico.id }, data: { motivo: historico.motivo } });
   }
 
   return NextResponse.json({

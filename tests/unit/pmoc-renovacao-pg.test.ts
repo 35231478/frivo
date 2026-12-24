@@ -166,6 +166,31 @@ describe.skipIf(!URL_PG)("PMOC — renovação anual (PostgreSQL real)", () => {
     ]);
   });
 
+  it("leva QUEM EXECUTA (o do plano e o de cada item) e os AMBIENTES; o inativo fica de fora e o histórico diz quem é", async () => {
+    await prisma.tecnico.createMany({ data: [{ id: "tCampo", nome: "Carlos Lima" }, { id: "tSaiu", nome: "Bruno Dias", ativo: false }].map((t, n) => ({ empresaId: "e1", cpf: `9${n}`, telefone: "1", ...t })), skipDuplicates: true });
+    await prisma.equipe.createMany({ data: [{ id: "eqSul", empresaId: "e1", nome: "Sul" }], skipDuplicates: true });
+    const ambiente = { nome: "Recepção", setor: "Térreo", areaM2: 42.5, areaEstimada: true, ocupantesFixos: 3, ocupantesFlutuantes: 20, atividade: "Atendimento", cargaTermicaBtuh: 24000 };
+    const id = await plano({ tecnicoPadraoId: "tCampo", ambientes: { create: [{ ...ambiente, empresaId: "e1" }, { nome: "UTI 1", empresaId: "e1" }] } });
+    await prisma.pmocCronograma.updateMany({ where: { pmocId: id, tipoOsId: "toQuimica" }, data: { equipeId: "eqSul" } });
+    await prisma.pmocCronograma.updateMany({ where: { pmocId: id, tipoOsId: "toAnual", equipamentoId: "q2" }, data: { tecnicoId: "tSaiu" } });
+    const previa = (await chamar("renovacao", "GET", id)).json;
+    expect(previa.ambientes).toBe(2);
+    expect(previa.executores).toEqual([
+      { rotulo: "Carlos Lima", ativo: true }, { rotulo: "Equipe Sul", ativo: true, servico: "Limpeza Química" }, { rotulo: "Bruno Dias", ativo: false, servico: "Revisão Anual" },
+    ]);
+    const novoId = (await chamar("renovacao", "POST", id, NOVA)).json.id;
+    const n = await ler(novoId);
+    expect([n.tecnicoPadraoId, n.equipePadraoId]).toEqual(["tCampo", null]);
+    expect(n.cronograma.map((i: any) => [i.tipoOsId, i.tecnicoId, i.equipeId])).toEqual([["toLeve", null, null], ["toQuimica", null, "eqSul"], ["toAnual", null, null], ["toLeve", null, null]]);
+    const ambientes = await prisma.pmocAmbiente.findMany({ where: { pmocId: novoId }, orderBy: { criadoEm: "asc" } });
+    expect(ambientes.map((a: any) => ({ ...a, areaM2: a.areaM2 && Number(a.areaM2) }))).toEqual([
+      expect.objectContaining({ ...ambiente, empresaId: "e1" }), expect.objectContaining({ nome: "UTI 1", setor: "", areaM2: null }),
+    ]);
+    expect(await prisma.pmocAmbiente.count({ where: { pmocId: id } })).toBe(2); // os do plano antigo continuam lá
+    expect((await historicoDaTela(novoId))[0].detalhes).toBe(
+      "Vigência anterior: 12/11/2026 a 11/11/2027. Levou 3 equipamentos, 4 itens do cronograma e 2 ambientes. Ficaram de fora: Bruno Dias (Revisão Anual), inativo. A ART não é levada.");
+  });
+
   it("NÃO leva: ART (número e arquivo), link público, avisos, execuções nem OS — e nenhuma OS é criada", async () => {
     const id = await plano();
     const osAntes = await prisma.ordemServico.count();

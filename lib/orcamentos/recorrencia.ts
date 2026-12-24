@@ -7,6 +7,7 @@
  */
 import { calcularDataFimContrato } from "@/lib/utils";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 /** 31 guarda "Último dia do mês" */
 export const ULTIMO_DIA = 31;
@@ -67,33 +68,29 @@ export function vencimentoDoContrato(p: { diaFaturamento: number | null; diaVenc
 
 /* ───────── Término personalizado (23/12, como o "Personalizar…" do Conta Azul: após N ocorrências) ───────── */
 
-const MESES_DA_FREQUENCIA: Record<string, number> = { MENSAL: 1, BIMESTRAL: 2, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
 /** O contrato vai até 120 meses */
 export const MAX_VIGENCIA_MESES = 120;
 
-const mesesDe = (frequencia: string) => MESES_DA_FREQUENCIA[frequencia] ?? 1;
-/** Quantas vezes a venda se repete no máximo, na frequência escolhida */
-export const maxOcorrencias = (frequencia: string) => Math.floor(MAX_VIGENCIA_MESES / mesesDe(frequencia));
-/** N ocorrências na frequência = a vigência do contrato em meses */
-export const mesesDasOcorrencias = (n: number, frequencia: string) =>
-  Math.min(maxOcorrencias(frequencia), Math.max(1, Math.trunc(n) || 1)) * mesesDe(frequencia);
+/** Quantas vezes a venda se repete no máximo, de `passo` em `passo` meses */
+export const maxOcorrencias = (passo: number) => Math.floor(MAX_VIGENCIA_MESES / passo);
+/** N ocorrências de `passo` em `passo` meses = a vigência do contrato em meses */
+export const mesesDasOcorrencias = (n: number, passo: number) => Math.min(maxOcorrencias(passo), Math.max(1, Math.trunc(n) || 1)) * passo;
 /** A vigência gravada em ocorrências (18 meses a cada 2 = 9) */
-export const ocorrenciasDosMeses = (meses: number, frequencia: string) => Math.max(1, Math.ceil(meses / mesesDe(frequencia)));
+export const ocorrenciasDosMeses = (meses: number, passo: number) => Math.max(1, Math.ceil(meses / passo));
 
 /* ───────── Repetir a cada: número + unidade (como no Conta Azul) ───────── */
 
 export type UnidadeRepeticao = "MES" | "ANO";
-/** O que o contrato sabe cobrar hoje: a cada 1, 2, 3 ou 6 meses, ou 1 ano (lib/financeiro/contrato-previsao) */
-export const UNIDADES_REPETICAO: Record<UnidadeRepeticao, number[]> = { MES: [1, 2, 3, 6], ANO: [1] };
+/** Até 60 meses ou 5 anos, como na Nova receita */
+export const MAX_REPETICAO: Record<UnidadeRepeticao, number> = { MES: PASSO_COBRANCA_MAX, ANO: PASSO_COBRANCA_MAX / 12 };
 
-export function repeticaoDaFrequencia(frequencia: string): { quantidade: number; unidade: UnidadeRepeticao } {
-  const meses = mesesDe(frequencia);
-  return meses === 12 ? { quantidade: 1, unidade: "ANO" } : { quantidade: meses, unidade: "MES" };
-}
-/** Número e unidade → a periodicidade; combinação que não existe cai na mensal */
-export function frequenciaDaRepeticao(quantidade: number, unidade: UnidadeRepeticao): string {
-  const meses = unidade === "ANO" ? quantidade * 12 : quantidade;
-  return Object.keys(MESES_DA_FREQUENCIA).find((f) => MESES_DA_FREQUENCIA[f] === meses) ?? "MENSAL";
+/** Os meses como a pessoa diz: 4 = 4 meses, 12 = 1 ano, 18 = 18 meses, 24 = 2 anos */
+export const repeticaoDoIntervalo = (passo: number): { quantidade: number; unidade: UnidadeRepeticao } =>
+  (passo % 12 === 0 ? { quantidade: passo / 12, unidade: "ANO" } : { quantidade: passo, unidade: "MES" });
+/** Número e unidade → os meses; null = fora do limite */
+export function intervaloDaRepeticao(quantidade: number, unidade: UnidadeRepeticao): number | null {
+  if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAX_REPETICAO[unidade]) return null;
+  return unidade === "ANO" ? quantidade * 12 : quantidade;
 }
 
 /** A vigência gravada (início e fim) em meses, quando ela fecha num período inteiro; senão null (término numa data) */

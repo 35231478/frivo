@@ -36,7 +36,7 @@ import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { encerramentoVigente } from "@/lib/encerramento/servidor";
 import { AvisoContaEncerrando } from "@/components/encerramento/aviso-conta-encerrando";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
-import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
+import { assinaturaDaEmpresaAparece, estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
 import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
 import { textoDoReajuste } from "@/lib/assinatura/reajuste";
@@ -79,7 +79,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const assinaturaBloqueada = session.user.assinaturaBloqueada === true;
   const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada || contaEncerrando;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento, assinatura] = await Promise.all([
+  const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento, assinatura, planoAparece] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -91,13 +92,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
     // Sem a cobrança ligada (sem a chave do Asaas em produção), nenhuma faixa de assinatura
     cobrancaLigada() ? estadoDaEmpresa(session.user.empresaId).catch(() => null) : Promise.resolve(null),
+    // O link "Configurações e plano" do topo: Plano e faturamento é do administrador, na empresa que tem assinatura
+    adminDaEmpresa ? assinaturaDaEmpresaAparece(session.user.empresaId).catch(() => false) : Promise.resolve(false),
   ]);
   const textoAssinatura = assinatura
     ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA"
       ? textoDoFimDoDesconto(assinatura.fimDoDesconto) ?? textoDoReajuste(assinatura.reajuste, chaveDiaCivil(hojeDiaCivil()))
       : null)
     : null;
-  const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
@@ -115,7 +117,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
        <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas} contadores={contadores}>
         {/* Impressão (QA-58): a casca de tela cheia (h-screen + overflow-hidden) e a rolagem do <main> cortavam o
             papel na 1ª folha; no print tudo vira fluxo normal e as barras de navegação somem */}
-        <div className="flex h-screen overflow-hidden bg-surface-page print:block print:h-auto print:overflow-visible print:bg-white">
+        <div data-escritorio="" className="flex h-screen overflow-hidden bg-surface-page print:block print:h-auto print:overflow-visible print:bg-white">
           <Avisos />
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
@@ -132,7 +134,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
-            <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
+            <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} planoAparece={planoAparece} />
             {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
             {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} testeAcabou={assinatura.estado.testeAcabou === true} />}
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}

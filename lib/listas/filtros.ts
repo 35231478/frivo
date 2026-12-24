@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import type { Prisma } from "@prisma/client";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
@@ -26,12 +27,17 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { buscaDaOs } from "@/lib/listas/busca-os";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
+import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
+import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { FILTRO_SEM_CONTATO_RELATORIO, whereOsSemContatoRelatorio } from "@/lib/relatorio-envio/pendencia";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
+import { FREQUENCIA_OUTRA } from "@/lib/financeiro/contrato-previsao";
 
 export { literalNaBusca };
 
@@ -90,7 +96,7 @@ export const whereSemAgendamento = () => ({
  * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
  * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
  */
-const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
+const SEM_RECORTE_OS = ["busca", "numero", "localizacao", "cep", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento", "aviso"];
 
 /** Com qualquer um dos marcadores escolhidos ("m1,m2") */
 const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
@@ -192,14 +198,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
-    where.OR = [
-      { numero: { contains: sp.busca, mode: "insensitive" } },
-      { chamadoNumero: { contains: sp.busca, mode: "insensitive" } },
-      { descricao: { contains: sp.busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
-      // o nome que a equipe usa no dia a dia costuma ser o fantasia ("Mercado do Zé"), não a razão social
-      { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
-    ];
+    where.OR = buscaDaOs(sp.busca);
   }
   return where;
 }
@@ -210,7 +209,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }, escopoOs: Prisma.OrdemServicoWhereInput = {}) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; Inativo (?inativos=1) mostra só os inativos e Todos (?inativos=todos), os dois
@@ -235,6 +234,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   else if (sp.etiqueta?.trim()) where.marcadores = { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" } } } };
   const mais = whereCadastro(sp);
   if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
+  // O item das Pendências "Cliente sem contato para receber relatório" (`escopoOs`: o "Ver só os próprios" de quem vê)
+  if (sp.relatorio === FILTRO_SEM_CONTATO_RELATORIO) where.AND = [...(where.AND ?? []), { ordensServico: { some: whereOsSemContatoRelatorio(empresaId, new Date(), escopoOs) } }];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
@@ -283,11 +284,11 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
 
 /**
  * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e os mesmos filtros da lista. Os que só existem
- * no cliente (segmento, marcador e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
+ * no cliente (segmento e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta, sp.marcadorId].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.relatorio].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();
@@ -297,6 +298,7 @@ export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
   return {
     empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
     ...lugar, ...resto,
+    ...(sp.marcadorId ? { marcadores: comMarcador(sp.marcadorId) } : sp.etiqueta?.trim() ? { marcadores: { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" as const } } } } } : {}),
     // Sem país gravado, o fornecedor é do Brasil (o país só é pedido no cadastro estrangeiro)
     ...(pais && (pais === PAIS_BRASIL ? { AND: [{ OR: [{ pais: null }, { pais: igualSemCaixa(pais) }] }] } : { pais: igualSemCaixa(pais) })),
     ...(tipo === "JURIDICA" && { documento: { startsWith: "_".repeat(14) } }),
@@ -387,8 +389,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
       { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
     ];
   }
+  // O intervalo sem nome próprio (a cada 4 meses) guarda a periodicidade de baixo: só aparece em "Outro intervalo"
   const frequencia = daLista(sp.frequencia, LABELS_PERIODICIDADE);
-  if (frequencia) where.periodicidade = frequencia;
+  if (sp.frequencia === FREQUENCIA_OUTRA) where.intervaloMeses = { not: null };
+  else if (frequencia) Object.assign(where, { periodicidade: frequencia, intervaloMeses: null });
   if (sp.clienteId) where.clienteId = sp.clienteId;
   // Mais filtros, como no Conta Azul: o serviço dos itens (ou o serviço padrão), a forma de pagamento e a conta do contrato
   const e: any[] = [];
@@ -473,8 +477,45 @@ export function condCardReceber(card: string, agora = new Date()) {
  * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte
  * filtrada da conta (lib/financeiro/rateio-parte), e em linhas diferentes não há parte que seja dos dois.
  */
-export const condMesmaLinhaDoRateio = (categoriaId: string, centroCustoId: string) =>
-  ({ OR: [{ rateios: { none: {} } }, { rateios: { some: { categoriaId, centros: { some: { centroCustoId } } } } }] });
+export const condMesmaLinhaDoRateio = (categorias: string, centros: string) => ({
+  OR: [{ rateios: { none: {} } }, { rateios: { some: { ...condIds("categoriaId", idsDoFiltro(categorias).filter((c) => c !== SEM_CLASSIFICACAO)), ...condCentrosDoRateio(centros) } } }],
+});
+const condIds = (campo: string, ids: readonly string[]) => ({ [campo]: ids.length === 1 ? ids[0] : { in: [...ids] } });
+/** A linha do rateio com um dos centros; "sem" = a linha sem centro */
+function condCentrosDoRateio(centros: string): object {
+  const pedidos = idsDoFiltro(centros), ids = pedidos.filter((c) => c !== SEM_CLASSIFICACAO), sem = pedidos.length > ids.length;
+  const com = { centros: { some: condIds("centroCustoId", ids) } };
+  return !sem ? com : { OR: [{ centros: { none: {} } }, ...(ids.length ? [com] : [])] };
+}
+
+/**
+ * O filtro de categoria e de centro de custo das duas listas: a conta aparece por QUALQUER linha do rateio, não só pela
+ * maior (a que a conta guarda nos campos dela). Um id ou vários, separados por vírgula; "sem" = sem categoria ou sem
+ * centro. `textos`: os textos antigos de Contas a receber que a tela mostra como uma das categorias pedidas
+ */
+function condClassificacao(sp: SP, textos?: readonly string[]): object[] {
+  const and: object[] = [];
+  if (sp.categoria) {
+    const pedidas = idsDoFiltro(sp.categoria), ids = pedidas.filter((c) => c !== SEM_CLASSIFICACAO && !c.startsWith("texto:"));
+    and.push({ OR: [
+      ...(ids.length ? [condIds("categoriaId", ids), { rateios: { some: condIds("categoriaId", ids) } }] : []),
+      ...(textos?.length ? [{ categoriaId: null, categoria: { in: [...textos] } }] : []),
+      ...(pedidas.includes(SEM_CLASSIFICACAO) ? [{ categoriaId: null, rateios: { none: {} }, ...(textos && { OR: [{ categoria: null }, { categoria: "" }] }) }] : []),
+    ] });
+  }
+  if (sp.centro) {
+    const pedidos = idsDoFiltro(sp.centro), ids = pedidos.filter((c) => c !== SEM_CLASSIFICACAO);
+    and.push({ OR: [
+      ...(ids.length ? [condIds("centroCustoId", ids), { rateios: { some: { centros: { some: condIds("centroCustoId", ids) } } } }] : []),
+      ...(pedidos.length > ids.length ? [{ centroCustoId: null, rateios: { none: {} } }, { rateios: { some: { centros: { none: {} } } } }] : []),
+    ] });
+  }
+  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  return and;
+}
+
+/** `previsto=1`: só o que forma o Previsto do Fluxo de caixa mensal (o valor de lá abre a lista com este filtro) */
+export const soPrevisto = (sp: SP) => sp.previsto === "1";
 
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
 /** A busca pelos números da origem da conta a receber: contrato, OS, venda (orçamento), fatura (medição) e nota fiscal */
@@ -488,7 +529,10 @@ export function buscaPelaOrigemReceber(q: string): object[] {
   ];
 }
 
-export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
+/** `textosCategoria`: os textos antigos que valem pelas categorias do filtro (lista-receber-server › textosDaCategoria) */
+export interface ExtrasReceber { textosCategoria?: string[] }
+
+export function whereContasReceber(empresaId: string, sp: SP, agora = new Date(), extras: ExtrasReceber = {}) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
   // (o lançamento) também não — as cobranças dela são as parcelas, que aparecem cada uma na sua linha
   const where: any = { empresaId, excluidaEm: null };
@@ -515,11 +559,9 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
     });
   }
   if (sp.clienteId) where.clienteId = sp.clienteId;
-  // Por id: renomear não tira do filtro. Rateio (PR 3): a conta aparece por QUALQUER linha do rateio, não só pela
-  // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
-  if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
-  if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
-  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  // Por id: renomear não tira do filtro
+  and.push(...condClassificacao(sp, extras.textosCategoria));
+  if (soPrevisto(sp)) and.push({ status: { in: [...RECEBER_NO_PREVISTO] } });
   const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
   if (forma) where.formaPagamento = forma;
   // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
@@ -664,6 +706,19 @@ export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerd
   VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "total",
 };
 
+/**
+ * O período dos cards das duas listas. Aberta pelo Previsto do Fluxo de caixa (`previsto=1`), a data de previsão escolhida
+ * também limita os cards: eles somam o mesmo mês do valor clicado.
+ */
+export function condPeriodoDosCards(p: Periodo, sp: SP, lado: "receber" | "pagar"): object[] {
+  const previsao = soPrevisto(sp) ? periodoDiaCivil(sp.prevDe, sp.prevAte) : null;
+  const campo = lado === "receber" ? "previsaoRecebimento" : "previsaoPagamento";
+  return [
+    condPeriodoVencimento(p) ?? {},
+    ...(previsao ? [{ OR: [{ [campo]: previsao }, { [campo]: null, dataVencimento: previsao }] }, { status: { in: [...(lado === "receber" ? RECEBER_NO_PREVISTO : PAGAR_NO_PREVISTO)] } }] : []),
+  ];
+}
+
 /** Condição do período sobre o VENCIMENTO (dia civil); todo o período = sem condição */
 export function condPeriodoVencimento(p: Periodo) {
   const faixa = faixaDiaCivil(p);
@@ -674,8 +729,8 @@ export function condPeriodoVencimento(p: Periodo) {
  * where da LISTA de Contas a Receber (tela e exportação): os filtros da URL (whereContasReceber,
  * sem o card antigo) + o período pelo vencimento + o card do período clicado.
  */
-export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, agora = new Date()) {
-  const base = whereContasReceber(empresaId, { ...sp, card: undefined }, agora);
+export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), extras: ExtrasReceber = {}) {
+  const base = whereContasReceber(empresaId, { ...sp, card: undefined }, agora, extras);
   const and: object[] = [...(base.AND ?? [])];
   const per = condPeriodoVencimento(periodo);
   if (per) and.push(per);
@@ -818,19 +873,16 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
     { banco: { contains: buscaFornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
-  // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
-  // que é o que a conta guarda nos campos de sempre
-  const porRateio: any[] = [];
-  if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
-  if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
-  if (sp.categoria && sp.centro) porRateio.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
+  const porRateio: any[] = condClassificacao(sp);
+  if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);
   if (contas) {
     const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
     porRateio.push({ OR: [
-      ...(ids.length ? [{ contaBancariaId: { in: ids } }, { pagamentos: { some: { contaBancariaId: { in: ids } } } }] : []),
+      // O previsto é pela conta da despesa, como no Fluxo de caixa: a do pagamento é do realizado
+      ...(ids.length ? [{ contaBancariaId: { in: ids } }, ...(soPrevisto(sp) ? [] : [{ pagamentos: { some: { contaBancariaId: { in: ids } } } }])] : []),
       ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []),
       ...(contas.length ? [] : [{ id: { in: [] } }]),
     ] });
@@ -908,6 +960,7 @@ export function wherePedidosCompra(empresaId: string, sp: SP, { ids = [] }: { id
       { projeto: { numero: c } },
       { codigoReferencia: c },
       { vinculos: { some: { nota: { numero: c } } } }, { notasCompra: { some: { numero: c } } },
+      { contasPagar: { some: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE", numero: c } } } } },
       ...(ids.length ? [{ id: { in: ids } }] : []),
     ] });
   }

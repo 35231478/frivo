@@ -38,3 +38,24 @@ export function categoriaDaConta(
   if (conta.categoria) return { id: null, nome: conta.categoria, cor: COR_SEM_CATEGORIA, ativo: true, semCadastro: true };
   return null;
 }
+
+/** O valor do filtro para "sem categoria" e "sem centro de custo" */
+export const SEM_CLASSIFICACAO = "sem";
+/**
+ * O valor do filtro que acha a conta pela categoria que a tela mostra: o id; o texto antigo sem cadastro ("texto:…",
+ * codificado, porque o filtro separa por vírgula); ou "sem".
+ */
+export function chaveDaCategoria(conta: { categoriaId?: string | null; categoria?: string | null }, categorias: readonly CategoriaFinanceiraOpcao[]): string {
+  const c = categoriaDaConta(conta, categorias);
+  return !c ? SEM_CLASSIFICACAO : c.id ?? `texto:${encodeURIComponent(c.nome)}`;
+}
+const nomeDaChave = (chave: string, lista: readonly { id: string; nome: string }[], sem: string) =>
+  chave === SEM_CLASSIFICACAO ? sem : chave.startsWith("texto:") ? decodeURIComponent(chave.slice(6)) : lista.find((x) => x.id === chave)?.nome;
+/** Os nomes de um filtro que aceita mais de um valor: até dois nomes; depois, quantos ("5 selecionadas") */
+export function nomesDoFiltro(valor: string | undefined, lista: readonly { id: string; nome: string }[], o: { sem: string; varios: string }): string | undefined {
+  const chaves = (valor ?? "").split(",").filter(Boolean);
+  if (chaves.length > 2) return `${chaves.length} ${o.varios}`;
+  return chaves.map((c) => nomeDaChave(c, lista, o.sem)).filter(Boolean).join(", ") || undefined;
+}
+export const nomesDeCategorias = (v: string | undefined, lista: readonly { id: string; nome: string }[]) => nomesDoFiltro(v, lista, { sem: "Sem categoria", varios: "categorias" });
+export const nomesDeCentros = (v: string | undefined, lista: readonly { id: string; nome: string }[]) => nomesDoFiltro(v, lista, { sem: "Sem centro de custo", varios: "centros" });

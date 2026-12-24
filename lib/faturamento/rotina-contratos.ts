@@ -23,7 +23,7 @@ export const ROTULO_SITUACAO: Record<string, string> = {
 };
 
 type ContratoDaRotina = {
-  dataInicio: Date; dataFim: Date | null; periodicidade?: string | null;
+  dataInicio: Date; dataFim: Date | null; periodicidade?: string | null; intervaloMeses?: number | null;
   diaFaturamento: number | null; diaFixoMes: number | null; diaVencimento: number | null;
 };
 
@@ -39,7 +39,7 @@ export const diaDeFaturar = (c: ContratoDaRotina, ano: number, mes: number, diaC
  * nasce sozinho (ligar a chave no meio do mês não fatura o mês anterior).
  */
 export function competenciaDevida(c: ContratoDaRotina, hoje: { ano: number; mes: number; dia: number }, diaCliente?: number | null) {
-  if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, hoje.ano, hoje.mes, passoCobranca(c.periodicidade))) return null;
+  if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, hoje.ano, hoje.mes, passoCobranca(c))) return null;
   if (hoje.dia < diaDeFaturar(c, hoje.ano, hoje.mes, diaCliente)) return null;
   return { ano: hoje.ano, mes: hoje.mes };
 }
@@ -54,7 +54,7 @@ export const DIAS_PARA_RECUPERAR = 3;
 export function competenciaAtrasada(c: ContratoDaRotina & { atualizadoEm: Date }, hoje: { ano: number; mes: number; dia: number }, diaCliente?: number | null) {
   if (hoje.dia > DIAS_PARA_RECUPERAR) return null;
   const { ano, mes } = somarMeses(hoje.ano, hoje.mes, -1);
-  if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade))) return null;
+  if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c))) return null;
   const dia = diaDeFaturar(c, ano, mes, diaCliente);
   if (dia <= ultimoDia(ano, mes) - DIAS_PARA_RECUPERAR) return null;
   return c.atualizadoEm.getTime() < inicioDiaBR(ano, mes - 1, dia + 1).getTime() ? { ano, mes } : null;
