@@ -209,6 +209,29 @@ describe("conciliação (de-para)", () => {
     expect($('[data-sugestao-pedido="ped1"] [data-divergencias-pedido]')!.textContent).toBe("Capacitor: a NF traz 3 un e o pedido espera 2 un");
   });
 
+  it("a conversão do XML vem preenchida para conferir, só quando a unidade é a do produto; nada é gravado sozinho e o cadastro vale antes", async () => {
+    const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
+    const caixaDe12 = { unidade: "CX", fatorDoXml: { unidade: "UN", fator: 12 } };
+    const itens = [
+      ITENS[0],
+      { ...ITENS[1], ...caixaDe12, produto: produto("pCap", "Capacitor 35uF", "un") },
+      { ...ITENS[2], ...caixaDe12, produto: produto("pTubo", "Tubo", "m") },
+      { ...ITENS[1], ...caixaDe12, id: "i4", numeroItem: 4, produto: { ...produto("pX", "Fita", "un"), conversoes: [{ unidade: "CX", fator: 10, fornecedorId: null }] } },
+    ];
+    await montar(createElement(ConciliacaoNota, props({ itens })));
+    const campo = (n: number) => $(`[data-fator-item="${n}"]`) as HTMLInputElement;
+    expect([2, 3, 4].map((n) => campo(n).value)).toEqual(["12", "", "10"]);
+    expect($('[data-item="2"] [data-fator-xml]')!.textContent).toBe("Veio do XML: confira");
+    expect($('[data-item="2"] [data-entra]')!.textContent).toContain("Entra 120 un");
+    expect(caixa.querySelectorAll("[data-fator-xml]")).toHaveLength(1);
+    await passar(1000);
+    expect(chamadas.filter((c) => c.metodo !== "GET" && !c.url.includes("/sugestoes"))).toEqual([]);
+    // A pessoa corrige: vale o que ela digitou
+    await digitar(campo(2), "10");
+    expect($("[data-fator-xml]")).toBeNull();
+    expect($('[data-item="2"] [data-entra]')!.textContent).toContain("Entra 100 un");
+  });
+
   it("ES-04: com o Financeiro desligado, o aviso de lançada não fala em conta a pagar", async () => {
     const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
     const { ModulosProvider } = await import("@/components/providers/modulos-provider");
