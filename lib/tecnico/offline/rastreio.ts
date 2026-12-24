@@ -8,7 +8,7 @@
  * segundo plano o navegador não deixa ler; isso é do app nativo, que enviará para o MESMO endpoint.
  *
  * Offline: cada leitura entra numa fila curta no aparelho e sobe quando há sinal (o servidor fica com
- * a mais nova). Fechar e reabrir o app não perde a fila. Nunca trava o técnico: sem permissão, sem GPS
+ * a mais nova). Fora do expediente, só os momentos-chave leem (quem inicia uma visita está em serviço). Fechar e reabrir o app não perde a fila. Nunca trava o técnico: sem permissão, sem GPS
  * ou sem rede, o app segue — só não há posição nova.
  */
 import type { BancoTecnico } from "@/lib/tecnico/offline/banco";
@@ -34,6 +34,8 @@ export interface EstadoRastreio {
   aEnviar: number;
   /** A empresa desligou o rastreamento (o servidor avisou): o app parou de ler */
   desligado: boolean;
+  /** Fora do expediente: a leitura automática está parada */
+  fora: boolean;
 }
 
 export interface OpcoesRastreio {
@@ -44,11 +46,13 @@ export interface OpcoesRastreio {
   bateria?: () => Promise<Bateria | null>;
   permissao?: () => Promise<PermissionState | "indisponivel">;
   visivel?: () => boolean;
+  /** Dentro do expediente do colaborador agora? (lib/colaborador/expediente › dentroNoAparelho) */
+  dentro?: (agora: number) => boolean;
 }
 
 export class Rastreio {
   private ouvintes = new Set<(e: EstadoRastreio) => void>();
-  private estado: EstadoRastreio = { leitura: "nunca", ultimaLeituraEm: null, ultimoEnvioEm: null, aEnviar: 0, desligado: false };
+  private estado: EstadoRastreio = { leitura: "nunca", ultimaLeituraEm: null, ultimoEnvioEm: null, aEnviar: 0, desligado: false, fora: false };
   private lendo: Promise<boolean> | null = null;
   private enviando: Promise<void> | null = null;
   private ultimaTentativa = -Infinity;
@@ -61,6 +65,8 @@ export class Rastreio {
   private bateria: () => Promise<Bateria | null>;
   private permissao: () => Promise<PermissionState | "indisponivel">;
   private visivel: () => boolean;
+  private dentro: (agora: number) => boolean;
+  private avisouNegada = false;
 
   constructor(private banco: BancoTecnico, op: OpcoesRastreio = {}) {
     this.fetch = op.fetch ?? ((...a) => globalThis.fetch(...a));
@@ -70,6 +76,7 @@ export class Rastreio {
     this.bateria = op.bateria ?? nivelBateria;
     this.permissao = op.permissao ?? permissaoLocalizacao;
     this.visivel = op.visivel ?? (() => typeof document === "undefined" || document.visibilityState === "visible");
+    this.dentro = op.dentro ?? (() => true);
   }
 
   /** O que sobrou no aparelho de quando o rastreamento estava ligado: apaga (a empresa desligou). */
@@ -95,6 +102,9 @@ export class Rastreio {
   capturar(motivo: MotivoPosicao): Promise<boolean> {
     if (this.estado.desligado) return Promise.resolve(false);
     const chave = MOMENTOS_CHAVE.includes(motivo);
+    const fora = !this.dentro(this.agora());
+    if (fora !== this.estado.fora) this.publicar({ fora });
+    if (fora && !chave) return Promise.resolve(false);
     if (!chave && (this.lendo || this.agora() - this.ultimaTentativa < INTERVALO_MINIMO_MS)) return Promise.resolve(false);
     const antes = this.lendo ?? Promise.resolve(false);
     this.ultimaTentativa = this.agora();
@@ -110,9 +120,11 @@ export class Rastreio {
       if (!pos) {
         const p = await this.permissao().catch(() => "indisponivel" as const);
         this.publicar({ leitura: p === "denied" ? "sem-permissao" : "sem-gps" });
-        void this.enviar(); // o que já estava na fila ainda pode subir
+        if (p === "denied") void this.avisarNegada();
+        else void this.enviar(); // o que já estava na fila ainda pode subir
         return false;
       }
+      this.avisouNegada = false;
       const leitura: Leitura = {
         lat: pos.lat, lng: pos.lng, precisao: pos.precisao ?? null,
         bateria: bat?.nivel ?? null, carregando: bat ? bat.carregando : null,
@@ -126,6 +138,17 @@ export class Rastreio {
     } catch {
       return false; // aparelho sem espaço etc.: o rastreio nunca atrapalha o trabalho
     }
+  }
+
+  /** A localização foi negada: o que estava no aparelho sai e o servidor esquece a última posição. Uma vez por negativa. */
+  private async avisarNegada(): Promise<void> {
+    await Rastreio.esquecer(this.banco);
+    this.publicar({ aEnviar: 0 });
+    if (this.avisouNegada || !this.online()) return;
+    try {
+      const res = await this.fetch("/api/tecnico/posicao", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ permissao: "NEGADA" }) });
+      this.avisouNegada = res.ok;
+    } catch { /* sem rede: a próxima tentativa avisa */ }
   }
 
   /** Sobe a fila (se houver sinal). Uma rodada por vez; o que entrar no meio sobe na seguinte. */

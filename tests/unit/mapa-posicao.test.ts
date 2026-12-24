@@ -179,7 +179,7 @@ describe("captura no aparelho", () => {
     }]);
     expect(envioPosicoesSchema.safeParse({ posicoes: envios[0].posicoes, agora: envios[0].agora, origem: envios[0].origem }).success).toBe(true); // o servidor aceita exatamente isto
     expect(await fila()).toEqual([]);
-    expect(r.atual).toEqual<EstadoRastreio>({ leitura: "ok", ultimaLeituraEm: MEIO_DIA, ultimoEnvioEm: MEIO_DIA, aEnviar: 0, desligado: false });
+    expect(r.atual).toEqual<EstadoRastreio>({ leitura: "ok", ultimaLeituraEm: MEIO_DIA, ultimoEnvioEm: MEIO_DIA, aEnviar: 0, desligado: false, fora: false });
   });
 
   it("iPhone (sem bateria na web): a leitura vai com a bateria VAZIA", async () => {
@@ -251,9 +251,12 @@ describe("captura no aparelho", () => {
     gps = null; permissao = "denied";
     const r = novo();
     expect(await capturar(r, "CHEGUEI")).toBe(false);
-    expect(envios).toEqual([]);
+    // Nenhuma posição sobe: só o aviso de que foi negada (o servidor esquece a última), uma vez
+    expect(envios).toEqual([{ url: "/api/tecnico/posicao", permissao: "NEGADA" }]);
     expect(await fila()).toEqual([]);
     expect(r.atual).toMatchObject({ leitura: "sem-permissao", ultimaLeituraEm: null, aEnviar: 0 });
+    await capturar(r, "INICIO");
+    expect(envios).toHaveLength(1);
     // liberou: volta a ler
     gps = { lat: -23.5, lng: -46.6, precisao: 20 }; permissao = "granted";
     expect(await capturar(r, "INICIO")).toBe(true);
