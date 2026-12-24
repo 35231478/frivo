@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -22,7 +23,7 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
   const [f, setF] = useState(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
@@ -43,13 +44,15 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
   async function salvar() {
     const faltam = { ...(!f.marca.trim() && { marca: "Informe a marca." }), ...(!f.modelo.trim() && { modelo: "Informe o modelo." }) };
     if (Object.keys(faltam).length) { setErros(faltam); return; }
-    setSalvando(true); setErro("");
+    if (!comecar()) return;
+    setErro("");
     try {
       const r = await fetch(`/api/equipamentos/${e.id}/trocar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErros(d.campos ?? {}); setErro(d.erro ?? "Não foi possível trocar. Tente de novo."); return; }
+      vaiSair();
       abrirFichaCriada(`/equipamentos/${d.id}`);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   return (

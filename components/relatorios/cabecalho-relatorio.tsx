@@ -74,7 +74,6 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
    */
   cartaoUnico?: boolean;
 }) {
-  const volta = useVoltaDosRelatorios();
   const topo = useRef<HTMLDivElement>(null);
   const volta = useVoltaDoRelatorio();
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
