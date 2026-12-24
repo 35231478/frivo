@@ -51,21 +51,25 @@ function txt(el: Element | null) {
 const params = (h: string) => Object.fromEntries(new URLSearchParams(h.split("?")[1] ?? ""));
 
 const parte = (valor: number, quantidade = 1) => ({ valor, quantidade });
-const LADO = { vencidos: parte(16320), hoje: parte(0, 0), restante: parte(6200) };
+const LADO = { vencidos: parte(16320), hoje: parte(0, 0), restante: parte(6200), amanha: parte(1500) };
+const AMANHA = "2027-01-01";
 
 describe("A receber / A pagar", () => {
   it("cada número abre a lista no filtro que ele conta; verde no receber, vermelho no pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
     expect(href('[data-numero-painel="receber-vencidos"]')).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
     expect(href('[data-numero-painel="receber-hoje"]')).toBe("/financeiro/contas-receber?card=VENCE_HOJE");
     expect(href('[data-numero-painel="receber-restante"]')).toBe("/financeiro/contas-receber?card=A_VENCER");
     expect(href('[data-numero-painel="pagar-vencidos"]')).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
+    // Amanhã é o dia, não o mês: no último dia do ano, 1º de janeiro
+    expect(href('[data-numero-painel="receber-amanha"]')).toBe("/financeiro/contas-receber?card=A_VENCER&de=2027-01-01&ate=2027-01-01");
+    expect(href('[data-numero-painel="pagar-amanha"]')).toBe("/financeiro/contas-pagar?card=A_VENCER&de=2027-01-01&ate=2027-01-01");
     for (const p of ["vencidos", "hoje", "restante"] as const) {
       expect(params(hrefReceber(p))).toEqual(FILTRO_PARTE[p]);
       expect(params(hrefPagar(p))).toEqual(FILTRO_PARTE[p]);
     }
     expect(txt($('[data-cartao="receber-vencidos"]'))).toBe("R$ 16.320,00 Vencidos");
-    expect(txt($('[data-cartao="pagar-hoje"]'))).toBe("R$ 0,00 Vencem hoje Restante do mês: R$ 6.200,00");
+    expect(txt($('[data-cartao="pagar-hoje"]'))).toBe("R$ 0,00 Vencem hoje Amanhã: R$ 1.500,00 Restante do mês: R$ 6.200,00");
     expect($('[data-cartao="receber-vencidos"] .text-ok')).not.toBeNull();
     expect($('[data-cartao="pagar-vencidos"] .text-atrasado')).not.toBeNull();
     // a ação de cada lado só aparece para quem pode criar
@@ -74,7 +78,7 @@ describe("A receber / A pagar", () => {
   });
 
   it("sem contas a receber, só o A pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null }));
     expect($('[data-bloco="receber"]')).toBeNull();
     expect($('[data-bloco="pagar"]')).not.toBeNull();
   });
@@ -187,13 +191,13 @@ describe("Ocultar valores", () => {
   it("o botão esconde todo R$ da página e grava o cookie; de novo, mostra", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: false, children: createElement(Fragment, null,
       createElement(BotaoOcultarValores),
-      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null })) }));
+      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null })) }));
     const botao = $('[data-acao="ocultar-valores"]');
     expect(txt(botao)).toBe("Ocultar valores");
     act(() => botao.click());
     expect(txt(botao)).toBe("Mostrar valores");
     const rs = [...caixa.querySelectorAll("[data-rs]")];
-    expect(rs.length).toBe(6);
+    expect(rs.length).toBe(8);
     for (const r of rs) expect(txt(r)).toBe(VALOR_OCULTO);
     expect(txt(caixa)).not.toMatch(/\d,\d\d/);
     expect(valoresOcultos(document.cookie.split("; ").find((c) => c.startsWith(COOKIE_OCULTAR_VALORES))!.split("=")[1], "u1")).toBe(true);
@@ -203,7 +207,7 @@ describe("Ocultar valores", () => {
 
   it("a página já nasce escondida quando o cookie diz (sem piscar o número)", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: true,
-      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }) }));
+      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null }) }));
     expect(txt(caixa)).not.toContain("16.320");
     expect(caixa.querySelector("[data-valores-ocultos]")).not.toBeNull();
   });

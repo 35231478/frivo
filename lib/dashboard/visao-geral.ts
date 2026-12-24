@@ -23,6 +23,14 @@ export const FILTRO_PARTE: Record<ParteFinanceira, ParamsLista> = {
   restante: { card: "A_VENCER" },
 };
 
+/**
+ * O que vence amanhã ("AAAA-MM-DD"): o mesmo card A vencer, só com o dia de amanhã. No último dia do mês e do ano, o
+ * Restante do mês fica em zero e o de amanhã é do mês seguinte: o período é o dia, não o mês.
+ */
+export const filtroAmanha = (amanha: string): ParamsLista => ({ card: "A_VENCER", de: amanha, ate: amanha });
+export const hrefReceberAmanha = (amanha: string) => hrefLista(LISTA_RECEBER, filtroAmanha(amanha));
+export const hrefPagarAmanha = (amanha: string) => hrefLista(LISTA_PAGAR, filtroAmanha(amanha));
+
 export const hrefReceber = (parte: ParteFinanceira) => hrefLista(LISTA_RECEBER, FILTRO_PARTE[parte]);
 export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILTRO_PARTE[parte]);
 

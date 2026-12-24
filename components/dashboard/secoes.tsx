@@ -9,7 +9,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
@@ -25,9 +25,9 @@ import { cn } from "@/lib/utils";
 
 type Acao = { rotulo: string; href: string } | null;
 
-/** Um lado da faixa financeira: Vencidos e Vencem hoje (com o Restante do mês embaixo), como no Conta Azul */
-function LadoReceberPagar({ id, titulo, lado, acao, tom, href, rodape }: {
-  id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string;
+/** Um lado da faixa financeira: Vencidos e Vencem hoje (com Amanhã e o Restante do mês embaixo), como no Conta Azul */
+function LadoReceberPagar({ id, titulo, lado, acao, tom, href, hrefAmanha, rodape }: {
+  id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string; hrefAmanha: string;
   rodape?: React.ReactNode;
 }) {
   return (
@@ -36,7 +36,10 @@ function LadoReceberPagar({ id, titulo, lado, acao, tom, href, rodape }: {
       <div className="grid grid-cols-2 gap-3">
         <CartaoNumero id={`${id}-vencidos`} valor={<Rs valor={lado.vencidos.valor} prefixoMenor />} rotulo="Vencidos" href={href("vencidos")} tom={tom} />
         <CartaoNumero id={`${id}-hoje`} valor={<Rs valor={lado.hoje.valor} prefixoMenor />} rotulo="Vencem hoje" href={href("hoje")} tom={tom}
-          extra={<Link href={href("restante")} className="hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>} />
+          extra={<>
+            <Link href={hrefAmanha} className="block hover:underline" data-numero-painel={`${id}-amanha`}>Amanhã: <Rs valor={lado.amanha.valor} /></Link>
+            <Link href={href("restante")} className="block mt-1 hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>
+          </>} />
       </div>
       {rodape}
     </section>
@@ -76,8 +79,8 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos =
   const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
     <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)} acao={relatorio}
-      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
-      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />} />
+      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} hrefAmanha={hrefReceberAmanha(d.amanha)} rodape={rodape} />}
+      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} hrefAmanha={hrefPagarAmanha(d.amanha)} />} />
   );
 }
 
