@@ -13,6 +13,18 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { chegadaVale } from "@/lib/tecnico/aviso-cliente";
 
+/**
+ * 23/12: quando a última visita de cada atividade foi encerrada sem concluir. O "Cheguei" e o "a caminho" até essa hora
+ * são daquela visita: o retorno, mesmo no mesmo dia e com outro técnico, começa do zero.
+ */
+export async function fimDaVisitaNaoConcluida(atividadeIds: string[]): Promise<Map<string, Date>> {
+  if (!atividadeIds.length) return new Map();
+  const pausas = await prisma.atividadePausa.findMany({
+    where: { atividadeId: { in: atividadeIds }, naoConcluida: true, fim: { not: null } }, orderBy: { fim: "asc" }, select: { atividadeId: true, fim: true },
+  });
+  return new Map(pausas.map((p) => [p.atividadeId, p.fim!]));
+}
+
 /** A chegada ainda aberta (sem início) de visitas agendadas para antes de hoje: id → o toque */
 export async function chegadasAbertas(onde: Prisma.AtividadeOsWhereInput, agora: Date = new Date()): Promise<Map<string, { em: Date; status: string }>> {
   const linhas = await prisma.atividadeOs.findMany({
@@ -22,9 +34,10 @@ export async function chegadasAbertas(onde: Prisma.AtividadeOsWhereInput, agora:
       avisosCliente: { where: { evento: "CHEGOU" }, orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true, avisoStatus: true } },
     },
   });
+  const encerradas = await fimDaVisitaNaoConcluida(linhas.map((a) => a.id));
   return new Map(linhas.flatMap((a) => {
-    const c = a.avisosCliente[0];
-    return c && chegadaVale(c.registradoEm, chaveDiaBR(a.dataAgendada!), agora) ? [[a.id, { em: c.registradoEm, status: c.avisoStatus }] as const] : [];
+    const c = a.avisosCliente[0], fim = encerradas.get(a.id);
+    return c && !(fim && c.registradoEm <= fim) && chegadaVale(c.registradoEm, chaveDiaBR(a.dataAgendada!), agora) ? [[a.id, { em: c.registradoEm, status: c.avisoStatus }] as const] : [];
   }));
 }
 

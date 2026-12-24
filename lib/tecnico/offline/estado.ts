@@ -10,7 +10,7 @@ import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { camposDoPreenchimento, capacidadeGravada, preenchimentoDaEtiqueta } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
-import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
+import { aplicarToque, avisosDepoisDe } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
@@ -153,7 +153,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return x.pausa?.clientId === op.dados.pausaClientId ? { ...x, pausa: null } : x;
     case "naoConcluida":
       return x.pausa?.clientId === op.dados.pausaClientId
-        ? { ...x, pausa: null, atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
+        ? { ...x, pausa: null, avisos: avisosDepoisDe(x.avisos, op.em ?? op.criadoEm), atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
         : x;
 
     // Leva campo (item 23): "Precisa de orçamento" vale já na tela (sem sinal também); recusada no servidor, não vale
