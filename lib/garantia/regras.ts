@@ -75,6 +75,8 @@ export function textoPeca(p: PecaEmGarantia): string {
 export const MSG_OS_GARANTIA_NAO_COBRA = "OS de garantia não gera cobrança.";
 export const MSG_GARANTIA_COM_FATURA = "A OS já tem fatura. Cancele a fatura antes de marcar como garantia.";
 export const MSG_GARANTIA_SEM_SERVICO = "Nenhum serviço concluído neste equipamento ou local para dar garantia.";
+/** D-35: a OS atende um orçamento aprovado que ainda não foi faturado */
+export const MSG_ESCOLHA_ORCAMENTO = "Esta OS tem orçamento aprovado e ainda não faturado. Escolha entre cobrar ou cancelar o orçamento.";
 export const MSG_GARANTIA_CANCELADA = "OS cancelada não pode ser marcada como garantia.";
 export const msgGarantiaVencida = (s: Pick<ServicoAnterior, "rotulo" | "fim">) =>
   `A garantia do serviço da ${s.rotulo} venceu em ${formatarData(s.fim)}. A OS é cobrada.`;
