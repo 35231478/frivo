@@ -17,6 +17,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { cobertoPeloPlano, dataISO, hojeISO } from "@/lib/pmoc";
@@ -225,16 +226,23 @@ async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os;
  */
 export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string, usuarioId: string | null = null): Promise<void> {
   if (!(await temModulo(empresaId, "pmoc"))) return;
-  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: SELECT_OS });
+  const os = await lerPorPartes({ where: { id: osId, empresaId }, select: SELECT_OS } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a), 2);
   if (!os || !geraOcorrencia(os)) return;
-  // A OS gerada de uma ocorrência (ou do orçamento gerado de uma) não vira outra: o problema já está registrado nela
-  if (await osDeOcorrencia(os)) return;
   const equips = equipamentosDaOs(os);
+  const [deOcorrencia, automaticas, comPlano] = await Promise.all([
+    osDeOcorrencia(os),
+    prisma.pmocOcorrencia.count({ where: { empresaId, ordemServicoId: os.id, origem: ORIGEM_OS } }),
+    equips.length ? planosVigentesDosEquipamentos(prisma, empresaId, equips, diaDaAbertura(os)).then((m) => m.size > 0)
+      : os.unidadeId ? planoVigenteDoLocal(prisma, empresaId, os.unidadeId, os.clienteId, diaDaAbertura(os)).then((pl) => !!pl) : false,
+  ]);
+  // A OS gerada de uma ocorrência (ou do orçamento gerado de uma) não vira outra: o problema já está registrado nela
+  if (deOcorrencia) return;
+  // Sem ocorrência automática desta OS e sem plano vigente que cubra os equipamentos (ou o local), não há o que criar nem
+  // o que atualizar (o caso comum): nem abre a transação
+  if (!automaticas && !comPlano) return;
   // Item 4: a OS SEM equipamento entra como ocorrência do LOCAL (equipamento vazio = "Geral da unidade") quando o local
   // tem plano vigente. Os alvos: cada equipamento da OS, ou o local (null) quando ela não tem nenhum.
   const alvos: (string | null)[] = equips.length ? equips : [null];
-  // Atalho: OS sem equipamento, sem local e sem ocorrência automática — nada a fazer (o caso comum fora do PMOC)
-  if (!equips.length && !os.unidadeId && !(await prisma.pmocOcorrencia.count({ where: { ordemServicoId: os.id, origem: ORIGEM_OS } }))) return;
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-ocorrencia-os:${os.id}`}))`;
