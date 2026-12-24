@@ -13,7 +13,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, aberto sobre a master |
 | AT | 29 | `claude/soma-at` | `6779d9531` | sem PR até o AS entrar |
-| AU | 29 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
+| AU | 31 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
 
 - **AS, AT e AU:** cada ramo já contém os anteriores.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -47,7 +47,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### AT
 
 - **PRs, na ordem:** #2257, #2258, #2260, #2261, #2262, #2273, #2263, #2264, #2265, #2269, #2266, #2267, #2268, #2271, #2272, #2238, #2242, #2245, #2274, #2275, #2276, #2277, #2278, #2279, #2280, #2281, #2282, #2283 e #2284.
-- **Fora até novo aviso:** #2270 (espera decisão do dono do produto).
+- **Minhas vendas no Início (#2270):** aprovado pelo dono do produto, entrou no AU.
 - **Uma regra só para o nome na linha do banco (#2211, #2253 e #2279):** `nomeConfere`, em `lib/financeiro/conciliacao.ts`.
   - O nome de outro cliente ou fornecedor do cadastro tira o lançamento da sugestão.
   - O nome fora do cadastro só sugere, e uma pessoa confere.
@@ -68,7 +68,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AU
 
-- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313 e #2314.
+- **PRs, na ordem:** #2229, #2259, #2285, #2287, #2288, #2289, #2290, #2292, #2293, #2294, #2295, #2297, #2300, #2298, #2299, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2313, #2314, #2270 e #2315.
 - **Fora até novo aviso:** #2296 (assumir visita), que espera dois ajustes de tela. O SQL dele já foi aplicado.
 - **Régua de cobrança (#2229 com #2305, #2306 e #2309):** o envio em paralelo ficou, e cada empresa tem o próprio resumo.
   - Antes de cada lembrete, nesta ordem: quem parou de receber, a consulta do boleto no banco e a reserva do envio.
@@ -82,7 +82,12 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Robô de regressão (#2314):** `npm run regressao` depois da compilação do pacote. As cenas do local aberto e das colunas de Histórico de viagens seguem a tela de hoje.
 - **Alerta de avaria (#2298):** Veículos com avaria é o nome no sino e em Alertas.
 - **Modelos de e-mail (#2307):** o texto de fábrica novo vale para a cópia nunca editada, e os modelos de acesso continuam sempre ativos.
+- **Minhas vendas no Início (#2270):** aprovado em 24/12, só com as vendas da própria pessoa.
+- **Resumo sem contradição (#2315 com #2273):** o texto "Funcionando normalmente" sai quando há medição fora do esperado. A faixa própria da câmara fria vem do AT.
+- **Perfis prontos (#2294):** Atendimento e Almoxarife ficam como estão no PR, por decisão de 24/12.
 - **Olhar primeiro:**
+  - Início de quem vende: Minhas vendas, e o Início de quem vê o Financeiro sem o bloco;
+  - app do técnico: Concluir com medição da câmara fria fora da faixa;
   - Contas a pagar com a exigência ligada: aprovar, recusar, pagar em lote e conciliar;
   - régua de cobrança: prévia do dia com boleto, com Pix e com quem parou de receber;
   - ficha do veículo: Histórico, multa, avaria e documento renovado;
