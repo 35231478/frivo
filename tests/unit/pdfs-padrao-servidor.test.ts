@@ -102,7 +102,7 @@ describe("documentos da obra", () => {
   it("termo: a assinatura nunca fica sozinha na última folha", async () => {
     for (let n = 1; n <= 30; n++) {
       const equipamentos = Array.from({ length: n }, (_, i) => ({ nome: `Split ${i + 1}`, fabricante: "Marca Exemplo", capacidade: null, numeroSerie: `SN${i}`, tag: null, ambiente: null, garantiaAte: null, startup: "Não se aplica" }));
-      const f = await folhas((await gerarPdfTermo({ ...comum(), obra: { ...obra, dataEntrega: "2026-12-22" }, situacao: "ASSINADO", garantia: { meses: 12, ate: "2027-12-22", prevista: false }, equipamentos, pendenciasJustificadas: [], assinatura: { ...aprovacao, assinadoEm: aprovacao.em } } as never)).bytes);
+      const f = await folhas((await gerarPdfTermo({ ...comum(), obra: { ...obra, dataEntrega: "2026-12-22" }, situacao: "ASSINADO", garantia: { meses: 12, ate: "2027-12-22", prevista: false }, equipamentos, testes: [], pendenciasJustificadas: [], assinatura: { ...aprovacao, assinadoEm: aprovacao.em } } as never)).bytes);
       expect(f.find((t) => t.includes("Assinado por Marina Teste")), `${n} equipamentos`).toContain("Garantia da obra");
     }
   });
