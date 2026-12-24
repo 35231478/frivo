@@ -114,7 +114,7 @@ function Enquadrar({ locais, tamanho }: { locais: LocalNoMapa[]; tamanho: number
 
 export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; hrefDe: (local: string) => string; /** Muda quando a área muda (tela cheia) */ tamanho: number }) {
   return (
-    <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
+    <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full [&_.leaflet-tile-pane]:[filter:saturate(0.4)_brightness(1.05)]" data-mapa-leaflet>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Manchas locais={locais} />
       <Numeros locais={locais} hrefDe={hrefDe} />

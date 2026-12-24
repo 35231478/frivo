@@ -215,6 +215,15 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     expect([sem.temTipos, sem.retornos]).toEqual([false, 2]);
   });
 
+  it("a variação compara com os mesmos dias logo antes, com o mesmo filtro; todo o período não tem com o que comparar", async () => {
+    // 19 a 21/12 olha 16 a 18/12: o tempo do dia 18 é o que o próprio dia 18 mostra
+    const depois = await vei.painelVeiculos(ctx({ de: "2026-12-19", ate: "2026-12-21" })), antes = await vei.painelVeiculos(ctx({ de: "2026-12-16", ate: "2026-12-18" }));
+    expect(antes.horas).toBeGreaterThan(0);
+    expect(depois.anterior).toEqual({ horas: antes.horas, km: antes.km ?? null });
+    expect((await vei.painelVeiculos(ctx({ de: "2026-12-19", ate: "2026-12-21", veiculoId: "v2" }))).anterior!.horas).toBe(0);
+    expect((await vei.painelVeiculos(ctx({ periodo: "todos" }))).anterior).toBeNull();
+  });
+
   const FILTROS: Record<string, string>[] = [
     {}, { periodo: "todos" }, { mes: "2026-12" }, { mes: "2026-11" }, { de: "2026-12-18", ate: "2026-12-19" }, { de: "2026-11-01", ate: "2026-12-31" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC" },
     { tecnicoId: "tJ", periodo: "todos" }, { veiculoId: "v1" }, { categoria: "COMBUSTIVEL" }, { categoria: "COMBUSTIVEL", tecnicoId: "tJ", clienteId: "c2" }, { tecnicoId: "tC,tJ", periodo: "todos" },
