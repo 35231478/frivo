@@ -140,6 +140,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Passou:** tipos do código inteiro e dos testes, e os testes que os PRs mudaram ou que chegam aos arquivos mudados pelos dois lados.
 - **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
 - **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
+- **Supervisor de empresa nova (#2329):** vê Orçamentos para aprovar o desconto. Com isso, exporta a lista em Excel, vê as fotos da OS no orçamento e consulta orçamentos pela Frivo IA. Perfil já gravado não muda.
+- **Termos aditivos (#2331):** a pesquisa de equipamento ignora acento.
 - **Olhar primeiro:**
   - editor de orçamento: desconto acima do limite, junto de Enviar por e-mail ao salvar e das fotos das medidas;
   - lista e ficha do orçamento: Aprovar e Recusar o desconto, e Imprimir travado enquanto espera;

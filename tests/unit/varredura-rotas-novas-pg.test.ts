@@ -29,7 +29,8 @@ const LINHAS: Linha[] = [
   { pr: 1450, rota: "linha-do-tempo/mover", metodo: "POST", corpo: { atividadeId: a("AtividadeOs"), de: a("Tecnico"), para: a("Tecnico"), dia: "2099-03-11", hora: "09:00" }, nega: menos("supervisor") },
   { pr: 1451, rota: "contratos/[id]", metodo: "GET", params: { id: a("Contrato") }, nega: menos("soVe", "financeiro") },
   { pr: 1452, rota: "formularios/biblioteca", metodo: "POST", corpo: { modelo: "split/corretiva" }, nega: FORA },
-  { pr: 1453, rota: "orcamentos/[id]/anexos/fotos-os", metodo: "GET", params: { id: a("Orcamento") }, nega: menos("soVe", "financeiro") },
+  // 24/12: o Supervisor de fábrica vê os orçamentos, para aprovar o desconto. Só ver: as rotas que gravam seguem negadas
+  { pr: 1453, rota: "orcamentos/[id]/anexos/fotos-os", metodo: "GET", params: { id: a("Orcamento") }, nega: menos("soVe", "supervisor", "financeiro") },
   { pr: 1453, rota: "orcamentos/[id]/anexos/fotos-os", metodo: "POST", params: { id: a("Orcamento") }, corpo: { fotos: [{ origem: "ANEXO", id: a("OsAnexo") }] }, nega: menos("financeiro") },
   { pr: 1454, rota: "contratos/[id]/status", metodo: "PATCH", params: { id: a("Contrato") }, corpo: { status: "SUSPENSO", motivo: "varredura" }, nega: menos("financeiro") },
   { pr: 1454, rota: "medicoes/[id]/acao", metodo: "POST", params: { id: a("Medicao") }, corpo: { acao: "ENVIAR" }, nega: menos("financeiro") },
@@ -71,7 +72,7 @@ const LINHAS: Linha[] = [
   { pr: 1467, rota: "cadastros/[entidade]/[id]/precos", metodo: "GET", params: { entidade: "produtos", id: a("Produto") }, nega: ["semNada", "tecnico", "supervisor", "financeiro"] },
   { pr: 1468, rota: "contas-receber/[id]", metodo: "GET", params: { id: a("ContaReceber") }, nega: menos("financeiro") },
   { pr: 1468, rota: "contas-receber/exportar", metodo: "GET", nega: menos("financeiro") },
-  { pr: 1468, rota: "orcamentos/exportar", metodo: "GET", nega: ["semNada", "tecnico", "supervisor"] },
+  { pr: 1468, rota: "orcamentos/exportar", metodo: "GET", nega: ["semNada", "tecnico"] },
   { pr: 1468, rota: "ordens/export", metodo: "GET", nega: ["semNada", "tecnico"] },
   { pr: 1468, rota: "equipamentos/serie", metodo: "GET", busca: "?numero=CANARIO_A", nega: ["semNada", "soVe", "financeiro"] },
   { pr: 1468, rota: "os-prazos/[id]/avancar", metodo: "POST", params: { id: a("OsPrazo") }, nega: ["semNada", "soVe", "tecnico", "financeiro"], vale: [400] },
