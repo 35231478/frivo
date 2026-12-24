@@ -149,7 +149,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
         titulo={servico ?? `Chamado ${numero}`}
         descricao={
           <span className="flex flex-wrap gap-x-4 gap-y-0.5" data-chamado-subtitulo>
-            {onde.map((o, i) => <span key={o} className={i === 0 ? "font-medium text-ink" : undefined}>{o}</span>)}
+            {onde.map((o, i) => <span key={o} className={i === 0 ? "min-w-0 font-medium text-ink" : "min-w-0"}>{o}</span>)}
             <span className="font-mono text-xs self-center" data-numero-os>{numero}</span>
             {/* A abertura é do chamado; na visita programada seria o dia em que o cronograma gerou a OS */}
             {natureza === "chamado" && <span className="tabular-nums" data-abertura-chamado>Abertura {formatarData(os.criadoEm, "dd/MM/yyyy HH:mm")}</span>}

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { periodoTela } from "@/lib/periodo";
-import { analiseCategoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { analiseCategoriasDaEmpresa } from "@/lib/financeiro/analise-categorias-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { AnaliseCategoriasView } from "@/components/financeiro/analise-categorias-view";
 
 export const metadata: Metadata = { title: "Análise por categorias" };
@@ -17,12 +18,11 @@ export default async function AnaliseCategoriasPage({ searchParams }: { searchPa
   const session = await exigirModuloNaPagina("financeiro");
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
-  const a = await analiseCategoriasDaEmpresa(u.empresaId, sp, new Date());
+  const a = await analiseCategoriasDaEmpresa(u.empresaId, sp, new Date(), undefined, semFolhaPara(u));
   return (
     <AnaliseCategoriasView
-      periodo={periodoTela(a.periodo)} dias={a.dias} lado={a.lado}
+      periodo={periodoTela(a.periodo)} dias={a.dias} base={a.base} filtros={a.filtros}
       receitas={a.receitas} despesas={a.despesas} totalReceitas={a.totalReceitas} totalDespesas={a.totalDespesas} resultado={a.resultado}
-      contas={a.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))} escolhidas={[...a.escolhidas]} contasParam={a.contasParam}
     />
   );
 }

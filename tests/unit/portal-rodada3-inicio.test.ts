@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HORAS_A_CAMINHO, JANELA_VISITAS_DIAS, caminhoValendo, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { HORAS_A_CAMINHO, JANELA_VISITAS_DIAS, caminhoValendo, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, laudosAVencer, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { osDoPortal, type OsLidaPortal } from "@/lib/portal/inicio-server";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
@@ -110,6 +110,22 @@ describe("Aguardando você", () => {
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
     expect(ped).toMatchObject({ principal: "Pedido de compra", apoio: ["3 serviços sem pedido"], acao: "Enviar" });
     expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Data de término: 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
+  });
+
+  it("o laudo do ar vencido vem primeiro; os vencidos num item e os que estão perto em outro; o vigente não aparece", () => {
+    const laudo = (unidadeId: string, situacao: string, validade: string, dias: number) =>
+      ({ unidadeId, unidadeNome: `Local ${unidadeId}`, laudos: [{ atual: true, situacao, validade, dias }, { atual: false, situacao: "VENCIDO", validade: "2020-01-01", dias: -999 }] });
+    const orcamentos = [{ id: "o1", codigo: "ORC-1", nome: "", proposta: false, total: 1, validade: null, href: "/o" }];
+    const um = laudosAVencer([laudo("u1", "VENCIDO", "2026-12-01", -10), laudo("u2", "VIGENTE", "2027-06-01", 170), laudo("u1", "VENCIDO", "2026-12-01", -10)]);
+    expect(um).toHaveLength(1);
+    const itens = itensAguardando({ ...vazio, laudos: um, orcamentos });
+    expect(itens.map((i) => i.tipo)).toEqual(["laudo", "orcamento"]);
+    expect(itens[0]).toMatchObject({ principal: "Laudo da qualidade do ar", apoio: ["Local u1", "Venceu em 01/12/2026"], estado: { tom: "atrasada", rotulo: "Vencido" }, href: "/portal/documentos?local=u1" });
+    const rede = itensAguardando({ ...vazio, laudos: laudosAVencer([laudo("u1", "VENCIDO", "2026-12-01", -10), laudo("u2", "VENCIDO", "2026-12-02", -9), laudo("u3", "VENCENDO", "2026-12-20", 9)]) });
+    expect(rede.map((i) => [i.principal, i.estado?.rotulo, i.href])).toEqual([
+      ["2 laudos da qualidade do ar", "Vencidos", "/portal/documentos"], ["Laudo da qualidade do ar", "Vence em 9 dias", "/portal/documentos?local=u3"],
+    ]);
+    expect(laudosAVencer([{ unidadeId: "u9", unidadeNome: "Sem laudo", laudos: [] }])).toEqual([]);
   });
 
   it("VP-02: uma fatura em aberto mostra 'Vencimento'; com mais de uma, 'Próximo vencimento'", () => {
@@ -233,6 +249,15 @@ describe("PC-08: a descrição como o cliente escreveu", () => {
 describe("PMOC numa linha (painel, direção A, #607)", () => {
   const plano = (situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO", dataExpiracao: string, dataInicio = "2026-01-01") => ({ situacao, dataInicio, dataExpiracao });
   const eq = (estado: "EM_DIA" | "REAGENDADA" | "A_AGENDAR" | null, proxima: string | null = null) => ({ pmoc: estado ? { estado, proxima } : null });
+
+  it("com o laudo do ar vencido, a linha não diz 'Em dia' e leva aos Documentos", () => {
+    const p = { planos: [plano("VIGENTE", "2027-12-31")], equipamentos: [eq("EM_DIA", "2027-01-10")] };
+    expect(pmocNumaLinha(p)).toMatchObject({ principal: "Em dia" });
+    expect(pmocNumaLinha({ ...p, laudosVencidos: 1 })).toMatchObject({ tom: "a-fazer", principal: "Laudo do ar vencido", destino: "documentos" });
+    expect(pmocNumaLinha({ ...p, laudosVencidos: 3 })).toMatchObject({ principal: "3 laudos do ar vencidos" });
+    // A preventiva pendente continua na frente: o laudo já está em "Precisa de você"
+    expect(pmocNumaLinha({ ...p, equipamentos: [eq("A_AGENDAR")], laudosVencidos: 1 })?.principal).not.toContain("Laudo");
+  });
 
   it("sem plano e sem equipamento no PMOC, o bloco não aparece", () => {
     expect(pmocNumaLinha({ planos: [], equipamentos: [eq(null), eq(null)] })).toBeNull();

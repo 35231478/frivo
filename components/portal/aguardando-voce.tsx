@@ -18,7 +18,7 @@ function Conteudo({ item }: { item: ItemAguardando }) {
         {(item.apoio.length > 0 || item.estado) && (
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-muted">
             {item.estado && <PontoEstado tom={item.estado.tom} rotulo={item.estado.rotulo} />}
-            {item.apoio.map((a) => <span key={a} className="break-words">{a}</span>)}
+            {item.apoio.map((a) => <span key={a} className="min-w-0 break-words">{a}</span>)}
           </p>
         )}
       </div>

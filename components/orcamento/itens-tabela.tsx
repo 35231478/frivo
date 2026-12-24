@@ -523,7 +523,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                     className={cn("font-semibold", cTot.classe)}
                   />
                 ) : (
-                  <div className="text-right font-semibold text-ink px-2 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{valorSemMoeda(total)}</div>
+                  <div className="text-right font-semibold text-ink whitespace-nowrap px-2 max-sm:pl-0 py-1.5 sm:py-0.5 tabular-nums" data-campo="total">{valorSemMoeda(total)}</div>
                 )}
               </label>
 

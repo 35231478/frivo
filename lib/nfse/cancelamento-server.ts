@@ -12,6 +12,8 @@
  *  - iniciarSubstituicao / desistirDaSubstituicao / concluirSubstituicao: na cidade que aceita substituição, a nota
  *    nova é emitida pela fatura (lib/nfse/emissao-server leva o id da antiga) e, autorizada, cancela a antiga.
  *  - Efeitos (aplicarEfeitos): só os marcados, só depois da prefeitura cancelar, uma vez só (cancelamentoEfeitosEm).
+ *  - "A nota e a venda" (venda: true): a escolha é conferida e gravada no pedido, e aplicada do mesmo jeito, depois da
+ *    prefeitura (lib/nfse/venda-da-nfse-server).
  *
  * Nenhuma chamada à Produção do PlugNotas nesta fase: a nota de Produção só é cancelada com a emissão em Produção
  * liberada (NFSE_EMISSAO_PRODUCAO=liberada), a mesma chave da emissão.
@@ -25,9 +27,10 @@ import { cidadeDoEmissor } from "@/lib/nfse/cidade-server";
 import { lerConsulta } from "@/lib/nfse/nota";
 import { cancelarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, ErroPlugNotas, mensagemLimpa, situacaoCancelamentoNfse, type SituacaoCancelamentoNfse } from "@/lib/nfse/plugnotas";
 import type { Ambiente } from "@/lib/nfse/regras";
+import { aplicarCancelamentoDaVenda, vendaDaNfse, type PodeCancelarVenda } from "@/lib/nfse/venda-da-nfse-server";
 import {
-  bloqueioDaConta, ESPERA_EM_ANALISE_MS, INTERVALO_CONSULTA_CANCELAMENTO_MS, lerEfeitos, MOTIVOS_CANCELAMENTO, MSG_CANCELAR, opcoesDeEfeito,
-  pedidoEmAndamento, rotuloMotivo, situacaoDoCancelamento, validarMotivo, validarRegraPrazo,
+  bloqueioDaConta, EFEITO_VENDA, ESPERA_EM_ANALISE_MS, INTERVALO_CONSULTA_CANCELAMENTO_MS, lerEfeitos, MOTIVOS_CANCELAMENTO, MSG_CANCELAR, opcoesDeEfeito,
+  EVENTO_VENDA, pedidoEmAndamento, PREFIXO_ORCAMENTO, rotuloMotivo, situacaoDoCancelamento, validarMotivo, validarRegraPrazo,
   type CidadeCancelamento, type EfeitoCancelamento, type RegraPrazo, type TipoPrazo,
 } from "@/lib/nfse/cancelamento";
 
@@ -114,10 +117,12 @@ function contextoDosEfeitos(n: NotaCarregada) {
   };
 }
 
-export async function contextoCancelamento(empresaId: string, notaId: string, agora = new Date()) {
+/** `pode`: o que o perfil cancela além da nota; sem ele, a pergunta da venda não entra */
+export async function contextoCancelamento(empresaId: string, notaId: string, agora = new Date(), pode?: PodeCancelarVenda) {
   const n = await carregarNota(empresaId, notaId);
   const { regra, cidade, padraoNacional } = await regrasDaNota(n);
   const situacao = situacaoDoCancelamento(n, cidade, regra, { padraoNacional, agora });
+  const venda = pode && situacao.pode ? await vendaDaNfse(empresaId, n, pode) : null;
   return {
     nota: {
       id: n.id, numero: n.numero, status: n.status, tomadorNome: n.tomadorNome, valor: Number(n.valorServicos),
@@ -129,6 +134,8 @@ export async function contextoCancelamento(empresaId: string, notaId: string, ag
     },
     situacao: { ...situacao, prazoAte: situacao.prazoAte?.toISOString() ?? null },
     efeitos: opcoesDeEfeito(contextoDosEfeitos(n)),
+    /** "A nota e a venda": o que sai, o que continua e o que impede; null = a nota não tem venda */
+    venda: venda && { itens: venda.itens, ficam: venda.ficam, bloqueio: venda.bloqueio },
     motivos: MOTIVOS_CANCELAMENTO,
     producaoFechada: producaoFechada(n),
   };
@@ -144,6 +151,28 @@ function conferirEfeitos(n: NotaCarregada, efeitos: EfeitoCancelamento[]) {
   }
 }
 
+/**
+ * O que vai gravado no pedido. Com a venda junto, ela é conferida de novo aqui, com o perfil de quem pede: os efeitos da
+ * escolha "só a nota" não valem, porque a fatura inteira sai.
+ */
+async function escolhaDoPedido(n: NotaCarregada, corpo: { efeitos?: unknown; venda?: unknown }, pode?: PodeCancelarVenda): Promise<{ efeitos: string[]; texto: string }> {
+  if (corpo.venda !== true) {
+    const efeitos = lerEfeitos(corpo.efeitos);
+    conferirEfeitos(n, efeitos);
+    return { efeitos, texto: textoEfeitos(efeitos) };
+  }
+  const venda = pode ? await vendaDaNfse(n.empresaId, n, pode) : null;
+  if (!venda) throw new ErroCancelamento("Esta nota não tem uma venda para cancelar.", 409);
+  if (venda.bloqueio) throw new ErroCancelamento(venda.bloqueio, 409);
+  return { efeitos: [EFEITO_VENDA, ...venda.orcamentos.map((id) => PREFIXO_ORCAMENTO + id)], texto: ` Ao cancelar, a venda sai junto: ${venda.itens.join("; ")}.` };
+}
+
+/** O que houve com a venda depois da confirmação, para o aviso da tela */
+async function desfechoDaVenda(notaId: string) {
+  const e = await prisma.notaFiscalEvento.findFirst({ where: { notaId, tipo: EVENTO_VENDA }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { status: true, mensagem: true } });
+  return e ? { venda: e } : {};
+}
+
 function textoEfeitos(efeitos: string[]) {
   if (!efeitos.length) return "";
   const partes = efeitos.map((e) => (e === "FATURA" ? "tirar o nº da fatura" : "cancelar a conta a receber"));
@@ -152,10 +181,9 @@ function textoEfeitos(efeitos: string[]) {
 
 /* ───────── Pedir pelo emissor ───────── */
 
-export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { codigo?: unknown; motivo?: unknown; efeitos?: unknown }, agora = new Date()) {
+export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { codigo?: unknown; motivo?: unknown; efeitos?: unknown; venda?: unknown }, agora = new Date(), pode?: PodeCancelarVenda) {
   const v = validarMotivo(corpo.codigo, corpo.motivo);
   if (!v.ok) throw new ErroCancelamento(v.erro, 400);
-  const efeitos = lerEfeitos(corpo.efeitos);
   const n = await carregarNota(ator.empresaId, notaId);
   const { regra, cidade, padraoNacional } = await regrasDaNota(n);
   const s = situacaoDoCancelamento(n, cidade, regra, { padraoNacional, agora });
@@ -164,7 +192,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
   if (producaoFechada(n)) {
     throw new ErroCancelamento("O cancelamento em Produção ainda não está liberado: nesta fase, só notas de Homologação.", 409);
   }
-  conferirEfeitos(n, efeitos);
+  const { efeitos, texto } = await escolhaDoPedido(n, corpo, pode);
 
   // Marca o pedido ANTES de enviar, só se ninguém pediu no meio tempo (dois cliques, duas abas)
   const marcado = await prisma.notaFiscal.updateMany({
@@ -176,7 +204,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
     },
   });
   if (!marcado.count) throw new ErroCancelamento("O cancelamento já foi pedido. Aguarde a prefeitura.", 409);
-  await evento(n.id, ator.id, "PENDENTE", `${MSG_CANCELAR.historicoPedido} (${rotuloMotivo(v.codigo)}): ${v.motivo}.${textoEfeitos(efeitos)}`);
+  await evento(n.id, ator.id, "PENDENTE", `${MSG_CANCELAR.historicoPedido} (${rotuloMotivo(v.codigo)}): ${v.motivo}.${texto}`);
 
   // O "Outros" (9) é código do Padrão Nacional; no sistema da prefeitura vai só o texto
   const codigo = v.codigo === "9" && !padraoNacional ? null : v.codigo;
@@ -198,7 +226,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
   // O sandbox costuma responder na hora: já pergunta (a falha aqui não desfaz o pedido; a consulta segue sozinha)
   const st = await atualizarCancelamento(n.id, ator.id, agora, { forcar: true }).catch(() => null);
   const depois = await prisma.notaFiscal.findUnique({ where: { id: n.id }, select: { cancelamentoStatus: true, cancelamentoResposta: true } });
-  return { status: (st ?? depois?.cancelamentoStatus ?? "PENDENTE") as string, resposta: depois?.cancelamentoResposta ?? null };
+  return { status: (st ?? depois?.cancelamentoStatus ?? "PENDENTE") as string, resposta: depois?.cancelamentoResposta ?? null, ...(await desfechoDaVenda(n.id)) };
 }
 
 /* ───────── Consultar o pedido ───────── */
@@ -266,6 +294,8 @@ async function concluir(n: NotaCarregada, o: { via: string; resposta: string; us
 /* ───────── Efeitos confirmados (uma vez só) ───────── */
 
 export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
+  const pedido = await prisma.notaFiscal.findUnique({ where: { id: notaId }, select: { cancelamentoEfeitos: true } });
+  if (pedido?.cancelamentoEfeitos.includes(EFEITO_VENDA)) return aplicarCancelamentoDaVenda(notaId, usuarioId);
   // Marca antes: dois avisos ao mesmo tempo não aplicam duas vezes
   const marcou = await prisma.notaFiscal.updateMany({ where: { id: notaId, status: "CANCELADO", cancelamentoEfeitosEm: null }, data: { cancelamentoEfeitosEm: new Date() } });
   if (!marcou.count) return;
@@ -321,18 +351,17 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
 
 /* ───────── Feito no portal da prefeitura ───────── */
 
-export async function registrarNaPrefeitura(ator: Ator, notaId: string, corpo: { codigo?: unknown; motivo?: unknown; efeitos?: unknown; protocolo?: unknown }, agora = new Date()) {
+export async function registrarNaPrefeitura(ator: Ator, notaId: string, corpo: { codigo?: unknown; motivo?: unknown; efeitos?: unknown; venda?: unknown; protocolo?: unknown }, agora = new Date(), pode?: PodeCancelarVenda) {
   const v = validarMotivo(corpo.codigo, corpo.motivo);
   if (!v.ok) throw new ErroCancelamento(v.erro, 400);
   const protocolo = String(corpo.protocolo ?? "").trim();
   if (protocolo.length > MAX_PROTOCOLO) throw new ErroCancelamento(`Protocolo: até ${MAX_PROTOCOLO} caracteres.`, 400);
-  const efeitos = lerEfeitos(corpo.efeitos);
   const n = await carregarNota(ator.empresaId, notaId);
   if (n.status !== "CONCLUIDO") throw new ErroCancelamento(n.status === "CANCELADO" ? "A nota já está cancelada." : "Só a nota autorizada pode ser cancelada.", 409);
   if (pedidoEmAndamento(n.cancelamentoStatus) || n.cancelamentoStatus === "SUBSTITUINDO") {
     throw new ErroCancelamento("Há um pedido em andamento para esta nota. Aguarde a resposta antes de registrar.", 409);
   }
-  conferirEfeitos(n, efeitos);
+  const { efeitos, texto } = await escolhaDoPedido(n, corpo, pode);
   const { count } = await prisma.notaFiscal.updateMany({
     where: { id: n.id, empresaId: ator.empresaId, status: "CONCLUIDO", OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: "REJEITADO" }] },
     data: {
@@ -341,10 +370,10 @@ export async function registrarNaPrefeitura(ator: Ator, notaId: string, corpo: {
     },
   });
   if (!count) throw new ErroCancelamento("A nota mudou. Atualize a tela.", 409);
-  await evento(n.id, ator.id, null, `Registro do cancelamento feito na prefeitura (${rotuloMotivo(v.codigo)}): ${v.motivo}.${protocolo ? ` Protocolo ${protocolo}.` : ""}${textoEfeitos(efeitos)}`);
+  await evento(n.id, ator.id, null, `Registro do cancelamento feito na prefeitura (${rotuloMotivo(v.codigo)}): ${v.motivo}.${protocolo ? ` Protocolo ${protocolo}.` : ""}${texto}`);
   const atual = await carregarNota(ator.empresaId, notaId);
   await concluir(atual, { via: "PREFEITURA", resposta: protocolo ? `Protocolo da prefeitura: ${protocolo}` : "Cancelada no portal da prefeitura.", usuarioId: ator.id, quando: agora, protocolo: protocolo || null });
-  return { status: "CONCLUIDO" as const };
+  return { status: "CONCLUIDO" as const, ...(await desfechoDaVenda(n.id)) };
 }
 
 /* ───────── Substituição ───────── */
@@ -428,6 +457,12 @@ export async function reconciliarCancelamentos(filtro: { empresaId?: string } = 
     },
     orderBy: [{ ultimaConsultaEm: { sort: "asc", nulls: "first" } }], select: { id: true }, take: limite,
   });
+  // A prefeitura confirmou, mas o servidor caiu antes de a venda sair: aplica agora
+  const semVenda = await prisma.notaFiscal.findMany({
+    where: { ...(filtro.empresaId ? { empresaId: filtro.empresaId } : {}), status: "CANCELADO", cancelamentoStatus: "CONCLUIDO", cancelamentoEfeitosEm: null, cancelamentoEfeitos: { has: EFEITO_VENDA } },
+    orderBy: { canceladaEm: "asc" }, select: { id: true }, take: limite,
+  });
+  for (const n of semVenda) await aplicarCancelamentoDaVenda(n.id, null).catch((e) => console.error("[nfse] venda da nota cancelada", n.id, (e as Error)?.message));
   let consultados = 0;
   for (const p of pendentes) {
     try {

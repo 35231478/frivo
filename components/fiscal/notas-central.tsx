@@ -35,7 +35,7 @@ import { formatarDocumento } from "@/lib/documento";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import {
   acoesDaNota, acoesDeLeitura, dataDaNota, faturasParaEmitir, hrefMedicao, hrefNota, hrefOs, motivoSemArquivo,
-  MSG_DESCARTAR_RASCUNHO, MSG_EMITIR_SELECAO, MSG_EXCLUIR_NOTA, NEGOCIACOES, negociacaoDaNota, notaComFalha, podeEmitirNaSelecao,
+  MSG_DESCARTAR_RASCUNHO, MSG_EMITIR_SELECAO, MSG_EXCLUIR_NOTA, MSG_EXCLUIR_PRONTA, NEGOCIACOES, negociacaoDaNota, notaComFalha, podeEmitirNaSelecao,
   ROTULO_SITUACAO, STATUS_EM_ABERTO, TOM_STATUS_NOTA, type Negociacao, type OrdemNotas, type SituacaoCentral,
 } from "@/lib/nfse/central";
 import type { DadosCentral, NotaLinha } from "@/lib/nfse/central-server";
@@ -100,13 +100,26 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setDescartando(null); }
   };
+  // A linha pronta para envio: sai só a nota (a fatura e a conta a receber continuam)
+  const excluirPronta = async (n: NotaLinha) => {
+    if (!(await confirmar({ titulo: MSG_EXCLUIR_PRONTA.titulo, mensagem: MSG_EXCLUIR_PRONTA.pergunta, confirmarTexto: MSG_EXCLUIR_PRONTA.confirmar, perigo: true }))) return;
+    setDescartando(n.id);
+    try {
+      const r = await fetch(`/api/fiscal/notas/pronta?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota. Tente de novo.", "erro"); return; }
+      toast(MSG_EXCLUIR_PRONTA.feito);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setDescartando(null); }
+  };
   // A nota abre em tela própria; a linha em aberto abre a emissão na fatura, para quem abre as Faturas
   const abreFatura = !somenteLeitura && pode("financeiro", "medicoes");
   const hrefLinha = (n: NotaLinha) => (n.status !== STATUS_EM_ABERTO ? hrefNota(n.id) : (abreFatura && acoesDaNota(n).emitir) || undefined);
   // Emitir na linha em aberto: a janela da fatura, sem sair da lista (docs/financeiro/cliques-conta-azul.csv, tarefa 18)
   const [emitindo, setEmitindo] = useState<string | null>(null);
+  const [vendo, setVendo] = useState<string | null>(null);
   const acoesDe = (n: NotaLinha) => (
-    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} consultando={consultando === n.id || descartando === n.id} />
+    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} onVer={() => setVendo(n.medicaoId)} onExcluirPronta={() => excluirPronta(n)} consultando={consultando === n.id || descartando === n.id} />
   );
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
@@ -313,6 +326,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {aEmitir} por emitir.{aEmitir < selecionados.size && " As outras ficam como estão."}</>} />
       </SelecaoMassaProvider>
       <CancelarNfse />
+      {vendo && <EmitirNfseModal key="ver" somenteVer medicaoId={vendo} origem="MEDICAO" onFechar={() => setVendo(null)} onEmitido={() => setVendo(null)} onEmitir={() => { setEmitindo(vendo); setVendo(null); }} />}
       {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}
     </div>
   );
@@ -334,6 +348,7 @@ function Situacao({ n }: { n: NotaLinha }) {
         <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
       {rotuloDoPedido(n.status, n.cancelamentoStatus) && <p className="text-xs text-atencao-texto" data-pedido-cancelamento={n.cancelamentoStatus}>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</p>}
+      {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.vendaMantida} data-venda-mantida><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.vendaMantida}</p>}
     </div>
   );
 }
@@ -385,7 +400,7 @@ function Origem({ n }: { n: NotaLinha }) {
 }
 
 /* ───────── Ações por nota: o botão "Ações ▾" na tabela, com os itens do Conta Azul (⋮ nos cartões do celular) ───────── */
-function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consultando }: { n: NotaLinha; onEmitir: () => void; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; consultando: boolean }) {
+function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, onVer, onExcluirPronta, consultando }: { n: NotaLinha; onEmitir: () => void; onVer: () => void; onExcluirPronta: () => void; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; consultando: boolean }) {
   const { somenteLeitura, pode } = usePermissoes();
   const modulos = useModulos();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
@@ -398,6 +413,7 @@ function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consult
       <MenuAcoes ocupado={consultando}>
         {(fechar) => (
           <>
+            {a.visualizarAberta && <ItemMenu icone={Eye} onClick={() => { fechar(); onVer(); }} id="visualizar">Visualizar NFS-e</ItemMenu>}
             {aberta ? a.emitir && <ItemMenu icone={Send} onClick={() => { fechar(); onEmitir(); }} id="emitir">Emitir NFS-e</ItemMenu>
               : <ItemMenu icone={Eye} href={hrefNota(n.id)} id="detalhes">Visualizar NFS-e</ItemMenu>}
             {a.contrato && pode("contratos", "visualizar") && modulos.tem("contratos") && <ItemMenu icone={FileSignature} href={a.contrato} id="contrato">Visualizar contrato</ItemMenu>}
@@ -407,10 +423,11 @@ function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consult
             {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar situação</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
-            {(a.cancelar || a.excluir || a.descartarRascunho) && <SeparadorMenu />}
+            {(a.cancelar || a.excluir || a.descartarRascunho || a.excluirAberta) && <SeparadorMenu />}
             {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!pode("financeiro", "cancelarNfse")} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
             {a.descartarRascunho && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDescartar(); }} perigo id="descartar-rascunho">{MSG_DESCARTAR_RASCUNHO.item}</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
+            {a.excluirAberta && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluirPronta(); }} perigo id="excluir-pronta">{MSG_EXCLUIR_PRONTA.item}</ItemMenu>}
           </>
         )}
       </MenuAcoes>

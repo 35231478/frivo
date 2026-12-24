@@ -252,6 +252,7 @@ export interface PmocDoInicio {
  *  - sem plano vigente: o plano a iniciar ou com a vigência encerrada;
  *  - D4: todos os planos parados pelo contrato (suspenso pausa, cancelado/encerrado encerra): diz isso antes das
  *    preventivas, que pararam junto com o contrato;
+ *  - laudo da qualidade do ar vencido: diz isso no lugar de "Em dia" (a fiscalização cobra o laudo com o plano);
  *  - em dia: a validade do plano e a próxima preventiva.
  * Sem plano e sem equipamento no PMOC: null (o bloco não aparece).
  * `equipamentos` null = a pessoa não vê equipamentos: a linha fala só do plano.
@@ -259,6 +260,8 @@ export interface PmocDoInicio {
 export function pmocNumaLinha(p: {
   planos: readonly { situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO" | "PAUSADO" | "CONTRATO_ENCERRADO"; dataInicio: string; dataExpiracao: string }[];
   equipamentos: readonly { pmoc: { estado: EstadoConformidade; proxima: string | null } | null }[] | null;
+  /** Os laudos da qualidade do ar vencidos nesses locais: com um deles, o PMOC não está "Em dia" */
+  laudosVencidos?: number;
 }): PmocDoInicio | null {
   const noPmoc = (p.equipamentos ?? []).flatMap((e) => (e.pmoc ? [e.pmoc] : []));
   if (!p.planos.length && !noPmoc.length) return null;
@@ -291,13 +294,31 @@ export function pmocNumaLinha(p: {
   const validade = vigentes.map((x) => x.dataExpiracao).sort()[0];
   if (validade) apoio.push(`Plano válido até ${diaCompleto(validade)}`);
   if (proxima) apoio.push(`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`);
+  if (p.laudosVencidos) {
+    return { tom: "a-fazer", principal: p.laudosVencidos === 1 ? "Laudo do ar vencido" : `${p.laudosVencidos} laudos do ar vencidos`, apoio, destino: "documentos" };
+  }
   // Sem os equipamentos não dá para dizer que as preventivas estão em dia: fala só do plano
   return { tom: "concluida", principal: p.equipamentos ? "Em dia" : "Plano vigente", apoio, destino: p.equipamentos ? "equipamentos" : "documentos" };
 }
 
 /* ───────── "Precisa de você" ───────── */
 
-export type TipoAguardando = "orcamento" | "fatura-aprovar" | "faturas" | "confirmar" | "pedido" | "contrato";
+/** O laudo da qualidade do ar em vigor de um local, quando venceu ou está perto de vencer */
+export interface LaudoAVencer { unidadeId: string; local: string; validade: string; vencido: boolean; dias: number }
+
+/** De cada local com laudo, o atual: só os vencidos e os que vencem dentro do aviso da empresa (o vencido primeiro) */
+export function laudosAVencer(locais: readonly { unidadeId: string; unidadeNome: string; laudos: readonly { atual: boolean; situacao: string; validade: string; dias: number }[] }[]): LaudoAVencer[] {
+  const porLocal = new Map<string, LaudoAVencer>();
+  for (const l of locais) {
+    const atual = l.laudos.find((x) => x.atual);
+    // O local com mais de um plano traz os mesmos laudos em cada um: conta uma vez
+    if (!atual || (atual.situacao !== "VENCIDO" && atual.situacao !== "VENCENDO")) continue;
+    porLocal.set(l.unidadeId, { unidadeId: l.unidadeId, local: l.unidadeNome, validade: atual.validade, vencido: atual.situacao === "VENCIDO", dias: atual.dias });
+  }
+  return [...porLocal.values()].sort((a, b) => a.validade.localeCompare(b.validade) || a.local.localeCompare(b.local, "pt-BR", { numeric: true }));
+}
+
+export type TipoAguardando = "laudo" | "orcamento" | "fatura-aprovar" | "faturas" | "confirmar" | "pedido" | "contrato";
 
 export interface ItemAguardando {
   chave: string;
@@ -317,6 +338,8 @@ export interface ItemAguardando {
 
 export interface DadosAguardando {
   verValores: boolean;
+  /** Os laudos da qualidade do ar vencidos ou perto de vencer (`laudosAVencer`) */
+  laudos?: readonly LaudoAVencer[];
   /** O valor do orçamento: o Usuário de local que aprova o orçamento do local vê o valor dele (vazio = `verValores`) */
   verValoresOrcamentos?: boolean;
   orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string }[];
@@ -335,12 +358,26 @@ const dia = (chave: string | null) => (chave ? chave.slice(0, 10).split("-").rev
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
- * Os itens, na ordem pedida: orçamento para aprovar, fatura (para aprovar e em aberto), serviço concluído para
+ * Os itens, na ordem pedida: laudo do ar vencido ou a vencer (tem prazo legal), orçamento para aprovar, fatura (para aprovar e em aberto), serviço concluído para
  * confirmar, pedido de compra e, por último, o contrato perto do fim. Rótulo e número, sem frase.
  */
 export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   const valor = (v: number) => (d.verValores ? reais(v) : null);
   const itens: ItemAguardando[] = [];
+  // Um item para os vencidos e um para os que estão perto: a rede com 12 locais não vira 12 linhas
+  for (const vencido of [true, false]) {
+    const ls = (d.laudos ?? []).filter((l) => l.vencido === vencido);
+    if (!ls.length) continue;
+    const um = ls.length === 1 ? ls[0] : null;
+    const prazo = ls[0].dias <= 0 ? "Vence hoje" : ls[0].dias === 1 ? "Vence em 1 dia" : `Vence em ${ls[0].dias} dias`;
+    itens.push({
+      chave: vencido ? "laudo:vencido" : "laudo:a-vencer", tipo: "laudo",
+      principal: um ? "Laudo da qualidade do ar" : `${ls.length} laudos da qualidade do ar`,
+      apoio: um ? [um.local, `${vencido ? "Venceu em" : "Validade"} ${dia(um.validade)}`] : [`${ls.length} locais`],
+      valor: null, estado: vencido ? { tom: "atrasada", rotulo: um ? "Vencido" : "Vencidos" } : { tom: "a-fazer", rotulo: prazo },
+      href: um ? `/portal/documentos?local=${um.unidadeId}` : "/portal/documentos", externo: false, acao: "Ver",
+    });
+  }
   for (const o of d.orcamentos) {
     itens.push({
       chave: `orc:${o.id}`, tipo: "orcamento", principal: tituloDoOrcamentoParaOCliente(o),

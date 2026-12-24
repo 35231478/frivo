@@ -81,7 +81,7 @@ const DESTINO = { contato: "Maria Lima", whatsapp: "(11) 97777-1234", email: "ma
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
   const [{ PmocEditor }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-editor"), import("@/components/providers/permissoes-provider")]);
-  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), destino: DESTINO, ...props }), createElement(Avisos)) }));
+  await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), abaInicial: "identificacao", destino: DESTINO, ...props }), createElement(Avisos)) }));
 }
 const SO_VER = montarPermissoes({ pmoc: ["visualizar"] });
 /** PMOC B-1: o menu "Mais" do cabeçalho (abre em portal, no <body>) e um item dele */

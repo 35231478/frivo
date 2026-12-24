@@ -128,7 +128,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para Rascunho e podem ser editados. Os que não estão cancelados ficam como estão." },
       excluir: {
         rotulo: "Excluir", feito: "excluídos", permissao: [["orcamentos", "excluir"]], perigo: true, irreversivel: true, resultado: ["excluído", "excluídos"],
-        impacto: "Só sai o rascunho que nunca foi enviado. Os demais aparecem no resultado com o motivo: para eles, use Cancelar.",
+        impacto: "Os orçamentos saem de vez, com o link enviado ao cliente. O aprovado e o que tem OS, cobrança ou pedido ficam, com o motivo no resultado.",
       },
     },
   },

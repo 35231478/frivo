@@ -15,6 +15,7 @@ import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { fimDoPeriodo, inicioDoPeriodo } from "@/lib/veiculos/frequencia-checklist";
+import { fotoDoApp } from "@/lib/veiculos/checklist-foto";
 import { itemGeraAlerta, statusPelosAlertas, type ItemDoModelo } from "@/lib/veiculos/checklist";
 import {
   colaboradorObrigado, correcaoNoPrazo, decidirGravacao, desdeAoSalvar, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO,
@@ -111,6 +112,15 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
   };
 }
 
+/** As fotos do envio conferidas pelo conteúdo: a que não abre como imagem sai, o resto do checklist entra */
+function comFotosConferidas(envio: EnvioDiario): EnvioDiario {
+  if (envio.situacao !== "FEITO") return envio;
+  return {
+    ...envio, itens: envio.itens.map((i) => ({ ...i, foto: fotoDoApp(i.foto) })),
+    ...(envio.hodometro && { hodometro: { ...envio.hodometro, foto: fotoDoApp(envio.hodometro.foto) } }),
+  };
+}
+
 /** Erro de validação do envio: o aparelho descarta (não adianta reenviar) e avisa o técnico */
 export class ErroEnvioDiario extends Error {}
 
@@ -121,7 +131,8 @@ export class ErroEnvioDiario extends Error {}
 export async function registrarEnvioDiario(
   p: { empresaId: string; usuarioId: string; tecnicoId: string; envio: EnvioDiario; agora?: Date },
 ): Promise<RespostaEnvioDiario> {
-  const { empresaId, usuarioId, tecnicoId, envio } = p;
+  const { empresaId, usuarioId, tecnicoId } = p;
+  const envio = comFotosConferidas(p.envio);
   if (!(await temModulo(empresaId, "veiculos"))) return { ok: true, acao: "ignorado", registro: null };
   const recebidoEm = p.agora ?? new Date();
   if (!diaAceito(envio.dia, hojeBR(recebidoEm))) throw new ErroEnvioDiario("Dia do checklist inválido. Confira o campo.");
