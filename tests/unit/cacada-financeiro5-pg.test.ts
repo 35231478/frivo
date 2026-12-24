@@ -144,6 +144,11 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
     const depois = await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } });
     expect([Number(depois.valorTotal), Number(depois.saldoRestante)]).toEqual([800, 800]);
     expect((await lerRateioPagar(prisma, conta.id)).map((l) => [l.categoriaId, l.valor])).toEqual([["catA", 560], ["catB", 240]]);
+    // 28ª volta: com a conta cancelada não há o que abater, e a mercadoria volta do mesmo jeito (era recusado para sempre)
+    await prisma.contaPagar.update({ where: { id: conta.id }, data: { status: "CANCELADO", motivoCancelamento: "Lançada por engano" } });
+    const semConta = await devolverAoFornecedor({ empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, recebimentoId: rec.recebimentoId, corpo: { itens: [{ itemId: item.id, quantidade: 3 }], motivo: "Veio com defeito" } });
+    expect(semConta).toMatchObject({ valorDevolvido: 300, abatimentos: [] });
+    expect(Number((await prisma.pedidoCompraRecebimentoItem.findUniqueOrThrow({ where: { id: item.id } })).quantidadeDevolvida)).toBe(5);
   });
 
   describe("F5-3: a conta da renegociação leva a divisão por categoria e centro das originais", () => {

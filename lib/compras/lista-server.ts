@@ -3,6 +3,7 @@
  * com a faixa por tipo de movimento, o período pela data da compra e a busca pelo valor e pelo número da nota.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma, type StatusPedidoCompra } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
@@ -100,7 +101,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const valor = valorDigitado(sp.q);
   const [peloValor, todas] = await Promise.all([valor == null ? [] : idsPeloValor(empresaId, valor), listarRecorrencias(empresaId)]);
   // A faixa mostra a cancelada: o "só com cancelados" da busca antiga não esconde nada aqui
-  const base = wherePedidosCompra(empresaId, { ...sp, cancelados: "1" }, { ids: peloValor }) as Prisma.PedidoCompraInternoWhereInput;
+  const base = await ignorarAcento("PedidoCompraInterno", empresaId, wherePedidosCompra(empresaId, { ...sp, cancelados: "1" }, { ids: peloValor }) as Prisma.PedidoCompraInternoWhereInput);
   const doPeriodo = whereDoPeriodo(periodo);
   const filtro: Prisma.PedidoCompraInternoWhereInput = { AND: [base, ...(doPeriodo ? [doPeriodo] : [])] };
   const regras = regrasDaLista(todas, sp, periodo);

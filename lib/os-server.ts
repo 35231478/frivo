@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { osJaFaturada } from "@/lib/faturamento-os";
+import { materialJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 
 /** A OS existe e é da empresa? (toda rota de /api/ordens/[id]/** deve checar antes de agir) */
@@ -18,6 +18,9 @@ export async function motivoBloqueioInativacao(osId: string): Promise<string | n
   const m = await osJaFaturada(osId);
   if (m?.avulsa) return `Esta OS já está na ${rotuloMedicao(m).replace(/^F/, "f")}. Cancele a fatura no Financeiro antes de inativar a OS.`;
   if (m) return `Esta OS já está na medição ${m.numero} (financeiro). Cancele ou remova a OS da medição antes de inativá-la.`;
+  // O material de campo do contrato, cobrado à parte ou junto na fatura do mês
+  const material = await materialJaFaturado(osId);
+  if (material) return `O material desta OS já está na ${rotuloMedicao(material).replace(/^F/, "f")}. Cancele a cobrança no Financeiro antes de inativar a OS.`;
   return null;
 }
 

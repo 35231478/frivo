@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
@@ -33,15 +34,15 @@ export async function listarManuais(empresaId: string, sp: ParamsUrl, { comCusto
 
   const [movs, entreLocais, comVeiculo] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
-      where: { ...comum, ...MANUAL_NO_RAZAO, ...(data && { data }), ...(localId && { localId: noPrincipal ? null : localId }), ...(texto && { OR: texto }) },
+      where: { ...comum, ...MANUAL_NO_RAZAO, ...(data && { data }), ...(localId && { localId: noPrincipal ? null : localId }), ...(texto && { OR: await ignorarAcento("MovimentacaoEstoque", empresaId, texto) }) },
       select: { id: true, data: true, criadoEm: true, tipo: true, quantidade: true },
     }),
     prisma.estoqueTransferenciaLocal.findMany({
-      where: { ...comum, ...(data && { data }), AND: [...(localId ? [{ OR: [{ deLocalId: localId }, { paraLocalId: localId }] }] : []), ...(texto ? [{ OR: texto }] : [])] },
+      where: { ...comum, ...(data && { data }), AND: [...(localId ? [{ OR: [{ deLocalId: localId }, { paraLocalId: localId }] }] : []), ...(texto ? [{ OR: await ignorarAcento("EstoqueTransferenciaLocal", empresaId, texto) }] : [])] },
       select: { id: true, data: true, criadoEm: true },
     }),
     prisma.estoqueTransferencia.findMany({
-      where: { ...comum, origem: ORIGEM_MANUAL, ...(data && { criadoEm: data }), AND: [...(localId ? [noPrincipal ? { localId: null } : { OR: [{ localId }, { veiculoId: localId }] }] : []), ...(texto ? [{ OR: texto }] : [])] },
+      where: { ...comum, origem: ORIGEM_MANUAL, ...(data && { criadoEm: data }), AND: [...(localId ? [noPrincipal ? { localId: null } : { OR: [{ localId }, { veiculoId: localId }] }] : []), ...(texto ? [{ OR: await ignorarAcento("EstoqueTransferencia", empresaId, texto) }] : [])] },
       select: { id: true, criadoEm: true },
     }),
   ]);

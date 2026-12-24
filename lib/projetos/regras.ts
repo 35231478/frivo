@@ -56,6 +56,10 @@ export const labelSituacao = (s: string) => (ehSituacao(s) ? LABEL_SITUACAO[s] :
 /** A obra está andando (conta prazo e atraso): aprovada, em execução ou pausada */
 export const SITUACOES_EM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO", "PAUSADO"];
 /** Situações em que a obra terminou (não atrasa mais) */
+/** Cancelar ou inativar a obra não mexe nas contas dela: quem confirma sabe antes */
+export const avisoContasDaObra = (n: number) => n === 1
+  ? "1 conta a receber em aberto continua no Financeiro. Cancele a conta lá se não vai cobrar."
+  : `${n} contas a receber em aberto continuam no Financeiro. Cancele as contas lá se não vai cobrar.`;
 export const SITUACOES_FINAIS: readonly Situacao[] = ["ENTREGUE", "ENCERRADO", "CANCELADO"];
 /** Mudar para estas pede o motivo (fica na obra e na trilha) */
 export const SITUACOES_COM_MOTIVO: readonly Situacao[] = ["PAUSADO", "CANCELADO"];

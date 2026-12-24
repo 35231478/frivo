@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
+import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 
 export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado.";
 export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera contrato.";
@@ -27,7 +28,7 @@ export interface ContratoDoOrcamento {
   descricaoServicos: string;
   valorMensal: number | null;
   vendedorId: string | null;
-  /** O orçamento já foi faturado (direto, na aprovação ou pela OS): o valor dele não vira mensalidade */
+  /** O orçamento já foi faturado (direto, na aprovação ou pela OS) ou é cobrado pela obra dele: o valor dele não vira mensalidade */
   jaFaturado: boolean;
 }
 
@@ -53,7 +54,7 @@ export async function orcamentoParaContrato(empresaId: string, orcamentoId: stri
   if (clienteId !== undefined && clienteId !== orc.clienteId) throw new ErroOrcamentoDoContrato("clienteId", MSG_ORCAMENTO_OUTRO_CLIENTE);
   // Orçamento de ponta a ponta (22/12): o orçamento já faturado (a instalação, cobrada uma vez) não preenche a
   // mensalidade: o valor mensal vem vazio e a pessoa informa o do contrato (senão o contrato cobraria a venda de novo)
-  const jaFaturado = !!(await orcamentoJaFaturado(orc.id));
+  const jaFaturado = !!(await orcamentoJaFaturado(orc.id)) || (await obrasQueCobram(empresaId, [orc.id])).has(orc.id);
   return {
     jaFaturado,
     orcamentoId: orc.id,

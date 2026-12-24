@@ -10,6 +10,7 @@
  * Contar é gravação por item, idempotente e tolerante à fila do celular: o mesmo item reenviado não duplica, e o que
  * chega atrasado (contado ANTES do que já está gravado) não sobrescreve o mais novo.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
@@ -185,11 +186,11 @@ async function contagemDaEmpresa(db: Tx | typeof prisma, empresaId: string, id: 
 export async function produtosParaInventario(ator: AtorContagem, f: { q?: string | null; categoriaId?: string | null; pagina?: number; todos?: boolean }) {
   if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para criar inventário.", 403);
   const t = (f.q ?? "").trim().slice(0, 100), cod = /^\d{1,9}$/.test(t) ? Number(t) : null;
-  const where: Prisma.ProdutoWhereInput = {
+  const where = await ignorarAcento<Prisma.ProdutoWhereInput>("Produto", ator.empresaId, {
     empresaId: ator.empresaId, ativo: true, controlaEstoque: true,
     ...(f.categoriaId && { categoriaProdutoId: f.categoriaId === "sem" ? null : f.categoriaId }),
     ...(t && { OR: [{ nome: { contains: t, mode: "insensitive" } }, { sku: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])] }),
-  };
+  });
   const total = await prisma.produto.count({ where });
   const pagina = Math.min(Math.max(1, f.pagina ?? 1), Math.max(1, Math.ceil(total / POR_PAGINA_PRODUTOS)));
   const itens = await prisma.produto.findMany({
@@ -253,12 +254,12 @@ export async function buscarParaIncluir(ator: AtorContagem, id: string, q: strin
   if (!t) return [];
   const cod = /^\d{1,9}$/.test(t) ? Number(t) : null;
   const ps = await prisma.produto.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.ProdutoWhereInput>("Produto", ator.empresaId, {
       // Anotações 01/12 (F): produto que não controla estoque não entra na contagem (nem incluído por quem conta)
       empresaId: ator.empresaId, ativo: true, controlaEstoque: true,
       OR: [{ nome: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])],
       NOT: { contagemItens: { some: { contagemId: id } } },
-    },
+    }),
     orderBy: { nome: "asc" }, take: 20, select: { id: true, nome: true, codigo: true, gtin: true, unidade: true },
   });
   return ps;

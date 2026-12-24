@@ -12,6 +12,7 @@
  * Quem vê: o escritório com a permissão "Conversas" (o administrador sempre); as mensagens com OS ainda seguem a
  * permissão de OS e o "Ver só os próprios" (COM-1); a sem OS, só "Conversas". O técnico vê só a conversa dele.
  */
+import { semAcento } from "@/lib/listagem";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -179,7 +180,7 @@ export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: strin
   const estados = new Map(op.semEstados ? [] : (await estadosDosTecnicos(u, pessoas, agora)).map((e) => [e.usuarioId, e]));
   const lista = await Promise.all(pessoas.map(async (p): Promise<PessoaResumo | null> => {
     const onde: Prisma.OsComentarioWhereInput = { AND: [{ empresaId: u.empresaId }, setorId ? setorDe([setorId], [p.usuarioId]) : ondeConversaDoTecnico(p.usuarioId, p.tecnicoId), visivel] };
-    if (q && !p.nome.toLowerCase().includes(q.toLowerCase())) {
+    if (q && !semAcento(p.nome).includes(semAcento(q))) {
       const achou = await prisma.osComentario.findFirst({
         where: { AND: [onde, { ordemServico: { OR: [{ numero: contem }, { cliente: { nome: contem } }, { cliente: { nomeFantasia: contem } }] } }] }, select: { id: true },
       });

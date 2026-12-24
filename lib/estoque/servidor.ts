@@ -6,6 +6,7 @@
  * Fonte da verdade = razão (movimentacoes_estoque, quantidade COM SINAL). `produtos.saldo` é cache:
  * só muda aqui, junto com o lançamento — então saldo = soma do razão, sempre.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
@@ -300,7 +301,7 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
   const abaPadrao: AbaEstoque = situacao ? "todos" : opcoes.abaPadrao ?? "todos";
   const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : abaPadrao;
-  const where = whereEstoque(empresaId, { busca, inativos, uso, categoria });
+  const where = await ignorarAcento("Produto", empresaId, whereEstoque(empresaId, { busca, inativos, uso, categoria }));
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const ordem = lerOrdem(sp, ORDEM_ESTOQUE);
   const orderBy = ordemPrisma(ordem, ORDEM_ESTOQUE, ORDEM_PADRAO_ESTOQUE) as Prisma.ProdutoOrderByWithRelationInput[];
@@ -413,10 +414,10 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   const tipo = TIPOS.includes(um(sp.tipo) as TipoMov) ? (um(sp.tipo) as TipoMov) : "";
   const origem = ORIGENS.includes(um(sp.origem) as OrigemExtrato) ? (um(sp.origem) as OrigemExtrato) : "";
   const busca = um(sp.busca).trim().slice(0, 100);
-  const where: Prisma.MovimentacaoEstoqueWhereInput = {
+  const where = await ignorarAcento<Prisma.MovimentacaoEstoqueWhereInput>("MovimentacaoEstoque", empresaId, {
     empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && condOrigem(origem)),
     ...(busca && { observacao: { contains: busca, mode: "insensitive" } }),
-  };
+  });
   const total = await prisma.movimentacaoEstoque.count({ where });
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, total);

@@ -6,6 +6,7 @@
  * Prova de 22/12 (a "busca de funcionalidades e registros" do Conta Azul): também as telas (lib/busca/telas), as contas
  * a receber e a pagar (pelo número ou pela descrição; a folha fica fora para quem não a vê) e os fornecedores.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { MIN_LETRAS_BUSCA } from "@/lib/listagem";
@@ -35,18 +36,18 @@ async function registrosFinanceiros(u: QuemBuscaNoTopo, termo: string, desligado
   const folha = verPagar && semFolhaPara(u) ? (await condicoesDaFolha(u.empresaId)).semFolha : null;
   const [receber, pagar, fornecedores] = await Promise.all([
     verReceber ? prisma.contaReceber.findMany({
-      where: { empresaId: u.empresaId, excluidaEm: null, OR: [{ numero: contem(termo) }, { descricao: contem(termo) }] },
+      where: await ignorarAcento("ContaReceber", u.empresaId, { empresaId: u.empresaId, excluidaEm: null, OR: [{ numero: contem(termo) }, { descricao: contem(termo) }] }),
       orderBy: [{ dataVencimento: "desc" }], take: LIMITE_POR_GRUPO,
       select: { id: true, numero: true, descricao: true, valor: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     }) : [],
     verPagar ? prisma.contaPagar.findMany({
-      where: { empresaId: u.empresaId, AND: [{ OR: [{ numero: contem(termo) }, { descricao: contem(termo) }, { fornecedor: contem(termo) }] }, ...(folha ? [folha] : [])] },
+      where: await ignorarAcento("ContaPagar", u.empresaId, { empresaId: u.empresaId, AND: [{ OR: [{ numero: contem(termo) }, { descricao: contem(termo) }, { fornecedor: contem(termo) }] }, ...(folha ? [folha] : [])] }),
       orderBy: [{ dataVencimento: "desc" }], take: LIMITE_POR_GRUPO,
       select: { id: true, numero: true, descricao: true, valorTotal: true, dataVencimento: true, fornecedor: true },
     }) : [],
     verPagar ? prisma.fornecedor.findMany({
       // Pelo CNPJ/CPF só quando a busca é um documento (com ou sem pontuação): "CP-77" não acha o CNPJ que tem 77
-      where: { empresaId: u.empresaId, OR: [{ nome: contem(termo) }, ...(/^[\d./-]+$/.test(termo) ? [{ documento: contem(termo.replace(/\D/g, "")) }] : [])] },
+      where: await ignorarAcento("Fornecedor", u.empresaId, { empresaId: u.empresaId, OR: [{ nome: contem(termo) }, ...(/^[\d./-]+$/.test(termo) ? [{ documento: contem(termo.replace(/\D/g, "")) }] : [])] }),
       orderBy: [{ ativo: "desc" }, { nome: "asc" }], take: LIMITE_POR_GRUPO, select: { id: true, nome: true, documento: true, ativo: true },
     }) : [],
   ]);

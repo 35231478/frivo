@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("coluna Parcela e histórico do cliente (banco)", () =>
   it("a lista de contas a receber na ordem da coluna: parcela, ocorrência e contrato pelo número; avulsa no fim", async () => {
     const { filtroListaReceber, consultaNaOrdemReceber } = await import("@/lib/financeiro/lista-receber-server");
     const ordem = async (dir: string) => {
-      const f = filtroListaReceber("e1", { periodo: "todos", ordem: "parcela", dir });
+      const f = await filtroListaReceber("e1", { periodo: "todos", ordem: "parcela", dir });
       return (await consultaNaOrdemReceber(f, { skip: 0, take: 50 })).ids;
     };
     expect(await ordem("asc")).toEqual(["p1", "p2", "r5", "k7", "avulsa"]);

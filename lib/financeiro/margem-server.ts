@@ -107,7 +107,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
   const itens = await emLotesDeIds(medicaoIds, (lote) => db.medicaoItem.findMany({
     where: { medicaoId: { in: lote }, medicao: { empresaId } },
-    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
+    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true, osItem: { select: { ordemServicoId: true } } },
   }));
   // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
   const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
@@ -116,7 +116,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }))).map((o) => [o.orcamentoOrigemId!, o.id]));
   const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
   for (const i of itens) {
-    const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
+    // O material de campo do contrato: a linha da fatura aponta para o item da OS
+    const os = i.ordemServicoId ?? i.osItem?.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
     itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
   }
 

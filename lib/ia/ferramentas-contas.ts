@@ -8,6 +8,7 @@
  * - As recusas são as do financeiro (lib/financeiro/acoes-lote e vizinhos): o que a tela recusa não vira cartão.
  * - Valor só o que a pessoa disse ou o que está gravado na conta; a divisão em parcelas é a do financeiro.
  */
+import { semAcento } from "@/lib/listagem";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -145,7 +146,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
     fornecedor = achados[0] ?? null;
     if (!fornecedor) {
       avisos.push(`"${t(i.fornecedor, 60)}" não está nos fornecedores: a despesa vai sem fornecedor, com o nome na descrição.`);
-      if (descricao && !descricao.toLowerCase().includes(i.fornecedor.toLowerCase())) descricao = `${descricao} (${i.fornecedor})`;
+      if (descricao && !semAcento(descricao).includes(semAcento(i.fornecedor))) descricao = `${descricao} (${i.fornecedor})`;
     }
   }
   // Sem dizer do que é: o nome de quem recebe

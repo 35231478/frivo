@@ -281,6 +281,24 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
     await prisma.perfilAcesso.delete({ where: { id: "pVendas" } });
   });
 
+  it("contador com perfil próprio, com mais acessos do que quem convida: não volta nem recebe convite por esse alguém", async () => {
+    const { MSG_CONTADOR_ALEM_DO_ATOR } = await import("@/lib/contador/acessos-server");
+    // Perfil Contador duplicado e aumentado pelo administrador: além do que a gerência tem
+    await prisma.perfilAcesso.create({ data: { id: "pContMais", empresaId: "e1", nome: "Contador completo", tipo: "CONTADOR", cor: "#8B5CF6", permissoes: PRESETS.ADMINISTRADOR, criadoEm: new Date(Date.now() + 60_000) } });
+    await prisma.usuario.create({ data: { id: "uMais", empresaId: "e1", nome: "Mônica", email: "monica@contabil.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pContMais", ativo: false } });
+    expect(await convidar("Mônica", "monica@contabil.exemplo")).toMatchObject({ status: 403, d: { erro: MSG_CONTADOR_ALEM_DO_ATOR } });
+    expect((await prisma.usuario.findUnique({ where: { id: "uMais" } })).ativo).toBe(false);
+    await prisma.usuario.update({ where: { id: "uMais" }, data: { ativo: true, trocarSenha: true } });
+    expect(await acao("uMais", { acao: "reenviar" })).toMatchObject({ status: 403, d: { erro: MSG_CONTADOR_ALEM_DO_ATOR } });
+    expect(await prisma.conviteAcesso.count({ where: { usuarioId: "uMais" } })).toBe(0);
+    // o administrador tem tudo o que o perfil dá: reenvia
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, { role: "ADMIN" });
+    expect((await acao("uMais", { acao: "reenviar" })).status).toBe(200);
+    await prisma.conviteAcesso.deleteMany({ where: { usuarioId: "uMais" } });
+    await prisma.usuario.delete({ where: { id: "uMais" } });
+    await prisma.perfilAcesso.delete({ where: { id: "pContMais" } });
+  });
+
   it("dois convites do mesmo e-mail ao mesmo tempo: um entra, o outro recebe 'já é contador' (era 500)", async () => {
     await prisma.usuario.update({ where: { id: joaoId }, data: { ativo: false } });
     const [a, b] = await Promise.all([convidar("Caio", "caio@contabil.exemplo"), convidar("Caio", "caio@contabil.exemplo")]);

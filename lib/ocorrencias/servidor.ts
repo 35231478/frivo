@@ -10,6 +10,7 @@
  * Fecha sozinha: a corretiva conclui com o equipamento em Normal = resolvida. Uma visita depois, com o equipamento em
  * Normal = "Resolvida? Confirmar". O impedimento resolve quando a mesma atividade é concluída.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -442,7 +443,7 @@ export interface FiltroPainel { tipos: TipoOcorrencia[]; situacao: "abertas" | "
 export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agora = new Date()) {
   const busca = f.busca?.trim();
   const linhas = await prisma.pmocOcorrencia.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.PmocOcorrenciaWhereInput>("PmocOcorrencia", empresaId, {
       empresaId, ...DO_A34, tipo: { in: f.tipos },
       ...(f.situacao === "abertas" ? { situacao: { not: "RESOLVIDA" }, dispensadaEm: null } : { OR: [{ situacao: "RESOLVIDA" }, { dispensadaEm: { not: null } }] }),
       ...(f.etapa ? { etapa: f.etapa } : {}),
@@ -452,7 +453,7 @@ export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agor
         { cliente: { OR: [{ nome: { contains: busca, mode: "insensitive" as const } }, { nomeFantasia: { contains: busca, mode: "insensitive" as const } }] } },
         { equipamento: { OR: [{ nome: { contains: busca, mode: "insensitive" as const } }, { patrimonio: { contains: busca, mode: "insensitive" as const } }] } },
       ] } : {}),
-    },
+    }),
     orderBy: [{ criadoEm: "asc" }],
     select: {
       id: true, tipo: true, origem: true, gravidade: true, descricao: true, criadoEm: true, etapa: true, etapaEm: true, resolvidaEm: true, dispensaMotivo: true,

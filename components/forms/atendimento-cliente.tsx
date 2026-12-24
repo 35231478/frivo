@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LABELS_STATUS_OS, LABELS_PRIORIDADE, formatarData, cn } from "@/lib/utils";
@@ -36,10 +37,10 @@ const COR_STATUS_OS: Record<string, string> = {
   CANCELADA: "bg-atrasado-claro text-atrasado-texto",
 };
 
-const texto = (os: OsCard) => [
+const texto = (os: OsCard) => semAcento([
   os.numero, os.descricao, os.unidade?.nome, os.responsavel?.nome,
   LABELS_STATUS_OS[os.status] ?? os.status, LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade,
-].filter(Boolean).join(" ").toLowerCase();
+].filter(Boolean).join(" "));
 
 /** Histórico de ordens de serviço do cliente, com link para cada OS. Filtra por período (abertura) e
  *  por busca (número, descrição, unidade, responsável, status). Só busca quando a aba está ativa. */
@@ -89,7 +90,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
     // A abertura da OS é um INSTANTE: vale o período no fuso de Brasília (não a faixa de dia civil, que é em UTC e
     // punha a OS aberta às 22 h do último dia do mês no mês seguinte). Todo o período = sem gte/lt
     const p = periodo as Periodo;
-    const q = busca.trim().toLowerCase();
+    const q = semAcento(busca);
     return (ordens ?? []).filter((os) => {
       if (!instanteNoPeriodo(p, os.criadoEm)) return false;
       if (q && !texto(os).includes(q)) return false;
