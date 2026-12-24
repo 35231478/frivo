@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobrancasDaMedicao, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
+import { URL_NFE_NA_FATURA } from "@/lib/nfe/fatura-da-nfe-server";
 import { MSG_VOLTOU_RASCUNHO, motivoNaoDesfazer, passoADesfazer, type AcaoDesfazer } from "@/lib/faturamento/desfazer-passo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -9,12 +10,13 @@ type Db = Prisma.TransactionClient | typeof prisma;
 /** O que segura o desfazer: a nota do sistema, o boleto do banco e o dinheiro que já entrou */
 async function fatos(db: Db, id: string) {
   const cobrancas = { ...cobrancasDaMedicao(id), excluidaEm: null };
-  const [notas, boletos, recebidas] = await Promise.all([
+  const [notas, notasProduto, boletos, recebidas] = await Promise.all([
     db.notaFiscal.count({ where: { medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } }),
+    db.medicaoNf.count({ where: { medicaoId: id, url: { startsWith: URL_NFE_NA_FATURA } } }),
     db.contaReceber.count({ where: { ...cobrancas, boletoStatus: "EMITIDO" } }),
     db.contaReceber.count({ where: { AND: [cobrancas, { OR: [{ valorRecebido: { gt: 0 } }, { status: { in: ["RECEBIDO", "PERDA", "RENEGOCIADO"] } }] }] } }),
   ]);
-  return { notaDoSistema: notas > 0, boletoDoBanco: boletos > 0, comRecebimento: recebidas > 0 };
+  return { notaDoSistema: notas > 0, nfeDoSistema: notasProduto > 0, boletoDoBanco: boletos > 0, comRecebimento: recebidas > 0 };
 }
 
 /** Para a tela: o passo a desfazer e por que não dá */

@@ -23,11 +23,12 @@ export function passoADesfazer(status: string): AcaoDesfazer | null {
 }
 
 /** Por que não desfaz (null = pode) */
-export function motivoNaoDesfazer(acao: AcaoDesfazer, f: { status: string; notaDoSistema?: boolean; boletoDoBanco?: boolean; comRecebimento?: boolean }): string | null {
+export function motivoNaoDesfazer(acao: AcaoDesfazer, f: { status: string; notaDoSistema?: boolean; nfeDoSistema?: boolean; boletoDoBanco?: boolean; comRecebimento?: boolean }): string | null {
   if (passoADesfazer(f.status) !== acao) return "A fatura mudou. Atualize a tela.";
   if (acao === "VOLTAR_RASCUNHO") return null;
   if (f.boletoDoBanco) return "Há boleto em aberto no banco. Cancele o boleto pela conta a receber.";
   if (f.comRecebimento) return "A cobrança já teve recebimento. Estorne antes.";
   if (acao === "DESFAZER_NF" && f.notaDoSistema) return "A NFS-e foi emitida pelo sistema. Cancele a nota no quadro da NFS-e.";
+  if (acao === "DESFAZER_NF" && f.nfeDoSistema) return "A NF-e foi emitida pelo sistema. Cancele a nota em Notas fiscais › NF-e.";
   return null;
 }
