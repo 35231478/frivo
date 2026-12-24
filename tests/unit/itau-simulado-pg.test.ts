@@ -143,6 +143,40 @@ describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQ
     expect(g).toContain('"temClientSecret":true');
   });
 
+  it("renovar: com o certificado em dia vai pela renovação com o certificado atual; recusada ali, segue pelo pedido novo com o mesmo token", async () => {
+    const api = await import("@/lib/bancos/itau-api");
+    const simulado = await import("@/lib/bancos/itau-simulado");
+    const rotas: string[] = [];
+    let modo: "renova" | "so certificado" | "recusa" = "renova";
+    const original = simulado.respostaItauSimulada;
+    const espia = vi.spyOn(simulado, "respostaItauSimulada").mockImplementation(async (host, caminho, o) => {
+      rotas.push(caminho.split("/").pop()!);
+      if (caminho.endsWith("/renovacao") && modo === "recusa") return { status: 404, json: { mensagem: "não encontrado" } };
+      const r = await original(host, caminho, o);
+      return caminho.endsWith("/renovacao") && modo === "so certificado" ? { ...r, json: { certificado: String(r.json).slice(String(r.json).indexOf("-----")) } } : r;
+    });
+    const { descriptografar } = await import("@/lib/crypto");
+    const gerar = () => chamar("integracoes/bancos/itau/certificado", "POST", {}, { clientId: "Client ID: cid-sim", tokenTemporario: "Bearer TOKEN-TEMPORARIO-\n7-DIAS" });
+    const secret = async () => descriptografar((await integ()).clientSecret);
+    const antes = await secret();
+    expect((await gerar()).status).toBe(200);
+    expect(rotas).toEqual(["renovacao"]);
+    const novo = await secret();
+    expect(novo).not.toBe(antes);
+    modo = "so certificado"; rotas.length = 0;
+    expect((await gerar()).status).toBe(200);
+    expect([rotas, await secret()]).toEqual([["renovacao"], novo]);
+    modo = "recusa"; rotas.length = 0;
+    expect((await gerar()).status).toBe(200);
+    expect(rotas).toEqual(["renovacao", "solicitacao"]);
+    // Outro Client ID não é renovação
+    rotas.length = 0;
+    await api.solicitarCertificadoItau("TOKEN-TEMPORARIO-7-DIAS", "outro", "csr").catch(() => null);
+    expect(rotas).toEqual(["solicitacao"]);
+    expect((await integ()).clientId).toBe("cid-sim");
+    espia.mockRestore();
+  });
+
   it("beneficiário, Pix no boleto com a chave validada e ligar em Produção: o aviso de pagamento é registrado", async () => {
     const put = (b: unknown) => chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, b);
     expect((await put({ pixNoBoleto: true })).json.erro).toBe("Para o Pix no boleto, informe a chave Pix da empresa no Itaú.");
