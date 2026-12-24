@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AR já está tudo na master (#2234, #2235 e #2286, commit `214b0d017`). Na fila, nesta ordem: AS, AT e AU.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AS já está tudo na master (#2234, #2235, #2286 e #2291, commit `b8a19c290`). Na fila, nesta ordem: AT e AU.
 
 ## Situação
 
@@ -11,11 +11,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
-| AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, aberto sobre a master |
-| AT | 29 | `claude/soma-at` | `6779d9531` | sem PR até o AS entrar |
+| AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, já na master |
+| AT | 29 | `claude/pacote-fila-24-12-at`, igual a `claude/soma-at` | `6adc58311` | #2319, aberto sobre a master |
 | AU | 31 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
 
-- **AS, AT e AU:** cada ramo já contém os anteriores.
+- **AU:** o ramo já contém o AT.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -36,7 +36,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **PRs, na ordem:** #2230, #2231, #2232, #2233, #2254, #2236, #2237, #2239, #2240, #2241, #2243, #2244, #2246, #2247, #2248, #2249, #2250, #2251, #2253, #2255, #2256 e #2252.
 - **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os 273 arquivos ligados aos conflitos também passaram. Tipos sem erro, conferidos no AT, que contém o AS.
 - **Correções já juntas:** as três do AR acima, o centavo do imposto no serviço repetido, as engrenagens do DRE e da Relação no celular e o resumo de Integrações bancárias. Testes ligados verdes (87 arquivos na última junção).
-- **Falta:** a CI do #2291 e o fim da conferência das telas. As correções chegam em `claude/soma-as-correcoes`.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2291.
+- **Telas:** as do financeiro foram conferidas em 1440 e 390. As do operacional ainda não tinham retorno quando o pacote entrou.
 - **Passou em outra nuvem:** build de produção, um terço da suíte sem banco (6.815 testes) e o PDF do PMOC de um local e do plano inteiro.
 - **Olhar primeiro:**
   - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
@@ -60,7 +61,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Correções já juntas:** no orçamento, as linhas do Medir ambiente e das sugestões entram no pavimento escolhido em Adicionar em. Testes ligados verdes (25 arquivos).
 - **Contrato de 14 meses:** o teste conhece o aviso de cobrança já emitida do #2281; a suspensão não mudou.
 - **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Sem ver: confirmar o encerramento do contrato até o fim, gerar a fatura depois do cancelamento, a notificação do boleto pago em dobro e a NF-e (a base de teste não tem emissor).
-- **Falta:** abrir o PR, a suíte inteira e o build na CI dele, e as telas do operacional.
+- **Falta:** a CI do #2319 e as telas do operacional.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
   - editor de orçamento: Medir ambiente e as fotos (#2272) junto do desconto por pavimento;
@@ -119,8 +120,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AS:** com a CI do #2291 verde, merge.
-2. **AT:** quando o AS entrar, abrir o PR de `claude/soma-at` sobre a master.
-3. **AU:** quando o AT entrar, abrir o PR de `claude/soma-au` sobre a master.
-4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **AT:** com a CI do #2319 verde, merge.
+2. **AU:** quando o AT entrar, abrir o PR de `claude/soma-au` sobre a master.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
