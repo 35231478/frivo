@@ -75,7 +75,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const [email, setEmail] = useState<NfeLinha | null>(null);
   const [devolver, setDevolver] = useState<NfeLinha | null>(null);
   const [evento, setEvento] = useState<{ tipo: "cancelar" | "corrigir"; nota: NotaNfeTela } | null>(null);
-  const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
   const aoEvento = (n: NotaNfeTela, fechar: boolean) => { if (fechar) setEvento(null); else setEvento((e) => (e ? { ...e, nota: n } : e)); router.refresh(); };
   // Caçada NF-e N-5: a nota em transmissão (ou o cancelamento e a carta pendentes) só se atualizava na tela da origem,
