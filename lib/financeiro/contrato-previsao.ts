@@ -243,10 +243,13 @@ export function vencimentoDaCompetencia(
 /** O que mudou na cobrança do contrato entre duas versões */
 export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaContrato) {
   const dia = (d: Date | null) => (d ? new Date(d).getTime() : null);
+  // Sem ajuste gravado é o mesmo que manter o dia: gravar "Manter" não é mudança
+  const doVencimento = (c: CobrancaContrato) => ({ ...c, ajusteFinsDeSemana: c.ajusteFinsDeSemana ?? "MANTER" });
+  const [a, d] = [doVencimento(antes), doVencimento(depois)];
   return {
     valor: valorMensalDe(antes) !== valorMensalDe(depois),
     vencimento: (["diaFaturamento", "diaFixoMes", "diaVencimento", "tipoVencimento", "diasAposVencimento", "ajusteFinsDeSemana"] as const)
-      .some((k) => (antes[k] ?? null) !== (depois[k] ?? null))
+      .some((k) => (a[k] ?? null) !== (d[k] ?? null))
       || dia(antes.primeiroVencimento ?? null) !== dia(depois.primeiroVencimento ?? null),
     vigencia: dia(antes.dataInicio) !== dia(depois.dataInicio) || dia(antes.dataFim) !== dia(depois.dataFim)
       || passoCobranca(antes) !== passoCobranca(depois),
