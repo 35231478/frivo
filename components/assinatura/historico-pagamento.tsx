@@ -66,7 +66,8 @@ function Acoes({ c, notas, onVer }: { c: CobrancaTela; notas: Notas; onVer: () =
 /** Aba Histórico de pagamento: uma linha por fatura, com Ações (ver, baixar a nota, 2ª via). */
 export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] }) {
   const [vendo, setVendo] = useState<CobrancaTela | null>(null);
-  const temPaga = cobrancas.some((c) => c.situacao === "PAGA");
+  const pagas = cobrancas.filter((c) => c.situacao === "PAGA").length;
+  const temPaga = pagas > 0;
   const [notas, setNotas] = useState<Notas>({ estado: temPaga ? "consultando" : "pronto", ...SEM_NOTAS });
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
       }
     })();
     return () => { vivo = false; };
-  }, [temPaga]);
+  }, [temPaga, pagas]); // pagou mais uma com a tela aberta: as notas são lidas de novo
 
   return (
     <section className="bg-white border border-surface-border rounded-card shadow-card" data-faturas>

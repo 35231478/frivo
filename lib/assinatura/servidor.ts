@@ -28,7 +28,7 @@ import type { TermosDaAssinatura } from "@/lib/assinatura/cupons-servidor";
 import { MSG_FATURA_MINIMA, VALOR_MINIMO_FATURA_CENTAVOS, resumoDoCupom, somarDias, somarMeses, temDescontoNaFatura, valorComDesconto } from "@/lib/assinatura/cupons";
 import {
   BILLING_TYPE, EVENTOS_DE_COBRANCA, EVENTOS_DE_FIM_DA_ASSINATURA, FORMAS_PAGAMENTO, assinaturaEncerradaNoAsaas, MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, emAberto, estadoDoAcesso,
-  formaDoBillingType, lerPlano, planoContratavel, proximaSituacao, reais, rotuloDaFase, situacaoDoAviso,
+  formaDoBillingType, lerPlano, planoContratavel, proximaSituacao, reais, primeiraFaturaEmAberto, rotuloDoEstado, situacaoDoAviso,
   cartaoDaCobranca, type AvisoAsaasLido, type CartaoDaFatura, type CobrancaAsaas, type EstadoDoAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
 
@@ -266,7 +266,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
       bairro: empresa?.bairro ?? "", cidade: empresa?.cidade ?? "", estado: empresa?.estado ?? "",
     },
     estado,
-    rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDaFase(estado.fase),
+    rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDoEstado(estado),
     assinatura: a ? {
       situacao: a.situacao, planoId: a.planoId, planoNome: a.plano?.nome ?? null, valorCentavos: a.valorCentavos,
       formaPagamento: (FORMAS_PAGAMENTO as readonly string[]).includes(a.formaPagamento ?? "") ? (a.formaPagamento as FormaPagamento) : null,
@@ -914,13 +914,13 @@ export async function painelDoDono(agora: Date = new Date()) {
     const estado = estadoDe(a, a?.cobrancas ?? [], agora);
     return {
       empresaId: e.id, nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, ativa: e.ativo, fase: estado.fase,
-      rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDaFase(estado.fase),
+      rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDoEstado(estado),
       cancelada: a?.situacao === "CANCELADA", acessoAte: a?.situacao === "CANCELADA" && a.acessoAte ? chaveDiaCivil(a.acessoAte) : null,
       cancelamento: a?.situacao === "CANCELADA"
         ? { por: a.canceladaPor ?? null, em: a.canceladaEm ? chaveDiaCivil(a.canceladaEm) : null, motivo: a.cancelamentoMotivo ?? null } : null,
       planoNome: a?.plano?.nome ?? null, valorCentavos: a?.valorCentavos ?? null, formaPagamento: a?.formaPagamento ?? null,
       testeAte: a?.testeAte ? chaveDiaCivil(a.testeAte) : null,
-      proximoVencimento: a?.cobrancas[0] ? chaveDiaCivil(a.cobrancas[0].vencimento) : null, diasAtraso: estado.diasAtraso,
+      proximoVencimento: a?.cobrancas[0] ? chaveDiaCivil(a.cobrancas[0].vencimento) : null, diasAtraso: primeiraFaturaEmAberto(estado) ? 0 : estado.diasAtraso,
       planoId: a?.planoId ?? null, assinou: !!a?.asaasAssinaturaId, cupom: a?.cupom?.codigo ?? null, valorCheioCentavos: a?.valorCheioCentavos ?? null,
       diasDeTeste: estado.fase === "TESTE" ? estado.diasDeTeste : null,
       precoGarantidoAte: a?.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
@@ -943,7 +943,7 @@ export async function painelDoDono(agora: Date = new Date()) {
     pagantes: pagantes.length,
     emTeste: linhas.filter((l) => l.fase === "TESTE").length,
     // (a cancelada fica somente leitura, mas não deve nada)
-    emAtraso: linhas.filter((l) => !l.cancelada && (l.fase === "CARENCIA" || l.fase === "LEITURA")).length,
+    emAtraso: linhas.filter((l) => !l.cancelada && ((l.fase === "CARENCIA" && l.diasAtraso > 0) || l.fase === "LEITURA")).length,
     somenteLeitura: linhas.filter((l) => !l.cancelada && l.fase === "LEITURA").length,
     isentas: linhas.filter((l) => l.fase === "ISENTA").length,
     /** Testes que terminam nos próximos 7 dias (hoje incluído). */

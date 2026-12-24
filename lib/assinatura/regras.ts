@@ -87,6 +87,8 @@ export interface EstadoDoAcesso {
   diasDeTeste: number | null;
   /** Dias de carência que restam antes do somente leitura (hoje conta), só na fase CARENCIA. */
   diasAteLeitura: number | null;
+  /** O vencimento da fatura vencida mais antiga; null = assinou depois do teste e a 1ª fatura ainda não venceu. Só na CARENCIA. */
+  faturaVencidaEm?: string | null;
   /** Somente leitura porque o teste acabou sem assinatura (e não por fatura em atraso). */
   testeAcabou?: boolean;
   /** Somente leitura porque a assinatura foi cancelada (e o mês pago acabou). */
@@ -123,6 +125,7 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
   }
   // O teste que acabou sem nenhum pagamento: o atraso conta do dia seguinte ao último dia do teste. Assinar sem pagar não
   // zera o atraso (a 1ª fatura vence no último dia do teste, ou no dia em que assinou, se o teste já tinha acabado)
+  const faturaVencidaEm = [...datas].sort()[0] ?? null;
   if (!a.pagou && a.testeAte && diasTeste !== null && diasTeste < 0) datas.push(chave(a.testeAte));
   datas.sort();
   const pendenteDesde = datas[0] ?? null;
@@ -134,7 +137,7 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
   }
   const diasAtraso = -(diasAteDiaCivil(pendenteDesde, agora) ?? 0);
   if (diasAtraso <= CARENCIA_DIAS) {
-    return { ...base, fase: "CARENCIA", pendenteDesde, diasAtraso, diasAteLeitura: CARENCIA_DIAS - diasAtraso + 1 };
+    return { ...base, fase: "CARENCIA", pendenteDesde, diasAtraso, diasAteLeitura: CARENCIA_DIAS - diasAtraso + 1, faturaVencidaEm };
   }
   return { ...base, fase: "LEITURA", pendenteDesde, diasAtraso };
 }
@@ -355,6 +358,9 @@ export const MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO = "Assinatura cancelada: o s
 export const MENSAGEM_ASSINATURA_CANCELADA = "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nada foi apagado.";
 export const MENSAGEM_TESTE_ACABOU = "O teste grátis acabou: o sistema está somente leitura até assinar. Nada foi apagado.";
 
+/** Assinou depois do teste e a 1ª fatura ainda não venceu: falta pagar, mas nada está em atraso. */
+export const primeiraFaturaEmAberto = (e: Pick<EstadoDoAcesso, "fase" | "faturaVencidaEm">) => e.fase === "CARENCIA" && e.faturaVencidaEm === null;
+
 /** O texto curto da faixa do topo (null = sem faixa). Curto de propósito: a faixa é uma linha. */
 export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string | null {
   if (e.fase === "TESTE" && e.diasDeTeste !== null && e.diasDeTeste <= AVISO_FIM_DO_TESTE_DIAS) {
@@ -363,12 +369,15 @@ export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string
   }
   if (e.fase === "CARENCIA") {
     const dias = e.diasAteLeitura ?? 0;
-    return `Fatura do Frivo em atraso. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
+    return `${primeiraFaturaEmAberto(e) ? "Primeira fatura do Frivo em aberto" : "Fatura do Frivo em atraso"}. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
   }
   if (e.fase === "LEITURA" && e.cancelada) return MENSAGEM_ASSINATURA_CANCELADA;
   if (e.fase === "LEITURA") return e.testeAcabou ? MENSAGEM_TESTE_ACABOU : "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
   return null;
 }
+
+/** A situação em uma etiqueta: a da fase, menos a 1ª fatura que ainda não venceu, que não é atraso. */
+export const rotuloDoEstado = (e: Pick<EstadoDoAcesso, "fase" | "faturaVencidaEm">) => (primeiraFaturaEmAberto(e) ? "Fatura em aberto" : rotuloDaFase(e.fase));
 
 /** O que a tela de assinatura diz da situação (título curto). */
 export function rotuloDaFase(f: FaseAcesso): string {

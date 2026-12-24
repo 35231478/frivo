@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarClock, Check, CreditCard, ExternalLink, FileText, QrCode, ShieldCheck, Ticket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import {
-  CARENCIA_DIAS, FORMAS_PAGAMENTO, msgIaTesteAcabou, msgIaTesteAviso, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais, rotuloDoCartao,
+  CARENCIA_DIAS, FORMAS_PAGAMENTO, msgIaTesteAcabou, msgIaTesteAviso, ROTULO_FORMA, dataBR, emAberto, planoContratavel, primeiraFaturaEmAberto, reais, rotuloDoCartao,
   type FaseAcesso, type FormaPagamento, type PlanoTela,
 } from "@/lib/assinatura/regras";
 import type { TelaAssinatura } from "@/lib/assinatura/servidor";
@@ -45,7 +46,9 @@ function fraseDaSituacao(t: TelaAssinatura): string | null {
       return estado.diasDeTeste === 1 ? `Último dia do teste grátis: ${ate}.` : `Faltam ${estado.diasDeTeste} dias de teste grátis, até ${ate}.`;
     }
     case "EM_DIA": return null;
-    case "CARENCIA": return `Fatura em atraso desde ${dataBR(estado.pendenteDesde)}. Pague para não ficar em somente leitura.`;
+    case "CARENCIA": return primeiraFaturaEmAberto(estado)
+      ? `Primeira fatura em aberto. Somente leitura em ${estado.diasAteLeitura} ${estado.diasAteLeitura === 1 ? "dia" : "dias"} sem o pagamento.`
+      : `Fatura em atraso desde ${dataBR(estado.faturaVencidaEm ?? estado.pendenteDesde)}. Pague para não ficar em somente leitura.`;
     case "LEITURA": return estado.testeAcabou
       ? "O teste grátis acabou: o sistema está somente leitura até assinar. Nenhum dado foi apagado."
       : "O sistema está somente leitura até o pagamento. Nenhum dado foi apagado.";
@@ -165,6 +168,7 @@ function EscolhaDaForma({ nome, forma, onForma }: { nome: string; forma: FormaPa
  * O cartão é digitado na página do Asaas; aqui aparecem só a bandeira e os 4 últimos dígitos.
  */
 export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" }: Props) {
+  const router = useRouter();
   const [aba, setAba] = useState<AbaPlano>(abaInicial);
   const [vendoPlanos, setVendoPlanos] = useState(!!cupomInicial);
   const [alterandoForma, setAlterandoForma] = useState(false);
@@ -216,6 +220,28 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // O pagamento é em outra aba, na página do Asaas: na volta, a tela lê a situação de novo
+  const temFaturaAberta = cobrancas.some((c) => emAberto(c.situacao));
+  useEffect(() => {
+    if (!temFaturaAberta) return;
+    let lendo = false;
+    const aoVoltar = async () => {
+      if (document.visibilityState !== "visible" || lendo) return;
+      lendo = true;
+      try {
+        const r = await fetch("/api/assinatura").catch(() => null);
+        const d = r?.ok ? ((await r.json().catch(() => null)) as TelaAssinatura | null) : null;
+        if (!d || JSON.stringify([d.estado, d.cobrancas]) === JSON.stringify([tela.estado, tela.cobrancas])) return;
+        setTela(d);
+        router.refresh();
+      } finally {
+        lendo = false;
+      }
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => document.removeEventListener("visibilitychange", aoVoltar);
+  }, [temFaturaAberta, tela, router]);
+
   function tirarCupom() {
     setPrevia(null);
     setErroCupom(null);
@@ -247,6 +273,8 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
       setAlterandoForma(false);
       if (corpo.cupom) { setPrevia(null); setCupomAberto(false); setCodigo(""); }
       toast(sucesso);
+      // A faixa do topo e os botões de gravar vêm do layout: sem isto, seguiam dizendo a situação de antes
+      router.refresh();
     } finally {
       setEnviando(false);
     }
@@ -367,7 +395,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
                 )}
                 <UsoDoPlano vagas={tela.vagas} ia={tela.iaNoTeste} />
               </div>
-              {!desligada && (
+              {!desligada && (assinatura!.cancelar || pagarJa || assinatura!.reativar || !vendoPlanos) && (
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-surface-border">
                   {assinatura!.cancelar && (
                     <button type="button" className="mr-auto py-2 text-sm text-ink-muted underline-offset-2 hover:underline hover:text-atrasado-texto" disabled={enviando} onClick={() => setCancelando(true)} data-abrir-cancelar>
