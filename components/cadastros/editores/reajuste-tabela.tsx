@@ -78,7 +78,7 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
   // Mexeu no pedido: a prévia mostrada deixa de valer
   const mudar = (f: () => void) => { f(); setPrevia(null); erros.definirGeral(null); };
 
-  const erroDoValor = () => { const e = erroDoPedido({ tipo, valor: valor.trim() === "" ? "" : numeroDoValor(valor) }); return e ? { valor: e } : {}; };
+  const erroDoValor = (): Record<string, string> => { const e = erroDoPedido({ tipo, valor: valor.trim() === "" ? "" : numeroDoValor(valor) }); return e ? { valor: e } : {}; };
   async function verPrevia() {
     if (!erros.validar(erroDoValor())) return;
     setOcupado(true);

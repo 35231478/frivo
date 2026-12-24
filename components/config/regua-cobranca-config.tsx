@@ -105,12 +105,13 @@ export function ReguaCobrancaConfig() {
     const corpo = { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: waSalvar };
     // Tudo o que falta de uma vez, cada motivo no seu campo
     const doModelo = (id: string | null) => motivoNaoSalvarWhatsapp({ ativo: false, modeloAntesId: id, modeloAtrasoId: null }, situacao.modelos);
-    const campos = {
+    const motivos = {
       dias: motivoNaoSalvarRegua({ dias, maxEnvios: 1 }),
       maxEnvios: motivoNaoSalvarRegua({ dias: [0], maxEnvios: corpo.maxEnvios }),
       modeloAntesId: waPronto ? doModelo(waSalvar.modeloAntesId) ?? (waSalvar.modeloAtrasoId ? null : motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos)) : null,
       modeloAtrasoId: waPronto ? doModelo(waSalvar.modeloAtrasoId) : null,
     };
+    const campos = Object.fromEntries(Object.entries(motivos).filter((x): x is [string, string] => !!x[1]));
     // Sem modelos na tela (WhatsApp desconectado), o motivo não tem campo: vai para a faixa
     if (!erros.validar(campos, waPronto ? null : motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos))) return;
     setSalvando(true);
