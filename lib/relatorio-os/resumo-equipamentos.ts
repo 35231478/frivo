@@ -34,6 +34,7 @@
  * linhas saem e fica "… e mais N." (N equipamentos).
  */
 import { comparaNatural } from "@/lib/utils";
+import { textoFaixa } from "@/lib/checklist/faixas";
 import { PARTICIPIO_PADRAO, PESO_SITUACAO, ROTULO_SITUACAO, comDefeito, situacaoEfetiva, soRepeteSituacao, textoContagem, type Participio, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { BlocoEquipamento, ItemChecklistTipo } from "@/lib/relatorio-os/dados";
 
@@ -125,20 +126,34 @@ function semNomeDoItem(obs: string, item: string): string {
   return (nome ? obs.replace(new RegExp(`^${nome}\\s*[:\\-–—]\\s*`, "i"), "").trim() : obs) || item;
 }
 
+/** "Pressão de sucção: 62 psi (esperado 110–135 psi)": a medição fora da faixa com o valor lido e o que era esperado */
+function medicaoFora(it: Pick<ItemChecklistTipo, "texto" | "medicao">, valores: boolean): string {
+  if (!valores || !it.medicao) return `${it.texto} fora do esperado`;
+  const { valor, unidade, faixa } = it.medicao;
+  const lido = `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${unidade ? ` ${unidade}` : ""}`;
+  const esperado = faixa ? textoFaixa(faixa, unidade) : null;
+  return `${it.texto}: ${lido} (${esperado ? `esperado ${esperado}` : "fora do esperado"})`;
+}
+
 /**
  * O que foi encontrado no equipamento, como o técnico escreveu: a observação de cada item em atenção (sem o nome do
  * item na frente, nem quando o técnico o repetiu); item sem observação, o nome dele; e a observação do técnico sobre o
- * equipamento. Sem repetição.
+ * equipamento. Sem repetição. As medições fora da faixa vêm por último, com o valor e o esperado (24/12: "1 parado:
+ * Secretaria, pressão de sucção fora do esperado" não dizia quanto, e escondia o "compressor não parte").
+ * `valores: false`: só "Pressão de sucção fora do esperado" (o texto curto da mensagem ao cliente).
  */
-export function encontradoNoEquipamento(b: Pick<EquipamentoDoResumo, "checklistTipo" | "observacoes">, situacao: SituacaoEquipamento | null = null): string[] {
+export function encontradoNoEquipamento(b: Pick<EquipamentoDoResumo, "checklistTipo" | "observacoes">, situacao: SituacaoEquipamento | null = null, valores = true): string[] {
   // `situacao` (a efetiva): a observação que só repete a situação ("Em funcionamento" num Normal) não diz nada além da
   // etiqueta e sai
+  const itens = itensEmAtencao(b), foraSemNota = (it: (typeof itens)[number]) => !!it.medicao?.fora && !limpo(it.observacao);
+  const doItem = (it: (typeof itens)[number]) => {
+    const obs = limpo(it.observacao);
+    return foraSemNota(it) ? medicaoFora(it, valores) : obs ? semNomeDoItem(obs, it.texto) : it.texto;
+  };
   const textos = [
-    ...itensEmAtencao(b).map((it) => {
-      const obs = limpo(it.observacao);
-      return obs ? semNomeDoItem(obs, it.texto) : it.medicao?.fora ? `${it.texto} fora do esperado` : it.texto;
-    }),
+    ...itens.filter((it) => !valores || !foraSemNota(it)).map(doItem),
     ...b.observacoes.map((o) => o.trim()).filter((o) => !soRepeteSituacao(o, situacao)),
+    ...(valores ? itens.filter(foraSemNota).map(doItem) : []),
   ].filter(Boolean);
   const vistos = new Set<string>();
   return textos.filter((t) => {
@@ -174,7 +189,7 @@ export function agruparResumo(linhas: LinhaResumo[], pesoDe: (l: LinhaResumo) =>
  */
 export function resumoDosEquipamentos(
   atendidos: readonly EquipamentoDoResumo[],
-  op: { verSituacao?: boolean; participio?: Participio; naoAtendidos?: readonly NaoAtendidoDoResumo[] } = {},
+  op: { verSituacao?: boolean; participio?: Participio; naoAtendidos?: readonly NaoAtendidoDoResumo[]; /** O valor e a faixa das medições fora do esperado (padrão: sim) */ valores?: boolean } = {},
 ): ResumoDosEquipamentos {
   const verSituacao = op.verSituacao ?? true;
   const efetiva = new Map(atendidos.map((b) => [b.id, situacaoDoBloco(b)]));
@@ -185,7 +200,7 @@ export function resumoDosEquipamentos(
       equipamento: identificacaoEquipamento(b),
       qr: b.qr ? textoQr(b.qr) : null,
       situacao: verSituacao ? s : null,
-      encontrado: encontradoNoEquipamento(b, s),
+      encontrado: encontradoNoEquipamento(b, s, op.valores),
       precisa: verSituacao ? limpo(b.necessidade) : null,
       defeito: comDefeito(s),
     };
