@@ -159,14 +159,20 @@ export const ESPERA_EM_ANALISE_MS = 10 * 60_000;
 export const INTERVALO_CONSULTA_CANCELAMENTO_MS = 60_000;
 
 /* ───────── Efeitos ───────── */
-export const EFEITOS_CANCELAMENTO = ["FATURA", "CONTA_RECEBER"] as const;
+export const EFEITOS_CANCELAMENTO = ["FATURA", "CONTA_RECEBER", "VENDA"] as const;
 export type EfeitoCancelamento = (typeof EFEITOS_CANCELAMENTO)[number];
-export const lerEfeitos = (v: unknown): EfeitoCancelamento[] =>
-  Array.isArray(v) ? [...new Set(v.filter((x): x is EfeitoCancelamento => (EFEITOS_CANCELAMENTO as readonly unknown[]).includes(x)))] : [];
+/** Cancelar a venda já leva a fatura e a conta a receber: os outros dois não se somam a ela */
+export const lerEfeitos = (v: unknown): EfeitoCancelamento[] => {
+  if (!Array.isArray(v)) return [];
+  const e = [...new Set(v.filter((x): x is EfeitoCancelamento => (EFEITOS_CANCELAMENTO as readonly unknown[]).includes(x)))];
+  return e.includes("VENDA") ? ["VENDA"] : e;
+};
 
 export interface ContextoEfeitos {
   medicao: { numero: string; rotulo: string } | null;
   contaReceber: { numero: string; status: string; valorRecebido: number; boletoStatus: string | null } | null;
+  /** A venda (ou o orçamento) desta fatura, e por que ela não se cancela junto; sem venda, a opção não aparece */
+  venda?: { codigo: string; bloqueio: string | null } | null;
 }
 export interface OpcaoEfeito { id: EfeitoCancelamento; rotulo: string; texto: string; disponivel: boolean; motivo: string | null }
 
@@ -195,6 +201,12 @@ export function opcoesDeEfeito(ctx: ContextoEfeitos): OpcaoEfeito[] {
       texto: "Para quando o serviço não será cobrado.",
       disponivel: !bloqueioConta, motivo: bloqueioConta,
     },
+    // Como no Conta Azul: só a nota, ou a nota e a venda
+    ...(ctx.venda ? [{
+      id: "VENDA" as const, rotulo: `Cancelar também a venda ${ctx.venda.codigo}`,
+      texto: "A venda, a fatura e a conta a receber são canceladas, e o estoque volta.",
+      disponivel: !ctx.venda.bloqueio, motivo: ctx.venda.bloqueio,
+    }] : []),
   ];
 }
 

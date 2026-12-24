@@ -404,12 +404,12 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
   const ABERTA = linha({ id: "fatura:m2", status: "EM_ABERTO", medicaoId: "m2", medicaoNumero: "MED-2026-0010", contratoId: "ct9", valorServicos: 1200, ambiente: "" });
   const RASCUNHO = linha({ id: "fatura:m3", status: "EM_ABERTO", statusLabel: "Rascunho", medicaoId: "m3", medicaoNumero: "MED-2026-0011", ambiente: "", temRascunho: true });
 
-  it("Ações: emitir pela fatura, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
+  it("Ações: emitir pela fatura, ver a fatura e o contrato; sem PDF nem XML, e Excluir apagado com o porquê", async () => {
     await tela(DADOS({ notas: [ABERTA] }), true);
     expect(txt($("[data-situacao]", linhaTabela("fatura:m2")))).toBe("Em aberto");
     expect(txt($("[data-negociacao]", linhaTabela("fatura:m2")))).toBe("Contrato");
     const m = await abrirMenu("fatura:m2");
-    expect(itens(m)).toEqual([["emitir", false], ["contrato", false], ["origem", false]]);
+    expect(itens(m)).toEqual([["emitir", false], ["visualizar", false], ["contrato", false], ["excluir", true]]);
     // A emissão da fatura abre na própria lista (cliques, tarefa 18)
     await clicar($('[data-item="emitir"]', m));
     expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");

@@ -128,7 +128,7 @@ describe("ações por nota", () => {
 
   it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar (abre a janela de cancelamento); sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false, emitir: null, descartarRascunho: false,
+      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, excluirBloqueado: null,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
@@ -147,13 +147,14 @@ describe("ações por nota", () => {
   });
 
   it("cancelada: o PDF e o XML continuam para baixar; de resto, só ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, excluirBloqueado: null });
   });
 
   it("em aberto: emitir pela fatura; com rascunho, descartar; a seleção emite as em aberto e as com falha, uma vez por fatura", () => {
     const aberta = { ...base, status: "EM_ABERTO", temPdf: false, temXml: false };
     expect(acoesDaNota(aberta)).toMatchObject({ emitir: "/financeiro/faturas/m1?nfse=emitir#nfse", descartarRascunho: false, excluir: false, reemitir: null, pdf: false });
-    expect(acoesDaNota({ ...aberta, temRascunho: true }).descartarRascunho).toBe(true);
+    expect(acoesDaNota({ ...aberta, temRascunho: true })).toMatchObject({ descartarRascunho: true, excluirBloqueado: null });
+    expect(acoesDaNota(aberta).excluirBloqueado).toMatch(/fatura à espera da nota/);
     expect(faturasParaEmitir([
       { status: "EM_ABERTO", medicaoId: "m1" }, { status: "REJEITADO", medicaoId: "m1" }, { status: "INTERROMPIDO", medicaoId: "m2" },
       { status: "CONCLUIDO", medicaoId: "m3" }, { status: "CANCELADO", medicaoId: "m4" }, { status: "REJEITADO", medicaoId: null },

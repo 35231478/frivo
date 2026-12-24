@@ -204,6 +204,8 @@ export interface Acoes {
   emitir: string | null;
   /** Em aberto com rascunho salvo: "Descartar rascunho" */
   descartarRascunho: boolean;
+  /** Em aberto sem rascunho: o Excluir aparece apagado, com o porquê (a linha é a fatura à espera da nota) */
+  excluirBloqueado: string | null;
 }
 
 export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
@@ -237,6 +239,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     excluir: falhou,
     emitir: aberta && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     descartarRascunho: aberta && !!n.temRascunho,
+    excluirBloqueado: aberta && !n.temRascunho ? "A linha é uma fatura à espera da nota. Para tirar daqui, cancele a fatura." : null,
   };
 }
 
@@ -245,7 +248,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
  * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false };
+  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, excluirBloqueado: null };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */

@@ -22,6 +22,11 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cidadeDoEmissor } from "@/lib/nfse/cidade-server";
+import type { ContextoItem } from "@/lib/acoes-massa/regras";
+import { cancelarFatura } from "@/lib/faturamento/cancelar-fatura-server";
+import { orcamentoJaFaturado } from "@/lib/faturamento-os";
+import { cobrancasQueTravamMedicao } from "@/lib/financeiro/parcelas-server";
+import { impactoOrcamento } from "@/lib/inativacao-server";
 import { lerConsulta } from "@/lib/nfse/nota";
 import { cancelarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, ErroPlugNotas, mensagemLimpa, situacaoCancelamentoNfse, type SituacaoCancelamentoNfse } from "@/lib/nfse/plugnotas";
 import type { Ambiente } from "@/lib/nfse/regras";
@@ -35,7 +40,7 @@ export class ErroCancelamento extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-interface Ator { id: string | null; empresaId: string }
+interface Ator { id: string | null; empresaId: string; /** Orçamentos › Excluir: pode cancelar a venda junto */ cancelaVenda?: boolean }
 
 const producaoLiberada = () => process.env.NFSE_EMISSAO_PRODUCAO === "liberada";
 /** Nota de Produção com a Produção fechada: nenhuma chamada sai daqui, nem de leitura */
@@ -105,8 +110,25 @@ async function regrasDaNota(n: NotaCarregada) {
   return { regra, cidade, padraoNacional };
 }
 
-function contextoDosEfeitos(n: NotaCarregada) {
+/** A venda da fatura e o que impede cancelar junto. Fatura de mais de uma venda (ou sem venda): null */
+async function vendaDaNota(n: NotaCarregada) {
+  if (!n.medicaoId) return null;
+  const itens = await prisma.medicaoItem.findMany({ where: { medicaoId: n.medicaoId, orcamentoId: { not: null } }, distinct: ["orcamentoId"], select: { orcamento: { select: { id: true, codigo: true, status: true } } } });
+  const o = itens.length === 1 ? itens[0].orcamento : null;
+  if (!o || o.status === "CANCELADO") return null;
+  const travam = await cobrancasQueTravamMedicao(n.medicaoId);
+  const outraNota = await prisma.notaFiscal.count({ where: { medicaoId: n.medicaoId, id: { not: n.id }, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } });
+  const outraFatura = await orcamentoJaFaturado(o.id, prisma, n.medicaoId);
+  const bloqueio = travam.length ? `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes.`
+    : outraNota ? "A fatura tem outra nota: cancele a outra antes."
+    : outraFatura ? "A venda tem outra fatura: cancele a outra antes."
+    : (await impactoOrcamento(o.id, n.empresaId, { semFinanceiro: true }))?.bloqueio ?? null;
+  return { id: o.id, codigo: o.codigo, bloqueio };
+}
+
+async function contextoDosEfeitos(n: NotaCarregada, cancelaVenda: boolean) {
   return {
+    venda: cancelaVenda ? await vendaDaNota(n) : null,
     medicao: n.medicao ? { numero: n.medicao.numero, rotulo: rotuloMedicao(n.medicao) } : null,
     contaReceber: n.contaReceber
       ? { numero: n.contaReceber.numero, status: n.contaReceber.status, valorRecebido: Number(n.contaReceber.valorRecebido), boletoStatus: n.contaReceber.boletoStatus }
@@ -114,7 +136,8 @@ function contextoDosEfeitos(n: NotaCarregada) {
   };
 }
 
-export async function contextoCancelamento(empresaId: string, notaId: string, agora = new Date()) {
+/** `cancelaVenda`: quem pede tem a permissão de cancelar a venda (Orçamentos › Excluir); sem ela, a opção não aparece */
+export async function contextoCancelamento(empresaId: string, notaId: string, agora = new Date(), cancelaVenda = false) {
   const n = await carregarNota(empresaId, notaId);
   const { regra, cidade, padraoNacional } = await regrasDaNota(n);
   const situacao = situacaoDoCancelamento(n, cidade, regra, { padraoNacional, agora });
@@ -128,7 +151,7 @@ export async function contextoCancelamento(empresaId: string, notaId: string, ag
       },
     },
     situacao: { ...situacao, prazoAte: situacao.prazoAte?.toISOString() ?? null },
-    efeitos: opcoesDeEfeito(contextoDosEfeitos(n)),
+    efeitos: opcoesDeEfeito(await contextoDosEfeitos(n, cancelaVenda)),
     motivos: MOTIVOS_CANCELAMENTO,
     producaoFechada: producaoFechada(n),
   };
@@ -136,17 +159,17 @@ export async function contextoCancelamento(empresaId: string, notaId: string, ag
 export type ContextoCancelamento = Awaited<ReturnType<typeof contextoCancelamento>>;
 
 /** Os efeitos pedidos têm de estar disponíveis agora (a conta com boleto ativo, por exemplo, não) */
-function conferirEfeitos(n: NotaCarregada, efeitos: EfeitoCancelamento[]) {
-  const opcoes = opcoesDeEfeito(contextoDosEfeitos(n));
+async function conferirEfeitos(n: NotaCarregada, efeitos: EfeitoCancelamento[], cancelaVenda: boolean) {
+  const opcoes = opcoesDeEfeito(await contextoDosEfeitos(n, cancelaVenda));
   for (const e of efeitos) {
-    const o = opcoes.find((x) => x.id === e)!;
-    if (!o.disponivel) throw new ErroCancelamento(o.motivo ?? "Esta opção não está disponível.", 409);
+    const o = opcoes.find((x) => x.id === e);
+    if (!o?.disponivel) throw new ErroCancelamento(o?.motivo ?? "Esta opção não está disponível.", 409);
   }
 }
 
 function textoEfeitos(efeitos: string[]) {
   if (!efeitos.length) return "";
-  const partes = efeitos.map((e) => (e === "FATURA" ? "tirar o nº da fatura" : "cancelar a conta a receber"));
+  const partes = efeitos.map((e) => (e === "FATURA" ? "tirar o nº da fatura" : e === "VENDA" ? "cancelar a venda, com a fatura e a conta a receber" : "cancelar a conta a receber"));
   return ` Ao cancelar: ${partes.join(" e ")}.`;
 }
 
@@ -164,7 +187,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
   if (producaoFechada(n)) {
     throw new ErroCancelamento("O cancelamento em Produção ainda não está liberado: nesta fase, só notas de Homologação.", 409);
   }
-  conferirEfeitos(n, efeitos);
+  await conferirEfeitos(n, efeitos, !!ator.cancelaVenda);
 
   // Marca o pedido ANTES de enviar, só se ninguém pediu no meio tempo (dois cliques, duas abas)
   const marcado = await prisma.notaFiscal.updateMany({
@@ -274,6 +297,23 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
   const efeitos = lerEfeitos(n.cancelamentoEfeitos);
   const nome = nomeNota(n);
 
+  if (efeitos.includes("VENDA")) {
+    // Tudo é conferido de novo: entre o pedido e a resposta da prefeitura a conta pode ter sido recebida
+    const venda = await vendaDaNota(n);
+    const motivo = !venda ? "Ela mudou desde o pedido." : venda.bloqueio ?? (await cancelarFatura({ empresaId: n.empresaId, id: n.medicaoId!, usuarioId }).catch((e) => {
+      if (e instanceof ErroMesFechado) return { erro: e.message };
+      throw e;
+    }))?.erro ?? null;
+    if (!venda || motivo) {
+      await evento(n.id, usuarioId, null, `A venda${venda ? ` ${venda.codigo}` : ""} não foi cancelada: ${motivo}`);
+      return;
+    }
+    const { cancelarOrcamento } = await import("@/lib/acoes-massa/regras");
+    const r = await cancelarOrcamento(venda.id, { empresaId: n.empresaId, usuarioId } as ContextoItem);
+    await evento(n.id, usuarioId, null, r.ok ? `Venda ${venda.codigo} cancelada, com a fatura e a conta a receber.` : `A fatura foi cancelada, mas a venda ${venda.codigo} não: ${r.motivo}`);
+    return;
+  }
+
   if (efeitos.includes("FATURA") && n.medicaoId) {
     const medicaoId = n.medicaoId;
     const restantes = await prisma.notaFiscal.findMany({
@@ -332,7 +372,7 @@ export async function registrarNaPrefeitura(ator: Ator, notaId: string, corpo: {
   if (pedidoEmAndamento(n.cancelamentoStatus) || n.cancelamentoStatus === "SUBSTITUINDO") {
     throw new ErroCancelamento("Há um pedido em andamento para esta nota. Aguarde a resposta antes de registrar.", 409);
   }
-  conferirEfeitos(n, efeitos);
+  await conferirEfeitos(n, efeitos, !!ator.cancelaVenda);
   const { count } = await prisma.notaFiscal.updateMany({
     where: { id: n.id, empresaId: ator.empresaId, status: "CONCLUIDO", OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: "REJEITADO" }] },
     data: {

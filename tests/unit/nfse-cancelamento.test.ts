@@ -121,9 +121,17 @@ describe("efeitos e rótulos", () => {
     expect(opcoesDeEfeito({ medicao: null, contaReceber: null })[0]).toMatchObject({ disponivel: false, motivo: "A nota não tem fatura." });
   });
 
+  it("cancelar também a venda: só aparece quando a fatura é de uma venda, e apagada com o porquê", () => {
+    const ctx = { medicao: { numero: "0012", rotulo: "Fatura 0012" }, contaReceber: conta };
+    expect(opcoesDeEfeito(ctx).map((x) => x.id)).toEqual(["FATURA", "CONTA_RECEBER"]);
+    expect(opcoesDeEfeito({ ...ctx, venda: { codigo: "ORC-1", bloqueio: null } })[2]).toMatchObject({ id: "VENDA", rotulo: "Cancelar também a venda ORC-1", disponivel: true });
+    expect(opcoesDeEfeito({ ...ctx, venda: { codigo: "ORC-1", bloqueio: "Já recebida." } })[2]).toMatchObject({ disponivel: false, motivo: "Já recebida." });
+  });
+
   it("lê só os efeitos conhecidos, sem repetir", () => {
     expect(lerEfeitos(["FATURA", "FATURA", "BOLETO", 3])).toEqual(["FATURA"]);
     expect(lerEfeitos("FATURA")).toEqual([]);
+    expect(lerEfeitos(["FATURA", "VENDA", "CONTA_RECEBER"])).toEqual(["VENDA"]); // a venda já leva a fatura e a conta
   });
 
   it("o pedido aparece abaixo da situação da nota autorizada", () => {

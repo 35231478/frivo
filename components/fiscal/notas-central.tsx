@@ -400,16 +400,19 @@ function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consult
           <>
             {aberta ? a.emitir && <ItemMenu icone={Send} onClick={() => { fechar(); onEmitir(); }} id="emitir">Emitir NFS-e</ItemMenu>
               : <ItemMenu icone={Eye} href={hrefNota(n.id)} id="detalhes">Visualizar NFS-e</ItemMenu>}
+            {aberta && a.emitir && n.medicaoId && <ItemMenu icone={Eye} href={hrefMedicao(n.medicaoId)} id="visualizar">Visualizar</ItemMenu>}
             {a.contrato && pode("contratos", "visualizar") && modulos.tem("contratos") && <ItemMenu icone={FileSignature} href={a.contrato} id="contrato">Visualizar contrato</ItemMenu>}
-            {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}
+            {/* A fatura em aberto já abre em Visualizar */}
+            {a.origem && !(aberta && n.medicaoId && a.origem === hrefMedicao(n.medicaoId)) && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}
             {/* A nota com falha e a fatura em aberto não têm arquivo (a prefeitura não autorizou): os itens saem, como no Conta Azul */}
             {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
             {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar situação</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
-            {(a.cancelar || a.excluir || a.descartarRascunho) && <SeparadorMenu />}
+            {(a.cancelar || a.excluir || a.descartarRascunho || a.excluirBloqueado) && <SeparadorMenu />}
             {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!pode("financeiro", "cancelarNfse")} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
             {a.descartarRascunho && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDescartar(); }} perigo id="descartar-rascunho">{MSG_DESCARTAR_RASCUNHO.item}</ItemMenu>}
+            {a.excluirBloqueado && <ItemMenu icone={Trash2} desabilitado motivo={a.excluirBloqueado} perigo id="excluir">Excluir</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
