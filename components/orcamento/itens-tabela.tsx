@@ -4,7 +4,7 @@ import { semAcento } from "@/lib/listagem";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
-import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
+import { memo, useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -132,6 +132,11 @@ interface ItensTabelaProps {
   extraLinha?: (it: ItemTabela) => React.ReactNode;
   /** Informação sob a linha (disponível em estoque, custo e margem) — também nas peças derivadas */
   infoLinha?: (it: ItemTabela, totalDaLinha: number) => React.ReactNode;
+  /**
+   * O que `extraLinha` e `infoLinha` usam além do item. Com ela, só a linha que mudou é redesenhada a cada tecla (no
+   * orçamento de 120 itens, redesenhar todas atrasava a digitação); sem ela, as duas são chamadas sempre.
+   */
+  dependenciasDaLinha?: readonly unknown[];
   /** E3.3: avisa quem adicionou um item do catálogo (para materializar a composição do serviço) */
   onAdicionadoDoCatalogo?: (it: ItemTabela, c: CatalogoItem) => void;
   /** "Orçamento E2": regra de cobrança dos materiais do orçamento (o total da linha de serviço depende dela) */
@@ -289,7 +294,11 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 const COLUNAS = "grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)] sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
-export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
+/** Uma linha da tabela: redesenha só quando alguma das `deps` muda (a quantidade delas é sempre a mesma) */
+const Linha = memo(function Linha({ desenhar }: { deps: readonly unknown[]; desenhar: () => React.ReactNode }) { return <>{desenhar()}</>; },
+  (a, b) => a.deps.length === b.deps.length && a.deps.every((d, i) => Object.is(d, b.deps[i])));
+
+export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, dependenciasDaLinha, onAdicionadoDoCatalogo, regraMateriais, nome, chaveDaLinha, comGrupo = false, cadastros, rotuloBusca }: ItensTabelaProps) {
   // ERRO NO CAMPO: os erros das células ("servicos.2.quantidade") e o da lista ("servicos") vêm do formulário
   const form = useErrosCtx();
   const idErro = useId();
@@ -310,7 +319,11 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       classe: erro ? "!border-atrasado ring-1 ring-atrasado/30" : "",
     };
   };
+  // A linha que não foi redesenhada guarda as funções de antes: elas leem daqui a lista, os erros e o `onChange` de agora
+  const agora = useRef({ itens, onChange, form, chave });
+  agora.current = { itens, onChange, form, chave };
   const limparCelula = (id: string, ...campos: string[]) => {
+    const { itens, form, chave } = agora.current;
     if (!nome || !form) return;
     const i = itens.findIndex((x) => x.id === id);
     if (i >= 0) for (const c of campos) if (form.erroDe(chave(i, c))) form.limpar(chave(i, c));
@@ -320,7 +333,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     if ("quantidade" in patch) limparCelula(id, "quantidade");
     if ("valorUnitario" in patch) limparCelula(id, "valorUnitario");
     if ("valorTotal" in patch) limparCelula(id, "valorTotal");
-    onChange(itens.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+    agora.current.onChange(agora.current.itens.map((it) => (it.id === id ? { ...it, ...patch } : it)));
   }
   const comMateriais = (it: ItemTabela) => !!it.materiais?.length;
   // Unitário e quantidade mandam no total; o total digitado manda no unitário.
@@ -339,7 +352,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     atualizar(it.id, { valorTotal, valorUnitario: unitarioDoTotal(valorTotal, it.quantidade) });
   }
   function remover(id: string) {
-    onChange(itens.filter((it) => it.id !== id));
+    agora.current.onChange(agora.current.itens.filter((it) => it.id !== id));
   }
   function adicionarVazio() {
     onChange([
@@ -379,6 +392,10 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
   const totalLinha = (it: ItemTabela) => (comMateriais(it) ? valorDaLinha(it, regraMateriais).valorTotal : totalEditavel ? totalDoItem(it) : totalDaLinhaDaFatura(it));
+  const depsDaLinha = (it: ItemTabela, i: number) => [
+    it, i, catalogo, regraMateriais, totalEditavel, comGrupo, ...["descricao", "quantidade", "valorUnitario", "valorTotal"].map((c) => erroDe(chave(i, c))),
+    ...(dependenciasDaLinha ?? [extraLinha, infoLinha]),
+  ];
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (
@@ -403,7 +420,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           <PrimeiraVez compacto frase="Nenhum item adicionado." />
         )}
 
-        {itens.map((it, i) => {
+        {itens.map((it, i) => (
+          <Linha key={it.id} deps={depsDaLinha(it, i)} desenhar={() => {
           const total = totalLinha(it);
           const cDesc = celula(i, "descricao"), cQtd = celula(i, "quantidade"), cUnit = celula(i, "valorUnitario"), cTot = celula(i, "valorTotal");
           const errosDaLinha = ([["descricao", "Descrição", cDesc], ["quantidade", "Qtd", cQtd], ["valorUnitario", "Unitário", cUnit], ["valorTotal", "Total", cTot]] as const).filter(([, , c]) => c.erro);
@@ -417,7 +435,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           const doCatalogo = !derivada && !!it.catalogoId;
           const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
-            <div key={it.id} className="border-b border-surface-border last:border-b-0">
+            <div className="border-b border-surface-border last:border-b-0">
             <div role="row" data-item-linha data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
@@ -551,7 +569,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
             {extraLinha && !derivada && <div className="px-3">{extraLinha(it)}</div>}
             </div>
           );
-        })}
+          }} />
+        ))}
       </div>
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
