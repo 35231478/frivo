@@ -134,7 +134,7 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
  * - Retenções na fonte: "ISS retido" + "Reter" IR/PIS/COFINS/CSLL/INSS com a alíquota ao lado
  *   (o faturamento herda; Simples Nacional = federais desmarcados).
  */
-export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: GrupoFormProps) {
+export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item, aposCriar }: GrupoFormProps) {
   const apoio = useApoioFiscal();
   // Dados fiscais pedem Financeiro › Fiscal: sem ela, o atalho não aparece (a legenda, sim)
   const podeFiscal = usePermissoes().pode("financeiro", "fiscal");
@@ -260,8 +260,8 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: 
 
       {/* Frente F, item 7: a regra deste serviço por cidade (Financeiro › Fiscal, como ISS por município) */}
       {podeFiscal && (
-        <Bloco titulo="Impostos por cidade de prestação">
-          <ServicoMunicipios servicoId={item?.id ?? null} />
+        <Bloco titulo="Impostos municipais">
+          <ServicoMunicipios key={item?.id ?? "novo"} servicoId={item?.id ?? null} aposCriar={aposCriar} aoMudarNovas={(n) => mudar("_cidadesNovas", n ? String(n) : "")} />
         </Bloco>
       )}
 

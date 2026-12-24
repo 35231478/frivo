@@ -118,11 +118,11 @@ async function salvar() {
 }
 
 describe("Layout da seção fiscal", () => {
-  it("seis blocos na ordem (Impostos por cidade de prestação: Frente F, item 7), cada campo no seu bloco, duas colunas onde cabe", async () => {
+  it("seis blocos na ordem (Impostos municipais: Frente F, item 7), cada campo no seu bloco, duas colunas onde cabe", async () => {
     await abrir(GESTOR_FISCAL);
     const secao = document.querySelector("[data-secao-fiscal]")!;
     // Reforma tributária (IBS/CBS) entra antes da Discriminação (tests/unit/ibscbs-servico-ui.test.ts)
-    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Impostos por cidade de prestação", "Reforma tributária (IBS/CBS)", "Discriminação"]);
+    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Impostos municipais", "Reforma tributária (IBS/CBS)", "Discriminação"]);
     expect(rotulosEm(bloco("Classificação do serviço"))).toEqual(["Código do serviço (LC 116)", "Código municipal", "CNAE", "Usar o CNAE principal da empresa"]);
     expect(rotulosEm(bloco("Tributação"))).toEqual(["Tributação do ISS", "Alíquota de ISS (%)", "ISS devido no local da prestação"]);
     // Retenções: ISS retido + "Reter" federal com a alíquota ao lado (Simples Nacional: desmarcados)
