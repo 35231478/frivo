@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import { LINHA_VENCIDA, CARTAO_VENCIDO, Vencimento } from "@/components/financeiro/linha-conta";
 import { situacaoNaTela, statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 import {
@@ -494,10 +495,10 @@ function ExtratoTela(p: ExtratoViewProps) {
               // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 96, obrigatoria: true, ordenar: "data" },
-              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
+              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
               { id: "situacao", titulo: "Situação", largura: 132 },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais o que entrou, menos o que saiu. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra." },
+              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais o que entrou, menos o que saiu. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra.", dicaVisivel: true },
               { id: "origem", titulo: "Origem do lançamento", largura: 160, classe: "truncate", oculta: true },
               { id: "descricao", titulo: "Descrição", largura: 200, classe: "truncate", oculta: true },
               { id: "pessoa", titulo: "Cliente/Fornecedor", largura: 180, classe: "truncate", oculta: true },

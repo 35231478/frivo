@@ -32,7 +32,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { PLANILHA } from "@/lib/planilha";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
@@ -764,7 +764,7 @@ export { ErroAoCarregar };
 
 function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; primeira: boolean }) {
   const v = item[col.key];
-  if (col.formato === "moeda") return <span className="tabular-nums whitespace-nowrap">{v != null && v !== "" ? formatarMoeda(Number(v)) : "—"}</span>;
+  if (col.formato === "moeda") return <span className="tabular-nums whitespace-nowrap">{v != null && v !== "" ? (col.label.includes("(R$)") ? valorSemMoeda(Number(v)) : formatarMoeda(Number(v))) : "—"}</span>; // o R$ já está no título
   if (col.formato === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{v != null && v !== "" ? String(v) : "—"}</span>;
   if (col.formato === "cor-nome") {
     return (

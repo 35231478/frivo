@@ -104,7 +104,7 @@ describe("código na lista", () => {
     const cod = cartao.querySelector("[data-codigo]")!;
     expect(cod.textContent).toBe("15");
     expect(cod.className).toContain("font-mono");
-    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["SKU", "Formato", "Estoque disponível", "Custo médio (R$)", "Valor (R$)"]);
+    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["SKU", "Formato", "Valor (R$)", "Estoque disponível", "Custo médio (R$)"]);
   });
 });
 

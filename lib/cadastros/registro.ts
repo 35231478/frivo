@@ -714,10 +714,10 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }), oculta: true },
       { key: "marca", label: "Marca", ordenar: (dir) => ({ marca: { nome: dir } }), oculta: true },
-      // Como no Conta Azul: estoque disponível (com a unidade), custo médio e valor de venda; o resto, no menu Colunas
+      // Como no Conta Azul: valor de venda e estoque disponível (com a unidade), e o custo médio, do Frivo; o resto, no menu Colunas
+      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
       { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
-      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
