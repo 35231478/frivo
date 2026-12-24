@@ -972,7 +972,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
   });
 
   it("a janela Compartilhar OS (parte 6): Link da OS e Link de Assinatura, cada um com E-mail, WhatsApp e Copiar; colher e os relatórios no fim", async () => {
-    respostas["GET /api/ordens/os1/compartilhar"] = { status: 200, corpo: { link: "https://x/relatorio/os/tkr", tipo: "relatorio", motivo: null } };
+    respostas["GET /api/ordens/os1/compartilhar"] = { status: 200, corpo: { link: "https://x/relatorio/os/tkr", tipo: "relatorio", motivo: null, para: { cliente: "Mercado Teste", emails: ["a@b.c", "d@e.f"], motivo: null } } };
     respostas["POST /api/ordens/os1/compartilhar"] = { status: 200, corpo: { emailEnviado: true, emailPara: "a@b.c" } };
     respostas["POST /api/ordens/os1/aceite/enviar"] = { status: 200, corpo: { canal: "EMAIL", publicUrl: "https://x/aceite/tk1", emailEnviado: true, emailPara: "a@b.c" } };
     await montar(concluida());
@@ -986,6 +986,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect([...janela.querySelectorAll("[data-compartilhar-bloco] h3")].map((h) => h.textContent)).toEqual(["Link da OS", "Link de assinatura"]);
     expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-os'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
     expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-assinatura'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
+    expect(janela.querySelector("[data-para-quem-vai]")!.textContent).toBe("E-mail para Mercado Teste: a@b.c e mais 1."); // 24/12: antes de enviar
     expect(janela.querySelector("[data-colher-assinatura-agora]")).toBeTruthy();
     expect(janela.querySelector("[data-compartilhar-relatorios]")).toBeTruthy();
     await clicar(janela.querySelector("[data-compartilhar='link-os-copiar']") as HTMLElement);
