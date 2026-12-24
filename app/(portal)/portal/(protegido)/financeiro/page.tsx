@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { recebidaEmParte, recebidoDaConta, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
+import { boletoComAtraso, MSG_BOLETO_VENCIDO } from "@/lib/financeiro/boleto-vencido";
 import { paginaDoBoleto } from "@/lib/financeiro/boleto-link";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
@@ -52,7 +53,7 @@ export default async function PortalFinanceiro() {
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
         id: true, numero: true, lancamentoId: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
-        boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+        boletoId: true, boletoStatus: true, boletoVencimento: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true, valorLiquido: true, valorRetencoes: true } },
         ...SELECT_SERIE_RECEBER,
       },
@@ -153,6 +154,7 @@ export default async function PortalFinanceiro() {
                         </p>
                       )}
                       {b.origens.length > 0 && <p className="text-xs text-ink-muted" data-faturas-reunidas>{b.origens.length === 1 ? "Fatura de origem" : "Faturas de origem"}: {faturasReunidas(b.origens)}</p>}
+                      {b.boletoStatus === "EMITIDO" && boletoComAtraso(b.boletoVencimento ?? b.dataVencimento) && <p className="text-xs text-ink-muted" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
                       {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
                       <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
                         boletoVencido={b.boletoStatus === "VENCIDO"}
