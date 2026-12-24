@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { GRUPOS_CUSTO, LABEL_GRUPO, lerNumero, reais, textoNumero, type CapituloGrade, type GrupoCusto } from "@/lib/projetos/planilha";
 import { MSG_MULTIPLICADOR, MSG_NOME_MODELO, type MediaFuncao } from "@/lib/projetos/custo";
 import type { ComposicaoTela } from "@/lib/projetos/custo-server";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /* ───────── o apoio da planilha de custo ───────── */
 
@@ -58,7 +59,7 @@ export function AdicionarDoCatalogo({ base, catalogo, capitulo, onFechar, onAdic
     try {
       const r = await fetch(`${base}/apoio?custos=${encodeURIComponent(produtoId)}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível buscar o custo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível buscar o custo. Tente de novo."); return; }
       const custo = typeof d?.custos?.[produtoId] === "number" ? d.custos[produtoId] as number : null;
       if (custo === null) toast("Produto sem custo de compra: informe o custo unitário.", "info");
       onAdicionar([{ ...ItemVazioGrade, descricao: p.nome, unidade: p.unidade, quantidade: q!, valorUnitario: custo ?? 0, produtoId: p.id }]);
@@ -105,7 +106,7 @@ export function AplicarModelo({ composicoes, capitulo, onFechar, onAplicar }: {
     try {
       const r = await fetch(`/api/projetos/composicoes/${id}/aplicar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ multiplicador: mult }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aplicar o modelo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aplicar o modelo. Tente de novo."); return; }
       onAplicar((d as CapituloGrade).itens);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -115,7 +116,7 @@ export function AplicarModelo({ composicoes, capitulo, onFechar, onAplicar }: {
         <div ref={erros.ref} className="space-y-4" data-aplicar-modelo>
           {erros.temErros && <ResumoDeErros />}
           <p className="text-sm text-ink-muted">Capítulo {capitulo || "sem nome"}</p>
-          {!ativos.length ? <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo de composição.</p> : (
+          {!ativos.length ? <PrimeiraVez compacto frase="Nenhum modelo de composição." data-sem-modelos /> : (
             <>
               <FormField label="Modelo" required name="composicaoId">
                 <Select value={id} onChange={(e) => { setId(e.target.value); erros.limpar("composicaoId"); }} aria-label="Modelo" data-modelo-aplicar>
@@ -155,7 +156,7 @@ export function SalvarCapituloComoModelo({ capituloId, nomeSugerido, onFechar, o
     try {
       const r = await fetch("/api/projetos/composicoes/de-capitulo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capituloId, nome, unidade: unidade || null, unidades }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo. Tente de novo."); return; }
       toast(`Modelo ${d.nome} salvo.`); onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -193,23 +194,25 @@ const linhaVazia = (): LinhaModelo => ({ chave: `m${++seqModelo}`, descricao: ""
 
 export function ModelosDeComposicao({ podeEditar, catalogo, onFechar }: { podeEditar: boolean; catalogo: ProdutoCatalogo[]; onFechar: () => void }) {
   const [lista, setLista] = useState<ComposicaoTela[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [editando, setEditando] = useState<ComposicaoTela | "novo" | null>(null);
   const carregar = useCallback(async () => {
+    setFalhou(false);
     const r = await fetch("/api/projetos/composicoes", { cache: "no-store" }).catch(() => null);
-    setLista(r?.ok ? (await r.json()).composicoes : []);
+    if (r?.ok) setLista((await r.json()).composicoes); else setFalhou(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   async function excluir(c: ComposicaoTela) {
     if (!(await confirmar({ titulo: `Excluir o modelo ${c.nome}?`, mensagem: "As obras que já usaram o modelo não mudam.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/projetos/composicoes/${c.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir o modelo.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir o modelo. Tente de novo.", "erro"); return; }
     toast("Modelo excluído."); void carregar();
   }
   if (editando) return <EditorModelo inicial={editando === "novo" ? null : editando} catalogo={catalogo} onVoltar={() => setEditando(null)} onSalvo={() => { setEditando(null); void carregar(); }} onFechar={onFechar} />;
   return (
     <Modal aberto onFechar={onFechar} titulo="Modelos de composição" tamanho="lg">
       <div className="space-y-3" data-modelos-composicao>
-        {lista === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo de composição.</p> : (
+        {falhou ? <ErroAoCarregar compacto oque="os modelos de composição" onTentar={() => void carregar()} /> : lista === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? <PrimeiraVez compacto frase="Nenhum modelo de composição." data-sem-modelos /> : (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
             {lista.map((c) => (
               <li key={c.id} className="px-3 py-2 flex items-center gap-3" data-modelo={c.id}>
@@ -275,7 +278,7 @@ function EditorModelo({ inicial, catalogo, onVoltar, onSalvo, onFechar }: { inic
           const m = /^itens\.(\d+)\.(\w+)$/.exec(k);
           return [m && cheiasIdx[Number(m[1])] !== undefined ? `itens.${cheiasIdx[Number(m[1])]}.${m[2]}` : k, v];
         }));
-        erros.erroDaApi({ ...d, campos }, "Não foi possível salvar o modelo."); return;
+        erros.erroDaApi({ ...d, campos }, "Não foi possível salvar o modelo. Tente de novo."); return;
       }
       toast("Modelo salvo."); onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }

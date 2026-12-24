@@ -21,14 +21,14 @@ export const anexoPedidoParaView = ({ pedidoId, ...a }: { id: string; nome: stri
 /** Sessão, módulo, pedido da empresa e permissão, num lugar só para as rotas dos anexos */
 export async function exigirAnexosPedido(pedidoId: string, para: "ver" | "gravar"): Promise<{ resposta: NextResponse } | { empresaId: string; usuarioId: string }> {
   const session = await auth();
-  if (!session) return { resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!session) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return { resposta: barrado as NextResponse };
   const u = session.user!;
   const pedido = await carregarPedido(pedidoId, u.empresaId);
-  if (!pedido) return { resposta: NextResponse.json({ erro: "Não encontrado" }, { status: 404 }) };
+  if (!pedido) return { resposta: NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 }) };
   const acesso = await pedidoNoEscopo(u, pedido);
-  if (!(para === "ver" ? podeVerPedido(u, acesso) : podeEditarPedido(u, acesso))) return { resposta: NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 }) };
+  if (!(para === "ver" ? podeVerPedido(u, acesso) : podeEditarPedido(u, acesso))) return { resposta: NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 }) };
   const semModulo = para === "gravar" ? await exigirModuloNaApi(u.empresaId, "compras") : null;
   return semModulo ? { resposta: semModulo as NextResponse } : { empresaId: u.empresaId, usuarioId: u.id };
 }

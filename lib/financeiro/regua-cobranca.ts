@@ -70,7 +70,6 @@ export const MSG_REGUA = {
   clienteVolta: "Cliente de volta na régua.",
   vazioFora: "Nenhum cliente fora da régua.",
   vazioPrevia: "Nenhum lembrete para hoje.",
-  falhaLeitura: "Não foi possível carregar a régua de cobrança. Recarregue a página.",
 } as const;
 
 /* ───────── C3: WhatsApp ───────── */

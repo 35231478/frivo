@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Camera, ClipboardCheck, Loader2, MessageSquareText } from "lucide-react";
 import { formatarDataHora } from "@/lib/utils";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET /api/ordens/[id]/pendencia-orcamento?painel=1 devolve (lib/orcamentos/pendencia-server › notasDaOsParaOrcamento) */
 export interface NotasDaOs {
@@ -24,6 +25,7 @@ export interface NotasDaOs {
 export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numeroOs: string }) {
   const [notas, setNotas] = useState<NotasDaOs | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -31,16 +33,16 @@ export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numer
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) setNotas(d); else setErro(d.erro ?? "Não foi possível ler a OS.");
+        if (r.ok) setNotas(d); else setErro(d.erro ?? "Não foi possível ler a OS. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [osId]);
+  }, [osId, tentativa]);
 
   return (
     <aside className="card-padded space-y-4 text-sm" data-notas-da-os={osId} aria-label={`O que foi visto na ${rotuloDaOs(numeroOs)}`}>
       <h3 className="section-title">O que foi visto na {rotuloDaOs(numeroOs)}</h3>
-      {erro && <p role="alert" className="text-atrasado-texto">{erro}</p>}
+      {erro && <ErroAoCarregar compacto oque="as notas da OS" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} />}
       {!erro && !notas && <p className="flex items-center gap-2 text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
       {notas && <ConteudoNotas notas={notas} />}
     </aside>

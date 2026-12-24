@@ -78,7 +78,7 @@ export function ConectarWhatsapp({ appId, configId, aoConectar }: {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, ...s, pin }),
           });
           const d = await res.json().catch(() => ({}));
-          if (!res.ok) { setErro(d.erro ?? "Não foi possível conectar."); return; }
+          if (!res.ok) { setErro(d.erro ?? "Não foi possível conectar. Tente de novo."); return; }
           setPin(""); aoConectar(d.conta ?? null, d.avisos ?? []);
         } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
       }, 300);

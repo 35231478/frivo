@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Layers, Loader2, PencilLine, ScanLine, Smartphone, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, Layers, Loader2, PencilLine, ScanLine, Smartphone, Undo2, X } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/equipamento/alteracoes-campo";
 import type { AlteracaoNaLista } from "@/lib/equipamento/alteracoes-campo-server";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * A24/A30: Equipamentos › Conferir cadastro (o servidor carrega; aqui as duas abas e os cliques).
@@ -150,8 +151,10 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
           <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} />
 
           {alteracoes.length === 0 ? (
-            <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-alteracoes>
-              {todas ? "Nenhum dado de equipamento foi alterado em campo." : "Nada a conferir: nenhum dado de equipamento alterado em campo está pendente."}
+            <div className="bg-white rounded-card border border-surface-border">
+              {equipamentoId
+                ? <SemResultado frase="Nenhuma alteração neste equipamento." onLimpar={() => navegar({ equipamentoId: null })} data-sem-alteracoes />
+                : <PrimeiraVez icone={CheckCircle2} frase={todas ? "Nenhum dado alterado em campo." : "Nenhuma alteração de campo a conferir."} data-sem-alteracoes />}
             </div>
           ) : (
             <ul className="space-y-2">
@@ -211,8 +214,8 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
       {aba === "modelos" && (
         <div className="space-y-3">
           {grupos.length === 0 ? (
-            <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-grupos>
-              Nenhum modelo cadastrado com tipos diferentes.
+            <div className="bg-white rounded-card border border-surface-border">
+              <PrimeiraVez icone={CheckCircle2} frase="Nenhum modelo cadastrado com tipos diferentes." data-sem-grupos />
             </div>
           ) : (
             <ul className="space-y-2">

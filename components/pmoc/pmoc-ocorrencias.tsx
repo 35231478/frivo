@@ -26,6 +26,7 @@ import {
   TAMANHO_MAX_ANEXO_OCORRENCIA, contarOcorrencias, erroDaOcorrencia, filtrarOcorrencias, ordenarOcorrencias, resumoDasOcorrencias, textoDaSituacao,
   type FiltroOcorrencias, type FiltroSituacao, type GravidadeOcorrencia, type OcorrenciaPmoc, type OrdemDaOcorrencia, type SituacaoOcorrencia,
 } from "@/lib/pmoc-ocorrencias";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_GRAVIDADE: Record<GravidadeOcorrencia, TomStatus> = { BAIXA: "previsto", MEDIA: "atencao", ALTA: "atrasado", CRITICA: "atrasado-solido" };
 const TOM_SITUACAO: Record<SituacaoOcorrencia, TomStatus> = { ABERTA: "atencao", EM_ANDAMENTO: "acento", RESOLVIDA: "ok" };
@@ -56,6 +57,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
   const [gerar, setGerar] = useState<{ orcamento: boolean; os: boolean }>({ orcamento: false, os: false });
   const [gerando, setGerando] = useState<{ tipo: "orcamento" | "os"; ocorrencia: OcorrenciaPmoc } | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [filtro, setFiltro] = useState<FiltroOcorrencias>(FILTRO_VAZIO);
   const [formulario, setFormulario] = useState<OcorrenciaPmoc | "nova" | null>(null);
   const [resolvendo, setResolvendo] = useState<OcorrenciaPmoc | null>(null);
@@ -72,14 +74,14 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
     fetch(`/api/pmocs/${pmocId}/ocorrencias`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as ocorrências."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as ocorrências. Tente de novo."); return; }
       const ocorrencias: OcorrenciaPmoc[] = Array.isArray(d.ocorrencias) ? d.ocorrencias : [];
       setLista(ocorrencias); setOrdens(Array.isArray(d.ordens) ? d.ordens : []);
       setGerar({ orcamento: !!d.gerar?.orcamento, os: !!d.gerar?.os });
       avisar.current?.(contarOcorrencias(ocorrencias).pendentes);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [pmocId, versao]);
+  }, [pmocId, versao, tentativa]);
 
   /** Coloca na lista o que o servidor devolveu (nova ou alterada) e avisa o editor */
   function guardar(o: OcorrenciaPmoc) {
@@ -94,7 +96,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${o.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível alterar a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível alterar a ocorrência. Tente de novo."); return; }
       guardar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
   }
@@ -144,15 +146,13 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
         </Select>
       </div>
 
-      {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-ocorrencias>{erro}</p>}
+      {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto" data-erro-ocorrencias>{erro}</p> : <ErroAoCarregar oque="as ocorrências" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-erro-ocorrencias />)}
 
       {!lista ? (!erro && <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
         : visiveis.length === 0 ? (
-          <div className="text-center px-4 py-10 space-y-2" data-sem-ocorrencias>
-            <AlertOctagon className="w-6 h-6 text-ink-subtle mx-auto" aria-hidden />
-            <p className="text-sm text-ink-muted">{filtrando ? "Nenhuma ocorrência com estes filtros." : "Nenhuma ocorrência registrada neste plano."}</p>
-            {filtrando && <button type="button" onClick={() => setFiltro(FILTRO_VAZIO)} className="text-sm font-medium text-primary-600 hover:underline" data-limpar-filtros>Limpar filtros</button>}
-          </div>
+          filtrando
+            ? <SemResultado frase="Nenhuma ocorrência com estes filtros." onLimpar={() => setFiltro(FILTRO_VAZIO)} data-sem-ocorrencias />
+            : <PrimeiraVez icone={AlertOctagon} frase="Nenhuma ocorrência registrada neste plano." data-sem-ocorrencias />
         ) : (
           <ul className="divide-y divide-surface-border" data-lista-ocorrencias>
             {visiveis.map((o) => (
@@ -272,7 +272,7 @@ function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocor
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/orcamento`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento."); return; }
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento. Tente de novo."); return; }
       router.push(`/orcamentos/${d.id}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -317,7 +317,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
         method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
       router.push(`/ordens/${d.id}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -356,6 +356,7 @@ interface ItemDoPeriodo { chave: string; origem: "APP" | "OS"; data: string; equ
 function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFechar: () => void; aoTrazer: () => void }) {
   const [previa, setPrevia] = useState<{ de: string; ate: string; itens: ItemDoPeriodo[] } | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -363,18 +364,18 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
     fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { cache: "no-store" }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia. Tente de novo."); return; }
       setPrevia(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [pmocId]);
+  }, [pmocId, tentativa]);
 
   async function trazer() {
     setErro(""); setSalvando(true);
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências. Tente de novo."); return; }
       aoTrazer();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -384,11 +385,11 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
     <Modal aberto onFechar={aoFechar} titulo="Trazer do período" tamanho="lg">
       <div className="space-y-4" data-modal-trazer>
         <p className="text-sm text-ink-muted flex items-center gap-1.5">
-          {previa ? `Da vigência do plano, de ${dataBR(previa.de)} a ${dataBR(previa.ate)}.` : "Montando a prévia…"}
+          {previa ? `Da vigência do plano, de ${dataBR(previa.de)} a ${dataBR(previa.ate)}.` : "Prévia do período."}
           <Dica texto="As respostas Atenção do checklist e as OS corretivas ou chamados dos equipamentos do plano que ainda não viraram ocorrência. Nada é criado sem confirmar; o que já é ocorrência não aparece." />
         </p>
         {!previa && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
-        {previa && n === 0 && <p className="text-sm text-ink" data-trazer-vazio>Nada a trazer: tudo do período já está nas ocorrências.</p>}
+        {previa && n === 0 && <PrimeiraVez compacto frase="Nada a trazer." texto="Tudo do período já está nas ocorrências." data-trazer-vazio />}
         {previa && n > 0 && (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg max-h-[50vh] overflow-y-auto" data-previa-periodo>
             {previa.itens.map((i) => (
@@ -400,7 +401,7 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
             ))}
           </ul>
         )}
-        <Erro texto={erro} />
+        {previa ? <Erro texto={erro} /> : erro && <ErroAoCarregar compacto oque="a prévia" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} />}
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
           <Button type="button" loading={salvando} onClick={trazer} disabled={!n} data-confirmar-trazer>
@@ -502,7 +503,7 @@ function FormularioOcorrencia({ pmocId, ocorrencia, equipamentos, ordens, aoFech
         method: ocorrencia ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -592,7 +593,7 @@ function ResolverOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDia
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ situacao: "RESOLVIDA", ...form }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível resolver a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível resolver a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -623,7 +624,7 @@ function ExcluirOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDial
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

@@ -121,9 +121,9 @@ describe("aba Relatórios da OS", () => {
     await clicar($('[data-acoes-relatorio="a1"] [data-novo-link]'));
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     confirmar.mockReturnValue(true);
-    respostas["/api/ordens/os1/atividades/a1/link-relatorio"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["/api/ordens/os1/atividades/a1/link-relatorio"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($('[data-acoes-relatorio="a1"] [data-novo-link]'));
-    expect($('[data-acoes-relatorio="a1"] [role="status"]')!.textContent).toBe("Sem permissão para esta ação");
+    expect($('[data-acoes-relatorio="a1"] [role="status"]')!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($('[data-acoes-relatorio="a1"] [data-ver-relatorio]')!.getAttribute("href")).toBe(link("a1", T1));
   });
 });

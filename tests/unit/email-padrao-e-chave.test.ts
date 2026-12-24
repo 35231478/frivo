@@ -116,7 +116,7 @@ describe("chave do Resend: Remover", () => {
     expect(avisos.toast).toHaveBeenCalledWith("Chave do Resend removida.");
   });
   it("o servidor recusou: a mensagem aparece e a chave continua", async () => {
-    await abrir(true, () => respostaJson({ erro: "Sem permissão." }, 403));
+    await abrir(true, () => respostaJson({ erro: "Sem permissão para esta ação. Fale com o administrador." }, 403));
     await clicar($("[data-remover-chave-email]"));
     expect($("[data-erro-email]")!.textContent).toBeTruthy();
     expect($("[data-remover-chave-email]")).toBeTruthy();

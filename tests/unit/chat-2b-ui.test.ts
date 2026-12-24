@@ -148,7 +148,7 @@ describe("Configurações › Conversas › Setores", () => {
 
   it("sem setores: o aviso; salvar sem mudar não chama a rota dos setores", async () => {
     await montarConfig();
-    expect(txt($("[data-sem-setores]"))).toBe("Nenhum setor. Sem setores, o Chat do app tem só a conversa com o escritório.");
+    expect(txt($("[data-sem-setores]"))).toBe("Nenhum setor cadastrado.Sem setores, o Chat do app tem só a conversa com o escritório.");
     await salvar();
     expect(chamadas.map((c) => c.url)).not.toContain("/api/configuracoes/conversa/setores");
     expect(txt(document.body).toLowerCase()).not.toMatch(/\bvocê\b/);

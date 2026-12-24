@@ -39,7 +39,7 @@ export function ReabrirVencido({ orcamentoId, aberto, onFechar, onReaberto }: {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "RASCUNHO" }),
       });
       const d1 = await r1.json().catch(() => ({}));
-      if (!r1.ok) { setErro(d1.erro ?? "Não foi possível reabrir."); return; }
+      if (!r1.ok) { setErro(d1.erro ?? "Não foi possível reabrir. Tente de novo."); return; }
       const r2 = await fetch(`/api/orcamentos/${orcamentoId}/validade`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ validadeEm: validade }),
       });

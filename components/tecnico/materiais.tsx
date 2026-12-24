@@ -14,6 +14,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
 import { avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, estoqueDoVeiculo, QTD_MAX, textoQuantidade, textoSaldo, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 
@@ -191,8 +192,8 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
                 className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
             </div>
             {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo…</p>}
-            {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no celular. Abra com sinal uma vez ou descreva o material.</p>}
-            {busca.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado.</p>}
+            {catalogo !== null && !catalogo.length && <PrimeiraVez compacto frase="Catálogo indisponível no celular." texto="Abra com sinal uma vez ou descreva o material." data-catalogo-vazio />}
+            {busca.trim() && catalogo !== null && !achados.length && <SemResultado compacto busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />}
             {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
             <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
               {lista.map((p) => (

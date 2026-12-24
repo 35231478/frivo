@@ -41,7 +41,7 @@ function CompletarPadrao({ aoCompletar }: { aoCompletar: () => void }) {
     try {
       const r = await fetch("/api/tipos-problema/padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível completar a lista.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível completar a lista. Tente de novo.", "erro"); return; }
       toast(d.criados ? `${plural(d.criados, "tipo da lista padrão acrescentado", "tipos da lista padrão acrescentados")}.` : "A lista já tem todos os tipos padrão.");
       aoCompletar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }

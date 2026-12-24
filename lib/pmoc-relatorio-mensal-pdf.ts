@@ -106,7 +106,7 @@ function assinaturas(d: Desenho, r: RelatorioMensal): FechoTabela {
 
 export async function gerarPdfRelatorioMensal(r: RelatorioMensal): Promise<RelatorioMensalPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${nomeComPmoc(r.nome)} — relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
+  doc.setTitle(`${nomeComPmoc(r.nome)}: relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const padrao = await documentoPadrao(doc, { ...r.empresa.timbre, logo: r.empresa.logo }, `${nomeComPmoc(r.nome)} · ${r.mesTitulo}`, r.geradoEm), { d } = padrao;
   rosto(padrao, r);

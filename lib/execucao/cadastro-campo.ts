@@ -155,7 +155,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
 
   // Tipo: só um que JÁ existe e está ativo (criar tipo é do escritório). Mesma resolução do painel.
   const custom = d.tipo.startsWith(PREFIXO_TIPO_CUSTOM) ? d.tipo.slice(PREFIXO_TIPO_CUSTOM.length) : null;
-  if (!custom && !(d.tipo in LABELS_TIPO_EQUIPAMENTO)) return erro(400, "Tipo de equipamento não encontrado.");
+  if (!custom && !(d.tipo in LABELS_TIPO_EQUIPAMENTO)) return erro(400, "Tipo de equipamento não encontrado. Atualize a página.");
   const tipo = await resolverTipoEquipamento(empresaId, custom ? "OUTRO" : d.tipo, custom);
   if ("erro" in tipo) return erro(400, tipo.erro);
 

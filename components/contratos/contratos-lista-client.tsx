@@ -5,7 +5,7 @@ import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/compo
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -32,6 +32,8 @@ import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-li
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
+import { Button } from "@/components/ui/button";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface ContratoView {
   id: string; numero: string; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
@@ -160,13 +162,15 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     />
   );
   // Nada na lista: a empresa sem contrato começa por Novo contrato; a pesquisa em Ativos pode seguir para todos
-  const vazio = contratos.length > 0 ? null : (
-    <ListaVazia mensagem="Nenhum resultado encontrado" acao={c.todos.q === 0 && podeCriar ? <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" /> : c.todos.q === 0 ? undefined : (
-      <span className="flex items-center gap-4 text-sm">
-        {status !== QUADROS.todos && <button type="button" onClick={() => setParams({ status: QUADROS.todos })} className="text-primary-600 hover:underline" data-procurar-em-todos>Pesquisar em todos os contratos</button>}
-        {(buscaLocal || filtros.some((f) => f.params.some((k) => get(k)))) && <button type="button" onClick={limpar} className="text-primary-600 hover:underline" data-limpar-tudo>Limpar filtros</button>}
-      </span>
-    )} />
+  const filtrado = !!buscaLocal || filtros.some((f) => f.params.some((k) => get(k)));
+  const emTodos = () => setParams({ status: QUADROS.todos });
+  const vazio = contratos.length > 0 ? null : c.todos.q === 0 ? (
+    <PrimeiraVez frase="Nenhum contrato cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" />} />
+  ) : !filtrado && status !== QUADROS.todos ? (
+    <SemResultado frase="Nenhum contrato nesta situação." rotulo="Pesquisar em todos os contratos" onLimpar={emTodos} />
+  ) : (
+    <SemResultado busca={buscaLocal} onLimpar={limpar}
+      acao={status !== QUADROS.todos && <Button type="button" variant="ghost" size="sm" onClick={emTodos} data-procurar-em-todos>Pesquisar em todos os contratos</Button>} />
   );
   const temReajusteRecente = contratos.some((ct) => ct.reajusteRecente);
 
@@ -176,7 +180,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <CabecalhoLista
         titulo="Contratos" ajuda={<Dica texto={AJUDA} rotulo="Contratos" lado="direita" />} total={total} carregando={pendente}
         busca={campoBusca()}
-        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} rotulo="Mais filtros" /><BotoesTopo botoes={[imprimir]} /></>}
+        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} /><BotoesTopo botoes={[imprimir]} /></>}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
@@ -241,7 +245,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
             { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
-            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120, oculta: true },
+            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, da data de início à data de término.", largura: 120, oculta: true },
             { id: "valor", titulo: "Valor (R$)", ordenar: "valorMensal", largura: 124, alinhar: "direita", dica: "O valor de cada cobrança." },
             { id: "status", titulo: "Situação", ordenar: "status", largura: 176 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
@@ -250,7 +254,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
             classe: (ct.status === "ENCERRADO" || ct.status === "CANCELADO") ? "opacity-60" : undefined,
-            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de fim: vigência indeterminada" },
+            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de término: vigência indeterminada" },
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
               numero: <Link prefetch={false} href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,
@@ -415,7 +419,7 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
-      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Toda frequência" rotulo="Frequência" className={largo} opcoes={frequencias} />,
+      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Todas as frequências" rotulo="Frequência" className={largo} opcoes={frequencias} />,
     },
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,

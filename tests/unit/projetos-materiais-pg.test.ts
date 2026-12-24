@@ -128,7 +128,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     p.capitulos[0].itens[0].etapaId = eOutra;
     const r = await chamar("planilha", "PUT", { id: obra, planilha: "custo", corpo: { base: p.versao, capitulos: p.capitulos } });
     expect(r.status).toBe(404);
-    expect(r.json.campos).toEqual({ "capitulos.0.itens.0.etapaId": "Etapa não encontrada." });
+    expect(r.json.campos).toEqual({ "capitulos.0.itens.0.etapaId": "Etapa não encontrada. Atualize a página." });
   });
 
   it("as necessidades: o previsto por etapa contra o estoque; o horizonte olha só as etapas que começam nele", async () => {
@@ -246,7 +246,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     // Obra de outra empresa: no campo do item
     const obraB = await prisma.projeto.create({ data: { empresaId: "e2", numero: "OBR-1", titulo: "B (fictícia)", clienteId: "c2" } });
     const x = await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: i2.id, projetoId: obraB.id }] } });
-    expect([x.status, x.json.campos]).toEqual([404, { "itens.0.projetoId": "Obra não encontrada." }]);
+    expect([x.status, x.json.campos]).toEqual([404, { "itens.0.projetoId": "Obra não encontrada. Atualize a página." }]);
     const y = await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: "item-de-outra-nota", projetoId: obra }] } });
     expect([y.status, y.json.campos]).toEqual([404, { "itens.0.id": "Item não pertence a esta nota." }]);
     // A nota de outra empresa não existe para a e2; sem Estoque nem Compras › Gerenciar, 403
@@ -294,7 +294,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     r = await tentar({ produtoId: "gas", ordemServicoId: os1, quantidade: 1 });
     expect([r.status, r.json.campos]).toEqual([400, { produtoId: "O produto não controla estoque: não há o que reservar." }]);
     r = await tentar({ produtoId: "outroP", ordemServicoId: os1, quantidade: 1 });
-    expect([r.status, r.json.campos]).toEqual([404, { produtoId: "Produto não encontrado." }]);
+    expect([r.status, r.json.campos]).toEqual([404, { produtoId: "Produto não encontrado. Atualize a página." }]);
     r = await tentar({ produtoId: "tubo", ordemServicoId: os1, quantidade: "0" });
     expect([r.status, r.json.campos?.quantidade]).toEqual([400, "Informe a quantidade (maior que zero)."]);
     // Nada ficou para trás das recusas

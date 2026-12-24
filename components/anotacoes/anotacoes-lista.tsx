@@ -10,12 +10,11 @@ import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
-import {
-  IMAGENS_MAX, TEXTO_MAX, ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
-} from "@/lib/anotacoes/regras";
+import { IMAGENS_MAX, TEXTO_MAX, ROTULO_STATUS, exportarMarkdown, type StatusAnotacao } from "@/lib/anotacoes/regras";
 import { anexarNaAnotacao, urlDaImagem } from "@/lib/anotacoes/imagem-cliente";
 import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * MINHAS ANOTAÇÕES — a lista, agrupada por TELA (é a chave normalizada: /ordens/:id?aba=materiais,
@@ -77,7 +76,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
     }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível mudar o status.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação. Tente de novo.", "erro"); return; }
     toast(`Anotação marcada como ${ROTULO_STATUS[status].toLowerCase()}.`);
     router.refresh();
   }
@@ -89,7 +88,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     setOcupado(editando.id);
     const r = await fetch(`/api/anotacoes/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: editando.texto.trim() }) }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível salvar a anotação.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível salvar a anotação. Tente de novo.", "erro"); return; }
     setEditando(null); toast("Anotação salva."); router.refresh();
   }
 
@@ -108,7 +107,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     setOcupado(a.id);
     const r = await fetch(urlDaImagem(a.id, imagemId), { method: "DELETE" }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível tirar a imagem.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível tirar a imagem. Tente de novo.", "erro"); return; }
     toast("Imagem tirada.");
     router.refresh();
   }
@@ -190,8 +189,10 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       </div>
 
       {!grupos.length ? (
-        <div className="bg-white rounded-card border border-dashed border-surface-border p-10 text-center" data-lista-vazia>
-          <p className="text-sm text-ink-muted">Nenhuma anotação neste filtro.</p>
+        <div className="bg-white rounded-card border border-surface-border">
+          {anotacoes.length === 0
+            ? <PrimeiraVez frase="Nenhuma anotação registrada." />
+            : <SemResultado frase="Nenhuma anotação nesta situação." onLimpar={() => setFiltro("todas")} rotulo="Ver todas" />}
         </div>
       ) : (
         grupos.map(([tela, itens]) => (

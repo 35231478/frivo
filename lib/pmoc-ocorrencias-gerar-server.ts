@@ -31,7 +31,7 @@ async function ocorrenciaParaGerar(pmocId: string, ocorrenciaId: string, empresa
   });
   // Filtrada pelo plano: sempre tem o plano (A34: a ocorrência fora do PMOC não passa por aqui)
   const pmoc = o?.pmoc;
-  if (!o || !pmoc) throw new ErroOcorrencia("Ocorrência não encontrada", 404);
+  if (!o || !pmoc) throw new ErroOcorrencia("Ocorrência não encontrada. Atualize a página.", 404);
   if (!pmoc.ativo) throw new ErroOcorrencia("PMOC inativo: reative antes de editar.", 409);
   if (!o.ativo) throw new ErroOcorrencia("Ocorrência excluída: restaure antes de gerar.", 409);
   const equipamento = o.equipamento ? rotuloDoEquipamento(o.equipamento) : ROTULO_GERAL;

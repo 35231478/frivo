@@ -13,6 +13,7 @@ import { ErroCertificado, lerCertificadoA1 } from "@/lib/nfse/certificado";
 import { situacaoWebhook } from "@/lib/nfse/webhook-server";
 import { pedeDadosIbsCbs } from "@/lib/nfse/ibscbs";
 import { ambienteDisponivel, consultarCertificado, consultarEmpresa, enviarCertificado, ErroPlugNotas, salvarEmpresa } from "@/lib/nfse/plugnotas";
+import { plural } from "@/lib/texto/plural";
 import {
   corpoEmpresaPlugNotas, LABEL_AMBIENTE, LABEL_STATUS, pendenciasEmitente, prefeituraPlugNotas, situacaoCertificado, soDigitos,
   type Ambiente, type CredencialPrefeitura, type DadosFiscais, type RegimeEspecial, type Regime, type StatusEmitente,
@@ -253,7 +254,7 @@ export async function testarEmitente(empresaId: string) {
       } else {
         ok = true;
         mensagem = `Conexão OK: empresa ${formatarCpfCnpj(fiscal.emitenteCnpj)} ativa no emissor de NFS-e (${nomeAmb})`
-          + (validoAte ? `; certificado válido até ${formatarData(validoAte)}${sit?.vencendo ? ` (faltam ${sit.dias} dias: providencie a renovação)` : ""}.` : ".");
+          + (validoAte ? `; certificado válido até ${formatarData(validoAte)}${sit?.vencendo ? ` (vence em ${plural(sit.dias ?? 0, "dia", "dias")}: renove o certificado)` : ""}.` : ".");
       }
     }
   } catch (e) {

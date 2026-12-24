@@ -61,7 +61,7 @@ export async function aplicarPerfilFornecedor(empresaId: string, cliente: Client
   }
   if (fornecedorId) {
     const f = await db.fornecedor.findFirst({ where: { id: fornecedorId, empresaId }, select: { id: true, nome: true, clienteId: true } });
-    if (!f) return { acao: "recusado", motivo: "Fornecedor não encontrado." };
+    if (!f) return { acao: "recusado", motivo: "Fornecedor não encontrado. Atualize a página." };
     if (f.clienteId) return { acao: "recusado", motivo: `O fornecedor ${f.nome} já está ligado a outro cadastro.` };
     await db.fornecedor.update({ where: { id: f.id }, data: { clienteId: cliente.id, perfilFornecedor: true } });
     return { acao: "religado", fornecedorId: f.id };
@@ -130,7 +130,7 @@ export async function trocarPerfil(
       where: { id: alvo.id, empresaId },
       select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, tipoPessoa: true, telefone: true, celular: true, email: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true } } },
     });
-    if (!c) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado." };
+    if (!c) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." };
     const nome = c.nomeFantasia || c.nome;
     const temFornecedor = !!c.fornecedor?.perfilFornecedor;
     const antes = { perfilCliente: c.perfilCliente, perfilFornecedor: temFornecedor };
@@ -168,7 +168,7 @@ export async function trocarPerfil(
     where: { id: alvo.id, empresaId, clienteId: null },
     select: { id: true, nome: true, documento: true, telefone: true, email: true, perfilFornecedor: true, ...CADASTRO_COMPLETO_FORNECEDOR },
   });
-  if (!f) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado." };
+  if (!f) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." };
   const nome = f.nome;
   if (perfil === "fornecedor") {
     if (!permite.fornecedor) return { status: "recusado", nome, motivo: SEM_PERMISSAO_FORNECEDOR };

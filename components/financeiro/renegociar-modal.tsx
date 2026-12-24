@@ -22,6 +22,7 @@ import {
   motivoPlanoRenegociacao, rotuloLembrete, somarEncargos, totalRenegociacao, valorDaParcela, venceDepoisDeHoje,
   type DescontoAntecipado, type ParcelaRenegociada,
 } from "@/lib/financeiro/renegociacao";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET /api/contas-receber/renegociar?clienteId= devolve */
 export interface CobrancaRenegociavel {
@@ -89,10 +90,13 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
   const [salvando, setSalvando] = useState<"" | "renegociar" | "emitir">("");
   const [erro, setErro] = useState("");
   const [criada, setCriada] = useState<{ numero: string; cobrancas: CobrancaCriada[]; emitir: boolean } | null>(null);
+  const [falhou, setFalhou] = useState(false);
 
   const url = `/api/contas-receber/renegociar`;
   const carregar = async (marcar: string[]) => {
-    const d: CobrancaRenegociavel[] = await fetch(`${url}?clienteId=${encodeURIComponent(clienteId)}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    setFalhou(false);
+    const d: CobrancaRenegociavel[] | null = await fetch(`${url}?clienteId=${encodeURIComponent(clienteId)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!d) { setFalhou(true); setLista([]); return; }
     setLista(d);
     setEscolhidas(new Set(d.filter((c) => !c.motivo && marcar.includes(c.id)).map((c) => c.id)));
   };
@@ -171,13 +175,13 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       if (comBoleto.length) {
         // Confere a renegociação inteira antes de mexer no banco: não se cancela um boleto à toa
         const e = await postar({ ensaio: true });
-        if (!e.ok) { setErro(e.d.erro ?? "Não foi possível renegociar."); return; }
+        if (!e.ok) { setErro(e.d.erro ?? "Não foi possível renegociar. Tente de novo."); return; }
         const falhou = await cancelarBoletos();
         if (falhou) { setErro(falhou); return; }
       }
       const { ok, d } = await postar();
       if (!ok) {
-        setErro(`${d.erro ?? "Não foi possível renegociar."}${comBoleto.length ? " Os boletos antigos já foram cancelados." : ""}`);
+        setErro(`${d.erro ?? "Não foi possível renegociar. Tente de novo."}${comBoleto.length ? " Os boletos antigos já foram cancelados." : ""}`);
         if (comBoleto.length) await carregar(marcadas.map((m) => m.id));
         return;
       }
@@ -239,8 +243,8 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
         <>
           <section className={CARTAO} aria-label="Contas">
             <h3 className="font-semibold text-ink">Contas em aberto <Dica rotulo="Renegociar" texto={TEXTO.dica} /></h3>
-            {lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando contas…</p> : lista.length === 0 ? (
-              <p className="text-sm text-ink-muted" data-sem-renegociaveis>Nenhuma conta em aberto deste cliente.</p>
+            {falhou ? <ErroAoCarregar compacto oque="as contas" onTentar={() => void carregar(iniciais)} /> : lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando contas…</p> : lista.length === 0 ? (
+              <PrimeiraVez compacto frase="Nenhuma conta em aberto deste cliente." data-sem-renegociaveis />
             ) : (
               <div className="border border-surface-border rounded-lg overflow-hidden max-h-72 overflow-y-auto">
                 <table className={cn(PLANILHA.tabela, "table-fixed")} data-tabela-renegociaveis>
