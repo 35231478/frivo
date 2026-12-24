@@ -219,7 +219,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
       )}
 
       {resumo.hodometro && (
-        <CampoHodometro valor={hodometro} anterior={resumo.hodometro.anterior} fotoEnviada={!!corrigir?.hodometro?.temFoto} reduzirFoto={reduzir} onErro={setErro}
+        <CampoHodometro valor={hodometro} anterior={resumo.hodometro.anterior} anteriorDia={resumo.hodometro.anteriorDia} dia={porteiro.hoje} fotoEnviada={!!corrigir?.hodometro?.temFoto} reduzirFoto={reduzir} onErro={setErro}
           onChange={(v) => { setErro(""); setErroEnvio(""); setHodometro(v); }} />
       )}
 
