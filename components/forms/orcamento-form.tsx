@@ -18,6 +18,7 @@ import { Dica } from "@/components/ui/dica";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import type { ItemTabela, CatalogoItem, CadastroCatalogo } from "@/components/orcamento/itens-tabela";
 import { ItensUnicos } from "@/components/orcamento/itens-unicos";
+import { DescontosDosPavimentosProvider } from "@/components/orcamento/pavimentos";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { SugestoesItens, useSugestoesItens, type ItemSugerido } from "@/components/orcamento/sugestoes-itens";
@@ -1350,6 +1351,7 @@ function Formulario({
           tipo="PRODUTO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(produtos)}
           onUsar={(s) => setProdutos((prev) => [...prev, linhaDaSugestao(s)])}
         />
+        <DescontosDosPavimentosProvider value={descontosDosPavimentos}>
         <ItensUnicos
           titulo={tipo === "PROPOSTA_CONTRATO" ? "Itens inclusos no contrato" : "Itens"}
           dica={DICA_LINHAS}
@@ -1360,7 +1362,6 @@ function Formulario({
           tabelaDoClienteId={tabelaDoClienteId}
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
-          descontos={descontosDosPavimentos}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
@@ -1375,6 +1376,7 @@ function Formulario({
               custoUnit={!verCusto ? undefined : it.derivada ? it.custoUnit : it.catalogoId ? situacao?.produtos[it.catalogoId]?.custo : null} />
           )}
         />
+        </DescontosDosPavimentosProvider>
       </fieldset>}
 
       {pedirMotivo && <MotivoPrecoTabela alterados={precosDeTabelaAlterados} valor={motivoPrecoTabela} onChange={setMotivoPrecoTabela} />}

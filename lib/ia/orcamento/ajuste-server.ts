@@ -75,6 +75,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
   const agrupado = temGrupos([...o.servicos, ...o.produtos]), descontosPavimento = lerDescontosPorPavimento(o.descontosPavimento);
   const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number }) => (agrupado ? { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem } : {});
   return {
+    ...(descontosPavimento && { descontosPavimento }),
     servicos: o.servicos.map((s) => {
       const comMateriais = s.materiais.length > 0;
       return {
@@ -99,7 +100,6 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
     })),
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos,
     descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
-    ...(descontosPavimento && { descontosPavimento }),
   };
 }
 

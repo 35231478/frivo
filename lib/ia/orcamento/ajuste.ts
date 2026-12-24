@@ -30,11 +30,11 @@ export interface LinhaRetrato {
   pavimento?: string | null; ambiente?: string | null; ordem?: number;
 }
 export interface RetratoOrcamento {
+  /** Só com desconto por pavimento (lib/orcamentos/desconto-pavimento) */
+  descontosPavimento?: DescontosPorPavimento;
   servicos: LinhaRetrato[]; produtos: LinhaRetrato[];
   descontoServicos: number; tipoDescontoServicos: "VALOR" | "PERCENTUAL";
   descontoProdutos: number; tipoDescontoProdutos: "VALOR" | "PERCENTUAL";
-  /** Só com desconto por pavimento (lib/orcamentos/desconto-pavimento) */
-  descontosPavimento?: DescontosPorPavimento;
 }
 
 export const round2 = arredondar;

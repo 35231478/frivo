@@ -30,8 +30,6 @@ interface Pavimentos {
   /** O pavimento com o campo do desconto aberto, ainda sem valor */
   descontando: string | null;
   abrirDesconto: (pavimento: string) => void;
-  /** Nenhum item ainda: a tabela está escondida, e os títulos aparecem em cima da busca */
-  semItens: boolean;
   /** Os títulos que vêm antes da linha; "" = depois da última */
   antes: Map<string, Faixa[]>;
   destinos: Destino[];
@@ -55,12 +53,15 @@ const SEM: Destino = { pavimento: null, ambiente: null };
 
 /** O desconto de cada pavimento (o formulário guarda; lib/orcamentos/desconto-pavimento) */
 export interface DescontosDosPavimentos { lista: DescontoDoPavimento[]; partes: ParteDoDesconto[]; onChange: (l: DescontoDoPavimento[]) => void }
+const DescontosCtx = createContext<DescontosDosPavimentos | null>(null);
+export const DescontosDosPavimentosProvider = DescontosCtx.Provider;
 
 /**
  * As linhas na ordem dos grupos e o que a tabela precisa para mostrá-los. `gravar` recebe a lista inteira; com pavimento,
  * cada linha leva a posição dela na tela (`ordem`).
  */
-export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: T[], valor: (l: T) => number, gravar: (lista: T[]) => void, descontos?: DescontosDosPavimentos) {
+export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: T[], valor: (l: T) => number, gravar: (lista: T[]) => void) {
+  const descontos = useContext(DescontosCtx);
   // O grupo criado e ainda sem item existe só na tela
   const [criados, setCriados] = useState<Destino[]>([]);
   const [escolhido, setDestino] = useState<Destino | null>(null);
@@ -113,7 +114,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       } : null,
       descontando, abrirDesconto: setDescontando,
       darDesconto: (pavimento, d) => descontos?.onChange([...semDescontoDe(pavimento), { pavimento, valor: d.valor, tipo: d.tipo }]),
-      ativo, semItens: !todas.length, antes, destinos, destino, novo,
+      ativo, antes, destinos, destino, novo,
       setDestino: (d) => { setNovo(null); setDestino(d); },
       grupoDe: (id) => { const l = linhas.find((x) => x.id === id); return l ? grupoDaLinha(l) : SEM; },
       mover: (id, d) => trocar((l) => (l.id === id ? { ...l, ...d } : l)),
@@ -165,11 +166,11 @@ export const PavimentosProvider = Ctx.Provider;
 
 const alvo = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded text-xs font-medium sm:h-7 sm:min-w-7";
 
-/** Os títulos que vêm antes da linha (sem `id`: os que ficam depois da última, ainda sem item) */
-export function FaixasAntes({ id = "" }: { id?: string }) {
+/** Os títulos que vêm antes da linha */
+export function FaixasAntes({ id }: { id: string }) {
   const p = useContext(Ctx);
   const faixas = p?.ativo ? p.antes.get(id) : null;
-  if (!p || !faixas?.length || (!id && p.semItens)) return null;
+  if (!p || !faixas?.length) return null;
   return <>{faixas.map((f) => <TituloComDesconto key={chaveDe(f)} faixa={f} p={p} />)}</>;
 }
 
@@ -260,11 +261,11 @@ function EscolhaDoGrupo({ p, valor, onMudar, rotulo, className }: { p: Pavimento
   );
 }
 
-/** Em cima da busca, só com pavimento: onde o próximo item entra */
+/** Em cima da busca, só com pavimento: os títulos ainda sem item e onde o próximo entra */
 export function DestinoDoItem() {
   const p = useContext(Ctx);
   if (!p?.ativo) return null;
-  const titulos = p.semItens ? p.antes.get("") ?? [] : [];
+  const titulos = p.antes.get("") ?? [];
   return (
     <>
       {titulos.length > 0 && <div className="overflow-hidden rounded-lg border border-surface-border">{titulos.map((f) => <TituloComDesconto key={chaveDe(f)} faixa={f} p={p} />)}</div>}
