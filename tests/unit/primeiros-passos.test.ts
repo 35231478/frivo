@@ -28,10 +28,31 @@ describe("Primeiros passos", () => {
     expect(campo({ euAtendo: true }).outro).toBeUndefined();
     expect(passos({ euAtendo: true }).find((p) => p.id === "concluir")!.href).toBe("/tecnico");
   });
+  it("técnico cadastrado sem convite: o passo diz o que falta e abre o acesso dele; convidado, está feito", () => {
+    const campo = (c: Partial<ContagemPrimeirosPassos>, pode = {}) => passos(c, { ...TUDO, ...pode }).find((p) => p.id === "campo")!;
+    expect(campo({ semConvite: { id: "t1" } })).toMatchObject({ feito: false, titulo: "Convidar quem atende em campo", botao: "Enviar convite", href: "/colaboradores/t1/editar?aba=acesso" });
+    expect(campo({ semConvite: { id: "t1" } }, { acesso: false }).href).toBe("/colaboradores/novo");
+    expect(campo({ semConvite: { id: "t2" }, comApp: true }).feito).toBe(true);
+  });
   it("orçamento esperando resposta leva à aprovação; a OS sem visita leva à própria OS", () => {
     expect(passos({ orcamento: { id: "o1" }, aguardandoAprovacao: { id: "o1" } }).find((p) => p.id === "orcamento")).toMatchObject({ feito: false, href: "/orcamentos/o1" });
     expect(passos({ temOs: true }).find((p) => p.id === "orcamento")!.feito).toBe(true);
     expect(passos({ temOs: true, osSemVisita: { id: "s1" } }).find((p) => p.id === "agendar")!.href).toBe("/ordens/s1");
+  });
+  it("dados da empresa salvos pela metade: o passo diz o que falta; completo, some a linha", () => {
+    const empresa = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "empresa")!;
+    expect(empresa({ faltaNaEmpresa: ["endereço", "cidade"] }).falta).toBe("Falta: endereço, cidade");
+    expect(empresa({ dadosEmpresa: true, faltaNaEmpresa: [] }).falta).toBeUndefined();
+  });
+  it("sem logo, o passo feito oferece o envio e a contagem segue; com ela, não sobra nada", () => {
+    const empresa = (temLogo: boolean) => passos({ dadosEmpresa: true, temLogo }).find((p) => p.id === "empresa")!;
+    expect(empresa(false)).toMatchObject({ feito: true, complemento: "Enviar a logo" });
+    expect(empresa(true).complemento).toBeUndefined();
+  });
+  it("com OS concluída e sem cobrança, o recebimento começa por ela; já cobrada, em Contas a receber", () => {
+    const receber = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "receber")!;
+    expect(receber({ osConcluida: true, osACobrar: { id: "s1" } })).toMatchObject({ href: "/ordens/s1?aba=cobranca", botao: "Cobrar a OS" });
+    expect(receber({ osConcluida: true }).botao).toBe("Contas a receber");
   });
   it("sem a permissão, o item não aparece; tudo feito, o cartão some", () => {
     expect(passos({}, { ...TUDO, financeiro: false }).map((p) => p.id)).not.toContain("receber");

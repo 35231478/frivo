@@ -16,8 +16,14 @@ export const empresaNova = (criadoEm: Date | null | undefined) => !!criadoEm && 
 
 export interface ContagemPrimeirosPassos {
   dadosEmpresa: boolean;
+  /** O que ainda está em branco em Dados da empresa ("endereço", "cidade") */
+  faltaNaEmpresa?: string[];
+  /** false: relatório, orçamento e fatura ainda saem sem a marca da empresa */
+  temLogo?: boolean;
   /** Colaborador ativo que entra no app (tem login ativo com o mesmo e-mail) */
   comApp: boolean;
+  /** Técnico já cadastrado que ainda não entra no app: falta o convite */
+  semConvite?: { id: string } | null;
   /** Quem está na tela já é o colaborador (o e-mail dele está numa ficha) */
   euAtendo: boolean;
   orcamento: { id: string } | null;
@@ -28,6 +34,8 @@ export interface ContagemPrimeirosPassos {
   temOs: boolean;
   temVisita: boolean;
   osConcluida: boolean;
+  /** A OS concluída que ainda não virou cobrança: é dela que sai o primeiro recebimento */
+  osACobrar?: { id: string } | null;
   recebeu: boolean;
 }
 
@@ -35,6 +43,10 @@ export interface Passo {
   id: "empresa" | "campo" | "orcamento" | "agendar" | "concluir" | "receber";
   titulo: string;
   feito: boolean;
+  /** O que falta para o passo ficar feito, quando a tela a que ele leva já foi aberta e salva */
+  falta?: string;
+  /** Passo feito que ainda aceita um complemento (a logo): não segura a contagem e some quando entra */
+  complemento?: string;
   href: string;
   botao: string;
   /** Um segundo caminho, ao lado do botão */
@@ -42,11 +54,16 @@ export interface Passo {
 }
 
 /** Os itens que a pessoa pode fazer (cada um exige a permissão da tela a que leva). */
-export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean }): Passo[] {
+export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; /** Convidar pede Configurações › Gerenciar */ acesso?: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean }): Passo[] {
   const p: (Passo & { ver: boolean })[] = [
-    { id: "empresa", ver: true, titulo: "Conferir os dados da empresa", feito: c.dadosEmpresa, href: hrefSecaoConfig("empresa"), botao: "Conferir" },
+    { id: "empresa", ver: true, titulo: "Conferir os dados da empresa", feito: c.dadosEmpresa, href: hrefSecaoConfig("empresa"), botao: "Conferir",
+      ...(!c.dadosEmpresa && c.faltaNaEmpresa?.length && { falta: `Falta: ${c.faltaNaEmpresa.join(", ")}` }),
+      ...(c.dadosEmpresa && c.temLogo === false && { complemento: "Enviar a logo" }) },
     {
-      id: "campo", ver: pode.equipe, titulo: "Cadastrar quem atende em campo", feito: c.comApp, href: "/colaboradores/novo", botao: "Novo colaborador",
+      id: "campo", ver: pode.equipe, feito: c.comApp,
+      ...(c.semConvite && !c.comApp && pode.acesso !== false
+        ? { titulo: "Convidar quem atende em campo", href: `/colaboradores/${c.semConvite.id}/editar?aba=acesso`, botao: "Enviar convite" }
+        : { titulo: "Cadastrar quem atende em campo", href: "/colaboradores/novo", botao: "Novo colaborador" }),
       ...(c.euAtendo ? {} : { outro: { href: HREF_EU_ATENDO, rotulo: "Eu atendo em campo" } }),
     },
     c.aguardandoAprovacao && !c.temOs
@@ -54,7 +71,10 @@ export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe
       : { id: "orcamento", ver: pode.orcamentos, titulo: "Fazer o primeiro orçamento", feito: !!c.orcamento || c.temOs, href: "/orcamentos/novo", botao: "Novo orçamento" },
     { id: "agendar", ver: pode.ordens, titulo: "Agendar a primeira visita", feito: c.temVisita, href: c.osSemVisita ? `/ordens/${c.osSemVisita.id}` : "/ordens/nova", botao: c.osSemVisita ? "Agendar" : "Nova OS" },
     { id: "concluir", ver: pode.ordens, titulo: "Concluir a primeira OS pelo app", feito: c.osConcluida, href: c.euAtendo ? "/tecnico" : "/ordens", botao: c.euAtendo ? "Abrir o app" : "Ver as OS" },
-    { id: "receber", ver: pode.financeiro, titulo: "Registrar o primeiro recebimento", feito: c.recebeu, href: "/financeiro/contas-receber?periodo=todos", botao: "Contas a receber" },
+    { id: "receber", ver: pode.financeiro, titulo: "Registrar o primeiro recebimento", feito: c.recebeu,
+      ...(c.osACobrar
+        ? { href: `/ordens/${c.osACobrar.id}?aba=cobranca`, botao: "Cobrar a OS" }
+        : { href: "/financeiro/contas-receber?periodo=todos", botao: "Contas a receber" }) },
   ];
   return p.filter((x) => x.ver).map(({ ver: _, ...x }) => x);
 }

@@ -78,7 +78,9 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
       { id: "e2", nome: "Clima Modelo (fictícia)", cnpj: "22222222000191", email: "e2@ficticio.test" },
     ] });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: id, email: `${id}@ficticio.test`, senha: "x", role: u.role })) });
-    // As duas empresas já trabalham no Frivo (têm OS): a Implantação não passa na frente (QA-05, no fim do arquivo)
+    // As duas empresas já trabalham no Frivo (têm OS e são de antes dos Primeiros passos): a Implantação não passa na
+    // frente (QA-05, no fim do arquivo) e a empresa nova tem o caso dela
+    await prisma.empresa.updateMany({ data: { criadoEm: new Date("2026-06-01T12:00:00Z") } });
     for (const e of ["e1", "e2"]) {
       await prisma.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: "Cliente Fictício", cpfCnpj: `cpf-${e}` } });
       await prisma.unidade.create({ data: { id: `un-${e}`, empresaId: e, clienteId: `c-${e}`, nome: "Principal" } });
@@ -123,10 +125,15 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
         como("oper1"); expect(await inicio()).toBe("/calendario");
         await prisma.preferenciaUsuario.create({ data: { usuarioId: "admin1", chave: "primeirosPassos", valor: { fechado: true } } });
         como("admin1"); expect(await inicio()).toBe("/calendario");
+        await prisma.preferenciaUsuario.deleteMany();
+        // a tela que a empresa escolheu vale mais que os Primeiros passos
+        await prisma.configuracao.create({ data: { empresaId: "e1", telaInicialEscritorio: "pendencias" } });
+        como("admin1"); expect(await inicio()).toBe("/pendencias");
         // a outra empresa (com OS) não muda
         como("admin2"); expect(await inicio()).toBe("/calendario");
       } finally {
         await prisma.ordemServico.create({ data: { id: "os-e1", empresaId: "e1", numero: "OS-1", clienteId: "c-e1", unidadeId: "un-e1", criadoPorId: "admin1", descricao: "Manutenção" } });
+        await prisma.empresa.update({ where: { id: "e1" }, data: { criadoEm: new Date("2026-06-01T12:00:00Z") } });
       }
     });
 
