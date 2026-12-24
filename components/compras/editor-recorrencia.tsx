@@ -1,6 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,12 @@ interface ItemForm { _k: string; produtoId: string; descricao: string; quantidad
 let seq = 0;
 const UNIDADE: Record<Frequencia, string> = { SEMANAL: "Em semanas", QUINZENAL: "Em quinzenas", MENSAL: "Em meses" };
 const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "" });
+
+/** A regra como abriu, na forma do que se grava: o servidor confere se outra pessoa (ou a rotina) mudou enquanto isso */
+const comoAbriu = (r: RecorrenciaTela) => ({
+  nome: r.nome, fornecedorId: r.fornecedor?.id ?? null, compradorId: r.compradorId, motivo: r.motivo, observacao: r.observacao,
+  frequencia: r.frequencia, intervalo: r.intervalo, proximaEm: r.proximaEm, fimEm: r.fimEm, ativo: r.ativo, itens: r.itens,
+});
 
 /**
  * Frente F, item 3: o editor do PEDIDO RECORRENTE. Nome, itens (produto ou texto, quantidade, unidade, estimado),
@@ -85,7 +92,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     };
     setSalvando(true);
     try {
-      const r = await fetch(edita ? `/api/compras/recorrentes/${edita.id}` : "/api/compras/recorrentes", { method: edita ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = await gravarConferindoMudanca(edita ? `/api/compras/recorrentes/${edita.id}` : "/api/compras/recorrentes", { ...corpo, ...(edita && { antes: comoAbriu(edita) }) }, edita ? "PUT" : "POST");
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d);

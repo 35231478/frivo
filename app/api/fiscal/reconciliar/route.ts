@@ -10,6 +10,7 @@ import { responderRotina } from "@/lib/rotinas/servidor";
  * Liberado no middleware (rota de cron).
  */
 const LIMITE = 50;
+export const maxDuration = 300;
 
 function autorizado(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;

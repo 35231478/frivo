@@ -88,6 +88,12 @@ describe("Conta por foto no ⊕ do topo", () => {
     expect(lerEGuardar).toHaveBeenCalledWith(foto, true);
     expect(push).toHaveBeenCalledWith("/financeiro/contas-pagar/nova?documento=abc");
   });
+  it("24/12: OS urgente, só no celular e logo depois de Ordem de serviço, abre a nova OS com a prioridade", async () => {
+    await topo([]);
+    const item = document.querySelector<HTMLAnchorElement>("[data-item=novo-os-urgente]")!;
+    expect([item.getAttribute("href"), item.className.includes("lg:hidden")]).toEqual(["/ordens/nova?prioridade=URGENTE", true]);
+    expect(item.previousElementSibling?.getAttribute("data-item")).toBe("novo-os");
+  });
   it("sem o módulo de leitura, não aparece", async () => {
     await topo(["frivoIa"]);
     expect(document.querySelector("[data-item=novo-conta-por-foto]")).toBeNull();

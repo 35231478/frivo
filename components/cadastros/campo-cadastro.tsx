@@ -20,6 +20,7 @@ import { cpfValido } from "@/lib/documento";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { confirmar } from "@/components/ui/avisos";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
+import { idDoAvulso } from "@/lib/clientes/perfis";
 import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { alvoDoCadastro, camposRapidos, permissaoCriarCadastro, permissaoEditarCadastro, valoresDoItem } from "@/components/cadastros/seletor-cadastro";
@@ -395,7 +396,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
       {podeCriar && (
         <CadastroRapidoModal
           aberto={!!cadastrando} onFechar={() => setCadastrando(null)} titulo={ehCliente ? "Novo cliente" : "Novo fornecedor"}
-          campos={ehCliente ? CLIENTE.campos : camposRapidos(defForn)} valoresIniciais={cadastrando ?? undefined}
+          campos={ehCliente ? CLIENTE.campos : camposRapidos(defForn).map((c, i) => (i ? c : { ...c, avisoParecidos: true }))} valoresIniciais={cadastrando ?? undefined}
           linkCadastroCompleto={ehCliente ? CLIENTE.link : "/clientes/novo?perfil=fornecedor"}
           criar={async (v) => {
             let c: { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; documento?: string | null; telefone?: string | null; celular?: string | null };
@@ -412,6 +413,11 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             return { value: novo.valor, label: rotuloDe(novo) };
           }}
           contexto={comSugestao ? sugestaoCriar?.contexto : undefined}
+          existente={{ pode: (chave) => opcoes.some((o) => o.valor === (idDoAvulso(chave) ?? chave)), usar: (chave) => {
+            const o = opcoes.find((x) => x.valor === (idDoAvulso(chave) ?? chave));
+            setCadastrando(null);
+            if (o) void escolher({ k: "cad", o });
+          } }}
           onCriado={() => {
             setCadastrando(null);
             const c = criado.current;

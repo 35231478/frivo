@@ -10,7 +10,7 @@ import type { CobrancaMateriais } from "@/lib/orcamentos/materiais";
  * materiais, só de leitura) e, a cada mudança, se separam de novo. O erro do servidor em "produtos.0" cai na linha certa.
  */
 export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, onServicos, onProdutos, catalogoServicos, catalogoProdutos, cadastros,
-  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto }: {
+  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto, dependenciasDaLinha }: {
   titulo: string; dica?: string;
   servicos: ItemTabela[]; produtos: ItemTabela[]; pecasDerivadas: ItemTabela[];
   onServicos: (l: ItemTabela[]) => void; onProdutos: (l: ItemTabela[]) => void;
@@ -21,13 +21,17 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
   onServicoDoCatalogo?: (it: ItemTabela, c: CatalogoItem) => void;
   extraServico?: (it: ItemTabela) => React.ReactNode;
   infoProduto?: (it: ItemTabela, total: number) => React.ReactNode;
+  /** O que `extraServico` e `infoProduto` usam além do item */
+  dependenciasDaLinha?: readonly unknown[];
 }) {
   const catalogo = useMemo<CatalogoItem[]>(() => [
     ...catalogoServicos.map((c) => ({ ...c, grupo: "SERVICO" as const })), ...catalogoProdutos.map((c) => ({ ...c, grupo: "PRODUTO" as const })),
   ], [catalogoServicos, catalogoProdutos]);
-  const itens = useMemo<ItemTabela[]>(() => [
-    ...servicos.map((s) => ({ ...s, grupo: "SERVICO" as const })), ...[...produtos, ...pecasDerivadas].map((p) => ({ ...p, grupo: "PRODUTO" as const })),
-  ], [servicos, produtos, pecasDerivadas]);
+  // A linha que já tem o tipo passa como está: só a que mudou é redesenhada (ItensTabela › dependenciasDaLinha)
+  const itens = useMemo<ItemTabela[]>(() => {
+    const com = (grupo: "SERVICO" | "PRODUTO") => (x: ItemTabela): ItemTabela => (x.grupo === grupo ? x : { ...x, grupo });
+    return [...servicos.map(com("SERVICO")), ...[...produtos, ...pecasDerivadas].map(com("PRODUTO"))];
+  }, [servicos, produtos, pecasDerivadas]);
   return (
     <ItensTabela
       titulo={titulo} dica={dica} nome="servicos" comGrupo
@@ -40,7 +44,7 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
         onProdutos(l.filter((x) => x.grupo === "PRODUTO" && !x.derivada));
       }}
       tabela={tabela} tabelaDoClienteId={tabelaDoClienteId} podeAlterarPrecoTabela={podeAlterarPrecoTabela}
-      totalEditavel regraMateriais={regraMateriais}
+      totalEditavel regraMateriais={regraMateriais} dependenciasDaLinha={dependenciasDaLinha}
       onAdicionadoDoCatalogo={(it, c) => { if (c.grupo === "SERVICO") onServicoDoCatalogo?.(it, c); }}
       extraLinha={extraServico && ((it) => (it.grupo === "SERVICO" ? extraServico(it) : null))}
       infoLinha={infoProduto && ((it, total) => (it.grupo === "PRODUTO" ? infoProduto(it, total) : null))}

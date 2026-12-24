@@ -1,6 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
@@ -109,13 +110,14 @@ function Editor({ base, config, plano }: ConfigurarDreProps) {
     mudar(excluirItem(c, i.item.id));
   };
 
+  const gravar = useGravarConfig(API_CONFIGURAR_DRE, { base, config });
   async function salvar(e: FormEvent) {
     e.preventDefault();
     const conferida = schemaConfigDre.safeParse(c);
     if (!conferida.success) { setErro(conferida.error.issues[0].message); return; }
     setSalvando(true); setErro(null);
     try {
-      const r = await fetch(API_CONFIGURAR_DRE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base, config: c }) });
+      const r = await gravar({ base, config: c });
       if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Configuração não salva. Tente de novo."); return; }
       toast("Configuração salva.");
       window.dispatchEvent(new Event(EVENTO_FORMULARIO_SALVO));

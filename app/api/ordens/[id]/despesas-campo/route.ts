@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo, exigirPermissao } from "@/lib/permissoes-server";
+import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { lancarDespesaEscritorio, listarDespesas, soEscritorio } from "@/lib/execucao/despesas";
 import { despesaOsEscritorioSchema } from "@/lib/execucao/despesa-escritorio";
 import { prisma } from "@/lib/prisma";
@@ -7,9 +8,9 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** As despesas de campo desta OS (o custo que fica na OS), para quem vê o Financeiro. */
+/** As despesas de campo desta OS (o custo que fica na OS), para quem vê o Financeiro ou aprova as despesas. */
 export async function GET(_: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("financeiro", "visualizar");
+  const guard = await exigirDespesasCampo(PERMISSOES_VER_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

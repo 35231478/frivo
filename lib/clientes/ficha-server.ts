@@ -5,6 +5,7 @@ import { perdasRecentesDoCliente } from "@/lib/financeiro/perda-estorno-server";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
 import type { QuemVe } from "@/lib/escopo/proprios";
+import { impactoCliente } from "@/lib/inativacao-server";
 import { obrasEntreguesDoCliente } from "@/lib/projetos/entrega-server";
 
 /**
@@ -28,7 +29,7 @@ export async function carregarFichaCliente(id: string, empresaId: string, quem?:
   });
   if (!cliente) return null;
 
-  const [{ status, totalProximos30Dias, valorEmAtraso }, perdas12m, satisfacao, unidadesInativas, contatosInativos, obrasEntregues] = await Promise.all([
+  const [{ status, totalProximos30Dias, valorEmAtraso }, perdas12m, satisfacao, unidadesInativas, contatosInativos, obrasEntregues, impacto] = await Promise.all([
     calcularStatusFinanceiroDetalhado(id, empresaId),
     perdasRecentesDoCliente(id, empresaId),
     // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, o selo conta só as OS da pessoa
@@ -38,8 +39,10 @@ export async function carregarFichaCliente(id: string, empresaId: string, quem?:
     prisma.contatoCliente.findMany({ where: { clienteId: id, empresaId, ativo: false }, orderBy: { nome: "asc" } }),
     // Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (tolerante: sem a tabela no banco, a ficha abre)
     obrasEntreguesDoCliente(empresaId, id).catch(() => []),
+    // Inativo: o que ainda segue em andamento aparece no alto da ficha
+    cliente.ativo ? null : impactoCliente(id, empresaId),
   ]);
   // Contatos vão para o client sem hash/senha do portal
-  const dados = { ...cliente, contatosCliente: cliente.contatosCliente.map(contatoSeguro), unidadesInativas, contatosInativos: contatosInativos.map(contatoSeguro), obrasEntregues };
+  const dados = { ...cliente, contatosCliente: cliente.contatosCliente.map(contatoSeguro), unidadesInativas, contatosInativos: contatosInativos.map(contatoSeguro), obrasEntregues, pendencias: impacto?.avisos };
   return { dados, status, totalProximos30Dias, valorEmAtraso, perdas12m, satisfacao: satisfacao.get(id) ?? SEM_AVALIACAO };
 }

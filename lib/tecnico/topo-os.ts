@@ -33,6 +33,7 @@ export function detalhesDaOs(c: CartaoTela, op: { titulo?: string | null; verDad
     ["Etapa", c.obra?.etapa ?? null],
     ["Horário", c.hora ? `${c.hora}${c.duracaoMin ? ` · ${duracaoTexto(c.duracaoMin)}` : ""}` : null],
     ["Local", op.verDados ? c.unidade : null],
+    ["Contato no local", op.verDados ? c.responsavelLocal ?? null : null],
     ["Prioridade", LABELS_PRIORIDADE[c.prioridade] ?? c.prioridade],
     ["Origem", c.origem ? ORIGEM[c.origem] ?? c.origem : null],
     ["Aberta por", c.criadoPor],

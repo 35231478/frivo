@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { locaisNaData } from "@/lib/equipamento/local-na-data-server";
 import { comEscopo } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
@@ -52,11 +54,15 @@ export interface EventoHistorico {
   adicionais: AdicionalHistorico[];
   resumo: string | null;
   os: { id: string; numero: string; status: string };
+  /** "Cliente · Local" em que a OS foi feita, quando não é o de hoje (o equipamento mudou de lugar) */
+  onde?: string | null;
   atividadeId: string | null;
   /** Link público do relatório da atividade, já com o token (null quando não há atividade). */
   linkRelatorio: string | null;
   formularios: FormularioResumo[];
 }
+
+const SELECT_ONDE = { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } as const;
 
 /** `escopoOs`: COM-1 — com "Ver só os próprios" em OS, a linha do tempo só traz as OS do escopo de quem vê. */
 export async function carregarHistoricoEquipamento(empresaId: string, equipamentoId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<EventoHistorico[]> {
@@ -77,14 +83,14 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
         id: true, titulo: true, status: true, dataAgendada: true, criadoEm: true, resumo: true, tokenRelatorio: true,
         tipoOs: { select: { nome: true, cor: true } },
         tecnico: { select: { nome: true } },
-        ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true } },
+        ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true, ...SELECT_ONDE } },
         equipamentos: { where: { equipamentoId }, select: { feito: true, feitoEm: true, observacao: true } },
       },
     }),
     prisma.ordemServico.findMany({
       where: comEscopo({ empresaId, equipamentoId, atividades: { none: {} } }, escopoOs),
       orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, dataConclusao: true },
+      select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, dataConclusao: true, ...SELECT_ONDE },
     }),
     prisma.respostaFormularioEquipamento.findMany({
       where: { empresaId, equipamentoId },
@@ -154,6 +160,16 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
     formsPorAtividade.set(r.atividadeId, porForm);
   }
 
+  const [localEm, dono] = await Promise.all([
+    locaisNaData(empresaId, [equipamentoId]),
+    prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { unidade: { select: { clienteId: true } } } }),
+  ]);
+  const ondeFoi = (o: { clienteId: string; cliente: { nome: string; nomeFantasia: string | null }; unidade: { nome: string } | null }, data: Date): string | null => {
+    const l = localEm(equipamentoId, data, { clienteId: o.clienteId, unidade: o.unidade?.nome ?? null });
+    if (!l.mudou) return null;
+    return [o.clienteId !== dono?.unidade.clienteId ? nomeExibido(o.cliente) : null, l.texto].filter(Boolean).join(" · ") || null;
+  };
+
   const eventos: EventoHistorico[] = atividades.map((a) => {
     const vinculo = a.equipamentos[0];
     const concluida = a.status === "CONCLUIDA";
@@ -175,6 +191,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       adicionais: adicionaisPorAtividade.get(a.id) ?? [],
       resumo: a.resumo ?? null,
       os: { id: a.ordemServico.id, numero: a.ordemServico.numero, status: a.ordemServico.status },
+      onde: ondeFoi(a.ordemServico, data),
       atividadeId: a.id,
       linkRelatorio: linkRelatorioAtividade(a),
       formularios: [...(formsPorAtividade.get(a.id)?.values() ?? [])],
@@ -199,6 +216,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       adicionais: [],
       resumo: null,
       os: { id: o.id, numero: o.numero, status: o.status },
+      onde: ondeFoi(o, o.dataConclusao ?? o.criadoEm),
       atividadeId: null,
       linkRelatorio: null,
       formularios: [],

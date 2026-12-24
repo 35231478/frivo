@@ -55,6 +55,14 @@ export async function listarRecorrencias(empresaId: string): Promise<Recorrencia
   return regras.map(paraTela);
 }
 
+/** A regra como está gravada, na forma do que a tela manda (lib/ao-mesmo-tempo/config) */
+export async function recorrenciaGravada(empresaId: string, id: string) {
+  const r = await prisma.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
+  if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+  const { fornecedor, ...t } = paraTela(r);
+  return { ...t, fornecedorId: fornecedor?.id ?? null };
+}
+
 /** Cria (sem id) ou edita a regra. Devolve a regra para a tela. */
 export async function salvarRecorrencia(
   empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string,

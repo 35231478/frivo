@@ -42,13 +42,15 @@ describe("quem aparece e o que falta", () => {
     // O percentual de outro ano não vale para este
     expect(sugestaoReajuste({ ...base, preparos: [preparo({ ano: 2026 })] }, [], DEZ)!.falta).toBe("PERCENTUAL");
   });
-  it("dois meses antes não aparece; sem reajuste no cadastro, só perto do aniversário", () => {
+  it("dois meses antes não aparece; Sem reajuste no cadastro não aparece, a menos que alguém já tenha informado o percentual", () => {
     expect(sugestaoReajuste(base, [], { ano: 2026, mes: 11, dia: 30 })).toBeNull();
     const sem = { ...base, reajusteAtivo: false, reajusteIndice: null };
-    expect(sugestaoReajuste(sem, [], DEZ)).toMatchObject({ semRegra: true, falta: "PERCENTUAL" });
-    expect(sugestaoReajuste(sem, [], { ano: 2027, mes: 2, dia: 1 })!.situacao).toBe("PENDENTE");
-    expect(sugestaoReajuste(sem, [], { ano: 2027, mes: 3, dia: 1 })).toBeNull();
-    expect(sugestaoReajuste(sem, [2027], JAN)).toBeNull();
+    for (const quando of [DEZ, JAN, { ano: 2027, mes: 2, dia: 1 }, { ano: 2027, mes: 3, dia: 1 }]) expect(sugestaoReajuste(sem, [], quando)).toBeNull();
+    // O percentual já informado (carta ou aceite em andamento) segue até a decisão
+    const preparado = { ...sem, preparos: [preparo()] };
+    expect(sugestaoReajuste(preparado, [], DEZ)).toMatchObject({ semRegra: true, falta: null, aplicavel: true, valorNovo: 1044.6 });
+    expect(sugestaoReajuste(preparado, [], { ano: 2027, mes: 3, dia: 1 })!.situacao).toBe("PENDENTE");
+    expect(sugestaoReajuste(preparado, [2027], JAN)).toBeNull();
     // Com reajuste no cadastro, segue na lista até alguém decidir
     expect(sugestaoReajuste(base, [], { ano: 2027, mes: 9, dia: 1 })!.situacao).toBe("PENDENTE");
   });

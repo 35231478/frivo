@@ -20,7 +20,7 @@ const GUARDAS: Record<string, string> = {
   exigirConciliar: "lib/financeiro/conciliacao-permissao-server", exigirCusto: "lib/projetos/rotas-planilha", exigirDonoDoFrivo: "lib/empresa/guarda-dono",
   exigirExportacao: "lib/importacao/rotas", exigirFotosProduto: "lib/produtos/fotos-server", exigirImportacao: "lib/importacao/rotas",
   exigirImportarFotos: "lib/importacao/rotas", exigirImportarLancamentos: "lib/importacao/lancamentos-rotas", exigirLocal: "lib/localizacoes/anexos-server",
-  exigirLotes: "lib/importacao/lotes-rotas", exigirNotaRecebida: "lib/permissoes-server", exigirObraEOs: "lib/projetos/rotas-os",
+  exigirLotes: "lib/importacao/lotes-rotas", exigirNotaRecebida: "lib/permissoes-server", exigirDespesasCampo: "lib/permissoes-server", exigirObraEOs: "lib/projetos/rotas-os",
   exigirOcorrencias: "lib/ocorrencias/api-server", exigirPlanilha: "lib/projetos/rotas-planilha", guardaDaAssinatura: "lib/assinatura/rotas",
   guardaDeDocumentos: "lib/documentos/documentos-rotas", guardaDeEnvio: "lib/documentacao/pacote-rotas", guardaDoAceite: "lib/os/aceite-rotas",
   guardaDoAgendador: "lib/relatorios/agendador-rotas", guardaDoDono: "lib/anotacoes/guarda", guardaDoEnvio: "lib/relatorio-envio/rotas",

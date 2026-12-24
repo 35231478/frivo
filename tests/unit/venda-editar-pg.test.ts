@@ -158,6 +158,18 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect(await prisma.orcamentoEvento.count({ where: { orcamentoId: o, tipo: "VENDA_CRIADA" } })).toBe(1);
   });
 
+  it("a observação da linha vai para a OS; a OS de antes, só com o nome, não conta como alterada nela", async () => {
+    const comObs = (l: object[]) => l.map((x) => ({ ...x, observacao: "Térreo · Loja 1" }));
+    const id = await vendaAprovada({ servicos: comObs(BASE.servicos) });
+    const os = await osDe(id);
+    const nome = BASE.servicos[0].descricao;
+    expect(os.itens[0].descricao).toBe(`${nome} — Térreo · Loja 1`);
+    await prisma.osItemOrcamento.updateMany({ where: { ordemServicoId: os.id }, data: { descricao: nome } });
+    const r = await editar(id, { servicos: comObs(dobro), parcelasPlano: null });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await osDe(id)).itens.map((i: any) => [i.descricao, Number(i.quantidade)])).toEqual([[`${nome} — Térreo · Loja 1`, 2]]);
+  });
+
   it("OS começada: os itens não mudam, os vencimentos sim", async () => {
     const id = await vendaAprovada();
     const os = await osDe(id);

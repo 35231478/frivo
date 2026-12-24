@@ -387,7 +387,7 @@ const interna = async (id: string, versao?: string) => {
 // atividade, com os horários e o colaborador) no lugar de Equipe e Horários e duração. R1: o técnico que executou assina no fim
 // Relatório único (a2): cada atividade é uma seção, com a informação de atendimento, os equipamentos atendidos nela e
 // o formulário dela ("atividades" no lugar de "atendimento", "equipamentos" e "checklistGeral")
-const TODAS = ["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atividades", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
+const TODAS = ["cabecalho", "resultado", "indice", "clienteLocal", "complementares", "descricao", "atividades", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
 const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos");
 
 describe("relatório único", () => {
@@ -408,7 +408,7 @@ describe("relatório único", () => {
     expect(attrs(h, "data-equipamento")).toEqual(["eqB", "eqA"]);
     // só o eqA tem TAG (R4: na linha de identificação do cabeçalho do bloco)
     expect(attrs(h, "data-identificacao").length).toBe(2);
-    expect(h.match(/TAG [A-Z0-9-]+/g)).toEqual(["TAG AC-07"]);
+    expect(h.slice(h.indexOf("data-equipamento=")).match(/TAG [A-Z0-9-]+/g)).toEqual(["TAG AC-07"]); // sem contar a lista do alto
     const blocoA = h.slice(h.indexOf('data-equipamento="eqA"'));
     expect(blocoA).toContain(IMG("FOTO_A"));
     expect(blocoA).not.toContain(IMG("FOTO_B"));
@@ -430,7 +430,7 @@ describe("relatório único", () => {
   it("a configuração da empresa manda, igual para todos: o antigo 'só interno' e a desligada não aparecem", async () => {
     salvarConfig(comConfig({ fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: true } }));
     const cli = await publica("tok-1");
-    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atividades", "observacoes", "assinaturas", "executadoPor"]);
+    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "indice", "clienteLocal", "complementares", "descricao", "atividades", "observacoes", "assinaturas", "executadoPor"]);
     expect(cli).toContain("1h 35min"); // os horários ligados para o cliente aparecem nos quadros da atividade
     expect(cli).not.toContain(IMG("FOTO_A"));
     expect(cli).not.toContain(IMG("FOTO_GERAL"));

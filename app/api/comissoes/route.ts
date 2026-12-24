@@ -1,8 +1,9 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { configComissaoSchema } from "@/lib/comissoes/regras";
-import { telaDeComissoes } from "@/lib/comissoes/servidor";
+import { configParaGravar, telaDeComissoes } from "@/lib/comissoes/servidor";
 import { gravarRetornoDias } from "@/lib/desempenho/retorno-dias-server";
 
 /**
@@ -24,10 +25,15 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("desempenho", "gerenciar");
   if (guard.erro) return guard.resposta;
-  const parsed = configComissaoSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = configComissaoSchema.safeParse(envio.corpo);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const empresaId = guard.session.user!.empresaId;
-  const d = parsed.data;
+  const { dados: d, recusa } = conferirConfig(envio, parsed.data, await configParaGravar(empresaId), {
+    quando: "Liberar a comissão", executorQuando: "Liberar a comissão do técnico", vencimentoTipo: "Vence no mês seguinte", vencimentoDia: "Dia do vencimento",
+    tiposRetorno: "Tipos de OS de retorno", retornoDias: "Retorno no mesmo equipamento (dias)",
+  }, (v) => configComissaoSchema.safeParse(v).data);
+  if (recusa) return recusa;
   if (d.tiposRetorno?.length && (await prisma.tipoOs.count({ where: { empresaId, id: { in: d.tiposRetorno } } })) !== new Set(d.tiposRetorno).size) {
     return NextResponse.json({ erro: "Tipo de OS não encontrado nesta empresa." }, { status: 400 });
   }
