@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookmarkPlus, ChevronDown, Filter, Info, Search, Star, Trash2, X } from "lucide-react";
+import { BookmarkPlus, ChevronDown, Filter, Info, Pin, Search, Star, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { chaveFiltros, lerFiltrosFavoritos, MAX_FILTROS_SALVOS, type FiltroSalvo, type FiltrosFavoritos } from "@/lib/preferencias";
+import { chaveFiltros, chaveLocalFiltros, lerFiltrosFavoritos, MAX_FILTROS_SALVOS, type FiltroSalvo, type FiltrosFavoritos } from "@/lib/preferencias";
+import { doFiltroSalvo, periodoParaSalvar } from "@/lib/periodo";
+import { toast } from "@/components/ui/avisos";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Navegar = (m: Record<string, string | null>) => void;
+const MSG_NAO_GUARDOU = "Filtro guardado só neste navegador. Tente de novo com conexão.";
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -21,7 +24,7 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 export function useFiltrosFavoritos(tela: string) {
   const { usuarioId } = usePermissoes();
   const chave = chaveFiltros(tela);
-  const local = usuarioId ? `frivo:${chave}:${usuarioId}` : `frivo:${chave}`;
+  const local = chaveLocalFiltros(tela, usuarioId);
   const [guardado, setGuardado] = useState<FiltrosFavoritos>({ favoritos: [] });
   const agora = useRef(guardado);
   const por = useCallback((v: FiltrosFavoritos) => {
@@ -43,7 +46,8 @@ export function useFiltrosFavoritos(tela: string) {
   }, [chave, local, por]);
   const gravar = useCallback((v: FiltrosFavoritos) => {
     por(v);
-    fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) }).catch(() => {});
+    fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) })
+      .then((r) => { if (!r.ok) toast(MSG_NAO_GUARDOU, "erro"); }).catch(() => toast(MSG_NAO_GUARDOU, "erro"));
   }, [chave, por]);
   const alternar = useCallback((id: string) => {
     const { favoritos } = agora.current;
@@ -52,12 +56,19 @@ export function useFiltrosFavoritos(tela: string) {
   /** O mesmo nome (sem ligar para acento e maiúscula) troca a combinação que existia */
   const salvar = useCallback((novo: FiltroSalvo) => {
     const outros = (agora.current.salvos ?? []).filter((s) => semAcento(s.nome) !== semAcento(novo.nome));
-    gravar({ ...agora.current, salvos: [...outros, novo] });
+    const { abrirCom, ...resto } = agora.current;
+    gravar({ ...resto, salvos: [...outros, novo], ...(abrirCom && { abrirCom: semAcento(abrirCom) === semAcento(novo.nome) ? novo.nome : abrirCom }) });
   }, [gravar]);
   const removerSalvo = useCallback((nome: string) => {
-    gravar({ ...agora.current, salvos: (agora.current.salvos ?? []).filter((s) => s.nome !== nome) });
+    const { abrirCom, ...resto } = agora.current;
+    gravar({ ...resto, salvos: (resto.salvos ?? []).filter((s) => s.nome !== nome), ...(abrirCom && abrirCom !== nome && { abrirCom }) });
   }, [gravar]);
-  return { favoritos: guardado.favoritos, salvos: guardado.salvos ?? [], alternar, salvar, removerSalvo };
+  /** O filtro salvo com que a lista abre; o mesmo de novo = volta a abrir no padrão */
+  const alternarAbrirCom = useCallback((nome: string) => {
+    const { abrirCom, ...resto } = agora.current;
+    gravar({ ...resto, ...(abrirCom !== nome && { abrirCom: nome }) });
+  }, [gravar]);
+  return { favoritos: guardado.favoritos, salvos: guardado.salvos ?? [], abrirCom: guardado.abrirCom, alternar, salvar, removerSalvo, alternarAbrirCom };
 }
 
 /**
@@ -68,7 +79,7 @@ export function useFiltrosFavoritos(tela: string) {
  * toque aplica. O filtro vale na hora; o número no botão diz quantos estão ligados. "Limpar filtros", no rodapé, tira
  * todos. Financeiro, Vendas, Compras e os cadastros usam o MaisFiltros (components/listagem/mais-filtros).
  */
-export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = [], valores, className }: {
+export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = [], paramsPeriodo = [], abreCom = false, valores, className }: {
   /** A lista (a chave da estrela e dos Salvos) */
   tela: string;
   filtros: FiltroDef[];
@@ -77,6 +88,10 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
   aviso?: ReactNode;
   /** Outros parâmetros que "Limpar filtros" também tira (a busca, os filtros rápidos) */
   paramsExtras?: string[];
+  /** Os parâmetros do período da lista: vão no filtro salvo, mas não contam como filtro nem saem no "Limpar filtros" */
+  paramsPeriodo?: string[];
+  /** A lista lembra os filtros (useFiltrosLembrados): o filtro salvo pode ser o de abertura */
+  abreCom?: boolean;
   /** Os valores de agora, nas telas que guardam o filtro nelas mesmas (Mapa, Linha do tempo, Agenda). Sem: o endereço */
   valores?: Record<string, string>;
   className?: string;
@@ -88,7 +103,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
   const [pesquisa, setPesquisa] = useState("");
   const [recolhidos, setRecolhidos] = useState<string[]>([]);
   const [nome, setNome] = useState<string | null>(null);
-  const { favoritos, salvos, alternar, salvar, removerSalvo } = useFiltrosFavoritos(tela);
+  const { favoritos, salvos, abrirCom, alternar, salvar, removerSalvo, alternarAbrirCom } = useFiltrosFavoritos(tela);
 
   const ativo = (f: FiltroDef) => f.params.some((k) => valor(k) !== "");
   const ativos = filtros.filter(ativo).length;
@@ -114,12 +129,14 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
     e.stopPropagation();
     const n = (nome ?? "").trim();
     if (!n || nadaLigado) return;
-    salvar({ nome: n, params: ligados });
+    salvar({ nome: n, params: { ...ligados, ...periodoParaSalvar(Object.fromEntries(paramsPeriodo.map((k) => [k, valor(k)]))) } });
     setNome(null);
     setAba("salvos");
   }
   function aplicarSalvo(s: FiltroSalvo) {
-    navegar(Object.fromEntries(params.map((k) => [k, s.params[k] ?? null])));
+    // O salvo sem período (guardado no padrão, ou de antes do período entrar) volta ao período padrão da lista
+    const p = doFiltroSalvo(s.params);
+    navegar(Object.fromEntries([...params, ...paramsPeriodo].map((k) => [k, p[k] ?? null])));
     setAberta(false);
   }
   const porQueNaoSalva = nadaLigado ? "Nenhum filtro aplicado" : cheio ? `Limite de ${MAX_FILTROS_SALVOS} filtros salvos` : null;
@@ -176,6 +193,13 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
                     <button type="button" onClick={() => aplicarSalvo(s)} className="flex-1 min-w-0 truncate px-4 py-3 text-left text-sm font-semibold text-ink hover:text-primary-700" data-aplicar-salvo>
                       {s.nome}
                     </button>
+                    {abreCom && (
+                      <button type="button" onClick={() => alternarAbrirCom(s.nome)} aria-pressed={abrirCom === s.nome} data-abrir-com
+                        aria-label={abrirCom === s.nome ? `Não abrir mais a lista com ${s.nome}` : `Abrir a lista com ${s.nome}`}
+                        title={abrirCom === s.nome ? "A lista abre com este filtro" : "Abrir a lista com este filtro"} className={botaoDoCartao}>
+                        <Pin className={cn("w-4 h-4", abrirCom === s.nome && "fill-primary-500 text-primary-600")} aria-hidden />
+                      </button>
+                    )}
                     <button type="button" onClick={() => removerSalvo(s.nome)} aria-label={`Remover o filtro ${s.nome}`} title="Remover" className={botaoDoCartao} data-remover-salvo>
                       <Trash2 className="w-4 h-4" aria-hidden />
                     </button>
