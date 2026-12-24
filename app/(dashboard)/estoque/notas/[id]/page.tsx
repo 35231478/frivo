@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_FORMA_PAGAMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { carregarNota, ErroNota, parcelasDoRascunho } from "@/lib/compras/notas";
-import { chaveDePara, custosUnitariosDaNota, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
+import { chaveDePara, custosUnitariosDaNota, diaNoBrasil, fatoresDoXml, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf } from "@/lib/compras/parcelas";
 import { custosMedios } from "@/lib/estoque/custo";
 import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/estoque/preco";
@@ -187,7 +187,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
   const comConversao = await prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])))] } }, select: { id: true, conversoesCompra: SELECT_CONVERSOES } });
   const conversoes = new Map(comConversao.map((p) => [p.id, conversoesDe(p)]));
-  const custosNota = custosUnitariosDaNota(nota.xml);
+  const custosNota = custosUnitariosDaNota(nota.xml), doXml = fatoresDoXml(nota.xml);
   const parecidos = await produtosParecidos(empresaId, nota.itens.filter((i) => !i.produtoId).map((i) => ({ id: i.id, descricao: i.descricaoFornecedor, gtin: i.gtin })));
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
@@ -199,6 +199,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
       fiscal: { ncm: i.ncm, cest: i.cest, gtin: i.gtin, origemMercadoria: i.origem, unidadeTributavel: i.unidadeTributavel },
       fator: Number(i.fatorConversao),
       fatorAprendido: dp && dp.produtoId === i.produtoId ? { unidade: dp.unidadeOrigem, fator: Number(dp.fatorConversao) } : null,
+      fatorDoXml: doXml.get(i.numeroItem) ?? null,
       produto: p ? {
         id: p.id, nome: p.nome, unidade: p.unidade, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
         margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null, conversoes: conversoes.get(p.id),
