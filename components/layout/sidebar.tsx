@@ -25,7 +25,7 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   Target, Star,
   BarChart3, MapPin, CalendarCheck, Route,
   Shapes, BadgeCheck,
-  Ruler, Warehouse ReceiptText,
+  Ruler, Warehouse, ReceiptText,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
