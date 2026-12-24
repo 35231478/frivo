@@ -166,7 +166,9 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
   );
 }
 
-interface EstadoAprovacao { souRt: boolean; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[]; devolucoes?: ({ mes: string } & DevolucaoDoMes)[] }
+interface EstadoAprovacao { souRt: boolean; /** Houve troca de RT: só os meses de quem pede */ meus?: string[]; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[]; devolucoes?: ({ mes: string } & DevolucaoDoMes)[] }
+
+const meu = (e: EstadoAprovacao, mes: string) => e.souRt && (!e.meus || e.meus.includes(mes));
 
 /** As aprovações do plano, com o que mudou em cada mês, e o aprovar ou desfazer do RT */
 function useAprovacoes(pmocId: string, aoMudar?: () => void) {
@@ -230,7 +232,7 @@ export function MesesAlterados({ pmocId, aoMudar }: { pmocId: string; aoMudar?: 
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a href={`/api/pmocs/${pmocId}/relatorio-mensal?mes=${a.mes}&inline=1`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline min-h-10">Ver o PDF <ExternalLink className="w-3.5 h-3.5" aria-hidden /></a>
-            {estado.souRt && <Button type="button" variant="secondary" loading={salvando === `POST ${a.mes}`} disabled={!!salvando} onClick={() => void mudar("POST", a.mes)} data-aprovar-de-novo={a.mes}>Aprovar de novo</Button>}
+            {meu(estado, a.mes) && <Button type="button" variant="secondary" loading={salvando === `POST ${a.mes}`} disabled={!!salvando} onClick={() => void mudar("POST", a.mes)} data-aprovar-de-novo={a.mes}>Aprovar de novo</Button>}
           </div>
         </div>
       ))}
@@ -265,10 +267,10 @@ export function AprovacaoDoMes({ pmocId, mes, aoMudar }: { pmocId: string; mes: 
         <p className={cn("text-sm inline-flex items-start gap-1.5", alterado ? "text-ink-muted" : "text-ok-texto")} data-aprovacao-texto><BadgeCheck className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {aprovacao.texto}</p>
       ) : (
         <p className="text-sm text-ink-muted" data-sem-aprovacao>
-          {!estado.souRt ? "Sem aprovação do RT no sistema." : aprovavel ? "Mês ainda não aprovado." : "O mês ainda não terminou."}
+          {!meu(estado, mes) ? "Sem aprovação do RT no sistema." : aprovavel ? "Mês ainda não aprovado." : "O mês ainda não terminou."}
         </p>
       )}
-      {estado.souRt && (aprovacao || aprovavel) && (
+      {meu(estado, mes) && (aprovacao || aprovavel) && (
         <div className="flex flex-wrap gap-2">
           {(!aprovacao || alterado) && (
             <Button type="button" variant="secondary" loading={salvando === `POST ${mes}`} disabled={!!salvando} onClick={() => void mudar("POST", mes)}

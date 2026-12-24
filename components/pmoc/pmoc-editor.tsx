@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
+  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen, UserCheck,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -42,6 +42,7 @@ import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { PmocProrrogar } from "@/components/pmoc/pmoc-prorrogar";
+import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
@@ -279,7 +280,15 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
-  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "inativar" | null>(null);
+  /** Trocou o RT pela janela: a Identificação mostra o novo, sem perder o que está digitado nos outros campos */
+  async function aoTrocarRt() {
+    const r = await fetch(`/api/pmocs/${pmoc!.id}`, { cache: "no-store" }).catch(() => null), d = r?.ok ? await r.json().catch(() => null) : null;
+    if (!d) { router.refresh(); return; }
+    setPmoc(serializar(d)); setHistoricoVersao((v) => v + 1);
+    setForm((f) => ({ ...f, responsavelTecnicoId: d.responsavelTecnicoId ?? "", rtNome: d.rtNome ?? "", rtCrea: d.rtCrea ?? "", artId: d.artId ?? "", artNumero: d.artNumero ?? "" }));
+    router.refresh();
+  }
+  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "trocar-rt" | "inativar" | null>(null);
 
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
@@ -437,6 +446,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
                   {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
+                  {!somenteLeitura && pmoc.status === "PUBLICADO" && <ItemMenu id="trocar-rt" icone={UserCheck} onClick={() => { fechar(); setAcaoMenu("trocar-rt"); }}>Trocar o responsável técnico</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
                     <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
                   )}
@@ -472,6 +482,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   setAcaoMenu(null); setCiente(null); setHistoricoVersao((v) => v + 1); router.refresh();
                 }} />
             )}
+            {acaoMenu === "trocar-rt" && <TrocarRt pmocId={pmoc.id} onFechar={() => setAcaoMenu(null)} aoTrocar={() => void aoTrocarRt()} />}
             {acaoMenu === "inativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
                 ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
@@ -634,6 +645,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 <Input aria-label="Registro (CREA/CFT/CRT)" value={form.rtCrea} onChange={(e) => set("rtCrea", e.target.value)} placeholder="Ex: SP-5061234567" />
               </FormField>
             </FormGrid>
+            {pmoc?.status === "PUBLICADO" && pmoc.responsavelTecnicoId && form.responsavelTecnicoId !== pmoc.responsavelTecnicoId && (
+              <p className="text-sm text-atencao-texto" data-aviso-troca-rt>Os meses já encerrados continuam com {pmoc.rtNome || "o responsável anterior"}. Confira a ART.</p>
+            )}
             <FormGrid>
               <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
                 <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={form.artId ? null : form.artNumero || null}
@@ -667,6 +681,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               )}
             </FormGrid>
           </FormSection>
+
+          {pmoc && <ResponsaveisDoPlano key={`rts-${historicoVersao}`} pmocId={pmoc.id} />}
 
           <FormSection title="Execução das OS e contrato">
             <FormGrid>

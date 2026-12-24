@@ -17,7 +17,9 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
+import { chaveDiaBR } from "@/lib/fuso";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
+import { ACAO_TROCA_RT, lerTrocas, rtDoDia, semMarcaDaTroca } from "@/lib/pmoc-troca-rt";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
@@ -64,7 +66,7 @@ export async function historicoDoPlano(pmocId: string, empresaId: string): Promi
   const planos = ids.length ? await prisma.pmoc.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }) : [];
   const porId = new Map(planos.map((x) => [x.id, x]));
   return linhas.map(({ h, ref }) => ({
-    id: h.id, acao: h.acao, detalhes: ref.texto, criadoEm: h.criadoEm.toISOString(), usuario: h.usuario?.nome ?? null,
+    id: h.id, acao: h.acao, detalhes: h.acao === ACAO_TROCA_RT ? semMarcaDaTroca(ref.texto) : ref.texto, criadoEm: h.criadoEm.toISOString(), usuario: h.usuario?.nome ?? null,
     plano: (ref.pmocId && porId.get(ref.pmocId)) || null,
   }));
 }
@@ -115,7 +117,8 @@ const SELECT_DOCUMENTO = {
   id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true, artId: true, contratoId: true,
   contrato: { select: { status: true } },
-  responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
+  responsavelTecnicoId: true, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
+  historico: { where: { acao: ACAO_TROCA_RT }, orderBy: [{ criadoEm: "asc" as const }, { id: "asc" as const }], select: { detalhes: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, celular: true, email: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   unidade: { select: SELECT_LOCAL },
   empresa: { select: SELECT_EMPRESA_TIMBRE },
@@ -214,18 +217,24 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   }
 
   // Anotações 01/12 (D): a ART do cadastro manda no arquivo; sem arquivo nela, o anexo antigo do plano
-  const doCadastro = p.artId ? await arquivoDaArtDoPlano(p.empresaId, p.artId, p.contratoId) : null;
-  const bytesArt = doCadastro ? await lerBytes(doCadastro) : p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
-  const nomeArt = doCadastro ? doCadastro.nome : p.artArquivoNome;
+  // Troca de RT: o plano encerrado fica com o RT e a ART do último dia dele, e o anexo de quem saiu não vai com a ART nova
+  const trocasRt = lerTrocas(p.historico), fimDoPlano = dataISO(p.dataExpiracao)!, hoje = chaveDiaBR(agora);
+  const rt = rtDoDia(trocasRt, {
+    tecnicoId: p.responsavelTecnicoId, nome: p.rtNome, crea: p.rtCrea, registroUf: p.responsavelTecnico?.registroUf ?? null, rnp: p.responsavelTecnico?.rnp ?? null, artId: p.artId, artNumero: p.artNumero,
+  }, fimDoPlano < hoje ? fimDoPlano : hoje);
+  const doCadastro = rt.artId ? await arquivoDaArtDoPlano(p.empresaId, rt.artId, p.contratoId) : null;
+  const anexo = p.artArquivo && !trocasRt.some((t) => t.arquivoAnterior && t.arquivoAnterior === p.artArquivoNome) ? p.artArquivo : null;
+  const bytesArt = doCadastro ? await lerBytes(doCadastro) : anexo ? decodificarDataUrl(anexo) : null;
+  const nomeArt = doCadastro ? doCadastro.nome : anexo ? p.artArquivoNome : null;
   const assinado = (await assinaturasDosPlanos(p.empresaId, [p.id])).get(p.id);
   const { logo: _logo, ...cadastro } = p.empresa; // a logo já vai em `empresa.logo`
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
       empresa: { nome: nomeExibido(p.empresa), cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo, cadastro },
-      pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
-        rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
-        rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
+      pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: rt.nome, rtCrea: rt.crea, artNumero: rt.artNumero, artArquivoNome: nomeArt,
+        rtRegistroUf: rt.registroUf, rtRnp: rt.rnp, rtTecnicoId: rt.tecnicoId, trocasRt,
+        rtContato: rt.tecnicoId !== p.responsavelTecnicoId ? null : [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
       cliente: {
         nome: p.cliente.nome, nomeFantasia: p.cliente.nomeFantasia, cpfCnpj: p.cliente.cpfCnpj,
         endereco: enderecoDoc({ ...p.cliente, logradouro: p.cliente.endereco }) || null,
