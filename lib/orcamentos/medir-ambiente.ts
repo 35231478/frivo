@@ -31,11 +31,11 @@ export interface Medido extends MedidaAmbiente { calculado: number }
 export function medir(f: FormMedida): { medida: Medido | null; erro: string | null } {
   const area = areaDaMedida(f);
   if (area == null) return { medida: null, erro: "Informe a largura e o comprimento, ou a área." };
-  if (area > 100_000) return { medida: null, erro: "Área inválida." };
+  if (area > 100_000) return { medida: null, erro: "Área inválida. Confira o campo." };
   const metros = f.metros.trim() ? valido(f.metros) : null;
-  if (f.metros.trim() && (metros == null || metros > 1_000)) return { medida: null, erro: "Metros de tubulação inválidos." };
+  if (f.metros.trim() && (metros == null || metros > 1_000)) return { medida: null, erro: "Metros de tubulação inválidos. Confira o campo." };
   const quantidade = valido(f.quantidade);
-  if (quantidade == null || !Number.isInteger(quantidade) || quantidade > 200) return { medida: null, erro: "Quantidade inválida." };
+  if (quantidade == null || !Number.isInteger(quantidade) || quantidade > 200) return { medida: null, erro: "Quantidade inválida. Confira o campo." };
   const { btuCalculado: calculado } = calcularAmbiente({
     nome: f.ambiente, tipo: f.tipo, areaM2: area, pessoas: valido(f.pessoas) ?? 1, aparelhos: valido(f.aparelhos) ?? 0, solTarde: f.sol, cobertura: f.cobertura,
   });
