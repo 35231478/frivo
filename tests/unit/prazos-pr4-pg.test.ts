@@ -76,7 +76,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
   const limites = async (id: string) => { const o = await lerOs(id); return [iso(o.atendimentoComparecerAte), iso(o.atendimentoResolverAte)]; };
 
   /** O corpo do cadastro de contrato (o mínimo que a tela manda) */
-  const corpoContrato = (numero: string, extra: Record<string, unknown> = {}) => ({ clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: "2026-01-01", ...extra });
+  const corpoContrato = (numero: string, extra: Record<string, unknown> = {}) => ({ clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: "2026-01-01", itens: [{ descricao: "Manutenção mensal", quantidade: 1, valorUnitario: 500 }], ...extra });
   async function contrato(prazosAtendimento?: unknown, extra: Record<string, unknown> = {}) {
     const r = await chamar("contratos", "POST", {}, corpoContrato(`PR4-${++seq}`, { ...(prazosAtendimento !== undefined && { prazosAtendimento }), ...extra }));
     expect(r.status, JSON.stringify(r.json)).toBe(201);
@@ -200,7 +200,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       const proposta = (id: string, dados: Record<string, unknown>) => prisma.orcamento.create({ data: {
         id, empresaId: "e1", codigo: id.toUpperCase(), nome: "Contrato de manutenção", clienteId: "c1", criadoPorId: "uGestor", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: randomUUID(), ...dados,
       } });
-      await proposta("prop1", { prazoEmergencial: 4, prazoNormal: 24 });
+      await proposta("prop1", { valorMensal: 500, prazoEmergencial: 4, prazoNormal: 24 });
       const r = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop1" });
       expect(r.json.contratoId, JSON.stringify(r.json)).toBeTruthy();
       expect(await regras(r.json.contratoId)).toEqual(["BAIXA 24/- @e1", "NORMAL 24/- @e1", "ALTA 4/- @e1", "URGENTE 4/- @e1", "CRITICO 4/- @e1"]);
@@ -209,7 +209,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       expect(denovo.json).toMatchObject({ contratoId: r.json.contratoId, jaExistia: true });
       expect(await regras(r.json.contratoId)).toHaveLength(5);
       // proposta que não prometeu prazo: contrato sem prazo de atendimento
-      await proposta("prop2", { prazoEmergencial: null, prazoNormal: null });
+      await proposta("prop2", { valorMensal: 500, prazoEmergencial: null, prazoNormal: null });
       const sem = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop2" });
       expect(await regras(sem.json.contratoId)).toEqual([]);
     });
@@ -219,7 +219,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
         id, empresaId: "e1", codigo: id.toUpperCase(), nome: "Contrato de manutenção", clienteId: "c1", criadoPorId: "uGestor", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: randomUUID(), ...dados,
       } });
       const diaCliente = (await prisma.cliente.findUnique({ where: { id: "c1" } })).diaFaturamento;
-      await proposta("prop-rec", { diaFaturamento: 31, diaVencimentoContrato: 10, vigenciaMeses: null, dataFimContrato: null });
+      await proposta("prop-rec", { valorMensal: 500, diaFaturamento: 31, diaVencimentoContrato: 10, vigenciaMeses: null, dataFimContrato: null });
       const r = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop-rec" });
       const c = await prisma.contrato.findUnique({ where: { id: r.json.contratoId } });
       expect([c.diaFaturamento, c.tipoVencimento, c.diaFixoMes, c.diaVencimento, c.dataFim]).toEqual([31, "DIA_FIXO_MES", 10, 10, null]);
