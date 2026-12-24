@@ -17,7 +17,7 @@
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { toqueLeve } from "@/lib/haptico";
@@ -494,7 +494,8 @@ export function NaoIniciadas({ lista, hoje, children }: { lista: CartaoTela[]; h
       <button type="button" onClick={() => (uma ? irPara({ ver: "os", a: lista[0].atividadeId }) : setAberta((v) => !v))} aria-expanded={uma ? undefined : aberta}
         className="w-full min-h-[44px] px-1 flex items-center gap-2 text-left text-sm text-ink-muted active:text-ink touch-target" data-linha-nao-iniciadas>
         <span className="min-w-0 flex-1">{texto}</span>
-        <ChevronRight className={cn("w-4 h-4 shrink-0 text-ink-subtle transition-transform", aberta && "rotate-90")} aria-hidden />
+        {uma ? <ChevronRight className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden />
+          : <ChevronDown className={cn("w-4 h-4 shrink-0", aberta && "rotate-180")} aria-hidden />}
       </button>
       {!uma && aberta && <ul className="space-y-2">{children}</ul>}
     </section>

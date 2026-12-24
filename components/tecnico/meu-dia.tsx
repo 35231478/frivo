@@ -17,7 +17,7 @@ import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/co
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
-import { devolvidaAqui, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
+import { devolvidaAqui, pedidoDaVisita, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
@@ -449,6 +449,8 @@ export function MeuDia() {
   // Assumir visita: a assumida tem uma linha só, a do dia, com o "Desfazer"
   const noDia = new Set((d?.atividades ?? []).map((c) => c.atividadeId));
   const assumidaDe = (c: CartaoTela) => d?.daEquipe?.find((v) => v.assumida && v.atividadeId === c.atividadeId);
+  // Assumida sem sinal: ainda fora do dia, mas é de hoje ("Nada mais agendado hoje" não vale)
+  const assumidaAEspera = !!d?.daEquipe?.some((v) => { const p = pedidoDaVisita(fila, v.atividadeId, r?.baixadoEm); return p?.tipo === "assumirVisita" && p.estado !== "erro"; });
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
@@ -522,7 +524,7 @@ export function MeuDia() {
           {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} assumida={assumidaDe(c)} />)}
         </SecaoInicio>
       )}
-      {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d && d.tecnico && !g.depois.length && !assumidaAEspera && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
       {d?.dia && naoIniciadas.length > 0 && (
         <NaoIniciadas lista={naoIniciadas} hoje={d.dia}>
           {naoIniciadas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
