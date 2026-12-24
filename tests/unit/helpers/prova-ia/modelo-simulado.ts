@@ -16,7 +16,7 @@ export const CARACTERES_POR_TOKEN = 3.5;
 export const RACIOCINIO = 200;
 
 export interface PistasLidas {
-  de?: string; ate?: string; mes?: string; ambiguo?: string; os?: string;
+  de?: string; ate?: string; mes?: string; os?: string;
   clientes: string[]; clientesParecidos: string[]; tecnicos: string[]; tecnicosParecidos: string[]; eu?: string;
 }
 
@@ -26,8 +26,6 @@ export function lerPistas(texto: string): PistasLidas {
   const p: PistasLidas = { clientes: [], clientesParecidos: [], tecnicos: [], tecnicosParecidos: [] };
   const per = /de=(\d{4}-\d{2}-\d{2}), ate=(\d{4}-\d{2}-\d{2})(?:, mes=(\d{4}-\d{2}))?\)/.exec(linha);
   if (per) Object.assign(p, { de: per[1], ate: per[2], ...(per[3] && { mes: per[3] }) });
-  const amb = /Ambíguo: (.*?)\. Diga/.exec(linha);
-  if (amb) p.ambiguo = amb[1];
   const os = /OS citada: ([^ ]+?)\./.exec(linha);
   if (os) p.os = os[1];
   const nomes = (s: string) => [...s.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -44,7 +42,6 @@ export type Entrada = Record<string, unknown> | ((p: PistasLidas) => Record<stri
 export interface Chamada { ferramenta: string; entrada?: Entrada }
 
 const brl = (n: number) => formatarMoeda(n).replace(/\u00a0/g, " ");
-const diaBr = (k?: string) => (k ? `${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}` : "");
 const DINHEIRO = /^(valor\w*|entra|sai|saldo\w*|resultado|faturad\w*|recebid\w*|transferencias\w*)$/;
 
 function linhaDeItem(x: any): string {
@@ -116,7 +113,9 @@ export interface UsoSimulado { entrada: number; saida: number; cacheLeitura: num
  * O cliente da API simulado para UMA pergunta. `inventar` acrescenta uma frase com número que não veio das
  * ferramentas (para provar que a conferência pega). `primeiraDoDia`: o cache das instruções ainda não existe.
  */
-export function modeloSimulado(chamadas: Chamada[], o: { inventar?: string; primeiraDoDia?: boolean } = {}) {
+export function modeloSimulado(chamadas: Chamada[], o: { inventar?: string; corrige?: boolean; primeiraDoDia?: boolean } = {}) {
+  /** A resposta sem a invenção: é a que sai quando a conferência pede a correção e o modelo obedece (`corrige`) */
+  let limpa = "";
   const pedidos: any[] = [];
   const create = async (req: any) => {
     pedidos.push({ ...req, messages: [...req.messages] });
@@ -127,7 +126,10 @@ export function modeloSimulado(chamadas: Chamada[], o: { inventar?: string; prim
     // as pistas estão na mensagem da pergunta (a primeira do pedido inicial)
     const pistasDaPergunta = lerPistas(pedidos[0].messages.at(-1).content);
     const pistas = pistasDaPergunta;
-    if (rodada === 0 && chamadas.length) {
+    const correcao = typeof req.messages.at(-1).content === "string" && req.messages.at(-1).content.startsWith("[Conferência do sistema");
+    if (correcao) {
+      resposta = { stop_reason: "end_turn", content: [{ type: "text", text: o.corrige ? limpa : `${limpa}\n\n${o.inventar}` }] };
+    } else if (rodada === 0 && chamadas.length) {
       resposta = {
         stop_reason: "tool_use",
         content: chamadas.map((c, k) => ({
@@ -143,11 +145,9 @@ export function modeloSimulado(chamadas: Chamada[], o: { inventar?: string; prim
       } else {
         const resultados = (req.messages.at(-1).content as any[]).map((b) => JSON.parse(b.content));
         const partes = resultados.map((r) => (r.erro ? (/permiss/i.test(r.erro) ? "O perfil não dá acesso a essa informação." : `Não consegui consultar: ${r.erro}`) : fatos(r.dados_do_sistema)));
-        // Com cartão, a data está nele: não repete o período (assistente.ts, INSTRUCOES)
-        const preparou = resultados.some((r) => r.dados_do_sistema?.proposta);
-        if (pistasDaPergunta.ambiguo && pistasDaPergunta.de && !preparou) partes.push(`Considerei o período de ${diaBr(pistasDaPergunta.de)} a ${diaBr(pistasDaPergunta.ate)}.`);
         texto = partes.join("\n\n");
       }
+      limpa = texto;
       if (o.inventar) texto += `\n\n${o.inventar}`;
       resposta = { stop_reason: "end_turn", content: [{ type: "text", text: texto }] };
     }

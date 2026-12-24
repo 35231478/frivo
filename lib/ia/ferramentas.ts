@@ -20,9 +20,9 @@ import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import {
-  dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  clientesVisiveis, dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
-import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, acharTecnicosIA, nomeRepetido } from "@/lib/ia/nomes-server";
 import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
@@ -253,7 +253,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         }
       }
       if (i.cliente) {
-        const achados = await acharClientesIA(i.cliente, ctx.empresaId);
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
         if (!achados.length) return { total: 0, mostrando: 0, os: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
         if (achados.length === 1) sp.clienteId = achados[0].id;
         else mais.push({ clienteId: { in: achados.map((c) => c.id) } });
@@ -365,7 +365,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     exige: [["clientes", "visualizar"]],
     executar: async (i, ctx) => {
       // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos (lib/ia/nomes-server)
-      const achados = await acharClientesIA(i.termo, ctx.empresaId, { take: 5 });
+      const achados = await acharClientesIA(i.termo, ctx.empresaId, { take: 5, visiveis: clientesVisiveis(ctx) });
       if (!achados.length) return { encontrados: 0, clientes: [], mensagem: `Nenhum cliente com "${t(i.termo, 80)}" nesta empresa.` };
       const lista = await prisma.cliente.findMany({
         where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
@@ -435,7 +435,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const where: any = { empresaId: ctx.empresaId };
       if (i.numero) where.numero = { contains: i.numero.trim().toUpperCase() };
       if (i.cliente) {
-        const achados = await acharClientesIA(i.cliente, ctx.empresaId);
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
         if (!achados.length) return { encontrados: 0, contratos: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
         where.clienteId = { in: achados.map((c) => c.id) };
       }
@@ -540,6 +540,11 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
   const parsed = f.entrada.safeParse(semNulos(entrada));
   if (!parsed.success) return { ok: false, erro: `Parâmetros inválidos: ${parsed.error.issues.map((x) => x.message).join("; ")}` };
   try {
+    // Nome repetido: a consulta pergunta qual em vez de somar os dois. As de ação e o histórico têm a regra delas (tipo do cadastro, lista com link)
+    if (!nome.startsWith("preparar_") && nome !== "historico_cliente") {
+      const repetido = await nomeRepetido(parsed.data as Record<string, unknown>, ctx.empresaId, clientesVisiveis(ctx));
+      if (repetido) return { ok: true, dados: repetido };
+    }
     return { ok: true, dados: await f.executar(parsed.data, ctx) };
   } catch (e) {
     console.error(`[frivo-ia] ferramenta ${nome} falhou:`, e);

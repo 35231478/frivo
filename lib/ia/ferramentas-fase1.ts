@@ -15,7 +15,7 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { acharClientesIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
@@ -29,7 +29,7 @@ import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { inicioMesBR } from "@/lib/fuso";
 import { diaMais, hojeBR, lerPeriodo, mesAtual } from "@/lib/periodo";
 import {
-  diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
+  clientesVisiveis, diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
   type ContextoIA, type Ferramenta, type ItemListaIA, type Unidade,
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
@@ -284,16 +284,17 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 
 async function historicoCliente(termo: string, ctx: ContextoIA) {
   // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos; parecidos voltam para escolher
-  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6 });
+  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6, visiveis: clientesVisiveis(ctx) });
   if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${t(termo, 80)}" nesta empresa.` };
   const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));
   if (candidatos.length > 1 && exato.length !== 1) {
+    const rotulos = rotulosDosClientes(candidatos);
     return {
       encontrado: false,
-      mensagem: "Há mais de um cliente com esse nome. Peça para o usuário escolher.",
+      escolher: "cliente", opcoes: rotulos, mensagem: "Há mais de um cliente com esse nome. Pergunte qual.",
       ...lista("Clientes encontrados", `/clientes?busca=${encodeURIComponent(termo)}`, candidatos.length,
-        candidatos.map((c) => ({ rotulo: nomeCli(c)!, detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
+        candidatos.map((c, k) => ({ rotulo: rotulos[k], detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
         undefined, ["cliente", "clientes"]),
     };
   }

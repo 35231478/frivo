@@ -325,7 +325,7 @@ describe("conversa com a IA (laço de ferramentas)", () => {
   });
 
   it("soma uso e custo de todas as rodadas", async () => {
-    const { cliente } = clienteFalso([usarFerramenta("resumo_periodo", { periodo: "hoje" }), responder("Hoje há 3 OS.")]);
+    const { cliente } = clienteFalso([usarFerramenta("resumo_periodo", { periodo: "hoje" }), responder("Hoje há OS na agenda.")]);
     const r = await responderPergunta({ pergunta: "Resumo de hoje", ctx: ctx(PRESETS.TECNICO), cliente });
     expect(r.uso).toEqual({ entrada: 2000, saida: 400, cacheLeitura: 1000, cacheEscrita: 0 });
     expect(r.ferramentas).toEqual(["resumo_periodo"]);
