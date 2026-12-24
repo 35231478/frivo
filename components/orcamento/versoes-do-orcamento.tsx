@@ -98,7 +98,7 @@ export function VersoesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       {nome !== null && (
         <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
           <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} autoFocus placeholder="Ex.: com cassete" aria-label="Nome da versão"
-            data-nome-versao className="input min-w-0 flex-1 basis-48" />
+            data-nome-versao className="input-base min-w-0 flex-1 basis-48" />
           <button type="submit" disabled={ocupado || !nome.trim()} className="btn-primary min-h-11 sm:min-h-9">Guardar</button>
           <button type="button" onClick={() => setNome(null)} className={BOTAO}>Cancelar</button>
         </form>
@@ -108,7 +108,7 @@ export function VersoesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (motivo.trim()) void restaurar(pedeMotivo, motivo.trim()); }}>
           <label className="min-w-0 flex-1 basis-60 text-sm text-ink-muted">
             Motivo para mudar o preço da tabela do cliente
-            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} autoFocus data-motivo-versao className="input mt-1" />
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} autoFocus data-motivo-versao className="input-base mt-1" />
           </label>
           <button type="submit" disabled={ocupado || !motivo.trim()} className="btn-primary min-h-11 sm:min-h-9">Restaurar</button>
           <button type="button" onClick={() => { setPedeMotivo(null); setErro(null); }} className={BOTAO}>Cancelar</button>
@@ -216,8 +216,8 @@ function CompararVersoes({ base, versoes, inicial, onFechar }: { base: string; v
             )}
             <dl className="rounded-xl border border-surface-border px-3 py-2 text-sm" data-resumo-comparado>
               {[...dados.resumo, { rotulo: "Total", de: dados.totalDe, para: dados.totalPara }].map((r) => (
-                <div key={r.rotulo} className={cn("grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 py-1 tabular-nums md:grid-cols-[minmax(0,1fr)_9rem_9rem]", r.rotulo === "Total" && "border-t border-surface-border font-semibold")} data-resumo={r.rotulo}>
-                  <dt className="text-ink">{r.rotulo}</dt>
+                <div key={r.rotulo} className={cn("grid grid-cols-2 gap-x-4 py-1.5 tabular-nums md:grid-cols-[minmax(0,1fr)_9rem_9rem] md:py-1", r.rotulo === "Total" && "border-t border-surface-border font-semibold")} data-resumo={r.rotulo}>
+                  <dt className="col-span-2 text-ink [overflow-wrap:anywhere] md:col-span-1">{r.rotulo}</dt>
                   <dd className="text-right text-ink-muted">{formatarMoeda(r.de)}</dd>
                   <dd className={cn("text-right", r.de !== r.para ? "font-semibold text-ink" : "text-ink-muted")}>{formatarMoeda(r.para)}</dd>
                 </div>
