@@ -30,6 +30,8 @@ import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
   LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda,
 } from "@/lib/utils";
+import { AditivosDoContrato } from "@/components/contratos/aditivos-contrato";
+import type { AditivoParaVer } from "@/lib/contratos/aditivos";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import type { Execucao } from "@/lib/contratos/execucao";
 import { ExecucaoDoContrato } from "@/components/contratos/execucao-contrato";
@@ -152,6 +154,8 @@ export interface ContratoVisualizacaoProps {
   acrescimos?: Acrescimos | null;
   /** CO-06: o reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
   reajusteDesfazivel?: { id: string; ano: number | null } | null;
+  /** Contrato com órgão público ou Sistema S: os termos aditivos e as apostilas. null/ausente = particular */
+  aditivos?: AditivoParaVer[] | null;
 }
 
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
@@ -240,6 +244,11 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           </FiltrosDasOs>
           <Parte id="rt"><PainelRt {...p} /></Parte>
         </BlocoRecolhido>
+
+        {p.aditivos && (
+          <AditivosDoContrato contrato={{ id: c.id, clienteId: c.cliente.id, dataFim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, valorMensal: c.valorMensal }} aditivos={p.aditivos}
+            podeEditar={p.podeEditar} podeRenovar={!!p.renovacao} />
+        )}
 
         <div className="card-padded space-y-8" data-secao="historico">
           {c.observacoes?.trim() && (
@@ -573,20 +582,21 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   );
 }
 
-function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel, acrescimos }: ContratoVisualizacaoProps) {
+function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel, acrescimos, aditivos }: ContratoVisualizacaoProps) {
   return (
     <>
       <FormSection
         title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}
-        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos, as mudanças de valor nos reajustes e as de situação no histórico de situação."
+        dica={aditivos ? "O que mudou no valor do contrato. O termo assinado fica em Termos aditivos e apostilas."
+          : "O termo assinado fica nos anexos. As mudanças de situação ficam no histórico de situação."}
       >
         <div className="space-y-3">
           {acrescimos && <AvisoAcrescimo a={acrescimos} />}
           {c.reajustes.length > 0
             ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && reajusteDesfazivel ? { contratoId: c.id, ...reajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <PrimeiraVez compacto frase="Nenhum reajuste decidido." data-sem-reajustes />}
-          {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
-          <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica em “Contrato assinado e anexos”.</p>
+          {/* No contrato particular não há registro de aditivo: o termo assinado vai nos anexos; valor e situação ficam aqui */}
+          {!aditivos && <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica em “Contrato assinado e anexos”.</p>}
         </div>
       </FormSection>
       <FormSection title="Histórico de situação" icon={<BellRing className="w-3.5 h-3.5" />}>

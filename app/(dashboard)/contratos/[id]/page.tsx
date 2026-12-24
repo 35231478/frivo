@@ -25,6 +25,7 @@ import { visitasParadas } from "@/lib/contratos/locais";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
@@ -169,6 +170,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
+      aditivos={await aditivosParaVer(empresaId, contrato)}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );

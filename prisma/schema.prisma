@@ -740,6 +740,7 @@ model Empresa {
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
+  contratoAditivos        ContratoAditivo[]
   osVinculos              OsVinculo[]
   osComentariosExternos   OsComentarioExterno[]
   osComentarioAnexos      OsComentarioAnexo[]
@@ -2731,6 +2732,8 @@ model Contrato {
   reajustes            ReajusteContrato[]
   reajustesPreparo     ReajustePreparo[]
   historicoStatus      ContratoHistoricoStatus[]
+  /// Contrato público: os termos aditivos e as apostilas
+  aditivos             ContratoAditivo[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
   pmocAssinaturas      PmocAssinatura[]
@@ -2896,6 +2899,41 @@ model ReajusteContrato {
   @@unique([contratoId, anoReferencia])
   @@index([usuarioId])
   @@map("reajustes_contrato")
+}
+
+/// Contrato com órgão público ou Sistema S: o termo aditivo ou a apostila, com o antes e o depois. Não muda o contrato
+model ContratoAditivo {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  contratoId      String    @map("contrato_id")
+  numero          String
+  tipo            String // PRAZO | ACRESCIMO | SUPRESSAO | PRAZO_E_VALOR | APOSTILA
+  assinadoEm      DateTime? @map("assinado_em") @db.Date
+  valeDesde       DateTime  @map("vale_desde") @db.Date
+  dataFimAnterior DateTime? @map("data_fim_anterior") @db.Date
+  dataFimNova     DateTime? @map("data_fim_nova") @db.Date
+  /// Por cobrança, como o valor do contrato
+  valorAnterior   Decimal?  @map("valor_anterior") @db.Decimal(14, 2)
+  valorNovo       Decimal?  @map("valor_novo") @db.Decimal(14, 2)
+  /// [{equipamentoId, nome, movimento: ENTROU | SAIU}]
+  equipamentos    Json?
+  motivo          String?
+  arquivoNome     String?   @map("arquivo_nome")
+  arquivoTipo     String?   @map("arquivo_tipo")
+  arquivoTamanho  Int?      @map("arquivo_tamanho")
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@index([contratoId, valeDesde])
+  @@index([empresaId])
+  @@map("contrato_aditivos")
 }
 
 /// O preparo do reajuste de um aniversário, antes de aplicar (um por contrato × ano): o índice e o percentual informados,

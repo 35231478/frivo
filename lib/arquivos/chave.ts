@@ -27,7 +27,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** Cadastro do local: "unidade-anexo" — planta, autorização de entrada… (unidade_anexos) */
 /** Cadastro do produto: "produto-foto" — as fotos do produto (produto_fotos) */
 /** Frivo IA › manuais: "manual-equipamento" — o PDF do manual ou o CSV de códigos de erro (manuais_equipamento) */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo" | "conta-pagar-anexo" | "transferencia-anexo" | "fornecedor-anexo" | "unidade-anexo" | "produto-foto" | "pedido-compra-anexo" | "exportacao" | "manual-equipamento";
+/** Contrato público: "contrato-publico" — a nota de empenho (contrato_empenhos) ou o termo aditivo (contrato_aditivos) */
+export type TipoArquivo = "contrato-publico" | "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo" | "conta-pagar-anexo" | "transferencia-anexo" | "fornecedor-anexo" | "unidade-anexo" | "produto-foto" | "pedido-compra-anexo" | "exportacao" | "manual-equipamento";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -65,7 +66,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo|conta-pagar-anexo|transferencia-anexo|fornecedor-anexo|unidade-anexo|produto-foto|pedido-compra-anexo|manual-equipamento)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(contrato-publico|chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo|conta-pagar-anexo|transferencia-anexo|fornecedor-anexo|unidade-anexo|produto-foto|pedido-compra-anexo|manual-equipamento)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */
