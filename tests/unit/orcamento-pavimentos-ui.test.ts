@@ -17,6 +17,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/orcamentos/novo", useSearchParams: () => new URLSearchParams(),
 }));
 
+const avisos = vi.hoisted(() => ({ toast: vi.fn() as any }));
+vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<object>()), toast: avisos.toast }));
+
 let root: Root;
 let caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;
@@ -171,5 +174,49 @@ describe("pavimentos nos itens do orçamento", () => {
       servicos: [l("s1", "Instalação cobertura", 400, "Cobertura", 2)], produtos: [l("p1", "Split térreo", 1200, "Térreo", 0), l("p2", "Split cobertura", 1800, "Cobertura", 1)] } });
     expect(nomesNaTela()).toEqual(["Split térreo", "Split cobertura", "Instalação cobertura"]);
     expect(titulos()).toEqual([["pavimento", "Térreo", "R$ 1.200,00"], ["pavimento", "Cobertura", "R$ 2.200,00"]]);
+  });
+
+  it("copiar repete os itens em um pavimento novo, com o nome aberto; Desfazer tira só os copiados", async () => {
+    await montar();
+    await adicionar(BUSCA, "Limpeza de split");
+    await clicar($("[data-adicionar-pavimento]"));
+    await clicar($("[data-adicionar-ambiente]"));
+    await adicionar(BUSCA, "Capacitor 35uF");
+    await clicar($("[data-copiar-pavimento]"));
+    await clicar($("[data-item='copiar-novo']"));
+    expect(titulos()).toEqual([["pavimento", "Térreo", "R$ 550,00"], ["ambiente", "Ambiente 1", "R$ 50,00"], ["pavimento", "1º pavimento", "R$ 550,00"], ["ambiente", "Ambiente 1", "R$ 50,00"]]);
+    expect(document.activeElement).toBe($("[data-nome-grupo='1º pavimento'] [data-nome-do-grupo]"));
+    await clicar($("[data-copiar-pavimento='Térreo']"));
+    await clicar($("[data-item='copiar-para']"));
+    expect(titulos()[2]).toEqual(["pavimento", "1º pavimento", "R$ 1.100,00"]);
+    const aviso = avisos.toast.mock.calls.at(-1)!;
+    expect(aviso[0]).toBe("2 itens copiados para 1º pavimento.");
+    await act(async () => aviso[2].onClick()); await esperar();
+    expect(titulos()[2]).toEqual(["pavimento", "1º pavimento", "R$ 550,00"]);
+    const corpo = await salvar();
+    expect(corpo.servicos.map((x: any) => [x.pavimento, x.ordem])).toEqual([["Térreo", 0], ["1º pavimento", 2]]);
+  });
+
+  it("a alça muda a ordem pelas setas e pelo arraste, sem pavimento e entre pavimentos", async () => {
+    await montar();
+    await adicionar(BUSCA, "Limpeza de split");
+    await adicionar(BUSCA, "Limpeza de split");
+    const [a, b] = linhas().map((l) => l.dataset.linha!);
+    const tecla = async (id: string, key: string) => { await act(async () => { $(`[data-linha='${id}'] [data-alca]`)!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); }); await esperar(); };
+    const ordem = () => linhas().map((l) => l.dataset.linha);
+    await tecla(b, "ArrowUp");
+    expect(ordem()).toEqual([b, a]);
+    await clicar($("[data-adicionar-pavimento]"));
+    await clicar($("[data-adicionar-pavimento]"));
+    // Arrasta a segunda linha para o título do 1º pavimento
+    const alca = $(`[data-linha='${a}'] [data-alca]`)!;
+    document.elementFromPoint = () => $("[data-nome-grupo='1º pavimento']");
+    const ponteiro = (tipo: string, y: number) => act(async () => { (tipo === "pointerdown" ? alca : window).dispatchEvent(Object.assign(new MouseEvent(tipo, { bubbles: true, button: 0, clientX: 5, clientY: y }))); });
+    await ponteiro("pointerdown", 10); await ponteiro("pointermove", 200);
+    expect($("[data-cai='dentro']")).toBeTruthy();
+    await ponteiro("pointerup", 200); await esperar();
+    expect($("[data-cai]")).toBeNull();
+    const corpo = await salvar();
+    expect(corpo.servicos.map((x: any) => x.pavimento)).toEqual(["Térreo", "1º pavimento"]);
   });
 });

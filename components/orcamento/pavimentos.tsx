@@ -1,22 +1,25 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { FolderInput, Layers, Plus, X } from "lucide-react";
+import { Copy, FolderInput, GripVertical, Layers, Plus, X } from "lucide-react";
+import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { cn, formatarMoeda } from "@/lib/utils";
 import {
-  MAX_NOME_GRUPO, agruparItens, emOrdem, grupoDaLinha, linhasComFaixas, mesmoNome, proximoAmbiente, proximoPavimento, rotuloDoGrupo, temGrupos,
-  type DoGrupo, type Faixa,
+  MAX_NOME_GRUPO, agruparItens, copiarPavimento, emOrdem, grupoDaLinha, linhasComFaixas, mesmoNome, moverLinha, passoDaLinha, proximoAmbiente, proximoPavimento,
+  rotuloDoGrupo, temGrupos, type Alvo, type DoGrupo, type Faixa,
 } from "@/lib/orcamentos/grupos";
 
 /**
  * Pavimento e ambiente na tabela de itens do orçamento (components/orcamento/itens-unicos). O grupo é o texto de cada
  * linha; aqui ficam os títulos com subtotal, a escolha de onde o item novo entra e a troca de grupo de uma linha. Vai por
  * contexto: a tabela não conhece grupo, e a linha que não foi redesenhada mostra o subtotal de agora. Sem pavimento, só o
- * botão "Adicionar pavimento" aparece.
+ * botão "Adicionar pavimento" aparece. A ordem das linhas (arrastar ou setas) vale com e sem pavimento.
  */
 type Destino = { pavimento: string | null; ambiente: string | null };
-interface LinhaDaTabela extends DoGrupo { id: string; derivada?: unknown }
+interface LinhaDaTabela extends DoGrupo { id: string; derivada?: unknown; grupo?: string | null; materiais?: { id?: string | null }[] | null; daLista?: unknown; sugeridaDaOs?: unknown }
+const novoId = () => Math.random().toString(36).slice(2);
 
 interface Pavimentos {
   ativo: boolean;
@@ -26,11 +29,17 @@ interface Pavimentos {
   destino: Destino;
   setDestino: (d: Destino) => void;
   grupoDe: (id: string) => Destino;
+  temItens: (pavimento: string) => boolean;
   mover: (id: string, d: Destino) => void;
   renomear: (f: Faixa, nome: string) => void;
   remover: (f: Faixa) => void;
   adicionarPavimento: () => void;
   adicionarAmbiente: (pavimento: string) => void;
+  /** Sem `para`: um pavimento novo, com o nome aberto para trocar */
+  copiar: (de: string, para?: string) => void;
+  /** A linha arrastada cai no alvo; pelas setas, anda uma posição */
+  soltar: (id: string, alvo: Alvo) => void;
+  passo: (id: string, passo: 1 | -1) => void;
   /** O título recém-criado, que abre com o nome marcado para trocar */
   novo: string | null;
 }
@@ -60,6 +69,10 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
     if (!temGrupos(lista)) return gravar(lista.some((l) => l.ordem != null) ? lista.map((l) => (l.ordem == null ? l : { ...l, ordem: undefined })) : lista);
     gravar(linhasComFaixas(lista, () => 0).map(({ item }, i) => (item.ordem === i ? item : { ...item, ordem: i })));
   };
+
+  // Desfazer a cópia tira as linhas copiadas da lista de agora, não da de quando copiou
+  const agora = useRef({ linhas, salvar });
+  agora.current = { linhas, salvar };
 
   const ctx = useMemo<Pavimentos>(() => {
     const grupos = agrupado ? agruparItens(linhas, valor) : [];
@@ -93,6 +106,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       ativo, antes, destinos, destino, novo,
       setDestino: (d) => { setNovo(null); setDestino(d); },
       grupoDe: (id) => { const l = linhas.find((x) => x.id === id); return l ? grupoDaLinha(l) : SEM; },
+      temItens: (nome) => linhas.some((l) => !l.derivada && mesmoNome(l.pavimento, nome)),
       mover: (id, d) => trocar((l) => (l.id === id ? { ...l, ...d } : l)),
       renomear: (f, nome) => {
         const de: Destino = { pavimento: f.pavimento, ambiente: f.ambiente };
@@ -120,6 +134,18 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
         const d: Destino = { pavimento, ambiente: nome };
         setCriados((c) => [...c, d]); setDestino(d); setNovo(chaveDe(d));
       },
+      copiar: (de, para) => {
+        const nome = para ?? proximoPavimento(destinos.map((d) => d.pavimento!));
+        const copias = copiarPavimento(linhas, de, nome, novoId).map((l) => ({ ...l, daLista: undefined, sugeridaDaOs: undefined }));
+        if (!copias.length) return;
+        const d: Destino = { pavimento: nome, ambiente: null }, ids = new Set(copias.map((l) => l.id));
+        setDestino(d); if (!para) setNovo(chaveDe(d));
+        salvar([...linhas, ...copias]);
+        toast(copias.length === 1 ? `1 item copiado para ${nome}.` : `${copias.length} itens copiados para ${nome}.`, "sucesso",
+          { rotulo: "Desfazer", onClick: () => agora.current.salvar(agora.current.linhas.filter((l) => !ids.has(l.id))) });
+      },
+      soltar: (id, alvo) => { const l = moverLinha(linhas, id, alvo); if (l) salvar(l); },
+      passo: (id, n) => { const l = passoDaLinha(linhas, id, n); if (l) salvar(l); },
     };
   }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -154,14 +180,14 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
   const subtotal = <span className="ml-auto shrink-0 text-right text-sm font-semibold sm:min-w-28 tabular-nums text-ink" data-subtotal-do-grupo>{formatarMoeda(f.subtotal)}</span>;
   if (!f.pavimento) {
     return (
-      <div role="row" className="flex min-h-11 items-center gap-2 border-b border-surface-border bg-surface-alt px-3 sm:min-h-9" data-titulo-grupo="sem-pavimento">
+      <div role="row" className="flex min-h-11 items-center gap-2 border-b border-surface-border bg-surface-alt px-3 sm:min-h-9" data-titulo-grupo="sem-pavimento" data-solta-em={chaveDe(SEM)}>
         <span className="text-sm font-semibold text-ink-muted">Sem pavimento</span>{subtotal}
       </div>
     );
   }
   return (
-    <div role="row" data-titulo-grupo={f.nivel} data-nome-grupo={f.nome}
-      className={cn("flex flex-wrap items-center gap-x-2 border-b border-surface-border px-3 py-1 sm:flex-nowrap", pavimento ? "bg-surface-alt" : "bg-surface-alt/40 sm:pl-8")}>
+    <div role="row" data-titulo-grupo={f.nivel} data-nome-grupo={f.nome} data-solta-em={chaveDe(f)}
+      className={cn("flex flex-wrap items-center gap-x-2 border-b border-surface-border px-3 py-1 data-[cai]:ring-2 data-[cai]:ring-inset data-[cai]:ring-acento sm:flex-nowrap", pavimento ? "bg-surface-alt" : "bg-surface-alt/40 sm:pl-8")}>
       {pavimento && <Layers className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />}
       <input ref={campo} value={nome} maxLength={MAX_NOME_GRUPO} aria-label={pavimento ? "Nome do pavimento" : "Nome do ambiente"} data-nome-do-grupo
         onChange={(e) => setNome(e.target.value)} onBlur={guardar}
@@ -175,6 +201,7 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
             <Plus className="h-3.5 w-3.5" aria-hidden /> Adicionar ambiente
           </button>
         )}
+        {pavimento && p.temItens(f.pavimento) && <CopiarPavimento p={p} de={f.pavimento} />}
         <button type="button" onClick={() => p.remover(f)} className={cn(alvo, "text-ink-muted hover:bg-atrasado-claro hover:text-atrasado")} data-remover-grupo
           title={pavimento ? "Remover o pavimento. Os itens ficam, sem pavimento." : "Remover o ambiente. Os itens ficam no pavimento."} aria-label={`Remover ${f.nome}`}>
           <X className="h-4 w-4" aria-hidden />
@@ -183,6 +210,105 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
       {subtotal}
     </div>
   );
+}
+
+/** Repete os itens do pavimento em um novo (o caso comum: andares iguais) ou em um que já existe */
+function CopiarPavimento({ p, de }: { p: Pavimentos; de: string }) {
+  const outros = p.destinos.filter((d) => !d.ambiente && !mesmoNome(d.pavimento, de));
+  return (
+    <MenuAcoes rotulo={`Copiar ${de}`} semIcones dadosGatilho={{ "data-copiar-pavimento": de }} classeGatilho={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")}
+      gatilho={<><Copy className="h-3.5 w-3.5" aria-hidden /> Copiar</>}>
+      {(fechar) => (
+        <>
+          <ItemMenu id="copiar-novo" icone={Plus} onClick={() => { fechar(); p.copiar(de); }}>Para um pavimento novo</ItemMenu>
+          {outros.map((d) => (
+            <ItemMenu key={d.pavimento} id="copiar-para" icone={Layers} onClick={() => { fechar(); p.copiar(de, d.pavimento!); }}>Para {d.pavimento}</ItemMenu>
+          ))}
+        </>
+      )}
+    </MenuAcoes>
+  );
+}
+
+/** Distância da borda da tela em que a página rola sozinha durante o arraste */
+const BORDA = 80;
+
+/**
+ * A alça que muda a linha de lugar: arrastar (mouse ou dedo) ou as setas do teclado. O alvo sai do que está debaixo do
+ * ponteiro, sem um ouvinte por linha (a lista pode ter mais de cem); a marca fica no atributo `data-cai`, com o estilo aqui.
+ */
+export function AlcaDaLinha({ id, nome }: { id: string; nome: string }) {
+  const p = useContext(Ctx);
+  const alca = useRef<HTMLButtonElement>(null);
+  const [arrastando, setArrastando] = useState(false);
+  const parar = useRef<(() => void) | null>(null);
+  const atual = useRef(p);
+  atual.current = p;
+  useEffect(() => () => parar.current?.(), []);
+  if (!p) return null;
+
+  const comecar = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    // O pavimento ainda sem item tem o título embaixo da tabela: também recebe a linha
+    const tabela = e.currentTarget.closest<HTMLElement>("[data-itens-tabela]")?.parentElement ?? document.body;
+    const inicio = { x: e.clientX, y: e.clientY }, ponto = { ...inicio };
+    // A parte da lista à vista: no celular o rodapé da janela cobre o fim da tela
+    const quemRola = rolador(alca.current);
+    const vista = () => { const r = quemRola === document.scrollingElement ? null : quemRola.getBoundingClientRect(); return { cima: Math.max(0, r?.top ?? 0), baixo: Math.min(innerHeight, r?.bottom ?? innerHeight) }; };
+    let moveu = false, quadro = 0;
+    let alvo: { marca: HTMLElement; onde: Alvo } | null = null;
+    const marcar = (novo: typeof alvo, lado = "") => { alvo?.marca.removeAttribute("data-cai"); alvo = novo; novo?.marca.setAttribute("data-cai", lado); };
+    const achar = () => {
+      const { cima, baixo } = vista();
+      const el = document.elementFromPoint(ponto.x, Math.min(Math.max(ponto.y, cima + 1), baixo - 1))?.closest<HTMLElement>("[data-linha],[data-solta-em]");
+      if (!el || !tabela.contains(el) || el.dataset.linha === id) return marcar(null);
+      if (el.dataset.soltaEm) return marcar({ marca: el, onde: { grupo: deChave(el.dataset.soltaEm) } }, "dentro");
+      const r = el.getBoundingClientRect(), depois = ponto.y > r.top + r.height / 2;
+      marcar({ marca: el, onde: { id: el.dataset.linha!, depois } }, depois ? "depois" : "antes");
+    };
+    const rolar = () => {
+      const { cima, baixo } = vista(), falta = Math.min(0, ponto.y - cima - BORDA) + Math.max(0, ponto.y - baixo + BORDA);
+      if (falta) { quemRola.scrollBy(0, falta / 4); achar(); }
+      quadro = requestAnimationFrame(rolar);
+    };
+    const mover = (m: PointerEvent) => {
+      ponto.x = m.clientX; ponto.y = m.clientY;
+      if (!moveu && Math.hypot(ponto.x - inicio.x, ponto.y - inicio.y) < 5) return;
+      if (!moveu) { moveu = true; setArrastando(true); quadro = requestAnimationFrame(rolar); }
+      achar();
+    };
+    const fim = (soltou: boolean) => {
+      const onde = soltou && moveu ? alvo?.onde : null;
+      marcar(null); cancelAnimationFrame(quadro); setArrastando(false); parar.current = null;
+      removeEventListener("pointermove", mover); removeEventListener("pointerup", solto); removeEventListener("pointercancel", cancelado); removeEventListener("keydown", esc, true);
+      if (onde) atual.current?.soltar(id, onde);
+    };
+    const solto = () => fim(true), cancelado = () => fim(false);
+    const esc = (k: KeyboardEvent) => { if (k.key === "Escape") { k.preventDefault(); k.stopPropagation(); fim(false); } };
+    parar.current = cancelado;
+    addEventListener("pointermove", mover); addEventListener("pointerup", solto); addEventListener("pointercancel", cancelado); addEventListener("keydown", esc, true);
+  };
+
+  return (
+    <button ref={alca} type="button" onPointerDown={comecar} data-alca aria-label={`Mover ${nome || "item"}`} title="Arrastar para mudar a ordem, ou usar as setas do teclado"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        p.passo(id, e.key === "ArrowUp" ? -1 : 1);
+        // A linha muda de lugar no DOM e perde o foco: volta para a alça dela
+        requestAnimationFrame(() => alca.current?.focus());
+      }}
+      className={cn("inline-flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-ink-subtle hover:text-ink focus-visible:-outline-offset-2 active:cursor-grabbing",
+        "sm:absolute sm:left-0 sm:top-1/2 sm:h-7 sm:w-3 sm:-translate-y-1/2 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/linha:opacity-100", arrastando && "text-primary-600 sm:opacity-100")}>
+      <GripVertical className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden />
+    </button>
+  );
+}
+
+/** Quem rola em volta da tabela: a página ou a janela em que o formulário está */
+function rolador(el: HTMLElement | null): Element {
+  for (let e = el?.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+  return document.scrollingElement ?? document.documentElement;
 }
 
 /** Troca o grupo de uma linha (só com pavimento) */
