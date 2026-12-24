@@ -452,7 +452,7 @@ export async function linhasCadastro(entidade: EntidadeCadastro, ids: string[], 
   const semExplicacao = (rotulo?: string) => rotulo?.split(" — ")[0];
   // Como na tela: o rótulo da opção (Material, não MATERIAL) e Sim/Não (não true/false)
   const texto = (c: (typeof campos)[number], v: unknown) =>
-    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "select" && v != null ? semExplicacao(c.opcoes?.find((o) => o.value === String(v))?.label) ?? fmt(v) : fmt(v);
+    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "data" ? (v instanceof Date ? v.toISOString().slice(0, 10).split("-").reverse().join("/") : "") : c.tipo === "select" && v != null ? semExplicacao(c.opcoes?.find((o) => o.value === String(v))?.label) ?? fmt(v) : fmt(v);
   // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id (vazio = o texto do vazio, ex.: "Todos os clientes")
   const valor = (c: (typeof campos)[number], r: Record<string, unknown>) =>
     c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : texto(c, r[c.key]);

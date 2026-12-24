@@ -9,6 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -166,7 +167,7 @@ const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" 
 // Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
 export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
-  : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
+  : c.tipo === "data" ? String(v).slice(0, 10) : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 /** Na edição da lista o dinheiro sai com os centavos (60,80), como na coluna que ele substitui */
 const valorDaCelula = (c: CampoCadastro, v: unknown) => {
   const texto = valorParaForm(c, v);
@@ -771,6 +772,7 @@ export function ErroAoCarregar({ mensagem, onTentar }: { mensagem: string; onTen
 function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; primeira: boolean }) {
   const v = item[col.key];
   if (col.formato === "moeda") return <span className="tabular-nums whitespace-nowrap">{v != null && v !== "" ? formatarMoeda(Number(v)) : "—"}</span>;
+  if (col.formato === "data") return <span className="tabular-nums whitespace-nowrap">{isoParaBr(v ? String(v) : null) || "—"}</span>;
   if (col.formato === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{v != null && v !== "" ? String(v) : "—"}</span>;
   if (col.formato === "cor-nome") {
     return (
@@ -920,6 +922,7 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
   if (v == null || v === "") return "—";
   if (c.tipo === "select") return c.opcoes?.find((o) => o.value === String(v))?.label ?? String(v);
   if (c.tipo === "moeda") return formatarMoeda(Number(v));
+  if (c.tipo === "data") return isoParaBr(String(v));
   if (c.tipo === "cor") return <span className="inline-flex items-center gap-2"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: String(v) }} />{String(v)}</span>;
   return c.formatar ? c.formatar(String(v)) : String(v);
 }
@@ -1222,7 +1225,7 @@ export function CampoCadastroForm({ campo: c, valores, mudar, bloqueado, classNa
 }
 
 /** Controles que mudam sem evento de digitação: o erro some pelo valor */
-const SEM_DIGITACAO = new Set(["select", "cadastro", "booleano", "cor"]);
+const SEM_DIGITACAO = new Set(["select", "cadastro", "booleano", "cor", "data"]);
 
 /** O formato óbvio conferido ao sair do campo (e-mail, valor, CNPJ/CPF, telefone) */
 function formatoDoCampo(c: CampoCadastro): Formato | undefined {
@@ -1256,6 +1259,7 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
       </label>
     );
   }
+  if (c.tipo === "data") return <InputData id={id} value={valor} onChange={onChange} disabled={disabled} />;
   if (c.tipo === "cor") {
     return (
       <div className="flex items-center gap-2">

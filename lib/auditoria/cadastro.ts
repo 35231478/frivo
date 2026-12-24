@@ -61,7 +61,7 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
       continue;
     }
     // "Valor de venda (R$)" já sai com o R$ no valor
-    por(mudou(c.label.replace(" (R$)", ""), antes[c.key], depois[c.key], c.tipo === "moeda" ? "moeda" : c.tipo === "booleano" ? "simnao" : "texto"));
+    por(mudou(c.label.replace(" (R$)", ""), antes[c.key], depois[c.key], c.tipo === "moeda" ? "moeda" : c.tipo === "booleano" ? "simnao" : c.tipo === "data" ? "data" : "texto"));
   }
   for (const c of EXTRAS) {
     if (vistos.has(c.key) || fora.has(c.key) || !(c.key in depois)) continue;

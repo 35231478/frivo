@@ -199,6 +199,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   marcas: "Marcas",
   classificacoes: "Classificações",
   "horario-comercial": "Horário comercial",
+  "feriados": "Feriados",
   "kits-material": "Kits de produtos",
   "modelos-documento": "Modelos de documento",
   "motivos-pausa": "Motivos de pausa",
