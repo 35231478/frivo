@@ -44,6 +44,12 @@ it("três toques: abrir, conferir e confirmar; as de hoje e o veículo livre já
   expect($("[data-visitas-do-veiculo]")).toBeNull();
 });
 
+it("mais visitas que o limite: a linha diz quantas são ao todo", async () => {
+  (lista as { total?: number }).total = 230;
+  await montar();
+  expect($("[data-visitas-do-veiculo]")!.textContent).toContain("Próximas 2 de 230 visitas com este veículo a partir de hoje");
+});
+
 it("sem visita marcada, a linha não aparece; quem não muda o status não vê a caixa", async () => {
   await montar({ podeMudarStatus: false });
   act(() => $("[data-passar-visitas]")!.click());

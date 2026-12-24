@@ -26,6 +26,8 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "app/api/orcamentos/route.ts": [1, "sem tela"],
   "app/api/orcamentos/sugestoes/route.ts": [2, "amostra"],
   "app/api/ordens/route.ts": [1, "avisa"],
+  "app/api/despacho/encaixe/route.ts": [1, "amostra"],
+  "app/api/veiculos/[id]/visitas/route.ts": [1, "avisa"],
   "app/api/ordens/sugestoes/route.ts": [1, "amostra"],
   "app/api/pedidos-compra/route.ts": [1, "sem tela"],
   "lib/acesso/convite-acesso.ts": [1, "recentes"],

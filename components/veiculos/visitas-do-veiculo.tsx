@@ -21,7 +21,7 @@ export function VisitasDoVeiculo({ veiculoId, status, podeMudarStatus, onManuten
   /** O status já foi gravado: o formulário aberto passa a mostrar "Em manutenção" */
   onManutencao: () => void;
 }) {
-  const [lido, setLido] = useState<{ visitas: Visita[]; veiculos: Outro[] } | null>(null);
+  const [lido, setLido] = useState<{ visitas: Visita[]; total?: number; veiculos: Outro[] } | null>(null);
   const [aberta, setAberta] = useState(false);
   const [periodo, setPeriodo] = useState<"hoje" | "todas">("hoje");
   const [para, setPara] = useState("");
@@ -63,7 +63,7 @@ export function VisitasDoVeiculo({ veiculoId, status, podeMudarStatus, onManuten
     <>
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-surface-border bg-surface-muted px-3 py-2 text-sm text-ink" data-visitas-do-veiculo>
         <Truck className="w-4 h-4 text-ink-muted" aria-hidden />
-        <span>{visitas(lido.visitas.length)} com este veículo a partir de hoje{deHoje.length ? ` (${deHoje.length} hoje)` : ""}</span>
+        <span>{(lido.total ?? 0) > lido.visitas.length ? `Próximas ${lido.visitas.length} de ${lido.total} visitas` : visitas(lido.visitas.length)} com este veículo a partir de hoje{deHoje.length ? ` (${deHoje.length} hoje)` : ""}</span>
         <Button type="button" variant="secondary" size="sm" className="max-lg:min-h-11" onClick={abrir} data-passar-visitas>Passar para outro veículo</Button>
       </div>
       <Modal aberto={aberta} onFechar={() => { if (!enviando) setAberta(false); }} titulo="Passar para outro veículo">

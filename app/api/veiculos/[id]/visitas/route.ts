@@ -12,8 +12,10 @@ import { comparaNatural } from "@/lib/utils";
 import { rotuloVeiculo } from "@/lib/veiculo-sugestao";
 
 type Params = { params: Promise<{ id: string }> };
+/** Quantas visitas passam de uma vez; havendo mais, a tela diz o total */
+const LIMITE_VISITAS = 200;
 const corpoSchema = z.object({
-  para: z.string().min(1).max(40), ids: z.array(z.string().min(1).max(40)).min(1).max(200),
+  para: z.string().min(1).max(40), ids: z.array(z.string().min(1).max(40)).min(1).max(LIMITE_VISITAS),
   /** O veículo que sai fica "Em manutenção" (só para quem gerencia veículos) */
   manutencao: z.boolean().optional(),
 }).strict();
@@ -39,11 +41,14 @@ export async function GET(_: NextRequest, { params }: Params) {
   const e = await entrar(params);
   if (!e.u) return e.resposta;
   const { u, veiculo } = e, hoje = chaveDiaBR(new Date());
+  const where = { ...marcadas(u.empresaId, veiculo.id), ordemServico: filtroOrdens(u) };
   const visitas = await prisma.atividadeOs.findMany({
-    where: { ...marcadas(u.empresaId, veiculo.id), ordemServico: filtroOrdens(u) }, orderBy: { dataAgendada: "asc" }, take: 200,
+    where, orderBy: { dataAgendada: "asc" }, take: LIMITE_VISITAS,
     select: { id: true, dataAgendada: true, semHorario: true, tecnico: { select: { nome: true } }, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
   });
-  if (!visitas.length) return NextResponse.json({ visitas: [], veiculos: [] });
+  if (!visitas.length) return NextResponse.json({ visitas: [], total: 0, veiculos: [] });
+  // Mais visitas que o limite: a tela diz quantas são e passa as próximas
+  const total = visitas.length < LIMITE_VISITAS ? visitas.length : await prisma.atividadeOs.count({ where });
   const [veiculos, ocupados] = await Promise.all([
     prisma.veiculo.findMany({ where: { empresaId: u.empresaId, status: "ATIVO", id: { not: veiculo.id } }, select: { id: true, placa: true, modelo: true, marca: true } }),
     prisma.atividadeOs.findMany({
@@ -53,6 +58,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   ]);
   const conta = (id: string, soHoje: boolean) => ocupados.filter((o) => o.veiculoId === id && (!soHoje || chaveDiaBR(o.dataAgendada!) === hoje)).length;
   return NextResponse.json({
+    total,
     visitas: visitas.map((v) => ({
       id: v.id, hoje: chaveDiaBR(v.dataAgendada!) === hoje, quando: v.dataAgendada!.toISOString(), semHorario: v.semHorario, os: rotuloDaOs(v.ordemServico.numero),
       cliente: v.ordemServico.cliente?.nomeFantasia || v.ordemServico.cliente?.nome || "Sem cliente", tecnico: v.tecnico?.nome ?? null,
