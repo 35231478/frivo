@@ -329,6 +329,17 @@ Onze serviços de ponta a ponta, do "Cheguei" ao relatório. Toques, medições,
   propósito). A regra "material obrigatório antes de concluir" depende do SQL de preenchimento dos tipos. Conferir em
   produção.
 
+## O Resumo não contradiz a medição (24/12)
+
+| Tela | O que faz | Resultado |
+|---|---|---|
+| Concluir › Resumo | "Funcionando normalmente após o serviço" saía com medição fora do esperado num equipamento marcado Normal | corrigido |
+| Concluir › Resumo pela IA | A frase desmentida pelos dados sai da resposta antes de chegar ao app | corrigido |
+| Concluir de OS reaberta | A frase do resumo anterior sai quando a medição ou a situação mudou | corrigido |
+| Relatório › Conclusão automática | "… e funcionando." saía ao lado de "fora do esperado" | corrigido |
+
+Prints: `docs/varredura/prints/app-tecnico/resumo-medicao/`.
+
 ## Anotado fora deste trabalho
 
 - `fetch(dataUrl)` que a CSP (connect-src sem data:) também bloqueia:

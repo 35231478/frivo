@@ -68,6 +68,8 @@ export interface LinhaResumo {
   precisa: string | null;
   /** Atenção ou parado (pela situação efetiva) */
   defeito: boolean;
+  /** Alguma medição fora do esperado: mesmo marcado Normal, nenhum texto diz que ficou funcionando normalmente */
+  medicaoFora?: boolean;
 }
 /** A tabela agrupada por setor (só quando há mais de um setor; senão, um grupo só, com `setor` null) */
 export interface GrupoResumo { setor: string | null; linhas: LinhaResumo[] }
@@ -105,6 +107,9 @@ export function identificacaoEquipamento(b: Pick<BlocoEquipamento, "descricao" |
 
 /** O código da etiqueta como sai no documento: "QR-1525" já diz que é QR (nada de "QR QR-1525"); só o número ganha o "QR" */
 export const textoQr = (codigo: string) => (/^qr\b/i.test(codigo.trim()) ? codigo.trim() : `QR ${codigo.trim()}`);
+
+/** Dá para dizer ao cliente que o equipamento ficou funcionando: Normal e com as medições dentro do esperado */
+export const ficouFuncionando = (l: Pick<LinhaResumo, "situacao" | "medicaoFora">) => l.situacao === "FUNCIONANDO" && !l.medicaoFora;
 
 /** O título do bloco e da linha: a sala; sem sala, o nome do equipamento */
 export const tituloDoEquipamento = (b: Pick<BlocoEquipamento, "local" | "titulo">) => b.local.principal ?? b.titulo;
@@ -203,6 +208,7 @@ export function resumoDosEquipamentos(
       encontrado: encontradoNoEquipamento(b, s, op.valores),
       precisa: verSituacao ? limpo(b.necessidade) : null,
       defeito: comDefeito(s),
+      ...(b.checklistTipo.some((g) => g.itens.some((it) => it.medicao?.fora)) && { medicaoFora: true }),
     };
   });
   const grupos = agruparResumo(todas, (l) => PESO_SITUACAO[efetiva.get(l.id)!]);

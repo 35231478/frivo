@@ -7,7 +7,8 @@
  * lib/relatorio-os/conteudo-atividade). O resumo passa a ter de 2 a 6 linhas curtas, nesta ordem:
  *   1. o que foi feito e onde: "Higienização química de 18 equipamentos nos locais Bloco 01, Administrativo, ...";
  *   2. os serviços extras, quando houver;
- *   3. o resultado: "Todos funcionando normalmente após o serviço.";
+ *   3. o resultado: "Todos funcionando normalmente após o serviço." (nunca de um equipamento com medição fora do
+ *      esperado, parado ou em atenção: o relatório não se contradiz);
  *   4. o que estava com defeito e foi consertado na visita ("Resolvido: ...");
  *   5. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
  *   6. os não atendidos, com o motivo;
@@ -24,7 +25,7 @@ import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
 import { PESO_SITUACAO, type SituacaoEquipamento, PREFIXO_RESOLVIDO, ehResolvido } from "@/lib/relatorio-os/situacao";
 import { motivoParaOCliente } from "@/lib/tecnico/motivos-nao-atendido";
 import {
-  resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
+  ficouFuncionando, resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
 } from "@/lib/relatorio-os/resumo-equipamentos";
 
 export interface EntradaResumoCliente {
@@ -158,7 +159,7 @@ function linhaDoQueFoiFeito(e: EntradaResumoCliente): string {
 
 function linhaDoResultado(m: Montagem): string | null {
   const n = m.linhas.length;
-  const normais = m.linhas.filter((l) => l.situacao === "FUNCIONANDO").length;
+  const normais = m.linhas.filter(ficouFuncionando).length;
   if (!normais) return null;
   if (!m.informou) return normais === n ? "Nenhum problema registrado." : `${plural(normais, "equipamento", "equipamentos")} sem problema registrado.`;
   if (normais === n) return n === 1 ? "Funcionando normalmente após o serviço." : "Todos funcionando normalmente após o serviço.";
@@ -254,6 +255,7 @@ export function textoResumoCliente(e: EntradaResumoCliente): string {
   ].filter(Boolean).join("\n");
 }
 
+const LINHA_FUNCIONANDO = /^(Funcionando|Todos funcionando|\d+ equipamentos? funcionando) normalmente após o serviço\.$/;
 /** Como começa e termina cada linha que `textoResumoCliente` monta */
 const LINHAS_DO_RESUMO: readonly RegExp[] = [
   /^(.+ de \d+ equipamentos?|\d+ equipamentos? atendidos?)( em \d+ locais| no local .+| nos locais .+)?\.$/,
@@ -261,7 +263,7 @@ const LINHAS_DO_RESUMO: readonly RegExp[] = [
   /^Serviços? extras?: .+\.$/,
   /^Nenhum problema registrado\.$/,
   /^\d+ equipamentos? sem problema registrado\.$/,
-  /^(Funcionando|Todos funcionando|\d+ equipamentos? funcionando) normalmente após o serviço\.$/,
+  LINHA_FUNCIONANDO,
   /^\d+ equipamentos? (parados?|em atenção|não atendidos?): .+\.$/,
   /^Recomendação: .+\.$/,
 ];
@@ -276,7 +278,34 @@ export function resumoComTextoDoTecnico(resumo: string | null | undefined): stri
   return escrito.length ? texto : null;
 }
 
+/**
+ * O texto que o técnico já tinha (a conclusão anterior da OS reaberta ou o rascunho), sem a linha "Funcionando
+ * normalmente…" do app que o texto de base de agora não traz mais (a medição ou a situação mudou). O resto não muda.
+ */
+export function semLinhaVencida(texto: string | null, base: string): string | null {
+  if (!texto) return texto;
+  const valem = new Set(base.split("\n").map((l) => l.trim()));
+  const linhas = texto.split("\n"), ficam = linhas.filter((l) => !LINHA_FUNCIONANDO.test(l.trim()) || valem.has(l.trim()));
+  return ficam.length === linhas.length ? texto : ficam.join("\n").trim() || null;
+}
+
 /* ───────── Os dados para a IA ───────── */
+
+/** As linhas dos dados que dizem à IA o que não afirmar; `semContradicao` confere a resposta por elas */
+const NENHUM_FUNCIONANDO = "Nenhum equipamento ficou funcionando normalmente: não diga que ficou.";
+const NEM_TODOS_FUNCIONANDO = "Nem todos ficaram funcionando normalmente: não diga que todos ficaram.";
+const FUNCIONANDO = /(funcion|oper|normal)/iu, NEGA = /(^|[^\p{L}])(não|nem|nenhum|deix\p{L}+ de)(?=[^\p{L}]|$)/iu;
+const FUNCIONANDO_BEM = /(funcion|oper)\p{L}*\s+(\p{L}+\s+)?(normal|corretamente|perfeitamente|adequadamente|bem(?=[^\p{L}]|$))/iu;
+const FUNCIONANDO_SEM_RESSALVA = /em\s+(\p{L}+\s+)?funcionamento|(ficou|ficaram|está|estão|voltou a|voltaram a)\s+funcion|(^|[^\p{L}])funcionando\.$/iu;
+const RESSALVA = /restri|aten[çc]|parcial|limita|fora d/iu;
+const TODOS = /(^|[^\p{L}])(todos|todas|ambos|ambas|os dois|as duas)(?=[^\p{L}]|$)/iu;
+/** A resposta da IA sem a frase que os dados desmentem (as instruções já pedem; aqui é a garantia) */
+export function semContradicao(texto: string, dados: string): string {
+  const nenhum = dados.includes(NENHUM_FUNCIONANDO);
+  if (!nenhum && !dados.includes(NEM_TODOS_FUNCIONANDO)) return texto;
+  const desmentida = (f: string) => !NEGA.test(f) && ((TODOS.test(f) && FUNCIONANDO.test(f)) || (nenhum && (FUNCIONANDO_BEM.test(f) || (FUNCIONANDO_SEM_RESSALVA.test(f) && !RESSALVA.test(f)))));
+  return texto.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((f) => !desmentida(f)).join(" ")).filter((l) => l.trim()).join("\n");
+}
 
 /** Um texto digitado no sistema, numa linha só, sem os sinais que fecham o bloco de dados, com tamanho máximo */
 const dado = (t: string | null | undefined, n = 200) => cortar(limpo(t).replace(/[<>]/g, ""), n);
@@ -298,6 +327,8 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
   linhas.push(`Equipamentos atendidos: ${m.linhas.length}`);
   linhas.push(e.semSituacao ? "Equipamentos retirados do local: não diga se funcionam nem que não houve problema."
     : `Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
+  const funcionando = m.linhas.filter(ficouFuncionando).length;
+  if (!e.semSituacao && funcionando < m.linhas.length) linhas.push(funcionando ? NEM_TODOS_FUNCIONANDO : NENHUM_FUNCIONANDO);
 
   const porLocal = new Map<string, LinhaResumo[]>();
   for (const l of m.linhas) {
@@ -319,7 +350,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
     for (const l of detalhados.slice(0, MAX_DETALHADOS_IA)) {
       const onde = [dado(salaENome(l.sala, limpo(m.nomes[l.id]), m.comNome(l.id)), 120), dado(l.setor, 80)].filter(Boolean).join(", ");
       const partes = [
-        `situação ${l.situacao ? SITUACAO_IA[l.situacao] : "não informada"}`,
+        `situação ${l.situacao ? SITUACAO_IA[l.situacao] : "não informada"}${l.medicaoFora ? ", com medição fora da faixa" : ""}`,
         l.encontrado.length ? `encontrado: ${l.encontrado.map((t) => dado(t, 160)).join("; ")}` : null,
         l.precisa ? `precisa: ${dado(l.precisa, 160)}` : null,
       ].filter(Boolean);
