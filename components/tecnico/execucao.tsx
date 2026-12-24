@@ -361,7 +361,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
     else if (tipo === "proximo" && proximo) irPara({ ver: "os", a: atividadeId, e: proximo });
     else if (tipo === "concluir") abrirConcluir();
   }
-  // "Mais ações": concluir (quando o principal é outro), pausar e a despesa desta OS
+  // "Mais opções": concluir (quando o principal é outro), pausar e a despesa desta OS
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
@@ -465,7 +465,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
 
   return (
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista={previa ? "os-antes-de-chegar" : "os"}>
-      {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
+      {/* A18: a câmera rápida e o "Mais opções" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
@@ -596,7 +596,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
       )}
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
-          para o equipamento certo) e o "Mais ações" ficam na barra fina do topo (A18) */}
+          para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximo={destinoProximo} onAcao={aoAcao} />
       {!so && gerais.telas}
 

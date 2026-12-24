@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Faturar o mês (PR2), o detalhe da fatura num DOM de verdade (happy-dom), API simulada:
- *  - o próximo passo é o único botão; as outras ações ficam no "Mais ações" (ajustes, ponto 4); sem `proximo`, o
+ *  - o próximo passo é o único botão; as outras ações ficam no "Mais opções" (ajustes, ponto 4); sem `proximo`, o
  *    passo do status; com `null` (nota a caminho da prefeitura), só o menu;
  *  - o "Emitir NFS-e" do quadro de notas fica travado, com o motivo, enquanto a fatura espera a aprovação (ponto 2);
  *  - "Emitir nota" abre a emissão no quadro da NFS-e (o mesmo modal do "Emitir NFS-e"), quantas vezes for clicado;
@@ -48,7 +48,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => (caixa.querySelector
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 /** O botão do próximo passo (fora do menu) */
 const principal = () => caixa.querySelector("[data-acao-principal]");
-/** Abre o "Mais ações" e devolve o texto de cada item, na ordem */
+/** Abre o "Mais opções" e devolve o texto de cada item, na ordem */
 async function itensDoMenu() {
   await act(async () => { caixa.querySelector<HTMLElement>("[data-mais-acoes]")!.click(); });
   return [...document.querySelectorAll("[data-menu-acoes] [role=menuitem]")].map((i) => txt(i));
@@ -59,7 +59,7 @@ async function acoes(props: Record<string, unknown>) {
   return createElement(MedicaoAcoes, { medicaoId: "m1", numero: "MED-21", tokenPublico: "tok", status: "PC_RECEBIDO", ...props } as any);
 }
 
-describe("próximo passo: um botão só; o resto no Mais ações", () => {
+describe("próximo passo: um botão só; o resto no Mais opções", () => {
   it("boleto já emitido por Contas a receber: não oferece emitir nem registrar outro; o botão é o recebimento", async () => {
     await montar(await acoes({ status: "NF_EMITIDA", bancoAtivo: true, proximo: "RECEBIMENTO", comBoleto: true, boletosEmAberto: 1 }));
     expect(txt(principal())).toBe("Informar recebimento");
@@ -71,7 +71,7 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(txt(principal())).toBe("Emitir boleto");
   });
 
-  it("nota a emitir: 'Emitir nota' é o botão e abre a emissão da NFS-e; o resto fica no Mais ações", async () => {
+  it("nota a emitir: 'Emitir nota' é o botão e abre a emissão da NFS-e; o resto fica no Mais opções", async () => {
     const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
     await montar(createElement(Fragment, null,
       await acoes({ proximo: "NOTA", emiteNota: true }),
@@ -143,13 +143,13 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(txt(principal())).toBe("Reenviar / copiar link");
   });
 
-  it("nota a caminho da prefeitura (próximo passo null): nenhum botão principal, tudo no Mais ações", async () => {
+  it("nota a caminho da prefeitura (próximo passo null): nenhum botão principal, tudo no Mais opções", async () => {
     await montar(await acoes({ proximo: null, emiteNota: true }));
     expect(principal()).toBeNull();
     expect(await itensDoMenu()).toEqual(["Enviar ao cliente", "Emitir nota", "Registrar NF emitida", "Informar recebimento", "Cancelar fatura"]);
   });
 
-  it("fatura paga: a página do cliente e o Cancelar desligado, com o motivo, no Mais ações", async () => {
+  it("fatura paga: a página do cliente e o Cancelar desligado, com o motivo, no Mais opções", async () => {
     await montar(await acoes({ status: "PAGO", proximo: null }));
     await act(async () => { caixa.querySelector<HTMLElement>("[data-mais-acoes]")!.click(); });
     expect(txt(document.querySelector("[data-pagina-cliente]"))).toBe("Ver página do cliente");

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * VO-05 (cobertura do operacional): Estoque e Veículos tinham "Importar planilha" no Mais ações, mas não "Exportar
+ * VO-05 (cobertura do operacional): Estoque e Veículos tinham "Importar planilha" no Mais opções, mas não "Exportar
  * para o Excel", embora a planilha de cada um já saísse do servidor (/api/importacao/{estoque,veiculos}/exportar).
  * O item agora aparece para quem a rota deixa baixar (a mesma tabela PERMISSOES_EXPORTACAO).
  * (Veículos montado de verdade: tests/unit/padronizacao-leva4b-ui.test.ts.)

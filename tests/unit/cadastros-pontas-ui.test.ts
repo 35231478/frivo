@@ -102,7 +102,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   }
   // Leva H (mudança intencional): "Ativo" é o normal e não ocupa espaço; só o cliente inativo ganha o selo "Inativo"
   const status = () => ($('[data-sinal="inativo"]') ? "Inativo" : "Ativo");
-  // Tela única (22/12): Inativar e Reativar ficam em "Mais ações" do cadastro aberto
+  // Tela única (22/12): Inativar e Reativar ficam em "Mais opções" do cadastro aberto
   const itemMais = async (rotulo: string) => {
     await clicar(document.querySelector("[data-mais-acoes-cliente]"));
     return [...document.querySelectorAll<HTMLElement>("[data-inativar-cliente]")].find((b) => b.textContent?.trim() === rotulo) ?? null;

@@ -442,7 +442,7 @@ describe("medições e concluir com uma mão", () => {
     await esperarAte(() => !!$("[data-acao-principal]"), "OS");
     await esperar();
     expect($("[data-confirmar-conclusao]")).toBeNull();
-    // o botão principal leva ao equipamento que falta (concluir assim mesmo fica no "Mais ações")
+    // o botão principal leva ao equipamento que falta (concluir assim mesmo fica no "Mais opções")
     expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("proximo");
     expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqA");
   });

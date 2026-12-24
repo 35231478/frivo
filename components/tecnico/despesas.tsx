@@ -34,7 +34,7 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
-export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
+export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais opções › Lançar despesa desta OS.";
 /** g4-16: com "exige OS", Minhas despesas não tem o "Lançar despesa" (sem OS não lança): diz onde lançar */
 export const MSG_LANCE_PELA_OS = "Lance a despesa pela OS.";
 
@@ -349,7 +349,7 @@ export function podeLancarDespesa(config: Pick<ConfigApp, "lancarDespesas" | "po
   return comOs || !config.politicaDespesas.exigeOs;
 }
 
-export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void }) {
+export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais opções" da OS: o menu fecha junto */ aoFechar?: () => void }) {
   const { config, usuario } = useTecnico();
   const [aberto, setAberto] = useState(false);
   if (!podeLancarDespesa(config, usuario, !!atividadeId)) return null;

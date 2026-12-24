@@ -520,11 +520,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
       {/* T1 (19): a barra fina fixa no topo — voltar para a OS, "Tipo de OS · OS-0000" ao rolar e o chat da OS */}
-      {/* A18: o "Mais ações" do equipamento na barra fina, ao lado do chat (o rodapé fica com o botão na largura toda) */}
+      {/* A18: o "Mais opções" do equipamento na barra fina, ao lado do chat (o rodapé fica com o botão na largura toda) */}
       <BarraInterna voltar={{ rotulo: "Equipamentos da OS", onClick: () => voltarPara({ ver: "os", a: atividadeId }) }}
         titulo={tituloDaBarra(x.atividade.tipoOs?.nome || x.atividade.titulo, x.os.numero)} data-voltar-equipamento
         direita={<>
-          <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" title="Mais ações" data-mais-acoes-equipamento className={cn(ICONE_BARRA, "text-ink")}>
+          <button type="button" onClick={() => setMenu(true)} aria-label="Mais opções do equipamento" title="Mais opções" data-mais-acoes-equipamento className={cn(ICONE_BARRA, "text-ink")}>
             <MoreHorizontal className="w-6 h-6" aria-hidden />
           </button>
           <BotaoComentarios x={x} className="w-11 h-11" />
@@ -843,7 +843,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       </div>
 
       {menu && (
-        <Modal aberto folha titulo="Mais ações" onFechar={() => setMenu(false)}>
+        <Modal aberto folha titulo="Mais opções" onFechar={() => setMenu(false)}>
           <div className={LISTA_MENU_OS} data-menu-equipamento>
             {/* T2 (13): o tipo de OS sem a aba Materiais (vistoria) também não oferece materiais por equipamento */}
             {perfil.abaMateriais && (
@@ -1224,7 +1224,7 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
   // g3-04: o texto digitado e não salvo: o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
   const { fechar, marcarToque } = useFecharComRascunho(obs.trim() !== (r?.observacao ?? "").trim(), onFechar);
   const folha = (
-    // g3-55: folha de baixo, como Mais ações, Corrigir e Materiais
+    // g3-55: folha de baixo, como Mais opções, Corrigir e Materiais
     <Modal aberto folha titulo="Atenção" onFechar={fechar}>
       <div className="space-y-4" data-modal-atencao>
         <p className="text-base font-semibold text-ink">{item.texto}</p>

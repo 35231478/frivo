@@ -434,12 +434,12 @@ const FLUXOS = {
   },
 
   async receber({ base, browsers, sessoes }) {
-    // financeiro no celular: informar recebimento pela linha da lista (Mais ações › Informar recebimento › Confirmar)
+    // financeiro no celular: informar recebimento pela linha da lista (Mais opções › Informar recebimento › Confirmar)
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
     try {
       await abrir(page, base, "/financeiro/contas-receber");
       // a conta de recebimento é obrigatória (pergunta 7): escolhe a primeira da lista, como no pagar
-      const r = await acaoDaLinha(page, { gatilho: "Mais ações", item: /^informar recebimento/i, confirmar: /^confirmar/i, antes: escolherConta });
+      const r = await acaoDaLinha(page, { gatilho: "Mais opções", item: /^informar recebimento/i, confirmar: /^confirmar/i, antes: escolherConta });
       return { ...r, achados: r.janela ?? [] };
     } finally { await ctx.close(); }
   },
@@ -547,7 +547,7 @@ const FLUXOS = {
   },
 
   async "orcamento-aprovar"({ base, browsers, sessoes }) {
-    // comercial: orçamento enviado › Mais ações › Cliente aprovou › confirmar; a situação vira Aprovado
+    // comercial: orçamento enviado › Mais opções › Cliente aprovou › confirmar; a situação vira Aprovado
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
     try {
       // como o gestor: o card "Em aberto" do funil filtra a lista; abre o primeiro com a pílula Enviado
@@ -558,7 +558,7 @@ const FLUXOS = {
       const href = await link.getAttribute("href").catch(() => null);
       if (!href) return { ok: false, detalhe: "nenhum orçamento enviado na lista" };
       await abrir(page, base, href);
-      const gatilhos = page.locator('[aria-label="Mais ações"]:visible');
+      const gatilhos = page.locator('[aria-label="Mais opções"]:visible');
       let aberto = false;
       for (let i = 0; i < (await gatilhos.count()) && !aberto; i++) {
         await gatilhos.nth(i).tap().catch(() => {});
@@ -566,7 +566,7 @@ const FLUXOS = {
         aberto = (await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").count()) > 0;
         if (!aberto) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
       }
-      if (!aberto) return { ok: false, detalhe: `${href}: "Cliente aprovou" não está no Mais ações` };
+      if (!aberto) return { ok: false, detalhe: `${href}: "Cliente aprovou" não está no Mais opções` };
       await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").first().tap();
       await page.waitForTimeout(1200);
       const achados = await achadosDaJanela(page);

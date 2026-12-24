@@ -14,7 +14,7 @@ import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE, atalhosDaLinha } from "
 const ICONE_ATALHO = { orcar: Calculator, vender: Receipt } as const;
 
 /**
- * "Mais ações" do cadastro aberto (tela única, 22/12, decisão do Edione: na linha da lista fica só Editar).
+ * "Mais opções" do cadastro aberto (tela única, 22/12, decisão do Edione: na linha da lista fica só Editar).
  * Orçar e Vender (já com o cadastro escolhido), Imprimir, Inativar ou Reativar (a mesma confirmação de antes) e
  * Excluir (só no cadastro sem nenhum histórico: o servidor calcula e confere de novo ao apagar; se não deu para
  * calcular, "conferir", o histórico é lido no clique). Cada item só aparece
@@ -36,7 +36,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
   return (
     <>
       <MenuAcoes ocupado={ocupado} largura="min-w-56" dadosGatilho={{ "data-mais-acoes-cliente": id }}
-        classeGatilho="btn-secondary min-h-[44px] print:hidden" gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Mais ações</span></>}>
+        classeGatilho="btn-secondary min-h-[44px] print:hidden" gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Mais opções</span></>}>
         {(fechar) => (
           <>
             {atalhos.map((a) => (

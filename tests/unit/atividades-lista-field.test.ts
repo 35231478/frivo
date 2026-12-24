@@ -165,7 +165,7 @@ describe("a tela e as rotas", () => {
     expect(fs.existsSync(path.join(raiz, "app/(dashboard)/atividades/@camada/default.tsx"))).toBe(true);
   });
 
-  it("o alto da lista no cabeçalho padrão (Ver hoje na faixa, Exportar e Otimizador no Mais ações); clicar na linha abre a OS (17/12, OP M4)", () => {
+  it("o alto da lista no cabeçalho padrão (Ver hoje na faixa, Exportar e Otimizador no Mais opções); clicar na linha abre a OS (17/12, OP M4)", () => {
     const tela = ler("components/atividades/atividades-lista-client.tsx");
     for (const b of ["<CabecalhoLista", "<BotaoFiltros", "<FiltrosAplicados", "data-ver-hoje", "data-exportar-atividades", "<OtimizadorRotas", "data-otimizador", 'href="/ordens/nova"']) expect(tela).toContain(b);
     expect(tela).not.toContain("data-atualizar-atividades"); // a lista se atualiza sozinha (useAtualizarSozinha)

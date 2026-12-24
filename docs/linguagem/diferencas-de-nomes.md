@@ -153,7 +153,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Listas, topo (print) | Filtrar, Atualizar | Filtros, sem Atualizar | **Corrigido** (14): Filtrar em todo o operacional. Sem Atualizar: a lista se atualiza sozinha |
 | Gaveta de filtros (print) | Filtros, abas Todos e Salvos, marcador para salvar, estrela e seta em cada filtro | Filtros, abas Todos e Favoritos, estrela e seta, Pesquisar filtros | **Corrigido** (14): abas Todos e Salvos, Salvar filtros no alto; a estrela sobe o filtro para o topo. Pesquisar filtros continua |
 | Gaveta de filtros, nome de cada filtro (print) | Por identificador, Por descrição, Por tipo de OS | Identificador, Descrição, Tipo de OS | Fica: o título da gaveta já diz Filtros |
-| Listas, exportar (print) | Exportar, Exportar Excel | Exportar para o Excel, no Mais ações | Fica: decisão de 12/12 |
+| Listas, exportar (print) | Exportar, Exportar Excel | Exportar para o Excel, em Mais opções | Fica: decisão de 12/12 |
 | Listas, rodapé (print) | Itens por página, Exibindo 1-25 de N | Itens por página, 1–25 de N | Igual no nome |
 | OS, lista, coluna e filtro (print) | Identificador | Número | **Corrigido**. A OS aberta e as Atividades já diziam Identificador |
 | OS, lista, coluna (print) | Tipo | Tipo de OS | Fica: é o nome do campo na OS aberta, nos dois sistemas |

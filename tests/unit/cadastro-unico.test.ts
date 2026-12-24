@@ -98,9 +98,9 @@ describe("a aba da lista não é lembrada (o menu Clientes abre sempre em Client
 });
 
 // Tela única, ajustes de 22/12 (decisões do Edione)
-describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da despesa para quem é só Cliente", () => {
+describe("tela única: Mais opções do cadastro aberto, nome no menu e aviso da despesa para quem é só Cliente", () => {
   const ler = (f: string) => readFileSync(f, "utf8");
-  it("Excluir sai da linha e fica em Mais ações, só sem histórico e com Clientes › Excluir", () => {
+  it("Excluir sai da linha e fica em Mais opções, só sem histórico e com Clientes › Excluir", () => {
     const mais = ler("components/clientes/mais-acoes-cliente.tsx");
     expect(mais).toContain('const podeExcluir = !!excluivel && pode("clientes", "excluir");');
     expect(mais).toContain("<InativarRegistro");
@@ -151,9 +151,9 @@ describe("tela única discreta: coluna Tipo em texto e duas caixas pequenas no f
     expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>');
     // O só fornecedor tem o mesmo menu Ações dos outros
     expect(pagina).toContain("<AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>");
-    // Vários de uma vez: em Mais ações da seleção
+    // Vários de uma vez: em Mais opções da seleção
     const lote = ler("components/clientes/etiquetas-perfil.tsx");
-    expect(lote).toContain('<MenuAcoes rotulo="Mais ações"');
+    expect(lote).toContain('<MenuAcoes rotulo="Mais opções"');
     expect(lote).toContain("`Desmarcar ${o.rotulo}`");
     expect(lote).not.toContain("export function EtiquetasPerfil");
   });

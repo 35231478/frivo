@@ -317,8 +317,8 @@ async function main() {
         if (await clicarExportar(false) && !pedido) await clicarExportar(true);
         if (!pedido) {
           await page.keyboard.press("Escape");
-          // o "Mais ações" do cabeçalho da lista; o menu do topo (usuário, avisos) fica de fora: só dentro do main
-          const mais = page.locator("[data-mais-acoes], main button[aria-label*='Mais ações' i], main button[aria-label*='mais opções' i], main button[aria-haspopup=menu]").filter({ visible: true });
+          // o "Mais opções" do cabeçalho da lista; o menu do topo (usuário, avisos) fica de fora: só dentro do main
+          const mais = page.locator("[data-mais-acoes], main button[aria-label*='Mais opções' i], main button[aria-label*='mais opções' i], main button[aria-haspopup=menu]").filter({ visible: true });
           for (let i = 0; i < Math.min(await mais.count(), 3) && !pedido; i++) {
             await mais.nth(i).click({ timeout: 3000 }).catch(() => {});
             await page.waitForTimeout(300);

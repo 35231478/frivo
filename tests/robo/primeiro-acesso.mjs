@@ -210,7 +210,7 @@ async function jornada(nav, base, o) {
     const direto = p.locator("[data-registrar-aprovacao]:visible");
     if (await e.tem(direto)) await e.clicar(direto);
     else {
-      e.trava("a tela não diz o próximo passo: aprovar está em Mais ações");
+      e.trava("a tela não diz o próximo passo: aprovar está em Mais opções");
       await e.clicar(p.locator("[data-mais-acoes]"));
       await e.clicar(p.getByRole("menuitem", { name: "Cliente aprovou" }));
     }
@@ -332,7 +332,7 @@ async function jornada(nav, base, o) {
       await e.tela(p, "fatura");
     }
     await p.goto(p.url().replace(/\?.*/, "")); await p.waitForTimeout(1200);
-    await e.clicar(p.getByRole("button", { name: /Mais ações/ }));
+    await e.clicar(p.getByRole("button", { name: /Mais opções/ }));
     await p.waitForTimeout(600);
     await e.foto(p, "fatura-acoes");
     e.acoesDaFatura = await p.getByRole("menuitem").allInnerTexts();

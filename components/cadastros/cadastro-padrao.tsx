@@ -104,7 +104,7 @@ export interface CadastroPadraoProps {
   atualizar?: boolean;
   /**
    * A lista em página inteira (ex.: Equipes › Perfis de acesso): o alto vira o cabeçalho padrão das listas (título com
-   * o ⓘ, total, busca; Filtros, Mais ações e Novo à direita). Sem título (a gaveta de Configurações), a barra de sempre.
+   * o ⓘ, total, busca; Filtros, Mais opções e Novo à direita). Sem título (a gaveta de Configurações), a barra de sempre.
    */
   titulo?: string;
   /** Com o título: a página de onde esta tela é aberta (a seta de voltar) */
@@ -248,7 +248,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const abrirNovo = (valores: Record<string, string> = {}) => { setValoresNovo(valores); setOrigemClone(null); setEditando("novo"); };
   // Anotações 02/12: o registro aberto em VISUALIZAÇÃO (só nos cadastros com `visualizarAoAbrir`)
   const [vendo, setVendo] = useState<Item | null>(null);
-  // Inativar / Reativar pedido pelo Mais ações do registro aberto (o modal de sempre, sem botão próprio)
+  // Inativar / Reativar pedido pelo Mais opções do registro aberto (o modal de sempre, sem botão próprio)
   const [inativando, setInativando] = useState<Item | null>(null);
   const [busca, setBusca] = useState(qUrl);
   // As variações abertas embaixo do principal (`agrupar`) e as células em edição na lista (`editarNaLista`)
@@ -395,7 +395,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     const podeExcluir = !excluirAVista && !!def.excluivel && podeCad("inativar");
     if (!podeEditarAqui && !podeClonar && !podeSituacao && !podeExcluir && !(daLinha && menuLinha)) return null;
     return (
-      <MenuAcoes rotulo={daLinha ? `Ações de ${item.nome}` : nome ?? "Mais ações"} dadosGatilho={{ "data-mais-acoes-registro": item.id }}
+      <MenuAcoes rotulo={daLinha ? `Ações de ${item.nome}` : nome ?? "Mais opções"} dadosGatilho={{ "data-mais-acoes-registro": item.id }}
         {...(nome && { gatilho: <>{nome}<ChevronDown className="w-4 h-4" aria-hidden /></>, classeGatilho: "btn-secondary h-9 py-0" })}>
         {(fecharMenu) => (
           <>
@@ -603,7 +603,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             busca={noPainel ? null : campoBusca} semFiltros={noPainel}
             navegar={mudarUrl} sp={sp} maisOpcoes={maisOpcoes} semFiltro={filtroFixo}
             atualizar={atualizar ? () => void carregar() : undefined}
-            // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
+            // Baixar e Importar planilha ficam no Mais opções (o topo cabe numa linha, como nas listas do operacional)
             planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
             editarEmPlanilha={podeEditarNaLista && itens.length > 0 && !edicao ? () => setEdicao({}) : undefined}
             novo={podeCad("criar") && (
@@ -917,7 +917,7 @@ function FiltrosNoPainel({ def, sp, navegar, semFiltro, busca }: {
 
 /**
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
- * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
+ * Mais filtros (com etiqueta), o Atualizar para o Mais opções e as abas Ativos / Inativos / Todos logo abaixo.
  */
 function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, semFiltros, editarEmPlanilha, maisOpcoes = [] }: {
   titulo: string; voltar?: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
@@ -929,7 +929,7 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
   semFiltros?: boolean;
   /** Padrão Conta Azul: troca a tabela pelas células editáveis (só na tabela do computador) */
   editarEmPlanilha?: () => void;
-  /** Baixar e Importar planilha, no Mais ações */
+  /** Baixar e Importar planilha, no Mais opções */
   planilhas?: { entidade: EntidadeImportacao; onConcluido: () => void };
 }) {
   const { pode } = usePermissoes();
@@ -1052,7 +1052,7 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
 function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro, maisAcoes }: {
   def: DefCadastro; titulo: string; item: Item | null; celula?: CadastroPadraoProps["celula"];
   onFechar: () => void; onEditar: ((item: Item) => void) | null; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
-  /** Mais ações do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
+  /** Mais opções do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
   maisAcoes?: (item: Item) => ReactNode;
 }) {
   // O registro continua na gaveta durante a animação de saída (sem "piscar" vazia ao fechar)
@@ -1125,7 +1125,7 @@ export function FormularioCadastro({
   onSalvoContinuar?: (i: Item) => void;
   /** Janela em tela cheia com um cartão de campos, no lugar da gaveta (padraoCa) */
   emJanela?: boolean;
-  /** Mais ações do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
+  /** Mais opções do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
   maisAcoes?: (item: Item) => ReactNode;
   /** O que o novo já traz além do vazio (formato do kit, itens do kit clonado) */
   valoresNovo?: Record<string, string>;

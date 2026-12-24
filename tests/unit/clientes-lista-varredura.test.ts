@@ -67,7 +67,7 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
     expect(pagina).toMatch(/if \(total && \(porNome \|\| calculada \|\| comAvulsos\)\) \{/);
     // Abertura em duas ondas (docs/performance-abertura-telas.md): o que depende só da página sai numa leitura só
-    // Tela única (22/12): o "Excluir" saiu da linha (vai em Mais ações do cadastro aberto): a lista não calcula mais
+    // Tela única (22/12): o "Excluir" saiu da linha (vai em Mais opções do cadastro aberto): a lista não calcula mais
     expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao, comLogo\] = await Promise\.all\(\[/);
     expect(pagina).not.toContain("clientesExcluiveis");
   });

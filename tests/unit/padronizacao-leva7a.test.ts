@@ -43,7 +43,7 @@ describe("o ⓘ e o vocabulário", () => {
     expect(ajuda(PRODUTO)).toMatch(/Movimentações manuais/);
   });
 
-  it("o topo: Nova movimentação para quem lança; as notas de compra ficam no Mais ações, com o nome do que cada um pode", () => {
+  it("o topo: Nova movimentação para quem lança; as notas de compra ficam no Mais opções, com o nome do que cada um pode", () => {
     const src = ler("components/estoque/estoque-barra.tsx");
     expect(src).toMatch(/novo=\{podeLancar \? <NovaMovimentacao /);
     expect(src).toContain('rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1"');

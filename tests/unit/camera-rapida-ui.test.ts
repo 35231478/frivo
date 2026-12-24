@@ -502,7 +502,7 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     await fotografarSemQr(2);
     await clicar($("[data-fechar-conferencia]"));
     expect(conferencia()).toBeNull();
-    // o botão principal vira "Conferir": concluir (no "Mais ações") também leva à conferência
+    // o botão principal vira "Conferir": concluir (no "Mais opções") também leva à conferência
     expect(texto($("[data-conferir-fotos]"))).toBe("Conferir 2 fotos");
     expect($("[data-conferir-fotos]")!.getAttribute("data-acao-principal")).toBe("conferir");
     expect($("[data-conferir-fotos]")!.className).toContain("touch-target");

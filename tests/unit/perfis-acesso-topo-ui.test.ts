@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Equipes › Perfis de acesso no cabeçalho padrão das listas: título com o ⓘ, total e busca numa linha; Tipo no painel
- * de Filtros (com etiqueta), Atualizar no Mais ações, Novo perfil de acesso como o primário padrão; as abas Ativos /
+ * de Filtros (com etiqueta), Atualizar no Mais opções, Novo perfil de acesso como o primário padrão; as abas Ativos /
  * Inativos / Todos logo abaixo. A gaveta de Configurações (sem título) segue com a barra de sempre.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +59,7 @@ const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy
 const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
 describe("Perfis de acesso: o alto da lista em página inteira", () => {
-  it("título com o ⓘ, total, busca, Filtros, Mais ações e Novo numa linha; as abas embaixo", async () => {
+  it("título com o ⓘ, total, busca, Filtros, Mais opções e Novo numa linha; as abas embaixo", async () => {
     const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
     await montar(createElement(PerfisAcessoTela, { titulo: "Perfis de acesso" }));
     const topo = $("[data-cabecalho-lista]")!;
@@ -79,7 +79,7 @@ describe("Perfis de acesso: o alto da lista em página inteira", () => {
     expect($$("tr[data-linha]")).toHaveLength(2);
   });
 
-  it("Atualizar no Mais ações relê a lista; Novo abre o formulário", async () => {
+  it("Atualizar no Mais opções relê a lista; Novo abre o formulário", async () => {
     const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
     await montar(createElement(PerfisAcessoTela, { titulo: "Perfis de acesso" }));
     const antes = leituras.length;
