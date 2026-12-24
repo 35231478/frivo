@@ -24,6 +24,8 @@ interface Def {
   partes?: readonly string[];
   /** Ids sem chave estrangeira no banco */
   soltos?: readonly (readonly [modelo: string, campo: string, lista?: boolean])[];
+  /** Usos contados de outro jeito: a ligação sai de `partes` e entra aqui (cada registro conta uma vez) */
+  usos?: readonly ConsultaVinculo[];
   /** Usos que dependem do conteúdo (ex.: o evento de envio, e não o de criação) */
   extras?: readonly ConsultaVinculo[];
   nome: (r: Linha) => string;
@@ -41,6 +43,12 @@ const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
 const recebidaSemNf = async (pedidoId: string, tx: Tx) =>
   recebimentosValendo(await tx.pedidoCompraRecebimento.findMany({ where: { pedidoId }, select: { itens: { select: { quantidade: true, quantidadeDevolvida: true } } } })).length > 0;
 
+/** A OS gerada pelo orçamento tem duas ligações com ele, e a fatura uma por item: na tela, uma OS e uma fatura */
+const USOS_DO_ORCAMENTO: readonly ConsultaVinculo[] = [
+  { modelo: "OrdemServico", where: (id) => ({ orcamentoOrigemId: id, orcamentos: { none: { orcamentoId: id } } }) },
+  { modelo: "Medicao", where: (id) => ({ itens: { some: { orcamentoId: id } } }) },
+];
+
 const DEFS: Record<TipoExcluivel, Def> = {
   contrato: {
     modelo: "Contrato", tabela: "contratos", nome: texto("numero"),
@@ -48,8 +56,8 @@ const DEFS: Record<TipoExcluivel, Def> = {
     trava: (r) => (r.origemOrcamentoId ? "Contrato gerado por um orçamento aprovado: cancele." : null),
   },
   orcamento: {
-    modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"),
-    partes: ["OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
+    modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"), usos: USOS_DO_ORCAMENTO,
+    partes: ["OrdemServico.orcamentoOrigemId", "MedicaoItem", "OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
       "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa", "OrcamentoMaterial", "OrcamentoMarcadorVinculo"],
     soltos: [["PedidoClienteLembrete", "orcamentoId"]],
     extras: [{ modelo: "OrcamentoEvento", where: (id) => ({ orcamentoId: id, tipo: { startsWith: "ENVIADO" } }) }],
@@ -132,7 +140,7 @@ const juntar = (p: string[]) => (p.length <= 1 ? p.join("") : `${p.slice(0, -1).
 /** Consultas de uso do tipo (o teste confere que nenhuma tabela nova fica de fora) */
 export const consultasDoTipo = (tipo: TipoExcluivel): ConsultaVinculo[] => {
   const d = DEFS[tipo];
-  return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.extras ?? [])];
+  return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.usos ?? []), ...(d.extras ?? [])];
 };
 
 async function motivoParaNao(tipo: TipoExcluivel, r: Linha, tx: Tx, ator: AtorExclusao): Promise<string | null> {
