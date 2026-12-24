@@ -63,8 +63,14 @@ async function idsPeloValor(empresaId: string, valorBuscado: number): Promise<st
   const r = await prisma.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM pedidos_compra_interno p
     LEFT JOIN LATERAL (
-      SELECT SUM(ROUND(i.quantidade * COALESCE(i.valor_real, i.valor_estimado, 0), 2)) AS real, SUM(ROUND(i.quantidade * COALESCE(i.valor_estimado, 0), 2)) AS estimado
-      FROM pedidos_compra_item i WHERE i.pedido_id = p.id
+      SELECT SUM(CASE WHEN x.q > 0 THEN ROUND(x.v, 2) + ROUND(GREATEST(0, i.quantidade - x.q) * COALESCE(i.valor_estimado, x.v / x.q), 2)
+        ELSE ROUND(i.quantidade * COALESCE(i.valor_real, i.valor_estimado, 0), 2) END) AS real, SUM(ROUND(i.quantidade * COALESCE(i.valor_estimado, 0), 2)) AS estimado
+      FROM pedidos_compra_item i LEFT JOIN LATERAL (
+        SELECT SUM(y.q) AS q, SUM(y.q * y.vu) AS v FROM (
+          SELECT vi.quantidade AS q, vi.valor_unitario AS vu FROM pedido_compra_vinculos vi WHERE vi.pedido_item_id = i.id
+          UNION ALL SELECT ri.quantidade - ri.quantidade_devolvida, ri.valor_unitario FROM pedidos_compra_recebimento_itens ri WHERE ri.pedido_item_id = i.id) y
+      ) x ON true
+      WHERE i.pedido_id = p.id
     ) t ON true
     WHERE p.empresa_id = ${empresaId} AND (
       t.real + p.frete + p.seguro + p.impostos + p.outras_despesas - p.desconto = ${valor}
@@ -87,12 +93,9 @@ function regrasDaLista(regras: RecorrenciaTela[], sp: SP, periodo: Periodo): Rec
     && (!q || (valor != null && valorDaRegra(r) === valor) || semAcento([r.nome, r.fornecedor?.nome, r.motivo, ...r.itens.map((i) => i.descricao)].join(" ")).includes(q)));
 }
 
-/** O total que a lista mostra: na compra com nota, o preço da nota; sem preço nenhum, null */
+/** O total que a lista mostra, o mesmo do detalhe; sem preço nenhum, null */
 function valorDaLinha(p: PedidoTela): number | null {
-  const c = p.compra!;
-  if (!p.itens.some((i) => i.valorReal != null || i.valorCompra != null)) return null;
-  if (!p.notas.length) return c.total;
-  return totaisDaCompra(p.itens.map((i) => ({ quantidade: i.quantidade, valorEstimado: i.valorReal ?? i.valorCompra })), c.custos).total;
+  return p.itens.some((i) => i.valorPago != null || i.valorCompra != null) ? p.compra!.resumo!.total : null;
 }
 
 export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, sp: SP, agora = new Date()) {

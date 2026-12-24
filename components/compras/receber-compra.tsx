@@ -46,10 +46,10 @@ const preco = (n: number | null | undefined) => (n == null ? "" : Math.abs(n * 1
 
 interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
 
-/** O custo combinado no pedido menos o que os recebimentos anteriores já levaram (0 = campo vazio) */
+/** O custo combinado no pedido que nenhum recebimento levou ainda (0 = campo vazio) */
 function custoQueFalta(pedido: PedidoTela, campo: keyof CustosCompra): string {
-  const combinado = (pedido.compra?.custos ?? SEM_CUSTOS)[campo], ja = (pedido.recebimentos ?? []).reduce((s, r) => s + r[campo], 0);
-  return combinado - ja > 0.004 ? (combinado - ja).toFixed(2).replace(".", ",") : "";
+  const falta = (pedido.compra?.faltaCustos ?? pedido.compra?.custos ?? SEM_CUSTOS)[campo];
+  return falta > 0.004 ? falta.toFixed(2).replace(".", ",") : "";
 }
 
 const DICA_RATEIO = "Frete, seguro, impostos e outros custos, menos o desconto, entram no custo de cada item pelo valor dele.";

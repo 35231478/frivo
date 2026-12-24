@@ -250,9 +250,14 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     const a = await receber({ gerarFinanceiro: true, planoParcelas: [{ vencimento: VENC[0], valor: 20 }, { vencimento: VENC[1], valor: 30 }], formaPagamento: "BOLETO", contaBancariaId: "cb2", categoriaId: "catD", centroCustoId: null });
     expect(a.status, JSON.stringify(a.json)).toBeLessThan(300);
     expect((await vivas()).map((c: any) => [Number(c.valorTotal), c.formaPagamento, c.contaBancariaId, c.categoriaId])).toEqual([[20, "BOLETO", "cb2", "catD"], [30, "BOLETO", "cb2", "catD"]]);
-    // A outra metade (5 de 10 unidades e metade do frete de R$ 20) continua prevista no fluxo de caixa
+    // Falta metade dos itens (R$ 50) e o frete inteiro (R$ 20), que este recebimento não levou: 50 recebido + 70 previsto = 120
     const { previsoesDeCompra } = await import("@/lib/compras/previsao-server");
-    expect((await previsoesDeCompra("e1", null, prisma)).reduce((t: number, x: any) => t + x.valor, 0)).toBe(60);
+    expect((await previsoesDeCompra("e1", null, prisma)).reduce((t: number, x: any) => t + x.valor, 0)).toBe(70);
+    // O detalhe do pedido mostra as mesmas parcelas e o mesmo total
+    const { carregarPedido, compraDoPedido } = await import("@/lib/compras/pedido-server");
+    const c = compraDoPedido((await carregarPedido(p.id, "e1"))!, { id: "uAdm", permissoes: {}, role: "ADMIN" } as any);
+    expect(c.previstas!.reduce((t, x) => t + x.valor, 0)).toBe(70);
+    expect([c.resumo!.total, c.total, c.faltaCustos!.frete]).toEqual([120, 120, 20]);
     // A segunda metade é igual à primeira: pergunta antes, e só entra com a confirmação
     expect((await receber({ gerarFinanceiro: false })).json.repetida).toBe(true);
     const b = await receber({ gerarFinanceiro: false, confirmarRepetida: true });
