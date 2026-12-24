@@ -105,7 +105,7 @@ export const contratoDaRegra = (c: ContratoLido, cobradas?: Competencia[]): Cont
 
 /**
  * "Reajustes a aplicar": pendentes primeiro, depois os que vêm chegando e os adiados. Entram todos os contratos ativos
- * (qualquer índice; o sem reajuste ligado, perto do aniversário). `ids`: só estes (a carta).
+ * com o reajuste anual ligado, por qualquer índice (o "Sem reajuste" só com o percentual já informado). `ids`: só estes (a carta).
  */
 export async function listarReajustes(empresaId: string, agora = new Date(), ids?: string[]): Promise<LinhaReajuste[]> {
   const hoje = hojeReajuste(agora);

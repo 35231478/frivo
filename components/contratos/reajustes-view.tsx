@@ -79,8 +79,8 @@ function Vigencia({ l }: { l: LinhaReajuste }) {
 }
 
 /**
- * "Reajustes a aplicar" (PR4, D8): os contratos que fazem aniversário, por qualquer índice (o que está sem reajuste no
- * cadastro também aparece, para ninguém ficar esquecido). Nada aplica sozinho: a pessoa informa o percentual do índice,
+ * "Reajustes a aplicar" (PR4, D8): os contratos que fazem aniversário, por qualquer índice. O contrato Sem reajuste
+ * não aparece (só o que já teve o percentual informado). Nada aplica sozinho: a pessoa informa o percentual do índice,
  * confere o valor antigo e o novo, manda a carta, registra o aceite de quem precisa e aplica só nos marcados. O valor novo
  * vai só às cobranças previstas do aniversário em diante. Também adia por 30 dias, dispensa o do ano ou desfaz.
  */
