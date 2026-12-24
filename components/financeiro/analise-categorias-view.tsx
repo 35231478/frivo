@@ -1,5 +1,6 @@
 "use client";
 
+import { Dica } from "@/components/ui/dica";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -118,7 +119,11 @@ function Secao({ titulo, itens, total, tipo, p }: { titulo: string; itens: ItemC
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[280px]">Categoria e centro de custo</th>
-                    {[...colunas.map((k) => ROTULO_SITUACAO_VALOR[k]), "Total", "%"].map((t) => <th key={t} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{t}</th>)}
+                    {[...colunas.map((k) => ROTULO_SITUACAO_VALOR[k]), "Total", "%"].map((t) => (
+                      <th key={t} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">
+                        {t}{t === ROTULO_SITUACAO_VALOR.aberto && p.base === "baixa" && <Dica rotulo="Em aberto" texto="O que ainda falta baixar. Não entra no Total, que soma o baixado no período." className="ml-1 font-normal" />}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
